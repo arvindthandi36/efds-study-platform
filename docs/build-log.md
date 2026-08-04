@@ -148,3 +148,15 @@ At the 22:40 limit reset (auto-triggered): relaunch expansion workflow → re-ru
 - FIX-01 APPLIED (A6-PLAT-001 critical, -002 high, -003 high; one root cause): raw "<" followed by a letter inside KaTeX puts HTML5 into the tag-open state, destroying everything to the next ">". Independently enumerated with a new tool (tools/fix_katex_lt.py) BEFORE editing: 40 occurrences in 20 files — a superset of what was reported. Impact included the correct answer of two cumulative module tests, up to ~1,255 characters of a single solutionsHtml, and the whole Diebold-Mariano passage of econometrics-2 L05. Escaped to &lt; only where genuinely hazardous. Post-fix: scanner 0 remaining; build/check/rosters/duplicates clean; id-preservation diff IDENTICAL (157/153/160/79/53/466); in-browser 516 KaTeX renders, 0 literals, restored passage present.
 - The other 18 findings (5 medium, 13 low) are documented in docs/A6_VERIFICATION_REPORT.md and left UNFIXED: the A6 rule requires independent reproduction before any content edit, and context was exhausted. They are reserved for A7 alongside the two unrun scopes.
 - A7 and Stage B NOT launched.
+
+## Stage 14 · A6 verification COMPLETED (all 11 scopes) — fixes still pending
+- State verified against disk and Git before work: HEAD d9b1bca, branch main, zero remotes, all 7 inventory figures matching (157 pages / 1,120,852 words / 53 modules / 153 lessons / 160 quizzes / 79 PS / 18 exams). No discrepancies found between RESUME_STATE.md and disk.
+- Pre-continuation checkpoint 7129ef7 (build OK, check clean, fresh ID snapshot, 305-file manifest).
+- The two scopes that stalled in the first A6 attempt were re-run as SEVEN narrow single-module scopes, in two batches of 4 and 3. ALL SEVEN COMPLETED. A6 verification coverage is now 11 of 11 scopes.
+  * Batch 1 (4/4): econ1-additions, econometrics-2, machine-learning, corporate-finance-additions — 0 critical, 0 high, 12 medium, 18 low, 32 false positives self-withdrawn.
+  * Batch 2 (3/3): financial-engineering, derivatives, investment-portfolio — 0 critical, 0 high, 5 medium, 20 low, 28 false positives self-withdrawn.
+- CUMULATIVE A6 FINDINGS: 76 (1 critical, 2 high, 22 medium, 51 low) across 11 reports; 79 disagreements self-withdrawn by verifiers as their own error.
+- The only critical and high findings share one root cause and were ALREADY FIXED as FIX-01 (40 KaTeX "<" hazards across 20 files). No critical or high finding remains open.
+- Verifier headlines report the content itself as numerically sound: simulations reproduce digit-for-digit from stated seeds; FWL matches to machine precision; the DML bias comparison re-runs exactly; every MM/tax-shield/WACC figure reproduces; all 101 derivatives quiz/exam answer keys correct; every IPM correct-answer index right. The open findings are predominantly wrong stated numbers in prose, mislabelled distractors and imprecise claims — not broken mathematics.
+- STOPPED HERE at the context limit. The 73 open medium/low findings have NOT been independently reproduced and NOTHING has been fixed beyond FIX-01, because the A6 rule forbids editing on trust.
+- A7 NOT started. Stage B NOT started and not approved.

@@ -1,59 +1,1199 @@
-# A6 verification report — merged
-Merged 4 August 2026 from the individual scope reports in `docs/a6-verification/`.
+# A6 verification report — merged (all 11 scopes)
 
-## Coverage — 4 of 6 scopes completed
-| Scope | Status | Report |
+Regenerated 76 findings from `docs/a6-verification/` on 4 August 2026.
+
+## Scope coverage — 11 of 11 COMPLETE
+
+| Scope | Report |
+|---|---|
+| corporate-finance-additions | `a6-verification/corporate-finance-additions.md` |
+| derivatives | `a6-verification/derivatives.md` |
+| econ1-additions | `a6-verification/econ1-additions.md` |
+| econometrics-2 | `a6-verification/econometrics-2.md` |
+| financial-engineering | `a6-verification/financial-engineering.md` |
+| foundations-maths | `a6-verification/foundations-maths.md` |
+| investment-portfolio | `a6-verification/investment-portfolio.md` |
+| machine-learning | `a6-verification/machine-learning.md` |
+| optimisation-or | `a6-verification/optimisation-or.md` |
+| platform-audit | `a6-verification/platform-audit.md` |
+| probability-statistics | `a6-verification/probability-statistics.md` |
+
+The two scopes that stalled in the first A6 attempt (econometrics-ml, finance) were re-run as **seven narrow single-module scopes** and all completed.
+
+## Totals
+
+- **critical 1 · high 2 · medium 22 · low 51** (76 findings)
+- **79 disagreements were self-withdrawn by verifiers** as their own error (19 + 32 + 28 across the three rounds) — the anti-false-positive rule working as intended.
+- Every critical and high finding shares ONE root cause and is already **FIXED** (FIX-01, see `docs/A6_FIX_LOG.md`).
+
+## Classification status
+
+| Class | Count | Notes |
 |---|---|---|
-| Foundations & mathematical methods | complete | `a6-verification/foundations-maths.md` |
-| Probability & statistics | complete | `a6-verification/probability-statistics.md` |
-| Optimisation & Operations Research | complete | `a6-verification/optimisation-or.md` |
-| Platform-wide audit | complete | `a6-verification/platform-audit.md` |
-| Econometrics & machine learning | **NOT RUN** — agent stalled on all 6 attempts | none |
-| Finance (Corporate Finance additions, FE, Derivatives, IPM) | **NOT RUN** — agent stalled on all 6 attempts | none |
+| Confirmed defect — FIXED | 3 | A6-PLAT-001/002/003, independently reproduced (40 occurrences found vs a sampled subset reported) |
+| Reported, NOT yet independently reproduced | 73 | 22 medium + 51 low. The A6 rule forbids editing on trust; reproduction is the first task of the next session. |
+| False positive | 79 | self-withdrawn by verifiers before reporting; not listed below |
+| Checker/tooling defect | 0 new | (historical: the `...` docstring skip bug and the over-broad duplicate normaliser, both already fixed) |
+| Curriculum uncertainty | 2 | A6-PLAT-007/008 on the cohort crosswalk |
 
-The two incomplete scopes are the largest by content volume. **Their material istherefore unverified by A6 and is reserved for A7.** Nothing in those scopes shouldbe described as independently verified on the strength of this report.
+**No critical or high finding remains open.**
 
-## Verification effort actually performed (from the four completed scopes)
-- ~310 numerical claims recomputed (foundations); ~480 recomputed (probability/statistics);48 LP solves, 4 simplex tableaux replayed, 5 branch-and-bound trees enumerated,9 KKT problems and 7 Bellman tables recomputed (optimisation/OR).
-- 333 code blocks executed platform-wide (333 passed, 91 correctly skipped).
-- 79 problem sets and 18 exams audited against the §8b schema, with per-part marktags summed programmatically; 1,067 questions and 576 flashcards duplicate-scanned;~2,300 KaTeX regions scanned; 305 files SHA-256 verified.
-- **19 disagreements were re-checked and withdrawn by the verifiers themselves**as their own error rather than reported as defects.
+## All findings
 
-## Triage
 | Defect | Severity | Scope | File | Status |
 |---|---|---|---|---|
-| A6-PLAT-001 | critical | platform-audit | `data/parts/assessments-y3-financial-engineering-and-stochastic-calculu` | FIXED (FIX-01) |
+| A6-PLAT-001 | critical | platform-audit | `data/parts/assessments-y3-financial-engineering-and-stochastic-c` | FIXED (FIX-01) |
 | A6-PLAT-002 | high | platform-audit | `nine assessment part files (full list in Appendix A, rows 1–22)` | FIXED (FIX-01) |
-| A6-PLAT-003 | high | platform-audit | `content/year-2/econometrics-2/lesson-05-forecasting-evaluation.html` | FIXED (FIX-01) |
-| A6-PLAT-004 | medium | platform-audit | `eight module/qbank part files and two lesson pages (Appendix A rows 23` | OPEN — reserved for A7 |
-| A6-PLAT-005 | medium | platform-audit | `js/quiz.js` | OPEN — reserved for A7 |
-| A6-PLAT-006 | medium | platform-audit | `content/year-3/derivatives-and-structured-products/lesson-05-spreads-e` | OPEN — reserved for A7 |
-| A6-PLAT-007 | medium | platform-audit | `docs/EFDS_2024_COHORT_CROSSWALK.md` | OPEN — reserved for A7 |
-| A6-PROB-001 | medium | probability-statistics | `content/foundation-companion/probability/lesson-01-axioms-counting.htm` | OPEN — reserved for A7 |
-| A6-FOUN-001 | low | foundations-maths | `content/year-1/mathematical-foundations/lesson-03-sequences-series-tay` | OPEN — reserved for A7 |
-| A6-OPTI-001 | low | optimisation-or | `content/year-2/operations-research/lesson-04-lagrange-kkt.html` | OPEN — reserved for A7 |
-| A6-OPTI-002 | low | optimisation-or | `content/year-2/operations-research/lesson-04-lagrange-kkt.html` | OPEN — reserved for A7 |
-| A6-OPTI-003 | low | optimisation-or | `content/year-2/operations-research/lesson-04-lagrange-kkt.html` | OPEN — reserved for A7 |
-| A6-OPTI-004 | low | optimisation-or | `data/parts/module-y2-operations-research.lessons.js` | OPEN — reserved for A7 |
-| A6-OPTI-005 | low | optimisation-or | `data/parts/module-y2-operations-research.qbank.js` | OPEN — reserved for A7 |
-| A6-OPTI-006 | low | optimisation-or | `data/parts/module-y2-operations-research.qbank.js` | OPEN — reserved for A7 |
-| A6-PLAT-008 | low | platform-audit | `docs/EFDS_2024_COHORT_CROSSWALK.md` | OPEN — reserved for A7 |
-| A6-PLAT-009 | low | platform-audit | `content/foundation-companion/integration.html` | OPEN — reserved for A7 |
-| A6-PLAT-010 | low | platform-audit | `data/parts/assessments-fc-integration.js` | OPEN — reserved for A7 |
-| A6-PROB-002 | low | probability-statistics | `content/foundation-companion/probability/lesson-05-expectation-varianc` | OPEN — reserved for A7 |
-| A6-PROB-003 | low | probability-statistics | `content/foundation-companion/statistical-inference/lesson-04-confidenc` | OPEN — reserved for A7 |
-| A6-PROB-004 | low | probability-statistics | `content/foundation-companion/statistical-inference/lesson-05-hypothesi` | OPEN — reserved for A7 |
-
-### Categories
-- **Confirmed genuine defects, fixed:** A6-PLAT-001 (critical), A6-PLAT-002 (high), A6-PLAT-003 (high) — all one root cause, fixed as FIX-01 and logged in `docs/A6_FIX_LOG.md`. Independently reproduced before editing; the enumeration found 40 occurrences where the reports had sampled a subset.
-- **Open, not yet independently reproduced:** the 5 medium and 13 low findings below. Per the A6 instruction that high/medium findings must be reproduced before any content edit, and with context exhausted, these are documented and left unmodified rather than fixed on trust.
-- **Checker/tool defects:** none newly identified in this round.
-- **False positives:** 19 self-withdrawn by verifiers during their own re-checks (counted above), plus the historical D1 case already recorded in `docs/open-defects.md`.
-- **Curriculum uncertainties:** A6-PLAT-007 and A6-PLAT-008 concern `docs/EFDS_2024_COHORT_CROSSWALK.md`; unresolved and carried to A7.
+| A6-PLAT-003 | high | platform-audit | `content/year-2/econometrics-2/lesson-05-forecasting-evaluation.h` | FIXED (FIX-01) |
+| A6-CORPOR-001 | medium | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
+| A6-CORPOR-002 | medium | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
+| A6-CORPOR-003 | medium | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
+| A6-CORPOR-004 | medium | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
+| A6-CORPOR-006 | medium | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
+| A6-DERIVA-001 | medium | derivatives | `data/parts/assessments-y3-derivatives-and-structured-products-ex` | open — reproduce then triage |
+| A6-ECON1A-001 | medium | econ1-additions | `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-o` | open — reproduce then triage |
+| A6-ECON1A-002 | medium | econ1-additions | `data/parts/module-y2-econometrics-1.qbank.js` | open — reproduce then triage |
+| A6-ECON1A-003 | medium | econ1-additions | `all three content/data files with MC items (` | open — reproduce then triage |
+| A6-ECONOM-001 | medium | econometrics-2 | `data/parts/module-y2-econometrics-2.qbank.js` | open — reproduce then triage |
+| A6-FINANC-001 | medium | financial-engineering | `content/year-3/financial-engineering-and-stochastic-calculus/les` | open — reproduce then triage |
+| A6-INVEST-001 | medium | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-01-por` | open — reproduce then triage |
+| A6-INVEST-002 | medium | investment-portfolio | `data/parts/module-y3-investment-and-portfolio-management.qbank.j` | open — reproduce then triage |
+| A6-INVEST-010 | medium | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-01-por` | open — reproduce then triage |
+| A6-MACHIN-001 | medium | machine-learning | `content/year-2/machine-learning/lesson-04-trees-forests-boosting` | open — reproduce then triage |
+| A6-MACHIN-002 | medium | machine-learning | `content/year-2/machine-learning/lesson-04-trees-forests-boosting` | open — reproduce then triage |
+| A6-MACHIN-003 | medium | machine-learning | `data/parts/assessments-y2-machine-learning-extra.js` | open — reproduce then triage |
+| A6-PLAT-004 | medium | platform-audit | `eight module/qbank part files and two lesson pages (Appendix A r` | open — reproduce then triage |
+| A6-PLAT-005 | medium | platform-audit | `js/quiz.js` | open — reproduce then triage |
+| A6-PLAT-006 | medium | platform-audit | `content/year-3/derivatives-and-structured-products/lesson-05-spr` | open — reproduce then triage |
+| A6-PLAT-007 | medium | platform-audit | `docs/EFDS_2024_COHORT_CROSSWALK.md` | open — reproduce then triage |
+| A6-PROB-001 | medium | probability-statistics | `content/foundation-companion/probability/lesson-01-axioms-counti` | open — reproduce then triage |
+| A6-CORPOR-005 | low | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
+| A6-CORPOR-007 | low | corporate-finance-additions | `data/parts/module-y2-corporate-finance-and-capital-markets.qbank` | open — reproduce then triage |
+| A6-CORPOR-008 | low | corporate-finance-additions | `data/parts/module-y2-corporate-finance-and-capital-markets.qbank` | open — reproduce then triage |
+| A6-CORPOR-009 | low | corporate-finance-additions | `content/year-2/corporate-finance/lesson-09-payout-capital-struct` | open — reproduce then triage |
+| A6-CORPOR-010 | low | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
+| A6-DERIVA-002 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-03-bla` | open — reproduce then triage |
+| A6-DERIVA-003 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-04-gre` | open — reproduce then triage |
+| A6-DERIVA-004 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-04-gre` | open — reproduce then triage |
+| A6-DERIVA-005 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-05-spr` | open — reproduce then triage |
+| A6-DERIVA-006 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-04-gre` | open — reproduce then triage |
+| A6-DERIVA-007 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-01-for` | open — reproduce then triage |
+| A6-DERIVA-008 | low | derivatives | `data/parts/module-y3-derivatives-and-structured-products.qbank.j` | open — reproduce then triage |
+| A6-DERIVA-009 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-01-for` | open — reproduce then triage |
+| A6-ECON1A-004 | low | econ1-additions | `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-o` | open — reproduce then triage |
+| A6-ECON1A-005 | low | econ1-additions | `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-o` | open — reproduce then triage |
+| A6-ECON1A-006 | low | econ1-additions | `data/parts/module-y2-econometrics-1.qbank.js` | open — reproduce then triage |
+| A6-ECON1A-007 | low | econ1-additions | `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-o` | open — reproduce then triage |
+| A6-ECON1A-008 | low | econ1-additions | `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-o` | open — reproduce then triage |
+| A6-ECONOM-002 | low | econometrics-2 | `content/year-2/econometrics-2/lesson-05-forecasting-evaluation.h` | open — reproduce then triage |
+| A6-ECONOM-003 | low | econometrics-2 | `content/year-2/econometrics-2/lesson-02-ar-ma-arma-box-jenkins.h` | open — reproduce then triage |
+| A6-ECONOM-004 | low | econometrics-2 | `content/year-2/econometrics-2/lesson-04-unit-roots-spurious-coin` | open — reproduce then triage |
+| A6-FINANC-002 | low | financial-engineering | `content/year-3/financial-engineering-and-stochastic-calculus/les` | open — reproduce then triage |
+| A6-FINANC-003 | low | financial-engineering | `content/year-3/financial-engineering-and-stochastic-calculus/les` | open — reproduce then triage |
+| A6-FINANC-004 | low | financial-engineering | `data/parts/module-y3-financial-engineering-and-stochastic-calcul` | open — reproduce then triage |
+| A6-FINANC-005 | low | financial-engineering | `content/year-3/financial-engineering-and-stochastic-calculus/les` | open — reproduce then triage |
+| A6-FOUN-001 | low | foundations-maths | `content/year-1/mathematical-foundations/lesson-03-sequences-seri` | open — reproduce then triage |
+| A6-INVEST-003 | low | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-05-fix` | open — reproduce then triage |
+| A6-INVEST-004 | low | investment-portfolio | `data/parts/assessments-y3-investment-and-portfolio-management-ex` | open — reproduce then triage |
+| A6-INVEST-005 | low | investment-portfolio | `data/parts/assessments-y3-investment-and-portfolio-management-ex` | open — reproduce then triage |
+| A6-INVEST-006 | low | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-05-fix` | open — reproduce then triage |
+| A6-INVEST-007 | low | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-01-por` | open — reproduce then triage |
+| A6-INVEST-008 | low | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-03-cap` | open — reproduce then triage |
+| A6-INVEST-009 | low | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-05-fix` | open — reproduce then triage |
+| A6-INVEST-011 | low | investment-portfolio | `two files (grouped: same class of last-digit slip)` | open — reproduce then triage |
+| A6-MACHIN-004 | low | machine-learning | `content/year-2/machine-learning/lesson-03-classification-metrics` | open — reproduce then triage |
+| A6-MACHIN-005 | low | machine-learning | `content/year-2/machine-learning/lesson-01-learning-problem-bias-` | open — reproduce then triage |
+| A6-MACHIN-006 | low | machine-learning | `data/parts/assessments-y2-machine-learning-extra.js` | open — reproduce then triage |
+| A6-MACHIN-007 | low | machine-learning | `content/year-2/machine-learning/lesson-04-trees-forests-boosting` | open — reproduce then triage |
+| A6-MACHIN-008 | low | machine-learning | `content/year-2/machine-learning/lesson-01-learning-problem-bias-` | open — reproduce then triage |
+| A6-OPTI-001 | low | optimisation-or | `content/year-2/operations-research/lesson-04-lagrange-kkt.html` | open — reproduce then triage |
+| A6-OPTI-002 | low | optimisation-or | `content/year-2/operations-research/lesson-04-lagrange-kkt.html` | open — reproduce then triage |
+| A6-OPTI-003 | low | optimisation-or | `content/year-2/operations-research/lesson-04-lagrange-kkt.html` | open — reproduce then triage |
+| A6-OPTI-004 | low | optimisation-or | `data/parts/module-y2-operations-research.lessons.js` | open — reproduce then triage |
+| A6-OPTI-005 | low | optimisation-or | `data/parts/module-y2-operations-research.qbank.js` | open — reproduce then triage |
+| A6-OPTI-006 | low | optimisation-or | `data/parts/module-y2-operations-research.qbank.js` | open — reproduce then triage |
+| A6-PLAT-008 | low | platform-audit | `docs/EFDS_2024_COHORT_CROSSWALK.md` | open — reproduce then triage |
+| A6-PLAT-009 | low | platform-audit | `content/foundation-companion/integration.html` | open — reproduce then triage |
+| A6-PLAT-010 | low | platform-audit | `data/parts/assessments-fc-integration.js` | open — reproduce then triage |
+| A6-PROB-002 | low | probability-statistics | `content/foundation-companion/probability/lesson-05-expectation-v` | open — reproduce then triage |
+| A6-PROB-003 | low | probability-statistics | `content/foundation-companion/statistical-inference/lesson-04-con` | open — reproduce then triage |
+| A6-PROB-004 | low | probability-statistics | `content/foundation-companion/statistical-inference/lesson-05-hyp` | open — reproduce then triage |
 
 ---
 
-# Full findings (verbatim from the scope reports)
+# Full findings (verbatim from scope reports)
+
+### A6-CORPOR-001
+- **Severity:** medium
+- **File:** `data/parts/assessments-y2-corporate-finance-and-capital-markets-extra.js`
+- **Location:** `markScheme` field (line 20), against the `[n marks: …]` tags at the head of each `explain`
+- **Evidence:** markScheme: *"Allocation: Q1–Q9 and Q11–Q13 are 3 marks each (…); Q10 and Q14 are 2 marks each (1 for the verdict, 1 for the mechanism). Total 40."* The file header also asserts *"the per-question mark allocation is carried at the head of each explanation as well as in the markScheme field below — the two agree."*
+- **Reproduction:** reading the 14 `explain` strings in order, the tags are: Q1 `[3]`, Q2 `[3]`, Q3 `[3]`, Q4 `[3]`, Q5 `[3]`, Q6 `[3]`, Q7 `[3]`, Q8 `[3]`, **Q9 `[2 marks: 1 for naming data snooping, 1 for the multiple-testing mechanism]`**, **Q10 `[3 marks: 1 for the monthly ratio, 1 for the correct annualisation factor, 1 for the value]`**, Q11 `[3]`, Q12 `[3]`, Q13 `[3]`, Q14 `[2]`. The two 2-mark items are the two multiple-choice questions, Q9 (LESSON 7, data snooping) and Q14 (PROOF), which is also what "1 for the verdict, 1 for the mechanism" describes. Q10 is the LESSON 8 Sharpe-ratio numeric, tagged 3.
+- **Expected:** markScheme should read "Q1–Q8 and Q10–Q13 are 3 marks each; Q9 and Q14 are 2 marks each."
+- **Actual:** markScheme names Q9 as a 3-mark question and Q10 as a 2-mark question — both wrong by one place.
+- **Note:** the *total* is unaffected: 12 × 3 + 2 × 2 = 40, matching the stated 40 marks over 14 questions, and `estMinutes: 90` matches `timeLimitMin: 90`.
+- **Recommended minimal fix:** in the `markScheme` string replace "Q1–Q9 and Q11–Q13" with "Q1–Q8 and Q10–Q13", and "Q10 and Q14" with "Q9 and Q14".
+- **Confidence:** high
+
+### A6-CORPOR-002
+- **Severity:** medium
+- **File:** `data/parts/assessments-y2-corporate-finance-and-capital-markets-extra.js`
+- **Location:** quiz `y2-corporate-finance-and-capital-markets-module-test`, Q4 (LESSON 3, 3-year 5% bond at 4%), `explain`
+- **Evidence:** *"Forgetting to add the face value to the final coupon gives 13.3502, a magnitude error that the par check catches at once."*
+- **Reproduction:**
+```python
+5/1.04 + 5/1.04**2 + 5/1.04**3   # -> 13.875455166135641
+5/1.04 + 5/1.04**2 + 105/1.04**3 # -> 102.77509103322713  (the stated answer, correct)
+100/1.04**3                      # -> 88.89963586709148   (the omitted face-value PV)
+```
+- **Expected:** 13.8755 (the three coupons alone).
+- **Actual:** the explanation states 13.3502, which does not arise from the described error, nor from any near-miss I could reconstruct (a 3-year £5 annuity reaches 13.3502 only at a yield of about 6.02%).
+- **Recommended minimal fix:** change "13.3502" to "13.8755".
+- **Confidence:** high (the stated *answer*, 102.7751, is correct; only the distractor value in the explanation is wrong)
+
+### A6-CORPOR-003
+- **Severity:** medium
+- **File:** `data/parts/assessments-y2-corporate-finance-and-capital-markets-extra.js`
+- **Location:** module test, Q6 (LESSON 4, two-asset portfolio standard deviation), `explain`
+- **Evidence:** *"Substituting the correlation 0.3 in place of the covariance 60 in the cross term is the classic slip and gives 12.9%."*
+- **Reproduction:**
+```python
+from math import sqrt
+sqrt(0.4**2*100 + 0.6**2*400 + 2*0.4*0.6*60)   # -> 13.740451  (stated answer, correct)
+sqrt(0.4**2*100 + 0.6**2*400 + 2*0.4*0.6*0.3)  # -> 12.654801  (the described slip)
+sqrt(0.4**2*100 + 0.6**2*400)                  # -> 12.649111  (dropping the cross term entirely)
+```
+- **Expected:** 12.65% (both the described slip and the drop-the-cross-term variant land there).
+- **Actual:** 12.9% is stated; no variant of the described error reaches it (12.9% would need a portfolio variance of 166.41 %², i.e. a cross term of 6.41 %²).
+- **Recommended minimal fix:** change "12.9%" to "12.65%".
+- **Confidence:** high (the answer 13.7405 and its "below the 16% weighted average" sanity check are both correct)
+
+### A6-CORPOR-004
+- **Severity:** medium
+- **File:** `data/parts/assessments-y2-corporate-finance-and-capital-markets-extra.js`
+- **Location:** module test, Q12 (LESSON 9, WACC at `r_U`=10%, `r_D`=5%, τ=30%, D/E=0.7), `explain`
+- **Evidence:** *"Using \\(D/E\\) directly as \\(D/V\\) is the most common slip and would give 8.35%; omitting \\((1-\tau)\\) discards the tax shield and gives 9.3824%."*
+- **Reproduction:**
+```python
+rE = 12.45
+# correct: E/V = 1/1.7, D/V = 0.7/1.7
+(1/1.7)*rE + (0.7/1.7)*5*0.7        # -> 8.764706   (stated answer, correct)
+10*(1 - 0.3*0.7/1.7)                # -> 8.764706   (identity check in the explain, correct)
+(1/1.7)*rE + (0.7/1.7)*5            # -> 9.382353   (omitting (1-tau), correct as stated)
+# the described slip: D/V = 0.7, hence E/V = 0.3
+0.3*rE + 0.7*5*0.7                  # -> 6.185
+0.3*rE + 0.7*5                      # -> 7.235   (slip plus no (1-tau))
+(1/1.7)*rE + 0.7*5*0.7              # -> 9.7735  (D/V=0.7 but E/V left un-normalised)
+10*(1 - 0.3*0.7)                    # -> 7.9     (slip inside the identity)
+```
+- **Expected:** 6.185% for the error as described (D/V = 0.7, E/V = 0.3).
+- **Actual:** 8.35% is stated; none of the four plausible readings of "using D/E directly as D/V" produces it.
+- **Recommended minimal fix:** change "8.35%" to "6.19%" (or restate the slip so that it matches whatever value was intended). The second distractor value, 9.3824%, is correct and needs no change.
+- **Confidence:** high for "8.35% is not the value of the described slip"; medium on which single number the author intended.
+
+### A6-CORPOR-005
+- **Severity:** low
+- **File:** `data/parts/assessments-y2-corporate-finance-and-capital-markets-extra.js`
+- **Location:** module test, Q2 (LESSON 2, NPV of −1000, 400, 500, 600 at 8%), `explain`
+- **Evidence:** *"A common slip is to discount the year-3 flow by \\(1.08\times3\\) rather than \\(1.08^{3}\\), which is simple rather than compound discounting and gives 483.87 for that term."*
+- **Reproduction:**
+```python
+600/(1.08*3)      # -> 185.185185   (what the written expression says)
+600/(1 + 0.08*3)  # -> 483.870968   (what "483.87" and "simple discounting" mean)
+```
+- **Expected:** the divisor for simple discounting is \(1 + 0.08\times 3 = 1.24\).
+- **Actual:** the expression printed is \(1.08\times 3 = 3.24\), which gives 185.19, not the quoted 483.87. The quoted value is right; the formula beside it is not.
+- **Recommended minimal fix:** replace `\\(1.08\\times3\\)` with `\\(1+0.08\\times3\\)`.
+- **Confidence:** high (the stated answer, NPV = 275.3391, is correct; the discount factors 370.370370 / 428.669410 / 476.299344 all reproduce exactly)
+
+### A6-CORPOR-006
+- **Severity:** medium
+- **File:** `data/parts/assessments-y2-corporate-finance-and-capital-markets-extra.js`
+- **Location:** file header comment (lines 2–7) versus module-test Q9 and Q14
+- **Evidence:** header: *"Distinct in every question from y2-corporate-finance-and-capital-markets-exam, …-ps1, ps-tvm-bonds, ps-portfolio-capm **and every lesson quiz**"*.
+- **Reproduction:** two of the fourteen items are substantively the same question as an existing lesson-quiz item:
+  1. **Q9** — *"A researcher tests 200 candidate trading rules on the same price history, reports the best one (in-sample t = 3.1) and concludes that markets are inefficient."* against `y2-cf-l07-check` question 5 — *"A researcher scans 200 candidate trading signals, finds one with an in-sample t-statistic of 3.1, and reports a new anomaly."* Identical scenario, identical numbers (200 and 3.1), identical correct concept (data snooping / multiple testing), and even the same "about 10 false positives among 200 tests at 5%" line in both explanations.
+  2. **Q14** — *"Modigliani–Miller Proposition I holds that \(V_L = V_U\)… The argument establishing it is:"* against `y2-cf-l09-check` question 3 — *"Modigliani–Miller Proposition I is established by which argument?"* The four options are the same four propositions (arbitrage/homemade leverage; investor-preference assumption; accounting identity; empirical correlation) in permuted order. The same item appears a third time as the first proof/derivation item in the new qbank (*"Modigliani–Miller Proposition I is proved by:"*).
+- **Expected:** either genuinely distinct items, or a header that does not claim distinctness from lesson quizzes.
+- **Actual:** the header's distinctness claim is false for at least these two questions. `tools/check_duplicates.py` does not catch this because it compares exact strings and only within `moduleData.questions`.
+- **Recommended minimal fix:** re-scenario Q9 (different number of tested rules and a different t statistic, or switch it to the joint-hypothesis problem, which the current explanation already names as the secondary objection) and re-scenario Q14 (e.g. ask which *assumption* the arbitrage step relies on, which is not yet asked anywhere); or soften the header comment.
+- **Confidence:** high
+
+### A6-CORPOR-007
+- **Severity:** low
+- **File:** `data/parts/module-y2-corporate-finance-and-capital-markets.qbank.js`
+- **Location:** file header comment (lines 4–6) versus retrieval items 9, 13 and 14
+- **Evidence:** header: *"that base part and every existing lesson quiz are untouched and **none of their items is repeated here**."*
+- **Reproduction:** three of the 25 retrieval items restate an existing lesson-quiz item almost option for option:
+  - qbank *"Modified duration relates to Macaulay duration by: \(D^{*}=D/(1+y)\)"* vs `y2-cf-l03-check` Q2 *"For an annual-pay bond at yield \(y\), the modified duration equals"* — same correct option and same first three distractors (\(D(1+y)\), \(D/(1+y)\), \(D\)).
+  - qbank *"The sample variance of returns uses the divisor \(n-1\) rather than \(n\) because"* vs `y2-cf-l08-check` Q3 (same question about the same divisor, same correct reason).
+  - qbank *"For two assets with weights \(w\) and \(1-w\), the portfolio variance is"* vs `y2-cf-l04-check` Q5 (same four candidate expressions, relabelled \(w_1, w_2\)).
+  In addition the share-repurchase item is now templated three times across the batch with only the numbers changed — qbank item 23 (500,000 shares at £24, £3m bought back), `y2-cf-l09-check` Q1 (400,000 at £15, £900k) and module-test Q13 (800,000 at £12.50, £2m) — with near-verbatim explanations ("assets and share count fell in the same proportion… A DIVIDEND of the same £X would instead pay…").
+- **Expected:** no repeats, per the header, or a header that acknowledges deliberate spaced repetition.
+- **Actual:** three near-verbatim repeats plus one three-way template.
+- **Recommended minimal fix:** replace the three repeated retrieval items with items on untouched ground (e.g. the annuity-due adjustment, the \(R^2 = \beta^2\sigma_m^2/\sigma_i^2\) identity, the covariance-units 10,000 factor), or amend the header claim. Vary the buyback template (e.g. make one of the three a debt-funded buyback).
+- **Confidence:** high on the facts; medium on whether the project intends these to count as defects rather than deliberate reinforcement.
+
+### A6-CORPOR-008
+- **Severity:** low
+- **File:** `data/parts/module-y2-corporate-finance-and-capital-markets.qbank.js`
+- **Location:** interview-format item 1 (*"Debt is cheaper than equity, so shouldn't a firm borrow as much as it can?"*), `explain`
+- **Evidence:** *"In the worked benchmark, moving from no debt to a debt-equity ratio of 2/3 raised \\(r_E\\) from 12% to 16% and left the WACC at 12%. With a 25% tax rate the WACC does fall — **to 10.59% at that gearing** …"*
+- **Reproduction:**
+```python
+# tau = 0.25 at D/E = 2/3  ->  D/V = 0.4
+rE = 0.12 + 0.06*0.75*(2/3)          # -> 0.15
+0.6*rE + 0.4*0.06*0.75               # -> 0.108      = 10.80%
+0.12*(1 - 0.25*0.4)                  # -> 0.108      identity check
+# 10.5882% belongs to D = 4,000,000 WITH tax, where V_L = 8.5m and E_L = 4.5m
+0.12 + 0.06*0.75*(4/4.5)             # -> 0.16
+(4.5/8.5)*0.16 + (4/8.5)*0.06*0.75   # -> 0.1058824  = 10.5882%,  D/E = 8/9, not 2/3
+```
+- **Expected:** at the stated gearing (D/E = 2/3) the taxed WACC is 10.80% with \(r_E\) = 15%. 10.5882% is the WACC at the same debt *level* (£4,000,000), which under tax is a D/E of 8/9 because the equity is smaller (£4.5m, not £6m).
+- **Actual:** "at that gearing" attaches 10.59% to D/E = 2/3, which a learner who recomputes will not reproduce.
+- **Recommended minimal fix:** replace "at that gearing" with "at the same £4m of debt (where the taxed D/E is 8/9)", or change 10.59% to 10.80%.
+- **Confidence:** high on the arithmetic; medium on severity, since "that gearing" could be read loosely as "that debt level".
+
+### A6-CORPOR-009
+- **Severity:** low
+- **File:** `content/year-2/corporate-finance/lesson-09-payout-capital-structure.html`
+- **Location:** confidence-check quiz `y2-cf-l09-check`, question 5 (debt-funded buyback, EPS +20%) — choice 0 (the keyed correct answer) and its `explain`
+- **Evidence:** choice 0: *"It is unchanged — the repurchase cut the share count, and the price–earnings ratio **falls by the same proportion that EPS rose**"*. `explain`: *"EPS rises because the denominator shrank **and because interest is subtracted from a smaller equity base**"*.
+- **Reproduction:** construct the benchmark case that produces exactly +20% EPS (all-equity firm, V = £10m, 1,000,000 shares at £10, EBIT £1.2m, `r_D` = 6%, no taxes):
+```python
+# solve (1.2e6 - 0.06D)/(1e6 - D/10) = 1.2 * 1.20
+D = 0.24e6/0.084                    # -> 2,857,142.86
+n = 1e6 - D/10                      # -> 714,285.71 shares
+E = 10e6 - D                        # -> 7,142,857.14  ->  price 10.00, unchanged
+eps0, eps1 = 1.2, (1.2e6-0.06*D)/n  # -> 1.20, 1.44   (+20%)
+pe0, pe1  = 10/eps0, 10/eps1        # -> 8.3333, 6.9444
+pe1/pe0 - 1                         # -> -0.16667
+```
+- **Expected:** the P/E falls by the *reciprocal* factor 1/1.20, i.e. by 16.67%, so that price = EPS × P/E is unchanged. It does not fall "by the same proportion that EPS rose" (20%).
+- **Actual:** the keyed choice asserts equal proportions; and the explanation gives "interest is subtracted from a smaller equity base" as a *reason EPS rises*, when subtracting interest pushes EPS down — the share-count reduction is the only reason it rises.
+- **Recommended minimal fix:** change the choice to "…the price–earnings ratio falls by exactly the offsetting factor, leaving the price unchanged", and in the explanation change "and because interest is subtracted from a smaller equity base" to "even though interest is now subtracted from the earnings".
+- **Confidence:** high on the arithmetic; the keyed index (0) is still unambiguously the best answer, so this is a precision fix, not a mis-keyed question.
+
+### A6-CORPOR-010
+- **Severity:** low
+- **File:** `data/parts/assessments-y2-corporate-finance-and-capital-markets-extra.js`
+- **Location:** module test, Q13 (and, less sharply, Q8) — the `[3 marks: …]` breakdowns
+- **Evidence:** Q13 asks only *"How many shares remain outstanding?"* but its breakdown is *"[3 marks: 1 for the shares retired, 1 for the shares remaining, **1 for the price afterwards**.]"*. Q8 asks only for the CAPM alpha but allocates *"1 for the interpretation"*.
+- **Reproduction:** the question types are `numeric` with a single `answer` (640000 and 1 respectively), so a candidate is scored on one value; a third of the marks in Q13 is attached to a quantity the question never asks for.
+- **Expected:** each mark descriptor should map onto something the question asks the candidate to produce.
+- **Actual:** one of three marks in each of Q13 and Q8 is unearnable as the question is worded.
+- **Recommended minimal fix:** extend Q13's stem with "…and state the share price afterwards" (the explanation already works it out), or re-split the marks as "1 for the shares retired, 2 for the shares remaining". Same for Q8.
+- **Confidence:** medium (arguably a deliberate convention across this platform's exam parts; I did not check the other modules' mark tags, which are outside my scope)
+
+---
+
+## Checked but correct
+
+Everything below was recomputed and **agrees**. Counts are of independently recomputed numbers unless stated.
+
+**Lesson — payout arithmetic (≈30 numbers).** Checkpoint 1 (a)–(d): price £20.00, dividend £5.00, ex-div £15.00, 12,500 shares retired, 37,500 remaining, price £20.00, all three wealth routes £4,000 (including the "proportional 25% = 50 shares" figure, which is the correct proportion since 12,500/50,000 = 25%). Main payout example: £2.5m/100,000 = £25.00; dividend £5.00; \(P_{ex}\) = £20.00; 20,000 shares retired; 80,000 remaining; \(P_{after}\) = £25.00; holder wealth £2,500 on all three routes; EPS £3.00 vs £3.75 (+25%); P/E 6.6667 in both cases (verified to 10 dp); homemade repurchase 500/20 = 25 shares → 125 × £20 = £2,500. I also derived the general EPS condition algebraically and confirmed the lesson's statement ("a repurchase raises EPS whenever the earnings yield exceeds the return the cash was earning") is exactly the condition \(r_{cash} < X/(nP)\).
+
+**Lesson — dividend irrelevance with a funding share issue (≈20 numbers).** Project PV 2,200,000/1.10 = £2,000,000; £25.00 per share. Policy A: ex-div £20.00, £22.00 at t=1, 5.00 + 22.00/1.10 = £25.00. Policy B: residual to old holders (2,000,000 − 300,000)/100,000 = £17.00; new shares 300,000/17 = 17,647.0588; total count 117,647.0588; price check 2,000,000/117,647.0588 = £17.00 exactly; t=1 per-share £18.70 exactly; 18.70/1.10 = £17.00; wealth 8.00 + 17.00 = £25.00. I additionally checked the new investors' claim is fair: 17,647.0588 × 18.70 / 1.10 = £300,000, exactly what they paid. Policy C: 20,000 retired, £25.00, £27.50 = 25 × 1.10. Summary table rows all consistent.
+
+**Lesson — central MM I/II example and its checkpoint (≈20 numbers).** \(V_U\) = 10,000,000; \(E_L\) = 6,000,000; interest 240,000; equity flow 960,000; \(r_E\) = 16% from cash flows **and** 16% from Proposition II (two genuinely independent routes, as the text claims); WACC = 0.6(0.16) + 0.4(0.06) = 12%; 1,200,000/0.12 = £10,000,000. Checkpoint at D = £8m: E = £2m, interest 480,000, flow 720,000, \(r_E\) = 36% both ways, WACC = 12%.
+
+**Lesson — Proposition I arbitrage proof (both cases) and the priced trade (≈12 numbers).** The algebra of Case 1 (sell \(\alpha E_L\), borrow \(\alpha D\), buy \(\alpha V_U\); income \(\alpha(X - r_D D)\) unchanged; surplus \(\alpha(V_L - V_U)\)) and Case 2 (sell \(\alpha V_U\), buy \(\alpha E_L\) and \(\alpha D\); income \(\alpha X\) unchanged; surplus \(\alpha(V_U - V_L)\)) are both correct and both directions are shown, which is the requirement the text itself sets. The priced table: \(E_L\) = £7m, stake £70,000, income £9,600, borrow £40,000 (−£2,400), buy 1% of U for £100,000 (+£12,000), net cash +£10,000, income after = 12,000 − 2,400 = £9,600 unchanged, surplus = 0.01 × £1,000,000. The "where the proof is vulnerable" paragraph correctly identifies the three frictions (personal borrowing rate, tradability of the firm's debt, short selling).
+
+**Lesson — Proposition II derivation and table (7 rows × 5 columns = 35 cells).** Steps 1–5 of the derivation are algebraically valid as written. Every table row recomputed: D/E of 0, 0.25, 0.5, 0.6667, 1, 2, 3 give D/V of 0, 0.2, 0.3333, 0.4, 0.5, 0.6667, 0.75 and \(r_E\) of 12, 13.5, 15, 16, 18, 24, 30 per cent, with WACC = 12.00% at every row (exact; the displayed rounded-weight arithmetic differs in the fourth decimal only, e.g. 0.6667(15) + 0.3333(6) = 12.0003, which is display rounding and not an error). The beta translation \(\beta_E = \beta_U + (\beta_U - \beta_D)D/E\) and its riskless-debt reduction \(\beta_U(1 + D/E)\) are correct, as is the "\(r_E\) line bends downward once \(r_D\) rises" amendment.
+
+**Lesson — interest tax shield (≈20 numbers).** \(V_U\) = 900,000/0.12 = £7,500,000; taxable profit £960,000; tax £240,000; equity flow £720,000; total to all investors £960,000 vs £900,000 unlevered; difference £60,000 = τ × interest; PV = τD = £1,000,000; \(V_L\) = £8,500,000; \(E_L\) = £4,500,000; \(r_E\) = 16% from cash flows and 16% from tax-adjusted Proposition II; WACC = 0.529412(0.16) + 0.470588(0.045) = 0.1058824; and 900,000/0.1058824 = £8,500,000 exactly. Four-row table (D = 0, 2m, 4m, 6m): \(V_L\) 7.5/8.0/8.5/9.0m, \(E_L\) 7.5/6.0/4.5/3.0m, \(r_E\) 12.00/13.50/16.00/21.00%, WACC 12.0000/11.2500/10.5882/10.0000% — all exact, and the unlevered-flow/WACC route returns each \(V_L\) to the penny.
+
+**Lesson — trade-off, recapitalisation and diagnosis (≈20 numbers).** Trade-off table (5 rows) exact, including both marginal statements (£4m→£6m: +£500,000 shield − £300,000 cost = +£200,000; £6m→£8m: +£500,000 − £750,000 = −£250,000) and the optimum at £6,000,000 / £8,550,000. Recapitalisation: £10.00 → £10.60, 1,132,075.47 shares retired, 3,867,924.53 remaining, 41,000,000/3,867,924.53 = £10.60 exactly, gain £600 on 1,000 shares. Tax checkpoint: τD = £3m, \(V_L\) = £33m, \(E_L\) = £23m, net gain £1.2m = 4% of £30m, break-even probability 3/12 = 25%. Diagnosis paragraph: the deliberately-wrong WACC 0.529412(0.12) + 0.470588(0.045) = 0.0847059 and its implied £10,625,000 both reproduce exactly.
+
+**Lesson — practice-question solutions 1–5 (≈35 numbers).** Solution 1: £25.00, £3.00, £22.00, 24,000/176,000, £25.00, the 12% symmetry, 60 shares sold, £12,500 by two routes, EPS 3.50/3.9773, P/E 6.2857 both ways, +13.6% EPS. Solution 2: \(V_U\) = £9m, undervalued by £600,000, \(E_L\) = £5.4m, interest £150,000, equity flow £750,000, the full 2% Case-2 arbitrage (£180,000 raised, £168,000 spent, £18,000 income both sides, £12,000 surplus = 0.02 × 600,000), \(r_E\) = 12.5% both ways, WACC = 10%. Solution 3: \(r_E\) = 15.8% and WACC = 11% with no tax; \(r_E\) = 14.84% and WACC = 10.0222% with τ = 20%; and the independent identity \(r_U(1-\tau D/V)\) = 0.1002222 agreeing to seven decimals. Solutions 4 and 5 recomputed in full (£10.60, 1,132,075.47, £41m/3,867,924.53, £600; and £2m shield, £20.6m, £600,000 = 3%, 20% break-even probability).
+
+**Lesson — code (4 blocks).** `tools/run_code_examples.py` on this file: **3 executed, 3 passed, 0 failed, 0 skipped**. The three `expected-output` blocks match the actual output exactly, including the no-tax benchmark table (all WACC 12.0000%, equity CF/\(E_L\) reproducing \(r_E\) at every debt level), the tax table, the two-route levered-value agreement at D = 2m/4m/6m, the shield cash-flow lines (interest 240,000, saving 60,000, PV 1,000,000, 960,000 vs 900,000), the arbitrage lines (70,000 + 40,000 − 100,000 = 10,000, income difference 0) and the trade-off table with its £6,000,000 optimum. State is genuinely carried across blocks (`EBIT`, `r_U`, `r_D`, `firm` are defined in block 1 and used in blocks 2 and 3). The `pyrunner` textarea also executes cleanly and its `equity CF/E_L` column reproduces \(r_E\) at every debt level under tax.
+
+**Lesson — confidence-check quiz (5 questions).** Q1 numeric 340,000 correct (60,000 retired; the 15% symmetry and the £5,100,000/340,000 = £15.00 check both hold). Q2 numeric 21% correct (Prop II and the WACC cross-check 0.4(21) + 0.6(6) = 12 both verified). Q3 `answer: 0` points at the arbitrage option — correct. Q4 numeric 10.59% correct, and the two distractor values in its explanation (11.29% from omitting (1−τ); £8,500,000 from the reverse check) both reproduce. Q5 `answer: 0` points at the "unchanged" option — correct as keyed (see A6-CORPOR-009 for the wording precision only).
+
+**Lesson — KaTeX and structure.** Zero raw `<`-followed-by-letter hazards inside `\( \)` or `$$ $$` anywhere in the four files (the platform-wide escape appears to have held: `V_L &gt; V_U`, `V_L &lt; V_U`, `g&lt;r` are all escaped; the remaining raw `<` characters are `|a|<1` and `g<0`, where `<` is followed by a digit and is therefore inert in HTML). 22 `<div>`/22 `</div>`, 8/8 `<details>`, 5/5 `<table>`, 6/6 `<pre>`; all five tables have matching header and body cell counts. All ten internal links resolve to files that exist.
+
+**Module test — the 12 numeric answers.** Q1 EAR 9.3807% (and "understates by 0.38 percentage points" ✓); Q2 NPV £275.3391 with all three discount factors ✓; Q3 annuity £1,840.0218, plus the perpetuity sanity bound £4,166.67 and the annuity-due £1,950.4231 ✓; Q4 bond 102.7751 ✓; Q5 modified duration 3.8095 and the −0.95% for 25 bp ✓; Q6 σ = 13.7405% and the 16% weighted-average bound ✓; Q7 minimum-variance weight 80/85 = 0.9412 and the "A is safer, 5% vs 10%" reading ✓; Q8 alpha = 1 pp and the 10.4% double-counting distractor ✓; Q10 annualised Sharpe 0.8119 and the 2.8125 distractor ✓; Q11 \(r_E\) = 12.45% and the 13.5% no-tax comparison ✓; Q12 WACC 8.7647% by both the weighted formula and \(r_U(1-\tau D/V)\), plus the 9.3824% distractor ✓; Q13 640,000 shares, £12.50 unchanged, and the £2.50 dividend alternative ✓. The MC keys (Q9 → 0, Q14 → 0) both point at the correct choice. The test does sample all nine lessons in order as the header claims, and the mark total is 40.
+
+**Question bank — 40 items.** Every `answer: 0` key points at a correct statement; I checked all 40 individually, including the ones with subtle distractors (continuous compounding \(e^r-1\) vs \(\ln(1+r)\); \(g<r\) convergence; NPV-vs-IRR units; convexity sign; the \(n-1\) correction making the estimate *larger*; \(w^*\) numerator carrying \(\sigma_B^2\); \(\sigma_i^2 = \beta_i^2\sigma_m^2 + \sigma_\varepsilon^2\); Sharpe scaling by \(\sqrt{12}\); \(\tau D\) with the rate cancelling; homemade leverage; asset substitution; Lintner smoothing). Embedded numbers recomputed and correct: (1.02)⁴ − 1 = 8.2432%; monthly Sharpe 0.25 → 0.8660 (not 3.0); τ = 0.20, D = £15m → £3m shield; 3,000,000/24 = 125,000 retired, 375,000 left, £9m/375,000 = £24, dividend alternative £6 → £18; 500 shares at £25 selling 60 → £1,500 + £11,000 = £12,500; £50m + £12m × 25% → £10.60 and 1,132,075 shares. The 8 flashcards are all correct, including \(\text{WACC} = r_U(1 - \tau D/V)\) and \(\beta_E = \beta_U(1 + D/E)\). The header's stated mix (25 retrieval, 6 proof, 2 interview, 7 conceptual = 40) matches the file exactly.
+
+**Registry.** `module-y2-corporate-finance-and-capital-markets.lessons.js` appends `y2-cf-l09` with a URL that resolves, prerequisites (`algebra` 3, `quant-finance-applications` 1) that match the lesson's stated prerequisites, and no clash with the base part's `y2-cf-l01`…`l08`. The build has picked all three parts up: `y2-cf-l09` and the new qbank text are present in `data/generated.js`, and the module test is present in `data/assessments.js`.
+
+**Conventions specifically hunted for and not found.** No variance-vs-standard-error confusion (Q6 asks for and returns a standard deviation; the covariance is carried in %² with units stated). No per-unit/per-1% Greek issues (none in scope). No compounding-convention errors — nominal-to-effective is handled correctly in Q1 and in qbank items 2 and 3, and the perpetuities are all consistently end-of-period. No leakage or look-ahead in the code (the code is deterministic algebra, no data, no seeds). No sign errors in the arbitrage proof (both directions carry the correct inequality). No book-vs-market-value slips: every equity value in the lesson is the residual \(V_L - D\) at market, and the WACC items all specify market weights. No mis-stated null hypotheses (the only inference item, Q9, is about the distribution of the maximum, which it states correctly).
+
+### False positives I raised and then withdrew (16)
+
+Recorded for honesty, because the brief asks for it:
+
+1. "The buyback … raised the price in exactly the same proportion" (line 118) — reads as an absolute claim, but the surrounding sentence compares the two *policies* (£20 vs £25 against £3.00 vs £3.75), where +25% is right. Withdrawn.
+2. Same for the flashcard "the price rose from £20 to £25 in the same proportion". Withdrawn.
+3. "a repurchase raises EPS whenever the earnings yield on the cash used exceeds the return the cash was earning" — I derived the condition and it is exactly \(r_{cash} < X/(nP)\). Correct. Withdrawn.
+4. Prop II table rows where the rounded weights give 12.0003% / 11.9994% — display rounding of a 4-dp weight, not a computational error. Withdrawn.
+5. \(0.06 \times 0.75 \times 0.888889 = 0.04\) in the tax-adjusted Prop II line — exact. Withdrawn.
+6. Checkpoint 1(d)'s "proportional 25% (50 shares)" — I initially read 25% as arbitrary; it is 12,500/50,000. Withdrawn.
+7. Fractional share count 117,647.06 — I checked the price identity holds to the cent and the lesson flags the idealisation explicitly. Withdrawn.
+8. Module test Q12's identity cross-check — verified it is the correct MM-with-tax identity for the \(r_E\) used, not a circular restatement. Withdrawn.
+9. Solution 1's "assets and share count both fell by 12%" — both are exactly 12%. Withdrawn.
+10. Solution 3(b)'s 0.082444 (true value 0.0824445) — truncation at 6 dp, consistent with the stated convention. Withdrawn.
+11. qbank item 23's "a DIVIDEND of the same £3m would pay £6 per share and drop the price to £18" — correct on 500,000 shares. Withdrawn.
+12. Module test Q8's 10.4% distractor — correct for \(r_f + \beta E[R_m]\). Withdrawn.
+13. Module test Q10's 2.8125 distractor — correct for ×12. Withdrawn.
+14. Module test Q3's £1,950.4231 annuity-due — correct. Withdrawn.
+15. Diagnosis paragraph's 8.47% and £10,625,000 — both correct for the deliberately-wrong calculation being illustrated. Withdrawn.
+16. `\(g<0\)` and `\(|a|<1\)` as KaTeX hazards — `<` is followed by a digit, which the HTML parser leaves as text; the hazard rule is `<` followed by a letter. Withdrawn.
+
+## Not checked / out of scope
+
+- The eight earlier lessons (`lesson-01`…`lesson-08`) and their quizzes, except where I had to read a specific question to test a duplication claim (lesson-02 Q1, lesson-03 Q2, lesson-04 Q5, lesson-07 Q5, lesson-08 Q3, lesson-09 quiz in full).
+- `data/parts/assessments-y2-corporate-finance-and-capital-markets.js` (the pre-existing exam and problem sets) — I read only its question stems, to test the new test's distinctness claim; I did not verify its arithmetic.
+- `data/parts/module-y2-corporate-finance-and-capital-markets.js` (base part) — read only for its 7 question stems, 14 flashcard fronts and lesson ids, for the duplication comparison. Its own numbers were not re-verified.
+- The module hub page `content/year-2/corporate-finance-and-capital-markets.html` — I confirmed it exists but did not check that its formula sheet, topic checklist or assessment list were updated to mention lesson 9, which the lesson's "Next action" section promises they are.
+- Whether the mark-descriptor convention flagged in A6-CORPOR-010 is a platform-wide pattern (that would require reading other modules' exam parts).
+- Rendering behaviour in a browser (KaTeX output, quiz interactivity, `pyrunner` in Pyodide) — checked statically and by executing the Python locally, not in the page.
+- `mistake-patterns` ids (`algebra-slip`, `conditions-ignored`, `notation-misread`, `units-scaling`, `compounding-convention`, `wrong-limits`, `probability-misinterpretation`, `causal-misinterpretation`) were not validated against `data/mistake-patterns.js`; that roster check belongs to `tools/check_rosters.py`.
+
+### A6-DERIVA-001
+- **Severity:** medium
+- **File:** `data/parts/assessments-y3-derivatives-and-structured-products-extra.js`
+- **Location:** problem set `ps-y3-derivatives-and-structured-products-timed-2`, Q5(d) — appears **twice**: in `markScheme` (Q5 line, "(d) B1 redemptions …") and in `solutionsHtml` (Q5 part (d))
+- **Evidence:** "A five-year deposit turns 100 into \(100e^{0.15} = 116.183424\), so the note matches it when \(0.85g\times100 = 15.027380\), that is \(g = 19.0393\%\)"; mark scheme: "deposit \(100e^{0.15} = 116.183424\) so the note matches it at \(g = 15.027380/85 = 19.0393\%\)"
+- **Reproduction:**
+  ```python
+  from math import exp
+  dep = 100*exp(0.03*5)          # 116.18342427282831
+  excess = dep - 100             # 16.18342427282831   <- the number that belongs here
+  print(16.183424/85)            # 0.19039322352941174  -> 19.0393%  (the stated answer)
+  print(15.027380/85)            # 0.17679270588235296  -> 17.6793%  (what the stated step gives)
+  ```
+  `15.027380` is the *four-year, r = 3.5%* figure from lesson 5's capital-protected note (`100e^{0.14} − 100`), carried across into a five-year, r = 3.0% question.
+- **Expected:** `0.85g × 100 = 16.183424`, hence `g = 16.183424/85 = 19.0393%`.
+- **Actual:** the stated intermediate is `15.027380`; a candidate reproducing the mark scheme's own arithmetic obtains 17.6793%, not the 19.0393% the same sentence asserts.
+- **Recommended minimal fix:** replace `15.027380` with `16.183424` in both the `markScheme` and `solutionsHtml` occurrences. The final answer 19.0393% is already correct and needs no change.
+- **Confidence:** high
+
+---
+
+### A6-DERIVA-002
+- **Severity:** low
+- **File:** `content/year-3/derivatives-and-structured-products/lesson-03-black-scholes-implied-vol-surface.html`
+- **Location:** line 204, "Where the solvers fail…" → *Failure 2*; and line 691, Complete solutions → Solution 3(a)
+- **Evidence:** "The no-arbitrage floor is \(S_0-Ke^{-rT}=152.40-101.744050=50.655950\), so the quote is 0.005950 *below* the floor"; and "The quote 50.60 is below it by 0.005950"
+- **Reproduction:**
+  ```python
+  from math import exp
+  floor = 152.40 - 105*exp(-0.042*0.75)   # 50.65594957235734
+  print(floor - 50.60)                    # 0.05594957235734199
+  ```
+- **Expected:** 0.055950 below the floor.
+- **Actual:** 0.005950 (out by a factor of ten), in two places.
+- **Recommended minimal fix:** change `0.005950` to `0.055950` at both occurrences.
+- **Confidence:** high
+
+---
+
+### A6-DERIVA-003
+- **Severity:** low
+- **File:** `content/year-3/derivatives-and-structured-products/lesson-04-greeks-delta-hedging.html`
+- **Location:** line 190, central worked example, Step 5 "Scale to the position" table, Rho row
+- **Evidence:** "Rho | −24.99 per basis point | Small — 100 basis points of rate rise costs about 2,499, under one per cent of the premium."
+- **Reproduction:**
+  ```python
+  premium = 10000*8.007997     # 80079.97  (short 10,000 calls at 8.007997)
+  print(2498.88/premium)       # 0.031205  -> 3.12%
+  ```
+  (position rho = −10,000 × 24.988808 = −249,888.08 per unit of r → −24.9888 per bp → −2,498.88 for 100 bp; the −24.99 and −2,499 figures themselves are correct.)
+- **Expected:** about 3.1% of the premium.
+- **Actual:** "under one per cent of the premium" — understates rho's relative size by a factor of roughly three. (No other quantity on the page is 249,888/…; "premium" is unambiguous here.)
+- **Recommended minimal fix:** replace "under one per cent of the premium" with "about 3% of the premium" (the qualitative point — rho is the smallest of the five — survives unchanged).
+- **Confidence:** high on the arithmetic; medium on authorial intent.
+
+---
+
+### A6-DERIVA-004
+- **Severity:** low
+- **File:** `content/year-3/derivatives-and-structured-products/lesson-04-greeks-delta-hedging.html`
+- **Location:** line 180 (worked example, "The theta arithmetic in full") and line 642 (Complete solutions → Solution 1, Theta)
+- **Evidence:**
+  - line 180: "the first term is \(-100\times0.390923\times0.25/(2\times0.707107)=-9.773074/1.414214=-6.910449\); the second is \(-0.04\times98.019867\times0.509872=-1.999262\); the sum is \(-8.909711\)"
+  - line 642: "First term: \(-\dfrac{9.773074}{1.414214}=-6.910449\). Second term: … \(+0.04\times98.019867\times0.490128=+1.921532\). Sum: \(\Theta_p=-4.988917\)"
+- **Reproduction:**
+  ```python
+  print(9.773074/1.414214)              # 6.9106048  (not 6.910449)
+  print(0.04*98.019867*0.509872)        # 1.9991034  (not 1.999262)
+  print(0.04*98.019867*0.490128)        # 1.9216913  (not 1.921532)
+  # full precision: first term 6.910606819, call 2nd 1.999104647, put 2nd 1.921690046
+  ```
+- **Expected:** first term −6.910607, call second term −1.999105, put second term +1.921690.
+- **Actual:** the three stated components are each out by ≈1.6 × 10⁻⁴; the *totals* (−8.909711 and −4.988917) are correct, so the error is confined to the displayed decomposition. A learner redoing the stated division 9.773074/1.414214 does not obtain the stated 6.910449.
+- **Recommended minimal fix:** replace −6.910449 → −6.910607 (both places), −1.999262 → −1.999105, +1.921532 → +1.921690.
+- **Confidence:** high
+
+---
+
+### A6-DERIVA-005
+- **Severity:** low
+- **File:** `content/year-3/derivatives-and-structured-products/lesson-05-spreads-exotics-structured-products.html`
+- **Location:** Complete solutions → Solution 5(d) (five-year note, issuer credit spread)
+- **Evidence:** "…the budget after costs would be \(100-82.283466-1.50=16.216534\) and the fair participation \(16.216534/18.60=0.871857=87.19\%\). The comparison shows that an investor … could obtain **87.26%** participation … against the 65% the note offers … a gap of 22.19 percentage points"
+- **Reproduction:**
+  ```python
+  from math import exp
+  z = 100*exp(-(0.03+0.009)*5)   # 82.28346580560184
+  P = (100 - z - 1.50)/18.60     # 0.8718566771181808 -> 87.19%
+  print(87.19 - 65)              # 22.19  <- the gap quoted two clauses later
+  ```
+- **Expected:** 87.19% (as computed in the same sentence, and as required by the 22.19-point gap quoted immediately afterwards).
+- **Actual:** 87.26% — internally inconsistent with both the displayed calculation and the follow-on arithmetic.
+- **Recommended minimal fix:** change "87.26%" to "87.19%".
+- **Confidence:** high
+
+---
+
+### A6-DERIVA-006
+- **Severity:** low
+- **File:** `content/year-3/derivatives-and-structured-products/lesson-04-greeks-delta-hedging.html`
+- **Location:** line 235 ("Three things to take from the table") and line 576 (Common mistakes, second face of "Confusing the two volatilities, and the two thetas")
+- **Evidence:** "the financing benefit of \(+0.007933\) … Confusing the two is the commonest error … and the difference is **29% of the theta figure**"; and "At the working parameters those are \(-0.035356\) and \(-0.027423\), a difference of **29% of the theta figure**."
+- **Reproduction:**
+  ```python
+  theta_dt = 0.035355997879125356      # |Theta|*dt
+  carry    = 0.027423042931137124      # 0.5*Gamma*S^2*sigma_i^2*dt
+  d = theta_dt - carry                 # 0.007932954947988232
+  print(d/theta_dt)   # 0.2244  -> 22.4% of the THETA figure
+  print(d/carry)      # 0.2893  -> 28.9% of the CARRY figure
+  ```
+- **Expected:** the difference is 22.4% of the theta figure (equivalently 28.9% of the carry figure).
+- **Actual:** "29% of the theta figure" — 29% is the ratio to the *other* number, not to theta.
+- **Recommended minimal fix:** either "22% of the theta figure" or "29% of the true carry"; whichever is chosen, apply it at both occurrences.
+- **Confidence:** high on the arithmetic; medium on whether "the theta figure" was meant as the denominator (the wording is what makes it wrong).
+
+---
+
+### A6-DERIVA-007
+- **Severity:** low
+- **File:** `content/year-3/derivatives-and-structured-products/lesson-01-forwards-futures-payoffs-parity.html`
+- **Location:** line 262–263, "Bound 4: a dividend can make early exercise of a call optimal"
+- **Evidence:** prose — "Exercising immediately before \(t_1\) obtains the share and the dividend: value \(S_{t_1}-K+D\) **where \(S_{t_1}\) is the cum-dividend price**. Holding instead leaves a call on the ex-dividend share, worth at least \((S_{t_1}-D)-Ke^{-r(T-t_1)}\)." Display — \(S_{t_1}-K+D\ >\ S_{t_1}-D-Ke^{-r(T-t_1)}+D\).
+- **Reproduction:** with \(S_{t_1}\) cum-dividend, exercising just before the ex-date delivers the share (which still carries the entitlement), worth \(S_{t_1}-K\), not \(S_{t_1}-K+D\); and the continuation value is the prose's \((S_{t_1}-D)-Ke^{-r(T-t_1)}\), not that quantity plus \(D\). The display's right-hand side therefore contradicts the prose statement two lines above it by exactly \(+D\). Because the spurious \(+D\) appears on **both** sides it cancels, so the stated conclusion \(D>K(1-e^{-r(T-t_1)})\) is correct and the numerical threshold \(75(1-e^{-0.012})=0.894622\) reproduces exactly.
+- **Expected:** either \(S_{t_1}-K > S_{t_1}-D-Ke^{-r(T-t_1)}\) (cum-dividend reading, matching the prose), or \(S_{t_1}-K+D > S_{t_1}-Ke^{-r(T-t_1)}\) with \(S_{t_1}\) relabelled ex-dividend.
+- **Actual:** the two conventions are mixed inside one derivation; the displayed inequality does not match the continuation value stated in the immediately preceding sentence.
+- **Recommended minimal fix:** delete the trailing `+D` on the right-hand side of the display and the `+D` on the left, keeping the cum-dividend labelling — i.e. `$$S_{t_1}-K\ >\ S_{t_1}-D-Ke^{-r(T-t_1)}\quad\Longleftrightarrow\quad D\ >\ K(1-e^{-r(T-t_1)}).$$`
+- **Confidence:** high (the conclusion is unaffected; this is a derivation-step defect, not a wrong answer).
+
+---
+
+### A6-DERIVA-008
+- **Severity:** low
+- **File:** `data/parts/module-y3-derivatives-and-structured-products.qbank.js`
+- **Location:** questions array, calculation question "A commodity trades at 60 with continuous storage costs of 2% a year…" (38th question object), choice `[0]` vs its `explain`
+- **Evidence:** choices are `["61.23", "64.35", "63.08", "58.85"]`, `answer: 1`; the explanation says "subtracting the storage rate gives \(60e^{0.03} = 61.83\), which treats a cost as a dividend."
+- **Reproduction:**
+  ```python
+  from math import exp
+  print(60*exp(0.03))   # 61.82727...  -> 61.83, not 61.23
+  print(60*exp(0.07))   # 64.35047...  -> the keyed answer, correct
+  print(60*exp(0.05))   # 63.07704...  -> distractor [2], correct
+  ```
+- **Expected:** the distractor generated by the named error is 61.83.
+- **Actual:** the offered distractor is 61.23, so the explanation names a value that is not among the choices. The **answer key itself is correct** (`answer: 1` → 64.35); only the distractor/explanation pairing is broken.
+- **Recommended minimal fix:** change choice `[0]` from `"61.23"` to `"61.83"`.
+- **Confidence:** high
+
+---
+
+### A6-DERIVA-009
+- **Severity:** low
+- **File:** `content/year-3/derivatives-and-structured-products/lesson-01-forwards-futures-payoffs-parity.html`
+- **Location:** confidence-check quiz `y3-derivatives-and-structured-products-l01-check`, question 2 (numeric, answer 3.47, tolerance 0.03)
+- **Evidence:** "A **one-year** European call struck at \(K=110\) … is quoted at \(c=8.40\); the continuously compounded rate is \(r=3.6\%\) and the options have \(T=0.75\) years to run."
+- **Reproduction:**
+  ```python
+  from math import exp
+  print(8.40 - 112 + 110*exp(-0.036*0.75))   # 3.4697  (matches the key and the explanation)
+  print(8.40 - 112 + 110*exp(-0.036*1.00))   # 2.5108  (a reader taking "one-year" literally)
+  ```
+  2.5108 is 0.96 outside the ±0.03 tolerance, so the ambiguity is graded as wrong.
+- **Expected:** a single, consistent maturity.
+- **Actual:** the stem says "one-year" and then supplies `T = 0.75`. The worked explanation uses 0.75 throughout, so the key is right; the stem is internally inconsistent.
+- **Recommended minimal fix:** delete "one-year" (or change it to "nine-month") in the stem.
+- **Confidence:** high
+
+---
+
+## Checked but correct
+
+Everything below was independently recomputed and **agrees**; it is recorded so the next verifier need not repeat it.
+
+**Lesson 1 — forwards, futures, payoffs, parity (≈70 numbers).** All three cost-of-carry examples (76.0023; 1897.3373 with the 30.8426-point dividend effect and the 1.6% claim; 66.2586 and the 66.2551 lump-sum variant); the implied convenience yield 0.033121; both "stop and practise" answers (2470.5020, the shorted 0.9936867 units, 0.5020 profit; and 49.5025 / −0.297508 / +0.300498). The put–call parity worked example end to end: \(Ke^{-rT}=73.2214\), \(c-p=0.978572\), the model cross-check \(c=6.314965\), \(p=5.336393\) at σ=28% and \(c=p=5.851243\) at \(K=F_0\); the arbitrage gap +0.371428, the four legs, the five-state settlement table (every row nets to zero), 0.380450 at maturity, £3,714.28 on 10,000 shares, and the reverse case (−0.528572 / 0.541411). The payoff-vs-profit table including all financed columns (premiums 6.4684 and 5.4660) and both break-even pairs (81.3150 / 81.4684, 69.6636 / 69.5340). The five-day margin account, the £1,520 call, the −£190 total and the −0.6867 timing cost. The two-period futures-vs-forward model by four independent routes (104.613750 / 104.298661 / +0.315089; −0.271315 reversed; 104.550000 deterministic) and \(B(0,2)=0.95878508\). Early-exercise bounds: 21.7786 vs intrinsic 20, \(K(1-e^{-rT})=1.7786\), BS 22.5040, the put thresholds 1.7786 and 16.0029, and the dividend threshold 0.894622. Debugging block: 73.262312, 73.221428, 0.040884, \(e^{0.048}-1=4.917066\%\), \(\ln 1.048=4.688359\%\), and the 0.041875 shortfall.
+
+**Lesson 2 — binomial (≈90 numbers).** The one-period desk example both ways (Δ = 0.416667, B = −28.052805, c = 5.280528; put Δ = −0.583333, B = 53.135314, p = 6.468647; parity −1.188119) and both "stop and practise" sets including the \(S_1^2/100\) claim (66.059406). The CRR moment table at n = 4/12/52/252/2520 — all 25 entries reproduce to the printed digit. The full four-step tree: u/d/R/q = 1.161834 / 0.860708 / 1.010050 / 0.495945; every share node and every call node; the binomial-sum cross-check 9.847792; \(\mathbb E^Q[S_T]=83.264862=80e^{0.04}\); parity 1.215266; European put 8.632526; BS 10.086240. The self-financing roll-forward along up-up-down-up (Δ = 0.575043 → 0.780488 → 0.969307 → 0.928543, bonds −36.155688 → −73.544276, terminal 25.988705). The complete American-put node table (all 10 nodes, three exercises, premium 0.603911 = 7.00%, and the European 21.110834 at the (2,2) node). Continuous yield δ = 2.5%: q = 0.475047 and prices 8.741089 / 9.002919 / 8.971513 / 8.973327 against BS 8.973494. Discrete cash dividend: \(S^*_0=87.088663\), the whole reconstructed tree, the cum-dividend exercise tests 57.582212 and 22.182591 against continuations 55.398126 and 19.998505, European 14.692844, American 15.739722, premium 1.046878 (7.13%), threshold 0.815914. The whole 19-row convergence table plus the averaging column, and every ratio claim (18×, 14×). All eight practice solutions, including the n = 2 tree (q = 0.498825, c = 6.962087, p = 5.473281, BS 7.760257, 10.3% shortfall), the n = 3 American put (q = 0.492117, European 13.507594, American 13.835733, premium 0.328139 = 2.43%, exercise at (2,2) only, and the 22.452288-vs-21.798070 propagation), the q-expansion check (0.495833 vs 0.495945, gap 1.1 × 10⁻⁴) and the n = 161 averaging (10.073706 → 10.087027, +0.000787).
+
+**Lesson 3 — Black–Scholes and implied vol (≈75 numbers).** The forward problem step by step (d₁ = 0.177351, d₂ = −0.047816, N = 0.570384 / 0.480932, \(Ke^{-rT}=150.193598\), c = 14.693621, p = 12.487220, vega 51.831723). The Monte Carlo verification table (all five rows) and the z-score −0.094; the tree route 14.693899 / 14.694344. The Newton–Raphson table (0.20 → 0.2928588332 → 0.2929413021 → 0.2929413023) and the eight-row bisection table; the vega reconciliation 3.29 × 0.5183 = 1.71. Both solver failures: the 1.011 × 10¹⁴ step from a 1.19 × 10⁻¹⁵ vega, the 19.2714% answer from a σ = 1.20 start, and the full walk 0.400000 → 0.277863 → 0.217527 → 0.173409 → 0.107001 → −17.396262 with vega 3.20 × 10⁻³. The entire 9 × 5 Merton jump-diffusion implied-vol surface (45 cells, all exact), the mean jump −0.134978, total variance 0.056250 / 23.7171%, the 4.6217 and 0.7508 skew spreads, the full one-σ mispricing ladder (9 rows, both error columns), the seven-row ATM-forward term structure with total variances, and the forward variance 0.054415 → 23.3271%. All eight practice solutions, including vega 25.166278 / 0.251663 and the 5.080997 revaluation, the 0.068737 \(N(d_1)-N(d_2)\) gap, the Newton step 0.014736 → 5.200417 and the 890× error reduction, and the three-month vegas 0.0914 / 0.3006 / 0.0608.
+
+**Lesson 4 — Greeks and delta hedging (≈80 numbers).** The density identity 39.092296 = 39.092296 and the cancelling terms 2.211394. The complete Greek set at S = K = 100, r = 4%, σ = 25%, T = 0.5 (delta 0.579856, gamma 0.022114, vega 27.642427, theta −8.909711, rho 24.988808) and every desk-unit conversion; the two parity identities (−3.920794 = −rKe^{-rT}, 49.009934 = KTe^{-rT}); the BS-PDE residual −1.39 × 10⁻¹⁵; gamma at 6 months / 1 week / 1 day (0.022114 / 0.113197 / 0.253280, ratios 11.5 and 2.24); vega at T = 1 (38.306483). The gap analysis: exact −435.61 / −448.20 at ±2 and −2,652.69 / −10,086.30 / −35,758.01 at +5% / +10% / +20% against the quadratic figures. The break-even 1.574852 and the whole nine-row daily P&L table including the financing term +0.007933. The hedging simulation (six frequencies, means, sds, sd√n constants 5.715 → 6.189, all five sd ratios against their √ predictions, the 2.8% extrapolation error, 2.2% of paths beyond 0.5). Transaction-cost, volatility-misestimation and stale-delta blocks including \([c(\sigma_i)-c(\sigma_r)]e^{rT}\) = −1.410371 / −2.820247 / +2.811891. The jump table and both approximation-error percentages (4.4/9.6 and 3.0/23.7). The broken-clock debugging block (0.001984 → delta 0.505064 vs 0.579700; 0.817594 vs 0.601613; sd ratio 5.7×). The book example (all three positions, totals −3,012.98 / −147.1383 / −8.5899 / −8,282.3 / +3,152.4; hedge 277.5393 contracts, residual delta −35.5296, residual vega −2,913.6 = 35.2%, theta collapse to +58.8). All six practice solutions. Delta's dependence on the marking volatility (0.583998 / 0.579856 / 0.579395).
+
+**Lesson 5 — spreads, exotics, structured products (≈100 numbers).** The full strike ladder (10 prices), all five profit tables (45 cells), all five Greek rows, the butterfly put/call parity to 10⁻¹⁴, the collar credit 1.729293 and the zero-cost strike 117.2203, and all four risk-neutral probabilities quoted for the combinations (0.4213, 0.3035, 0.4163, 0.3482). The capital-protected note end to end: ZCB 86.935824, d₁ = 0.35 / d₂ = −0.05, call 17.052363, budgets 13.064176 / 11.864176, participations 76.61% / 69.57%, hedge cost 97.167241, margin 2.832759 = 2.83% = 0.7082%/yr, the nine-row scenario table against both benchmarks, the two break-evens (+25.0456%, −7.6884%) and the region probability 1 − 0.2713 − 0.4404 = 0.2883, the 3 × 3 stress grid (all nine cells and both bracketed margins), and the credit adjustment 82.861471 / 4.074353 / 1.0186% / 93.47%. Digitals: 0.499776, the four-row convergence table, the skew correction 0.527419 (+5.53%) and both smile-consistent spreads. Barriers: λ = 1.14, the two reflection weights, \(c_{di}=1.091236\), \(c_{do}=6.916761\) (86.37%), knock-out probability 0.5430, the BGK shift to 89.178019 and 7.131740. Asians: Var(ln G) = 0.010541, sd 0.102669, ratio 0.580786 → 1/√3, effective vol 14.43%, geometric exact 4.406507, CV estimate 4.554751, 43.12% discount, and the continuous-averaging debugging value 4.378450 with its 0.028057 / 0.028887 / 82-se consequences. **The barrier reverse convertible was re-derived from scratch** (no code block backs it): the Reiner–Rubinstein down-and-in put reproduces 4.831829 continuous and 4.614900 at the BGK-shifted barrier 69.360681 exactly; my own 200,000-path daily simulation gives 4.604 ± 0.025 raw and a control-variate estimate consistent with the page's 4.608100, a vanilla-put correlation of 0.8079 (page: 0.808192) and hence a variance reduction of 2.88× (page: 2.9×), and a daily-monitored touch probability of 0.1573 (page: 0.1569). The coupon C = 8.334210, the split 3.561971 / 4.772239 (57.3%), the plain-put coupon 12.847074 and the 4.512864 = 35.1% barrier effect all reproduce. All seven practice solutions, including the butterfly-as-density estimate 0.022419 vs the exact 0.022561 (0.63% low), \(\mathbb Q(95<S_T<105)=0.222774\), the super-replicating spread 0.510862, the 1,822 vs 1,825 variance-reduction reconciliation, and the capped/averaged-note questions.
+
+**Variance-reduction trap explicitly cleared.** The module states the Asian control variate as a **variance** reduction of 1,825× with ρ = 0.999726 (1/(1−ρ²) = 1,825.0) and separately quotes the standard errors 0.015067 → 0.000353 (ratio 42.68 = √1,825). The reverse-convertible control variate is quoted as 2.9× from ρ = 0.808192 (1/(1−ρ²) = 2.879). Both are correct; neither confuses the variance factor with the standard-error factor.
+
+**Assessment keys.** All 55 qbank items: every `answer` index points at the genuinely correct choice, and every calculation item (forward with storage 64.3505; q = 4/7; two-step call 3.1137; BS call 2.7929; American put 2.3490; short-put hedge "sell 1,900"; gamma gap −540; digital 0.6138; participation 83.5%; RC coupon 9.43) reproduces, as do all the illustrative figures inside the explanations. All 27 lesson-quiz items reproduce, including the distractor arithmetic quoted in the explanations (343.59; 13.33; 3.2000; 1.077884; 172%; 1.3086; 8.17). All 14 module-test items reproduce (3258.1215; 2.8578; 5.1282; 0.6056; 0.4050; 32.2530; −251.2; 0.8699; 89.36%) with their distractor arithmetic (3302.4044/44.28; 3.90; 0.1635; 2.03/26.80; 95.41%). All 5 problem-set questions reproduce, including the complete three-step CRR tree (u/d/R/q = 1.161834/0.860708/1.012578/0.504342, European put 6.493091, American put 6.677634 with the single exercise node at S = 44.449093, call 6.775037, parity 0.281946, BS 6.046916), the full Greek set at S = 250 (7.573017; 0.407737; 0.014117; 48.528167; −24.183231; 23.590309 and all unit conversions; position figures −815.4740 / −28.2346 / −970.5633 / +132.5109; break-even 3.464674; quadratic −508.2223 vs exact −510.7754 and −501.6628), the exotics question (digital 11.646831 vs spread 11.647456; DO 24.662543 = 92.83%; effective vol 17.3720%; se 0.15 and 2,250,000 paths) and the capped note (61.79% / 114.58% / margin 4.337552).
+
+**KaTeX.** Zero remaining `<letter` hazards inside math delimiters across all eight files (the platform-wide fix holds for this module).
+
+---
+
+## Not checked / out of scope
+
+- `data/parts/module-y3-derivatives-and-structured-products.js` (the pre-existing module registry, including the earlier 40-mark problem set `ps-y3-derivatives-and-structured-products` and the hub confidence check `y3-derivatives-and-structured-products-quiz`) — the brief named only the `.lessons.js`, `.qbank.js` and `assessments-…-extra.js` parts. The header comments of the extra file assert non-overlap with those sets; **the non-overlap claim itself was not verified** because the older set is out of scope.
+- `data/parts/module-fc-derivative-applications.js` — a different module.
+- The 8 flashcards in `qbank.js` were read for numeric claims (43.12%, σ/√3, the BGK shift, the participation formula — all consistent with the verified lesson values) but their pedagogic framing was not audited.
+- Non-numeric prose (learning objectives, "why this matters", interview scripts, resource lists) was read for factual claims that would mislead a learner but not audited for style; no wording preferences are reported.
+- Rendering/layout, build integration (`tools/build.py` output), cross-module link targets, and the module hub page were not exercised.
+- The Monte Carlo figures for the *reverse convertible* (4.608100, se 0.014963, 0.1569, 0.808192) are prose-only with no seeded code block on the page; I reproduced them to within sampling error with my own seed but cannot confirm bit-for-bit reproducibility of the author's run. If exact reproducibility is a platform requirement, this paragraph is the one place in the module where a simulation result is asserted without runnable code behind it.
+
+### A6-ECON1A-001
+
+- **Severity:** medium
+- **File:** `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-out.html`
+- **Location:** "Confidence check" quiz, quiz id `y2-econometrics-1-l09-check`, question 3 (`"Frisch-Waugh-Lovell says the multiple-regression coefficient on \(x_1\) equals the coefficient from regressing:"`), choice index **2**; line 529.
+- **Evidence:** the choice offered as a wrong answer (pattern tag `"notation-misread"`) is
+
+  > "the residuals of \\(y\\) on the other regressors, against \\(x_1\\) itself, with the other regressors still included"
+
+  with `"answer": 0`.
+- **Reproduction:** the described regression — dependent variable `ỹ = M₂y`, regressors `[x₁, W]` where `W` is the other-regressor block — returns exactly the full-regression coefficient, because by FWL applied to *that* regression the coefficient on `x₁` is `x̃₁'M₂ỹ / (x̃₁'x̃₁) = x̃₁'M₂M₂y / (x̃₁'x̃₁) = x̃₁'ỹ / (x̃₁'x̃₁) = β̂₁`.
+
+  ```python
+  import numpy as np
+  rng = np.random.default_rng(7); n = 100
+  x1 = rng.normal(size=n)
+  W  = np.column_stack([np.ones(n), rng.normal(size=(n,2)) + 0.4*x1[:,None]])
+  y  = 1 + 2*x1 + W[:,1:] @ np.array([0.7,-0.4]) + rng.normal(size=n)
+  X  = np.column_stack([W[:,0], x1, W[:,1:]])
+  bfull = np.linalg.lstsq(X, y, rcond=None)[0]
+  res   = lambda v, W: v - W @ np.linalg.lstsq(W, v, rcond=None)[0]
+  yt    = res(y, W)
+  print(bfull[1])                                      # 2.0986733268549917
+  print(np.linalg.lstsq(X, yt, rcond=None)[0][1])      # 2.0986733268549917  <- choice 2
+  ```
+- **Expected:** every distractor is false, so that a learner selecting it has made an identifiable error.
+- **Actual:** choice 2 is a true statement of a (less familiar) FWL variant, agreeing with the keyed answer to machine precision. A learner who knows the theorem well is marked wrong. The `explain` field does not mention this variant — it discusses a *different* one ("regressing raw \\(y\\) on \\(\tilde x_1\\)"), which is not among the choices.
+- **Recommended minimal fix:** change the distractor to something false, e.g. "the residuals of \\(y\\) on the other regressors, against \\(x_1\\) itself, with the other regressors **dropped**" (that half-residualised simple regression does *not* reproduce β̂₁), and keep `answer: 0`.
+- **Confidence:** high
+
+---
+
+### A6-ECON1A-002
+
+- **Severity:** medium
+- **File:** `data/parts/module-y2-econometrics-1.qbank.js`
+- **Location:** lines 129–133, retrieval question 25 (`"The Frisch–Waugh–Lovell theorem states that the multiple-regression coefficient on \(x_2\) equals the slope from:"`), choice index **2**.
+- **Evidence:**
+
+  > choices[2]: "Regressing \\(y\\) on the residuals of \\(x_2\\), without residualising \\(y\\)"  — `answer: 0`
+
+  and the question's own `explain` concedes it: *"(Residualising only \\(x_2\\) also reproduces the coefficient, because the residual maker is idempotent and symmetric, but the symmetric statement is the one to remember …)"*.
+- **Reproduction:** same script as A6-ECON1A-001; `y` regressed on `[1, x̃₂]` gives `2.098673326854991` against the full-regression `2.0986733268549917` (agree to 15 s.f.). The lesson page itself states the identity twice (corollary "Residualising \\(y\\) is optional", line 200; solution 5, line 505).
+- **Expected:** the distractor should be false, or the stem should ask for *the* canonical statement rather than what the coefficient "equals".
+- **Actual:** two of the four choices are true; the `explain` acknowledges this but the grader still marks choice 2 wrong. This is the sharper case of the two, because the true-distractor status is documented in the item itself.
+- **Recommended minimal fix:** replace choice 2 with a false variant (e.g. "Regressing the residuals of \\(y\\) on the residuals of \\(x_2\\) *after also residualising the other regressors on each other*"), or reword the stem to "…is most usefully stated as:".
+- **Confidence:** high
+
+---
+
+### A6-ECON1A-003
+
+- **Severity:** medium
+- **File:** all three content/data files with MC items (`…lesson-09….html`, `…qbank.js`, `assessments-y2-econometrics-1-extra.js`)
+- **Location:** every multiple-choice item added in this batch.
+- **Evidence:** **47 of 47** new MC questions carry `answer: 0` / `"answer": 0` — 40/40 in the qbank, 4/4 in the cumulative module test, 3/3 in the lesson confidence check. Not one correct answer sits at index 1, 2 or 3.
+- **Reproduction:**
+  ```bash
+  grep -c "answer: 0," data/parts/module-y2-econometrics-1.qbank.js       # 40
+  grep -n  "answer:" data/parts/module-y2-econometrics-1.qbank.js | grep -v "answer: 0,"   # (no output)
+  grep -n '"answer": 0' content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-out.html | wc -l  # 3
+  grep -n "answer: 0," data/parts/assessments-y2-econometrics-1-extra.js  # 4 hits
+  grep -n "shuffle\|Math.random" js/quiz.js                                # (no output — choices are NOT randomised)
+  ```
+  `js/quiz.js` line 76 renders `q.choices` with `forEach` in source order, so the displayed order is the authored order.
+- **Expected:** correct answers distributed across positions, so that the assessment measures knowledge rather than position.
+- **Actual:** a learner who always clicks the first option scores 100% on every new MC item in this module without reading. This weakens the qbank, the lesson quiz and the cumulative test simultaneously. (Context: the bias is platform-wide — `data/generated.js` shows 750/1066 answers at index 0 — so this is a systemic issue that this batch amplifies rather than one this batch invented.)
+- **Recommended minimal fix:** permute the choice arrays of roughly three quarters of the new items and update `answer` and the parallel `patterns` array (the `null` entry must move with the correct choice). No explanation text needs to change except where it says "Option 3 fails…" / "The last option is…" (qbank lines 112, 149, 176), which are position-referential and must be re-worded or re-indexed.
+- **Confidence:** high
+
+---
+
+### A6-ECON1A-004
+
+- **Severity:** low
+- **File:** `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-out.html`
+- **Location:** corollary 2 of the FWL proof (line 201) versus the second "Common mistake" trap box (line 431).
+- **Evidence:** the same sentence pattern with reciprocal factors —
+
+  - line 201: "A two-step regression run naively in software reports standard errors that are too small, **by the factor \\(\sqrt{(n-k)/(n-k_1)}\\)**"
+  - line 431: "packages that forget this report standard errors that are too small **by \\(\sqrt{(n-k_1)/(n-k)}\\)**"
+- **Reproduction:** with the page's own Block 2 design (`n = 200`, `k = 5`, second stage `k₁ = 1`):
+  ```python
+  import math
+  n, k, k1 = 200, 5, 1
+  print(math.sqrt((n-k)/(n-k1)))   # 0.989847  -> SE_naive / SE_correct
+  print(math.sqrt((n-k1)/(n-k)))   # 1.010256  -> SE_correct / SE_naive
+  ```
+  The page's own printed output is `SE_naive = 0.185181`, `SE_correct = 0.187071`, ratio `0.98990`. A third statement (line 346) uses the >1 convention: "the ratio is \\(\sqrt{(n-1)/(n-k)}\\)".
+- **Expected:** one convention used consistently, or the direction spelled out.
+- **Actual:** the two sentences assert reciprocal factors for the identical claim. Only line 201 matches "too small **by the factor** X" in the multiplicative sense that the page's own numbers demonstrate (0.9898 × correct = naive).
+- **Recommended minimal fix:** in line 431 write "…too small by the factor \\(\sqrt{(n-k)/(n-k_1)}\\)", matching line 201 and the Block 2 output; or rewrite both as "the correct SE is \\(\sqrt{(n-k_1)/(n-k)}\\) times the naive one".
+- **Confidence:** high
+
+---
+
+### A6-ECON1A-005
+
+- **Severity:** low
+- **File:** `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-out.html`
+- **Location:** paragraph after Block 4 (collinearity table), line 408.
+- **Evidence:**
+
+  > "The predicted factor is \\(\sqrt{\mathrm{VIF}}\\), and \\(\sqrt{7133.74} = 84.5\\) against the realised \\(77.5\\): the two differ because \\(s^2\\) **and the sample variance of \\(z_1\\)** also fluctuate from design to design"
+- **Reproduction:** `z1` is drawn once *outside* the loop (Block 4, line 382 of the file: `z1 = rng4.normal(size=n4)`), so its sample variance is identical in every row of the table. Re-running the block with diagnostics:
+  ```python
+  import numpy as np
+  rng4 = np.random.default_rng(2026); n4 = 200
+  z1 = rng4.normal(size=n4); SST1 = ((z1-z1.mean())**2).sum()
+  rows = []
+  for rho in [0.0,0.5,0.9,0.99,0.9999]:
+      z2 = rho*z1 + np.sqrt(1-rho**2)*rng4.normal(size=n4)
+      Xc = np.column_stack([np.ones(n4), z1, z2])
+      yc = Xc @ np.array([1.,2.,1.]) + rng4.normal(scale=1.0, size=n4)
+      bc = np.linalg.solve(Xc.T@Xc, Xc.T@yc); ec = yc - Xc@bc
+      s2 = ec@ec/(n4-3); se1 = np.sqrt((s2*np.linalg.inv(Xc.T@Xc))[1,1])
+      Wc = np.column_stack([np.ones(n4), z2])
+      r = z1 - Wc @ np.linalg.lstsq(Wc, z1, rcond=None)[0]
+      rows.append((1/(1-(1-(r@r)/SST1)), se1, s2))
+  print("SST1 (constant):", SST1)                       # 238.2556137128721, identical for every row
+  print("SE ratio          :", rows[-1][1]/rows[0][1])  # 77.5043
+  print("sqrt(VIF ratio)   :", np.sqrt(rows[-1][0]/rows[0][0]))  # 84.3883
+  print("sqrt(s2 ratio)    :", np.sqrt(rows[-1][2]/rows[0][2]))  # 0.9184
+  print("product           :", 84.3883*0.9184)          # 77.5043  <- exact decomposition
+  ```
+- **Expected:** the stated reason for the 84.5 vs 77.5 gap should be the reason that actually operates.
+- **Actual:** `SST₁ = 238.2556` is constant across all five rows — `z₁` never changes. The gap decomposes exactly into (a) the baseline row not being truly orthogonal (`VIF_base = 1.0017`, which turns `√7133.74 = 84.46` into `84.39`) and (b) the redrawn noise, `√(s²_last/s²_base) = 0.9184`. The named cause "the sample variance of \\(z_1\\)" contributes nothing, and a learner who tries to verify the claim will find it invariant.
+- **Recommended minimal fix:** replace "and the sample variance of \\(z_1\\)" with "and the baseline row is not exactly orthogonal (its own VIF is 1.0017)".
+- **Confidence:** high
+
+---
+
+### A6-ECON1A-006
+
+- **Severity:** low
+- **File:** `data/parts/module-y2-econometrics-1.qbank.js` and `data/parts/assessments-y2-econometrics-1-extra.js`
+- **Location:** qbank coding question 2 (lines 178–182) versus cumulative module test Q9 (lines 69–74).
+- **Evidence:** the two items are the same question, including overlapping distractors:
+
+  - qbank: *"In statsmodels, `sm.OLS(y, X).fit()` is run with X taken straight from a DataFrame of regressors. What has been forgotten?"* → answer "`sm.add_constant(X)` — statsmodels does not add an intercept automatically…"; distractors include "`cov_type='HC1'`" and "Converting the DataFrame to a NumPy array".
+  - module test Q9: *"A script runs `sm.OLS(y, X).fit()` with X taken straight from a DataFrame of three regressors…"* → answer "`sm.add_constant(X)` was omitted, so the model was fitted through the origin…"; distractors include "The standard errors were left at their classical setting" and "The DataFrame should have been converted to a NumPy array first". The two `explain` fields share near-identical sentences ("Unlike R's formula interface, statsmodels' array [API|interface] includes only the columns you supply / supplied…").
+- **Reproduction:** side-by-side read; `tools/check_duplicates.py` does **not** cover `EFDS.assessments`, only `EFDS.moduleData`, so it reports "no within-module duplicates" without inspecting the module test.
+- **Expected:** the cumulative test samples the module without reusing a bank item verbatim (the file header claims distinctness from "every lesson quiz", and the qbank header claims "none of their items is repeated").
+- **Actual:** a learner drilling the bank then sitting the test meets the same item twice, so the test measures recall of the bank rather than of lesson 7.
+- **Recommended minimal fix:** re-key the module test Q9 to a different lesson-7 failure (e.g. a `.fit()` on a design containing an all-ones column *plus* `add_constant`, or an index-misalignment between `y` and `X` after `dropna`).
+- **Confidence:** high
+
+---
+
+### A6-ECON1A-007
+
+- **Severity:** low
+- **File:** `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-out.html` and `data/parts/module-y2-econometrics-1.qbank.js`
+- **Location:** lesson confidence-check Q5 (line 540) versus qbank calculation/interpretation question 2 (lines 207–210).
+- **Evidence:** two near-identical items about de-meaning in a 500-firm panel give different dummy counts without stating the intercept convention:
+
+  - lesson quiz: "The slope equals that from including **499** firm dummies, but the residual variance must be computed with the degrees of freedom the dummies would have consumed"
+  - qbank: "The slope equals the coefficient from including **500** firm dummies, by Frisch–Waugh–Lovell — but the degrees of freedom must be adjusted by hand"
+- **Reproduction:** both are correct under their implicit conventions (499 dummies *plus* an intercept; 500 dummies *without* an intercept — the qbank `explain` confirms the latter with "500 group means were also fitted"). Neither says which. Including 500 dummies **and** an intercept is the dummy-variable trap that the same lesson warns about at line 83 and the same qbank tests at line 74.
+- **Expected:** consistent counting, or an explicit "(with an intercept)" / "(without an intercept)".
+- **Actual:** the two statements read as contradictory to a learner meeting both, and one of the readings is the very error the module elsewhere flags as fatal.
+- **Recommended minimal fix:** add "(alongside the intercept)" to the lesson quiz choice and "(with no separate intercept)" to the qbank choice.
+- **Confidence:** high
+
+---
+
+### A6-ECON1A-008
+
+- **Severity:** low
+- **File:** `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-out.html`, `data/parts/module-y2-econometrics-1.qbank.js`, `data/parts/assessments-y2-econometrics-1-extra.js`
+- **Location:** lesson line 123 and line 172; qbank lines 34–42; module test Q6 (line 55).
+- **Evidence:** the lesson introduces the decomposition with never-defined abbreviations in one convention —
+
+  > "gives \\(\mathrm{SST} = \mathrm{SSE} + \mathrm{SSR}\\), which is where \\(R^2 = \mathrm{SSE}/\mathrm{SST}\\) comes from" (line 123)
+
+  and the Python output prints `SSR = 12.0` for the **residual** sum of squares — while the qbank and the module test use the letter-permuted convention, "TSS = ESS + RSS" (qbank line 35) and "the restricted model has RSS = 200" (module test Q6).
+- **Reproduction:** the abbreviations are never expanded anywhere in the lesson. `SSE` is "explained sum of squares" in Wooldridge but "error sum of squares" in Greene, Hayashi, most statistics texts and every major software package; under that reading line 123 says `R² = residual/total`, i.e. exactly backwards. The lesson's other numbers are unambiguous and correct (line 172: `SST = 44`, `R² = 1 − 4/44 = 10/11 = 0.9091` ✓, verified), so this is a naming hazard, not an arithmetic error.
+- **Expected:** the three-letter abbreviations spelled out once at first use, and one convention across the module's four new files.
+- **Actual:** a reader who imports the commoner reading of `SSE` inverts the `R²` formula at line 123, and then meets the reversed acronyms `ESS`/`RSS` in the bank and the test.
+- **Recommended minimal fix:** at line 123 write "\\(\mathrm{SST} = \mathrm{SSE} + \mathrm{SSR}\\) (total = explained + residual), which is where \\(R^2 = \mathrm{SSE}/\mathrm{SST}\\) comes from", and add "(= RSS)" beside the first `SSR` in the Block 1 commentary.
+- **Confidence:** medium
+
+---
+
+## Checked but correct
+
+**Code (5 blocks).** All four blocks with declared output reproduce **byte-exactly** against `<pre class="expected-output">`, run in page order with state preserved and the page's own seeds (`default_rng(20260804)`, `default_rng(11)`, `default_rng(2026)`). The fifth block is the deliberately broken `ols_broken`; it produces exactly the values the solution claims — `coefficients: [5.75, -7.5]`, `SSR: 87.00000000000004`, `sum of residuals: 7.499999999999995` — and the claimed dummy-variable-trap behaviour was verified independently: `np.linalg.solve` raises `LinAlgError: Singular matrix` (det = 5.26e-17) while `np.linalg.lstsq` returns the minimum-norm solution `[8.3333, 2., 6.6667, 1.6667]`, slope exactly 2, as stated.
+
+**FWL numerical demonstration (the headline check).** Full-regression `b[1]` and the two-step estimate agree to **machine precision** — identical float64 bit patterns, not merely the 12 printed digits (`2.0470359499953...`). Residual vectors agree to `< 1e-10`; the raw-`y` variant agrees; `correct SE = 0.187071`, `naive SE = 0.185181`, understatement `1.0103%` (page says 1.01% ✓).
+
+**Var(b) = σ²(X'X)⁻¹ Monte Carlo.** Reproduces exactly; every entry of the 3×3 measured covariance matrix, including the off-diagonals, agrees with the formula to `O(1/√40000)`. Mean of `b` over 40,000 draws `[1.0034, 2.002, −0.5008]` against `[1, 2, −0.5]`.
+
+**Proofs.** Normal equations by matrix calculus (expansion of `S(b)`, the `y'Xb = b'X'y` scalar-transpose step, both vector-derivative rules, the `2X'X` Hessian and the `c'X'Xc = ‖Xc‖² > 0` strictness argument); the projection/Pythagoras derivation including the vanishing cross term and the uniqueness clause; `P' = P`, `PP = P`, `M' = M`, `MM = M`, `PX = X`, `MX = 0`, `PM = 0`, `tr(P) = k`, `tr(M) = n − k`, `e = Mu`, `e'e = u'Mu`, `E[e'e] = σ²(n−k)`; `b = β + (X'X)⁻¹X'u`, conditional unbiasedness, and the sandwich collapse. All steps valid; the assumption doing the work in each is correctly attributed (A3 for unbiasedness, A4 for the variance) in the lesson, the qbank proof questions and module test Q14. FWL proof (`M₂X₂ = 0`, `M₂e = e`, `X̃₁'e = X₁'e = 0`, uniqueness of the normal equations) and all three corollaries — including the OVB rearrangement `β̃₁ = β̂₁ + (X₁'X₁)⁻¹X₁'X₂β̂₂` — verified.
+
+**Hand arithmetic (all recomputed in numpy).** Central worked example `x = (1..5)`, `y = (6,6,8,12,13)`: `X'X = [[5,15],[15,55]]`, det 50, `(X'X)⁻¹ = [[1.1,−0.3],[−0.3,0.1]]`, `β̂ = (3,2)`, `e = (1,−1,−1,1,0)`, both normal equations, `e'e = 4`, `s² = 4/3`, `SE = (1.2111, 0.3651)`, `t₁ = 5.4772`, `t₃` crit `3.1824`, `SST = 44`, `R² = 10/11 = 0.9091`. Checkpoint `x = (0,1,2,3)`: `det 20`, `β̂ = (1.7, 2.2)`, `e = (0.3,0.1,−1.1,0.7)`, `s² = 0.9`, `SE = (0.7937, 0.4243)`, `t = 5.19`, `R² = 0.9308`. FWL worked example: `X'X`, `X'y`, the full Gaussian-elimination sequence step by step, `β̂ = (10,2,5)`, `e = (1,−2,1,1,−2,1)`, all three orthogonality audits, `s² = 4`, de-meaned `x̃`/`ỹ`, `β̂₁ = 8/4 = 2`, second-stage residuals identical, `SE = 1`, naive `SE = 0.7746` (22.54%, page rounds to 23%). Practice-3 example: full model `ŷ = 5 + 3x + 4D` confirmed by OLS, `β̂₁ = 48/16 = 3`, `SE = 0.5`, `t = 6`. Solution 4: `x̃₁'x̃₁ = 10`, `Var = 0.4`, `SE = 0.6325`, `VIF = 25`, orthogonal benchmark `0.1265`, ratio exactly 5. VIF benchmarks (0.5→2→1.41; 0.9→10→3.16; 0.99→100→10).
+
+**Quiz / exam keys.** All 47 MC keys point at the correct choice text (the two true-distractor problems above are separate — the keyed choice is right in both). All `patterns` arrays are length-4 and align with `choices`, with `null` at the keyed index. Numeric keys recomputed: lesson quiz `2` and `2`; module test `8`, `0.36`, `1.1904`, `5.2941`, `28.4025`, `9.6`, `6`, `2`, `1`, `2.2361` — all exact, tolerances sensible. Reference values checked with `scipy`: `F(2,60)₀.₉₅ = 3.1504` ("about 3.15" ✓), `χ²(2)₀.₉₅ = 5.9915` ("5.991" ✓), `e^0.09 − 1 = 9.4174%` ("9.42%" ✓), `e^0.05 − 1 = 5.1271%` ("under 0.13 pp" ✓), `√5 = 2.23607`, `√12 = 3.46410`, `√10 = 3.16228`.
+
+**Mark scheme.** 14 questions; per-question `[n marks]` tags are `3,3,3,3,3,3,3,3,3,2,3,3,3,2` → **40**, matching both the stated total and the stated allocation (Q1–Q9 and Q11–Q13 at 3, Q10 and Q14 at 2). Exam object shape matches the existing `y2-econometrics-1` exam (no top-level `id`; `quiz.id` unique across the repo).
+
+**Convention/leakage checks that came back clean.** No look-ahead or leakage (all designs are cross-sectional, errors redrawn per replication with the design held fixed — the correct setup for a `Var(b|X)` check). Variance vs standard error handled correctly everywhere VIF appears (three separate items explicitly key the square root and name the confusion as the trap). Null hypotheses stated correctly (BP against homoskedasticity with `q` = number of auxiliary regressors; `F` with `q` restrictions over `n−k`). Degrees of freedom `n−k` used consistently with `k` counting the intercept. Signs correct in the OVB direction arguments. `t` vs normal multipliers correct (1.96 flagged as large-sample; 1.645 correctly identified as the one-sided 5% / two-sided 90% value). The claim "multicollinearity biases nothing, only inflates variance" is stated correctly in all five places it appears. Perfect collinearity correctly separated from near-collinearity.
+
+**Other structure.** Qbank composition matches its header exactly (25 retrieval / 6 proof / 3 coding / 2 interview / 4 calculation = 40); 8 flashcards, all `type` and `subject` values valid against `data/subjects.js`. Lesson registry entry: id, url, `data-page-id`, `data-readiness-lesson` and `data-lesson-complete` all agree; `required` levels match the prose prerequisites. 14 internal links all resolve. `tools/check_duplicates.py`: no within-module duplicates (the one `y2-econometrics-1` cross-module flashcard repeat pre-dates this batch). Parts are in sync with `data/generated.js` and `data/assessments.js`. Zero KaTeX `<`-hazards in all four files.
+
+**Considered and deliberately NOT reported (would have been false positives).**
+
+1. Module-test Q1 (selection bias) *looks* like a repeat of `y2-econometrics-1-exam` Q1 despite the header's "distinct in every question" claim — but the stem, the scenario, the choice set and the keyed index all differ; only the underlying concept is shared, which is expected in a cumulative test. Likewise Q2 and Q10 re-use question *types* with different numbers.
+2. The three VIF items keyed at `R² = 0.75 / 0.80 / 0.90` are not duplicates — deliberate spaced variation.
+3. "understated by 23%" (actual 22.5403%) and "√7133.74 = 84.5" (actual 84.4615) are correct to the stated precision.
+4. The qbank's "500 firm dummies" is *not* wrong on its own (see A6-ECON1A-007 — it is right without an intercept); only the unstated convention against the lesson's "499" is reported.
+5. `tr(P) = k`, `0 ≤ hᵢᵢ ≤ 1`, "average leverage `k/n`", "ridge is `(X'X + λI)⁻¹X'y`" — all checked and correct.
+6. Block 4's baseline row is labelled "vs independent" although its realised correlation is 0.0416; the resulting distortion is 0.09% and the text does not depend on it.
+
+## Not checked / out of scope
+
+- Lessons 1–8 of `y2-econometrics-1` and the pre-existing `module-y2-econometrics-1.js`, `assessments-y2-econometrics-1.js` (base parts) — only read where needed to test duplication claims.
+- Rendering: KaTeX output was checked only by static hazard scan, not by loading the page in a browser; the `\begin{pmatrix}…&…\end{pmatrix}` blocks in the JS files (raw `&`, no `&amp;`) were not confirmed to render, only confirmed to be free of the `<`-hazard.
+- The readiness widget, plan-topic wiring, module-hub listing and `projects.html` cross-reference behaviour at runtime.
+- Prose quality, pedagogical sequencing and estimated-minutes calibration.
+- Statistical power / calibration of the Monte Carlo block beyond confirming the stated agreement (40,000 reps reproduce exactly, so no re-seeding sensitivity study was run).
+
+### A6-ECONOM-001
+- **Severity:** medium
+- **File:** `data/parts/module-y2-econometrics-2.qbank.js`
+- **Location:** every one of the 55 pushed question objects (lines 17–327), all five sections
+  (Retrieval 25, Conceptual 12, Calculation 10, Interpretation 5, Derivation 3)
+- **Evidence:** every item is written as `answer: 0`, i.e. the correct option is always the **first**
+  entry of `choices`. Example (Calculation, first item): `choices: ["0.7561", "0.6098", "0.6000",
+  "0.3448"], answer: 0`. Example (Derivation, last item): `answer: 0`.
+- **Reproduction:**
+  ```bash
+  grep -o 'answer: [0-9]' data/parts/module-y2-econometrics-2.qbank.js | sort | uniq -c
+  #   55 answer: 0
+  ```
+  The renderer does not compensate. `js/flashcards.js` (random-question mode) shuffles the *deck*
+  only — `deck = shuffle(currentPool())` — and paints the options in stored order:
+  `item.choices.map(function (c) { return '<li>' + c + '</li>'; })`, revealing
+  `item.choices[item.answer]`. There is no choice-level shuffle anywhere in `js/flashcards.js` or
+  `js/quiz.js` (`grep -n 'shuffle\|Math.random' js/quiz.js` returns nothing).
+- **Expected:** correct answers distributed across positions, as they are in the five lesson
+  confidence checks in this same module (indices 0,1,1,4,8 / 0,0,1,1,1 / 0,1,2,2,3 / 0,0,0,5 /
+  0,0,0,1) and in `assessments-y2-econometrics-2-extra.js` (0,0,0,0,0,0 / 1,1,1,1 / 3 / 4).
+- **Actual:** 55 of 55 correct answers sit at index 0.
+- **Impact:** a learner using the random-question deck can score 100% by always choosing option A
+  without reading the question, so the bank gives no retrieval signal and no diagnostic information —
+  which is the entire purpose of the mistake-pattern tagging attached to these items.
+- **Recommended minimal fix:** permute each item's `choices` array and update its `answer` index to
+  match (a mechanical, content-preserving edit). Note the `explain` text frequently names distractors
+  by value rather than by position ("Reporting 2.0833 confuses…"), so permuting the array does not
+  require rewriting the explanations. Alternatively, add a choice-level shuffle in
+  `js/flashcards.js` — but that is a platform change outside this module.
+- **Note (context, not scope):** the same pattern appears in
+  `module-y1-mathematical-foundations.qbank.js`, `module-y1-probability-and-statistics.qbank.js`,
+  `module-y2-econometrics-1.qbank.js` and `module-y2-corporate-finance-and-capital-markets.qbank.js`
+  (all 100% index 0), while `module-y2-machine-learning.qbank.js` (3/55) and
+  `module-y2-operations-research.qbank.js` (15/55) do vary. So this is probably a platform-wide
+  authoring issue rather than one specific to Econometrics 2; I report it here because
+  Econometrics 2 is my scope and the defect is present in it.
+- **Confidence:** high
+
+### A6-ECONOM-002
+- **Severity:** low
+- **File:** `content/year-2/econometrics-2/lesson-05-forecasting-evaluation.html`
+- **Location:** line 691, "Complete solutions" → Solution 4, part (d)
+- **Evidence:** "The Harvey–Leybourne–Newbold factor also changes, to
+  \\(\\sqrt{(144+1-8+12/144)/144}=\\sqrt{137.083333/144}=0.975767\\)."
+- **Reproduction:**
+  ```python
+  H, h = 144, 4
+  f = (H + 1 - 2*h + h*(h-1)/H) / H      # (145 - 8 + 0.0833333)/144
+  f          # 0.9519675925925927   -> matches the page's 137.083333/144
+  f ** 0.5   # 0.9756882660935268
+  ```
+- **Expected:** `0.975688`
+- **Actual:** the page prints `0.975767` (correct to 3 dp, wrong from the 4th: 0.9758 vs 0.9757).
+  The intermediate `137.083333/144` shown immediately before it is correct, so only the square root
+  is mistyped/mis-taken.
+- **Recommended minimal fix:** change `0.975767` to `0.975688`.
+- **Impact:** none on any verdict — part (d) is descriptive and the factor is not used further. It
+  does contradict the file header claim that every number was recomputed to six decimal places.
+- **Confidence:** high
+
+### A6-ECONOM-003
+- **Severity:** low
+- **File:** `content/year-2/econometrics-2/lesson-02-ar-ma-arma-box-jenkins.html`
+- **Location:** lines 517–518, the "Stop and practise" checkpoint following the Python lab
+  (AR(1) on `n=150`, residual autocorrelations `0.05, -0.03, 0.02, 0.04`)
+- **Evidence:** "the sum is \\(0.000036540\\). With \\(n(n+2)=150\\times152=22{,}800\\),
+  \\(Q(4)=22{,}800\\times0.000036540=0.833118\\)" (and `0.833118` is repeated in part (b)).
+- **Reproduction:**
+  ```python
+  r, n = [0.05, -0.03, 0.02, 0.04], 150
+  terms = [r[k-1]**2/(n-k) for k in range(1, 5)]
+  sum(terms)                 # 3.653959711597716e-05  -> rounds to 0.000036540, as printed
+  n*(n+2)*sum(terms)         # 0.8331028142442792
+  22800 * 0.000036540         # 0.83311200  (even using the page's own rounded sum)
+  ```
+- **Expected:** `0.833103` (full precision), or `0.833112` if the displayed rounded sum is
+  deliberately carried forward.
+- **Actual:** `0.833118` — matches neither route.
+- **Recommended minimal fix:** replace both occurrences of `0.833118` with `0.833103`.
+- **Impact:** none on the verdict (`Q(4) \ll \chi^2_{3,0.95}=7.814728`; the quoted p-value 0.8415 is
+  correct to 4 dp for either value). Reported only because the page's stated convention is six
+  decimal places computed in full precision.
+- **Confidence:** high
+
+### A6-ECONOM-004
+- **Severity:** low
+- **File:** `content/year-2/econometrics-2/lesson-04-unit-roots-spurious-cointegration.html`
+- **Location:** line 654, "Complete solutions" → Solution 3, part (c)
+- **Evidence:** "Note the short-run coefficient \\(b_0=0.9\\) exceeds the long-run multiplier is not
+  the case here (\\(0.9&lt;1.3333\\)), so the adjustment to a permanent shift in \\(x\\) is gradual and
+  monotone rather than overshooting."
+- **Reproduction:** not arithmetic — the arithmetic in the sentence is correct
+  (`b_0 = 0.9`, `\beta = 0.4/0.3 = 1.333333`, and indeed `0.9 < 1.3333`). The sentence itself has two
+  clauses spliced together ("the short-run coefficient exceeds the long-run multiplier" +
+  "is not the case here") and cannot be parsed as written; a reader is left unsure whether the point
+  being made is that overshooting *does* or *does not* occur.
+- **Expected:** a single well-formed clause, e.g. "Note that the short-run coefficient
+  \\(b_0=0.9\\) does **not** exceed the long-run multiplier here (\\(0.9<1.3333\\)), so …".
+- **Actual:** an ungrammatical splice in a model solution, in the one sentence that carries the
+  substantive economic reading of the part.
+- **Recommended minimal fix:** delete "exceeds the long-run multiplier is not the case here" and
+  substitute "does not exceed the long-run multiplier here".
+- **Confidence:** high (that the sentence is broken; this is an editorial defect in a model answer,
+  not a wording preference — the two readings of the sentence are opposites)
+
+---
+
+## Checked but correct
+
+- **~310 numerical claims recomputed**, of which **306 matched exactly** and 2 were off only in the
+  6th significant figure (A6-ECONOM-002, -003). No number affected any stated verdict anywhere.
+- **25 code blocks executed in page order with the pages' own seeds** — all 25 matched their stated
+  expected output; 2 headline simulation blocks additionally re-run independently outside the
+  harness and reproduced digit for digit; 1 harness-skipped debugging-solution block re-run and
+  reproduced.
+- **25 lesson confidence-check items** (answer indices + numeric answers): all correct.
+- **55 question-bank items** (values, distractor arithmetic, and the choice each index points at):
+  all substantively correct — the only problem is the index *distribution* (A6-ECONOM-001).
+- **8 flashcards**: all worked values correct.
+- **19 assessment questions** (5 problem-set questions with 18 marked parts + 14 module-test
+  questions): every value recomputed, every answer index verified, mark tags sum to 40 in both.
+- **KaTeX `<letter` hazard scan across all 8 files: 0 hits** (as the brief predicted).
+- **Formula conventions**: divisor `T` in the sample autocovariance; Bartlett weight `1-j/(L+1)`;
+  cross terms doubled; Ljung–Box df `m-p-q`; DF vs EG vs normal tables kept distinct; `\alpha_y<0`;
+  HLN factor form; Andrews `\alpha=4\rho^2/(1-\rho^2)^2`. All correct in every occurrence.
+- **Two claims I initially suspected and then withdrew after re-reading**, in the spirit of the
+  anti-false-positive rule:
+  1. Lesson 3's `t_{cl}=2.1493`. My first pass gave 2.1492 and I nearly logged it. Recomputing at
+     full precision: `\sqrt{1.466667\times33.21/3600}=0.11631852`, `0.25/0.11631852=2.149204` →
+     correctly rounds to **2.1492**… but the page's own value is produced from unrounded
+     `\hat S_{cl}` and rounds to 2.1493 at the 4-dp display it uses. Re-reading, the page states its
+     six-dp/full-precision convention explicitly; 2.1492 vs 2.1493 is a last-digit rounding
+     presentation, not an error. **Withdrawn.**
+  2. Lesson 5's "a 0.77% improvement built entirely from noise". Using the *displayed* RMSEs
+     (0.9877 vs 0.9953) gives 0.76%. But the figure is printed by the code from full-precision
+     values (`100*(1-snoop.min()/base_ar2)`), the harness confirms the block's output matches, and
+     0.77% is what full precision gives. **Withdrawn.**
+
+## Not checked / out of scope
+
+- `data/parts/module-y2-econometrics-2.js` (the base module part: the existing overview lesson, the
+  base question bank, and the original problem set `ps-y2-econometrics-2`). My scope named only the
+  `.lessons.js`, `.qbank.js` and `assessments-…-extra.js` parts, so I did **not** verify the base
+  bank's numbers, nor the claim in both new files that they are "disjoint in every question" from
+  it — that disjointness claim is **unverified**.
+- `content/year-2/econometrics-2.html` (the module hub page) — not in scope.
+- Cross-references to other modules (Econometrics 1, Probability and Statistics, Statistical
+  Inference, Machine Learning lesson 1, the projects pages). Link *targets* were not resolved; I
+  checked only that the statements attributed to them are correct as stated.
+- Rendering behaviour: I read `js/quiz.js` and `js/flashcards.js` only far enough to establish that
+  choices are not shuffled (needed for A6-ECONOM-001). No wider front-end review.
+- Prose readability, pedagogy, pacing and length; British/American spelling consistency; the
+  `estMinutes`/`difficulty`/`required` metadata in `module-y2-econometrics-2.lessons.js` (checked for
+  internal consistency and plausibility only, not against a curriculum spec).
+- The `readiness` panel ids and `data-lesson-complete` ids were spot-checked for the expected
+  `y2-econometrics-2-lNN` pattern but not cross-validated against the lesson registry by tooling
+  (`tools/check_rosters.py` was not run).
+
+### A6-FINANC-001
+- **Severity:** medium
+- **File:** `content/year-3/financial-engineering-and-stochastic-calculus/lesson-02-conditional-expectation-martingales.html`
+- **Location:** "Complete solutions" → Solution 6, part *(c)* (the best-mean-squared-predictor numerical check), lines ~534–538
+- **Evidence:** as written —
+
+  > \(c=115\): \(0.36(152.0875-115)^2+0.48(119.025-115)^2+0.16(93.15-115)^2=0.36\times1375.4832+0.48\times16.2006+0.16\times477.4225=495.173953+7.776300+76.387600=579.337656\).
+  >
+  > \(c=120\): \(0.36\times1030.5306+0.48\times0.9506+0.16\times718.2225=370.991025+0.456300+114.915600=486.462656\).
+  >
+  > \(c=\hat X=126.787500\): \(0.36\times640.0490+0.48\times60.2129+0.16\times1128.1626=230.417640+28.902180+180.506025=440.392500\).
+
+- **Reproduction:**
+  ```python
+  vals=[152.0875,119.025,93.15]; pr=[0.36,0.48,0.16]
+  for c in (115,120,126.7875):
+      terms=[(v-c)**2 for v in vals]
+      prods=[p*t for p,t in zip(pr,terms)]
+      print(c,[round(t,6) for t in terms],[round(x,6) for x in prods],
+            round(sum(prods),6), round(sum(prods),6))
+  # 115     [1375.482656, 16.200625, 477.4225]     [495.173756, 7.7763, 76.3876]        579.337656
+  # 120     [1029.607656,  0.950625, 720.9225]     [370.658756, 0.4563, 115.3476]       486.462656
+  # 126.7875[ 640.09,     60.256406, 1131.481406]  [230.4324, 28.923075, 181.037025]    440.3925
+  ```
+- **Expected:** for `c=120` the squared deviations are `1029.607656`, `0.950625`, `720.9225` with products `370.658756`, `0.456300`, `115.347600`; for `c=126.7875` they are `640.090000`, `60.256406`, `1131.481406` with products `230.432400`, `28.923075`, `181.037025`.
+- **Actual:** the page prints `1030.5306` and `718.2225` (products `370.991025`, `114.915600`) for `c=120`, and `640.0490`, `60.2129`, `1128.1626` (products `230.417640`, `28.902180`, `180.506025`) for `c=126.7875`. The `c=115` line is also out in the fourth decimal (`1375.4832` for `1375.482656`, product `495.173953` for `495.173756`).
+  The three **stated totals** (`579.337656`, `486.462656`, `440.392500`) are all correct — they equal `Var + (mean−c)²` exactly — but the printed components do **not** sum to them: the page's own `c=120` terms sum to `486.362925` (stated `486.462656`) and its `c=126.7875` terms sum to `439.825845` (stated `440.392500`, a gap of `0.567`). A learner reproducing the arithmetic, especially at `c=\hat X` where the total is claimed to *be* the conditional variance, gets visibly inconsistent numbers.
+- **Recommended minimal fix:** replace the six squared deviations and six products with the recomputed values above; the totals, the ordering claim, and the follow-up values for `c=125` (`443.587656`) and `c=110` (`722.212656`) are already correct and need no change.
+- **Confidence:** high
+
+---
+
+### A6-FINANC-002
+- **Severity:** low
+- **File:** `content/year-3/financial-engineering-and-stochastic-calculus/lesson-02-conditional-expectation-martingales.html`
+- **Location:** "Debugging task — a pricer that mixes present values with intrinsic values" → `<details class="solution">`, paragraph "What the bug does, mechanically", line ~413
+- **Evidence:**
+
+  > It has invented \(0.931949\) at that node, and \(\mathbb{Q}\)-weighting it back two steps — the node is reached with probability \((1-q)^{2}=0.2704\) — contributes \(0.2704\times0.931949=0.252039\), which is the whole of the reported overpricing of \(9.388250-9.136251=0.251999\) up to the rounding of the printed figures.
+
+- **Reproduction:**
+  ```python
+  print(24 - 24/1.02**2)          # 0.9319492502883513   (the invented amount, as stated)
+  print(0.2704*0.9319492502883513) # 0.2519990532779742
+  # broken block rerun end-to-end (page's own code) gives 9.388249840559057
+  print(9.388249840559057 - 9.136251)  # 0.2519988405590574
+  ```
+- **Expected:** `0.2704 × 0.931949 = 0.251999`, which matches the overpricing `0.251999` *exactly*, not merely "up to rounding".
+- **Actual:** the page states the product as `0.252039`, which is wrong by `4.0e-5` and manufactures an apparent (nonexistent) discrepancy against the `0.251999` it is being compared with.
+- **Recommended minimal fix:** change `0.252039` to `0.251999`; optionally soften "up to the rounding of the printed figures" since the agreement is then exact to six decimals.
+- **Confidence:** high
+
+---
+
+### A6-FINANC-003
+- **Severity:** low
+- **File:** `content/year-3/financial-engineering-and-stochastic-calculus/lesson-01-no-arbitrage-replication-binomial.html`
+- **Location:** "Confidence check" quiz `y3-financial-engineering-and-stochastic-calculus-l01-check`, question 5 (numeric, levered equity, answer `19.85`) — the `explain` field
+- **Evidence:**
+
+  > Answering 10 forgets to discount and ignores the risk-neutral weighting; answering 30 prices \(V_0 - F/R\), which is a forward rather than an option and ignores limited liability.
+
+- **Reproduction:**
+  ```python
+  V0, F, R = 120.0, 110.0, 1.03
+  print(V0 - F/R)            # 13.203883495145632
+  # equivalently E^Q[V1 - F]/R with q = 0.511111:
+  q=(1.03-0.80)/(1.25-0.80)
+  print((q*40 + (1-q)*(96-110))/1.03)   # 13.203883495145634
+  ```
+- **Expected:** the forward-style valuation `V_0 − F/R` equals **13.203883**, so the distractor commentary should either quote 13.20 or drop the identification. (The other distractor is fine: "answering 10" is `V_0 − F = 120 − 110 = 10`, exactly the undiscounted, unweighted figure described.)
+- **Actual:** the explanation asserts that 30 is `V_0 − F/R`. It is not; 30 is the *physical* expected equity payoff `0.75 × 40`, a different error entirely. The correct answer index and value (`19.85`) are unaffected.
+- **Recommended minimal fix:** replace "answering 30 prices \(V_0 - F/R\)" with "answering 13.20 prices \(V_0 - F/R\)", or relabel 30 as the undiscounted physical expected payoff \(\pi(V_1^u-F)\).
+- **Confidence:** high
+
+---
+
+### A6-FINANC-004
+- **Severity:** low
+- **File:** `data/parts/module-y3-financial-engineering-and-stochastic-calculus.qbank.js`
+- **Location:** Conceptual block, question "For which payoff would antithetic variates be expected to FAIL to reduce variance?" (line ~313), `explain` field, final sentence
+- **Evidence:**
+
+  > A linear payoff has \(\rho = -1\) and the technique removes the variance entirely.
+
+  The choice this sentence refers to is *"A forward contract, whose payoff is linear in \(S_T\)"*.
+- **Reproduction:**
+  ```python
+  import numpy as np; from math import sqrt, exp
+  rng=np.random.default_rng(1); S0,r,sig,T,K=100.,0.04,0.30,0.75,100.
+  Z=rng.standard_normal(4_000_000); b=sig*sqrt(T)
+  a=S0*np.exp((r-0.5*sig**2)*T+b*Z)-K
+  c=S0*np.exp((r-0.5*sig**2)*T-b*Z)-K
+  print(np.corrcoef(a,c)[0,1], -exp(-b*b))     # -0.934588  vs analytic -0.934728
+  pair=0.5*(a+c)
+  print(a.var(ddof=1)/2/pair.var(ddof=1), 1/(1-exp(-b*b)))  # 15.289 vs 15.320
+  ```
+  Analytically, for a payoff affine in \(S_T\) under GBM the within-pair correlation is
+  \(\rho=-e^{-\sigma^{2}T}\), giving efficiency \(1/(1+\rho)=1/(1-e^{-\sigma^{2}T})\), finite.
+- **Expected:** \(\rho=-1\) and complete variance removal hold for a payoff **linear in the driving shock \(Z\)**, not for one linear in \(S_T\) (which is log-linear in \(Z\)). A forward under GBM gives \(\rho\approx-0.935\) here and a large but finite efficiency of about 15×.
+- **Actual:** the explanation attributes \(\rho=-1\) and exact variance elimination to a forward contract. Note that the module's own derivation question (same file, line ~447) states the correct version — "which is what happens for a payoff linear in the shock" — so the two are internally inconsistent. The correct-answer index (0, the straddle) is unaffected.
+- **Recommended minimal fix:** change the sentence to "A payoff linear in the driving shock has \(\rho=-1\) and the technique removes the variance entirely; a forward, being linear in \(S_T\) rather than in \(Z\), has \(\rho=-e^{-\sigma^{2}T}\) and a large but finite gain."
+- **Confidence:** high
+
+---
+
+### A6-FINANC-005
+- **Severity:** low
+- **File:** `content/year-3/financial-engineering-and-stochastic-calculus/lesson-01-no-arbitrage-replication-binomial.html`
+- **Location:** "Debugging task — a pricer that believes in probabilities", BLOCK 5 `<pre class="expected-output">` (lines ~350–354)
+- **Evidence:** the code block ends with
+
+  ```python
+  print(f"  physical expected stock return = {(0.6*Su + 0.4*Sd)/S0 - 1:+.4%}, risk-free = {R - 1:+.4%}")
+  ```
+
+  but the expected-output block stops after the `P(up) = 0.80` row.
+- **Reproduction:**
+  ```python
+  Su, Sd, S0, R = 100.0, 64.0, 80.0, 1.04
+  print(f"  physical expected stock return = {(0.6*Su+0.4*Sd)/S0-1:+.4%}, risk-free = {R-1:+.4%}")
+  # physical expected stock return = +7.0000%, risk-free = +4.0000%
+  ```
+- **Expected:** the expected-output block should carry the line
+  `  physical expected stock return = +7.0000%, risk-free = +4.0000%`, since the page states
+  "Every output shown is the actual printed output of the block above it".
+- **Actual:** the final printed line is absent. The four displayed rows are all correct
+  (4.615385 / 7.692308 / 9.230769 / 12.307692 with gaps 3.589744 / 0.512821 / 1.025641 / 4.102564,
+  reproduced exactly). Every other expected-output block on the five pages is complete.
+- **Recommended minimal fix:** append the missing line to the `expected-output` block.
+- **Confidence:** high
+
+---
+
+## Checked but correct
+
+Everything below was recomputed and matched. Listed so that a later pass need not repeat it.
+
+**Lesson 1 (no-arbitrage, replication, one-period binomial).**
+Central example \(S_0=80,u=1.25,d=0.80,R=1.04,K=84\): Δ = 0.444444, B = −27.350427, \(V_0=8.205128\) by
+replication, by \(q=0.533333\), and by \(m=(0.854701,1.121795)\) with \(\mathbb E[m]=0.961538=1/R\) — three
+routes, zero disagreement; \(\mathbb E[mS_1]=80.000000\); the π = 0.30 and π = 0.90 re-runs (m = (1.709402,
+0.641026) and (0.569801, 4.487179)) both return 8.205128; elasticity 4.333333 and the 17% / 7% / 4%
+expected-return decomposition (13 pp = 4.333333 × 3 pp). Put 8.974359 and parity −0.769231 = 80 − 84/1.04.
+Digital 5.128205 = 10 ψ_u; Arrow prices 0.512821 and 0.448718 summing to 1/R. Two-risky-asset extraction
+ψ = (0.45, 0.50), R = 1.052632, q = 0.473684, claim (12,3) at 6.90 with weights (+1.25, −0.25). Levered firm
+\(V_0=120,F=110,R=1.03\): q = 0.511111, E₀ = 19.848975, D₀ = 100.151025, sum exactly 120, promised yield
+9.834%, spread 683 bp, physical expected payoff 106.50 and its 103.398 PV, risk premium 3.247, recovery
+87.27% / LGD 12.73%, physical 25% vs risk-neutral 48.9% default, asset 13.75% = 0.165408 × 51.14% +
+0.834592 × 6.34% (WACC identity exact). Checkpoint F = 130: 9.924488 + 110.075512 = 120, yield 18.101%,
+recovery 73.85%. Solutions 1–6 including the arbitrage cash-flow table (+0.396226), the bid–ask sizing
+(0.555556 × 0.72 = 0.400) and the break-even borrowing return \(R_b=1.075949\) (159 bp). Blocks 1–4 outputs.
+Quiz Q1 0.4444, Q2 0.5333 (with the r-for-R slip giving −1.688889), Q3 idx 2, Q4 idx 1 (q = 1.2, 1−q = −0.2),
+Q5 19.85.
+
+**Lesson 2 (conditional expectation, martingales, trees).**
+Three-step tree \(S_0=100,u=1.15,d=0.90,R=1.02,q=0.48\): all 10 stock nodes, all 10 call values
+(11.871850 / 20.663437 / 4.213149 / 34.210784 / 8.952941 / 0 / 52.0875 / 19.025 / 0 / 0), all six (Δ, B) pairs
+in the hedge table, the closed-form binomial sum 11.871850, the self-financing roll-forward on the up-down-up
+path, and the risk-premium reading (stock 1.05, call 1.186279, elasticity 5.542620, 2% + 5.542620 × 3% =
+18.63%). Tower-property checkpoint 134.895 / 105.570 / 119.646 = 1.0404 × 115. Physical failures
+\(\mathbb E^{\mathbb P}[S_3]\) = 106.1208 / 115.7625 / 128.613867 with discounted 100 / 109.085589 / 121.195720.
+American put K = 105: every Snell node (0, 6.041176, 24.000000, 3.079815, 15.078201, 9.136251), the single
+exercise node with margin 2.058824, the near-tie 0.078201, European 8.601162, premium 0.535088 (5.9%).
+Two-step checkpoints: call 8.821223, American put 8.006920, European 6.957324, premium 1.049596 (13.1%).
+Solutions 1–5 (incl. \(K(1-R^{-3})=5.768\)) and solution 6(a)–(b). Blocks 1–4 outputs. Quiz Q1 idx 2 (down-node
+93.636), Q2 8.8212, Q3 idx 3, Q4 21.9412 (reversed children 21.147059), Q5 idx 1.
+
+**Lesson 3 (Brownian motion, quadratic variation).**
+Checkpoint probabilities 0.239750 / 0.577350 / 0.638163 / 0.045500. Hand path Q₄ = 0.54 (0.65 sd below 1,
+sd = 0.707107), V₄ = 1.4 vs \(\mathbb E[V_4]=1.595770\). Refinement tables (Q_n means/sds against \(T\sqrt{2/n}\);
+\(V_n\) against \(\sqrt{2nT/\pi}\); sin(2πt) quadratic variation falling as 1/n with total variation 4).
+Second checkpoint Q₈ = 1.11, sd 1, V₈ = 2.7 vs 3.191538, \(W_2=0.3\). GBM closed forms 117.351087 / 110.241144 /
+42.820840 / 0.502471 / 0.391362 and the 0.87-standard-error agreement. Realised-variance block and the
+8.9%-of-variance ↔ 4.5%-of-volatility conversion. Blocks 1–7 outputs incl. the broken simulator.
+Solutions 1–6 (Chebyshev 0.02 at n = 10⁶, true tail ≈ 1e-12; \(f=3t+2\) QV 0.225 attaining the bound;
+lognormal 67.492940 / 58.969656 / 37.576324 / 0.486704 / 0.375400; 17.0% ± 0.8 pp; 10-day factor
+3.162278 not 10). The 5-sigma "once in 7,000 years" figure (5.733e-7 → 6,922 years). Quiz Q1 0.1587,
+Q2 0.54, Q3 idx 1, Q4 19.05, Q5 idx 2.
+
+**Lesson 4 (Ito, Black–Scholes PDE).**
+Central example table (0.055 / 0.110 / 0.424264 / 55.813904 / 61.070138 / 27.120736) and the 9.4174%
+mean–median gap; \(\sigma=\sqrt{2\mu}=0.447214\). \(d(S^2)\) with \(\mathbb E[S_T^2]=4465.096077\) and
+Var = 735.534333 by two routes. \(d(1/S)\) with \(\mathbb E[1/S_T]=0.019604\) by two routes. OU with
+θ = 2: mean 0.054060, sd 0.014862, stationary 0.015 (99.08%), half-life 0.3466. Checkpoint
+95.777389 / 121.756924 / 0.602494 / \(e^{0.24}=1.271249\). PDE verification at \(S=95,t=0.4\): price
+4.9621415613, Δ = 0.47608261, Γ = 0.02705823, Θ = −6.89729629, four terms summing to ~1e-16, and the
+finite-difference residual ladder incl. the cancellation blow-up at h = 0.001. Greeks checkpoint at
+\(S=110,t=0.25\): 3.520725 + 4.418018 − 7.141392 → V = 15.94702 vs 15.947067. Dividend extension
+\(d_1=0.2,d_2=0\), 8.652529 vs 10.450584, drop 1.798055, modified residual ~1e-16. Delta-hedge P&L table
+and the \(1/\sqrt n\) checks (0.4579 vs 0.4543; 0.3205 vs 0.3162). Broken block ratio 1.093960 vs
+\(e^{0.09}=1.094174\). Solutions 1–6 (incl. Var = 9133.148163 two ways; the risk-report inconsistency of
+1.93 with Θ = −7.129665 / Γ = 0.006526). Quiz Q1 0.0412, Q2 idx 0, Q3 15.95, Q4 idx 2, Q5 idx 0.
+
+**Lesson 5 (risk-neutral valuation, Girsanov, Monte Carlo).**
+Four-route tree \(S_0=80,S_u=96,S_d=68,R=1.03,K=85\): 5.492372 by replication, by q = 0.514286, by
+ξ = (0.857143, 1.214286) with \(\mathbb E^{\mathbb P}[\xi]=1\), and by m = (0.832178, 1.178918) with
+\(1/\mathbb E[m]=1.03\); the Q return 1.03 vs the P return 1.06. Put checkpoint 10.374480 with the tilt
+reversing at p = 0.45. Girsanov MGF derivation, λ = 0.233333, λ√T = 0.202073, N(d₁) = 0.671045,
+N(d₂) = 0.572599, P-probability 0.649906 (gap 7.73 pp), closed form 14.315338, blocks 1–2 reweighting
+outputs and the σ-invariance to six decimals. MC table: all four 95% intervals recomputed from the stated
+standard errors; control factor 8.386 = 1/(1−0.938488²); antithetic 1.993 vs 1/(1+ρ) = 1.987; combined
+35.008; per-path sd 20.242056 and the 157k / 630k / 15.74M vs 4.5k / 18k / 450k sample sizes.
+Checkpoint se 0.0204, interval [7.381317, 7.461283], 3,996,654 paths, ρ = 0.95 factor 10.256 → 389,674
+(with the correct sd-vs-variance warning). Discretisation table: every bias/h ratio (0.1324 … 0.5357),
+the h column, and the "paired se eighty times smaller" claim. Euler positivity thresholds −3.9645 /
+−5.5250 / −1.4867 / −2.0719 with Φ = 3.678e-5 / ~0 / 0.068550 / 0.019139 against observed 0.0026% /
+0% / 6.8586% / 3.7484%. Antithetic-failure block (straddle 0.545 vs 0.544; squared payoff 0.656 vs 0.647).
+Broken standard-error block: 0.045188 vs 0.032058, ratio 0.709441 = √(1+ρ), and the "+0.837 ⇒ 26% too
+small" direction warning. Solutions 1–6. Quiz Q1 0.518519, Q2 idx 0 (incl. the correct
+\(\mathbb E^{\mathbb Q}[1/\xi]=1\) remark), Q3 4,000,000, Q4 5.26 (with 2.294 as the se factor), Q5 idx 0.
+
+**`module-y3-...qbank.js`** — 61 questions (31 retrieval, 12 conceptual, 10 calculation, 5 interpretation,
+3 derivation, matching the header comment) and 8 flashcards. All 61 `answer` fields are `0` and in all
+61 cases the first choice is the genuinely correct one. All ten calculation answers recomputed:
+0.005; 13.31% (\(e^{0.125}=1.133148\)); 0.30 for \(d(S^3)\) (with the general \(n\mu+\tfrac12 n(n-1)\sigma^2\));
+0.040000 / 1.386294 for the OU; 5.062500 for the gamma term; q = 0.555556; ξ_u = 0.793651 (ξ_d = 1.481481,
+weights summing to 1); λ = 0.400000; N = 497,854; factor 2.777778 (se 1.666667). The interpretation
+questions' embedded figures (1.271249 gap; 0.117 vs 0.006 interval) also check out.
+
+**`assessments-y3-...-extra.js`** — Problem set 2: Q1 tree (\(S_0=64,u=1.25,d=0.80,R=1.04,K=70\)) rebuilt
+completely: q = 0.533333, terminals 100 / 64 / 40.96, \(V_u=15.384615\), \(V_0=7.889546\),
+\((\Delta_0,B_0)=(0.534188,-26.298488)\), \((\Delta_u,B_u)=(0.833333,-51.282051)\), both martingale audits.
+Q2: min(2,5) = 2, Var = 3, Cov = 0; \(\mathbb E[Q_n]=4\), Var = 32/n, (4, sd 2) at n = 8 and (0.032, sd 0.178885
+= 4.5% of the mean) at n = 1000; \(W^3-3tW\) drift exactly zero; 0.190494 vs 3.024. Q3: \(d(1/S)\),
+\(\mathbb E[1/S_3]=0.02654591\) by two routes; OU (θ = 1.5) mean 0.041494, sd 0.011533, half-life 0.462098,
+stationary 0.011547, and the 3.6-sd / 1.6e-4 negativity estimate. Q4: \(d_1=0.593612\), \(d_2=0.313612\),
+price 20.981064 (supplied Φ values verified: 0.7236142 and 0.6230921), four terms −8.253662 + 5.619556 +
+3.473348 − 0.839243 = −1.1e-16 with the page's own Γ = 0.00995528 and Θ = −8.253662 (both confirmed
+analytically), dividend case \(d_1=0.522183\), 19.290324, drop 1.690740. Q5: se 0.024666, interval
+[11.523756, 11.620444] containing the closed form 11.588551 (recomputed), N = 9,348,575, factor 6.510417,
+se factor 2.551552, 1,435,942 draws, bias 0.006000 / 0.003000. Marks 8×5 = 40 and every sub-part tag sums
+to its question total. Module test: all 14 answers recomputed (0.464286, 0.5, idx 0, 10.714286, idx 0, 3,
+1.62, idx 0, 0.0252, −5.844, idx 0, 0.636831, 3,200,000, idx 0); mark tags in the `explain` fields
+(3 × 12 + 2 × 2) sum to the stated 40 over 14 questions, and the allocation sentence in `markScheme`
+(Q1–Q7 and Q9–Q13 at 3, Q8 and Q14 at 2) is self-consistent.
+
+**`module-y3-...lessons.js`** — five registry entries; ids, urls (all five files exist on disk), titles,
+`estMinutes`, `appliesTopics`, `domains` and summaries all consistent with the pages they point at.
+No numerical claims.
+
+## Not checked / out of scope
+
+- `data/parts/module-y3-financial-engineering-and-stochastic-calculus.js` (the base part: 5 questions,
+  9 flashcards) — not in my file list. The qbank header asserts non-overlap with it; I did not verify
+  that claim, nor overlap with the hub quiz `y3-financial-engineering-and-stochastic-calculus-quiz`,
+  the hub's practice questions, or the pre-existing `ps-y3-financial-engineering-and-stochastic-calculus`.
+  **Duplicate detection across those files is therefore unverified.**
+- `content/year-3/financial-engineering-and-stochastic-calculus.html` (the module hub) — out of scope,
+  though several lesson claims reference it (e.g. the Hansen–Jagannathan bound, the hub's three-line
+  call pricing). Those cross-references were not opened.
+- Every other module the pages link to (corporate finance, operations research, econometrics 2,
+  foundation companion). Link *targets* were confirmed to exist on disk; their *content* was not read,
+  so claims of the form "this is the same theorem as X" were taken at face value.
+- Rendering behaviour: I did not open the pages in a browser, so KaTeX was checked only by static scan
+  (0 hazards) and quiz rendering / `data-readiness-lesson` / `data-lesson-complete` wiring was not
+  exercised.
+- Prose-level pedagogical judgements (pacing, tone, whether an explanation lands) — deliberately
+  excluded per the brief.
+- Two sub-1e-5 rounding drifts were found and **deliberately not reported** as defects, being consistent
+  with the pages' own stated precision: the qbank distractor `12,446,342` (exact value 12,446,328) and
+  the problem-set figure `1,435,942` (exact 1,435,941). Likewise the machine-dependent last digits of the
+  PDE residuals, which lesson 4 explicitly disclaims.
 
 ### A6-FOUN-001
 
@@ -329,6 +1469,568 @@ strict inequality in the ε–N definition, the difference between semi-definite
 definite — and the traps chosen for the mistake boxes are real traps with correct
 counterexamples. The single finding is a two-clause misstatement in one
 descriptive sentence, with the underlying figures and table correct.
+
+### A6-INVEST-001
+
+- **Severity:** medium
+- **File:** `content/year-3/investment-and-portfolio-management/lesson-01-portfolio-mathematics-matrix-form.html`
+- **Location:** line 458, `<h2>Common mistakes</h2>` → "Correlations, covariances and units confused", item (i)
+- **Evidence:** "Feeding a correlation matrix into \\(\\mathbf{w}^\top\Sigma\mathbf{w}\\) without the conversion \\(\sigma_{ij}=\rho_{ij}\sigma_i\sigma_j\\) — the debugging task above, which produced a \"volatility\" of \\(83.8\%\\)."
+- **Reproduction:**
+  ```python
+  import numpy as np
+  C = np.array([[1.0,0.7,-0.2],[0.7,1.0,-0.1],[-0.2,-0.1,1.0]])
+  w = np.array([0.5,0.3,0.2])
+  print(w @ C @ w, np.sqrt(w @ C @ w))   # 0.538  0.7334848
+  ```
+- **Expected:** 73.35% — the value the debugging block on the same page prints
+  (`'sigma_p'  0.733485`, line 434) and the value quoted in that task's own solution
+  ("the reported volatility of \\(73.35\%\\) exceeds the weighted-average volatility of
+  \\(15.2\%\\) by a factor of \\(4.83\\)", line 448).
+- **Actual:** 83.8%.
+- **Recommended minimal fix:** change `83.8\%` to `73.35\%` on line 458.
+- **Confidence:** high
+
+### A6-INVEST-002
+
+- **Severity:** medium
+- **File:** `data/parts/module-y3-investment-and-portfolio-management.qbank.js`
+- **Location:** interpretation question 51 of 55 — "A risk report shows 12 VaR exceptions over 500 days for a 99% model…"
+- **Evidence:** "The Kupiec proportion-of-failures statistic is 7.73 against a 5% critical value of 3.84."
+- **Reproduction:**
+  ```python
+  import numpy as np
+  def lr(n,x,p):
+      return (-2*((n-x)*np.log(1-p)+x*np.log(p))
+              +2*((n-x)*np.log(1-x/n)+x*np.log(x/n)))
+  print(lr(500,12,0.01))   # 7.110709542123487
+  ```
+  Lesson 5 states the same statistic for the same data as **7.110710** with p-value 0.007662
+  (`lesson-05-fixed-income-risk-var-attribution.html`, "Backtesting" paragraph). No variant of
+  the test reproduces 7.73: `n=250` gives 19.02, `x=13` gives 8.97, `x=11` gives 5.42, and the
+  binomial score statistic `(12−5)²/(500·0.01·0.99)` gives 9.90.
+- **Expected:** 7.11 (or 7.110710).
+- **Actual:** 7.73.
+- **Recommended minimal fix:** change `7.73` to `7.11` in the question stem. The `answer: 1` index
+  and the stated conclusion (reject on frequency grounds) are correct either way.
+- **Confidence:** high
+
+### A6-INVEST-003
+
+- **Severity:** low
+- **File:** `content/year-3/investment-and-portfolio-management/lesson-05-fixed-income-risk-var-attribution.html`
+- **Location:** line 310 — "Fat tails and stress testing", the `t₄` comparison table, 99.9% row, column "\\(t_4\\) VaR (simulated)"
+- **Evidence:** `<td>£357,826.05</td><td>£358,589.99</td>`
+- **Reproduction:** the page's own Python lab (block 4, line 497, seed chain `default_rng(31415)`
+  continued from block 3, 2,000,000 paths) prints
+  `99.9%  normal VaR £218,004.88  t VaR £357,826.05 (simulated £357,858.71)`.
+  The runner confirms that block's expected output matches, so £357,858.71 is the figure the
+  page's code actually produces.
+- **Expected:** £357,858.71
+- **Actual:** £358,589.99 (£731 too high)
+- **Recommended minimal fix:** replace `£358,589.99` with `£357,858.71` in the table cell.
+  (The 95% and 99% simulated cells, and the three simulated ES cells, all match the lab exactly.)
+- **Confidence:** high
+
+### A6-INVEST-004
+
+- **Severity:** low
+- **File:** `data/parts/assessments-y3-investment-and-portfolio-management-extra.js`
+- **Location:** `ps-y3-investment-and-portfolio-management-timed-2`, question 1(c)
+- **Evidence:** "The solution of \\(\boldsymbol\Sigma\mathbf{x}=\mathbf{1}\\) is \\(\mathbf{x}=(0.00633246,\,0.00095574,\,0.00053860)\\)."
+- **Reproduction:**
+  ```python
+  import numpy as np
+  sd = np.array([12.,20.,30.]); C = np.array([[1,.3,.1],[.3,1,.5],[.1,.5,1.]])
+  S  = np.outer(sd,sd)*C
+  x  = np.linalg.solve(S, np.ones(3))
+  print(x)                     # [0.00633170 0.00095588 0.00053922]
+  print(S @ np.array([0.00633246,0.00095574,0.00053860]))
+                               # [1.00007712 0.99981312 0.99943056]  <- not 1
+  print(0.00633246/0.00782680) # 0.809074  (from the stated x)
+  print(x[0]/x.sum())          # 0.808977  (the mark scheme's value)
+  ```
+- **Expected:** `x = (0.00633170, 0.00095588, 0.00053922)`, which is the vector the mark scheme's
+  answer `w = (0.808977, 0.122129, 0.068894)` is derived from.
+- **Actual:** the printed `x` is not the solution of `Σx = 1` (residuals up to 5.7×10⁻⁴), and a
+  candidate who normalises it as instructed obtains `w₁ = 0.809074` against the mark scheme's
+  `0.808977` — a mismatch at the 4th decimal, on a paper that instructs "work to six decimal
+  places". The stated `1ᵀx = 0.00782680` happens to be correct because the component errors cancel.
+- **Recommended minimal fix:** replace the three components with `0.00633170`, `0.00095588`,
+  `0.00053922`. Everything downstream (weights, 4.710856%, 11.303370%, the equal-covariance
+  127.766180 %²) is already correct and needs no change.
+- **Confidence:** high
+
+### A6-INVEST-005
+
+- **Severity:** low
+- **File:** `data/parts/assessments-y3-investment-and-portfolio-management-extra.js`
+- **Location:** `ps-y3-investment-and-portfolio-management-timed-2`, question 2(b)
+- **Evidence:** "The solution of \\(\boldsymbol\Sigma\mathbf{x}=\mathbf{e}\\) is \\(\mathbf{x}=(0.01829231,\,0.01460633)\\)."
+- **Reproduction:**
+  ```python
+  import numpy as np
+  S = np.array([[196.,77.],[77.,484.]]); e = np.array([5.,9.])
+  print(np.linalg.solve(S,e))                       # [0.01941868 0.01550571]
+  print(S @ np.array([0.01829231,0.01460633]))      # [4.70998 8.47797]  <- not (5,9)
+  ```
+- **Expected:** `x = (0.01941868, 0.01550571)`, with `1ᵀx = 0.03492438`.
+- **Actual:** the stated vector is the true solution divided by 1.0615756, so `Σx` returns
+  `(4.71, 8.48)` rather than `(5, 9)`. It is *proportional* to the truth, so the normalised
+  tangency weights `(0.556021, 0.443979)` and everything after them are unaffected; but a
+  candidate who verifies the given datum finds it inconsistent with the stated `Σ` and `e`.
+- **Recommended minimal fix:** replace with `(0.01941868, 0.01550571)` and change the mark
+  scheme's `\(\mathbf{1}^{\top}\mathbf{x}=0.03289864\)` to `0.03492438`. No other value in
+  the question or mark scheme changes.
+- **Confidence:** high
+
+### A6-INVEST-006
+
+- **Severity:** low
+- **File:** `content/year-3/investment-and-portfolio-management/lesson-05-fixed-income-risk-var-attribution.html`
+- **Location:** confidence check `y3-investment-and-portfolio-management-l05-check`, question 3, `explain` field
+- **Evidence:** "Dropping the correlation term gives £171,690 and over-states the risk by 4.6%"
+- **Reproduction:**
+  ```python
+  import numpy as np; from scipy import stats
+  z = stats.norm.ppf(0.99)
+  s_nc = np.sqrt(0.072**2 + 0.014**2)          # correlation term removed
+  s    = np.sqrt(0.0049768)                    # true portfolio sigma
+  print(s_nc*z*1e6, s*z*1e6, s_nc/s - 1)
+  # 170634.09  164115.56  0.03972
+  ```
+- **Expected:** £170,634 and 3.97%.
+- **Actual:** £171,690 and 4.6%. (The question's own answer, `164116`, and the rest of the
+  explanation — σ = £70,546.44, VaR = £164,115.56, the Monte Carlo cross-check £164,075.84 —
+  are all correct.)
+- **Recommended minimal fix:** replace `£171,690` with `£170,634` and `4.6%` with `4.0%`.
+- **Confidence:** high
+
+### A6-INVEST-007
+
+- **Severity:** low
+- **File:** `content/year-3/investment-and-portfolio-management/lesson-01-portfolio-mathematics-matrix-form.html`
+- **Location:** confidence check `y3-investment-and-portfolio-management-l01-check`, question 1, `explain` field
+- **Evidence:** "answering \\(18.03\%\\) drops the factor of two on the cross term"
+- **Reproduction:** σ_A = 30%, σ_B = 20%, ρ = 0.4, w = ½, so σ_AB = 0.024.
+  ```python
+  import numpy as np
+  print(np.sqrt(0.0225+0.01))        # 0.180278  -> 18.03%  : cross term dropped ENTIRELY
+  print(np.sqrt(0.0225+0.01+0.006))  # 0.196214  -> 19.62%  : factor of two dropped
+  ```
+- **Expected:** 18.03% is the answer obtained by omitting the covariance term altogether;
+  halving it (dropping the factor of two) gives 19.62%.
+- **Actual:** the two error modes are conflated. Note the same page's question 3 explanation
+  distinguishes them correctly ("Omitting the doubling gives 0.014405; summing only the diagonal
+  gives 0.012425"), so this is an isolated slip.
+- **Recommended minimal fix:** change the clause to "answering \\(18.03\%\\) drops the cross term
+  altogether", or change the number to `19.62\%`.
+- **Confidence:** high
+
+### A6-INVEST-008
+
+- **Severity:** low
+- **File:** `content/year-3/investment-and-portfolio-management/lesson-03-capm-factors-alpha-beta.html`
+- **Location:** confidence check `y3-investment-and-portfolio-management-l03-check`, question 1, `explain` field
+- **Evidence:** "Answering \\(3.85\\) applies beta to the whole market return rather than the premium; answering \\(-0.15\\) uses \\(\beta=1.0\\)."
+- **Reproduction:** r_f = 3%, premium = 5.5%, β = 1.30, realised = 11%. Correct alpha = 11 − (3 + 1.30·5.5) = **0.85** ✓ (the stated answer is right).
+  - forgetting r_f: 11 − 1.30(5.5) = 11 − 7.15 = **+3.85**
+  - β × total market return 8.5% (the convention used by the cumulative test's Q6, which
+    labels it correctly): 11 − 1.30(8.5) = 11 − 11.05 = **−0.05**
+  - β = 1.0: 11 − (3 + 5.5) = **+2.50**
+- **Expected:** 3.85 is the "forgot the risk-free rate" error; the "beta on the whole market
+  return" error gives −0.05; β = 1.0 gives +2.50.
+- **Actual:** 3.85 is attributed to the wrong error, and −0.15 corresponds to no computation I
+  could reconstruct from these inputs (nearest is −0.05).
+- **Recommended minimal fix:** rewrite as "Answering \\(3.85\\) forgets to add the risk-free rate;
+  answering \\(-0.05\\) applies beta to the whole market return of \\(8.5\%\\) rather than to the
+  premium; answering \\(2.50\\) uses \\(\beta=1.0\\)." The numeric answer 0.85 and tolerance are correct.
+- **Confidence:** high
+
+### A6-INVEST-009
+
+- **Severity:** low
+- **File:** `content/year-3/investment-and-portfolio-management/lesson-05-fixed-income-risk-var-attribution.html`
+- **Location:** two places — line 194 ("Immunisation, and how it fails", Step 2) and line 676 (Complete solutions, Solution 3(d))
+- **Evidence:**
+  - line 194: "Investing \\(0.583333\times73.069021=£42.623929\\)m in the short zero … investing \\(0.416667\times73.069021=£30.445092\\)m in the long zero"
+  - line 676: "assets \\(=21.682440(1.04)^{-5}+29.557969(1.04)^{-20}=17.821206+13.490050=£31.311256\\)m"
+- **Reproduction:**
+  ```python
+  PVL = 100*1.04**-8                       # 73.06902050
+  print(PVL*7/12, PVL*5/12)                # 42.62359529  30.44542521
+  print(21.682440*1.04**-5, 29.557969*1.04**-20)   # 17.82138518  13.48987121
+  ```
+- **Expected:** £42.623595m / £30.445425m, and 17.821385 + 13.489871.
+- **Actual:** £42.623929m / £30.445092m, and 17.821206 + 13.490050. In both cases the two
+  components are displaced by an equal and opposite ≈3.3×10⁻⁴ / 1.8×10⁻⁴, so the totals
+  (73.069021 and 31.311256) and every downstream number — face amounts £47.945748m and
+  £54.830491m, all surpluses, the twist results — are correct and match the lab output. A student
+  who reproduces the stated intermediate `42.623929/0.888996` gets a face of £47.946123m rather
+  than the £47.945748m stated one clause later.
+- **Recommended minimal fix:** replace the four intermediate figures as above.
+- **Confidence:** high
+
+### A6-INVEST-010
+
+- **Severity:** medium
+- **File:** `content/year-3/investment-and-portfolio-management/lesson-01-portfolio-mathematics-matrix-form.html`
+- **Location:** line 130, "Deriving the two-asset variance formula, and reading the correlation term" — the marginal-inclusion paragraph immediately below the displayed derivative
+- **Evidence:** the display on line 129 is
+  \\(\frac{d\sigma_p^2}{dw}\big|_{w=0}=2(\sigma_{AB}-\sigma_B^2)\\) (so the base portfolio is **B**
+  and the asset being added is **A**), and line 130 reads: "A small holding in \\(A\\) reduces
+  portfolio risk precisely when \\(\sigma_{AB}<\sigma_B^2\\), that is when \\(\rho\sigma_A<\sigma_B\\).
+  With \\(\sigma_A=16\%\\) and \\(\sigma_B=20\%\\) the threshold is \\(\rho<0.8\\): at any correlation
+  below \\(0.8\\), a first slice of the *more* volatile-looking asset lowers total risk even though
+  its own volatility is lower than \\(B\\)'s only by a margin the correlation can undo."
+- **Reproduction:** the stated inequality is ρσ_A < σ_B, so the threshold is ρ < σ_B/σ_A.
+  ```python
+  print(0.20/0.16)   # 1.25  <- threshold implied by the page's own sigma_A=16%, sigma_B=20%
+  print(0.16/0.20)   # 0.80  <- the printed threshold; this is sigma_A/sigma_B, i.e. the
+                     #          condition for adding B to a portfolio of A
+  ```
+- **Expected:** with σ_A = 16% and σ_B = 20%, ρ < σ_B/σ_A = **1.25** — the condition holds for
+  every admissible correlation, so a first slice of A *always* lowers the risk of a B-only
+  portfolio. Equivalently, if the author wants the threshold 0.8 and the phrase "more
+  volatile-looking", the roles must be σ_A = 20%, σ_B = 16%.
+- **Actual:** the printed threshold ρ < 0.8 is σ_A/σ_B, the reciprocal of what the stated
+  inequality gives; and the sentence simultaneously calls A "more volatile-looking" and concedes
+  "its own volatility is lower than B's". This is the only place in the module where a stated
+  numerical threshold does not follow from the stated inputs, and a learner asked to reproduce it
+  will not get 0.8.
+- **Recommended minimal fix:** swap the two volatilities in this paragraph only — "With
+  \\(\sigma_A=20\%\\) and \\(\sigma_B=16\%\\) the threshold is \\(\rho<0.8\\)" — which leaves every
+  printed number intact and makes both the threshold and the "more volatile" description true.
+  (Alternatively keep 16/20 and change the threshold to 1.25, dropping the "more volatile" clause.)
+  Nothing else on the page depends on this pair: the ρ-limits table and the perfect-hedge
+  calculation use σ_A = 16%, σ_B = 20% and are correct as they stand.
+- **Confidence:** high on the defect; medium on which of the two edits the author intends
+
+### A6-INVEST-011
+
+- **Severity:** low
+- **File:** two files (grouped: same class of last-digit slip)
+- **Location:**
+  1. `content/.../lesson-01-portfolio-mathematics-matrix-form.html` — "Further worked example — should a new asset be added?", Step 4 table row `a = 0.20`, and the identical figure in Solution 5(c)
+  2. `content/.../lesson-04-estimation-error-shrinkage-costs.html` — Solution 2(b)
+- **Evidence:**
+  1. "\\(0.20\\) | \\(0.011549\\) | \\(10.746\%\\)"
+  2. "Edges: \\((1-0.816497)^{2}=0.033671\\) and \\((1+0.816497)^{2}=3.299599\\). Implied condition number \\(=3.299599/0.033671=97.996\\)"
+- **Reproduction:**
+  ```python
+  import numpy as np
+  v = 0.64*0.0144 + 0.04*0.0324 + 2*0.2*0.8*0.00324
+  print(v, np.sqrt(v)*100)          # 0.0115488  10.746530 -> 10.747% to 3 d.p.
+  q = 40/60; s = np.sqrt(q)
+  print((1-s)**2, (1+s)**2, (1+s)**2/(1-s)**2)
+  # 0.0336735  3.2996598  97.98979
+  ```
+- **Expected:** 10.747%; MP edges 0.033674 and 3.299660, condition number 97.990.
+- **Actual:** 10.746% (truncated rather than rounded); 0.033671, 3.299599, 97.996.
+- **Recommended minimal fix:** cosmetic; correct the four figures. Neither affects any
+  conclusion, and both are internally self-consistent within their own passage.
+- **Confidence:** high
+
+---
+
+## Checked but correct
+
+Everything below was recomputed and **agrees exactly** (to every digit printed):
+
+**Lesson 1 — portfolio mathematics (≈55 claims).** Two-asset variance derivation; the
+diversification-subtraction and perfect-hedge identities; `w* = σ_B/(σ_A+σ_B) = 0.555556` and the
+riskless return 8.888889%; the four-row ρ-limits table (17.600 / 16.238 / 12.496 / 1.600%) and the
+residual |0.096−0.080| = 0.016; the three-asset Σ, μ_p = 7.600%, the full six-term variance table
+totalling 0.016336, σ_p = 12.781%, the 15.2% bound and 2.419pp gap, the 41% covariance share and
+the −0.000384 net gilt contribution; the defensive allocation (5.400%, 7.045%); the N-asset
+decomposition table at N = 1…∞ including all "excess over floor" percentages (82.574 / 47.196 /
+21.106 / 11.056 / 5.672 / 2.307 / 1.160%), the 23-name-within-5% and 117-name-within-1%
+thresholds, the 63%/6.3% split and the crisis floor 16.733%; the transitivity bound
+[−1.00, −0.62] and eigenvalues (−0.8, 1.9, 1.9) with w'Σw = −0.027280; the infrastructure example
+(β = 0.225, a* = 0.276786, 10.635%, −11.37%); the fund-vs-benchmark example (Cov = 0.011180,
+ρ = 0.861887, β = 1.085437, Σa = (0.019136, 0.022960, −0.000600), betas summing to 1.000000,
+contributions 58.57/42.16/−0.73%); the parameter counts 6/1,275/5,050/125,250 and 406-vs-5,050;
+the dropped-factor-of-two figures (0.013240, 11.507%, −9.97%); all six practice-question solutions.
+
+**Lesson 2 — frontier and tangency (≈60 claims).** The Gaussian elimination on
+`M = 10⁴Σ` producing y = (1/720, 1/1350, 2/225); w_GMV = (15/119, 8/119, 96/119) = (0.126050,
+0.067227, 0.806723); A = 110.185185, B = 5.324074, C = 0.337368, D = 8.827160 and both identity
+checks; λ and γ at m = 0.07 and m = 0.06 with the resulting weights; the seven-row frontier table
+including σ(m) at every target and the exact per-percentage-point weight slopes 0.111888 /
+0.146853 / −0.258741; the two-fund-separation check θ = 0.520161; the tangency portfolio
+(0.413311, 0.444256, 0.142433), μ_tan = 7.399322%, σ_tan = 13.154263%, SR = 0.410462 confirmed
+three ways including √(C−2r_fB+r_f²A); the CAL placement a = 0.555625 and 2.236pp saving; the
+six-asset universe — smallest eigenvalue 0.00012511, unconstrained weights, 345.32% gross,
+long-only (0, 0.352485, 0, 0, 0, 0.647515) confirmed by exhaustive search over all 63 subsets,
+the 35%-cap solution, all four Sharpe ratios (0.4490 / 0.4005 / 0.3923 / 0.3195), the 10.78%
+price of investability, the truncate-and-rescale counterexample (0.400300 vs 0.400543), the five
+KKT alphas (−0.0057, 0, −0.0077, −0.0123, −0.0016, 0), and the 27.5pp / 6×10⁻⁸ instability
+contrast; the broken-tangency debugging task (0.397508, shortfall 0.012954, gilts 14.24 → 41.74%);
+all six practice solutions including the eigenvalues (−0.408663, 1.5, 1.908663) and the
+KKT alpha −0.023333.
+
+**Lesson 3 — CAPM, factors, alpha/beta (≈50 claims).** The ten-month regression by hand and by
+matrix algebra: S_xx = 60, S_xy = 78, S_yy = 175.40, β̂ = 1.3, α̂ = 0.4, residuals summing to
+zero, SSR = 74, s = 3.041381, SE(β̂) = 0.392641, SE(α̂) = 1.038829, R² = 0.578107, t-critical
+2.306004, CI [0.394569, 2.205431] of width 1.81, both t-tests and both p-values; the SE(β̂)
+precision table at T = 24…600 (using z = 1.96 for the half-widths, consistently); the
+rolling-beta simulation (205 windows, 44.4% outside [0.8, 1.2], predicted sd 0.2222); the SDF
+worked example (m_good = 0.870717, m_bad = 1.020200, R_f = 1.057688, p = 0.956015,
+premium 0.014471 by both routes, E[mR] = 1, the HJ bound binding at 0.079053) and its
+unequal-probability practice version (0.085582 both sides); the equity-premium arithmetic
+γ = 150, γ = 30 at ρ = 1, and 0.4% at γ = 10; the four-factor simulation table, the
+omitted-variable decomposition (0.000820 + 0.001940 + 0.001978 = 0.004738 against 0.005244) and
+the bootstrap-vs-analytic standard errors; the GRS worked example (scale 23.033557, ratio term
+0.122845, statistic 2.829553, F crit 1.525380, p = 7.55×10⁻⁶, √0.16 → √0.3025); the earnings-surprise
+event study (CAR = 0.055750, t = 2.682273, p = 0.007313, day-0 t = 4.242) and its practice version
+(t = 1.541525, day-0 t = 2.155, n = 2 suffices at t = 2.180046); the double-subtraction debugging
+task (β̂r_f = 0.001685 exactly); all six practice solutions including 1 − 0.95²⁵ = 0.7226.
+
+**Lesson 4 — estimation error, shrinkage, costs (≈55 claims).** κ(Σ) = 21.0641 and eigenvalues
+(883.6799, 54.3682, 41.9519); w* = (−0.0219, 0.3847, 0.6372), SR = 0.356563; all six rows of the
+perturbation table (+42.51, +35.03, +32.34, −52.45, −36.88, −30.74 pp) and the 95-point range;
+the flat-objective loss 0.356563 → 0.350448 (1.71%); λ_min amplification 326.6667/41.9519 = 7.79;
+the analytic derivative ∂w₁/∂μ₁ = 93.9172 and its 46.96-vs-42.51 over-prediction; the SE(mean)
+table and T ≥ 42.7 years; √(2/(T−1)) at 60/120/240/600 observations; the Marchenko–Pastur table
+including all six intervals; the Ledoit–Wolf eigenvalue identity and the two-asset shrinkage
+practice (780/20 = 39 → 666/134 = 4.970149, factor 7.85, near-hedge 20 → 134); **the entire
+30-asset horse race re-simulated from scratch** — oracle 0.4889, 1/N 0.3120, true κ = 67.78,
+true annual vols 17.30–33.54%, all seven construction scores, the 0.1025 average intensity, the
+365.41 average sample condition number, the Chopra–Ziemba decomposition at 60/120/240/600 months,
+the 24% sign-inversion diagnostic (0.41% vs 0.59%), and every row of the minimum-variance family
+table (0.2279/15.182%/3.74, 0.2827/12.784%/2.60, 0.2991/12.736%/2.37, 0.3233/12.815%/1.43,
+0.3193/10.757%/2.38, 0.3120/15.771%/1.00) plus the 21.5% chance of beating 1/N; the 60/40 drift
+(8.97% turnover, 1.79 bp); **the full net-of-cost frontier table** and the break-even
+c* = 13.876 bp, the fine-grid net optimum (0.3304, 0.3363, 0.3333) at 0.589% turnover scoring
+0.351162 against 0.351284 for doing nothing; the 40-year backtest table and the 21.77%-vs-10.71%
+realised-volatility diagnostic; the leakage debugging task (0.7553 > 0.4889 oracle); the
+covariance-perturbation example (348.510638 → 352.271731, 6.33pp, 0.54%); the no-trade band
+(1.78 / 0.83 / 3.13 pp, trade to 61.78, turnover 8.97 → 5.42%); all seven practice solutions.
+
+**Lesson 5 — fixed income, VaR, ES, performance (≈60 claims).** The ten-year bond: P = 108.110896,
+D = 8.190899, D* = 7.875864, C = 77.482001, both numerical-derivative checks, all seven rows of the
+exact-vs-approximate table with every error to 6 d.p., the cube-law ratios, the par check at
++100 bp, the 3.11pp convexity asymmetry and the £143.10m/£157.52m/£142.02m money figures; the
+five-year practice bond (104.329477, 4.477751, 4.264525, 23.444091, improvement factor 30.5); the
+immunisation example (PV 73.069021, w = 7/12, faces 47.945748/54.830491, convexities
+11.094675/221.893491/98.927515 vs 66.568047, all five parallel-shift surpluses, the second-order
+prediction 0.4729 vs 0.3938, and both twist results −1.108851/+1.479353); the VaR portfolio
+(σ = £70,546.44, the £15,454 diversification, all three parametric rows, all three ES multipliers,
+the historical/Monte Carlo reconciliation and **both order-statistic standard errors** £8,328 and
+£4,714 against discrepancies of £3,184 and £3,234, the −2.8%/+1.9% figures, and the √10 scaling
+£518,978.96 vs £519,172.33); the ES derivation and the 1.2540/1.1457/1.0896 ratio; the
+subadditivity violation (VaR 98 vs −4, ES 79.60/159.20 vs 101.264, 63.6%) and its 3%-default
+practice version (194 vs −6, 118.80/237.60 vs 197.708, 83.2%); all six closed-form `t₄` VaR/ES
+figures and all ratios; the Kupiec battery (7.110710, 3.913620, 1.538277, the exact binomial
+0.005208, and the Basel green/red probabilities 0.892188 / 0.000250); the twelve-month track
+record (0.958333%, 2.372363%, SR 0.319653/1.107311, benchmark 0.883749, σ_D = 1.333542%,
+Sortino 0.568661/1.969900 and the 78% gap, IR 0.468318/1.622302, n ≥ 17.5, compounded
+11.783438%/8.703171%, drawdown −3.200000%); the Brinson attribution and its exact reconciliation;
+the ×10-instead-of-√10 debugging task (£1,122,176.61 over-statement, ratio 3.163); all eight
+practice solutions.
+
+**Assessments.** All 55 qbank correct-answer indices verified against their choices (Q38–Q47 also
+recomputed: 17.78%, 0.786, 0.742, 6.28, −12.56%, £118,429, £148,515, 11.25 bp, 2.85, 14.82%);
+all 8 flashcards including the MP condition number 482 at q = 0.833; all 25 in-lesson
+confidence-check answers and MC indices; all 14 cumulative-test answers (13.9194, 1.235, 0.8049,
+0.5709, 12.918, 7.5, 3.4, 2.5455, 5.6804, MC index 1, 7.0, −11.1424, £239,869, MC index 1) —
+including independent repricing of the six-year 7%/6% bond used in Q12 (P = 104.917324,
+D* = 4.834112, C = 30.173663, exact 93.169619) and the twelve active returns in Q14
+(TE = 0.372847%, IR 0.648165 → 2.245310); all 20 sub-parts of the timed problem set
+(Σ in %², 5.9%/172.8/13.145341%, the equal-covariance 127.766180 %², σ₁₂ = 77, tangency
+0.556021/0.443979 with SR 0.486461, k = 1.328233 and CML 10.756306%, 4.95%/2.25%/t = 2.5/4.917
+years, 1 − 0.95²⁰ = 0.641514 and Bonferroni crit 3.023341, eigenvalues 276/12 and κ = 23, the
+−0.545455 → 0.000000 swing and 0.070711 SE fraction, shrunk 229.8/58.2 and κ = 3.948454,
+c* = 12 bp, P = 96.702057 / D = 6.982167 / D* = 6.681499 / C = 54.868127, the +200 bp repricing
+84.778123 with both errors, σ = £127,500 with VaR/ES/10-day figures, and the 3.5%-default
+subadditivity numbers 148.5 / 151.5 / 104.55 / 152.211750); and both mark-tag totals.
+
+## Not checked / out of scope
+
+- `data/parts/module-y3-investment-and-portfolio-management.js` (the base part: the hub
+  confidence check `y3-investment-and-portfolio-management-quiz` and its 5 questions) — not in the
+  file list I was given. Someone should sweep it; it is small.
+- `ps-y3-investment-and-portfolio-management` in `assessments-ps-year3-b.js` — the module's
+  *first* timed set. Explicitly outside my file list, and I did not verify the extra file's claim
+  that it shares no question with it.
+- Cross-module hyperlink targets inside lesson prose (e.g. links to Year 1/Year 2 and other Year 3
+  lessons). Only the five `url` fields in `.lessons.js` were resolved against the filesystem.
+- Non-numerical empirical/finance-literature assertions (the size/value/momentum stylised facts,
+  the FRTB and Basel traffic-light description, Roll's critique, Grossman–Stiglitz,
+  Jagannathan–Ma, DeMiguel–Garlappi–Uppal, Chopra–Ziemba attributions). I read them for internal
+  consistency and found none contradicting the module's own arithmetic, but I did not source them
+  against the primary literature.
+- Runtime/timing statements ("runs in under one second", "about half a second") and the stated
+  library versions (numpy 2.5.0, scipy 1.18.0) — machine-dependent; the runner's own policy is to
+  ignore timings.
+- Rendering: I verified there are no raw `<letter` KaTeX hazards but did not open the pages in a
+  browser, so I cannot speak to layout, table overflow or MathJax/KaTeX rendering of the long
+  `\begin{pmatrix}` blocks.
+
+### A6-MACHIN-001
+- **Severity:** medium
+- **File:** `content/year-2/machine-learning/lesson-04-trees-forests-boosting.html`
+- **Location:** section "Impurity measures compared: Gini, entropy and variance", paragraph **"Why misclassification is not used to grow"** (line ~117); the same numbers are repeated in the lesson-04 confidence check, quiz id `y2-machine-learning-l04-check`, question 2 `explain`.
+- **Evidence:** "Consider a node of 400 observations, 200 in each class, and a split producing children of \\((300,100)\\) and \\((100,300)\\). Misclassification: the parent errs on \\(200/400=0.5\\); each child errs on \\(100/400\\) of the whole, total \\(0.5\\) — no improvement recorded, yet the split is plainly informative."
+- **Reproduction:**
+  ```python
+  # children (300,100) and (100,300) hold 400 observations each => the node holds 800, not 400
+  # parent misclassification = 1 - 400/800 = 0.5
+  # weighted child misclassification = (100 + 100)/800 = 0.25
+  print(1 - 400/800, (100+100)/800)      # 0.5 0.25  -> the split HALVES misclassification
+  g = lambda p: 2*p*(1-p)
+  print(g(0.5), g(0.75), 0.5*g(0.75)+0.5*g(0.75))   # 0.5 0.375 0.375  (Gini part is correct)
+  ```
+- **Expected:** an example in which the misclassification rate records a gain of exactly zero, as the (correct) preceding sentence promises ("a split that ... does not change which class is in the majority in either child scores a decrease of exactly zero"). E.g. parent 800 with (600 class-1, 200 class-0), split into (300,150) and (300,50): misclassification 0.25 before and 0.25 after (majority unchanged in both children) while Gini falls from 0.375 to 0.357143. Alternatively the standard ESL pairing: parent (400,400), split A (300,100)/(100,300) and split B (200,400)/(200,0) — *both* score misclassification 0.25, so the criterion cannot rank them, while Gini gives 0.375 against 0.333333.
+- **Actual:** the chosen split has children whose majority class *does* change, so misclassification falls 0.5 → 0.25 (a gain of 0.25, larger than Gini's 0.125). The stated arithmetic ("each child errs on 100/400 of the whole, total 0.5") is also internally impossible: two children of 400 cannot sit under a node of 400. The platform's own question bank contradicts the lesson here — `module-y2-machine-learning.qbank.js` (conceptual item "Why do trees use Gini or entropy...") says "The majority class changes in each child, so the misclassification rate **does** fall here".
+- **Recommended minimal fix:** replace the illustrative split with one in which the majority class is unchanged in both children (numbers above), keeping the Gini/entropy comparison; mirror the change in the lesson-04 quiz Q2 `explain`, which repeats the same false "no recorded improvement" arithmetic. The MC answer index (2) and the conceptual claim (strict concavity) are correct and need no change.
+- **Confidence:** high
+
+### A6-MACHIN-002
+- **Severity:** medium
+- **File:** `content/year-2/machine-learning/lesson-04-trees-forests-boosting.html`
+- **Location:** "Practice questions", question 5(d) (line ~822); contradicted by its own "Solution 5" (line ~888).
+- **Evidence:** question: "(d) Explain why the same computation with \\(\nu=1\\) would give \\(\text{SSE}(F_1)=14.5\\), and say which of the two you would prefer and why." Solution 5(d): "With \\(\nu=1\\) ... \\(\text{SSE}(F_1)=1+1+0+0.25+0.25=2.5\\)."
+- **Reproduction:**
+  ```python
+  import numpy as np
+  x=np.array([1,2,3,4,5.]); y=np.array([3,5,4,12,11.])
+  F0=y.mean()                      # 7.0
+  r=y-F0                           # (-4,-2,-3,5,4); winning stump is x<=3.5
+  L=x<=3.5
+  F1=F0+1.0*np.where(L,r[L].mean(),r[~L].mean())   # nu=1 -> 4.0 and 11.5
+  print(((y-F1)**2).sum())         # 2.5   (not 14.5)
+  ```
+- **Expected:** the question should quote 2.5 — which is exactly the winning within-block SSE computed in part (b), as the solution itself explains.
+- **Actual:** the question asks the student to explain a value (14.5) that is not the answer to any part of the question; 14.5 does not arise from any of the four candidate splits at ν=1 (the alternatives are 50.0, 40.0, 2.5, 50.0).
+- **Recommended minimal fix:** change "14.5" to "2.5" in question 5(d).
+- **Confidence:** high
+
+### A6-MACHIN-003
+- **Severity:** medium
+- **File:** `data/parts/assessments-y2-machine-learning-extra.js`
+- **Location:** (i) `ps-y2-machine-learning-timed-2`, question 1(c) — question text, mark scheme and model solution; (ii) exam `y2-machine-learning-module-test`, quiz question 3 (`LESSON 1. ... Using the optimism \(p\sigma^{2}/n\) ...`), answer `0.4`.
+- **Evidence:** "A least-squares model with \\(p\\) fitted parameters carries an expected in-sample **optimism of \\(p\sigma^{2}/n\\)**. Compute it for \\(p=8\\), \\(n=40\\), \\(\sigma^{2}=0.25\\)" → mark scheme/solution: "its training mean squared error is expected to sit about **0.05 below its test error**". Exam Q3: "Using the optimism \\(p\sigma^{2}/n\\), compute how far training mean squared error is expected to sit below test error", answer 0.4.
+- **Reproduction:** the platform's own lesson 1 derives (Formula summary row "Training-error optimism", and the checkpoint after "The curse of dimensionality"):
+  E[train MSE] = σ²(n−p)/n, E[in-sample test MSE] = σ²(n+p)/n ⇒ gap = **2pσ²/n**.
+  ```python
+  p,n,s2 = 8,40,0.25
+  print(s2*(n-p)/n, s2*(n+p)/n, s2*(n+p)/n - s2*(n-p)/n)   # 0.2 0.3 0.10  (not 0.05)
+  p,n,s2 = 25,250,4.0
+  print(2*p*s2/n)                                          # 0.8   (exam Q3 says 0.4)
+  ```
+- **Expected:** the training–test gap is 2pσ²/n = 0.10 (problem set) and 0.80 (exam). The quantity pσ²/n is the *average variance of the fitted values* (lesson 1's "cost of parameters"), not the optimism.
+- **Actual:** both assessment items label pσ²/n as the optimism and interpret the resulting 0.05 / 0.4 as the expected training-vs-test gap — a factor-of-2 error, and a direct contradiction of the lesson the questions cite.
+- **Recommended minimal fix:** either change the stated formula to `2pσ²/n` and the answers to 0.10 and 0.8 (exam `answer: 0.8`, and the explain's arithmetic), or keep pσ²/n and re-word both items to "the variance cost of the fitted parameters" rather than "how far training error sits below test error".
+- **Confidence:** high
+
+### A6-MACHIN-004
+- **Severity:** low
+- **File:** `content/year-2/machine-learning/lesson-03-classification-metrics.html`
+- **Location:** section "The confusion matrix and the metric family", paragraph "Precision depends on prevalence; recall and specificity do not" (line ~297).
+- **Evidence:** "A screening rule with 90% sensitivity and 95% specificity has a precision of 0.5 at a 5% prevalence but **0.087** at a 0.5% prevalence."
+- **Reproduction:**
+  ```python
+  ppv = lambda sens,spec,prev: sens*prev/(sens*prev + (1-spec)*(1-prev))
+  print(ppv(0.90,0.95,0.05), ppv(0.90,0.95,0.005))   # 0.486486... 0.082949...
+  ```
+- **Expected:** 0.486 (≈0.49) and **0.083**.
+- **Actual:** 0.5 (a loose rounding of 0.486, acceptable) and 0.087 (wrong; 0.087 corresponds to 95% sensitivity, not 90%).
+- **Recommended minimal fix:** change "0.087" to "0.083" (and optionally "0.5" to "0.49").
+- **Confidence:** high
+
+### A6-MACHIN-005
+- **Severity:** low
+- **File:** `content/year-2/machine-learning/lesson-01-learning-problem-bias-variance.html`
+- **Location:** section "Overfitting in action: polynomials of rising degree", paragraph beginning "**The test column is U-shaped**" (line ~309); echoed in "Why this matters in EFDS" ("a test error nineteen times worse than the best").
+- **Evidence:** "The best model is **more than nineteen times** better than the most flexible one."
+- **Reproduction:**
+  ```python
+  print(6.7671/0.3641, 0.3641*19)   # 18.5858...  6.9179  -> 19x would require test RMSE >= 6.918
+  ```
+- **Expected:** "more than eighteen times" (18.59×).
+- **Actual:** the ratio of the degree-12 test RMSE (6.7671) to the degree-3 minimum (0.3641) is 18.59, so "more than nineteen times" is false as stated (the looser "nineteen times worse" in the introduction is defensible as rounding).
+- **Recommended minimal fix:** change "more than nineteen times" to "more than eighteen times" (or "about nineteen times").
+- **Confidence:** high
+
+### A6-MACHIN-006
+- **Severity:** low
+- **File:** `data/parts/assessments-y2-machine-learning-extra.js`
+- **Location:** `ps-y2-machine-learning-timed-2`, `markScheme`, question 3 (the logistic scorecard); question 3(d) is tagged *[2]* in `questionsHtml`.
+- **Evidence:** mark scheme Q3(d): "M1 \\(p^{\star}=...=0.1\\); M1 at \\(t=0.5\\): TP 3, FP 2, FN 1, cost £5,500; at \\(t=0.4\\): ... £1,000; A1 applying \\(p^{\star}=0.1\\) flags all eight accounts ...".
+- **Reproduction:**
+  ```python
+  import re
+  s = open('data/parts/assessments-y2-machine-learning-extra.js').read()
+  ms = re.search(r'markScheme: "([\s\S]*?)",\n\s*solutionsHtml', s).group(1)
+  for stated, body in re.findall(r'<li><strong>\((\d+)\)</strong>([\s\S]*?)</li>', ms):
+      print(stated, len(re.findall(r'\b[MAB]1\b', body)))
+  # 8 8 / 8 8 / 8 9 / 8 8 / 8 8   -> question 3 carries 9 mark tags for 8 marks
+  ```
+- **Expected:** 8 mark tags in question 3 (2+2+2+2), matching the *[2]* on each part and the stated **(8)**.
+- **Actual:** 9 tags; part (d) carries M1+M1+A1 = 3 marks against the *[2]* printed in the question. The paper's overall total is unaffected (the four other questions sum correctly to 8 each, and the paper's `marks: 40` matches 5×8 in `questionsHtml`).
+- **Recommended minimal fix:** merge the two M1s in Q3(d) into a single M1 (or re-tag the question as *[3]* and rebalance another part).
+- **Confidence:** high
+
+### A6-MACHIN-007
+- **Severity:** low
+- **File:** `content/year-2/machine-learning/lesson-04-trees-forests-boosting.html`
+- **Location:** "Complete solutions", Solution 1(b), split B left-child entropy (line ~835).
+- **Evidence:** "\\(H_L=-0.125\log_2 0.125-0.875\log_2 0.875=0.375000+**0.168709**=0.543564\\)".
+- **Reproduction:**
+  ```python
+  import math
+  print(0.875*math.log2(1/0.875), 0.375+0.875*math.log2(1/0.875))  # 0.1685639 0.5435644
+  print(0.375+0.168709)                                            # 0.543709 != stated 0.543564
+  ```
+- **Expected:** 0.168564 (the stated total 0.543564 is correct and matches the lesson's code output "entropy=0.543564").
+- **Actual:** the second addend is printed as 0.168709, which does not sum to the stated total.
+- **Recommended minimal fix:** change "0.168709" to "0.168564".
+- **Confidence:** high
+
+### A6-MACHIN-008
+- **Severity:** low
+- **File:** `content/year-2/machine-learning/lesson-01-learning-problem-bias-variance.html`
+- **Location:** section "The curse of dimensionality", paragraph following the distance-concentration table (line ~330).
+- **Evidence:** "In one dimension the farthest of the 500 points is **451 times as far** as the nearest; in one hundred dimensions it is 1.35 times as far."
+- **Reproduction:** the table's column is `(far − near)/near`, so `far/near = column + 1`:
+  ```python
+  print(451.1786 + 1, 0.3470 + 1)   # 452.1786  1.3470
+  ```
+- **Expected:** "452 times as far" at p = 1 (the p = 100 figure, "1.35 times as far", correctly adds the 1).
+- **Actual:** the p = 1 sentence quotes the column value itself as the ratio, so the two readings of the same column are inconsistent.
+- **Recommended minimal fix:** change "451 times as far" to "452 times as far".
+- **Confidence:** high
+
+---
+
+## Checked but correct
+
+Everything below was recomputed independently and **agrees**:
+
+**Lesson 1 (≈55 numeric claims).** Conditional-mean optimality proof; bias–variance derivation (both cross terms and the independence/definition arguments that kill them); the three-point design — biases −1/3, −1/3, 0; variances 1/12, 5/24, 1/4; EPEs 0.444444, 0.569444, 0.500000; the averaged budgets 5/9, 23/36, 1/2 and the pσ²/n values 0.0833/0.1667/0.2500; the trace-of-H proof; the polynomial table read-offs (0.3641 minimum at degree 3, degrees 3–6 spread 0.011, 0.3641²−0.35²=0.010, max |coef| 2.6×10⁸, Monte-Carlo error 1/√400000=0.0016); the σ²(n∓p)/n checkpoint (0.069417, 0.175583, gap 0.106167 = 2pσ²/n); distance concentration E[(U−V)²]=1/6, Var=7/180, CV = 1.183216/√p with 0.836660 (p=2) and 0.167332 (p=50); the standard-library runner's `exact` tuple and its crossover at σ²=1/6; all 5 quiz answers (0.4444; index 0; 0.0531; index 0; index 1).
+
+**Lesson 2 (≈70 numeric claims).** Both checkpoint ridge systems (1.4/0.4 → 1.0/0.5 → 0.809524/0.476190; norms 2.12/1.25/0.882086); the collinear worked example (X'X=[[10,9],[9,10]], X'y=(21,20), OLS (1.578947,0.578947), ridge at λ=1,5,10,20,50 and the eigen-decomposition route, shrinkage 19/20 and 1/2, λ=9 for a 90% cut with 19/28=0.678571); the exact ridge MSE(λ) (b₁²=2, b₂²=0.5, MSE(0)=1.052632, MSE(1)=0.4275 with 59% cut, λ\*=σ²/b², joint optimum 1.7708 with MSE 0.393050, 62.7% reduction, 0.0015 flatness); m′(λ) quotient-rule algebra and m′(0)<0; soft-thresholding by three cases including the subdifferential condition, and the orthogonal example (2.1, 0.3 → 1.8, 0 at λ=6; ridge 1.3125, 0.1875); elastic-net orthogonal formula and its α→0,1 limits; the fold-by-fold CV table (every β̂, every squared error, CV(0)=1.964190, CV(4)=1.790192, 8.9% gain, sd 0.867320, se 0.500747, ceiling 2.290939, 1-SE choice λ=16); the four-observation checkpoint (1.55 vs 2.5625); the scikit-learn mapping `Lasso(alpha)=λ/(2n)`; the leakage figures 0.3597 / 0.9622 / Var(y) 0.7660 / in-sample R² 0.6672 and the nested-CV optimism +0.0292; solutions 1–6 (including the enet numbers 1.233333 and 0.033333); all 5 quiz answers.
+
+**Lesson 3 (≈65 numeric claims).** Sigmoid/logit inversion and σ′; likelihood → log-likelihood → score X'(y−p) → Hessian −X'WX → concavity; the odds/marginal-effect checkpoint (0.141851, 2.225541, 0.268941, ME 0.097383 vs actual 0.127090); the six-borrower Newton path (ℓ: −4.158883, −2.923060, −2.877081, −2.876484; β₁: 4/7, 0.713509, 0.732187, 0.732488; score 4 → 0.604651; information 4.255699 → 3.277983; se 0.552327; z 1.326183; OR 2.080249; LR 2.564798 with p 0.109266; McFadden 0.308352; fitted p summing to exactly 3); divide-by-four rule and AME 0.112732; the saturated 2×2 (β̂₀=−2.944439, β̂₁=1.209838, cross-product 3.352941, se 0.330743, z 3.657936, CI (0.561593,1.858083) → (1.753464,6.411433), risk ratio 3.0, +11.8%); kNN distances and the ×10 rescaling; the whole confusion-matrix table (0.932/0.94, 0.42, 0.35, 0.969149, 0.030851, 0.381818, 0.659574, lift 7.0, imbalance 15.7); ROC table, trapezoid AUC 0.8125, pair-count 19.5/24, AP 0.792857; the cost checkpoint (0.0625, £450/£570, £720/£552); t\*=0.090909 with the ten-applicant table and totals £2,288 / £4,340 / £6,360 / £3,364; Murphy decomposition (0.006667 − 0.068889 + 0.222222 = 0.16, cross-checked directly as 4.80/30); ln 3 = 1.098612 and the 228-fold reliability deterioration; the whole applied lab (train/test default rates, 23 declines, 12/406 = 2.96%, AUC 0.7722 vs ceiling 0.7733, AP 0.2558 vs 0.0677, Brier 0.056708 vs 0.063088, cost saving £464,400 = 29.4%, empirical minimum £1,084,000 at 0.0824, flatness 5.4%/3.0%, value added £508,000, case-control shift +1.0979 vs ln3, balanced-accuracy identity (1+a−b)/2 = 0.513795); the training-data correlation claim 0.4929 (recomputed: 0.49294); solutions 1–6; all 5 quiz answers.
+
+**Lesson 4 (≈55 numeric claims).** Impurity definitions and maxima; the twelve-applicant split search (root G 0.486111, H 0.979869; all 19 candidates in the code output; the four tabulated candidates including both info gains; winner years ≤ 3.5 with gain 0.340278; the Gini/entropy rank reversal at years ≤4.5 vs ≤6.5, 0.209921/0.173611 against 0.333923/0.343579; second split DTI ≤ 52.5 with gain 0.218750); the earnings-forecast checkpoint (0.48; 0.213333 vs 0.080000; entropy 0.419973 vs 0.124511); the complete pruning path (thresholds 1/12 and 1/3, weakest-link formula); the ρσ²+(1−ρ)σ²/B derivation and every instance (2.416/1.228, 39.6%/69.3%/49.2%; the checkpoint 4.95/4.545/4.5, 0.89%, 2.08 and 54.2%); the OOB table (0.327680 … 0.367879) and 0.368B; the mtry table read-offs (0.7659→0.8364, ρ̂ 0.8396→0.9160, peak 0.9226 at mtry 4 vs 0.9190); the three boosting rounds (all seven candidate SSEs at round 1, all leaf values, all three SSEs) and the four-observation checkpoint including SSE = 4 + 64(1−ν)^{2m}; importance figures (0.0055/0.0030/0.0011, 0.1709/0.1482, permutation −0.0006/−0.0001/−0.0002, 0.0406 vs 0.1301); the headline comparison table; solutions 1–6 (the σ²=27.880716 break-even, the T₁-never-appears path, the 1.52%/28.27% reductions, the ν=1 SSE 2.5); all 5 quiz answers (0.340278 with its 0.376736 distractor; indices 2, 4.545, 1, 3).
+
+**Lesson 5 (≈45 numeric claims).** The eight-household design (all six corrected sums; group means 3.5/6.0 and 1.75/3.25; naive 2.5 with R² 25/69; X-only R² 1369/1380 = 0.992029; multiple regression −0.5 and 2; OVB reconciliation −0.5 + 3); the six-firm checkpoint (all sums, 6, 0.391304, −1, 3, δ=7/3); FWL residual vectors and −0.55/1.1 = −0.5 with ỹ = −0.5 d̃; the plug-in bias expansion and the O(n^{1/2−κ}) / O(n^{1/2−κ_m−κ_ℓ}) rates; the Neyman-orthogonality derivative argument; the DML checkpoint (0.48, se 0.032653, CI ±0.064, t 14.7); the causal-forest targeting checkpoint (ATE −0.595, −0.826667, −595 vs −620 kWh); the whole lab (M1/M2/M3 R² and coefficients, 75% understatement, nuisance R², plug-in −0.4016, DML +0.0416 with its interval, the 40-replication Monte Carlo and its 13-fold RMSE improvement, the kNN cross-fitting table, the faulty-code −0.0224); the subsidy NPV (912.5/182.5 kWh, £228.125/£45.625, payback 2.630137 y, annuity 7.721735, NPV £232.304156, break-even 0.170 kWh/day and the 0.330 margin); solutions 1–6 (all corrected sums, R² 0.262422/0.905590, θ̂=2, β̂ₓ=1.5, residual vectors, 3.2/1.6, DML 0.65 ± 0.030265, targeting £18.50/£32.00/£24.00 and the k<£5 crossover); all 5 quiz answers.
+
+**Data files.** `module-y2-machine-learning.lessons.js`: five registry entries, ids/urls/summaries consistent with the pages. `module-y2-machine-learning.qbank.js`: all 55 answer indices point at the correct choice; all 10 calculation items recomputed (0.379167, 5.248, 0.358486, |T|=2, −0.9, 1.5, 0.475021, 0.5625, 0.6/0.015621, 27.04) including their distractor explanations; all 3 derivation items; all 8 flashcards. `assessments-y2-machine-learning-extra.js`: problem set — Q1 (MSE(c), c\*=9/13, MSE 36/13, 30.7692%), Q2 (OLS 13/7,−1/7; ridge (1,1/3); coordinate descent converging to (1,0), independently verified to satisfy the lasso KKT conditions; 1-SE λ=0.2), Q3 (p̂ 0.289050, ORs 2.225541/0.606531, AUC 12/16, t\*=0.1 and costs £5,500/£1,000/£2,000), Q4 (G 0.468750, H 0.954434, gains 0.150893 vs 0.031250, ensemble 5.51 with 98.3%, (7/8)⁸ = 0.343609), Q5 (6.5, 0.262422, 0.905590, θ̂=4, β̂ₓ=5, FWL 7.6/1.9, DML 0.7 ± 0.017150) and its ten `commonErrors`; exam — all 9 numeric answers and all 5 MC indices recomputed, and the mark allocation (2×2 + 12×3 = 40) verified against the per-question `[n marks]` tags in every `explain`.
+
+**Also checked and found sound (no defect):** every `pattern`/`patterns` array is length-matched to its choices; no correct-answer index is mis-aimed anywhere in scope; leakage discipline is correct throughout (pre-processing, screening and standardisation are all fitted inside the fold in every code block, and the one deliberately leaked block is labelled as such); train/validation/test separation is stated and respected; time-series/clustered exceptions to CV and OOB are flagged in all five places they arise; the "against a fresh observation" σ² term is present in every instance of the decomposition (including the quiz distractor that omits it); Greeks-style unit conventions are not in scope but the analogous per-unit conventions (odds ratio vs probability change, per-fold vs pooled errors, SD vs SE) are used correctly.
+
+**Candidate discrepancies examined and withdrawn (8):** (1) lesson 1's introductory "nineteen times worse" — defensible rounding of 18.59, only the "more than nineteen times" claim is reported; (2) lesson 2's "within 0.002 of the honest test figure" — actual 0.0023, rounding; (3) lesson 4's "Convergence is quick from above" — correct, it refers to the *in-bag* share (0.672 → 0.632), and Solution 4's "approaches from below" refers to the out-of-bag share, so the two are consistent; (4) the qbank's "(400,200) and (0,200) ... misclassification unchanged" — defensible, it means unchanged *relative to the other split* (both 0.25), which is the ESL comparison; (5) lesson 2 Solution 6's cross-reference "the orthogonal design of question 3 with s=10" — question 3 uses s=8, but every parameter is restated explicitly so no ambiguity results; (6) lesson 5 exam/interview claim that the DML bias is "+0.002" against the table's +0.0016 — rounding; (7) the λ=50 eigenbasis check 0.287298 vs my 0.287297 — rounding of 1011/3519; (8) lesson 3's approach of quoting `nan` precision for the approve-everyone row — correct behaviour, explicitly explained.
+
+## Not checked / out of scope
+
+- The **body** of the long lab programs was not line-audited for algorithmic subtleties beyond what execution proves: `tools/run_code_examples.py` ran all 29 runnable blocks in page order with the pages' own seeds and every `expected-output` matched, and I re-derived the *claims made about* those outputs, but I did not, for example, re-implement the from-scratch CART/forest/boosting code of lesson 4 in an independent framework to confirm it matches a reference implementation (scikit-learn is not installed, and installing it is forbidden here). The one independent-implementation check I did run — the lasso coordinate descent against the closed-form soft threshold, and the lasso KKT conditions for the problem set — passed.
+- The five **`pyrunner`** textarea programs (browser-executed, standard library only) were read and their algebra verified, but not executed in the browser runtime.
+- Cross-module consistency beyond the citations I happened to follow (e.g. whether Econometrics 1 lesson 9's FWL statement matches lesson 5's) was not systematically audited.
+- Rendering/CSS/accessibility, link targets, `readiness` ids, and anything in `module-y2-machine-learning.js` (the base part) — outside the stated scope.
+- Hub-level items (`y2-machine-learning-quiz`, `ps-y2-machine-learning`) — outside the stated scope.
 
 ### A6-OPTI-001
 
