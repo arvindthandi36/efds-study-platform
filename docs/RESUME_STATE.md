@@ -347,3 +347,57 @@ and recommended minimal fix in `docs/A6_VERIFICATION_REPORT.md`.
 **Checkpoints:** 0d2d5c0 pre-A6 · e813247 FIX-01 · final A6 hash below.
 **A7 and Stage B remain UNSTARTED.**
 - Final A6 checkpoint: `a5a9b5b`
+
+---
+
+# A6 VERIFICATION COMPLETE — FIX PHASE AND A7 STILL PENDING (4 August 2026)
+
+## What changed in this session
+- State verified against disk and Git: **no discrepancies** with the previous
+  RESUME_STATE entry. HEAD was d9b1bca, branch main, zero remotes, all seven
+  inventory figures matched exactly.
+- The two A6 scopes that stalled were re-run as **seven narrow single-module
+  scopes** in two batches. **All seven completed.**
+- **A6 verification coverage is now 11 of 11 scopes.** No scope is missing.
+- Content was NOT modified in this session. Verified: id-preservation diff
+  identical, and `shasum -c docs/a6b-hashes.txt` shows **0 changed files**
+  since the pre-continuation checkpoint.
+
+## Cumulative A6 findings: 76
+critical 1 · high 2 · medium 22 · low 51.
+The critical and both highs share one root cause and were fixed earlier as
+**FIX-01** (40 KaTeX `<` hazards, 20 files). **No critical or high remains open.**
+**79 disagreements were self-withdrawn by verifiers** as their own error.
+
+Verifier headlines describe the mathematics as sound — simulations reproduce
+digit-for-digit from stated seeds, FWL matches to machine precision, the DML
+comparison re-runs exactly, all derivatives answer keys are correct. The open
+findings are mostly wrong numbers quoted in prose, mislabelled distractors and
+imprecise claims rather than broken derivations.
+
+## NOT DONE — this is the next session's work, in order
+1. **Reproduce** the 22 medium findings independently (mandatory before any
+   edit) and reproduce the 51 low findings where practical.
+2. **Classify** each as confirmed defect / false positive / tooling defect /
+   curriculum uncertainty / optional improvement / unresolved, and write the
+   classification into `docs/A6_VERIFICATION_REPORT.md`.
+3. **Fix** only confirmed defects, in narrow non-overlapping scopes; log every
+   fix with its defect ID in `docs/A6_FIX_LOG.md`; every changed completed file
+   must map to a defect ID.
+4. Only then is A6 complete. **A7 (final QC) has NOT started.**
+
+## Where everything is
+- All 11 reports: `docs/a6-verification/*.md`
+- Merged index + classification table: `docs/A6_VERIFICATION_REPORT.md`
+- Fix log (FIX-01 only so far): `docs/A6_FIX_LOG.md`
+- Manifests: `docs/a6b-hashes.txt` (305 files, current baseline),
+  `docs/a1-a5-hashes.txt`; ID baseline `docs/id-baseline.json`
+- Gate commands are listed in the A6 handoff section above; additionally
+  `python3 tools/fix_katex_lt.py` (report mode) is now a standing gate.
+- Checkpoints: d9b1bca → 7129ef7 (pre-continuation) → 8fc14a7 (A6 verification
+  complete). Zero remotes throughout; nothing pushed, published or deployed.
+
+## Status of later stages
+**A7 has NOT started. Stage B has NOT started and is not approved.**
+**Stage A is NOT complete** — it cannot be declared complete until the fix
+phase and A7 both finish and all gates pass.
