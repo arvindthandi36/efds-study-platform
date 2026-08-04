@@ -346,3 +346,4 @@ and recommended minimal fix in `docs/A6_VERIFICATION_REPORT.md`.
 **New tool:** `tools/fix_katex_lt.py` — run in report mode as a standing gate.
 **Checkpoints:** 0d2d5c0 pre-A6 · e813247 FIX-01 · final A6 hash below.
 **A7 and Stage B remain UNSTARTED.**
+- Final A6 checkpoint: `a5a9b5b`
