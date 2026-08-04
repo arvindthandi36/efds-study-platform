@@ -324,3 +324,25 @@ separate narrowly scoped phase, recorded in docs/A6_FIX_LOG.md.
 
 ## Status of later stages
 **A7 and Stage B remain UNSTARTED and must not be launched.**
+
+## A6 PARTIAL — stopped cleanly at context limit (4 August 2026)
+**Completed:** 4 of 6 verification scopes (foundations-maths,
+probability-statistics, optimisation-or, platform-audit). Reports in
+`docs/a6-verification/`; merged into `docs/A6_VERIFICATION_REPORT.md`.
+**FAILED, must be redone in A7:** `econometrics-ml` and `finance` verifier
+agents stalled on all 6 attempts and wrote no reports. Their scopes
+(Econometrics 1 additions, Econometrics 2, Machine Learning, Corporate Finance
+additions, Financial Engineering, Derivatives, Investment & Portfolio
+Management) are **NOT independently verified**. Do not describe them as
+verified. Re-run them as smaller sub-scopes (e.g. one module per agent) —
+their failure mode was almost certainly scope size.
+**Findings:** 21 (1 critical, 2 high, 5 medium, 13 low).
+**Fixed:** FIX-01 only — A6-PLAT-001/002/003, one root cause, 40 KaTeX `<`
+hazards across 20 files; see `docs/A6_FIX_LOG.md`. Every changed A1–A5 file
+maps to those defect IDs.
+**Open for A7:** the 5 medium and 13 low findings, none yet independently
+reproduced (the A6 rule forbids fixing on trust). Listed with severity, file
+and recommended minimal fix in `docs/A6_VERIFICATION_REPORT.md`.
+**New tool:** `tools/fix_katex_lt.py` — run in report mode as a standing gate.
+**Checkpoints:** 0d2d5c0 pre-A6 · e813247 FIX-01 · final A6 hash below.
+**A7 and Stage B remain UNSTARTED.**
