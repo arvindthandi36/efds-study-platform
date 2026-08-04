@@ -259,3 +259,68 @@ lessons; and the deliberate substitution of self-study assessment for the
 official oral/report/participation formats). Pre-A5 checkpoint ee05a83.
 Stage A progress: 76 of ~87 lessons. STOPPED after A5 as instructed — A6, A7
 and Stage B NOT launched. Still local-only: no deployment, upload or push.
+
+---
+
+# A6 HANDOFF CHECKPOINT (4 August 2026)
+
+## A1–A5 completed state (76 lessons, all verified at batch level)
+- A1 fc-optimisation 6, fc-multivariable 6
+- A2 fc-probability 6, fc-statistical-inference 6 (NEW module), fc-python 4,
+  prereq pack 1 (fc-algebra 2, fc-exponents-logs 1)
+- A3 y1-mathematical-foundations 6, y1-probability-and-statistics 6,
+  prereq pack 2 (fc-functions-graphs 1, fc-limits-continuity 1,
+  y1-data-structures-and-algorithms 1), gap-fills (fc-integration l10,
+  y2-econometrics-1 l09, y2-cf l09)
+- A4 y2-econometrics-2 5, y2-machine-learning 5, y2-operations-research 5
+- A5 y3-financial-engineering-and-stochastic-calculus 5,
+  y3-derivatives-and-structured-products 5,
+  y3-investment-and-portfolio-management 5
+
+## Inventory recounted from disk at A6 pre-flight
+157 pages · 1,120,852 words · 53 modules · 153 registered lessons ·
+160 quizzes · 79 problem sets · 18 timed exams · 305 hashed content/data files.
+
+## Final A5 gate results (all passed)
+build OK · check.py QC clean · tests.html 19/19 · runtime validation 0 ·
+id-preservation nothing lost (142→157 files, 138→153 lesson ids,
+145→160 quiz ids, 76→79 PS; 53 module keys, 466 slugs unchanged) ·
+A1–A4 SHA-256: of 281 files exactly 5 changed, all expected (3 A5 hub roster
+inserts + 2 build outputs) · rosters/links clean (21 modules, 104 lesson
+pages) · maths 44/44 · code 74/74 new · zero duplicates · KaTeX 883 renders /
+0 literals after fixing 11 raw "<" inside expressions · crosswalk written.
+
+## Git checkpoints (all local, ZERO remotes, nothing pushed/published)
+b3bd85d pre-A4 · ee05a83 pre-A5 · 1e9eb11 post-A5 · pre-A6 recorded below.
+
+## Snapshots, manifests and tools
+- ID baseline: `docs/id-baseline.json` (refreshed at A6 pre-flight)
+- Manifests: `docs/a1-a5-hashes.txt` + `docs/a1-a5-manifest.txt` (305 files);
+  earlier `a1-a2`, `a1-a3`, `a1-a4` variants retained
+- Commands: `python3 tools/build.py` · `python3 tools/check.py` ·
+  `python3 tools/id_snapshot.py snapshot|diff` ·
+  `python3 tools/check_rosters.py` · `python3 tools/check_duplicates.py` ·
+  `python3 tools/run_code_examples.py [glob ...]` ·
+  `python3 tools/depth_inventory.py` ·
+  `shasum -a 256 -c docs/a1-a5-hashes.txt | grep -v ': OK$'`
+- Browser suite: serve on a fresh port, open `tests.html`, Run all tests (19/19)
+
+## A6 verifier split (6 read-only agents, reports to docs/a6-verification/)
+1 foundations-maths · 2 probability-statistics · 3 econometrics-ml ·
+4 optimisation-or · 5 finance · 6 platform-audit.
+Verifiers may write ONLY their own report file. Fixes happen afterwards, in a
+separate narrowly scoped phase, recorded in docs/A6_FIX_LOG.md.
+
+## Recovery instructions
+1. `cd ~/efds-study-platform`; list `docs/a6-verification/` to see which
+   reports landed. Never re-run a verifier whose report exists.
+2. Resume failed scopes only, via
+   `Workflow({scriptPath: <printed at launch>, resumeFromRunId: <run id>})`.
+3. After all reports: merge to `docs/A6_VERIFICATION_REPORT.md`, reproduce
+   every high/medium finding, then fix in narrow non-overlapping scopes and
+   log each fix with its defect ID in `docs/A6_FIX_LOG.md`.
+4. Integrity gate: every changed A1–A5 file must map to a defect ID; verify
+   with the shasum command above.
+
+## Status of later stages
+**A7 and Stage B remain UNSTARTED and must not be launched.**
