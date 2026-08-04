@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spreads, exotics and structured products decomposed — EFDS Companion</title>
+<meta name="description" content="Every packaged payoff taken apart into vanilla pieces: bull and bear spreads, straddles, strangles and butterflies with computed payoff and profit tables, position Greeks and the view each expresses; digital options derived as the limit of a call spread and re-priced for the skew; barrier options explained by reflection, priced in closed form and checked by Monte Carlo with the Broadie-Glasserman-Kou continuity correction; Asian options shown to be cheaper because the average has a third of the variance, priced by Monte Carlo with a geometric control variate that cuts the variance by a factor of 1,825; a four-year capital-protected note decomposed into a zero-coupon bond plus calls, with the participation rate derived from the option budget, the issuer margin computed, and scenario and stress tables; a barrier reverse convertible priced two ways; and counterparty, model and liquidity risk quantified rather than mentioned.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/derivatives-and-structured-products/lesson-05-spreads-exotics-structured-products" data-page-title="Spreads, exotics and structured products" data-crumbs="EFDS Year 3|year3.html;Derivatives and Structured Products|content/year-3/derivatives-and-structured-products.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Spreads, exotics and structured products decomposed</h1>
+
+<h2>Learning objective</h2>
+<p>Take any packaged payoff apart into pieces you already know how to price, and refuse to describe a product by its marketing sentence. You will build bull and bear spreads, straddles, strangles and butterflies, tabulate their payoffs and profits at expiry, cost them from a single strike ladder and read the view each one expresses together with its position Greeks; define digital, barrier and Asian options precisely, derive the digital as the limit of a call spread and correct its price for the volatility skew, explain a barrier price through the reflection principle and verify the closed form against a simulation once the discrete-monitoring bias is corrected, and establish why an Asian option is cheaper than the corresponding European by computing the variance of the average; price the path-dependent contracts by Monte Carlo with a control variate and report the variance reduction achieved; decompose a four-year capital-protected note into a zero-coupon bond plus calls, derive the participation rate the option budget can afford, compute the issuer's margin, run the note through a scenario table against a deposit and against the index total return, and stress the structure across interest rates and volatilities; decompose a barrier reverse convertible and solve for its fair coupon; and treat counterparty risk, model risk and liquidity as quantities to be measured rather than caveats to be listed.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="lesson-01-forwards-futures-payoffs-parity.html">Lesson 1</a> supplied payoff diagrams and put&ndash;call parity, <a href="lesson-03-black-scholes-implied-vol-surface.html">lesson 3</a> the Black&ndash;Scholes price and the volatility surface, and <a href="lesson-04-greeks-delta-hedging.html">lesson 4</a> the sensitivities and the honest account of what a dynamic hedge can and cannot deliver. This page uses all three as inputs and adds the products: combinations of vanillas, the three exotic families that appear inside almost every retail structure, and the notes themselves. The module hub carries a five-step audit of a capital-protected note with a quoted call price; here the option is priced rather than quoted, the dividend yield is carried, the issuer's margin is computed rather than inferred, and the structure is stressed.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies <strong>quant-finance-applications</strong> and <strong>python</strong> and draws on <strong>probability</strong>. The Monte Carlo estimators and their standard errors use the sampling-distribution machinery of <a href="../../foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt.html">Statistical Inference lesson 1</a>; the control-variate argument is a covariance calculation from <a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Probability and Statistics lesson 3</a>; the simulation itself is the geometric Brownian motion of <a href="../../foundation-companion/integration/lesson-09-monte-carlo-finance.html">Integration lesson 9</a>, vectorised with the array techniques of <a href="../../foundation-companion/python/lesson-01-numpy-vectorised-finance.html">Python lesson 1</a>. The zero-coupon bond leg of every note is the discounting of <a href="../../year-2/corporate-finance-and-capital-markets.html">Corporate Finance and Capital Markets</a>, which owns the time-value-of-money material this page assumes.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>A bank does not sell you an option. It sells you a note with a name, a brochure and a single sentence describing what you will receive. "Your capital is protected and you participate in 60% of any rise in the index over four years" is a complete description of the payoff and tells you nothing whatever about whether it is worth 100. The only way to find out is to build the payoff out of instruments with observable prices and add up what they cost. That is the entire content of this lesson, and it is a transferable skill: the same operation values a convertible bond, an employee share scheme, an insurance contract with a deductible and a cap, and a supply agreement with a price collar.</p>
+<p>Three EFDS destinations run through the page. <strong>The module's own market-data work</strong> is a decomposition exercise: take a real note or a real strategy, price each leg off the volatility surface at its own strike, and report the gap between what it costs to build and what it sells for. The arithmetic below shows that gap to be \(2.832759\) per 100 of notional on a plausible four-year note &mdash; 2.83% of the money, or 0.7082% a year &mdash; which is invisible in the brochure and unmistakable in the decomposition. <strong>Risk management and the Value-at-Risk material</strong> need exotics because the failures they cause are not the failures a vanilla book has: a digital's delta explodes near the strike at expiry, a barrier's exposure flips sign when the barrier is approached, and neither is captured by a delta&ndash;gamma revaluation. <strong>Quantitative interviews</strong> ask two questions from this page more than any others: "how would you hedge a digital?" and "why is an Asian option cheaper than a European one?" Both have exact answers, and both are computed here.</p>
+<p>There is a further reason to take decomposition seriously, and it is about the direction of the argument. Structured products are frequently defended on the grounds that they give investors an exposure they could not otherwise obtain. Occasionally true; usually not. The note below is a bond and 0.60 of a call, both of which trade. Once that is established, the question stops being "is this a good product?" and becomes the sharper "is it cheaper to buy the pieces?" &mdash; and that question has an arithmetic answer.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-forwards-futures-payoffs-parity.html">Lesson 1: forwards, futures, payoffs and parity</a> &mdash; payoff versus profit, and the parity relation used below to prove that a butterfly built from puts costs the same as one built from calls.</li>
+<li><a href="lesson-03-black-scholes-implied-vol-surface.html">Lesson 3: Black&ndash;Scholes in practice</a> &mdash; the pricing formula that costs every leg, and the smile that makes the strike-by-strike volatility matter.</li>
+<li><a href="lesson-04-greeks-delta-hedging.html">Lesson 4: the Greeks and delta hedging</a> &mdash; vega, used below to correct a digital price for the skew, and the limits of dynamic hedging, which is why static replication is preferred wherever it exists.</li>
+<li><a href="../../foundation-companion/integration/lesson-09-monte-carlo-finance.html">Monte Carlo in finance</a> &mdash; simulating price paths, reading a standard error, and variance reduction.</li>
+<li><a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Joint behaviour, conditional and total expectation</a> &mdash; the control-variate coefficient is a regression slope.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-derivatives-and-structured-products-l05"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Start with the simplest possible packaging. You hold a call struck at 100 and you sell a call struck at 110 on the same share for the same date. You have given away everything above 110 and kept everything between 100 and 110. The result costs less than the call alone, pays at most 10, and expresses a view that is narrower than "the share will rise": it is "the share will rise, but not by a great deal, and I would rather not pay for the part I do not believe in." Every combination in the first half of this lesson is that idea repeated. You buy the region of the payoff you want and sell the region you are willing to forgo, and the price is the difference.</p>
+<p>Now push the packaging until it stops being a combination and becomes something new. Make the two strikes of the spread closer and closer together, and scale the position up so the total payoff stays at 1 across the narrowing band. In the limit the payoff is a step: nothing below the strike, one unit above it. That is a <strong>digital</strong>, and it was manufactured entirely from vanilla calls &mdash; which means its price is a derivative of the call price with respect to strike, and its hedge is a very large position in a very narrow call spread. The limit is also where the trouble starts, because a step function cannot be hedged smoothly near the step.</p>
+<p>The next two families cannot be built from terminal payoffs at all, because they depend on what the price did on the way. A <strong>barrier</strong> option is a vanilla that switches on or off if a level is touched at any time during its life; a <strong>knock-out</strong> is cheaper than the vanilla because part of the time it pays nothing, and the discount is exactly the value of the knocked-out part. An <strong>Asian</strong> option pays on the average price over a period rather than the final one. Averaging is smoothing, and smoothing destroys variance: the average of a price path wanders about a third as much, in variance terms, as the final price does. An option's value comes from variance, so the Asian is worth substantially less &mdash; 43% less in the case computed below. It is also much harder to manipulate at expiry, which is why physical-commodity and treasury contracts use averages by default.</p>
+<p>The last step is the commercial one. Take a zero-coupon bond that repays 100 at maturity and buy it for less than 100 &mdash; say 86.94, because rates are positive. Spend part of the difference on call options. At maturity the bond returns the 100 whatever happened, and the calls pay whatever the index did. Wrap it in a single security and you have a capital-protected note. Everything about the product &mdash; how generous the participation is, how much the issuer keeps, why the terms improve when interest rates rise and worsen when volatility rises &mdash; falls out of that two-line construction. The one thing that does <em>not</em> fall out of it is the word "protected", which describes a promise by the issuer and not a property of the market.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p>Throughout, \(S_T\) is the underlying at maturity, \(K\) a strike, \(r\) the continuously compounded rate, \(q\) a continuous dividend yield, \(\sigma\) volatility and \(T\) the maturity. Prices of vanillas are Black&ndash;Scholes prices \(c(K)\) and \(p(K)\).</p>
+<p><strong>Combinations (all payoffs at \(T\); the cost is the sum of leg prices, positive for long legs and negative for short).</strong></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Structure</th><th>Legs</th><th>Payoff at \(T\)</th><th>View expressed</th></tr></thead>
+<tbody>
+<tr><td>Bull call spread</td><td>long \(c(K_1)\), short \(c(K_2)\), \(K_1&lt;K_2\)</td><td>\(\min\bigl(\max(S_T-K_1,0),\,K_2-K_1\bigr)\)</td><td>up, but bounded</td></tr>
+<tr><td>Bear put spread</td><td>long \(p(K_2)\), short \(p(K_1)\), \(K_1&lt;K_2\)</td><td>\(\min\bigl(\max(K_2-S_T,0),\,K_2-K_1\bigr)\)</td><td>down, but bounded</td></tr>
+<tr><td>Straddle</td><td>long \(c(K)\), long \(p(K)\)</td><td>\(|S_T-K|\)</td><td>a large move, direction unknown</td></tr>
+<tr><td>Strangle</td><td>long \(p(K_1)\), long \(c(K_2)\), \(K_1&lt;K_2\)</td><td>\(\max(K_1-S_T,0)+\max(S_T-K_2,0)\)</td><td>a very large move, cheaply</td></tr>
+<tr><td>Butterfly</td><td>long \(c(K_1)\), short \(2c(K_2)\), long \(c(K_3)\), equally spaced</td><td>\(\max(S_T-K_1,0)-2\max(S_T-K_2,0)+\max(S_T-K_3,0)\)</td><td>the market stays near \(K_2\)</td></tr>
+<tr><td>Collar</td><td>long the asset, long \(p(K_1)\), short \(c(K_2)\)</td><td>\(\min\bigl(\max(S_T,K_1),\,K_2\bigr)\)</td><td>hold, but cap and floor the outcome</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Digital (cash-or-nothing) call.</strong> Pays 1 if \(S_T&gt;K\) and nothing otherwise. Under Black&ndash;Scholes, \(\ \mathrm{Dig}=e^{-rT}N(d_2)\), and it is the limit of the call spread \(\bigl[c(K-\varepsilon)-c(K+\varepsilon)\bigr]/(2\varepsilon)\), that is \(-\partial c/\partial K\).</p>
+<p><strong>Barrier options.</strong> A knock-out is a vanilla that expires worthless if the underlying touches a level \(B\) at any monitoring date; a knock-in only comes into existence if it does. <strong>In&ndash;out parity:</strong> for the same strike, maturity and barrier, \(\ \text{knock-in}+\text{knock-out}=\text{vanilla}\), because exactly one of the two pays on every path. For a down-and-in call with \(B\le K\) and \(\lambda=(r-q+\sigma^{2}/2)/\sigma^{2}\), \(\ y=\dfrac{\ln\bigl(B^{2}/(S_0K)\bigr)}{\sigma\sqrt T}+\lambda\sigma\sqrt T\),</p>
+$$c_{\mathrm{di}}=S_0e^{-qT}\Bigl(\tfrac{B}{S_0}\Bigr)^{2\lambda}N(y)-Ke^{-rT}\Bigl(\tfrac{B}{S_0}\Bigr)^{2\lambda-2}N\bigl(y-\sigma\sqrt T\bigr).$$
+<p><strong>Asian (average-price) call.</strong> Pays \(\max(\bar S-K,0)\) where \(\bar S\) is the arithmetic average of the underlying over the monitoring dates. No closed form exists for the arithmetic average; the <em>geometric</em> average is lognormal and does have one, which is why it is used as a control variate.</p>
+<p><strong>Structured note (the general form).</strong> Every note is</p>
+$$\text{note}=\underbrace{\text{zero-coupon bond}}_{\text{the redemption promise}}\;+\;\underbrace{\textstyle\sum_i n_i\times(\text{option}_i)}_{\text{the payoff shape}},$$
+<p>with \(n_i\) possibly negative. <strong>Capital-protected note:</strong> bond \(+\) participation \(\times\) call. <strong>Reverse convertible:</strong> bond \(+\) coupon \(-\) put (or a knock-in put). <strong>Participation rate:</strong> \(\ P=\dfrac{\text{notional}-\text{bond cost}-\text{costs}}{\text{call price}}\). <strong>Issuer margin:</strong> notional minus the cost of the replicating portfolio actually promised.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>The question to ask of any payoff is: <em>does it depend only on the terminal price, and if so, is it piecewise linear?</em> The answer decides everything that follows.</p>
+<p><strong>Terminal-only and piecewise linear.</strong> Spreads, straddles, strangles, butterflies, collars, capped and floored notes. These are exactly replicable by a static portfolio of vanillas at the kink strikes, held to maturity: the number of options at each strike is the change in slope of the payoff there. Price them by adding up, hedge them by buying the pieces once, and never dynamically hedge something you can replicate statically.</p>
+<p><strong>Terminal-only but not piecewise linear.</strong> A digital, a power payoff, a note paying the square of the return. These are limits or integrals of vanillas: a digital is a derivative of the call price with respect to strike, and any twice-differentiable terminal payoff is a bond plus a forward plus a continuum of options across strikes weighted by the payoff's second derivative. The replication is exact in principle and approximate in practice, because only finitely many strikes trade.</p>
+<p><strong>Path-dependent.</strong> Barriers, Asians, lookbacks, autocallables, anything with the words <em>at any time</em>, <em>average</em>, <em>highest</em>, <em>if it has not already</em>. No static portfolio of terminal-payoff instruments reproduces these, so they require simulation or a lattice to price and dynamic hedging to manage. Reach for Monte Carlo when the payoff depends on the whole path and the dimension is high; reach for a lattice when there is early exercise; reach for a closed form when one exists, and then check it against a simulation anyway, because barrier formulas assume continuous monitoring and contracts do not.</p>
+<p>For a packaged note, one further test settles the structure in a single line: <em>what does the investor receive if the underlying does nothing at all?</em> If the answer is the full notional, there is a bond in there and the upside is bought with the interest. If the answer is more than the notional, something has been sold &mdash; almost always a put, and the "high coupon" is its premium. If the answer is less than the notional, the investor has paid a premium for leverage or for a contingent payoff and can lose. Three questions and the decomposition is half done.</p>
+
+<h2>Formula / method &mdash; the decomposition routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Write the payoff as a function, not a sentence.</strong> Convert the brochure into \(f(S_T)\) or, if path-dependent, into a rule applied to a path. Every ambiguity that survives this step &mdash; is the barrier monitored daily or continuously? is the average of closing prices or of daily highs? is the return measured on the price index or the total-return index? &mdash; is a term that changes the price.</li>
+<li><strong>Plot or tabulate it</strong> at a grid of terminal values, including the extreme ones. A payoff table with the kinks in it is the single most reliable error detector in this material.</li>
+<li><strong>Read off the kinks.</strong> Each kink is a strike; the change in slope at that kink is the number of options to hold there. A downward change in slope is a short position, an upward change a long one.</li>
+<li><strong>Identify the constant.</strong> Whatever the payoff pays when every option expires worthless is the face value of the zero-coupon bond leg.</li>
+<li><strong>Cost each leg at its own volatility.</strong> Take the implied volatility for that strike and maturity from the surface. Using one volatility for a multi-strike structure prices the smile away and is the commonest error in this material.</li>
+<li><strong>Add up.</strong> The replication cost is the fair value. Compare with the offered price; the difference is the margin, the fee, or the arbitrage.</li>
+<li><strong>Solve for the unknown term.</strong> Most structuring questions fix the price at par and solve for the participation rate, the coupon, the cap or the barrier. That is one equation in one unknown once the pieces are priced.</li>
+<li><strong>Scenario the result</strong> at a grid of outcomes, and always against at least two alternatives: a risk-free deposit of the same maturity, and a direct holding of the underlying including its income. A structure that never beats both is not an investment; it is a fee.</li>
+<li><strong>Stress the inputs.</strong> Recompute the terms across a grid of interest rates and volatilities. This shows which market the product is really a bet on, and it usually is not the one in the title.</li>
+<li><strong>State what is not in the price.</strong> Counterparty credit, secondary-market liquidity, and the model used for any path-dependent leg. Quantify each where a number is available.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Combinations: five positions, five views, five price tags</h2>
+<p>Everything in this section uses one strike ladder, computed once at \(S_0=100\), \(r=4\%\), \(\sigma=25\%\), \(T=0.5\) &mdash; the same parameters as <a href="lesson-04-greeks-delta-hedging.html">lesson 4</a>, so the Greeks carry across.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Strike \(K\)</th><th>90</th><th>95</th><th>100</th><th>105</th><th>110</th></tr></thead>
+<tbody>
+<tr><td>Call</td><td>14.112738</td><td>10.785424</td><td>8.007997</td><td>5.779936</td><td>4.059911</td></tr>
+<tr><td>Put</td><td>2.330619</td><td>3.904298</td><td>6.027864</td><td>8.700797</td><td>11.881765</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Profit, not payoff.</strong> The tables below report <em>profit</em>: the payoff at expiry minus the cost compounded forward at the risk-free rate to the same date. Compounding matters and is routinely dropped: the straddle costs \(14.035860\) today and \(14.319404\) at expiry, a difference of \(0.283544\) that moves both break-evens by more than a quarter of a point. Reporting profit against the uncompounded premium overstates the strategy by exactly the interest forgone.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Strategy</th><th>Cost today</th><th>Cost at \(T\)</th><th>\(S_T\!=\!70\)</th><th>80</th><th>90</th><th>95</th><th>100</th><th>105</th><th>110</th><th>120</th><th>130</th></tr></thead>
+<tbody>
+<tr><td>Bull call spread 100/110</td><td>3.9481</td><td>4.0278</td><td>&minus;4.03</td><td>&minus;4.03</td><td>&minus;4.03</td><td>&minus;4.03</td><td>&minus;4.03</td><td>0.97</td><td>5.97</td><td>5.97</td><td>5.97</td></tr>
+<tr><td>Bear put spread 100/90</td><td>3.6972</td><td>3.7719</td><td>6.23</td><td>6.23</td><td>6.23</td><td>1.23</td><td>&minus;3.77</td><td>&minus;3.77</td><td>&minus;3.77</td><td>&minus;3.77</td><td>&minus;3.77</td></tr>
+<tr><td>Straddle 100</td><td>14.0359</td><td>14.3194</td><td>15.68</td><td>5.68</td><td>&minus;4.32</td><td>&minus;9.32</td><td>&minus;14.32</td><td>&minus;9.32</td><td>&minus;4.32</td><td>5.68</td><td>15.68</td></tr>
+<tr><td>Strangle 90p/110c</td><td>6.3905</td><td>6.5196</td><td>13.48</td><td>3.48</td><td>&minus;6.52</td><td>&minus;6.52</td><td>&minus;6.52</td><td>&minus;6.52</td><td>&minus;6.52</td><td>3.48</td><td>13.48</td></tr>
+<tr><td>Butterfly 90/100/110</td><td>2.1567</td><td>2.2002</td><td>&minus;2.20</td><td>&minus;2.20</td><td>&minus;2.20</td><td>2.80</td><td>7.80</td><td>2.80</td><td>&minus;2.20</td><td>&minus;2.20</td><td>&minus;2.20</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>What each one is buying.</strong> The <em>bull call spread</em> costs \(3.948085\) against \(8.007997\) for the call alone &mdash; slightly under half &mdash; and caps the gain at \(5.972158\). It breaks even at \(104.027842\), a level the risk-neutral distribution assigns probability \(0.4213\) of exceeding. The trade is a straightforward exchange: give up the tail above 110, whose risk-neutral probability of arriving is \(0.3035\), and halve the cost. The <em>bear put spread</em> is its mirror, costing \(3.697245\) with a maximum gain of \(6.228065\).</p>
+<p>The <em>straddle</em> is the pure volatility position: it profits on any move beyond \(\pm14.32\) from the strike, that is outside \((85.6806,\ 114.3194)\), and the risk-neutral probability of finishing outside that band is \(0.4163\). Note what this says. The market is not offering a coin flip. It is offering a position that wins 41.6% of the time under the pricing measure and pays more when it wins &mdash; because there is no upper limit to the gain &mdash; and the two effects balance to a fair price, which is what pricing by no arbitrage means. The <em>strangle</em> buys the same shape further out: it costs \(6.390530\), 45.5% of the straddle, needs a bigger move, and profits with risk-neutral probability \(0.3482\).</p>
+<p>The <em>butterfly</em> is the interesting one, because it is short volatility with strictly bounded loss. It costs \(2.156656\), pays at most \(10\) at exactly 100, and loses at most \(2.200224\). It is the closest tradable object to a bet on where the market ends up, and pushing its strikes together makes it the closest tradable object to a probability: a butterfly with a narrow spacing \(h\), scaled by \(1/h\), pays approximately \(1\) if the market finishes in a band of width \(2h\) around \(K\) and nothing otherwise, so its price divided by \(e^{-rT}\) is the risk-neutral probability of that band. Butterfly prices <em>are</em> the risk-neutral density, discretised. That is not an analogy; it is the standard way the density is extracted from option quotes.</p>
+<p><strong>A parity check that costs nothing and catches everything.</strong> Build the same butterfly from puts instead of calls: long \(p(90)\), short \(2p(100)\), long \(p(110)\). It costs \(2.156656\), identical to the call version to \(1.07\times10^{-14}\). This is not a coincidence and not an approximation. Put&ndash;call parity says \(c(K)-p(K)=S_0-Ke^{-rT}\), and the butterfly weights \((+1,-2,+1)\) applied to \(-Ke^{-rT}\) give \(-e^{-rT}(90-200+110)=0\), so the parity terms cancel exactly. Any pricing sheet on which the two butterflies differ has an inconsistent surface, and the check takes one line.</p>
+<p><strong>The Greeks of a structure are the sums of the Greeks of its legs</strong>, which makes the view quantitative:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Strategy</th><th>Delta</th><th>Gamma</th><th>Vega</th><th>Theta</th></tr></thead>
+<tbody>
+<tr><td>Bull call spread 100/110</td><td>0.212035</td><td>0.000797</td><td>0.9958</td><td>&minus;0.9392</td></tr>
+<tr><td>Bear put spread 100/90</td><td>&minus;0.207574</td><td>0.005694</td><td>7.1178</td><td>&minus;0.8013</td></tr>
+<tr><td>Straddle 100</td><td>0.159712</td><td>0.044228</td><td>55.2849</td><td>&minus;13.8986</td></tr>
+<tr><td>Strangle 90p/110c</td><td>0.155251</td><td>0.037737</td><td>47.1712</td><td>&minus;12.1582</td></tr>
+<tr><td>Butterfly 90/100/110</td><td>&minus;0.004462</td><td>&minus;0.006491</td><td>&minus;8.1136</td><td>2.1325</td></tr>
+</tbody>
+</table>
+</div>
+<p>Three readings. The bull spread's vega of \(0.9958\) is tiny beside the outright call's \(27.642427\): selling the 110 call removes almost all of the volatility exposure, so a spread is a directional trade in a way an outright option is not. The straddle's delta is \(0.159712\) rather than zero &mdash; a straddle struck at the forward would be delta-neutral, but one struck at spot is not, because \(N(d_1)\) exceeds \(0.5\) at the money. The butterfly has negative gamma and vega and positive theta: it is a short-volatility position that collects \(2.1325\) a year in decay and cannot lose more than \(2.200224\), which is the whole reason it is the standard vehicle for a view on where the market will settle.</p>
+<p><strong>The collar, and the zero-cost trick.</strong> Hold the share, buy the 90 put for \(2.330619\) and sell the 110 call for \(4.059911\): the option legs generate a net credit of \(1.729293\), so the investor is paid to cap the position. If instead a strictly zero-cost structure is wanted, the call strike is solved for rather than chosen: the strike at which the call is worth exactly \(2.330619\) is \(117.2203\). That single number is the honest statement of what downside protection at 90 costs &mdash; not "nothing", as zero-cost collars are sometimes described, but "everything above 117.22".</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Take a strike ladder at \(S_0=100\), \(r=4\%\), \(\sigma=25\%\), \(T=0.5\): \(c(95)=10.785424\), \(c(105)=5.779936\), \(p(95)=3.904298\), \(p(105)=8.700797\). (a) Cost a bull call spread 95/105 and give its maximum profit and its break-even at expiry; (b) cost the equivalent bull position built from puts &mdash; short \(p(105)\), long \(p(95)\) &mdash; and state whether the two are the same trade; (c) reconcile the two costs using put&ndash;call parity; (d) state which of the two you would rather trade and why the answer is not about the price.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Cost \(=c(95)-c(105)=10.785424-5.779936=5.005488\) today, which compounds to \(5.005488\,e^{0.02}=5.106606\) at expiry. Maximum payoff is the strike spacing, \(105-95=10\), so maximum profit is \(10-5.106606=4.893394\). Break-even at expiry: the payoff must reach \(5.106606\), which needs \(S_T=95+5.106606=100.106606\).</p>
+<p>(b) The put version is short the 105 put and long the 95 put: it receives \(8.700797\) and pays \(3.904298\), a net <em>credit</em> of \(4.796499\). Its payoff at expiry is \(\max(95-S_T,0)-\max(105-S_T,0)\), which is \(-10\) below 95, \(S_T-105\) between, and \(0\) above 105. Adding the credit compounded, \(4.796499\,e^{0.02}=4.893394\), gives a profit profile of \(-5.106606\) below 95, rising to \(+4.893394\) above 105 &mdash; identical to (a) at every terminal price. They are the same trade in different wrappers.</p>
+<p>(c) Parity gives \(c(K)-p(K)=S_0-Ke^{-rT}\), so \(\bigl[c(95)-c(105)\bigr]-\bigl[p(95)-p(105)\bigr]=(105-95)e^{-rT}=10\,e^{-0.02}=9.801987\). Check: \(5.005488-(3.904298-8.700797)=5.005488+4.796499=9.801987\) ✓. The difference between a debit spread in calls and a credit spread in puts is the present value of the strike spacing, which is precisely the amount the put version is obliged to pay in the worst case.</p>
+<p>(d) The prices are identical, so the choice turns on frictions and on what happens if the options are American or if early assignment is possible. The put spread involves a short in-the-money put whenever the market falls, which carries assignment risk and, on a real exchange, a margin requirement against a position that has already generated a credit. The call spread ties up the premium but has no such exposure. The general rule is to prefer the version whose short leg is out of the money.</p>
+</div></details>
+</div>
+
+<h2>Central worked example &mdash; a four-year capital-protected note taken apart</h2>
+<p><strong>The offer.</strong> An issuer sells a four-year note on an equity index. Pay 100 today. At maturity receive 100, plus 60% of any rise in the index above its level at issue. Nothing else is promised. Market inputs: continuously compounded four-year rate \(r=3.5\%\), index dividend yield \(q=2.0\%\), implied volatility of the four-year at-the-money index call \(\sigma=20\%\). The issuer's stated structuring and distribution costs are \(1.20\) per 100 of notional.</p>
+<p><em>Step 1 &mdash; write the payoff as a function.</em> With \(I_0\) the index at issue and \(g=I_T/I_0-1\) the index price return,</p>
+$$\text{Payoff}=100+60\times\max(g,0)=\underbrace{100}_{\text{constant}}+\underbrace{0.60\times\frac{100}{I_0}\max(I_T-I_0,0)}_{\text{calls struck at }I_0}.$$
+<p>Two features are now visible that the sentence hid. The payoff is flat at 100 for every fall, however large, which is a bond. And the participation applies to the <em>price</em> return \(g\), not the total return: the dividends the index pays over four years belong to the issuer, not to the investor.</p>
+<p><em>Step 2 &mdash; price the bond leg.</em> The promise of 100 in four years is a zero-coupon bond:</p>
+$$\text{ZCB}=100\,e^{-0.035\times4}=100\,e^{-0.14}=86.935824 .$$
+<p><em>Step 3 &mdash; price one unit of participation.</em> Normalise \(I_0=100\), so a single at-the-money four-year index call is what 100% participation costs. With a dividend yield the formula carries \(e^{-qT}\) on the spot term:</p>
+$$d_1=\frac{\ln(100/100)+(0.035-0.020+\tfrac{0.20^{2}}{2})\times4}{0.20\sqrt4}=\frac{0+0.035\times4}{0.4}=\frac{0.14}{0.4}=0.350000,$$
+$$d_2=0.350000-0.400000=-0.050000,\qquad N(d_1)=0.636831,\qquad N(d_2)=0.480061 .$$
+<p>With \(e^{-qT}=e^{-0.08}=0.923116\) and \(e^{-rT}=0.869358\),</p>
+$$c=100(0.923116)(0.636831)-100(0.869358)(0.480061)=58.786440-41.734077=17.052363 .$$
+<p><em>Step 4 &mdash; the option budget and the participation rate it affords.</em> Of the 100 taken in, \(86.935824\) is committed to the bond, leaving \(13.064176\). Every unit of participation costs \(17.052363\), so</p>
+$$P_{\text{fair, before costs}}=\frac{13.064176}{17.052363}=0.766121=76.61\% .$$
+<p>Deducting the stated costs of \(1.20\) first leaves \(11.864176\) and</p>
+$$P_{\text{fair, after costs}}=\frac{11.864176}{17.052363}=0.695750=69.57\% .$$
+<p><em>Step 5 &mdash; what the offered terms cost the issuer, and what it keeps.</em> To honour 60% participation the issuer must hold the bond and 0.60 of a call:</p>
+$$\text{hedge cost}=86.935824+0.60\times17.052363=86.935824+10.231418=97.167241 .$$
+<p>It received 100. The <strong>gross margin is \(100-97.167241=2.832759\) per 100 of notional</strong>, that is 2.83% of the money, or \(2.832759/4=0.708190\) per 100 a year &mdash; 0.7082% annually. Net of the disclosed \(1.20\) of costs, \(1.632759\) remains. Equivalently, and this is the form worth quoting: the note pays \(60\%\) participation where the option budget after costs affords \(69.57\%\), a <strong>shortfall of 9.57 percentage points of participation</strong>.</p>
+<p><em>Step 6 &mdash; scenarios, against the two honest benchmarks.</em> A four-year deposit at 3.5% turns 100 into \(100\,e^{0.14}=115.027380\). A direct holding of the index with dividends reinvested turns 100 into \(100(1+g)e^{0.08}=108.328707(1+g)\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Index price return \(g\)</th><th>Note pays</th><th>Index (price only)</th><th>Index total return</th><th>Note &minus; deposit</th><th>Note &minus; index TR</th></tr></thead>
+<tbody>
+<tr><td>&minus;50.00%</td><td>100.00</td><td>50.00</td><td>54.16</td><td>&minus;15.03</td><td>+45.84</td></tr>
+<tr><td>&minus;30.00%</td><td>100.00</td><td>70.00</td><td>75.83</td><td>&minus;15.03</td><td>+24.17</td></tr>
+<tr><td>&minus;10.00%</td><td>100.00</td><td>90.00</td><td>97.50</td><td>&minus;15.03</td><td>+2.50</td></tr>
+<tr><td>&minus;7.6884%</td><td>100.00</td><td>92.31</td><td>100.00</td><td>&minus;15.03</td><td>0.00</td></tr>
+<tr><td>0.00%</td><td>100.00</td><td>100.00</td><td>108.33</td><td>&minus;15.03</td><td>&minus;8.33</td></tr>
+<tr><td>+10.00%</td><td>106.00</td><td>110.00</td><td>119.16</td><td>&minus;9.03</td><td>&minus;13.16</td></tr>
+<tr><td>+25.0456%</td><td>115.03</td><td>125.05</td><td>135.46</td><td>0.00</td><td>&minus;20.43</td></tr>
+<tr><td>+40.00%</td><td>124.00</td><td>140.00</td><td>151.66</td><td>+8.97</td><td>&minus;27.66</td></tr>
+<tr><td>+100.00%</td><td>160.00</td><td>200.00</td><td>216.66</td><td>+44.97</td><td>&minus;56.66</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 7 &mdash; read the two break-evens, which are the product's real terms.</em> Against a <strong>deposit</strong>, the note needs \(0.60\,g\times100\ge15.027380\), that is \(g\ge25.0456\%\) over four years &mdash; a compound 5.75% a year on the index price alone. Against the <strong>index total return</strong>, the note wins only when the index falls by more than \(e^{-qT}-1=-7.6884\%\), because below that level the note's flat 100 exceeds the dividend-boosted index value. Between those two points the note loses to both alternatives, and the region between them is wide: the whole of \(-7.69\%&lt;g&lt;+25.05\%\). Under the risk-neutral measure the probability of finishing in that region is \(1-0.2713-0.4404=0.2883\) &mdash; and the risk-neutral measure understates it relative to any measure with a positive equity premium.</p>
+<p><strong>The honest summary of the product.</strong> It is a four-year loan to the bank at zero interest, with the forgone interest of \(15.027380\) spent on 0.60 of an at-the-money index call whose fair share of that budget would have been 0.6957 of a call. The investor buys downside protection, pays for it with four years of interest and four years of dividends, and hands over 9.57 percentage points of participation on top. Whether that is a fair exchange depends on how much the investor values the floor. What it is not is free, and the arithmetic above is what makes the price of the floor visible.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>The same issuer offers a second version: five years instead of four, participation 80%, capital protected at 95 rather than 100 (so the investor can lose 5). Rates and the dividend yield are unchanged (\(r=3.5\%\), \(q=2\%\)), but the five-year at-the-money index call is marked at a volatility of 25% and costs \(22.636934\) per 100 of index; structuring costs are again \(1.20\). (a) Price the bond leg. (b) Compute the participation the budget affords after costs. (c) State the issuer's gross margin at the offered 80%, annualised. (d) Compute what lowering the protection level from 100 to 95 released, and say which of the two notes is the better value.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) The redemption promise is now 95, not 100: \(\text{ZCB}=95\,e^{-0.035\times5}=95\,e^{-0.175}=95\times0.839457=79.748417\).</p>
+<p>(b) Budget after costs \(=100-79.748417-1.20=19.051583\). Affordable participation \(=19.051583/22.636934=0.841613=84.16\%\).</p>
+<p>(c) Hedge cost at the offered 80% \(=79.748417+0.80\times22.636934=79.748417+18.109547=97.857964\). Gross margin \(=100-97.857964=2.142036\) per 100, that is 2.14% of notional, or \(2.142036/5=0.428407\) a year &mdash; 0.4284% annually. Net of the \(1.20\) disclosed costs, \(0.942036\) remains.</p>
+<p>(d) Cutting the protection from 100 to 95 shrinks the bond leg by \(5\,e^{-0.175}=4.197285\), and that whole amount becomes option budget, worth \(4.197285/22.636934=18.54\) percentage points of participation. On the comparison that matters, this note is the better value of the two: its annualised gross margin is 0.4284% against the four-year note's 0.7082%, even though its headline participation is higher and its protection is weaker. Neither the participation rate nor the protection level ranks the two products; only the decomposed margin does.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Digitals: a call spread pushed to its limit, and what the skew does to it</h2>
+<p>A cash-or-nothing call pays 1 if \(S_T&gt;K\). Build it from vanillas: buy \(1/(2\varepsilon)\) calls struck at \(K-\varepsilon\) and sell \(1/(2\varepsilon)\) struck at \(K+\varepsilon\). The payoff is 0 below \(K-\varepsilon\), rises linearly to 1 across the band, and is 1 above \(K+\varepsilon\). As \(\varepsilon\to0\) the ramp becomes a step, and the price becomes</p>
+$$\lim_{\varepsilon\to0}\frac{c(K-\varepsilon)-c(K+\varepsilon)}{2\varepsilon}=-\frac{\partial c}{\partial K}=e^{-rT}N(d_2).$$
+<p>The last equality is a one-line differentiation of the Black&ndash;Scholes formula in which the density terms cancel by the identity \(S\varphi(d_1)=Ke^{-rT}\varphi(d_2)\) proved in <a href="lesson-04-greeks-delta-hedging.html">lesson 4</a>. At the working parameters, \(N(d_2)=0.509872\) and the digital is worth \(e^{-0.02}\times0.509872=0.499776\). Convergence of the finite call spread is fast:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Spread width \(2\varepsilon\)</th><th>Contracts \(1/(2\varepsilon)\)</th><th>Call-spread value</th><th>Error against the digital</th></tr></thead>
+<tbody>
+<tr><td>10.00</td><td>0.1</td><td>0.500549</td><td>+0.000773</td></tr>
+<tr><td>2.00</td><td>0.5</td><td>0.499808</td><td>+0.000032</td></tr>
+<tr><td>0.20</td><td>5.0</td><td>0.499776</td><td>+0.000000</td></tr>
+<tr><td>0.02</td><td>50.0</td><td>0.499776</td><td>+0.000000</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>The practical lesson is in the third column, not the fourth.</strong> Halving the width doubles the number of contracts. A desk that hedges a digital by super-replicating it with a call spread narrower than the digital's own strike is holding a position whose notional grows without bound as the hedge tightens, and it will be short the difference between the ramp and the step near expiry, when the ramp's delta is \(1/(2\varepsilon)\) times a share. This is why digitals are quoted with a spread over the theoretical value and why the standard hedge is a slightly wider call spread that dominates the payoff &mdash; over-hedging deliberately, and charging for it.</p>
+<p><strong>The skew changes the answer materially.</strong> The formula \(e^{-rT}N(d_2)\) assumes one volatility for both legs of the spread. In a market with a skew, the two legs are priced at different volatilities, and the correct statement is that the digital is minus the derivative of the <em>market</em> call price with respect to strike:</p>
+$$\mathrm{Dig}=-\frac{d}{dK}\,c\bigl(K,\sigma(K)\bigr)=e^{-rT}N(d_2)-\underbrace{\nu\,\frac{d\sigma}{dK}}_{\text{skew term}},\qquad \nu=S\varphi(d_1)\sqrt T .$$
+<p>Take a modest skew of \(d\sigma/dK=-0.0010\) per unit of strike &mdash; a tenth of a volatility point per point of strike, gentler than the six-month slope in <a href="lesson-03-black-scholes-implied-vol-surface.html">lesson 3</a>'s generated surface. With vega \(27.642427\), the skew term is \(-27.642427\times(-0.0010)=+0.027642\), so the digital is worth \(0.527419\) rather than \(0.499776\): <strong>5.53% more</strong>. Pricing the same digital from a smile-consistent call spread of width 2 gives \(0.527407\) and of width 0.2 gives \(0.527418\), confirming that the correction is the skew and not an artefact.</p>
+<p>The direction is worth internalising. A negative skew means low strikes carry higher volatility, so the lower leg of the spread is dearer relative to the upper leg than a flat surface implies, and the spread &mdash; long the low strike &mdash; is worth more. Any exotic whose payoff is a function of the <em>slope</em> of the call price in strike is a bet on the skew, not merely on the level of volatility. That is the single most useful sentence about exotics for an interview.</p>
+
+<h2>Barriers: the reflection argument, and why the formula disagrees with the contract</h2>
+<p>A down-and-out call is a call that ceases to exist if the underlying trades at or below \(B\) at any monitoring date. A down-and-in call comes into existence only if it does. Exactly one of the pair is alive on every path, so <strong>in&ndash;out parity</strong> holds without any modelling at all:</p>
+$$c_{\mathrm{di}}+c_{\mathrm{do}}=c .$$
+<p>That identity is the first thing to check on any barrier implementation, and it is verified below to the last digit carried.</p>
+<p><strong>Where the closed form comes from.</strong> Consider first a driftless Brownian motion \(W\) and a barrier at level \(b&lt;0\). The <em>reflection principle</em> says that for every path that touches \(b\) and finishes at \(x&gt;b\), there is exactly one path finishing at \(2b-x\), obtained by reflecting the original path in the line \(y=b\) from the moment it first touches. The map is a bijection and preserves probability, so the probability of touching \(b\) and finishing above \(x\) equals the probability of finishing below \(2b-x\) &mdash; a statement about the terminal distribution alone, with the path forgotten. That converts a path-dependent question into an ordinary integral.</p>
+<p>Under the risk-neutral measure the log-price is <em>not</em> driftless: \(\ln(S_t/S_0)=\nu t+\sigma W_t\) with \(\nu=r-q-\sigma^{2}/2\). Reflection still produces a bijection between paths, but a reflected path is no longer equally likely as the original &mdash; it has a different drift contribution &mdash; so each reflected path carries a likelihood-ratio weight. Working the weight through is what produces the factor \((B/S_0)^{2\lambda}\) in the formula, with \(\lambda=(r-q+\sigma^{2}/2)/\sigma^{2}\). At the parameters used here (\(S_0=100\), \(K=100\), \(B=90\), \(r=4\%\), \(q=0\), \(\sigma=25\%\), \(T=0.5\)), \(\lambda=1.14\), and the two reflection weights are \((B/S_0)^{2\lambda}=0.786453\) and \((B/S_0)^{2\lambda-2}=0.970930\). Substituting into the formula in the definition box gives</p>
+$$c_{\mathrm{di}}=1.091236,\qquad c_{\mathrm{do}}=8.007997-1.091236=6.916761,$$
+<p>so the knock-out is worth 86.37% of the vanilla. The 13.63% discount is the value of the payoff that the barrier destroys &mdash; and note that it is far smaller than the probability of knocking out, which is \(0.5430\) under continuous monitoring. Most knock-out events happen on paths that would have finished out of the money anyway, so the option destroyed is usually worth little. Reading the discount as "the option is knocked out half the time so it should be worth half as much" is wrong by a factor of nearly four.</p>
+<p><strong>The formula prices a contract nobody sells.</strong> The closed form assumes the barrier is monitored continuously. Real notes monitor at daily closes, or at a handful of observation dates. Discrete monitoring can only make knocking out <em>less</em> likely, because the path may dip below \(B\) between observations and recover unseen, so a discretely monitored knock-out is worth <em>more</em> than the continuous formula says. The simulation below, monitoring 126 times over six months, prices the down-and-out at \(7.148843\) against the continuous \(6.916761\): a gap of \(0.232082\), which is 3.4% of the option's value and 8.6 simulation standard errors &mdash; far too large to be sampling noise.</p>
+<p>The standard repair is the Broadie&ndash;Glasserman&ndash;Kou continuity correction: price the discretely monitored contract with the continuous formula after shifting the barrier away from the spot by a factor \(e^{\pm\beta\sigma\sqrt{\Delta t}}\) with \(\beta\approx0.5826\) (minus for a down barrier, plus for an up barrier). Here \(\Delta t=1/252\) and the shifted barrier is \(90\,e^{-0.5826\times0.25\times0.062994}=89.178019\). The corrected analytic price is \(7.131740\), which sits \(0.017103\) &mdash; 0.63 standard errors &mdash; from the simulated value. Two independent routes now agree, and the residual gap is consistent with sampling error.</p>
+<p>The moral is more general than barriers. A closed form is a solution to a stated problem, and the stated problem is often not the contract. Check the monitoring convention, the averaging convention and the settlement convention before trusting any formula, and validate against a simulation that implements the contract as written.</p>
+
+<h2>Asians: why averaging is cheap, and how to price it accurately</h2>
+<p>An average-price call pays \(\max(\bar S-K,0)\) with \(\bar S\) the arithmetic average of the underlying over \(n\) monitoring dates. Two questions matter: why is it cheaper, and how is it priced when no formula exists?</p>
+<p><strong>Why it is cheaper.</strong> An option's value comes from the dispersion of the quantity it is written on. For the terminal price, \(\operatorname{sd}(\ln S_T)=\sigma\sqrt T=0.176777\) at the working parameters. For the average, the log of the <em>geometric</em> average over \(n\) equally spaced dates has</p>
+$$\operatorname{Var}\bigl(\ln G\bigr)=\frac{\sigma^{2}}{n^{2}}\sum_{i=1}^{n}\sum_{j=1}^{n}\min(t_i,t_j)=\sigma^{2}T\,\frac{(n+1)(2n+1)}{6n^{2}},$$
+<p>which at \(n=126\) gives a standard deviation of \(0.102669\). The ratio is \(0.580786\), and as \(n\to\infty\) the expression tends to \(\sigma^{2}T/3\), so the ratio tends to \(1/\sqrt3=0.577350\). <em>An average has one third of the variance of an endpoint</em>, because the early observations have had less time to wander and because the observations are strongly positively correlated. An Asian option is therefore roughly a European option on a much less volatile quantity &mdash; effective volatility \(\sigma/\sqrt3=14.43\%\) instead of 25% &mdash; and it prices accordingly: \(4.554751\) against the vanilla's \(8.007997\), a discount of \(3.453245\), which is <strong>43.12%</strong> of the European price.</p>
+<p>The variance argument also explains the two commercial reasons averaging is used. It is cheaper, which matters when the option is embedded in a note that must be sold at par. And it is far harder to manipulate: moving a thinly traded underlying on one settlement date can move a European payoff, while moving an average of 126 observations requires sustained pressure that leaves a trail.</p>
+<p><strong>How it is priced.</strong> The arithmetic average of lognormal variables is not lognormal and has no closed-form option price. The geometric average <em>is</em> lognormal, because the log of a geometric average is the average of logs, which is a sum of jointly normal variables. Its exact discrete price follows from \(\mu=\mathbb E[\ln G]\) and \(v=\operatorname{Var}(\ln G)\):</p>
+$$\mu=\ln S_0+\Bigl(r-\tfrac{\sigma^{2}}{2}\Bigr)T\,\frac{n+1}{2n},\qquad
+\text{price}=e^{-rT}\Bigl[e^{\mu+v/2}N(d_1)-KN(d_2)\Bigr],\quad d_1=\frac{\mu-\ln K+v}{\sqrt v},\ d_2=d_1-\sqrt v .$$
+<p>At \(n=126\) this gives \(4.406507\). That number is the <strong>control variate</strong>: simulate both payoffs on the same paths, and correct the noisy arithmetic estimate by the known error of the geometric one,</p>
+$$\hat A_{\text{CV}}=\bar A-\beta\bigl(\bar G-G_{\text{exact}}\bigr),\qquad \beta=\frac{\operatorname{Cov}(A,G)}{\operatorname{Var}(G)} .$$
+<p>The estimator is unbiased for any \(\beta\), because \(\mathbb E[\bar G-G_{\text{exact}}]=0\); the regression choice of \(\beta\) minimises its variance, and the achievable reduction is governed by \(1-\rho^{2}\). Here \(\rho=0.999726\), so \(1-\rho^{2}=5.5\times10^{-4}\) and the variance falls by a factor of about 1,825 &mdash; measured, not predicted: the plain estimator has standard error \(0.015067\) and the control-variate estimator \(0.000353\) on the same 200,000 paths. To reach that precision without the control variate would take roughly 365 million paths.</p>
+<p><strong>An independent check on the answer.</strong> The Turnbull&ndash;Wakeman style moment-matched approximation replaces the true distribution of the arithmetic average by a lognormal with the same first two moments, both of which are available in closed form. It gives \(4.565269\) against the simulation's \(4.554751\). The two do <em>not</em> agree within the simulation's standard error &mdash; the gap is \(0.010518\), about thirty standard errors &mdash; and that is the correct outcome to report rather than to hide: the moment-matched figure is an approximation with a known upward bias for at-the-money strikes, because the true distribution of an arithmetic average is slightly less right-skewed than the lognormal fitted to its first two moments. The simulation with a control variate is the more accurate of the two. The approximation is still useful as a sanity band: an implementation returning 4.2 or 4.9 has a bug, and the moment-matched value locates the answer to within a quarter of a per cent in a millisecond.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>At \(S_0=K=100\), \(r=4\%\), \(\sigma=25\%\), \(T=0.5\), the vanilla call is worth \(8.007997\), the down-and-in call with a barrier at 90 is worth \(1.091236\), a unit digital struck at 100 is worth \(0.499776\) and a 126-date arithmetic Asian call is worth \(4.554751\). (a) state the down-and-out call's value and the identity you used; (b) a note pays 100 plus a bonus of 8 if the index finishes above 100 &mdash; price the option component and state its decomposition; (c) rank vanilla, Asian and down-and-out by value and give the economic reason for each gap; (d) an issuer proposes replacing a European call inside a note with an Asian one "to reduce volatility for the investor" &mdash; state what actually changes.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) In&ndash;out parity: knock-in plus knock-out equals the vanilla, since exactly one of the two pays on every path. So \(c_{\mathrm{do}}=8.007997-1.091236=6.916761\). No model assumption is needed for the identity itself; the model was used only to value one of the two pieces.</p>
+<p>(b) The bonus is 8 units of a cash-or-nothing call struck at 100, worth \(8\times0.499776=3.998208\). Decomposition: the note is a zero-coupon bond of face 100 plus 8 digitals. As a hedge, the digitals would in practice be super-replicated by \(8/(2\varepsilon)\) call spreads across \(100\pm\varepsilon\); at \(\varepsilon=1\) that is 4 spreads, at \(\varepsilon=0.1\) it is 40, which is the cost of a tight replication.</p>
+<p>(c) Vanilla \(8.007997&gt;\) down-and-out \(6.916761&gt;\) Asian \(4.554751\). The knock-out is cheaper than the vanilla by the value of the payoff destroyed on paths that touch 90 &mdash; \(1.091236\), only 13.6% of the vanilla, because most knock-out paths would have expired worthless anyway. The Asian is cheaper again because the average has roughly one third of the variance of the endpoint, so the effective volatility is \(\sigma/\sqrt3=14.43\%\) rather than 25%.</p>
+<p>(d) The investor's payoff becomes less volatile, which is true, but it is not a free service: the Asian option costs 43.12% less than the European, so at an unchanged note price the participation rate should rise by a factor of \(8.007997/4.554751=1.758\) &mdash; from, say, 60% to 105.5%. If the participation is not raised, the change in averaging convention is a price cut disguised as a risk-management improvement, and it is worth \(0.60\times3.453245=2.072\) per 100 of notional to the issuer.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>A second product: the barrier reverse convertible, and where the coupon comes from</h2>
+<p>The capital-protected note buys an option. The reverse convertible <em>sells</em> one, which is why it pays a coupon that looks generous beside a deposit rate.</p>
+<p><strong>The terms.</strong> One year, notional 100, on an index at 100. The investor receives a coupon \(C\) at maturity plus the full 100, unless the index trades at or below a barrier of 70 at some daily close <em>and</em> finishes below 100, in which case the redemption is the index level instead of 100. Market inputs: \(r=3.5\%\), \(q=2\%\), \(\sigma=25\%\).</p>
+<p><strong>The decomposition.</strong> Read the payoff: the investor keeps 100 unless the barrier is breached and the index ends below the strike, in which case they absorb the shortfall \(100-I_T\). That is precisely the payoff of a written down-and-in put with barrier 70 and strike 100. So</p>
+$$\text{note}=\underbrace{(100+C)e^{-rT}}_{\text{bond plus coupon}}-\underbrace{p_{\mathrm{di}}}_{\text{the put the investor sold}},$$
+<p>and setting the value at issue equal to the 100 paid gives one equation in one unknown:</p>
+$$C=\bigl(100+p_{\mathrm{di}}\bigr)e^{rT}-100 .$$
+<p><strong>Pricing the knock-in put, two ways.</strong> The continuous-monitoring closed form gives \(4.831829\). Daily monitoring makes the barrier harder to breach, so the knock-in is worth less; the Broadie&ndash;Glasserman&ndash;Kou correction shifts the barrier to \(70\,e^{-0.5826\times0.25\times\sqrt{1/252}}=69.360681\) and returns \(4.614900\). A simulation of 200,000 paths with 252 daily observations, using the vanilla put as a control variate, gives \(4.608100\) with a standard error of \(0.014963\). The corrected analytic value sits \(0.006800\) away, \(0.45\) standard errors &mdash; agreement. The uncorrected formula is out by \(0.223729\), 4.9% of the value.</p>
+<p>Note how much weaker this control variate is than the Asian one: the correlation between the knock-in payoff and the vanilla put payoff is \(0.808192\), giving a variance reduction of only \(2.9\times\) rather than \(1{,}825\times\). A control variate is only as good as its correlation with the target, and a knock-in payoff differs from a vanilla precisely on the paths that matter most. Reporting the achieved reduction rather than assuming it is part of the method.</p>
+<p><strong>The fair coupon, and where it comes from.</strong> With \(p_{\mathrm{di}}=4.608100\),</p>
+$$C=(100+4.608100)\,e^{0.035}-100=104.608100\times1.035620-100=8.334210 .$$
+<p>A coupon of 8.33% on a one-year note when the risk-free rate is 3.5%. The split is the point: \(100(e^{0.035}-1)=3.561971\) of it is ordinary interest and \(4.772239\) is the premium of the option the investor wrote. <em>Fifty-seven per cent of the headline coupon is not yield.</em> It is payment for accepting the index's downside below 70, and it is earned in the sense that an insurer earns a premium &mdash; most years nothing happens, and occasionally the loss is large. The risk-neutral probability of touching the barrier at all is \(0.1569\).</p>
+<p>Removing the barrier makes the point sharper. A plain reverse convertible &mdash; short an ordinary at-the-money put worth \(8.965746\) &mdash; would pay a fair coupon of \(12.847074\). The 70% barrier removes \(4.512864\) of coupon, 35.1% of the total, because it removes the obligation on every path that never falls 30%. A higher coupon on an otherwise identical structure is not generosity; it is a lower barrier or a higher strike, and the decomposition finds it in one line.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Index at maturity</th><th>Barrier touched?</th><th>Redemption</th><th>Coupon</th><th>Total received</th></tr></thead>
+<tbody>
+<tr><td>120</td><td>no</td><td>100.00</td><td>8.3342</td><td>108.3342</td></tr>
+<tr><td>100</td><td>no</td><td>100.00</td><td>8.3342</td><td>108.3342</td></tr>
+<tr><td>85</td><td>no</td><td>100.00</td><td>8.3342</td><td>108.3342</td></tr>
+<tr><td>85</td><td>yes</td><td>85.00</td><td>8.3342</td><td>93.3342</td></tr>
+<tr><td>65</td><td>yes</td><td>65.00</td><td>8.3342</td><td>73.3342</td></tr>
+<tr><td>50</td><td>yes</td><td>50.00</td><td>8.3342</td><td>58.3342</td></tr>
+</tbody>
+</table>
+</div>
+<p>The two rows at 85 are the whole product. Identical terminal index, redemption differing by 15, decided by whether the index touched 70 at some point during the year. A payoff that depends on an event that has already reversed by maturity is the signature of path dependence, and it is why these notes cannot be valued, hedged or explained without the path.</p>
+<p><strong>An autocallable, in one paragraph, since it is built from the same pieces.</strong> An autocallable pays a coupon and redeems early if the index is above a trigger on any annual observation date; if it never triggers, the investor is exposed at maturity through a knock-in put. Its components are therefore a strip of digital-style contingent coupons, a set of early-redemption features that are themselves digital, and the same short knock-in put analysed above. Nothing new is needed to understand it, but a good deal more machinery is needed to price it &mdash; the observation dates make it genuinely multi-dimensional, so simulation is the practical route and the model choice for the underlying dynamics starts to matter for the answer, not only for the elegance.</p>
+
+<h2>Python lab &mdash; payoffs, control variates, and the note</h2>
+<p>The blocks below run in the order shown and share their variables: block 2 uses the strategy dictionary built in block 1, blocks 5 and the debugging block use the simulated paths generated in block 4. Every output shown is the actual printed output of the block above it, obtained with fixed random seeds so the figures reproduce exactly. Monte Carlo figures carry a standard error; treat digits beyond it as noise.</p>
+
+<p><strong>Block 1 &mdash; a payoff engine, and the parity check that validates it.</strong></p>
+<pre><code>import numpy as np
+from math import log, exp, sqrt
+from scipy.stats import norm
+
+S0, r, sigma, T = 100.0, 0.04, 0.25, 0.5
+
+def bs(S, K, r, sig, T, kind="c", q=0.0):
+    d1 = (np.log(S/K) + (r - q + sig*sig/2)*T) / (sig*np.sqrt(T))
+    d2 = d1 - sig*np.sqrt(T)
+    if kind == "c":
+        return S*np.exp(-q*T)*norm.cdf(d1) - K*np.exp(-r*T)*norm.cdf(d2)
+    return K*np.exp(-r*T)*norm.cdf(-d2) - S*np.exp(-q*T)*norm.cdf(-d1)
+
+def payoff(legs, ST):
+    """legs = [(quantity, 'c'/'p', strike), ...]; ST may be an array."""
+    out = np.zeros_like(np.asarray(ST, dtype=float))
+    for n, kind, K in legs:
+        out += n*(np.maximum(ST - K, 0.0) if kind == "c" else np.maximum(K - ST, 0.0))
+    return out
+
+def cost(legs):
+    return sum(n*float(bs(S0, K, r, sigma, T, kind)) for n, kind, K in legs)
+
+strategies = {
+    "bull call spread 100/110": [(1,"c",100),(-1,"c",110)],
+    "bear put spread 100/90":   [(1,"p",100),(-1,"p", 90)],
+    "straddle 100":             [(1,"c",100),(1,"p",100)],
+    "strangle 90p/110c":        [(1,"p", 90),(1,"c",110)],
+    "butterfly 90/100/110":     [(1,"c", 90),(-2,"c",100),(1,"c",110)],
+}
+grid = np.array([70,80,90,95,100,105,110,120,130], dtype=float)
+print("BLOCK 1 - spread anatomy at S0=100, r=4%, sigma=25%, T=0.5")
+print("  strike ladder (calls / puts):")
+for K in (90,95,100,105,110):
+    print(f"    K={K:5.1f}   call {float(bs(S0,K,r,sigma,T,'c')):9.6f}   put {float(bs(S0,K,r,sigma,T,'p')):9.6f}")
+print("  strategy                  cost   cost@T " + "".join(f"{int(s):&gt;7d}" for s in grid))
+for name, legs in strategies.items():
+    c = cost(legs)
+    prof = payoff(legs, grid) - c*exp(r*T)
+    print(f"  {name:&lt;24}{c:7.4f}{c*exp(r*T):8.4f} " + "".join(f"{p:7.2f}" for p in prof))
+bf_calls = cost(strategies["butterfly 90/100/110"])
+bf_puts  = cost([(1,"p",90),(-2,"p",100),(1,"p",110)])
+print(f"  butterfly from calls {bf_calls:.10f}  from puts {bf_puts:.10f}  difference {bf_calls-bf_puts:.2e}")</code></pre>
+<pre class="expected-output">BLOCK 1 - spread anatomy at S0=100, r=4%, sigma=25%, T=0.5
+  strike ladder (calls / puts):
+    K= 90.0   call 14.112738   put  2.330619
+    K= 95.0   call 10.785424   put  3.904298
+    K=100.0   call  8.007997   put  6.027864
+    K=105.0   call  5.779936   put  8.700797
+    K=110.0   call  4.059911   put 11.881765
+  strategy                  cost   cost@T      70     80     90     95    100    105    110    120    130
+  bull call spread 100/110 3.9481  4.0278   -4.03  -4.03  -4.03  -4.03  -4.03   0.97   5.97   5.97   5.97
+  bear put spread 100/90   3.6972  3.7719    6.23   6.23   6.23   1.23  -3.77  -3.77  -3.77  -3.77  -3.77
+  straddle 100            14.0359 14.3194   15.68   5.68  -4.32  -9.32 -14.32  -9.32  -4.32   5.68  15.68
+  strangle 90p/110c        6.3905  6.5196   13.48   3.48  -6.52  -6.52  -6.52  -6.52  -6.52   3.48  13.48
+  butterfly 90/100/110     2.1567  2.2002   -2.20  -2.20  -2.20   2.80   7.80   2.80  -2.20  -2.20  -2.20
+  butterfly from calls 2.1566562007  from puts 2.1566562007  difference -1.07e-14</pre>
+<p>The butterfly agreement at \(1.07\times10^{-14}\) is machine precision, and it is a real test: it would fail immediately if any leg were priced at the wrong strike, sign or maturity.</p>
+
+<p><strong>Block 2 &mdash; the same structures read as Greeks.</strong></p>
+<pre><code>def greeks(S, K, r, sig, T, kind="c"):
+    d1 = (log(S/K) + (r + sig*sig/2)*T)/(sig*sqrt(T)); d2 = d1 - sig*sqrt(T)
+    ph = norm.pdf(d1)
+    delta = norm.cdf(d1) if kind == "c" else norm.cdf(d1) - 1
+    theta = (-(S*ph*sig)/(2*sqrt(T)) - r*K*exp(-r*T)*norm.cdf(d2) if kind == "c"
+             else -(S*ph*sig)/(2*sqrt(T)) + r*K*exp(-r*T)*norm.cdf(-d2))
+    return {"delta": delta, "gamma": ph/(S*sig*sqrt(T)), "vega": S*ph*sqrt(T), "theta": theta}
+
+print()
+print("BLOCK 2 - position Greeks of each strategy (per one unit of the structure)")
+print("  strategy                    delta     gamma      vega     theta")
+for name, legs in strategies.items():
+    tot = {k: 0.0 for k in ("delta","gamma","vega","theta")}
+    for n, kind, K in legs:
+        g = greeks(S0, K, r, sigma, T, kind)
+        for k in tot: tot[k] += n*g[k]
+    print(f"  {name:&lt;24}{tot['delta']:10.6f}{tot['gamma']:10.6f}{tot['vega']:10.4f}{tot['theta']:10.4f}")</code></pre>
+<pre class="expected-output">BLOCK 2 - position Greeks of each strategy (per one unit of the structure)
+  strategy                    delta     gamma      vega     theta
+  bull call spread 100/110  0.212035  0.000797    0.9958   -0.9392
+  bear put spread 100/90   -0.207574  0.005694    7.1178   -0.8013
+  straddle 100              0.159712  0.044228   55.2849  -13.8986
+  strangle 90p/110c         0.155251  0.037737   47.1712  -12.1582
+  butterfly 90/100/110     -0.004462 -0.006491   -8.1136    2.1325</pre>
+
+<p><strong>Block 3 &mdash; the digital, from the closed form, from a call spread, and with a skew.</strong></p>
+<pre><code>K = 100.0
+d2_atm = (log(S0/K) + (r - sigma*sigma/2)*T)/(sigma*sqrt(T))
+digital = exp(-r*T)*norm.cdf(d2_atm)
+print()
+print("BLOCK 3 - the digital as the limit of a call spread")
+print(f"  closed form  e^(-rT) N(d2) = {exp(-r*T):.6f} x {norm.cdf(d2_atm):.6f} = {digital:.6f}")
+print("      width   1/width contracts   call-spread value    error")
+for eps in (5.0, 1.0, 0.1, 0.01):
+    cs = (float(bs(S0,K-eps,r,sigma,T)) - float(bs(S0,K+eps,r,sigma,T)))/(2*eps)
+    print(f"  {2*eps:10.2f}{1/(2*eps):17.1f}{cs:21.6f}{cs-digital:+10.6f}")
+slope = -0.0010                                   # d(sigma)/dK: minus 0.10 vol points per 1 of strike
+vega_atm = S0*norm.pdf((log(S0/K)+(r+sigma**2/2)*T)/(sigma*sqrt(T)))*sqrt(T)
+print(f"  with a skew of {slope:+.4f} per unit strike and vega {vega_atm:.6f}:")
+print(f"    skew-adjusted digital = {digital:.6f} - ({vega_atm:.6f})({slope:+.4f}) = {digital - vega_atm*slope:.6f}"
+      f"   ({100*(-vega_atm*slope)/digital:+.2f}%)")
+for eps in (1.0, 0.1):
+    sk = lambda Kx: sigma + slope*(Kx - 100.0)
+    cs = (float(bs(S0,K-eps,r,sk(K-eps),T)) - float(bs(S0,K+eps,r,sk(K+eps),T)))/(2*eps)
+    print(f"    smile-consistent call spread of width {2*eps:.1f}: {cs:.6f}")</code></pre>
+<pre class="expected-output">BLOCK 3 - the digital as the limit of a call spread
+  closed form  e^(-rT) N(d2) = 0.980199 x 0.509872 = 0.499776
+      width   1/width contracts   call-spread value    error
+       10.00              0.1             0.500549 +0.000773
+        2.00              0.5             0.499808 +0.000032
+        0.20              5.0             0.499776 +0.000000
+        0.02             50.0             0.499776 +0.000000
+  with a skew of -0.0010 per unit strike and vega 27.642427:
+    skew-adjusted digital = 0.499776 - (27.642427)(-0.0010) = 0.527419   (+5.53%)
+    smile-consistent call spread of width 2.0: 0.527407
+    smile-consistent call spread of width 0.2: 0.527418</pre>
+
+<p><strong>Block 4 &mdash; the barrier, in closed form and by simulation, with the continuity correction.</strong> The paths generated here are reused by block 5, so the seed is set once.</p>
+<pre><code>n, npaths = 126, 200000
+dt = T/n
+B = 90.0
+lam = (r + sigma*sigma/2)/(sigma*sigma)
+def di_call(Bx):
+    y = log(Bx*Bx/(S0*K))/(sigma*sqrt(T)) + lam*sigma*sqrt(T)
+    return (S0*(Bx/S0)**(2*lam)*norm.cdf(y)
+            - K*exp(-r*T)*(Bx/S0)**(2*lam-2)*norm.cdf(y - sigma*sqrt(T)))
+vanilla = float(bs(S0, K, r, sigma, T))
+
+rng = np.random.default_rng(20260804)             # fixed seed: reproducible
+Z = rng.standard_normal((npaths, n))
+S = np.exp(log(S0) + np.cumsum((r - 0.5*sigma**2)*dt + sigma*sqrt(dt)*Z, axis=1))
+ST = S[:, -1]
+disc = exp(-r*T)
+
+alive = S.min(axis=1) &gt; B
+do_pay = np.where(alive, np.maximum(ST - K, 0.0), 0.0)*disc
+do_mc, do_se = do_pay.mean(), do_pay.std(ddof=1)/sqrt(npaths)
+Badj = B*exp(-0.5826*sigma*sqrt(dt))
+print()
+print(f"BLOCK 4 - down-and-out call, barrier {B:.0f}, strike {K:.0f}, {n} monitoring dates")
+print(f"  vanilla call                              {vanilla:.6f}")
+print(f"  continuous-monitoring analytic  DI {di_call(B):.6f}   DO {vanilla-di_call(B):.6f}")
+print(f"  in-out parity check  DI + DO = {di_call(B)+(vanilla-di_call(B)):.6f}")
+print(f"  Monte Carlo DO (discrete)                 {do_mc:.6f}  se {do_se:.6f}")
+print(f"  Broadie-Glasserman-Kou barrier shift      {B:.0f} -&gt; {Badj:.6f}")
+print(f"  corrected analytic DO                     {vanilla-di_call(Badj):.6f}"
+      f"   gap vs MC {vanilla-di_call(Badj)-do_mc:+.6f} ({(vanilla-di_call(Badj)-do_mc)/do_se:+.2f} se)")
+print(f"  uncorrected gap                           {vanilla-di_call(B)-do_mc:+.6f}"
+      f" ({(vanilla-di_call(B)-do_mc)/do_se:+.1f} se)")
+print(f"  risk-neutral knock-out probability        {1-alive.mean():.4f}")</code></pre>
+<pre class="expected-output">BLOCK 4 - down-and-out call, barrier 90, strike 100, 126 monitoring dates
+  vanilla call                              8.007997
+  continuous-monitoring analytic  DI 1.091236   DO 6.916761
+  in-out parity check  DI + DO = 8.007997
+  Monte Carlo DO (discrete)                 7.148843  se 0.026965
+  Broadie-Glasserman-Kou barrier shift      90 -&gt; 89.178019
+  corrected analytic DO                     7.131740   gap vs MC -0.017103 (-0.63 se)
+  uncorrected gap                           -0.232082 (-8.6 se)
+  risk-neutral knock-out probability        0.5092</pre>
+<p>Note the discrete knock-out probability of \(0.5092\) against the continuous \(0.5430\): 126 observations miss about a thirtieth of the crossings, and that alone accounts for the \(0.232082\) price gap.</p>
+
+<p><strong>Block 5 &mdash; the Asian, with a control variate whose effect is measured rather than assumed.</strong></p>
+<pre><code>mu_g = log(S0) + (r - sigma**2/2)*T*(n+1)/(2*n)
+v_g  = sigma**2*T*(n+1)*(2*n+1)/(6*n*n)
+d1g  = (mu_g - log(K) + v_g)/sqrt(v_g); d2g = d1g - sqrt(v_g)
+geo_exact = disc*(exp(mu_g + v_g/2)*norm.cdf(d1g) - K*norm.cdf(d2g))
+
+A = S.mean(axis=1)
+G = np.exp(np.log(S).mean(axis=1))
+pay_a = disc*np.maximum(A - K, 0.0)
+pay_g = disc*np.maximum(G - K, 0.0)
+m_a, se_a = pay_a.mean(), pay_a.std(ddof=1)/sqrt(npaths)
+beta = np.cov(pay_a, pay_g, ddof=1)[0,1]/np.var(pay_g, ddof=1)
+cv = pay_a - beta*(pay_g - geo_exact)
+m_cv, se_cv = cv.mean(), cv.std(ddof=1)/sqrt(npaths)
+
+ts = np.arange(1, n+1)*dt                          # moment-matched (Levy) cross-check
+M1 = S0*np.exp(r*ts).mean()
+M2 = (S0**2*np.exp(r*np.add.outer(ts, ts))*np.exp(sigma**2*np.minimum.outer(ts, ts))).mean()
+vL = log(M2/M1**2); d1L = (log(M1/K) + vL/2)/sqrt(vL)
+levy = disc*(M1*norm.cdf(d1L) - K*norm.cdf(d1L - sqrt(vL)))
+
+print()
+print(f"BLOCK 5 - arithmetic-average Asian call, {n} averaging dates, {npaths:,} paths")
+print(f"  sd of log terminal price {sigma*sqrt(T):.6f}   sd of log average {sqrt(v_g):.6f}"
+      f"   ratio {sqrt(v_g)/(sigma*sqrt(T)):.6f}  (1/sqrt3 = {1/sqrt(3):.6f})")
+print(f"  geometric Asian, exact discrete closed form   {geo_exact:.6f}")
+print(f"  geometric Asian, Monte Carlo                  {pay_g.mean():.6f}   (sampling gap {pay_g.mean()-geo_exact:+.6f})")
+print(f"  plain Monte Carlo, arithmetic                 {m_a:.6f}  se {se_a:.6f}"
+      f"  95% CI [{m_a-1.96*se_a:.4f}, {m_a+1.96*se_a:.4f}]")
+print(f"  control-variate beta {beta:.6f}, correlation {np.corrcoef(pay_a,pay_g)[0,1]:.6f}")
+print(f"  control-variate estimate                      {m_cv:.6f}  se {se_cv:.6f}"
+      f"  95% CI [{m_cv-1.96*se_cv:.4f}, {m_cv+1.96*se_cv:.4f}]")
+print(f"  variance reduction {(se_a/se_cv)**2:.0f}x; plain MC would need {npaths*(se_a/se_cv)**2:,.0f} paths for the same se")
+print(f"  moment-matched (Levy) analytic approximation  {levy:.6f}   (+{levy-m_cv:.6f} above the CV estimate)")
+print(f"  European vanilla {vanilla:.6f}; the Asian is {vanilla-m_cv:.6f} cheaper,"
+      f" {100*(vanilla-m_cv)/vanilla:.2f}% of the vanilla")</code></pre>
+<pre class="expected-output">BLOCK 5 - arithmetic-average Asian call, 126 averaging dates, 200,000 paths
+  sd of log terminal price 0.176777   sd of log average 0.102669   ratio 0.580786  (1/sqrt3 = 0.577350)
+  geometric Asian, exact discrete closed form   4.406507
+  geometric Asian, Monte Carlo                  4.420769   (sampling gap +0.014262)
+  plain Monte Carlo, arithmetic                 4.569435  se 0.015067  95% CI [4.5399, 4.5990]
+  control-variate beta 1.029598, correlation 0.999726
+  control-variate estimate                      4.554751  se 0.000353  95% CI [4.5541, 4.5554]
+  variance reduction 1825x; plain MC would need 364,997,502 paths for the same se
+  moment-matched (Levy) analytic approximation  4.565269   (+0.010518 above the CV estimate)
+  European vanilla 8.007997; the Asian is 3.453245 cheaper, 43.12% of the vanilla</pre>
+<p>The geometric Monte Carlo overshoots its own exact value by \(+0.014262\), and the control variate subtracts \(\beta\) times that error from the arithmetic estimate. That is the entire mechanism: the two payoffs err together on the same paths, so the known error of one measures the unknown error of the other.</p>
+
+<p><strong>Block 6 &mdash; the note, from decomposition through scenarios to stress.</strong></p>
+<pre><code>I0, rn, qn, sgn, Tn = 100.0, 0.035, 0.020, 0.20, 4.0
+N, explicit, offered = 100.0, 1.20, 0.60
+zcb = N*exp(-rn*Tn)
+call4 = float(bs(I0, I0, rn, sgn, Tn, "c", q=qn))
+print()
+print("BLOCK 6 - a four-year capital-protected note, taken apart")
+print(f"  zero-coupon bond    100 e^(-0.035x4) = {zcb:.6f}")
+print(f"  four-year ATM index call (q=2%)      = {call4:.6f}")
+print(f"  budget before explicit costs         = {N-zcb:.6f}   fair participation {100*(N-zcb)/call4:.2f}%")
+print(f"  budget after {explicit:.2f} of costs           = {N-zcb-explicit:.6f}"
+      f"   fair participation {100*(N-zcb-explicit)/call4:.2f}%")
+hedge = zcb + offered*call4
+print(f"  cost of hedging the offered {offered:.0%}      = {zcb:.6f} + {offered*call4:.6f} = {hedge:.6f}")
+print(f"  issuer gross margin                  = {N-hedge:.6f} per 100 = {100*(N-hedge)/N:.2f}%,"
+      f" {100*(N-hedge)/N/Tn:.4f}% a year")
+print(f"  net of the {explicit:.2f} explicit costs        = {N-hedge-explicit:.6f}")
+print(f"  participation shortfall              = {100*((N-zcb-explicit)/call4-offered):.2f} percentage points")
+dep = N*exp(rn*Tn)
+print(f"  four-year deposit at 3.5%            = {dep:.6f}; note beats it when 0.60g &gt; {dep-N:.6f},"
+      f" i.e. g &gt; {100*(dep-N)/(offered*N):.4f}%")
+print(f"  note beats the total-return index when g &lt; e^(-qT) - 1 = {100*(exp(-qn*Tn)-1):.4f}%")
+print("   index return   note   index price   index total return   vs deposit   vs total return")
+for g in (-0.50,-0.30,-0.10,-0.076884,0.0,0.10,0.250456,0.40,1.00):
+    note = N + offered*N*max(g,0.0); tr = N*(1+g)*exp(qn*Tn)
+    print(f"  {g:+12.4%}{note:9.2f}{N*(1+g):14.2f}{tr:21.2f}{note-dep:+13.2f}{note-tr:+17.2f}")
+print("  stress: fair participation after costs, and the margin left at the offered 60%")
+print("     r       sigma=15%        sigma=20%        sigma=25%")
+for rr in (0.015, 0.035, 0.055):
+    row = []
+    for ss in (0.15, 0.20, 0.25):
+        z = N*exp(-rr*Tn); cc = float(bs(I0, I0, rr, ss, Tn, "c", q=qn))
+        row.append(f"{100*(N-z-explicit)/cc:6.2f}% ({N-z-offered*cc:+6.3f})")
+    print(f"   {rr:5.1%}  " + "  ".join(row))
+spread = 0.012
+risky = N*exp(-(rn+spread)*Tn)
+print(f"  credit: issuer four-year spread {spread:.2%} -&gt; risky zero {risky:.6f},"
+      f" funding benefit {zcb-risky:.6f} ({100*(zcb-risky)/N/Tn:.4f}% a year)")
+print(f"  participation that would be fair if the bond leg were discounted at the issuer's own rate:"
+      f" {100*(N-risky-explicit)/call4:.2f}%")</code></pre>
+<pre class="expected-output">BLOCK 6 - a four-year capital-protected note, taken apart
+  zero-coupon bond    100 e^(-0.035x4) = 86.935824
+  four-year ATM index call (q=2%)      = 17.052363
+  budget before explicit costs         = 13.064176   fair participation 76.61%
+  budget after 1.20 of costs           = 11.864176   fair participation 69.57%
+  cost of hedging the offered 60%      = 86.935824 + 10.231418 = 97.167241
+  issuer gross margin                  = 2.832759 per 100 = 2.83%, 0.7082% a year
+  net of the 1.20 explicit costs        = 1.632759
+  participation shortfall              = 9.57 percentage points
+  four-year deposit at 3.5%            = 115.027380; note beats it when 0.60g &gt; 15.027380, i.e. g &gt; 25.0456%
+  note beats the total-return index when g &lt; e^(-qT) - 1 = -7.6884%
+   index return   note   index price   index total return   vs deposit   vs total return
+     -50.0000%   100.00         50.00                54.16       -15.03           +45.84
+     -30.0000%   100.00         70.00                75.83       -15.03           +24.17
+     -10.0000%   100.00         90.00                97.50       -15.03            +2.50
+      -7.6884%   100.00         92.31               100.00       -15.03            +0.00
+      +0.0000%   100.00        100.00               108.33       -15.03            -8.33
+     +10.0000%   106.00        110.00               119.16        -9.03           -13.16
+     +25.0456%   115.03        125.05               135.46        -0.00           -20.43
+     +40.0000%   124.00        140.00               151.66        +8.97           -27.66
+    +100.0000%   160.00        200.00               216.66       +44.97           -56.66
+  stress: fair participation after costs, and the margin left at the offered 60%
+     r       sigma=15%        sigma=20%        sigma=25%
+    1.5%   45.28% (-0.303)   33.34% (-2.497)   26.44% (-4.670)
+    3.5%   87.33% (+4.913)   69.57% (+2.833)   57.86% (+0.761)
+    5.5%  106.55% (+9.304)   90.37% (+7.434)   78.22% (+5.521)
+  credit: issuer four-year spread 1.20% -&gt; risky zero 82.861471, funding benefit 4.074353 (1.0186% a year)
+  participation that would be fair if the bond leg were discounted at the issuer's own rate: 93.47%</pre>
+
+<h2>Scenario analysis and stress testing, read properly</h2>
+<p>The stress grid in block 6 is the most informative object on this page, and it deserves reading line by line.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Rate \(r\)</th><th>\(\sigma=15\%\)</th><th>\(\sigma=20\%\)</th><th>\(\sigma=25\%\)</th></tr></thead>
+<tbody>
+<tr><td>1.5%</td><td>45.28% (&minus;0.303)</td><td>33.34% (&minus;2.497)</td><td>26.44% (&minus;4.670)</td></tr>
+<tr><td>3.5%</td><td>87.33% (+4.913)</td><td>69.57% (+2.833)</td><td>57.86% (+0.761)</td></tr>
+<tr><td>5.5%</td><td>106.55% (+9.304)</td><td>90.37% (+7.434)</td><td>78.22% (+5.521)</td></tr>
+</tbody>
+</table>
+</div>
+<p>The percentage is the participation the budget affords after costs; the bracketed number is the margin left to the issuer if 60% participation is still promised.</p>
+<p><strong>These products are interest-rate products wearing equity clothes.</strong> Holding volatility at 20%, moving the rate from 1.5% to 5.5% takes the affordable participation from 33.34% to 90.37% &mdash; nearly a tripling. The mechanism is arithmetic: the bond leg costs \(94.1765\) at 1.5% and \(80.2519\) at 5.5%, so the option budget after costs goes from \(4.62\) to \(18.55\), four times larger, while the call itself only rises from \(13.8668\) to \(20.5238\). This is why capital-protected notes vanish from the shelves when rates are near zero and reappear when they are not, and why an investor comparing two notes issued three years apart is comparing rate environments rather than issuers.</p>
+<p><strong>Volatility works the other way and is the second-order effect.</strong> At 3.5%, raising volatility from 15% to 25% cuts the affordable participation from 87.33% to 57.86% &mdash; because the call is the thing being bought and volatility is its price. An investor who feels reassured by buying protection during a market panic is buying at exactly the moment the option leg is most expensive.</p>
+<p><strong>The margin row is the issuer's risk report.</strong> At \(r=1.5\%\) and \(\sigma=20\%\), promising 60% participation costs \(2.497\) more than the note raises: the structure is unsellable at those terms, and an issuer that hedged late would be short the difference. This is why structuring desks fix the participation only at pricing, quote it as a range in advance, and hedge the option leg the moment the terms are struck. The gap between indicative and final terms on a real note is this cell of this table moving.</p>
+<p><strong>Scenario analysis, done honestly, has three rules.</strong> Report against alternatives, not in isolation &mdash; a table showing that the note "returns 124 if the index rises 40%" is not information until the 151.66 from holding the index is beside it. Include the region where the product loses to everything, and state its width: here it is the whole of \(-7.69\%&lt;g&lt;+25.05\%\). And separate what the pricing measure says from what you believe: the risk-neutral probability of the note beating a deposit is \(0.2713\), but the risk-neutral measure is a pricing device, not a forecast, and a real-world equity premium raises that number while leaving the price unchanged. Quote both, label both, and never present the risk-neutral figure as a probability of success.</p>
+
+<h2>Debugging task &mdash; a control variate with a correct-looking wrong mean</h2>
+<p>This is a <strong>debugging task</strong>. The block below re-runs the Asian valuation of block 5, changing exactly one thing: the control variate's expected value is taken from the standard <em>continuous-averaging</em> geometric Asian formula rather than the discrete one matching the 126 simulated dates. Nothing raises an error, the standard error is unchanged at \(0.000353\), and the reported confidence interval is narrow and wrong. Run it, compare with block 5, and identify the line and the symptom before opening the solution.</p>
+<pre><code>sG = sigma/sqrt(3)                     # continuous-averaging volatility
+b  = 0.5*(r - sigma**2/6)              # continuous-averaging drift
+d1c = (log(S0/K) + (b + sG*sG/2)*T)/(sG*sqrt(T)); d2c = d1c - sG*sqrt(T)
+geo_cont = disc*(S0*exp(b*T)*norm.cdf(d1c) - K*norm.cdf(d2c))   # &lt;-- suspect line
+
+cv_bad = pay_a - beta*(pay_g - geo_cont)
+print()
+print("DEBUG BLOCK - control variate with the continuous-averaging mean")
+print(f"  continuous-averaging geometric Asian  {geo_cont:.6f}")
+print(f"  discrete ({n} dates) geometric Asian    {geo_exact:.6f}   difference {geo_exact-geo_cont:+.6f}")
+print(f"  CV estimate with this mean              {cv_bad.mean():.6f}  se {cv_bad.std(ddof=1)/sqrt(npaths):.6f}")
+print(f"  95% CI [{cv_bad.mean()-1.96*se_cv:.4f}, {cv_bad.mean()+1.96*se_cv:.4f}]")
+print(f"  block 5 answer                          {m_cv:.6f}  se {se_cv:.6f}")
+print(f"  discrepancy {cv_bad.mean()-m_cv:+.6f} = {(cv_bad.mean()-m_cv)/se_cv:.1f} standard errors")</code></pre>
+<pre class="expected-output">DEBUG BLOCK - control variate with the continuous-averaging mean
+  continuous-averaging geometric Asian  4.378450
+  discrete (126 dates) geometric Asian    4.406507   difference +0.028057
+  CV estimate with this mean              4.525864  se 0.000353
+  95% CI [4.5252, 4.5266]
+  block 5 answer                          4.554751  se 0.000353
+  discrepancy -0.028887 = -81.9 standard errors</pre>
+<details class="solution"><summary>Solution &mdash; find and fix the bug</summary>
+<p><strong>The wrong line.</strong> <code>geo_cont</code> prices a geometric Asian averaged <em>continuously</em> over \([0,T]\), with volatility \(\sigma/\sqrt3\) and drift \(\tfrac12(r-\sigma^{2}/6)\). The simulation averages 126 discrete daily observations, whose log-average has variance \(\sigma^{2}T(n+1)(2n+1)/(6n^{2})\) &mdash; slightly larger than the continuous \(\sigma^{2}T/3\), because a discrete average of finitely many points is less smoothed than an integral. The fix is to use the matching discrete formula, which block 5 already computes:</p>
+<pre><code>cv = pay_a - beta*(pay_g - geo_exact)</code></pre>
+<p><strong>Why the bug is dangerous rather than merely wrong.</strong> A control variate is unbiased only when the control's stated mean is its true mean under the simulated dynamics. Substituting a different constant shifts every path's corrected payoff by the same amount \(\beta\times(G_{\text{exact}}-G_{\text{used}})\), so the estimator moves by \(1.029598\times0.028057=0.028887\) while the <em>variance</em> is untouched. The standard error therefore still reports \(0.000353\) and the confidence interval is still four ten-thousandths wide &mdash; and it excludes the true value by 82 standard errors. The estimator has been made precisely wrong: a bias hidden behind a small standard error is worse than plain noise, because noise announces itself.</p>
+<p><strong>How to detect it in one line.</strong> Print the control's simulated mean beside its claimed analytic mean. Here \(\bar G=4.420769\) against a claimed \(4.378450\): a gap of \(0.042319\). The Monte Carlo standard error of \(\bar G\) is about \(0.0148\), so the gap is nearly three standard errors &mdash; a warning that the analytic value does not describe what the simulation is generating. Against the correct discrete value of \(4.406507\) the gap is \(0.014262\), a little under one standard error. <em>Always validate the control against its own simulation before using it to correct anything else.</em></p>
+<p><strong>The general habit.</strong> The plain Monte Carlo estimate is the safety net: it is noisy but unbiased, and its 95% interval \([4.5399,\ 4.5990]\) contains the correct \(4.554751\) and excludes the broken \(4.525864\). Any variance-reduction technique should be checked against the plain estimator on the same paths, and any disagreement larger than the plain estimator's own interval is a bug in the reduction, not a triumph of it.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Describing a product by its payoff and stopping there.</strong> Four faces. (i) Treating "capital protected" as a property of the market rather than a promise by an issuer: the 100 is a zero-coupon bond issued by a bank, and discounting it at the issuer's own four-year spread of 120 basis points values it at \(82.861471\) rather than \(86.935824\). (ii) Comparing a note's payoff with the index <em>price</em> return and forgetting the dividends: four years at a 2% yield is a factor of \(e^{0.08}=1.083287\), so the note starts \(8.33\) behind at a flat index. (iii) Reading a participation rate as a return &mdash; 60% participation in a 10% rise is 6, not 60. (iv) Quoting a reverse convertible's coupon as a yield when 57% of it is the premium of a put the investor wrote. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Pricing multi-strike structures with one volatility.</strong> Three faces. (i) Costing a butterfly, a spread or a note's several legs at the at-the-money implied volatility, when the whole content of <a href="lesson-03-black-scholes-implied-vol-surface.html">lesson 3</a> is that each strike has its own. (ii) Pricing a digital as \(e^{-rT}N(d_2)\) with a flat surface: with a skew of a tenth of a volatility point per point of strike, the correct price is \(0.527419\) against the flat \(0.499776\), 5.53% higher. (iii) Using a continuous-monitoring barrier formula for a daily-monitored contract: \(6.916761\) against the correct \(7.131740\), 3.1% low, and the error is systematic rather than random. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Confusing payoff with profit, and probability with pricing.</strong> Three faces. (i) Reporting a strategy's break-even against the uncompounded premium: the straddle costs \(14.035860\) today and \(14.319404\) at expiry, and the break-evens are \(85.6806\) and \(114.3194\), not \(85.96\) and \(114.04\). (ii) Reading a risk-neutral probability as a forecast &mdash; \(N(d_2)=0.509872\) is a pricing weight, and the risk-neutral probability that the note beats a deposit, \(0.2713\), is not the chance of that happening. (iii) Assuming a knock-out's discount equals its knock-out probability: the barrier here is breached with risk-neutral probability \(0.5430\) but destroys only 13.63% of the option's value, because most breaches occur on paths that finish out of the money regardless. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>conditions-ignored</code> family survives because a payoff description is complete and true as far as it goes, and there is nothing visibly missing from it. The self-check is a fixed sequence of three questions asked of every product before any arithmetic: <em>who owes me the money</em> (the credit), <em>what am I giving up to get this</em> (the interest and the income on the underlying), and <em>what is this worth if the underlying does nothing</em> (which locates the bond leg and any sold option). A description that survives all three unchanged is complete. In practice the second question is the one that catches most errors, because forgone dividends and forgone interest are invisible in a payoff diagram and are usually the largest single cost.</p>
+<p>The <code>notation-misread</code> family &mdash; one volatility for many strikes, one convention for a different contract &mdash; survives because the arithmetic is correct given the inputs and nothing signals that the inputs were the wrong ones. Two habits remove it. Cost every leg with a volatility labelled by its own strike and maturity, so that a single \(\sigma\) in a multi-strike calculation is visibly anomalous. And, for anything path-dependent, implement the contract exactly as written in a simulation and compare with the closed form: the \(0.232082\) barrier gap and the \(0.028057\) averaging gap were both found this way, and neither is detectable by inspection.</p>
+<p>The <code>probability-misinterpretation</code> family survives because the pricing measure and the real-world measure produce numbers of the same kind, expressed in the same units, in the same range. Write \(\mathbb Q\) or the phrase "risk-neutral" next to every such figure, without exception, and state the direction of the difference when one is known: for equities the real-world probability of an up-move exceeds the risk-neutral one by the equity premium, so risk-neutral figures systematically understate the chance of a note's upside condition being met &mdash; and understate it by an amount nobody can quantify without a view on the premium. Say that rather than pretending the risk-neutral number is neutral.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Payoff written as a function of the terminal price or of the path, with every convention pinned down: monitoring frequency, averaging window, price versus total return, settlement.</li>
+<li>Payoff tabulated at a grid including extreme outcomes; kinks read off as strikes and slope changes as quantities.</li>
+<li>Constant term of the payoff identified as the zero-coupon bond leg and priced at the correct maturity.</li>
+<li>Every option leg costed at the implied volatility of its own strike and maturity, never at a single volatility.</li>
+<li>Path-dependent legs priced by simulation implementing the contract as written, with a standard error reported and a closed form used only after a continuity or convention correction.</li>
+<li>Variance-reduction technique validated: the control's simulated mean compared with its analytic mean, and the reduced-variance estimate compared with the plain estimator's confidence interval.</li>
+<li>Replication cost added up and compared with the offered price; the difference stated as a margin in currency, as a percentage of notional, and annualised.</li>
+<li>The structuring unknown &mdash; participation, coupon, cap or barrier &mdash; solved from the budget equation rather than quoted.</li>
+<li>Scenarios reported against a same-maturity deposit and against a direct holding of the underlying including income, with the region where the product loses to both stated explicitly.</li>
+<li>Terms stressed across a grid of rates and volatilities, and the issuer's margin recomputed in each cell.</li>
+<li>Credit, liquidity and model risk quantified: issuer spread applied to the bond leg, secondary-market bid estimated, and the model used for any path-dependent leg named.</li>
+<li>Risk-neutral probabilities labelled as such wherever they appear.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Object</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Structure cost</td><td>\(\sum_i n_i\,V_i\) with \(n_i\) signed</td><td>Greeks add the same way</td></tr>
+<tr><td>Profit at expiry</td><td>payoff \(-\) cost \(\times e^{rT}\)</td><td>compound the premium, always</td></tr>
+<tr><td>Butterfly parity</td><td>\(c(K_1)-2c(K_2)+c(K_3)=p(K_1)-2p(K_2)+p(K_3)\)</td><td>parity terms cancel for equal spacing</td></tr>
+<tr><td>Digital call</td><td>\(-\partial c/\partial K=e^{-rT}N(d_2)\)</td><td>limit of a \(1/(2\varepsilon)\)-scaled call spread</td></tr>
+<tr><td>Digital with skew</td><td>\(e^{-rT}N(d_2)-\nu\,d\sigma/dK\)</td><td>a negative skew raises the price</td></tr>
+<tr><td>In&ndash;out parity</td><td>knock-in \(+\) knock-out \(=\) vanilla</td><td>model-free</td></tr>
+<tr><td>Down-and-in call, \(B\le K\)</td><td>\(S_0e^{-qT}(B/S_0)^{2\lambda}N(y)-Ke^{-rT}(B/S_0)^{2\lambda-2}N(y-\sigma\sqrt T)\)</td><td>\(\lambda=(r-q+\sigma^{2}/2)/\sigma^{2}\); reflection weight</td></tr>
+<tr><td>Continuity correction</td><td>\(B\mapsto Be^{\pm0.5826\,\sigma\sqrt{\Delta t}}\)</td><td>minus for a down barrier</td></tr>
+<tr><td>Variance of a log average</td><td>\(\sigma^{2}T\dfrac{(n+1)(2n+1)}{6n^{2}}\to\sigma^{2}T/3\)</td><td>effective volatility \(\sigma/\sqrt3\)</td></tr>
+<tr><td>Control variate</td><td>\(\hat A_{\text{CV}}=\bar A-\beta(\bar G-G_{\text{exact}})\), \(\beta=\dfrac{\operatorname{Cov}(A,G)}{\operatorname{Var}(G)}\)</td><td>variance falls by \(1-\rho^{2}\); measured \(1825\times\) here</td></tr>
+<tr><td>Note decomposition</td><td>note \(=\) bond \(+\sum_i n_i\times\)option\(_i\)</td><td>\(n_i&lt;0\) for a sold option</td></tr>
+<tr><td>Participation rate</td><td>\(P=\dfrac{\text{notional}-\text{bond}-\text{costs}}{\text{call price}}\)</td><td>rises with \(r\), falls with \(\sigma\)</td></tr>
+<tr><td>Issuer margin</td><td>notional \(-\) (bond \(+\;P\times\)call)</td><td>quote in currency, per cent and per year</td></tr>
+<tr><td>Reverse-convertible coupon</td><td>\(C=(\text{notional}+p)e^{rT}-\text{notional}\)</td><td>\(p\) is the put sold, plain or knock-in</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p><strong>Counterparty risk is a first-order term, not a footnote.</strong> A structured note is an unsecured senior claim on the issuing bank. The "protection" is the bank's promise to repay, and it is worth what the bank's other promises are worth. At a four-year credit spread of 120 basis points the redemption promise is worth \(100\,e^{-0.047\times4}=82.861471\) rather than \(86.935824\) &mdash; a gap of \(4.074353\) per 100, or 1.0186% a year, which is larger than the issuer's entire gross margin of \(2.832759\) on the note. The gap does not disappear; it accrues to the issuer as cheap funding, because the note raises money at the risk-free rate while the bank's own bonds cost it the spread. Turned round: an investor prepared to take the issuer's credit could buy the issuer's own four-year bond, and the participation that would then be fair is \(93.47\%\) rather than the 60% offered. That single comparison is the sharpest available test of a capital-protected note, and it is the one the brochure never makes.</p>
+<p><strong>Model risk enters through the option leg, and it is measurable.</strong> Every number in the note depends on the volatility the four-year call is marked at. Marking it at 22% instead of 20% raises the call from \(17.052363\) to \(18.436480\) and cuts the affordable participation from 69.57% to 64.35%; the four-year at-the-money vega is \(69.278100\) per unit of \(\sigma\), so a single volatility point moves the option leg by \(0.692781\) per unit of participation. For path-dependent legs the exposure is larger and less visible, because the price depends on the shape of the terminal distribution and on the dynamics between now and then, not only on a single volatility number. The barrier and Asian prices computed here assume geometric Brownian motion with constant volatility; a model with jumps or stochastic volatility calibrated to the same vanilla prices will produce different barrier prices, because it distributes the same terminal variance over paths differently. The honest statement is that a vanilla price is a market quote translated, while an exotic price is a model's output, and the two deserve different levels of confidence.</p>
+<p><strong>Liquidity is where the theoretical price stops applying.</strong> The note above is worth \(97.167241\) as a replication cost the instant after issue; a secondary bid is typically the model value less a spread of one or two points, so an investor selling on day two realises perhaps \(96.17\), around \(3.83\%\) below the 100 paid. That is not a market movement; it is the round trip. Structured notes are held-to-maturity instruments whether or not they are described that way, and the exit cost belongs in any comparison with a liquid alternative. The same point applies to the hedges: the participation rate assumes the issuer can buy 0.60 of a four-year index call at the marked volatility, and four-year at-the-money index options are not deep markets. In a stressed market the bid for the option leg widens exactly when the issuer most needs to trade it, which is the structural reason these desks size their books against liquidity rather than against notional.</p>
+<p><strong>Three narrower limitations worth stating.</strong> The barrier and Asian valuations here use 126 and 252 observations respectively; a contract with a handful of observation dates behaves differently again, and the continuity correction is calibrated for frequent monitoring, not for four annual observations. The Black&ndash;Scholes prices used throughout assume no early exercise, which is right for the European legs of these notes and wrong for anything with an American feature. And every scenario table is a table of outcomes, not of probabilities: the columns say what happens, and nothing on this page says how likely any column is under the real-world measure.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Using \(c(95)=10.785424\), \(c(100)=8.007997\), \(c(105)=5.779936\), \(r=4\%\), \(T=0.5\): (a) cost the butterfly 95/100/105 and state its maximum profit and both break-evens at expiry; (b) compute its payoff at \(S_T=97\) and at \(S_T=103\); (c) explain why its price divided by the strike spacing and by \(e^{-rT}\) approximates a risk-neutral probability, and compute that approximation; (d) state the sign of its vega and why.</li>
+<li>A digital call struck at 100 pays 1 and is worth \(0.499776\) under a flat surface with \(N(d_2)=0.509872\), \(r=4\%\), \(T=0.5\), vega \(=27.642427\). (a) Show how the closed form arises as the limit of a call spread. (b) Cost the matched call spread of width 2 straddling the strike, and then the super-replicating spread that places the whole ramp below the strike, given \(c(99)=8.518859\), \(c(100)=8.007997\) and \(c(101)=7.519243\). (c) The surface has a skew of \(-0.0010\) per unit of strike; recompute the digital's value and state the percentage change. (d) State one reason the desk over-hedges deliberately.</li>
+<li>A down-and-out call has \(S_0=K=100\), \(B=90\), \(r=4\%\), \(\sigma=25\%\), \(T=0.5\). The vanilla is worth \(8.007997\), the continuous-monitoring down-and-in \(1.091236\). (a) Give the down-and-out value and the identity used. (b) The risk-neutral probability of touching the barrier is \(0.5430\); explain why the knock-out discount is only 13.63% of the vanilla. (c) The contract is monitored at 126 daily closes; state the direction of the pricing error from using the continuous formula and compute the corrected barrier level using \(\beta=0.5826\). (d) State what happens to the down-and-out's delta as the spot approaches 90, and what that implies for hedging.</li>
+<li>An Asian call averages 126 daily observations, \(S_0=K=100\), \(r=4\%\), \(\sigma=25\%\), \(T=0.5\). (a) Compute the standard deviation of the log of the geometric average using \(\operatorname{Var}(\ln G)=\sigma^{2}T(n+1)(2n+1)/(6n^{2})\), and compare with \(\sigma\sqrt T\). (b) State the limiting ratio and explain it. (c) A plain simulation gives \(4.569435\) with standard error \(0.015067\); the control-variate version gives \(4.554751\) with standard error \(0.000353\). Compute the variance-reduction factor and the number of plain paths needed to match, given 200,000 were used. (d) State the condition under which a control variate leaves the estimator unbiased, and what happens to the bias if it fails.</li>
+<li>A five-year capital-protected note on an index, notional 100, promises full repayment plus participation \(P\) in the index rise. Rates are \(r=3.0\%\), the dividend yield \(q=2.5\%\), the five-year at-the-money call is worth \(18.60\) per 100 of index, and costs are \(1.50\). (a) Price the bond leg and compute the affordable participation after costs. (b) The issuer offers 65%; compute the gross margin in currency, as a percentage of notional and annualised. (c) Compute the index price return at which the note matches a five-year deposit, and the return at which it matches the index total return. (d) The issuer's five-year credit spread is 90 basis points; compute the participation that would be fair if the bond leg were discounted at the issuer's own rate, and state in one sentence what the comparison shows.</li>
+<li>A one-year reverse convertible on an index at 100, notional 100, pays a coupon plus full redemption unless a knock-in put with barrier 70 and strike 100 is triggered. Rates are \(r=3.5\%\); the knock-in put is worth \(4.608100\) and the corresponding vanilla put \(8.965746\). (a) Write the value-at-issue equation and solve for the fair coupon. (b) Split the coupon into interest and option premium. (c) Compute the fair coupon of the otherwise identical note without a barrier, and state what fraction of the coupon the barrier removes. (d) An issuer quotes 8.00%; compute its margin and state the direction in which it would move the barrier to raise the quoted coupon.</li>
+<li>An issuer proposes a three-year note, notional 100: full capital protection plus participation \(P\) in the rise of an index, with the participation applied to the <em>average</em> of the index over the final year rather than to its closing level. Rates are \(r=4\%\); the three-year at-the-money European call is worth \(15.40\) and the corresponding partly averaged call \(13.10\); costs are \(0.90\). (a) Price the bond leg and compute the affordable participation under each option specification. (b) The issuer offers 75%; compute the margin under each specification. (c) State what the averaging feature is worth to the issuer. (d) Give the accurate one-sentence description of the averaging feature, replacing the brochure's "smoothing your return".</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> The butterfly is long \(c(95)\), short \(2c(100)\), long \(c(105)\). Cost \(=10.785424-2(8.007997)+5.779936=10.785424-16.015994+5.779936=0.549367\). Compounded to expiry: \(0.549367\,e^{0.02}=0.549367\times1.020201=0.560465\). The maximum payoff is the strike spacing, \(5\), attained at \(S_T=100\), so the maximum profit is \(5-0.560465=4.439535\). Break-evens are where the payoff equals \(0.560465\): on the left, \(S_T=95+0.560465=95.560465\); on the right, \(S_T=105-0.560465=104.439535\).</p>
+<p><em>(b)</em> At \(S_T=97\): \(\max(97-95,0)-2\max(97-100,0)+\max(97-105,0)=2-0+0=2\). At \(S_T=103\): \(8-2(3)+0=8-6=2\). The payoff is symmetric about the middle strike, as the equal spacing requires.</p>
+<p><em>(c)</em> The butterfly's payoff is a triangle of height \(h=5\) (the strike spacing) and base \(2h\), centred on \(K_2=100\). Its area is \(h^{2}\), so \(\text{payoff}/h^{2}\) is a probability-density-shaped kernel of unit area concentrated near 100. Its discounted risk-neutral expectation is therefore approximately \(e^{-rT}f_{\mathbb Q}(100)\) where \(f_{\mathbb Q}\) is the risk-neutral density of \(S_T\), giving the estimate</p>
+<p>\(f_{\mathbb Q}(100)\approx\dfrac{\text{butterfly price}}{h^{2}e^{-rT}}=\dfrac{0.549367}{25\times0.980199}=\dfrac{0.549367}{24.504975}=0.022419.\)</p>
+<p>The exact lognormal risk-neutral density is \(f_{\mathbb Q}(S)=\varphi(z)/(S\sigma\sqrt T)\) with \(z=\bigl[\ln(S/S_0)-(r-\sigma^{2}/2)T\bigr]/(\sigma\sqrt T)\). At \(S=100\) that argument is \(z=(0-0.004375)/0.176777=-0.024749\), so \(f_{\mathbb Q}(100)=\varphi(-0.024749)/\bigl(100\times0.25\times\sqrt{0.5}\bigr)=0.398820/17.677670=0.022561\). The butterfly estimate is low by \(0.63\%\), because the triangular kernel has width \(2h=10\) and the density is not exactly constant across it. Narrower, more finely spaced butterflies make the approximation exact in the limit, which is how a risk-neutral density is extracted from a quoted strike ladder. Note that this is a <em>density</em>, not an interval probability: the interval probability \(\mathbb Q(95&lt;S_T&lt;105)\) is \(0.222774\), roughly \(10\times f_{\mathbb Q}(100)\) as the width of the interval suggests.</p>
+<p><em>(d)</em> Vega is negative. The butterfly pays most when the market finishes near the middle strike, so it is a bet against dispersion; raising \(\sigma\) spreads the terminal distribution and moves probability out of the profitable window. Formally, the vega of the middle strike is the largest of the three and it enters with weight \(-2\), which dominates the two long wings.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> Buy \(1/(2\varepsilon)\) calls at \(K-\varepsilon\) and sell \(1/(2\varepsilon)\) at \(K+\varepsilon\). The payoff is 0 below \(K-\varepsilon\), \(\bigl(S_T-(K-\varepsilon)\bigr)/(2\varepsilon)\) across the band, and 1 above \(K+\varepsilon\) &mdash; a ramp converging to a step. Its price is \(\bigl[c(K-\varepsilon)-c(K+\varepsilon)\bigr]/(2\varepsilon)\), which is the negative of a symmetric difference quotient in the strike and tends to \(-\partial c/\partial K\). Differentiating \(c=S_0N(d_1)-Ke^{-rT}N(d_2)\) with respect to \(K\), the two density terms cancel by \(S_0\varphi(d_1)=Ke^{-rT}\varphi(d_2)\), leaving \(-\partial c/\partial K=e^{-rT}N(d_2)\). Numerically \(0.980199\times0.509872=0.499776\).</p>
+<p><em>(b)</em> Width \(2\varepsilon=2\) requires \(1/(2\varepsilon)=0.5\) spreads &mdash; long \(0.5\) calls at 99 and short \(0.5\) at 101. Cost \(=0.5(8.518859-7.519243)=0.5\times0.999616=0.499808\), which exceeds the digital by \(0.000032\); this spread straddles the strike, so it pays less than the digital immediately above 100 and more immediately below, and does not dominate it. The <em>super-replicating</em> version places the whole ramp below the strike: long one call at 99, short one at 100, whose payoff rises from 0 at 99 to 1 at 100 and stays at 1 above &mdash; at least as large as the step everywhere. It costs \(8.518859-8.007997=0.510862\), a premium of \(0.011086\) over the theoretical \(0.499776\), and that premium is the price of a hedge that can never lose.</p>
+<p><em>(c)</em> With a skew, the digital is minus the total derivative of the market call price in strike: \(e^{-rT}N(d_2)-\nu\,d\sigma/dK=0.499776-27.642427\times(-0.0010)=0.499776+0.027642=0.527419\). That is an increase of \(0.027642/0.499776=5.53\%\).</p>
+<p><em>(d)</em> Because the exact hedge does not exist. As expiry approaches with the spot near the strike, the digital's delta becomes unboundedly large and its gamma changes sign across the strike, so no finite share position hedges it and no rebalancing frequency is adequate. Over-hedging with a slightly wider call spread converts an unhedgeable position into a bounded one whose worst case is known, and the desk charges the difference. The same reasoning is why digitals are rarely quoted at the theoretical value in size.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> In&ndash;out parity: on every path exactly one of the knock-in and the knock-out is alive, and their payoffs sum to the vanilla's, so their prices sum to the vanilla's. Hence \(c_{\mathrm{do}}=8.007997-1.091236=6.916761\). The identity requires no model.</p>
+<p><em>(b)</em> Because knocking out and being valuable are close to opposite events. The barrier at 90 is breached mainly on paths that fall, and a call struck at 100 is worth little on paths that fall. The value destroyed is the risk-neutral expectation of the call's payoff <em>conditional on breaching</em>, times the breach probability &mdash; and the conditional expectation is small. Numerically, \(1.091236/0.5430=2.009\) is the average discounted payoff destroyed per breaching path, against \(8.007997/1=8.008\) unconditionally: a breaching path is worth about a quarter of an average path. Reading the discount off the breach probability would predict a 54% discount instead of 13.63%, an error of a factor of four.</p>
+<p><em>(c)</em> Discrete monitoring makes breaching less likely, so a discretely monitored knock-out is worth <em>more</em> than the continuous formula says: using the continuous formula under-prices it. The corrected barrier is \(B\,e^{-\beta\sigma\sqrt{\Delta t}}\) with \(\Delta t=0.5/126=1/252=0.003968\), so \(\sqrt{\Delta t}=0.062994\) and the exponent is \(-0.5826\times0.25\times0.062994=-0.009176\). Hence \(B_{\text{adj}}=90\,e^{-0.009176}=90\times0.990866=89.178019\), and pricing with the continuous formula at that barrier gives \(7.131740\) against the simulated \(7.148843\).</p>
+<p><em>(d)</em> As the spot falls towards 90 the option's value collapses towards zero from above, so its delta becomes large and <em>negative</em>: a small further fall destroys the whole contract. The hedge therefore flips from long shares (as for an ordinary call) to short shares near the barrier, and the gamma is large and negative there. Practically this means the hedge must be traded heavily exactly when the underlying is moving fast in the direction of the barrier, which is the worst moment to be trading size; desks manage it by hedging the barrier region with a static portfolio of vanillas chosen to match the payoff on the barrier, rather than by rebalancing shares through it.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> With \(n=126\), \(\sigma^{2}T=0.0625\times0.5=0.03125\), and</p>
+<p>\(\dfrac{(n+1)(2n+1)}{6n^{2}}=\dfrac{127\times253}{6\times15876}=\dfrac{32131}{95256}=0.337312\).</p>
+<p>So \(\operatorname{Var}(\ln G)=0.03125\times0.337312=0.010541\) and the standard deviation is \(\sqrt{0.010541}=0.102669\). Against \(\sigma\sqrt T=0.25\times0.707107=0.176777\), the ratio is \(0.102669/0.176777=0.580786\).</p>
+<p><em>(b)</em> As \(n\to\infty\), \((n+1)(2n+1)/(6n^{2})\to2n^{2}/(6n^{2})=1/3\), so the variance ratio tends to \(1/3\) and the standard-deviation ratio to \(1/\sqrt3=0.577350\). The reason is that the average includes early observations, which have accumulated less variance, and consecutive observations are strongly positively correlated; formally \(\operatorname{Var}\bigl(\tfrac1T\int_0^TW_t\,dt\bigr)=T/3\) against \(\operatorname{Var}(W_T)=T\). The Asian is therefore approximately a European option at effective volatility \(\sigma/\sqrt3=14.43\%\).</p>
+<p><em>(c)</em> The variance-reduction factor is the ratio of variances, which is the square of the ratio of standard errors: from the rounded figures, \((0.015067/0.000353)^{2}=(42.683)^{2}=1{,}822\). Computed from the unrounded standard errors the factor is \(1{,}824.99\), which is what the block reports as \(1825\times\). To reach the control-variate standard error with the plain estimator would need \(200{,}000\times1{,}824.99=364{,}997{,}502\) paths &mdash; about 365 million, against the 200,000 actually used.</p>
+<p><em>(d)</em> The estimator \(\bar A-\beta(\bar G-G_{\text{exact}})\) is unbiased for any \(\beta\) provided \(G_{\text{exact}}\) is the true mean of the control under the simulated dynamics, since then \(\mathbb E[\bar G-G_{\text{exact}}]=0\). If the stated mean is wrong by \(\delta\), every estimate shifts by \(-\beta\delta\) while the variance is unaffected, so the estimator becomes biased with an unchanged &mdash; and now misleading &mdash; standard error. The debugging block on this page exhibits exactly that: \(\delta=0.028057\), \(\beta=1.029598\), and the estimate moves by \(0.028887\), which is 82 standard errors.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Bond leg: \(100\,e^{-0.03\times5}=100\,e^{-0.15}=100\times0.860708=86.070798\). Budget after costs \(=100-86.070798-1.50=12.429202\). Affordable participation \(=12.429202/18.60=0.668237=66.82\%\).</p>
+<p><em>(b)</em> Hedge cost at 65% \(=86.070798+0.65\times18.60=86.070798+12.090000=98.160798\). Gross margin \(=100-98.160798=1.839202\) per 100, that is \(1.84\%\) of notional and \(1.839202/5=0.367840\) a year, \(0.3678\%\) annually. Net of the \(1.50\) disclosed costs, \(0.339202\) remains. The offered 65% sits \(1.82\) percentage points below the affordable \(66.82\%\), so most of the margin here is the disclosed cost rather than a hidden one.</p>
+<p><em>(c)</em> Against a deposit: \(100\,e^{0.03\times5}=100\,e^{0.15}=116.183424\), so the note needs \(0.65\,g\times100\ge16.183424\), giving \(g\ge0.248976=24.8976\%\). Against the index total return: below zero the note pays a flat 100 while the index total return is \(100(1+g)e^{0.025\times5}=100(1+g)e^{0.125}=113.314845(1+g)\), and these are equal when \(1+g=e^{-0.125}=0.882497\), that is \(g=-11.7503\%\). Above that the total return wins; the note only wins on falls deeper than 11.75%.</p>
+<p><em>(d)</em> Discounting the redemption at the issuer's own rate of \(3.0\%+0.9\%=3.9\%\) gives \(100\,e^{-0.195}=82.283466\), so the budget after costs would be \(100-82.283466-1.50=16.216534\) and the fair participation \(16.216534/18.60=0.871857=87.19\%\). The comparison shows that an investor already willing to hold this issuer's credit could obtain 87.26% participation by buying the issuer's own five-year bond and the calls separately, against the 65% the note offers &mdash; the note charges the investor for a credit exposure it does not pay them for &mdash; a gap of 22.19 percentage points of participation, worth \(0.2219\times18.60=4.13\) per 100 of notional in present-value terms.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> The investor pays 100 and holds a bond of face \(100+C\) less the knock-in put they have written, so</p>
+<p>\(100=(100+C)e^{-rT}-p_{\mathrm{di}}\ \Longrightarrow\ (100+C)e^{-0.035}=100+4.608100=104.608100\).</p>
+<p>Hence \(100+C=104.608100\,e^{0.035}=104.608100\times1.035620=108.334210\) and \(C=8.334210\), a coupon of 8.33%.</p>
+<p><em>(b)</em> Pure interest is \(100(e^{0.035}-1)=100\times0.035620=3.561971\). The remainder, \(8.334210-3.561971=4.772239\), is the premium of the put &mdash; 57.3% of the headline coupon. Describing the whole 8.33% as yield overstates the risk-free component by a factor of \(8.334210/3.561971=2.34\).</p>
+<p><em>(c)</em> Without a barrier the investor writes an ordinary at-the-money put worth \(8.965746\), so \(C=(100+8.965746)e^{0.035}-100=108.965746\times1.035620-100=12.847074\), a coupon of 12.85%. The barrier removes \(12.847074-8.334210=4.512864\), which is \(35.1\%\) of the plain coupon &mdash; the value of the obligation on every path that never falls 30%.</p>
+<p><em>(d)</em> At a quoted 8.00% the issuer's liability is worth \((100+8.00)e^{-0.035}-4.608100=108\times0.965605-4.608100=104.285385-4.608100=99.677285\), so the margin is \(100-99.677285=0.322715\) per 100. To raise the quoted coupon the issuer raises the barrier &mdash; moving it from 70 towards 80 or 90 makes the knock-in more likely and the written put more valuable, funding a larger coupon. The lesson for the investor is that a higher coupon on an apparently similar note is bought with a barrier closer to the money, and the coupon comparison is meaningless without the barrier beside it.</p>
+</details>
+
+<details class="solution"><summary>Solution 7</summary>
+<p><em>(a)</em> Bond leg: \(100\,e^{-0.04\times3}=100\,e^{-0.12}=100\times0.886920=88.692044\). Budget after costs \(=100-88.692044-0.90=10.407956\). With the European call: \(10.407956/15.40=0.675841=67.58\%\). With the averaged call: \(10.407956/13.10=0.794500=79.45\%\).</p>
+<p><em>(b)</em> At the offered 75%, hedging with the European call costs \(88.692044+0.75\times15.40=88.692044+11.550000=100.242044\) &mdash; more than the 100 raised, a shortfall of \(0.242044\) before any costs are met, so the terms cannot be written that way. Hedging with the averaged call costs \(88.692044+0.75\times13.10=88.692044+9.825000=98.517044\), leaving a gross margin of \(1.482956\), or \(0.582956\) after the \(0.90\) of costs.</p>
+<p><em>(c)</em> The averaging is worth \(0.75\times(15.40-13.10)=0.75\times2.30=1.725000\) per 100 of notional to the issuer &mdash; the entire difference between a structure that cannot be written at all and one that carries a margin. In relative terms the averaged call is \(2.30/15.40=14.94\%\) cheaper than the European one.</p>
+<p><em>(d)</em> Averaging reduces the variance of the quantity the option is written on, so it reduces the option's value by 14.94% and therefore reduces what the investor receives; accurately described, it is a price cut on the upside that funds a higher headline participation rate, not a service rendered to the investor. The test to apply is whether the participation rate rose by at least the factor \(15.40/13.10=1.176\) when the averaging was introduced; if it did not, the investor paid for the feature.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-derivatives-and-structured-products" data-subject="quant-finance">
+<script type="application/json">
+{
+  "id": "y3-derivatives-and-structured-products-l05-check",
+  "title": "Confidence check: spreads, exotics and the decomposition of structured notes",
+  "questions": [
+    { "type": "numeric",
+      "q": "A four-year note repays 100 at maturity plus participation in an index rise. The continuously compounded four-year rate is 3.5%, the four-year at-the-money index call costs 17.052363 per 100 of index, and structuring costs are 1.20 per 100. Compute the participation rate the option budget can afford, as a percentage to 2 decimal places.",
+      "answer": 69.57, "tolerance": 0.15,
+      "pattern": "algebra-slip",
+      "explain": "The bond leg is \\(100e^{-0.035\\times4}=100e^{-0.14}=86.935824\\). The option budget is \\(100-86.935824-1.20=11.864176\\). One unit of participation costs 17.052363, so \\(P=11.864176/17.052363=0.695750=69.57\\%\\). Omitting the costs gives 76.61%, which is the budget before fees and overstates what the issuer can offer; dividing by 100 rather than by the call price gives a number with no meaning at all." },
+    { "type": "numeric",
+      "q": "The same note is sold with 60% participation. Compute the issuer's gross margin per 100 of notional, to 4 decimal places (a positive number).",
+      "answer": 2.8328, "tolerance": 0.02,
+      "pattern": "units-scaling",
+      "explain": "Hedging the promise costs the bond plus 0.60 of a call: \\(86.935824+0.60\\times17.052363=86.935824+10.231418=97.167241\\). The issuer received 100, so the gross margin is \\(100-97.167241=2.832759\\) per 100 &mdash; 2.83% of notional, or 0.7082% a year over four years. Net of the disclosed 1.20 of costs, 1.632759 remains. Quoting the margin without saying whether it is per 100, per cent or per year is the unit slip this question targets." },
+    { "type": "mc",
+      "q": "An arithmetic-average Asian call and a European call are written on the same underlying with the same strike, maturity and volatility. The Asian is worth 4.554751 and the European 8.007997. The main reason for the gap is:",
+      "choices": ["The Asian pays later, so it is discounted more heavily",
+                  "The average has roughly one third of the variance of the terminal price, so the Asian is effectively an option at volatility \\(\\sigma/\\sqrt{3}\\)",
+                  "The Asian can be exercised early, which reduces its value",
+                  "Averaging removes the drift, so the Asian has no upside"],
+      "answer": 1,
+      "patterns": ["compounding-convention", null, "conditions-ignored", "probability-misinterpretation"],
+      "explain": "Both options pay at the same date, so discounting is identical. The variance of the log of the average over \\(n\\) equally spaced dates is \\(\\sigma^2T(n+1)(2n+1)/(6n^2)\\), which tends to \\(\\sigma^2T/3\\); at \\(n=126\\) the standard deviation is 0.102669 against 0.176777 for the log terminal price, a ratio of 0.580786 against the limit \\(1/\\sqrt{3}=0.577350\\). An option's value comes from dispersion, so cutting the effective volatility from 25% to 14.43% cuts the price by 43.12%. Asian options are European in exercise style, and the average certainly retains upside." },
+    { "type": "numeric",
+      "q": "A down-and-out call and a down-and-in call share the same strike, maturity and barrier. The vanilla is worth 8.007997 and the down-and-in 1.091236. Give the down-and-out's value to 6 decimal places.",
+      "answer": 6.916761, "tolerance": 0.005,
+      "pattern": "sign-error",
+      "explain": "In&ndash;out parity: on every path exactly one of the two is alive at maturity, and their payoffs sum to the vanilla's, so \\(c_{\\mathrm{do}}=c-c_{\\mathrm{di}}=8.007997-1.091236=6.916761\\). The identity is model-free &mdash; it needs no distributional assumption, only the observation that the pair partitions the sample space. Note also that the knock-out keeps 86.37% of the vanilla's value even though the risk-neutral probability of breaching the barrier is 0.5430, because most breaching paths finish out of the money anyway." },
+    { "type": "mc",
+      "q": "A Monte Carlo valuation of an Asian option uses a geometric-average control variate but supplies the CONTINUOUS-averaging closed form as the control's mean, while the simulation averages 126 discrete dates. The consequence is:",
+      "choices": ["The estimate becomes noisier, and the reported standard error rises accordingly",
+                  "The estimate is biased by \\(\\beta\\) times the error in the stated mean, while the standard error is unchanged and therefore misleading",
+                  "Nothing, because a control variate is unbiased for any choice of the control's mean",
+                  "The simulation fails to converge"],
+      "answer": 1,
+      "patterns": ["notation-misread", null, "conditions-ignored", "code-syntax"],
+      "explain": "The estimator \\(\\bar A-\\beta(\\bar G-G_{\\text{stated}})\\) is unbiased only when \\(G_{\\text{stated}}\\) is the control's true mean under the simulated dynamics. A wrong constant shifts every corrected observation by the same amount, so the mean moves by \\(\\beta\\times\\) the error and the variance does not move at all. On this page the continuous formula gives 4.378450 against the correct discrete 4.406507; with \\(\\beta=1.029598\\) the estimate falls from 4.554751 to 4.525864, a shift of 0.028887 &mdash; 82 standard errors &mdash; while the standard error stays at 0.000353. The diagnostic is to compare the control's simulated mean with its claimed analytic mean before trusting anything." },
+    { "type": "numeric",
+      "q": "A one-year reverse convertible on an index at 100, notional 100, pays a coupon plus full redemption unless a knock-in put worth 4.608100 is triggered. The continuously compounded rate is 3.5%. Compute the fair coupon per 100 of notional, to 4 decimal places.",
+      "answer": 8.3342, "tolerance": 0.02,
+      "pattern": "compounding-convention",
+      "explain": "Value at issue: \\(100=(100+C)e^{-rT}-p_{\\mathrm{di}}\\), so \\((100+C)e^{-0.035}=100+4.608100=104.608100\\) and \\(100+C=104.608100\\,e^{0.035}=108.334210\\), giving \\(C=8.334210\\). Of that, \\(100(e^{0.035}-1)=3.561971\\) is interest and 4.772239 is the premium of the put the investor wrote &mdash; 57.3% of the headline coupon is not yield. Forgetting to compound the put value forward gives 8.17, and adding the put value undiscounted to the interest gives 8.17 as well; both miss that the whole redemption package is a time-T quantity." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"My first move with any structured product is to write the payoff as a function and read the kinks, because each kink is a strike and each change of slope is a quantity. Take a four-year capital-protected note: 100 back, plus 60% of any index rise. The flat part is a zero-coupon bond, so at 3.5% that's 100 times e to the minus 0.14, about 86.94. That leaves 13.06 of budget, and a four-year at-the-money index call with a 2% dividend yield costs 17.05, so the budget buys 76.6% participation before fees, 69.6% after the stated 1.20 of costs. They're offering 60. Hedging what they promised costs 86.94 plus 0.6 times 17.05, which is 97.17, so the margin is 2.83 per 100 — 0.71% a year. And I'd say two more things about that note. The investor gives up the dividends, which over four years at 2% is 8.3% of the index, and the break-even against holding a plain deposit is a 25% index rise. So the region where the product loses to both a deposit and the index runs from minus 7.7% to plus 25%, which is most of the plausible outcome space. On exotics, the three I'd expect to be asked about are digitals, barriers and Asians. A digital is the limit of a call spread as the strikes converge, so it's minus the derivative of the call price in strike, e to the minus rT times N of d2 — and in a skewed market you have to add minus vega times d-sigma-d-K, which with a fairly gentle skew moved my number from 0.4998 to 0.5274, over 5%. A barrier is priced by reflection, and the thing I'd flag is that the closed form assumes continuous monitoring while the contract is monitored daily: on my numbers that's a 3.4% error, and the Broadie-Glasserman-Kou barrier shift closes it to within a simulation standard error. And an Asian is cheaper because the average has a third of the variance of the endpoint — effective vol sigma over root three — so mine came out 43% below the European. I price it by Monte Carlo with the geometric Asian as a control variate, which cut the variance by a factor of about 1,800 on 200,000 paths, and I always check the control's simulated mean against its analytic mean first, because a wrong control mean biases the answer without touching the standard error. Last thing: the protection in a protected note is a bank's promise. At a 120 basis-point spread that promise is worth 82.86 rather than 86.94, and an investor who took the same credit by buying the issuer's own bond and the calls separately could have had 93% participation instead of 60."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#option-pricer">option-pricing engine</a> project is the natural home for this page's code: extending it from vanilla Black&ndash;Scholes to a payoff-object interface &mdash; a list of legs, a Monte Carlo path engine, a control-variate wrapper &mdash; converts a formula into a tool, and the butterfly parity check and the in&ndash;out parity check are the two regression tests worth writing first. The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> project meets the same material from the risk side: a book containing a digital or a barrier cannot be revalued by a delta&ndash;gamma approximation at all near the discontinuity, so the project's honest version has to decide which positions get full revaluation, and the numbers on this page are the evidence for where the line falls.</p>
+
+<h2>Next action</h2>
+<p>Previous lesson: <a href="lesson-04-greeks-delta-hedging.html">The Greeks, delta hedging and the limits of dynamic hedging</a>, which supplies the vega used in the skew correction and the account of dynamic hedging that makes static replication preferable wherever it exists. This is the final lesson of the module sequence; the natural continuations are <a href="../financial-engineering-and-stochastic-calculus.html">Financial Engineering and Stochastic Calculus</a> for the change-of-measure theory behind the simulations used here, and <a href="../investment-and-portfolio-management.html">Investment and Portfolio Management</a> for the asset-allocation question of whether a structured payoff belongs in a portfolio at all. Return to the <a href="../derivatives-and-structured-products.html">module hub</a> for the topic checklist, the formula sheet, the capital-protected-note case study and the timed problem sets, including the cumulative module test that spans all five lessons. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>quant-finance-applications</strong> block.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401 Finance Theory I</a> &mdash; the options lectures cover payoff construction and replication at the level assumed here, and are the cleanest free treatment of building a payoff from vanilla pieces.</li>
+<li><a href="https://oyc.yale.edu/economics/econ-252" target="_blank" rel="noopener">Open Yale ECON 252: Financial Markets</a> &mdash; useful market context on why packaged products are sold and to whom, which is the half of this subject that is not arithmetic.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon lectures</a> &mdash; the Monte Carlo and variance-reduction material behind the control-variate estimator used in the lab.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> &mdash; the broadcasting, cumulative-sum and random-generator references behind the vectorised path simulation.</li>
+<li><a href="https://pages.stern.nyu.edu/~adamodar/" target="_blank" rel="noopener">Damodaran Online</a> &mdash; option-pricing spreadsheets useful as an independent implementation to check leg prices against before trusting a decomposition.</li>
+<li><a href="https://www.khanacademy.org/economics-finance-domain/core-finance" target="_blank" rel="noopener">Khan Academy: Finance and Capital Markets</a> &mdash; short remedial videos on option payoff diagrams if the combinations in the first half are new.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-derivatives-and-structured-products-l05">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

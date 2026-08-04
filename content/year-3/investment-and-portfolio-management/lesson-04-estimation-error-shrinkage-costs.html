@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estimation error, shrinkage and the cost of trading — EFDS Companion</title>
+<meta name="description" content="Why mean-variance optimisation is an error maximiser: estimated means perturbed by a tenth of a standard error swing the optimal weights by forty percentage points, the sampling error of a mean compared with that of a covariance, sample covariance matrices going ill-conditioned and then singular as N approaches T with condition numbers computed, Ledoit-Wolf shrinkage and ridge regularisation derived and raced against 1/N and the unconstrained optimum on simulated data, and turnover and transaction costs modelled explicitly so that the net-of-cost frontier and the break-even cost rate can be computed.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/investment-and-portfolio-management/lesson-04-estimation-error-shrinkage-costs" data-page-title="Estimation error, shrinkage and costs" data-crumbs="EFDS Year 3|year3.html;Investment and Portfolio Management|content/year-3/investment-and-portfolio-management.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Estimation error, shrinkage and the cost of trading</h1>
+
+<h2>Learning objective</h2>
+<p>Understand why the mean-variance machinery of <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a> behaves badly on estimated inputs, and learn the three repairs that professionals actually use. You will perturb an estimated expected return by a tenth of one standard error and tabulate the forty-percentage-point swing it produces in the optimal weights; compare the sampling error of a mean with the sampling error of a variance and show why lengthening the sample helps the second far more than the first; watch the sample covariance matrix become ill-conditioned and then exactly singular as the number of assets \(N\) approaches the number of observations \(T\), with condition numbers computed and compared against the Marchenko–Pastur prediction; derive shrinkage toward a structured target in the Ledoit–Wolf style and ridge-type regularisation, and race both against the naive \(1/N\) portfolio and against the unconstrained optimum on simulated data where the truth is known; and model rebalancing, turnover and transaction costs explicitly, computing a net-of-cost frontier, a break-even cost rate and the width of a no-trade band, so that you can say precisely when a theoretically superior portfolio becomes an inferior purchase.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="lesson-01-portfolio-mathematics-matrix-form.html">Lesson 1</a> supplies the matrix algebra of portfolio moments and <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a> the frontier and tangency formulae; <a href="lesson-03-capm-factors-alpha-beta.html">lesson 3</a> supplies the factor structure that the shrinkage targets here exploit. Every formula in those lessons is written in \(\boldsymbol\mu\) and \(\boldsymbol\Sigma\) as though those objects were handed down. They are not: they are estimates, with standard errors, computed from a finite and non-stationary sample. This lesson is what happens when you put hats on the symbols.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>statistics</strong> and <strong>linear-algebra</strong> and applies <strong>python</strong> and <strong>quant-finance-applications</strong>. It uses the sampling-distribution machinery of <a href="../../foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt.html">Statistical inference lesson 1</a> and the estimator properties (bias, efficiency, mean squared error) of <a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">lesson 2</a>; the eigenvalue and conditioning material comes from <a href="../../foundation-companion/linear-algebra.html">Linear algebra</a>; and the bias–variance trade-off that justifies shrinkage is the one proved in <a href="../../year-2/machine-learning/lesson-01-learning-problem-bias-variance.html">Machine Learning lesson 1</a> and applied to penalised regression in <a href="../../year-2/machine-learning/lesson-02-penalised-regression-cv.html">lesson 2</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>The mean-variance optimiser is the most-taught and least-used formula in finance. Every course derives \(\mathbf{w}\propto\boldsymbol\Sigma^{-1}\boldsymbol\mu\); almost no institutional portfolio is built by feeding sample estimates into it and trading the answer. The reason is not conservatism. It is that the optimiser is a machine for finding and magnifying the largest errors in its inputs: an asset whose expected return happens to be over-estimated and whose covariance with everything else happens to be under-estimated is exactly the asset the optimiser loves, and the two errors reinforce rather than cancel. Michaud's name for the procedure — an <em>estimation-error maximiser</em> — is the standard one, and this page turns it from an aphorism into a table of numbers.</p>
+<p>Three destinations make this material load-bearing. <strong>Any quantitative asset-management or systematic-trading role</strong> will ask, in some form, why you would not optimise directly: the expected answer names the sensitivity of the weights to the means, the conditioning of the covariance matrix, and the turnover the answer implies. <strong>Your own empirical work</strong> — the factor project, the backtest, the coursework — will produce optimised weights, and without the discipline here the reported Sharpe ratio will be a fiction that evaporates out of sample. And <strong>the regulatory and fiduciary world</strong> runs on the cost side: a pension trustee cannot authorise a strategy whose implementation shortfall exceeds its expected alpha, so the net-of-cost comparison below is the one that decides whether a mandate is awarded.</p>
+<p>The numbers computed on this page are stark. Moving one asset's estimated annual expected return by half a percentage point — under a tenth of one standard error on ten years of data — moves that asset's optimal weight by 42.5 percentage points. On a 30-asset simulated world where the truth is known exactly, the sample mean-variance portfolio delivers an out-of-sample annualised Sharpe ratio of 0.065 against an attainable 0.489 and against 0.312 for holding every asset in equal amounts. And a tangency portfolio with a genuinely higher gross Sharpe ratio than equal weighting (0.3566 against 0.3513) turns into the inferior holding once a one-off trading cost above 13.9 basis points is charged on the 71% of the portfolio it requires you to turn over.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-02-efficient-frontier-tangency.html">Lesson 2: the efficient frontier, minimum variance and the tangency portfolio</a> — the formulae whose inputs are put under stress here.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt.html">Sampling distributions and the CLT</a> — the standard error of a sample mean, \(\sigma/\sqrt{T}\), is the single most important number on this page.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Estimators and their properties</a> — bias, variance and mean squared error, which is the language in which shrinkage is justified.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> — eigenvalues, symmetric matrices, positive definiteness and what it means to invert a nearly singular matrix.</li>
+<li><a href="../../year-2/machine-learning/lesson-02-penalised-regression-cv.html">Penalised regression and cross-validation</a> — ridge is the same idea applied to a different matrix.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-investment-and-portfolio-management-l04"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Picture two assets that are 90% correlated. They move together almost all the time, so the optimiser cannot tell them apart on risk grounds; what distinguishes them is the small difference in their expected returns. When two things are nearly identical, a tiny preference for one produces an enormous position: buy a lot of the slightly better one and short the slightly worse one, because the pair is almost a hedge and the residual is almost free. That is the correct answer <em>if the small difference is real</em>. If the small difference is measurement noise — and on ten years of data an estimated equity premium carries a standard error of roughly six percentage points — then the optimiser has taken a coin flip and levered it.</p>
+<p>The mechanism is the inverse. The formula contains \(\boldsymbol\Sigma^{-1}\), and inverting a matrix turns its <em>smallest</em> eigenvalues into its largest. A small eigenvalue of a covariance matrix corresponds to a direction in weight space along which the portfolio has almost no risk — a near-perfect hedge among the assets. Those directions are precisely the ones estimated worst, because there is almost no variation in the data to pin them down, and they are precisely the ones the inverse amplifies. The optimiser therefore concentrates its bets where the evidence is thinnest. Nothing in the mathematics is wrong; the mathematics is answering the question it was asked, which was "what is optimal <em>given these numbers</em>", not "what is optimal".</p>
+<p>The second idea is that the two inputs are not equally hard. A variance can be estimated well because volatility reveals itself many times within a year: sample more often and the estimate improves. A mean cannot, because the sample mean of returns is nearly the total return over the sample divided by the sample length, and sampling more often within a fixed calendar span adds no information about it. To halve the standard error of a mean you must quadruple the number of <em>years</em>, not the number of observations. This is why nearly every practical repair does something drastic to the means — shrink them heavily toward a common value, replace them with a model's predictions, or discard them altogether and minimise variance — while treating the covariance matrix with comparative respect.</p>
+<p>The third idea is <strong>shrinkage</strong>, and it is the same bargain as ridge regression. The sample covariance matrix is unbiased but wildly variable when \(N\) is large relative to \(T\). A structured target — every correlation equal, or every variance equal and every correlation zero — is badly biased but barely variable at all. Mix them. The mixture is biased, but its variance falls far faster than its squared bias rises, so the mean squared error falls. Crucially, the mixture also has a smaller condition number than the sample matrix, which is what tames the inverse. Ledoit and Wolf's contribution was to compute the mixing weight that minimises the expected squared error analytically, from the data, with no cross-validation required.</p>
+<p>The final idea is that portfolios are not held; they are traded into and out of. Every rebalance moves money across a spread and into the market's price impact. A strategy that requires you to turn over the whole portfolio every month is paying that toll twelve times a year, and the toll is charged on gross traded notional regardless of whether the trade turns out to be right. So the object to compare is never the gross frontier: it is the frontier net of the cost of getting there, and a portfolio that is superior in theory can be inferior in practice by a margin you can compute exactly.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>The estimation problem.</strong> Returns \(\mathbf{r}_1,\dots,\mathbf{r}_T\in\mathbb{R}^{N}\) are drawn (in the benchmark model) independently from a distribution with mean \(\boldsymbol\mu\) and covariance \(\boldsymbol\Sigma\). The usual estimators are</p>
+$$\hat{\boldsymbol\mu}=\frac1T\sum_{t=1}^{T}\mathbf{r}_t,\qquad \hat{\boldsymbol\Sigma}=\frac{1}{T-1}\sum_{t=1}^{T}(\mathbf{r}_t-\hat{\boldsymbol\mu})(\mathbf{r}_t-\hat{\boldsymbol\mu})^{\!\top}.$$
+<p><strong>Sampling errors.</strong> \(\operatorname{Var}(\hat\mu_i)=\sigma_i^{2}/T\), so \(\operatorname{SE}(\hat\mu_i)=\sigma_i/\sqrt{T}\). Under normality \(\operatorname{Var}(\hat\sigma_i^{2})=2\sigma_i^{4}/(T-1)\), so the <em>relative</em> standard error of a variance is \(\sqrt{2/(T-1)}\) and of a volatility approximately \(\sqrt{1/(2(T-1))}\).</p>
+<p><strong>Plug-in portfolios.</strong> The estimated tangency direction is \(\hat{\mathbf{w}}\propto\hat{\boldsymbol\Sigma}^{-1}\hat{\boldsymbol\mu}\); the estimated global minimum-variance portfolio is \(\hat{\mathbf{w}}_{\text{gmv}}=\hat{\boldsymbol\Sigma}^{-1}\mathbf{1}/(\mathbf{1}^{\!\top}\hat{\boldsymbol\Sigma}^{-1}\mathbf{1})\). Their <em>out-of-sample</em> Sharpe ratio is \(\mathrm{SR}(\hat{\mathbf{w}})=\hat{\mathbf{w}}^{\!\top}\boldsymbol\mu\big/\sqrt{\hat{\mathbf{w}}^{\!\top}\boldsymbol\Sigma\hat{\mathbf{w}}}\), evaluated at the <em>true</em> moments — a quantity available only in simulation, which is why simulation is the right laboratory for this lesson.</p>
+<p><strong>Condition number.</strong> For a symmetric positive-definite \(\mathbf{A}\) with eigenvalues \(\lambda_1\ge\dots\ge\lambda_N>0\), \(\kappa(\mathbf{A})=\lambda_1/\lambda_N\). It bounds how much a relative perturbation of the inputs can be magnified in the solution of \(\mathbf{A}\mathbf{x}=\mathbf{b}\). If \(N>T-1\), \(\hat{\boldsymbol\Sigma}\) has rank at most \(T-1\) and is singular: \(\lambda_N=0\) and \(\kappa=\infty\).</p>
+<p><strong>Marchenko–Pastur.</strong> If the true covariance is \(\mathbf{I}\) and \(q=N/T\in(0,1)\), the sample eigenvalues fill \([(1-\sqrt q)^{2},\,(1+\sqrt q)^{2}]\) as \(N,T\to\infty\) with \(q\) fixed. Dispersion of eigenvalues is therefore present <em>even when the truth has none</em>.</p>
+<p><strong>Linear shrinkage.</strong> For a target \(\mathbf{F}\) and intensity \(\delta\in[0,1]\), \(\hat{\boldsymbol\Sigma}_{\delta}=\delta\mathbf{F}+(1-\delta)\hat{\boldsymbol\Sigma}\). With \(\mathbf{F}=m\mathbf{I}\), \(m=\operatorname{tr}(\hat{\boldsymbol\Sigma})/N\), the Ledoit–Wolf intensity is \(\delta^{\star}=b^{2}/d^{2}\) with</p>
+$$d^{2}=\tfrac1N\bigl\|\hat{\boldsymbol\Sigma}-m\mathbf{I}\bigr\|_F^{2},\qquad \bar b^{2}=\frac{1}{NT^{2}}\sum_{t=1}^{T}\bigl\|\mathbf{x}_t\mathbf{x}_t^{\!\top}-\hat{\boldsymbol\Sigma}\bigr\|_F^{2},\qquad b^{2}=\min(\bar b^{2},d^{2}),$$
+<p>where \(\mathbf{x}_t=\mathbf{r}_t-\hat{\boldsymbol\mu}\) and \(\|\cdot\|_F\) is the Frobenius norm. <strong>Ridge</strong> regularisation is the special case \(\hat{\boldsymbol\Sigma}+\lambda\mathbf{I}\) with \(\lambda\) chosen rather than derived.</p>
+<p><strong>Turnover and cost.</strong> With target weights \(\mathbf{w}_t\) and the previous weights drifted to \(\mathbf{w}_{t}^{-}\), turnover is \(\tau_t=\sum_i|w_{i,t}-w^{-}_{i,t}|\) (gross traded notional as a fraction of portfolio value) and the proportional cost is \(c\,\tau_t\). Net return is \(R_t^{\text{net}}=\mathbf{w}_t^{\!\top}\mathbf{r}_t-c\,\tau_t\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Suspect estimation error is driving your answer whenever any one of four symptoms appears. <em>Extreme weights:</em> the optimiser wants \(+250\%\) of one asset and \(-180\%\) of another when the assets are ordinary. <em>Instability:</em> re-running the optimisation on a window shifted by one month changes the weights materially. <em>Concentration in near-duplicates:</em> the large long and the large short are two highly correlated assets, which is the signature of a small eigenvalue being inverted. <em>An in-sample Sharpe ratio that beats every published strategy:</em> the plug-in portfolio maximises the sample Sharpe by construction, so its in-sample value is an upper bound and carries no information at all.</p>
+<p>Suspect a <strong>conditioning</strong> problem specifically when \(N\) is not small relative to \(T\). A useful working ratio is \(q=N/T\): below about \(0.1\) the sample covariance is usable; between \(0.1\) and \(0.5\) it needs shrinkage; above \(0.5\) it is dangerous; at \(N\ge T\) it is singular and the inverse does not exist at all. Compute \(\kappa(\hat{\boldsymbol\Sigma})\) before you invert anything — it takes one line and it is the single most informative diagnostic on the page.</p>
+<p>Suspect a <strong>cost</strong> problem whenever the strategy's signal changes faster than its expected return accumulates. The test is arithmetic rather than intuitive: multiply annual turnover by the round-trip cost and compare with the strategy's expected annual alpha. A signal with a two-month half-life and 600% annual turnover needs 1.2 percentage points of gross alpha per year merely to break even at 20 basis points, before any risk is taken.</p>
+
+<h2>Formula / method — the estimation-discipline routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Count your data.</strong> Record \(N\), \(T\) and \(q=N/T\). State the calendar span, because the precision of the means depends on the span and not on the sampling frequency.</li>
+<li><strong>Put standard errors on the means.</strong> Compute \(\operatorname{SE}(\hat\mu_i)=\hat\sigma_i/\sqrt{T}\) for every asset and compare it with the cross-sectional spread of the estimated means. If the standard errors are larger than the spread, the ranking of the assets by expected return is not identified by the data, and any optimisation that acts on that ranking is acting on noise.</li>
+<li><strong>Diagnose the covariance matrix.</strong> Compute its eigenvalues and \(\kappa\). Compare the observed eigenvalue spread with the Marchenko–Pastur interval \([(1-\sqrt q)^{2},(1+\sqrt q)^{2}]\) scaled by the average variance: dispersion inside that interval is consistent with pure noise.</li>
+<li><strong>Regularise before inverting.</strong> Apply shrinkage toward a structured target — scaled identity, constant correlation, or a factor model — with the intensity computed rather than guessed. Re-compute \(\kappa\) and confirm it has fallen.</li>
+<li><strong>Do something drastic to the means.</strong> Shrink them toward the grand mean or toward a model (CAPM-implied, factor-implied), or set the problem up so that means are not needed — minimum variance, risk parity, equal weights.</li>
+<li><strong>Constrain.</strong> No short sales, position caps, or a gross-leverage cap. Constraints are a form of shrinkage: they bind exactly where the estimation error is worst, which is why they raise out-of-sample performance even though they lower in-sample performance by construction.</li>
+<li><strong>Compute turnover.</strong> From the current holdings to the proposed holdings, \(\tau=\sum_i|w_i-w_i^{0}|\). Multiply by the cost rate. Subtract from the expected return <em>before</em> comparing portfolios.</li>
+<li><strong>Benchmark honestly.</strong> The comparison portfolio is \(1/N\), or the current holding, or the client's existing benchmark — never the in-sample optimum. Report the out-of-sample result and the turnover together.</li>
+<li><strong>Re-examine the rebalancing rule.</strong> Rebalance on a band rather than a calendar where costs are linear, and state the band's width.</li>
+<li><strong>Report the sensitivity.</strong> Perturb each estimated mean by one standard error and re-run. If the weights change by more than the client would tolerate, the portfolio is not implementable regardless of its expected Sharpe ratio.</li>
+</ol>
+</div>
+
+<h2>Central worked example — one small perturbation, forty percentage points of weights</h2>
+<p><strong>The set-up.</strong> Three assets with annual expected excess returns \(\boldsymbol\mu=(5\%,\,6\%,\,7\%)\), annual volatilities \(\boldsymbol\sigma=(16\%,\,18\%,\,20\%)\), and every pairwise correlation \(\rho=0.85\). Highly correlated assets are the realistic case, not a pathological one: developed-market equity indices, investment-grade credit sectors and single-country bond markets all sit in this range.</p>
+<p><em>Step 1 — the covariance matrix.</em> \(\Sigma_{ij}=\rho\,\sigma_i\sigma_j\) off the diagonal and \(\sigma_i^{2}\) on it. In units of \(\%^{2}\),</p>
+$$\boldsymbol\Sigma=\begin{pmatrix}256.0&244.8&272.0\\244.8&324.0&306.0\\272.0&306.0&400.0\end{pmatrix},\qquad
+\Sigma_{12}=0.85(16)(18)=244.8,\ \ \Sigma_{13}=0.85(16)(20)=272.0,\ \ \Sigma_{23}=0.85(18)(20)=306.0 .$$
+<p>Its eigenvalues are \(883.6799,\ 54.3682,\ 41.9519\), so its condition number is \(\kappa=883.6799/41.9519=21.0641\). That is a mild condition number, which makes the result below more alarming rather than less: the trouble does not require a pathological matrix.</p>
+<p><em>Step 2 — the tangency direction.</em> The maximum-Sharpe portfolio, normalised to sum to one, is \(\mathbf{w}\propto\boldsymbol\Sigma^{-1}\boldsymbol\mu\). Solving the linear system gives</p>
+$$\mathbf{w}^{\star}=(-0.0219,\ 0.3847,\ 0.6372),\qquad \mathrm{SR}=\frac{\mathbf{w}^{\star\top}\boldsymbol\mu}{\sqrt{\mathbf{w}^{\star\top}\boldsymbol\Sigma\mathbf{w}^{\star}}}=\frac{6.6591\%}{18.6758\%}=0.356563 .$$
+<p>The same weights come out of a direct numerical maximisation of the Sharpe ratio over the two free weights by the Nelder–Mead simplex method, agreeing to eight decimal places — the closed form and the search route give the same answer, which is the check worth running once on any new optimiser.</p>
+<p><em>Step 3 — the perturbation.</em> Move one asset's expected return by half a percentage point per year, leaving \(\boldsymbol\Sigma\) untouched, and re-solve. Half a percentage point is a small number in this context: on ten years of data the standard error of asset 1's mean is \(16\%/\sqrt{10}=5.0596\) percentage points, so the perturbation is \(0.005/0.050596=0.0988\) of one standard error.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Change to the estimated mean</th><th>\(w_1\)</th><th>\(w_2\)</th><th>\(w_3\)</th><th>Change in the perturbed asset's own weight</th></tr></thead>
+<tbody>
+<tr><td>none (base case)</td><td>−0.0219</td><td>0.3847</td><td>0.6372</td><td>—</td></tr>
+<tr><td>asset 1: 5.00% → 5.50%</td><td>0.4032</td><td>0.1755</td><td>0.4213</td><td>+42.51 pp</td></tr>
+<tr><td>asset 2: 6.00% → 6.50%</td><td>−0.2074</td><td>0.7350</td><td>0.4724</td><td>+35.03 pp</td></tr>
+<tr><td>asset 3: 7.00% → 7.50%</td><td>−0.1987</td><td>0.2380</td><td>0.9606</td><td>+32.34 pp</td></tr>
+<tr><td>asset 1: 5.00% → 4.50%</td><td>−0.5464</td><td>0.6428</td><td>0.9036</td><td>−52.45 pp</td></tr>
+<tr><td>asset 2: 6.00% → 5.50%</td><td>0.1734</td><td>0.0159</td><td>0.8107</td><td>−36.88 pp</td></tr>
+<tr><td>asset 3: 7.00% → 6.50%</td><td>0.1462</td><td>0.5241</td><td>0.3298</td><td>−30.74 pp</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 4 — reading the table.</em> Asset 1's weight travels from \(-54.6\%\) to \(+40.3\%\) — a range of 95 percentage points — as its estimated expected return moves across a single percentage point, which is one fifth of one standard error on a decade of data. Nothing about the assets changed. The risk model is identical in every row. A client who was told to short asset 1 in January and to hold 40% of it in February would ask, reasonably, what new information arrived; the honest answer is none.</p>
+<p><em>Step 5 — how little is at stake.</em> The Sharpe ratios of these violently different portfolios are almost identical. The base portfolio's Sharpe ratio at the base means is \(0.356563\); the portfolio chosen after the \(+0.5\)pp perturbation, evaluated at the <em>base</em> means, scores \(0.350448\) — a loss of \(0.006\), which is \(1.7\%\) of the objective, bought with a 42-point change in a position. The optimiser is thrashing across a nearly flat surface. This is the practical content of the phrase "the objective is flat near the optimum": large movements in the weights buy very little, so a procedure that stabilises the weights sacrifices almost nothing of the theoretical objective while removing almost all of the noise.</p>
+<p><em>Step 6 — where the amplification comes from.</em> The two extreme rows differ in the direction \(\boldsymbol\Sigma^{-1}\mathbf{e}_1\), where \(\mathbf{e}_1\) is the first basis vector. Because the assets are 85% correlated, that direction is dominated by the smallest-eigenvalue eigenvector, which is a near-hedge such as "long asset 1, short assets 2 and 3 in the right proportions". The inverse divides by \(\lambda_{\min}=41.9519\) rather than by the average eigenvalue \(326.6667\), a factor of \(7.79\). Highly correlated assets are what create the small eigenvalue; the small eigenvalue is what creates the sensitivity.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two assets have expected excess returns \(e_1=6\%\) and \(e_2=7\%\), volatilities \(\sigma_1=\sigma_2=15\%\) and correlation \(\rho=0.9\). The two-asset tangency weight is</p>
+$$w_1=\frac{e_1\sigma_2^{2}-e_2\sigma_{12}}{e_1\sigma_2^{2}+e_2\sigma_1^{2}-(e_1+e_2)\sigma_{12}} .$$
+<p>(a) Compute \(\sigma_{12}\) and \(w_1\). (b) Recompute with \(e_1=6.5\%\). (c) State the change in \(w_1\) in percentage points. (d) On five years of data, what is the standard error of \(\hat e_1\), and what fraction of it is the 0.5pp perturbation?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\sigma_{12}=\rho\sigma_1\sigma_2=0.9(15)(15)=202.5\ \%^{2}\). Numerator \(=6(225)-7(202.5)=1350-1417.5=-67.5\). Denominator \(=6(225)+7(225)-13(202.5)=1350+1575-2632.5=292.5\). So \(w_1=-67.5/292.5=-0.230769\) and \(w_2=1.230769\).</p>
+<p>(b) Numerator \(=6.5(225)-7(202.5)=1462.5-1417.5=45\). Denominator \(=6.5(225)+7(225)-13.5(202.5)=1462.5+1575-2733.75=303.75\). So \(w_1=45/303.75=0.148148\) and \(w_2=0.851852\).</p>
+<p>(c) The change is \(0.148148-(-0.230769)=0.378917\), that is \(+37.89\) percentage points. The position flips from a 23% short to a 15% long.</p>
+<p>(d) \(\operatorname{SE}(\hat e_1)=15\%/\sqrt5=6.7082\) percentage points, so \(0.5/6.7082=0.0745\) — under 8% of one standard error. Solving the same system by matrix inversion, \(\mathbf{w}\propto\boldsymbol\Sigma^{-1}\mathbf{e}\) with \(\boldsymbol\Sigma=\begin{pmatrix}225&202.5\\202.5&225\end{pmatrix}\), reproduces both weight vectors exactly, which is the arithmetic check.</p>
+</div></details>
+</div>
+
+<h2>Why the means are the hard part</h2>
+<p>The asymmetry between estimating a mean and estimating a variance is the reason every practical repair treats them differently, and it is worth stating precisely.</p>
+<p>For the mean, \(\operatorname{SE}(\hat\mu)=\sigma/\sqrt{T}\) where \(T\) is measured in the units of the mean. With an annual volatility of 20%, the standard error of the estimated annual mean is 20 percentage points after one year, \(20/\sqrt{25}=4\) after twenty-five years, and \(20/\sqrt{400}=1\) after four hundred years. Put differently: to establish that a true equity premium of 6% is distinguishable from zero at conventional significance requires \(t=0.06\sqrt{T}/0.20\ge1.96\), that is \(T\ge(1.96\times0.20/0.06)^{2}=42.7\) years — and that is with a <em>known</em> volatility and a genuinely constant premium.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Calendar span</th><th>\(\operatorname{SE}\) of the annual mean (\(\sigma=20\%\))</th><th>\(t\) of a true 6% premium</th></tr></thead>
+<tbody>
+<tr><td>5 years</td><td>8.9443 pp</td><td>0.6708</td></tr>
+<tr><td>10 years</td><td>6.3246 pp</td><td>0.9487</td></tr>
+<tr><td>25 years</td><td>4.0000 pp</td><td>1.5000</td></tr>
+<tr><td>50 years</td><td>2.8284 pp</td><td>2.1213</td></tr>
+<tr><td>100 years</td><td>2.0000 pp</td><td>3.0000</td></tr>
+<tr><td>400 years</td><td>1.0000 pp</td><td>6.0000</td></tr>
+</tbody>
+</table>
+</div>
+<p>For the variance, the relative standard error is \(\sqrt{2/(T-1)}\) in the number of <em>observations</em>. Sixty monthly observations give \(\sqrt{2/59}=18.4\%\) relative error on the variance and \(9.2\%\) on the volatility; six hundred give \(5.8\%\) and \(2.9\%\). The decisive difference is that observations can be added by sampling more often, while calendar span cannot.</p>
+<p>A simulation makes the point without any algebra. Fifty years of data, a true annual mean of 6% and volatility of 20%, twenty thousand replications, seed fixed:</p>
+<ul>
+<li>Fifty <strong>annual</strong> observations: the estimated annual mean has a standard deviation across replications of <strong>2.8412</strong> percentage points; the estimated annual volatility, <strong>2.0234</strong> percentage points.</li>
+<li>Six hundred <strong>monthly</strong> observations over the same fifty years: the estimated annualised mean has a standard deviation of <strong>2.8416</strong> percentage points — unchanged — while the estimated annualised volatility falls to <strong>0.5794</strong> percentage points, better by a factor of \(3.49\), close to the \(\sqrt{12}=3.46\) that theory predicts.</li>
+</ul>
+<p>Twelve times as much data improved the covariance estimate three and a half fold and improved the mean estimate not at all. That single comparison is the justification for every mean-avoiding construction in the industry — minimum variance, risk parity, equal weighting, equal risk contribution — and for the heavy shrinkage of expected returns in the Black–Litterman family.</p>
+
+<div class="full-only">
+<h2>The sensitivity of the weights, derived</h2>
+<p>The perturbation table can be predicted rather than merely observed. Write the unnormalised optimal direction as \(\mathbf{v}(\boldsymbol\mu)=\boldsymbol\Sigma^{-1}\boldsymbol\mu\). Then</p>
+$$\frac{\partial\mathbf{v}}{\partial\mu_j}=\boldsymbol\Sigma^{-1}\mathbf{e}_j,$$
+<p>so the response of the whole weight vector to a change in one estimated mean is a column of \(\boldsymbol\Sigma^{-1}\). Expand that column in the eigenbasis \(\boldsymbol\Sigma=\sum_k\lambda_k\mathbf{u}_k\mathbf{u}_k^{\!\top}\):</p>
+$$\boldsymbol\Sigma^{-1}\mathbf{e}_j=\sum_{k=1}^{N}\frac{(\mathbf{u}_k^{\!\top}\mathbf{e}_j)}{\lambda_k}\,\mathbf{u}_k .$$
+<p>Every eigen-direction contributes with weight \(1/\lambda_k\). The smallest eigenvalue therefore dominates unless the perturbed asset happens to be orthogonal to its eigenvector, which is not the generic case. Two consequences follow immediately. First, the sensitivity is governed by \(1/\lambda_{\min}\), so the condition number \(\kappa=\lambda_{\max}/\lambda_{\min}\) is a direct measure of how much the optimiser can amplify an input error relative to a well-conditioned problem. Second, <em>anything that raises the smallest eigenvalue reduces the sensitivity</em> — which is exactly what shrinkage and ridge do, and is why they work.</p>
+<p>For the normalised weights \(\mathbf{w}=\mathbf{v}/(\mathbf{1}^{\!\top}\mathbf{v})\) the quotient rule gives</p>
+$$\frac{\partial\mathbf{w}}{\partial\mu_j}=\frac{1}{\mathbf{1}^{\!\top}\mathbf{v}}\Bigl[\boldsymbol\Sigma^{-1}\mathbf{e}_j-\mathbf{w}\,\bigl(\mathbf{1}^{\!\top}\boldsymbol\Sigma^{-1}\mathbf{e}_j\bigr)\Bigr],$$
+<p>which adds a second amplifier: the factor \(1/(\mathbf{1}^{\!\top}\mathbf{v})\) explodes when the optimal direction happens to be nearly self-financing, that is when \(\mathbf{1}^{\!\top}\boldsymbol\Sigma^{-1}\boldsymbol\mu\approx0\). This is a real and much-under-taught failure mode: a plug-in portfolio normalised to sum to one has a pole, and near it the weights and the implied leverage go to infinity while the underlying direction is perfectly sensible. In the 40-year backtest below, imposing a volatility target instead of a sum-to-one normalisation is what keeps the numbers finite.</p>
+<p><em>Checking the derivative numerically.</em> In the three-asset example the formula above gives \(\partial w_1/\partial\mu_1=93.9172\) per unit of \(\mu_1\) expressed as a decimal, that is \(+0.939172\) of weight per percentage point of expected return. For the \(+0.5\)pp move it predicts \(+46.96\) percentage points against the exact \(+42.51\) recorded in the table, an over-prediction of \(4.45\) points. The gap is curvature: the map from means to normalised weights is a ratio of linear functions, so half a percentage point is not an infinitesimal perturbation for it. The derivative gets the direction, the magnitude and the offending eigenvalue right, which is what it is for.</p>
+
+<h2>Ill-conditioning as \(N\) approaches \(T\)</h2>
+<p>The sample covariance matrix has a second failure mode that has nothing to do with the means: it stops being invertible in any useful sense once the number of assets approaches the number of observations. The arithmetic reason is a rank count. \(\hat{\boldsymbol\Sigma}\) is a sum of \(T\) rank-one matrices built from demeaned vectors, and demeaning removes one degree of freedom, so \(\operatorname{rank}(\hat{\boldsymbol\Sigma})\le\min(N,\,T-1)\). Whenever \(N\ge T\), the matrix is exactly singular and \(\boldsymbol\Sigma^{-1}\) does not exist. Long before that, it is merely terrible.</p>
+<p>The Marchenko–Pastur law says how terrible. Take the true covariance to be the identity — so the true eigenvalues are all exactly 1 and the true condition number is exactly 1 — and let \(N,T\to\infty\) with \(q=N/T\) fixed. The sample eigenvalues then spread out to fill \([(1-\sqrt q)^{2},(1+\sqrt q)^{2}]\). All of that dispersion is noise. Simulating standard normal returns with \(T=120\) months confirms it:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(N\)</th><th>\(q=N/T\)</th><th>Smallest sample eigenvalue</th><th>Largest</th><th>\(\kappa(\hat{\boldsymbol\Sigma})\)</th><th>Marchenko–Pastur interval</th></tr></thead>
+<tbody>
+<tr><td>10</td><td>0.083</td><td>0.49753156</td><td>1.409063</td><td>2.832</td><td>[0.5060, 1.6607]</td></tr>
+<tr><td>25</td><td>0.208</td><td>0.38296980</td><td>2.018980</td><td>5.272</td><td>[0.2955, 2.1212]</td></tr>
+<tr><td>50</td><td>0.417</td><td>0.12849235</td><td>2.460857</td><td>19.15</td><td>[0.1257, 2.7077]</td></tr>
+<tr><td>100</td><td>0.833</td><td>0.00843230</td><td>3.340621</td><td>396.2</td><td>[0.0076, 3.6591]</td></tr>
+<tr><td>119</td><td>0.992</td><td>0.00013324</td><td>3.996556</td><td>29,990</td><td>[0.0000, 3.9833]</td></tr>
+<tr><td>120</td><td>1.000</td><td>−0.00000000</td><td>4.063722</td><td>\(7.77\times10^{16}\)</td><td>[0.0000, 4.0000]</td></tr>
+</tbody>
+</table>
+</div>
+<p>Three readings. The simulated extremes track the Marchenko–Pastur edges closely at every \(q\), so the dispersion is fully explained as sampling noise and none of it is signal. The condition number rises from 2.8 to nearly \(30{,}000\) between \(q=0.083\) and \(q=0.992\) — over four orders of magnitude — while the truth remains the identity throughout. And the last row is the cliff: at \(N=T=120\) the smallest eigenvalue is zero to machine precision (the tiny negative value is floating-point rounding), the reported condition number of \(7.77\times10^{16}\) is the reciprocal of machine epsilon rather than a real quantity, and every "optimal portfolio" computed from that matrix is an arbitrary artefact of the numerical solver.</p>
+<p>This is not an academic corner. A European equity manager with 200 names and five years of monthly data has \(N=200\), \(T=60\), \(q=3.33\). Daily data raises \(T\) to about 1,250 and lowers \(q\) to 0.16, which is why daily estimation is standard for risk models — but daily returns bring microstructure noise, asynchronous trading and non-normality, so the fix has costs of its own. The professional answer is not more data; it is <em>structure</em>: a factor model that describes a \(200\times200\) covariance matrix with a few dozen parameters rather than 20,100 of them.</p>
+</div>
+
+<h2>Shrinkage and ridge: buying bias to sell variance</h2>
+<p>Shrinkage mixes the sample covariance matrix with a structured target: \(\hat{\boldsymbol\Sigma}_{\delta}=\delta\mathbf{F}+(1-\delta)\hat{\boldsymbol\Sigma}\). Three targets are standard, in increasing order of structure.</p>
+<ul>
+<li><strong>Scaled identity</strong>, \(\mathbf{F}=m\mathbf{I}\) with \(m=\operatorname{tr}(\hat{\boldsymbol\Sigma})/N\): asserts that all assets have the same variance and no correlations. One parameter.</li>
+<li><strong>Constant correlation</strong>: keeps the sample variances, replaces every correlation with the sample average correlation \(\bar\rho\). \(N+1\) parameters.</li>
+<li><strong>Single-index or multi-factor</strong>: \(\mathbf{F}=\hat{\boldsymbol\beta}\hat{\boldsymbol\beta}^{\!\top}\sigma_f^{2}+\operatorname{diag}(\hat{\sigma}^{2}_{\varepsilon})\), the structure of <a href="lesson-03-capm-factors-alpha-beta.html">lesson 3</a>. \(2N+1\) parameters for one factor.</li>
+</ul>
+<p>The essential algebraic fact is that shrinkage toward the scaled identity does exactly the right thing to the eigenvalues. Because \(\mathbf{F}=m\mathbf{I}\) commutes with everything, the shrunk matrix has the <em>same eigenvectors</em> as \(\hat{\boldsymbol\Sigma}\) and eigenvalues</p>
+$$\lambda_k^{\delta}=\delta m+(1-\delta)\lambda_k .$$
+<p>Every eigenvalue is pulled toward the average \(m\): the inflated large ones come down, the deflated small ones go up, and since the small ones are the ones the inverse magnifies, the effect on \(\boldsymbol\Sigma^{-1}\) is dramatic. The condition number falls strictly for any \(\delta\in(0,1]\), from \(\lambda_1/\lambda_N\) to \((\delta m+(1-\delta)\lambda_1)/(\delta m+(1-\delta)\lambda_N)\), and tends to 1 as \(\delta\to1\).</p>
+<p><strong>Ridge</strong> is the same operation with the mixing written differently: \(\hat{\boldsymbol\Sigma}+\lambda\mathbf{I}\) has eigenvalues \(\lambda_k+\lambda\) and, after rescaling, is proportional to a shrunk matrix with \(\delta=\lambda/(m+\lambda)\). The distinction that matters in practice is that Ledoit–Wolf computes its intensity from the data with no tuning, whereas ridge leaves \(\lambda\) to be chosen — and choosing it by cross-validation on a time series requires the walk-forward discipline of <a href="../../year-2/econometrics-2/lesson-05-forecasting-evaluation.html">Econometrics 2 lesson 5</a>, not a shuffled split.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A two-asset sample covariance matrix (in \(\%^{2}\)) is \(\hat{\boldsymbol\Sigma}=\begin{pmatrix}400&380\\380&400\end{pmatrix}\). (a) Find its eigenvalues and condition number. (b) Compute \(m=\operatorname{tr}/N\) and write the shrunk matrix at \(\delta=0.3\) toward \(m\mathbf{I}\). (c) Give its eigenvalues two ways — from the matrix and from the formula \(\delta m+(1-\delta)\lambda_k\) — and its condition number. (d) Say in one sentence what happened to the near-hedge direction.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) For \(\begin{pmatrix}a&b\\b&a\end{pmatrix}\) the eigenvectors are \((1,1)/\sqrt2\) and \((1,-1)/\sqrt2\) with eigenvalues \(a+b\) and \(a-b\). So \(\lambda_1=400+380=780\) and \(\lambda_2=400-380=20\), and \(\kappa=780/20=39\).</p>
+<p>(b) \(m=(400+400)/2=400\). Then \(\hat{\boldsymbol\Sigma}_{0.3}=0.3\begin{pmatrix}400&0\\0&400\end{pmatrix}+0.7\begin{pmatrix}400&380\\380&400\end{pmatrix}=\begin{pmatrix}120+280&266\\266&120+280\end{pmatrix}=\begin{pmatrix}400&266\\266&400\end{pmatrix}\).</p>
+<p>(c) From the matrix: \(400+266=666\) and \(400-266=134\). From the formula: \(0.3(400)+0.7(780)=120+546=666\) ✓ and \(0.3(400)+0.7(20)=120+14=134\) ✓. Condition number \(666/134=4.970149\), down from 39 — a factor of \(7.85\).</p>
+<p>(d) The near-hedge is the direction \((1,-1)\), whose variance was estimated at 20; shrinkage raises it to 134, so the optimiser is no longer told that a long–short pair is nearly riskless, and the position it wants in that pair falls by the same factor of \(6.7\).</p>
+</div></details>
+</div>
+
+<h2>The horse race: what actually survives out of sample</h2>
+<p>Argument settles nothing here; a controlled experiment does. Build a world in which the truth is known, draw samples from it, let each method choose a portfolio from its sample, and score every portfolio at the <em>true</em> moments. Anything that looks good in-sample is disqualified by construction.</p>
+<p><strong>The world.</strong> \(N=30\) assets with a single-factor structure: \(\boldsymbol\Sigma=\sigma_f^{2}\boldsymbol\beta\boldsymbol\beta^{\!\top}+\operatorname{diag}(\sigma^{2}_{\varepsilon})\), monthly factor volatility 4.5%, betas uniform on \([0.6,1.4]\), idiosyncratic volatilities uniform on \([3\%,8\%]\), and true monthly expected excess returns \(\mu_i=0.004\beta_i+\eta_i\) with \(\eta_i\sim N(0,0.001^{2})\). True annual volatilities run from 17.30% to 33.54%; the true condition number of \(\boldsymbol\Sigma\) is 67.78. The estimation window is \(T=60\) months, so \(q=0.5\). Two thousand independent draws, seed fixed.</p>
+<p><strong>The benchmarks.</strong> The best attainable annualised Sharpe ratio is \(\sqrt{\boldsymbol\mu^{\!\top}\boldsymbol\Sigma^{-1}\boldsymbol\mu}\times\sqrt{12}=0.4889\). Equal weighting achieves \(0.3120\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Construction</th><th>Mean out-of-sample Sharpe (annualised)</th><th>Median</th><th>Standard deviation across draws</th></tr></thead>
+<tbody>
+<tr><td>Oracle: \(\boldsymbol\Sigma^{-1}\boldsymbol\mu\) at the true moments</td><td>0.4889</td><td>0.4889</td><td>0</td></tr>
+<tr><td>Equal weight \(1/N\)</td><td>0.3120</td><td>0.3120</td><td>0</td></tr>
+<tr><td>Minimum variance with Ledoit–Wolf \(\hat{\boldsymbol\Sigma}\) (means ignored)</td><td>0.2827</td><td>0.2834</td><td>0.0354</td></tr>
+<tr><td>Ledoit–Wolf \(\hat{\boldsymbol\Sigma}\) with shrunk means</td><td>0.1512</td><td>0.2679</td><td>0.2392</td></tr>
+<tr><td>Ridge, \(\lambda=\tfrac12\operatorname{tr}(\hat{\boldsymbol\Sigma})/N\)</td><td>0.1064</td><td>0.1199</td><td>0.1083</td></tr>
+<tr><td>Ledoit–Wolf \(\hat{\boldsymbol\Sigma}\), sample means</td><td>0.0849</td><td>0.0887</td><td>0.0927</td></tr>
+<tr><td>Plug-in sample mean-variance \(\hat{\boldsymbol\Sigma}^{-1}\hat{\boldsymbol\mu}\)</td><td>0.0653</td><td>0.0683</td><td>0.0879</td></tr>
+</tbody>
+</table>
+</div>
+<p>The average Ledoit–Wolf shrinkage intensity chosen by the data was \(\delta=0.1025\), and the average condition number of the sample covariance was 365.41 against a true 67.78 — the estimator inflates the spread of eigenvalues more than fivefold. The whole table was verified a second way: for a subset of 400 draws each portfolio was also scored on a freshly simulated 120,000-month test sample rather than at the true moments, and the two routes agree to within 0.0012 of a Sharpe ratio on every construction (sample 0.0685 against 0.0690, Ledoit–Wolf 0.0864 against 0.0868, equal weight 0.3120 against 0.3123, minimum variance 0.2821 against 0.2833).</p>
+<p><strong>What the table says.</strong> The plug-in optimum captures \(0.0653/0.4889=13.4\%\) of the attainable Sharpe ratio and loses decisively to equal weighting — the DeMiguel, Garlappi and Uppal result, reproduced. Shrinking the covariance matrix helps, but only from 0.065 to 0.085, because it repairs the wrong input. Shrinking the means as well nearly triples the mean score to 0.151, and the median leaps to 0.268; the gap between mean and median is itself informative and is explained below. Ignoring the means altogether and minimising variance scores 0.283 — worse than \(1/N\) on average in this world, but with a genuine 21.5% chance of beating it, and it is the only optimised construction in the same league.</p>
+<p><strong>The decomposition that explains it all.</strong> Give the optimiser one true input and one estimated input, and the culprit is unmistakable:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Estimation window</th><th>Both estimated</th><th>Estimated \(\hat{\boldsymbol\mu}\), true \(\boldsymbol\Sigma\)</th><th>True \(\boldsymbol\mu\), estimated \(\hat{\boldsymbol\Sigma}\)</th></tr></thead>
+<tbody>
+<tr><td>60 months</td><td>0.0653</td><td>0.0950</td><td>0.3501</td></tr>
+<tr><td>120 months</td><td>0.1127</td><td>0.1306</td><td>0.4252</td></tr>
+<tr><td>240 months</td><td>0.1677</td><td>0.1787</td><td>0.4583</td></tr>
+<tr><td>600 months</td><td>0.2543</td><td>0.2607</td><td>0.4769</td></tr>
+</tbody>
+</table>
+</div>
+<p>Handing the optimiser the true covariance matrix while leaving it to estimate the means raises its score from 0.0653 to 0.0950 — a gain of 0.030. Handing it the true means while leaving it to estimate the covariance raises the score to 0.3501 — a gain of 0.285, roughly ten times larger. That ratio is the Chopra–Ziemba finding, obtained here from scratch. Even with fifty years of monthly data, knowing \(\boldsymbol\mu\) exactly would deliver 0.4769 out of a possible 0.4889 while knowing \(\boldsymbol\Sigma\) exactly leaves you at 0.2607. The covariance matrix is a solvable problem; the mean vector is not.</p>
+<p><strong>A diagnostic worth internalising.</strong> In this world the average estimated mean across the 30 assets is negative in about 24% of the 60-month draws, because the equal-weighted portfolio's true monthly mean is 0.41% while the standard error of its sample mean over five years is 0.59%. Whenever that happens, \(\hat{\boldsymbol\Sigma}^{-1}\hat{\boldsymbol\mu}\) points the wrong way and the portfolio is the <em>negative</em> of a sensible one. That is why the "shrunk means" row above has a median (0.268) so far above its mean (0.151): three-quarters of the draws do well and a quarter are catastrophically inverted. Any construction that relies on the sign of an estimated mean carries this risk, and reporting the median alongside the mean is the cheapest way to expose it.</p>
+
+<div class="full-only">
+<h2>Why shrinkage works: the bias–variance arithmetic</h2>
+<p>Take any estimator \(\hat\theta\) of a scalar \(\theta\), and consider the shrunk estimator \(\hat\theta_\delta=\delta f+(1-\delta)\hat\theta\), where \(f\) is a fixed target. Its mean squared error is</p>
+$$\mathrm{MSE}(\delta)=\mathbb{E}\bigl[(\hat\theta_\delta-\theta)^{2}\bigr]=(1-\delta)^{2}\operatorname{Var}(\hat\theta)+\bigl[(1-\delta)\operatorname{Bias}(\hat\theta)+\delta(f-\theta)\bigr]^{2}.$$
+<p>Take \(\hat\theta\) unbiased, as the sample covariance is. Then \(\mathrm{MSE}(\delta)=(1-\delta)^{2}v+\delta^{2}b^{2}\) with \(v=\operatorname{Var}(\hat\theta)\) and \(b=f-\theta\) the target's error. Differentiating and setting to zero,</p>
+$$-2(1-\delta)v+2\delta b^{2}=0\ \Longrightarrow\ \delta^{\star}=\frac{v}{v+b^{2}} .$$
+<p>Two facts follow that carry the whole method. \(\delta^{\star}>0\) whenever \(v>0\), so <em>some</em> shrinkage always beats none however good the unbiased estimator is — the improvement at \(\delta\) small is first-order in \(\delta\) on the variance side and only second-order on the bias side. And \(\delta^{\star}\) rises with the estimator's variance and falls with the target's error, which is exactly the behaviour the Ledoit–Wolf formula implements matrix-wise: \(\bar b^{2}\) estimates the total sampling variance of the entries of \(\hat{\boldsymbol\Sigma}\), \(d^{2}\) measures how far the target sits from the sample matrix, and \(\delta^{\star}=b^{2}/d^{2}\) is their ratio, truncated to \([0,1]\).</p>
+<p>The matrix version has an extra prize that the scalar version does not: the shrunk matrix is better conditioned, and it is <em>guaranteed</em> positive definite for \(\delta>0\) even when \(N>T\), because \(\lambda^{\delta}_k=\delta m+(1-\delta)\lambda_k\ge\delta m>0\). Shrinkage therefore converts an impossible optimisation into a possible one, not merely an inaccurate one into a less inaccurate one.</p>
+<p><em>Where the intensity lands in practice.</em> The horse race above chose \(\delta=0.1025\) on average toward the scaled identity, which sounds small until you notice it raised the smallest eigenvalue enough to lift the minimum-variance Sharpe ratio from 0.2279 (sample matrix) to 0.2827. Toward a constant-correlation target at \(\delta=0.5\), minimum variance scored 0.2991; ridge at \(\lambda=\operatorname{tr}(\hat{\boldsymbol\Sigma})/N\) scored 0.3233, the best of the optimised minimum-variance family and marginally above the true-covariance oracle minimum-variance portfolio's 0.3193 — a reminder that against a Sharpe-ratio criterion the minimum-variance portfolio is not the target, so "better estimation" and "higher Sharpe ratio" are not the same objective.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Minimum-variance portfolio built from</th><th>Out-of-sample Sharpe</th><th>True annual volatility</th><th>Gross leverage \(\sum|w_i|\)</th></tr></thead>
+<tbody>
+<tr><td>Sample \(\hat{\boldsymbol\Sigma}\)</td><td>0.2279</td><td>15.182%</td><td>3.74</td></tr>
+<tr><td>Ledoit–Wolf toward scaled identity</td><td>0.2827</td><td>12.784%</td><td>2.60</td></tr>
+<tr><td>Constant-correlation target, \(\delta=0.5\)</td><td>0.2991</td><td>12.736%</td><td>2.37</td></tr>
+<tr><td>Ridge, \(\lambda=\operatorname{tr}(\hat{\boldsymbol\Sigma})/N\)</td><td>0.3233</td><td>12.815%</td><td>1.43</td></tr>
+<tr><td>True \(\boldsymbol\Sigma\) (oracle)</td><td>0.3193</td><td>10.757%</td><td>2.38</td></tr>
+<tr><td>Equal weight \(1/N\)</td><td>0.3120</td><td>15.771%</td><td>1.00</td></tr>
+</tbody>
+</table>
+</div>
+<p>Read the volatility column as the honest scorecard for a minimum-variance objective: the true global minimum is 10.757% and the sample-matrix portfolio realises 15.182%, worse than equal weighting's 15.771% by barely anything despite carrying 3.74 times the gross exposure. Regularisation recovers most of the gap, to 12.7–12.8%. The leverage column is the cost side of the same story and previews the next section.</p>
+</div>
+
+<h2>Turnover, transaction costs and the net-of-cost frontier</h2>
+<p>A portfolio is a stock; trading is a flow. The comparison that decides a mandate is between the flow of expected return and the flow of costs required to keep the stock where the model wants it.</p>
+<p><strong>Definitions.</strong> Between rebalances, weights drift with returns: if the pre-trade weights were \(\mathbf{w}\) and returns \(\mathbf{r}\) are realised, the drifted weights are \(w^{-}_i=w_i(1+r_i)/\sum_j w_j(1+r_j)\). Turnover at the rebalance is \(\tau=\sum_i|w_i^{\text{new}}-w_i^{-}|\), the gross notional traded per unit of portfolio value. With a proportional cost \(c\) per unit traded (half-spread plus commission plus a linear impact approximation), the cost is \(c\tau\), charged whatever the trade's outcome.</p>
+<p><strong>A hand calculation first.</strong> Start at 60/40 between equities and bonds. Equities return \(+15\%\), bonds \(-5\%\). Post-drift values are \(0.60(1.15)=0.69\) and \(0.40(0.95)=0.38\), total \(1.07\), so the drifted weights are \(0.69/1.07=0.644860\) and \(0.38/1.07=0.355140\). Restoring 60/40 requires trading \(|0.644860-0.60|+|0.355140-0.40|=0.044860+0.044860=0.089720\), that is 8.97% of the portfolio. At 20 basis points that costs \(0.0020\times0.089720=0.000179\), or \(1.79\) basis points of portfolio value, for a single rebalance. Rebalance monthly through a volatile year and this becomes a real number.</p>
+<p><strong>The net-of-cost frontier.</strong> Return to the three-asset world of the central example, and suppose the fund currently holds equal weights and must pay \(c=50\) basis points on whatever it trades to move to a chosen frontier portfolio, once. For each target expected return, compute the frontier weights from the closed form of <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a>, the turnover from equal weight, and the cost.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Target return</th><th>Frontier volatility</th><th>Gross Sharpe</th><th>Turnover from \(1/N\)</th><th>Cost</th><th>Net return</th><th>Net Sharpe</th></tr></thead>
+<tbody>
+<tr><td>5.00%</td><td>15.8418%</td><td>0.3156</td><td>107.104%</td><td>0.5355%</td><td>4.4645%</td><td>0.2818</td></tr>
+<tr><td>5.50%</td><td>16.2619%</td><td>0.3382</td><td>53.415%</td><td>0.2671%</td><td>5.2329%</td><td>0.3218</td></tr>
+<tr><td>6.00%</td><td>17.0802%</td><td>0.3513</td><td>0.546%</td><td>0.0027%</td><td>5.9973%</td><td>0.3511</td></tr>
+<tr><td>6.50%</td><td>18.2433%</td><td>0.3563</td><td>53.962%</td><td>0.2698%</td><td>6.2302%</td><td>0.3415</td></tr>
+<tr><td>7.00%</td><td>19.6902%</td><td>0.3555</td><td>107.650%</td><td>0.5383%</td><td>6.4617%</td><td>0.3282</td></tr>
+<tr><td>8.00%</td><td>23.2138%</td><td>0.3446</td><td>215.027%</td><td>1.0751%</td><td>6.9249%</td><td>0.2983</td></tr>
+<tr><td>9.00%</td><td>27.2994%</td><td>0.3297</td><td>322.404%</td><td>1.6120%</td><td>7.3880%</td><td>0.2706</td></tr>
+</tbody>
+</table>
+</div>
+<p>The gross-Sharpe maximum sits at a target of 6.6591% with \(\mathrm{SR}=0.356563\) — the tangency portfolio \((-0.0219,\,0.3847,\,0.6372)\) from the central example, requiring 71.045% turnover. Searching the frontier on a fine grid for the highest <em>net</em> Sharpe ratio gives a target of 6.0029% with \(\mathrm{SR}=0.351162\) and weights \((0.3304,\,0.3363,\,0.3333)\) — within a third of a percentage point of the equal-weight starting portfolio in every position, at 0.589% turnover. And since not trading at all keeps 0.351284, even that small adjustment is not worth making. Costs did not move the optimum a little; they moved it all the way home.</p>
+<p><strong>The headline comparison.</strong> The tangency portfolio's gross Sharpe ratio is 0.356563 against equal weighting's 0.351284 — genuinely better, by 0.005279. Trading into it costs \(0.0050\times0.710449=0.355225\) percentage points of return, so its net expected return is \(6.659095-0.355225=6.303871\%\) and its net Sharpe ratio is \(6.303871/18.675807=0.337542\). Equal weighting, requiring no trade, keeps 0.351284. <em>The theoretically superior portfolio is the inferior purchase.</em> The break-even one-off cost rate solves</p>
+$$\frac{\boldsymbol\mu^{\!\top}\mathbf{w}^{\text{tan}}-c^{\star}\tau}{\sigma^{\text{tan}}}=\mathrm{SR}^{1/N}\ \Longrightarrow\ c^{\star}=\frac{\boldsymbol\mu^{\!\top}\mathbf{w}^{\text{tan}}-\mathrm{SR}^{1/N}\sigma^{\text{tan}}}{\tau}=\frac{6.659095\%-0.351284(18.675807\%)}{0.710449}=13.876\ \text{bp}.$$
+<p>Below 13.876 basis points, trade; above it, stay put. That number — not a doctrine about optimisation — is the answer to "should we implement this?"</p>
+<p><strong>Costs over a lifetime, not a single trade.</strong> The one-off calculation understates the problem, because a model re-estimated every month proposes a new portfolio every month. A 40-year monthly backtest on the 30-asset world, with a rolling 60-month window, every portfolio scaled to a 10% ex-ante annual volatility target (which keeps leverage finite and the comparison fair) and costs of 20 basis points on traded notional, gives:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Strategy</th><th>Rebalancing</th><th>Gross Sharpe</th><th>Turnover per month</th><th>Cost per year</th><th>Net Sharpe</th></tr></thead>
+<tbody>
+<tr><td>Sample mean-variance</td><td>monthly</td><td>0.1406</td><td>134.64%</td><td>3.231%</td><td>−0.0078</td></tr>
+<tr><td>Sample mean-variance</td><td>annual</td><td>0.0876</td><td>41.17%</td><td>0.988%</td><td>0.0447</td></tr>
+<tr><td>Ledoit–Wolf mean-variance</td><td>monthly</td><td>0.0617</td><td>73.89%</td><td>1.773%</td><td>−0.0641</td></tr>
+<tr><td>Ledoit–Wolf mean-variance</td><td>annual</td><td>0.0493</td><td>22.09%</td><td>0.530%</td><td>0.0139</td></tr>
+<tr><td>Minimum variance (Ledoit–Wolf)</td><td>monthly</td><td>0.2064</td><td>39.72%</td><td>0.953%</td><td>0.1387</td></tr>
+<tr><td>Minimum variance (Ledoit–Wolf)</td><td>annual</td><td>0.2711</td><td>12.35%</td><td>0.296%</td><td>0.2506</td></tr>
+<tr><td>Equal weight \(1/N\)</td><td>monthly</td><td>0.3625</td><td>3.93%</td><td>0.094%</td><td>0.3537</td></tr>
+<tr><td>Equal weight \(1/N\)</td><td>annual</td><td>0.3566</td><td>1.29%</td><td>0.031%</td><td>0.3538</td></tr>
+</tbody>
+</table>
+</div>
+<p>Monthly rebalancing of the sample optimiser turns over 134.64% of the portfolio every month — more than the whole book, because the long and short legs both move — costing 3.231 percentage points a year and converting a gross Sharpe ratio of 0.1406 into a net one of \(-0.0078\). Rebalancing annually cuts turnover to a third and, in this instance, <em>raises</em> the gross Sharpe ratio too, because trading less often also means acting on fewer noisy re-estimations. Equal weighting turns over 3.93% a month and pays 9 basis points a year: it is cheap because there is nothing to re-estimate.</p>
+<p>One further line from the same backtest is worth more than the rest of the table. The sample mean-variance strategy was scaled every month to a 10.00% ex-ante annual volatility using its own estimated covariance matrix, and realised <strong>21.77%</strong>. Equal weighting, scaled the same way, realised <strong>10.71%</strong>. The optimiser's risk forecast is biased downward precisely for the portfolio the optimiser chose — it selected the directions its own covariance matrix under-estimates. A risk number computed on an optimised portfolio from the same matrix used to optimise it is not an independent measurement, and this is the arithmetic proof of that statement.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A fund holds 70% equities and 30% bonds. Over a quarter equities return \(+8\%\) and bonds \(-2\%\). (a) Compute the drifted weights. (b) Compute the turnover needed to restore 70/30 and the cost at 15 basis points. (c) A proposed strategy has a gross expected return of \(7.4\%\) a year with 500% annual turnover; the current holding is expected to return \(6.9\%\) with 40% turnover, and both have the same volatility. Compute the break-even cost rate. (d) State the recommendation at 12 basis points and at 20 basis points.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Post-drift values are \(0.70(1.08)=0.756\) and \(0.30(0.98)=0.294\), summing to \(1.050\). The drifted weights are \(0.756/1.050=0.720000\) and \(0.294/1.050=0.280000\).</p>
+<p>(b) Turnover \(=|0.720000-0.70|+|0.280000-0.30|=0.020000+0.020000=0.040000\), that is 4.00% of the portfolio. At 15 basis points the cost is \(0.0015\times0.04=0.00006\), that is \(0.6\) basis points of portfolio value. Note that turnover counts both legs, so a 2-point weight adjustment costs 4 points of trading.</p>
+<p>(c) With equal volatilities the ranking follows net returns, so \(c^{\star}=(\mu_A-\mu_B)/(\tau_A-\tau_B)=(0.074-0.069)/(5.00-0.40)=0.005/4.60=0.001087\), that is \(10.87\) basis points.</p>
+<p>(d) At 12 basis points the cost exceeds \(c^{\star}\), so keep the current holding: the proposal nets \(7.4-0.12(5.00)=6.80\%\) against \(6.9-0.12(0.40)=6.852\%\). At 20 basis points the gap widens — \(6.4\%\) against \(6.82\%\) — so the recommendation is the same and more emphatic. The proposal would be worth adopting only below about 11 basis points, which is a question for the execution desk rather than the research team.</p>
+</div></details>
+</div>
+
+<p></p>
+
+<div class="full-only">
+<h2>The no-trade band, derived</h2>
+<p>With proportional costs the optimal rebalancing policy is not "trade to the target" but "trade to the nearest edge of a band around the target". The one-dimensional case can be derived in five lines and gives a usable number.</p>
+<p>Let the target risky weight be \(w^{\star}\), the current weight \(w_0\), the asset's variance \(\sigma^{2}\), and the investor's risk aversion \(\gamma\). A mean-variance investor's certainty-equivalent loss from holding \(w\) instead of \(w^{\star}\) is, to second order, \(\tfrac{\gamma}{2}\sigma^{2}(w-w^{\star})^{2}\). Trading costs \(c|w-w_0|\). Choose \(w\) to minimise</p>
+$$L(w)=\tfrac{\gamma}{2}\sigma^{2}(w-w^{\star})^{2}+c\,|w-w_0| .$$
+<p>Away from \(w=w_0\) the objective is differentiable. For \(w>w_0\), \(L'(w)=\gamma\sigma^{2}(w-w^{\star})+c\), which vanishes at \(w=w^{\star}-c/(\gamma\sigma^{2})\); this is an admissible solution only if it exceeds \(w_0\). For \(w&lt;w_0\), \(L'(w)=\gamma\sigma^{2}(w-w^{\star})-c\), vanishing at \(w=w^{\star}+c/(\gamma\sigma^{2})\), admissible only if it is below \(w_0\). If neither holds — that is, if</p>
+$$\bigl|w_0-w^{\star}\bigr|\le\frac{c}{\gamma\sigma^{2}} ,$$
+<p>then the minimum is at the kink \(w=w_0\) and the optimal action is to do nothing. The band has half-width \(c/(\gamma\sigma^{2})\), and when the drift leaves the band the optimal trade goes only to the band's edge, never all the way to \(w^{\star}\).</p>
+<p><em>A number.</em> With \(\gamma=5\), \(\sigma=15\%\) and \(c=20\) basis points, the half-width is \(0.0020/(5\times0.15^{2})=0.017778\), that is \(1.78\) percentage points. With \(\gamma=3\), \(\sigma=20\%\) and \(c=10\) basis points it is \(0.83\) percentage points; with \(\gamma=8\), \(\sigma=10\%\) and \(c=25\) basis points it is \(3.13\) percentage points. Three readings: the band widens with costs (trade less when trading is dear), narrows with volatility (a given weight error hurts more when the asset is risky), and narrows with risk aversion. The 60/40 drift computed above was 4.49 percentage points from target, which is outside a 1.78-point band, so that rebalance would be authorised — but the trade would move the weight only to 61.78/38.22, not to 60/40, cutting the turnover from 8.97% to 5.42% for a loss of certainty-equivalent that the algebra above shows to be second-order.</p>
+<p>Two caveats belong with the formula. It is a single-asset, single-period approximation; the multi-asset version replaces the interval with a convex no-trade <em>region</em> whose shape depends on \(\boldsymbol\Sigma\), and the multi-period version (Gârleanu–Pedersen) has the optimal portfolio trade partially toward a weighted average of current and future targets, at a rate set by the ratio of costs to risk aversion. And the linearity of the cost is doing work: with quadratic market impact \(c\tau^{2}\) the kink disappears, the no-trade region collapses to a point, and the optimal policy becomes partial adjustment toward the target at every date.</p>
+
+<h2>Python lab</h2>
+<p>Five blocks, run in the order shown, sharing state where noted: block 4 defines the world and the Ledoit–Wolf function that block 5 reuses. Every figure printed below is the actual output of the block above it, produced with numpy 2.5.0 and scipy 1.18.0 and fixed seeds; the whole file runs in under one second.</p>
+<p><strong>Block 1 — the error maximiser, and how small the perturbation is.</strong></p>
+<pre><code>import numpy as np
+np.set_printoptions(suppress=True, precision=6)
+
+mu3 = np.array([0.05, 0.06, 0.07])          # annual expected excess returns
+sd3 = np.array([0.16, 0.18, 0.20])
+R3  = np.full((3, 3), 0.85); np.fill_diagonal(R3, 1.0)
+S3  = np.outer(sd3, sd3) * R3
+
+def tangency(m, S):
+    w = np.linalg.solve(S, m)
+    return w / w.sum()
+
+print("BLOCK 1 - a small perturbation of the means, and what it does to the weights")
+print(f"  condition number of Sigma: {np.linalg.cond(S3):.4f}")
+w0 = tangency(mu3, S3)
+print(f"  base means (5.00, 6.00, 7.00)%  -&gt;  weights {np.round(w0, 4)}"
+      f"   Sharpe {(w0@mu3)/np.sqrt(w0@S3@w0):.6f}")
+for pert in (0.005, -0.005):
+    for i in range(3):
+        m = mu3.copy(); m[i] += pert
+        w = tangency(m, S3)
+        print(f"  asset {i+1} mean {mu3[i]*100:.2f}% -&gt; {m[i]*100:.2f}%   weights {np.round(w, 4)}"
+              f"   change in w{i+1}: {(w[i]-w0[i])*100:+8.2f} pp")
+se10 = sd3/np.sqrt(10)
+print(f"  standard error of each mean on 10 years of data: {np.round(se10*100, 4)} pp")
+print(f"  the 0.5pp perturbation is only {np.round(0.005/se10, 4)} of one standard error")</code></pre>
+<pre class="expected-output">BLOCK 1 - a small perturbation of the means, and what it does to the weights
+  condition number of Sigma: 21.0641
+  base means (5.00, 6.00, 7.00)%  -&gt;  weights [-0.0219  0.3847  0.6372]   Sharpe 0.356563
+  asset 1 mean 5.00% -&gt; 5.50%   weights [0.4032 0.1755 0.4213]   change in w1:   +42.51 pp
+  asset 2 mean 6.00% -&gt; 6.50%   weights [-0.2074  0.735   0.4724]   change in w2:   +35.03 pp
+  asset 3 mean 7.00% -&gt; 7.50%   weights [-0.1987  0.238   0.9606]   change in w3:   +32.34 pp
+  asset 1 mean 5.00% -&gt; 4.50%   weights [-0.5464  0.6428  0.9036]   change in w1:   -52.45 pp
+  asset 2 mean 6.00% -&gt; 5.50%   weights [0.1734 0.0159 0.8107]   change in w2:   -36.88 pp
+  asset 3 mean 7.00% -&gt; 6.50%   weights [0.1462 0.5241 0.3298]   change in w3:   -30.74 pp
+  standard error of each mean on 10 years of data: [5.0596 5.6921 6.3246] pp
+  the 0.5pp perturbation is only [0.0988 0.0878 0.0791] of one standard error</pre>
+
+<p><strong>Block 2 — the two sampling errors, analytically and by simulation.</strong></p>
+<pre><code>print()
+print("BLOCK 2 - a mean is far harder to estimate than a variance")
+sig = 0.20
+for T in (5, 10, 25, 50, 100, 400):
+    print(f"  span {T:3d} years: SE of the annual mean = {sig/np.sqrt(T)*100:7.4f} pp,"
+          f"  t-statistic of a true 6% premium = {0.06/(sig/np.sqrt(T)):.4f}")
+for n in (60, 120, 240, 600):
+    print(f"  {n:3d} observations: relative SE of the sample variance = {np.sqrt(2/(n-1))*100:6.3f}%,"
+          f"  of the sample volatility = {np.sqrt(1/(2*(n-1)))*100:6.3f}%")
+rng = np.random.default_rng(20260804)
+years, reps = 50, 20000
+ann = rng.normal(0.06, 0.20, size=(reps, years))
+mon = rng.normal(0.06/12, 0.20/np.sqrt(12), size=(reps, years*12))
+print(f"  50 years of ANNUAL  data: sd of the estimated mean {ann.mean(1).std(ddof=1)*100:.4f} pp,"
+      f" of the estimated vol {ann.std(1, ddof=1).std(ddof=1)*100:.4f} pp")
+print(f"  50 years of MONTHLY data: sd of the estimated mean {(mon.mean(1)*12).std(ddof=1)*100:.4f} pp,"
+      f" of the estimated vol {(mon.std(1, ddof=1)*np.sqrt(12)).std(ddof=1)*100:.4f} pp")</code></pre>
+<pre class="expected-output">BLOCK 2 - a mean is far harder to estimate than a variance
+  span   5 years: SE of the annual mean =  8.9443 pp,  t-statistic of a true 6% premium = 0.6708
+  span  10 years: SE of the annual mean =  6.3246 pp,  t-statistic of a true 6% premium = 0.9487
+  span  25 years: SE of the annual mean =  4.0000 pp,  t-statistic of a true 6% premium = 1.5000
+  span  50 years: SE of the annual mean =  2.8284 pp,  t-statistic of a true 6% premium = 2.1213
+  span 100 years: SE of the annual mean =  2.0000 pp,  t-statistic of a true 6% premium = 3.0000
+  span 400 years: SE of the annual mean =  1.0000 pp,  t-statistic of a true 6% premium = 6.0000
+   60 observations: relative SE of the sample variance = 18.411%,  of the sample volatility =  9.206%
+  120 observations: relative SE of the sample variance = 12.964%,  of the sample volatility =  6.482%
+  240 observations: relative SE of the sample variance =  9.148%,  of the sample volatility =  4.574%
+  600 observations: relative SE of the sample variance =  5.778%,  of the sample volatility =  2.889%
+  50 years of ANNUAL  data: sd of the estimated mean 2.8412 pp, of the estimated vol 2.0234 pp
+  50 years of MONTHLY data: sd of the estimated mean 2.8416 pp, of the estimated vol 0.5794 pp</pre>
+
+<p><strong>Block 3 — conditioning as \(N\) approaches \(T\).</strong> The true covariance is the identity throughout, so every eigenvalue printed other than 1 is sampling noise.</p>
+<pre><code>print()
+print("BLOCK 3 - conditioning of the sample covariance as N approaches T  (T = 120 months)")
+rng = np.random.default_rng(7)
+T = 120
+for N in (10, 25, 50, 100, 119, 120):
+    q = N/T
+    X = rng.standard_normal((T, N))
+    S = np.cov(X, rowvar=False, ddof=1)
+    ev = np.linalg.eigvalsh(S)
+    mp = ((1+np.sqrt(q))**2, (1-np.sqrt(q))**2)
+    print(f"  N={N:4d}  q=N/T={q:5.3f}  smallest eigenvalue {ev[0]:11.8f}  largest {ev[-1]:.6f}"
+          f"  condition number {np.linalg.cond(S):12.4g}   Marchenko-Pastur edges [{mp[1]:.4f}, {mp[0]:.4f}]")</code></pre>
+<pre class="expected-output">BLOCK 3 - conditioning of the sample covariance as N approaches T  (T = 120 months)
+  N=  10  q=N/T=0.083  smallest eigenvalue  0.49753156  largest 1.409063  condition number        2.832   Marchenko-Pastur edges [0.5060, 1.6607]
+  N=  25  q=N/T=0.208  smallest eigenvalue  0.38296980  largest 2.018980  condition number        5.272   Marchenko-Pastur edges [0.2955, 2.1212]
+  N=  50  q=N/T=0.417  smallest eigenvalue  0.12849235  largest 2.460857  condition number        19.15   Marchenko-Pastur edges [0.1257, 2.7077]
+  N= 100  q=N/T=0.833  smallest eigenvalue  0.00843230  largest 3.340621  condition number        396.2   Marchenko-Pastur edges [0.0076, 3.6591]
+  N= 119  q=N/T=0.992  smallest eigenvalue  0.00013324  largest 3.996556  condition number    2.999e+04   Marchenko-Pastur edges [0.0000, 3.9833]
+  N= 120  q=N/T=1.000  smallest eigenvalue -0.00000000  largest 4.063722  condition number     7.77e+16   Marchenko-Pastur edges [0.0000, 4.0000]</pre>
+
+<p><strong>Block 4 — the horse race.</strong> Every portfolio is scored at the true moments, which is available only because the world is simulated.</p>
+<pre><code>print()
+print("BLOCK 4 - shrinkage horse race in a 30-asset single-factor world")
+def build_world(N=30, seed=11):
+    rng = np.random.default_rng(seed)
+    beta = rng.uniform(0.6, 1.4, N)
+    sf, se = 0.045, rng.uniform(0.03, 0.08, N)
+    Sig = sf**2 * np.outer(beta, beta) + np.diag(se**2)
+    mu = 0.004*beta + rng.normal(0, 0.0010, N)
+    return mu, Sig
+
+N, T = 30, 60
+mu, Sig = build_world(N)
+Sinv = np.linalg.inv(Sig); one = np.ones(N)
+SR_max = np.sqrt(mu @ Sinv @ mu) * np.sqrt(12)
+SR_ew  = (one/N @ mu)/np.sqrt(one/N @ Sig @ (one/N)) * np.sqrt(12)
+print(f"  oracle maximum Sharpe {SR_max:.4f} (annualised);  1/N Sharpe {SR_ew:.4f};"
+      f"  true condition number {np.linalg.cond(Sig):.2f}")
+
+def ledoit_wolf(X):
+    """Ledoit-Wolf shrinkage of the sample covariance toward a scaled identity."""
+    T_, N_ = X.shape
+    Xc = X - X.mean(0)
+    S = Xc.T @ Xc / T_
+    m = np.trace(S)/N_
+    d2 = np.sum((S - m*np.eye(N_))**2)/N_
+    b2 = min(sum(np.sum((np.outer(x, x) - S)**2) for x in Xc)/(N_*T_**2), d2)
+    delta = b2/d2
+    return delta*m*np.eye(N_) + (1-delta)*S, delta
+
+sharpe = lambda w: (w @ mu)/np.sqrt(w @ Sig @ w) * np.sqrt(12)
+reps = 2000
+rng = np.random.default_rng(2026)
+L = np.linalg.cholesky(Sig)
+keys = ["sample MVO", "ridge (lam=tr/N/2)", "Ledoit-Wolf MVO", "LW + mean shrinkage",
+        "min-variance (LW)", "1/N", "est mu, TRUE Sigma", "TRUE mu, est Sigma"]
+out = {k: [] for k in keys}; ds = []
+for r in range(reps):
+    X = mu + rng.standard_normal((T, N)) @ L.T
+    mh, Sh = X.mean(0), np.cov(X, rowvar=False, ddof=1)
+    Slw, d = ledoit_wolf(X); ds.append(d)
+    gm, s2 = mh.mean(), np.mean(np.diag(Sh))/T
+    disp = np.sum((mh-gm)**2)
+    k = max(0.0, 1 - (N-3)*s2/disp) if disp &gt; 0 else 0.0
+    out["sample MVO"].append(sharpe(np.linalg.solve(Sh, mh)))
+    out["ridge (lam=tr/N/2)"].append(sharpe(np.linalg.solve(Sh + 0.5*np.trace(Sh)/N*np.eye(N), mh)))
+    out["Ledoit-Wolf MVO"].append(sharpe(np.linalg.solve(Slw, mh)))
+    out["LW + mean shrinkage"].append(sharpe(np.linalg.solve(Slw, gm + k*(mh-gm))))
+    out["min-variance (LW)"].append(sharpe(np.linalg.solve(Slw, one)))
+    out["1/N"].append(SR_ew)
+    out["est mu, TRUE Sigma"].append(sharpe(Sinv @ mh))
+    out["TRUE mu, est Sigma"].append(sharpe(np.linalg.solve(Sh, mu)))
+print(f"  {reps} draws of {T} months; Sharpe evaluated at the TRUE moments, annualised")
+for k in keys:
+    a = np.array(out[k])
+    print(f"    {k:&lt;21} mean {a.mean():7.4f}   median {np.median(a):7.4f}   sd {a.std(ddof=1):6.4f}")
+print(f"  average Ledoit-Wolf shrinkage intensity delta = {np.mean(ds):.4f}")</code></pre>
+<pre class="expected-output">BLOCK 4 - shrinkage horse race in a 30-asset single-factor world
+  oracle maximum Sharpe 0.4889 (annualised);  1/N Sharpe 0.3120;  true condition number 67.78
+  2000 draws of 60 months; Sharpe evaluated at the TRUE moments, annualised
+    sample MVO            mean  0.0653   median  0.0683   sd 0.0879
+    ridge (lam=tr/N/2)    mean  0.1064   median  0.1199   sd 0.1083
+    Ledoit-Wolf MVO       mean  0.0849   median  0.0887   sd 0.0927
+    LW + mean shrinkage   mean  0.1512   median  0.2679   sd 0.2392
+    min-variance (LW)     mean  0.2827   median  0.2834   sd 0.0354
+    1/N                   mean  0.3120   median  0.3120   sd 0.0000
+    est mu, TRUE Sigma    mean  0.0950   median  0.0976   sd 0.0835
+    TRUE mu, est Sigma    mean  0.3501   median  0.3524   sd 0.0309
+  average Ledoit-Wolf shrinkage intensity delta = 0.1025</pre>
+
+<p><strong>Block 5 — forty years of rebalancing, with the bill attached.</strong> This block reuses <code>mu</code>, <code>Sig</code>, <code>L</code>, <code>N</code>, <code>one</code> and <code>ledoit_wolf</code> from block 4.</p>
+<pre><code>print()
+print("BLOCK 5 - 40 years of monthly rebalancing, with turnover and 20bp costs")
+tgt = 0.10/np.sqrt(12)
+def backtest(strategy, R, T_est=60, rebal=1, cost_bp=20.0):
+    c, w = cost_bp/1e4, None
+    g, n, tn = [], [], []
+    for t in range(T_est, R.shape[0]):
+        if w is None or (t-T_est) % rebal == 0:
+            raw, Sest = strategy(R[t-T_est:t])
+            w_new = raw * tgt/np.sqrt(raw @ Sest @ raw)
+            trade = np.abs(w_new - (w if w is not None else np.zeros(N))).sum()
+            w = w_new
+        else:
+            trade = 0.0
+        r = w @ R[t]
+        g.append(r); n.append(r - c*trade); tn.append(trade)
+        w = w*(1 + R[t])
+    return map(np.array, (g, n, tn))
+
+def s_sample(X):  S = np.cov(X, rowvar=False, ddof=1); return np.linalg.solve(S, X.mean(0)), S
+def s_lw(X):      S, _ = ledoit_wolf(X); return np.linalg.solve(S, X.mean(0)), S
+def s_minvar(X):  S, _ = ledoit_wolf(X); return np.linalg.solve(S, one), S
+def s_ew(X):      S, _ = ledoit_wolf(X); return one/N, S
+
+rng = np.random.default_rng(99)
+Rets = mu + rng.standard_normal((540, N)) @ L.T
+print(f"  {'strategy':&lt;19}{'rebal':&lt;11}{'gross SR':&gt;9}{'turn/mo':&gt;10}{'cost/yr':&gt;9}{'net SR':&gt;9}")
+for name, fn in [("sample MVO", s_sample), ("Ledoit-Wolf MVO", s_lw),
+                 ("min-variance (LW)", s_minvar), ("1/N", s_ew)]:
+    for rebal, lab in [(1, "monthly"), (12, "annual")]:
+        g, n, tn = backtest(fn, Rets, rebal=rebal)
+        print(f"  {name:&lt;19}{lab:&lt;11}{g.mean()/g.std(ddof=1)*np.sqrt(12):9.4f}{tn.mean()*100:9.2f}%"
+              f"{(g.mean()-n.mean())*1200:8.3f}%{n.mean()/n.std(ddof=1)*np.sqrt(12):9.4f}")
+g, n, tn = backtest(s_sample, Rets, rebal=1)
+print(f"  sample MVO realised annual volatility {g.std(ddof=1)*np.sqrt(12)*100:.2f}% against a 10.00% ex-ante target")
+g, n, tn = backtest(s_ew, Rets, rebal=1)
+print(f"  1/N        realised annual volatility {g.std(ddof=1)*np.sqrt(12)*100:.2f}% against a 10.00% ex-ante target")</code></pre>
+<pre class="expected-output">BLOCK 5 - 40 years of monthly rebalancing, with turnover and 20bp costs
+  strategy           rebal       gross SR   turn/mo  cost/yr   net SR
+  sample MVO         monthly       0.1406   134.64%   3.231%  -0.0078
+  sample MVO         annual        0.0876    41.17%   0.988%   0.0447
+  Ledoit-Wolf MVO    monthly       0.0617    73.89%   1.773%  -0.0641
+  Ledoit-Wolf MVO    annual        0.0493    22.09%   0.530%   0.0139
+  min-variance (LW)  monthly       0.2064    39.72%   0.953%   0.1387
+  min-variance (LW)  annual        0.2711    12.35%   0.296%   0.2506
+  1/N                monthly       0.3625     3.93%   0.094%   0.3537
+  1/N                annual        0.3566     1.29%   0.031%   0.3538
+  sample MVO realised annual volatility 21.77% against a 10.00% ex-ante target
+  1/N        realised annual volatility 10.71% against a 10.00% ex-ante target</pre>
+
+<h2>Debugging task — the estimation window that saw the future</h2>
+<p>This is a <strong>debugging task</strong>. The code below is a broken variant of block 5's loop: instead of estimating \(\hat{\boldsymbol\mu}\) and \(\hat{\boldsymbol\Sigma}\) from the trailing 60 months, it estimates them from the entire 540-month return matrix — including the month whose return is about to be earned, and every month after it. The error raises no exception and produces a backtest that looks like a triumph. Run it, compare its Sharpe ratio with the correct rolling-window figure from block 5 and with the oracle bound, and identify the wrong line and the diagnostic tell before opening the solution. <em>The output shown is that of the broken code as written.</em></p>
+<pre><code>broken = []
+w = None
+for t in range(60, Rets.shape[0]):
+    X = Rets                                     # &lt;-- suspect line
+    S = np.cov(X, rowvar=False, ddof=1); m = X.mean(0)
+    raw = np.linalg.solve(S, m)
+    w = raw * tgt/np.sqrt(raw @ S @ raw)
+    broken.append(w @ Rets[t])
+broken = np.array(broken)
+print("BROKEN backtest")
+print(f"  Sharpe {broken.mean()/broken.std(ddof=1)*np.sqrt(12):.4f}"
+      f"   annual return {broken.mean()*1200:.3f}%   annual vol {broken.std(ddof=1)*np.sqrt(12)*100:.3f}%")
+print(f"  correct rolling-window Sharpe (block 5): 0.1406")
+print(f"  1/N Sharpe {SR_ew:.4f};  ORACLE maximum attainable Sharpe {SR_max:.4f}")</code></pre>
+<pre class="expected-output">BROKEN backtest
+  Sharpe 0.7553   annual return 7.571%   annual vol 10.024%
+  correct rolling-window Sharpe (block 5): 0.1406
+  1/N Sharpe 0.3120;  ORACLE maximum attainable Sharpe 0.4889</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> <code>X = Rets</code> hands the estimator the whole sample. Every weight vector used at date \(t\) is computed from data that includes dates \(t, t+1,\dots,539\). The correction is one edit:</p>
+<pre><code>    X = Rets[t-60:t]                             # trailing window, past only</code></pre>
+<p>With that line restored the loop reproduces block 5's sample mean-variance row exactly: Sharpe \(0.1406\), annual return \(3.060\%\), annual volatility \(21.773\%\).</p>
+<p><strong>The diagnostic tell, and it is decisive.</strong> The broken backtest reports an annualised Sharpe ratio of \(0.7553\). The maximum attainable Sharpe ratio in this world, computed from the true moments as \(\sqrt{\boldsymbol\mu^{\!\top}\boldsymbol\Sigma^{-1}\boldsymbol\mu}\), is \(0.4889\). <em>No feasible portfolio can exceed that number.</em> A backtest reporting 0.7553 is therefore not merely optimistic; it is reporting something impossible, and the only way to achieve the impossible is to know the future. In real work the oracle bound is unavailable, but two substitutes are: the strategy's <em>in-sample</em> Sharpe ratio on the same window (a look-ahead backtest converges toward it), and a comparison against the same strategy run with the estimation window deliberately lagged by one extra period, which should change the result only slightly and changes a leaking backtest a great deal.</p>
+<p><strong>The second tell.</strong> The broken run realises an annual volatility of \(10.024\%\) against its \(10.00\%\) ex-ante target, while the correct run realises \(21.773\%\). A risk forecast that is accurate to two basis points over forty years is not a sign of a good risk model; it is a sign that the model was fitted to the very data it is forecasting. Suspiciously good risk prediction is as strong an indicator of leakage as suspiciously good return prediction, and it is watched far less often.</p>
+<p><strong>The habit that prevents it.</strong> Write the backtest so that the data available at date \(t\) is produced by a function of \(t\) alone — <code>window(t)</code> — and never index the full array inside the loop. Then assert, at every iteration, that the last row of the training window is dated strictly before the row being predicted. One assertion catches every variant of this error, including the subtler ones (standardising with full-sample moments, selecting assets on full-sample performance, using a survivorship-filtered universe), all of which are the same mistake wearing different clothes. The general rule from <a href="../../year-2/econometrics-2/lesson-05-forecasting-evaluation.html">Econometrics 2 lesson 5</a> applies without amendment: every transformation fitted to data is part of the model and must live inside the training window.</p>
+</details>
+
+<h2>Further worked example — the misestimated covariance and what it costs</h2>
+<p>The perturbation exercise was run on the means. It is worth doing once on the covariance to see the difference in scale.</p>
+<p><em>The set-up.</em> Two assets with \(\sigma_1=20\%\), \(\sigma_2=30\%\) and \(\sigma_{12}=180\ \%^{2}\) (correlation \(0.30\)). The true covariance matrix in \(\%^{2}\) is \(\begin{pmatrix}400&180\\180&900\end{pmatrix}\).</p>
+<p><em>Step 1 — the true minimum-variance portfolio.</em> For two assets, \(w_1=(\sigma_2^{2}-\sigma_{12})/(\sigma_1^{2}+\sigma_2^{2}-2\sigma_{12})=(900-180)/(400+900-360)=720/940=0.765957\), so \(w_2=0.234043\). Its variance is \(w_1^{2}(400)+w_2^{2}(900)+2w_1w_2(180)=348.510638\), giving a volatility of \(18.668440\%\).</p>
+<p><em>Step 2 — a large error.</em> Suppose \(\sigma_2^{2}\) is estimated at \(700\) instead of \(900\) — an error of \(-22\%\) in the variance, about \(1.2\) standard errors on sixty monthly observations, and far larger in relative terms than the \(0.5\)pp mean perturbation. The estimated minimum-variance weights become \(w_1=(700-180)/(400+700-360)=520/740=0.702703\) and \(w_2=0.297297\).</p>
+<p><em>Step 3 — the damage.</em> The weight moved by \(6.33\) percentage points, against the \(42.5\)-point move produced by a tenth of a standard error on a mean. Evaluating that portfolio at the <em>true</em> covariance gives a volatility of \(18.768903\%\) against the attainable \(18.668440\%\) — a loss of \(0.1005\) percentage points of volatility, or \(0.54\%\) of the minimum. A large covariance error costs half a per cent of the objective; a tiny mean error rewrites the portfolio.</p>
+<p><em>Step 4 — the lesson stated generally.</em> The minimum-variance objective is quadratic in the weights and flat at its optimum, so weight errors are second-order in their effect on realised variance. The expected-return objective is linear in the weights, so weight errors are first-order in their effect on realised return. That single asymmetry — a flat objective for risk, a sloped one for return — is why the covariance matrix forgives estimation error and the mean vector does not.</p>
+
+<h2>Further worked example — a constraint as an implicit shrinkage</h2>
+<p>Practitioners impose no-short-sale constraints and position caps, and are often accused of hobbling the optimiser. Jagannathan and Ma's result is that the constraint is mathematically identical to shrinking the covariance matrix, so the accusation is backwards.</p>
+<p><em>The statement.</em> Minimising \(\mathbf{w}^{\!\top}\hat{\boldsymbol\Sigma}\mathbf{w}\) subject to \(\mathbf{1}^{\!\top}\mathbf{w}=1\) and \(\mathbf{w}\ge\mathbf{0}\) yields the same solution as the <em>unconstrained</em> minimisation of \(\mathbf{w}^{\!\top}\tilde{\boldsymbol\Sigma}\mathbf{w}\) subject to \(\mathbf{1}^{\!\top}\mathbf{w}=1\), where</p>
+$$\tilde{\boldsymbol\Sigma}=\hat{\boldsymbol\Sigma}-\boldsymbol\lambda\mathbf{1}^{\!\top}-\mathbf{1}\boldsymbol\lambda^{\!\top}$$
+<p>and \(\boldsymbol\lambda\ge\mathbf{0}\) is the vector of Lagrange multipliers on the non-negativity constraints, from the Karush–Kuhn–Tucker conditions of <a href="../../year-2/operations-research/lesson-04-lagrange-kkt.html">Operations Research lesson 4</a>. Reading the formula: an asset whose short-sale constraint binds (\(\lambda_i>0\)) has its estimated covariances with everything else <em>reduced</em>, and — since the optimiser was short it because its estimated covariances were too high — the constraint corrects the error in the right direction.</p>
+<p><em>The numerical consequence.</em> In the 30-asset horse race, the unconstrained minimum-variance portfolio built from the sample covariance carries gross leverage of 3.74 (that is, \(237\%\) long against \(137\%\) short) and realises a true annual volatility of \(15.182\%\). Constraining it to be long-only would force gross leverage to exactly 1 and, by the argument above, is equivalent to shrinking \(\hat{\boldsymbol\Sigma}\) — the same operation Ledoit–Wolf performs explicitly, which took the realised volatility to \(12.784\%\) and the ridge version to \(12.815\%\). Two routes, one destination: reduce the estimator's willingness to believe in near-riskless hedges.</p>
+<p><em>The caveat that must accompany it.</em> The equivalence is exact for the constrained problem's <em>solution</em>, not a licence to interpret \(\tilde{\boldsymbol\Sigma}\) as a risk model. It is a shrinkage chosen by the constraint rather than by a criterion, so it is not optimal for anything in particular; it merely happens to help, and it helps most when the sample matrix is worst. When \(N/T\) is small and the sample matrix is reliable, constraining costs performance in the ordinary way.</p>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating estimates as parameters.</strong> Four faces. (i) Reporting optimised weights without their sensitivity: the honest deliverable is the weight vector <em>and</em> what happens to it when each estimated mean moves by one standard error. (ii) Quoting an in-sample Sharpe ratio: the plug-in portfolio maximises the sample Sharpe by construction, so that number is an upper bound containing no information, and the only meaningful figure comes from data the optimiser never saw. (iii) Inverting a covariance matrix without checking its condition number or its rank — at \(N\ge T\) the matrix is singular and the "solution" is whatever the numerical solver's tolerance happens to produce. (iv) Assuming that more frequent sampling improves the expected returns: it improves the covariance matrix by \(\sqrt{12}\) and the means by nothing at all. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Comparing gross when the decision is net.</strong> Three faces. (i) Ranking strategies by gross Sharpe ratio when they differ in turnover by an order of magnitude — the tangency portfolio above beats equal weighting gross by 0.0053 and loses net by 0.0137 at a 50 basis-point cost. (ii) Forgetting that costs are charged on <em>gross traded notional</em>, so a long–short rebalance pays on both legs and a "134% monthly turnover" figure is not a typographical error. (iii) Charging costs only on the initial trade and treating the position as free thereafter, when a model re-estimated monthly proposes a new portfolio monthly. The discipline is to compute \(\tau\), multiply by \(c\), subtract, and only then compare. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Letting the future into the estimation window.</strong> Standardising features or computing a covariance matrix on the full sample before splitting; selecting the asset universe on full-sample performance; using a survivorship-filtered database; or, as in the debugging task above, indexing the whole return matrix inside the backtest loop. Each produces a backtest that can exceed the theoretical maximum Sharpe ratio, which is the tell. Mistake-pattern id: <code>data-leakage</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>conditions-ignored</code> trap persists because the optimisation itself is faultless: the algebra is right, the code runs, a number appears. Nothing in the procedure signals that its inputs are noise. The correction is procedural rather than conceptual — build the sensitivity run into the workflow so that the optimiser is never invoked once. Perturb each estimated mean by \(\pm1\) standard error, re-solve, and tabulate the range of each weight. If a weight's range spans more than the position limit, the portfolio is not identified by the data, and the correct report says so rather than picking the point estimate. The second habit is to print \(\kappa(\hat{\boldsymbol\Sigma})\), \(N\), \(T\) and \(q\) at the top of every optimisation output, so that a matrix with \(q>0.5\) cannot be inverted silently.</p>
+<p>The <code>units-scaling</code> trap survives because turnover is invisible in the formulae: nothing in \(\boldsymbol\Sigma^{-1}\boldsymbol\mu\) mentions trading. The self-check is to insist that any comparison of two portfolios states three numbers rather than one — gross expected return, turnover required, and net expected return — and that the break-even cost rate \(c^{\star}\) is quoted alongside. Because \(c^{\star}\) has units a trader understands (basis points), it converts a modelling argument into a question anyone on a desk can answer: "can we trade this for less than fourteen basis points?"</p>
+<p>The <code>data-leakage</code> trap survives because its symptom is success. A backtest that improves after a code change is rarely audited, and the change that improved it was frequently a leak. Two counters. Keep an <em>oracle bound</em> wherever one exists — in simulation it is \(\sqrt{\boldsymbol\mu^{\!\top}\boldsymbol\Sigma^{-1}\boldsymbol\mu}\); on real data it is the in-sample Sharpe ratio, which no honest out-of-sample result should approach. And re-run with the estimation window lagged one extra period: a valid backtest degrades slightly, a leaking one collapses.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>\(N\), \(T\), \(q=N/T\) and the calendar span recorded before anything is estimated.</li>
+<li>Standard error \(\hat\sigma_i/\sqrt{T}\) attached to every estimated mean, and compared with the cross-sectional spread of the means.</li>
+<li>Eigenvalues and condition number of \(\hat{\boldsymbol\Sigma}\) computed and compared with the Marchenko–Pastur interval; rank checked against \(\min(N,T-1)\).</li>
+<li>Shrinkage applied toward a named structured target with the intensity computed rather than assumed; the condition number re-checked afterwards and confirmed lower.</li>
+<li>Means shrunk, replaced by a model, or dispensed with entirely — and the choice defended.</li>
+<li>Constraints (no shorts, position caps, gross-leverage caps) stated, with the recognition that they act as implicit shrinkage.</li>
+<li>Sensitivity run performed: each estimated mean moved by \(\pm1\) standard error, the range of every weight tabulated.</li>
+<li>Turnover \(\tau=\sum_i|w_i-w_i^{0}|\) computed from the current holdings, multiplied by the cost rate, and subtracted before any comparison.</li>
+<li>Break-even cost rate \(c^{\star}\) quoted in basis points against the relevant alternative.</li>
+<li>Rebalancing rule stated — calendar or band — with the band's half-width \(c/(\gamma\sigma^{2})\) computed if a band is used.</li>
+<li>Out-of-sample evaluation walk-forward with the training window a function of the date; \(1/N\) and the current holding included as benchmarks; realised volatility compared with the ex-ante target as a leakage and bias check.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Standard error of a mean</td><td>\(\operatorname{SE}(\hat\mu)=\sigma/\sqrt{T}\)</td><td>\(T\) in calendar units; sampling frequency does not help</td></tr>
+<tr><td>Relative error of a variance</td><td>\(\sqrt{2/(T-1)}\); volatility \(\approx\sqrt{1/(2(T-1))}\)</td><td>\(T\) in observations; frequency does help</td></tr>
+<tr><td>Sensitivity of the optimal direction</td><td>\(\partial(\boldsymbol\Sigma^{-1}\boldsymbol\mu)/\partial\mu_j=\boldsymbol\Sigma^{-1}\mathbf{e}_j=\sum_k\lambda_k^{-1}(\mathbf{u}_k^{\!\top}\mathbf{e}_j)\mathbf{u}_k\)</td><td>dominated by \(1/\lambda_{\min}\)</td></tr>
+<tr><td>Condition number</td><td>\(\kappa=\lambda_{\max}/\lambda_{\min}\)</td><td>\(\operatorname{rank}\hat{\boldsymbol\Sigma}\le\min(N,T-1)\); singular if \(N\ge T\)</td></tr>
+<tr><td>Marchenko–Pastur edges</td><td>\((1\pm\sqrt{q})^{2}\), \(q=N/T\)</td><td>spread present even when the truth is \(\mathbf{I}\)</td></tr>
+<tr><td>Linear shrinkage</td><td>\(\hat{\boldsymbol\Sigma}_\delta=\delta\mathbf{F}+(1-\delta)\hat{\boldsymbol\Sigma}\)</td><td>with \(\mathbf{F}=m\mathbf{I}\): \(\lambda_k^{\delta}=\delta m+(1-\delta)\lambda_k\)</td></tr>
+<tr><td>Optimal shrinkage intensity (scalar)</td><td>\(\delta^{\star}=v/(v+b^{2})\)</td><td>\(v\) estimator variance, \(b\) target error; always \(>0\)</td></tr>
+<tr><td>Ledoit–Wolf intensity</td><td>\(\delta^{\star}=\min(\bar b^{2},d^{2})/d^{2}\)</td><td>\(d^{2}=\|\hat{\boldsymbol\Sigma}-m\mathbf{I}\|_F^{2}/N\)</td></tr>
+<tr><td>Ridge</td><td>\(\hat{\boldsymbol\Sigma}+\lambda\mathbf{I}\)</td><td>equivalent to \(\delta=\lambda/(m+\lambda)\) after rescaling</td></tr>
+<tr><td>Turnover</td><td>\(\tau=\sum_i|w_i^{\text{new}}-w_i^{-}|\)</td><td>gross traded notional; both legs of a long–short trade count</td></tr>
+<tr><td>Net return</td><td>\(R^{\text{net}}=\mathbf{w}^{\!\top}\mathbf{r}-c\tau\)</td><td>charged whatever the outcome</td></tr>
+<tr><td>Break-even cost rate</td><td>\(c^{\star}=\dfrac{\mu_A-\mathrm{SR}_B\,\sigma_A}{\tau_A}\)</td><td>with equal volatilities, \(c^{\star}=(\mu_A-\mu_B)/(\tau_A-\tau_B)\)</td></tr>
+<tr><td>No-trade band (linear costs)</td><td>half-width \(c/(\gamma\sigma^{2})\)</td><td>trade to the edge, never to the target</td></tr>
+<tr><td>Jagannathan–Ma</td><td>\(\tilde{\boldsymbol\Sigma}=\hat{\boldsymbol\Sigma}-\boldsymbol\lambda\mathbf{1}^{\!\top}-\mathbf{1}\boldsymbol\lambda^{\!\top}\)</td><td>a no-short constraint is an implicit shrinkage</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Every number on this page is conditional on a model of how the data were generated, and the model used here — independent draws from a fixed multivariate distribution — is the <em>friendly</em> case. Real returns are not identically distributed: volatility clusters, correlations rise in crises, and expected returns drift with valuations and policy. Each departure makes estimation harder rather than easier, so the results above are an optimistic bound on what plug-in optimisation achieves in practice, not a pessimistic one. In particular, the finding that a longer window improves the sample optimiser (from 0.065 at five years to 0.254 at fifty) assumes the parameters were constant for fifty years, which no serious analyst believes; in a drifting world there is an interior optimal window length, and choosing it is itself an estimation problem.</p>
+<p>Three limitations to state whenever these methods are used. <strong>Shrinkage targets encode beliefs.</strong> Shrinking toward the identity asserts that assets are exchangeable and uncorrelated; toward constant correlation, that they share one correlation; toward a factor model, that the factor structure is right. When the target is badly wrong the shrinkage transfers its error into the answer, and the Ledoit–Wolf intensity — which measures distance from the target, not the target's correctness — will not warn you. <strong>The \(1/N\) result is not a recommendation.</strong> Equal weighting won here because the true means were similar and the sample was short; in a universe containing genuinely different assets (equities, government bonds, commodities) equal weighting is a large and arbitrary risk bet, typically 90% of the portfolio's variance coming from equities. The correct reading is that \(1/N\) is the benchmark any optimisation must beat out of sample, not the portfolio to hold. <strong>The cost model is a caricature.</strong> A single proportional rate ignores that costs depend on trade size relative to volume, on urgency, and on which side of the market you are taking; market impact is closer to concave-in-size than linear, and a large rebalance moves the price against itself. Where impact matters, the linear model understates the cost of the high-turnover strategies and therefore flatters them — the conclusions above would strengthen, not weaken, under a realistic impact function.</p>
+<p>Finally, a point about what optimisation is for. The lesson of this page is not that portfolio optimisation is useless; it is that optimisation is a way of <em>imposing structure</em> on beliefs, and the quality of the output is set by the quality and stability of the beliefs rather than by the sophistication of the solver. Where beliefs are strong and few — a factor model with three well-measured premia, a liability whose duration is known exactly — optimisation is precisely the right tool. Where beliefs are weak and numerous — thirty expected returns estimated from five years of monthly data — the honest answer is a portfolio that barely uses them.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Two assets have expected excess returns \(e_1=6\%\), \(e_2=7\%\), volatilities \(\sigma_1=\sigma_2=15\%\) and correlation \(\rho=0.9\). (a) Write \(\boldsymbol\Sigma\) in \(\%^{2}\) and compute the tangency weights from \(\mathbf{w}\propto\boldsymbol\Sigma^{-1}\mathbf{e}\), normalised to sum to one. (b) Recompute with \(e_1=6.5\%\) and again with \(e_1=5.5\%\). (c) Report the range of \(w_1\) across the three cases in percentage points. (d) On five years of data, express the \(\pm0.5\)pp perturbation as a fraction of one standard error and state what this implies about reporting the point-estimate portfolio.</li>
+<li>A manager has 40 assets and 60 months of data. (a) Compute \(q\) and state the rank of \(\hat{\boldsymbol\Sigma}\). (b) Give the Marchenko–Pastur interval for the eigenvalues if the true covariance were the identity, and the implied condition number. (c) The manager proposes using five years of <em>daily</em> data instead. Compute the new \(q\) and state one statistical gain and two costs of the change. (d) State the effect of the change on the standard error of the estimated annual means, with a reason.</li>
+<li>A sample covariance matrix for two assets is \(\hat{\boldsymbol\Sigma}=\begin{pmatrix}625&600\\600&625\end{pmatrix}\) in \(\%^{2}\). (a) Compute its eigenvalues, condition number and the implied volatility of the equally-weighted long–short pair \((1,-1)/2\). (b) Shrink toward \(m\mathbf{I}\) with \(\delta=0.25\): write the shrunk matrix, its eigenvalues by both routes, and its condition number. (c) Prove in general that shrinkage toward \(m\mathbf{I}\) strictly reduces the condition number for \(0&lt;\delta\le1\) whenever \(\lambda_{\max}&gt;\lambda_{\min}\). (d) State what has happened economically to the long–short pair.</li>
+<li>Strategy A has a gross expected return of 9.0% a year with 1200% annual turnover; strategy B has 7.5% with 60% annual turnover. Both have 12% annual volatility and both are compared against a zero risk-free rate. (a) Derive the break-even proportional cost rate \(c^{\star}\) at which the two are equally good, and compute it in basis points. (b) Compute the net return and net Sharpe ratio of each at 10 bp and at 20 bp. (c) State which strategy an institution paying 25 bp should choose, and by what margin in Sharpe terms. (d) Explain in two sentences why the break-even rate does not depend on the volatility here and when it would.</li>
+<li>Using the three-asset world of the central example (\(\boldsymbol\mu=(5,6,7)\%\), \(\boldsymbol\sigma=(16,18,20)\%\), all correlations \(0.85\)), a fund currently holds equal weights and faces a one-off cost of 50 bp on traded notional. The tangency portfolio is \((-0.021891,0.384687,0.637204)\) with expected return \(6.659095\%\) and volatility \(18.675807\%\); equal weights give \(6.0000\%\) and \(17.080203\%\). (a) Compute both gross Sharpe ratios. (b) Compute the turnover from equal weights to the tangency portfolio. (c) Compute the tangency portfolio's net expected return and net Sharpe ratio. (d) Derive and compute the break-even cost rate, and state the recommendation at 20 bp and at 50 bp.</li>
+<li>Derive the optimal shrinkage intensity for an unbiased estimator \(\hat\theta\) with variance \(v\), shrunk toward a fixed target \(f\) whose error is \(b=f-\theta\). (a) Write the mean squared error of \(\hat\theta_\delta=\delta f+(1-\delta)\hat\theta\) as a function of \(\delta\). (b) Minimise it and give \(\delta^{\star}\). (c) Show that \(\delta^{\star}>0\) whenever \(v>0\), and explain in one sentence why this means some shrinkage is always worth applying. (d) Compute \(\delta^{\star}\) when the estimator's standard error equals the target's error, and when it is half of it.</li>
+<li>A single risky weight has target \(w^{\star}=0.60\), the asset has volatility \(\sigma=15\%\), the investor's risk aversion is \(\gamma=5\), and proportional costs are \(c=20\) bp. (a) Derive the no-trade band's half-width from the loss function \(\tfrac{\gamma}{2}\sigma^{2}(w-w^{\star})^{2}+c|w-w_0|\). (b) Compute it. (c) The weight has drifted to \(0.6449\). State whether to trade and, if so, to what weight. (d) Compute the turnover saved relative to trading back to \(0.60\), and state the qualitative size of the certainty-equivalent loss incurred.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\sigma_{12}=\rho\sigma_1\sigma_2=0.9(15)(15)=202.5\), so \(\boldsymbol\Sigma=\begin{pmatrix}225&202.5\\202.5&225\end{pmatrix}\). For two assets the normalised solution of \(\mathbf{w}\propto\boldsymbol\Sigma^{-1}\mathbf{e}\) reduces to \(w_1=\dfrac{e_1\sigma_2^{2}-e_2\sigma_{12}}{e_1\sigma_2^{2}+e_2\sigma_1^{2}-(e_1+e_2)\sigma_{12}}\). Numerator \(=6(225)-7(202.5)=1350-1417.5=-67.5\); denominator \(=6(225)+7(225)-13(202.5)=1350+1575-2632.5=292.5\). So \(w_1=-67.5/292.5=-0.230769\), \(w_2=1.230769\).</p>
+<p><em>(b)</em> With \(e_1=6.5\): numerator \(=1462.5-1417.5=45\); denominator \(=1462.5+1575-13.5(202.5)=1462.5+1575-2733.75=303.75\); \(w_1=45/303.75=0.148148\), \(w_2=0.851852\). With \(e_1=5.5\): numerator \(=5.5(225)-1417.5=1237.5-1417.5=-180\); denominator \(=1237.5+1575-12.5(202.5)=1237.5+1575-2531.25=281.25\); \(w_1=-180/281.25=-0.640000\), \(w_2=1.640000\).</p>
+<p><em>(c)</em> \(w_1\) ranges from \(-0.640000\) to \(+0.148148\), a span of \(0.788148\), that is \(78.81\) percentage points, produced by moving \(e_1\) across a single percentage point.</p>
+<p><em>(d)</em> \(\operatorname{SE}(\hat e_1)=15\%/\sqrt5=6.708204\) percentage points, so \(0.5/6.708204=0.074536\) — under 8% of one standard error. A perturbation this far inside the noise band rewrites the portfolio, so reporting only the point-estimate weights conveys a precision the data cannot support. The correct deliverable states the weights together with their range under \(\pm1\) standard error on each mean, and if that range is unacceptable the recommendation is a constrained or shrunk portfolio, not the point estimate.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(q=N/T=40/60=0.666667\). Demeaning costs one degree of freedom, so \(\operatorname{rank}(\hat{\boldsymbol\Sigma})\le\min(40,59)=40\): the matrix is (generically) of full rank and invertible, but only barely comfortably so.</p>
+<p><em>(b)</em> \(\sqrt q=0.816497\). Edges: \((1-0.816497)^{2}=0.033671\) and \((1+0.816497)^{2}=3.299599\). Implied condition number \(=3.299599/0.033671=97.996\) — roughly 98, against a true condition number of 1. Almost two orders of magnitude of spurious spread.</p>
+<p><em>(c)</em> Five years of daily data is about \(T=1260\), so \(q=40/1260=0.031746\) and the Marchenko–Pastur condition number falls to \((1+0.178174)^{2}/(1-0.178174)^{2}=1.388/0.675=2.056\). The statistical gain is a far better conditioned covariance matrix. Two costs: daily returns carry microstructure noise (bid–ask bounce, stale and asynchronous prices) which biases estimated correlations downward and volatilities upward, so the daily matrix is a biased estimate of the monthly one and needs a correction such as Newey–West or a lead–lag adjustment; and daily returns are markedly non-normal and volatility-clustered, so the independent-and-identically-distributed assumption behind \(\sqrt{2/(T-1)}\) fails and the effective sample size is smaller than 1260.</p>
+<p><em>(d)</em> No effect whatever. The standard error of the estimated annual mean is \(\sigma_{\text{annual}}/\sqrt{\text{years}}\), and the number of years is unchanged at five. Sampling 252 times a year instead of 12 adds observations but no calendar span, and the mean estimator is essentially the total return over the span divided by the span.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> For \(\begin{pmatrix}a&b\\b&a\end{pmatrix}\), eigenvectors \((1,1)/\sqrt2\) and \((1,-1)/\sqrt2\) with eigenvalues \(a+b\) and \(a-b\). So \(\lambda_1=1225\), \(\lambda_2=25\), \(\kappa=1225/25=49\). The pair \(\mathbf{w}=(0.5,-0.5)\) has variance \(0.25(625)+0.25(625)-2(0.25)(600)=156.25+156.25-300=12.5\ \%^{2}\), so its volatility is \(\sqrt{12.5}=3.535534\%\) — the sample matrix says a long–short pair of two 25%-volatility assets is a 3.5%-volatility position, which is exactly the kind of near-riskless hedge the optimiser will lever.</p>
+<p><em>(b)</em> \(m=\operatorname{tr}/N=(625+625)/2=625\). Then \(\hat{\boldsymbol\Sigma}_{0.25}=0.25(625)\mathbf{I}+0.75\hat{\boldsymbol\Sigma}=\begin{pmatrix}156.25+468.75&450\\450&156.25+468.75\end{pmatrix}=\begin{pmatrix}625&450\\450&625\end{pmatrix}\). Eigenvalues from the matrix: \(625+450=1075\) and \(625-450=175\). From the formula \(\delta m+(1-\delta)\lambda_k\): \(0.25(625)+0.75(1225)=156.25+918.75=1075\) ✓ and \(0.25(625)+0.75(25)=156.25+18.75=175\) ✓. Condition number \(1075/175=6.142857\), down from 49 by a factor of \(7.98\).</p>
+<p><em>(c)</em> Write \(\lambda^{\delta}_k=\delta m+(1-\delta)\lambda_k\) and let \(a=\delta m\ge0\), \(t=1-\delta\in[0,1)\). Then</p>
+<p>\(\kappa_\delta=\dfrac{a+t\lambda_{\max}}{a+t\lambda_{\min}}\). Treating this as a function of \(a\) with \(t\) fixed, its derivative is</p>
+<p>\(\dfrac{d\kappa_\delta}{da}=\dfrac{(a+t\lambda_{\min})-(a+t\lambda_{\max})}{(a+t\lambda_{\min})^{2}}=\dfrac{-t(\lambda_{\max}-\lambda_{\min})}{(a+t\lambda_{\min})^{2}}<0\)</p>
+<p>whenever \(t>0\) and \(\lambda_{\max}>\lambda_{\min}\). Since \(a=0\) corresponds to \(\delta=0\) and \(\kappa_0=\lambda_{\max}/\lambda_{\min}\), and \(a\) increases with \(\delta\), the condition number falls strictly as \(\delta\) rises, reaching 1 at \(\delta=1\). (At \(\delta=1\) the matrix is \(m\mathbf{I}\) exactly, so \(\kappa=1\).) The mechanism is that adding a constant to every eigenvalue compresses their <em>ratio</em> while leaving their differences alone.</p>
+<p><em>(d)</em> The long–short pair's estimated variance rises from 25 to 175 (in the eigenvalue units), so its estimated volatility rises from \(5\) to \(\sqrt{175}=13.228757\) in the same units — a factor of \(2.65\). The optimiser is no longer told that the pair is nearly riskless, so the leverage it wants in that direction falls by roughly the same factor. Since the sample matrix's claim was itself an artefact of estimation noise (a 0.96 sample correlation between two assets whose true correlation is lower), the shrinkage is correcting an error rather than discarding information.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> Net returns are \(\mu_A-c\tau_A\) and \(\mu_B-c\tau_B\); with equal volatilities the Sharpe ranking follows the net returns, so the break-even solves \(\mu_A-c^{\star}\tau_A=\mu_B-c^{\star}\tau_B\), giving</p>
+<p>\(c^{\star}=\dfrac{\mu_A-\mu_B}{\tau_A-\tau_B}=\dfrac{0.090-0.075}{12.00-0.60}=\dfrac{0.015}{11.40}=0.00131579\), that is \(13.158\) basis points.</p>
+<p><em>(b)</em> At \(c=10\) bp: A's cost is \(0.0010\times12=0.0120\), so net \(=9.00-1.20=7.80\%\) and Sharpe \(=7.80/12=0.650000\). B's cost is \(0.0010\times0.60=0.0006\), so net \(=7.50-0.06=7.44\%\) and Sharpe \(=7.44/12=0.620000\). A wins. At \(c=20\) bp: A net \(=9.00-2.40=6.60\%\), Sharpe \(0.550000\); B net \(=7.50-0.12=7.38\%\), Sharpe \(0.615000\). B wins.</p>
+<p><em>(c)</em> At 25 bp: A net \(=9.00-3.00=6.00\%\), Sharpe \(0.500000\); B net \(=7.50-0.15=7.35\%\), Sharpe \(0.612500\). Choose B, by \(0.1125\) of a Sharpe ratio — a margin larger than the entire gross advantage A appeared to have.</p>
+<p><em>(d)</em> The volatilities are equal, so they divide out of both sides of the equality that defines \(c^{\star}\) and cannot influence it. If the volatilities differed, the break-even would be set by equating Sharpe ratios, \((\mu_A-c\tau_A)/\sigma_A=(\mu_B-c\tau_B)/\sigma_B\), giving \(c^{\star}=(\mu_A\sigma_B-\mu_B\sigma_A)/(\tau_A\sigma_B-\tau_B\sigma_A)\), which does depend on both volatilities — and the ranking could then reverse for reasons unrelated to costs.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Tangency: \(\mathrm{SR}=6.659095/18.675807=0.356563\). Equal weights: expected return \(=\tfrac13(5+6+7)=6.0000\%\); variance \(=\mathbf{w}^{\!\top}\boldsymbol\Sigma\mathbf{w}\) with \(\mathbf{w}=(1/3,1/3,1/3)\), which is \(\tfrac19\bigl(256+324+400+2(244.8)+2(272.0)+2(306.0)\bigr)=\tfrac19(980+1645.6)=\tfrac19(2625.6)=291.733333\ \%^{2}\), so volatility \(=\sqrt{291.733333}=17.080203\%\) and \(\mathrm{SR}=6.0000/17.080203=0.351284\). The tangency portfolio is better by \(0.005279\).</p>
+<p><em>(b)</em> Turnover \(=\sum_i|w_i^{\text{tan}}-1/3|=|-0.021891-0.333333|+|0.384687-0.333333|+|0.637204-0.333333|=0.355224+0.051354+0.303871=0.710449\), that is \(71.0449\%\).</p>
+<p><em>(c)</em> Cost \(=0.0050\times0.710449=0.00355225\), that is \(0.355225\) percentage points. Net expected return \(=6.659095-0.355225=6.303871\%\). Net Sharpe \(=6.303871/18.675807=0.337542\). This is <em>below</em> equal weighting's \(0.351284\), so after costs the tangency portfolio is the worse holding despite a higher gross Sharpe ratio.</p>
+<p><em>(d)</em> Break-even: set the tangency portfolio's net Sharpe equal to equal weighting's, \(\dfrac{\mu_{\text{tan}}-c^{\star}\tau}{\sigma_{\text{tan}}}=\mathrm{SR}_{1/N}\), so</p>
+<p>\(c^{\star}=\dfrac{\mu_{\text{tan}}-\mathrm{SR}_{1/N}\,\sigma_{\text{tan}}}{\tau}=\dfrac{6.659095-0.351284(18.675807)}{0.710449}\%=\dfrac{6.659095-6.560510}{0.710449}\%=\dfrac{0.098585}{0.710449}\%=0.138764\%=13.876\ \text{bp}\).</p>
+<p>At 20 bp, and at 50 bp, the cost exceeds \(c^{\star}\), so the recommendation in both cases is to stay at equal weights. Searching the whole frontier for the best net Sharpe ratio at 50 bp confirms it: the best frontier point is \((0.3304,0.3363,0.3333)\) at 0.589% turnover, scoring \(0.351162\), which is still marginally below the \(0.351284\) available by doing nothing at all.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> \(\hat\theta_\delta-\theta=\delta(f-\theta)+(1-\delta)(\hat\theta-\theta)\). Taking expectations of the square, and using \(\mathbb{E}[\hat\theta-\theta]=0\) (unbiasedness) so that the cross term vanishes,</p>
+<p>\(\mathrm{MSE}(\delta)=\delta^{2}b^{2}+(1-\delta)^{2}v\), where \(b=f-\theta\) is a constant and \(v=\operatorname{Var}(\hat\theta)\).</p>
+<p><em>(b)</em> \(\dfrac{d}{d\delta}\mathrm{MSE}=2\delta b^{2}-2(1-\delta)v=0\Rightarrow\delta(b^{2}+v)=v\Rightarrow\delta^{\star}=\dfrac{v}{v+b^{2}}\). The second derivative is \(2(b^{2}+v)>0\), so this is the minimum.</p>
+<p><em>(c)</em> If \(v>0\) then \(\delta^{\star}=v/(v+b^{2})>0\) for any finite \(b\), including a very poor target. The reason is asymmetric orders: at \(\delta\) small, the variance term falls like \(-2\delta v\) (first order in \(\delta\)) while the bias term rises like \(\delta^{2}b^{2}\) (second order), so the first increment of shrinkage always gains more than it loses. This is the same argument as "a slightly biased estimator can dominate an unbiased one", and it is why ridge with a small penalty beats ordinary least squares in mean squared error even when the least-squares model is correctly specified.</p>
+<p><em>(d)</em> If \(\sqrt v=|b|\) then \(v=b^{2}\) and \(\delta^{\star}=v/(2v)=0.5\): mix half and half. If \(\sqrt v=|b|/2\) then \(v=b^{2}/4\) and \(\delta^{\star}=(b^{2}/4)/(b^{2}/4+b^{2})=(1/4)/(5/4)=0.2\): a more precise estimator earns more weight, and a good target earns more weight, exactly as intuition requires.</p>
+</details>
+
+<details class="solution"><summary>Solution 7</summary>
+<p><em>(a)</em> Let \(L(w)=\tfrac{\gamma}{2}\sigma^{2}(w-w^{\star})^{2}+c|w-w_0|\). The first term is smooth and convex, the second is convex with a kink at \(w_0\), so \(L\) is convex and has a unique minimiser. For \(w>w_0\): \(L'(w)=\gamma\sigma^{2}(w-w^{\star})+c\), which is zero at \(w=w^{\star}-c/(\gamma\sigma^{2})\); this is a valid stationary point only if it exceeds \(w_0\), that is if \(w_0&lt;w^{\star}-c/(\gamma\sigma^{2})\). For \(w&lt;w_0\): \(L'(w)=\gamma\sigma^{2}(w-w^{\star})-c\), zero at \(w=w^{\star}+c/(\gamma\sigma^{2})\), valid only if \(w_0>w^{\star}+c/(\gamma\sigma^{2})\). If neither condition holds — that is, if \(|w_0-w^{\star}|\le c/(\gamma\sigma^{2})\) — the one-sided derivatives at \(w_0\) have opposite signs (\(L'(w_0^{+})\ge0\) and \(L'(w_0^{-})\le0\)), so \(w_0\) itself is the minimiser and the optimal trade is zero. The band is \(\bigl[w^{\star}-c/(\gamma\sigma^{2}),\,w^{\star}+c/(\gamma\sigma^{2})\bigr]\) with half-width \(c/(\gamma\sigma^{2})\).</p>
+<p><em>(b)</em> \(c/(\gamma\sigma^{2})=0.0020/(5\times0.15^{2})=0.0020/(5\times0.0225)=0.0020/0.1125=0.017778\), that is \(1.7778\) percentage points. The band is \([0.582222,\,0.617778]\).</p>
+<p><em>(c)</em> \(w_0=0.6449\) exceeds the upper edge \(0.617778\), so trade. Trade to the edge, \(w=0.617778\), not to \(0.60\).</p>
+<p><em>(d)</em> Trading to the target requires \(|0.6449-0.60|=0.0449\) of turnover; trading to the edge requires \(|0.6449-0.617778|=0.027122\). The saving is \(0.017778\) of turnover — precisely the band half-width — worth \(0.0020\times0.017778=0.0000356\), that is \(0.356\) basis points of portfolio value. Against that, sitting at \(0.617778\) rather than \(0.60\) incurs a certainty-equivalent loss of \(\tfrac{\gamma}{2}\sigma^{2}(0.017778)^{2}=2.5(0.0225)(0.00031606)=0.000017778\), that is \(0.178\) basis points, which is second order in the band width and here half the saving. Totalling the three candidate actions confirms the ranking: trade to the target costs \(0.0020(0.0449)=0.8980\) bp; trade to the edge costs \(0.0020(0.027122)+0.178\ \text{bp}=0.5424+0.1778=0.7202\) bp; do nothing costs \(2.5(0.0225)(0.0449)^{2}=1.1340\) bp. Trading to the edge is the cheapest, as the first-order condition promised.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-investment-and-portfolio-management" data-subject="quant-finance">
+<script type="application/json">
+{
+  "id": "y3-investment-and-portfolio-management-l04-check",
+  "title": "Confidence check: estimation error, shrinkage and trading costs",
+  "questions": [
+    { "type": "numeric",
+      "q": "Two assets have expected excess returns 6% and 7%, volatilities both 15% and correlation 0.9, so \\(\\sigma_{12}=202.5\\ \\%^2\\). Using \\(w_1=\\dfrac{e_1\\sigma_2^2-e_2\\sigma_{12}}{e_1\\sigma_2^2+e_2\\sigma_1^2-(e_1+e_2)\\sigma_{12}}\\), compute the tangency weight on asset 1 when \\(e_1\\) is revised to 6.5%. Give a decimal to 3 d.p.",
+      "answer": 0.148, "tolerance": 0.002,
+      "pattern": "algebra-slip",
+      "explain": "Numerator \\(=6.5(225)-7(202.5)=1462.5-1417.5=45\\). Denominator \\(=6.5(225)+7(225)-13.5(202.5)=1462.5+1575-2733.75=303.75\\). So \\(w_1=45/303.75=0.148148\\). At \\(e_1=6\\%\\) the same formula gives \\(-67.5/292.5=-0.230769\\), so half a percentage point on one estimated mean moves the position by 37.89 percentage points and flips it from short to long. On five years of data the standard error of that mean is \\(15/\\sqrt5=6.708\\) percentage points, so the perturbation is under 8% of one standard error — the definition of an error maximiser." },
+    { "type": "mc",
+      "q": "Why does lengthening a return sample from annual to monthly observations, over the same calendar span, improve the covariance estimate but not the mean estimate?",
+      "choices": ["The standard error of a mean is \\(\\sigma/\\sqrt{T}\\) with \\(T\\) measured in calendar units, so only additional years help; the relative error of a variance is \\(\\sqrt{2/(T-1)}\\) in the number of observations, which more frequent sampling does increase",
+                  "Monthly returns are less normally distributed, so the mean estimator loses efficiency exactly as fast as it gains observations",
+                  "The sample mean is biased at high frequency while the sample variance is unbiased at every frequency",
+                  "Monthly means must be multiplied by 12, and the multiplication amplifies the estimation error by the same factor"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "notation-misread", "units-scaling"],
+      "explain": "The sample mean of returns is essentially the total return over the span divided by the span, so subdividing the span adds no information about it: a simulation of 50 years gives a standard deviation of the estimated annual mean of 2.8412 percentage points from annual data and 2.8416 from monthly data. The same simulation takes the standard deviation of the estimated annual volatility from 2.0234 to 0.5794 percentage points, a factor of 3.49 close to the \\(\\sqrt{12}=3.46\\) that theory predicts. Non-normality and annualisation are real issues but they are not the mechanism here, and the sample mean is unbiased at every frequency." },
+    { "type": "numeric",
+      "q": "A two-asset sample covariance matrix is \\(\\begin{pmatrix}400&380\\\\380&400\\end{pmatrix}\\). Shrink it toward \\(m\\mathbf{I}\\) with \\(m=\\operatorname{tr}/N\\) and intensity \\(\\delta=0.3\\). Compute the condition number of the shrunk matrix (2 d.p.).",
+      "answer": 4.97, "tolerance": 0.02,
+      "pattern": "algebra-slip",
+      "explain": "The sample eigenvalues are \\(400+380=780\\) and \\(400-380=20\\), so \\(\\kappa=39\\). With \\(m=400\\), the shrunk eigenvalues are \\(\\delta m+(1-\\delta)\\lambda_k\\): \\(0.3(400)+0.7(780)=666\\) and \\(0.3(400)+0.7(20)=134\\). Hence \\(\\kappa_{0.3}=666/134=4.970149\\), a fall by a factor of 7.85. Answering 39 forgets to shrink; answering 1 assumes \\(\\delta=1\\). The economics is that the near-hedge direction \\((1,-1)\\), whose variance the sample matrix put at 20, is now assigned 134, so the optimiser stops treating a long–short pair as nearly riskless." },
+    { "type": "numeric",
+      "q": "Strategy A earns a gross 9.0% a year with 1200% annual turnover; strategy B earns 7.5% with 60% annual turnover; both have 12% annual volatility. Compute the break-even proportional cost rate in basis points (2 d.p.).",
+      "answer": 13.16, "tolerance": 0.1,
+      "pattern": "units-scaling",
+      "explain": "With equal volatilities the Sharpe ranking follows net returns, so \\(\\mu_A-c\\tau_A=\\mu_B-c\\tau_B\\) gives \\(c^\\star=(\\mu_A-\\mu_B)/(\\tau_A-\\tau_B)=(0.090-0.075)/(12.00-0.60)=0.015/11.40=0.00131579\\), that is 13.16 basis points. Below that rate A wins; above it B wins. Check at 20 bp: A nets \\(9.00-2.40=6.60\\%\\) for a Sharpe of 0.5500, B nets \\(7.50-0.12=7.38\\%\\) for 0.6150 — the strategy with 1.5 percentage points less gross return is the better purchase." },
+    { "type": "mc",
+      "q": "A 40-year simulated backtest reports an annualised Sharpe ratio of 0.7553, while the maximum attainable Sharpe ratio in that world, \\(\\sqrt{\\boldsymbol\\mu^{\\top}\\boldsymbol\\Sigma^{-1}\\boldsymbol\\mu}\\times\\sqrt{12}\\), is 0.4889. What does this establish?",
+      "choices": ["That the strategy found a genuine anomaly the oracle bound does not capture",
+                  "That information unavailable at the time entered the estimation window — no feasible portfolio can exceed the oracle bound, so the backtest is using the future",
+                  "That the annualisation factor should have been 12 rather than \\(\\sqrt{12}\\)",
+                  "That the sample is too short for the Sharpe ratio to be meaningful"],
+      "answer": 1,
+      "patterns": ["causal-misinterpretation", null, "units-scaling", "conditions-ignored"],
+      "explain": "The bound \\(\\sqrt{\\boldsymbol\\mu^{\\top}\\boldsymbol\\Sigma^{-1}\\boldsymbol\\mu}\\) is the Sharpe ratio of the true tangency portfolio and is attainable only with perfect knowledge of both moments; nothing feasible exceeds it. A reported 0.7553 therefore proves leakage rather than skill — in the debugging task on this page the cause was estimating the covariance matrix and the means from the whole 540-month sample inside the backtest loop, and the corrected rolling window gives 0.1406. A second tell accompanies it: the leaking run realised 10.024% annual volatility against a 10.00% ex-ante target, an accuracy that is a symptom rather than an achievement. Annualisation is correct as \\(\\sqrt{12}\\) for a Sharpe ratio, and 40 years is a long sample." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Mean-variance optimisation is an error maximiser, and you can show it in one table. Take three assets that are 85% correlated with expected returns of 5, 6 and 7 per cent. Move one estimated mean by half a percentage point — under a tenth of one standard error on ten years of data — and that asset's optimal weight moves 42 percentage points; move it the other way and the weight moves 52 points the other direction. The Sharpe ratios of those wildly different portfolios are almost identical, so the optimiser is thrashing across a flat surface. The mechanism is the inverse covariance matrix: the sensitivity of the weights to a mean is a column of \(\boldsymbol\Sigma^{-1}\), which expands in the eigenbasis with weights \(1/\lambda_k\), so the smallest eigenvalue dominates — and the smallest eigenvalue is a near-hedge among correlated assets, the direction the data pins down worst. Two structural facts follow. Means are the hard input: the standard error of a mean is \(\sigma/\sqrt{T}\) in calendar time, so sampling monthly instead of annually over the same fifty years improves the covariance estimate by \(\sqrt{12}\) and improves the mean by nothing. And the covariance matrix itself degrades as \(N\) approaches \(T\) — with \(N/T\) at 0.83 the sample condition number of an identity population is nearly 400, and at \(N\ge T\) the matrix is singular. The repairs are shrinkage toward a structured target, which pulls eigenvalues toward the average and provably lowers the condition number; heavy shrinkage or outright abandonment of the means; and constraints, which Jagannathan and Ma showed are an implicit shrinkage. On a simulated 30-asset world with five years of data I ran the horse race: the attainable Sharpe was 0.489, the plug-in optimum delivered 0.065 out of sample, Ledoit–Wolf lifted that to 0.085, ignoring means and minimising variance reached 0.283 — and equal weighting got 0.312. Then costs. The tangency portfolio there beat equal weighting gross, 0.3566 to 0.3513, but required 71% turnover; the break-even cost is 13.9 basis points, so at any realistic rate the theoretically better portfolio is the worse purchase. That is the number I would put in front of a trustee — not a view about optimisation, but a basis-point threshold they can check."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#portfolio-optimisation">portfolio-optimisation project</a> is this lesson made concrete: it asks you to build a frontier from real data, and everything on this page is the difference between a project that reports weights and one that reports weights with their sensitivity, their turnover and their break-even cost. The <a href="../../../projects.html#factor-investing">equity factor research project</a> meets the same problem from the signal side — a factor portfolio is an optimisation over estimated premia, and the cost arithmetic decides whether a documented premium is harvestable. The <a href="../../../projects.html#strategy-backtest">trading-strategy backtest</a> is where the debugging task earns its keep: the leakage test (does the reported Sharpe exceed what is attainable, and does lagging the estimation window by one period change the answer?) belongs in that project's evaluation section.</p>
+
+<h2>Next action</h2>
+<p>Previous lesson: <a href="lesson-03-capm-factors-alpha-beta.html">CAPM, factor models and separating alpha from beta</a>, whose factor structure supplies the most useful shrinkage target on this page. Next lesson: <a href="lesson-05-fixed-income-risk-var-attribution.html">Interest-rate risk, VaR, expected shortfall and performance measurement</a>, which takes the same estimation scepticism into the risk-measurement side — a normal Value at Risk understates the tail for the same reason a sample covariance matrix understates the risk of the portfolio it chose. Return to the <a href="../investment-and-portfolio-management.html">module hub</a> for the topic checklist, the formula sheet, the applied value-and-momentum exercise and the problem sets. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>statistics</strong> and <strong>linear-algebra</strong> blocks.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.statlearning.com/" target="_blank" rel="noopener">An Introduction to Statistical Learning</a> — chapter 6 on ridge and the bias–variance trade-off is the same mathematics as covariance shrinkage, in the regression setting where it is easiest to see.</li>
+<li><a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> — the linear-algebra chapters on eigendecomposition, conditioning and matrix approximation behind the eigenvalue arguments used here.</li>
+<li><a href="https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/" target="_blank" rel="noopener">MIT OCW 18.06, Linear Algebra</a> — for symmetric matrices, positive definiteness, rank and what a near-singular inverse does to a solution.</li>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401, Finance Theory I</a> — the portfolio-choice foundations whose inputs this lesson interrogates.</li>
+<li><a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html" target="_blank" rel="noopener">Ken French Data Library</a> — the 25 and 100 sorted portfolios are the standard laboratory for reproducing the \(N/T\) problem on real data.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — <code>linalg.eigvalsh</code>, <code>linalg.cond</code> and <code>linalg.solve</code>, used throughout the lab above.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-investment-and-portfolio-management-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

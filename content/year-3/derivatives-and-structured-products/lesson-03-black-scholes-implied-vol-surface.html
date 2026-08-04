@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black–Scholes in practice: implied volatility, smile and surface — EFDS Companion</title>
+<meta name="description" content="The Black-Scholes formula with every term interpreted and verified by simulation: N(d2) as the risk-neutral probability of exercise and S N(d1) as the discounted expected share received conditional on exercise, the price cross-checked by closed form, Monte Carlo and a binomial tree; implied volatility defined as the inverse problem and solved by Newton-Raphson with vega and by bisection, with both failure modes run and a safe solver built; the volatility smile and skew generated from a fat-tailed model rather than asserted, the surface across strike and maturity, the term structure of implied volatility, and what it means to say the model is wrong but the price is right.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/derivatives-and-structured-products/lesson-03-black-scholes-implied-vol-surface" data-page-title="Black–Scholes and implied volatility" data-crumbs="EFDS Year 3|year3.html;Derivatives and Structured Products|content/year-3/derivatives-and-structured-products.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Black–Scholes in practice: implied volatility, smile and surface</h1>
+
+<h2>Learning objective</h2>
+<p>Use the Black–Scholes formula the way a desk uses it: as a translator between prices and volatilities rather than as a theory of what an option is worth. You will state the formula and interpret each of its four pieces, establishing that \(N(d_2)\) is the risk-neutral probability of exercise and that \(S_0N(d_1)\) is the discounted expected value of the share received conditional on exercise, and verify both by simulation; check a single price by three independent routes — closed form, Monte Carlo and a binomial tree; define implied volatility as the solution of an inverse problem, prove that the solution exists and is unique whenever the quote lies inside the no-arbitrage band, and compute it by Newton–Raphson using vega and by bisection, watching both converge; run two cases in which Newton–Raphson fails outright and build the bounds-checked solver that does not; generate a genuine volatility smile from a fat-tailed model and read it through the Black–Scholes lens, so that the smile is exhibited rather than asserted; extend the picture to the full surface across strike and maturity and to the term structure of at-the-money volatility; quantify what a single volatility costs by mispricing an entire strike ladder with it; and state precisely what a practitioner means by the claim that the model is wrong but the price is right.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="lesson-02-binomial-pricing-american-dividends.html">Lesson 2</a> watched the binomial price converge to a number it called the Black–Scholes value. This page states that formula, dissects it, and then does the thing that occupies most of a derivatives desk's day: inverting it. The <a href="../derivatives-and-structured-products.html">module hub</a> carries a worked Black–Scholes valuation and a runnable checker; implied volatility, the smile, the surface, the term structure and the numerics of the inverse problem are all new here. The Greeks are named in passing and developed in <a href="lesson-04-greeks-delta-hedging.html">lesson 4</a>.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>probability</strong> and <strong>quant-finance-applications</strong> and applies <strong>python</strong> and <strong>newton-raphson</strong>. It uses the lognormal and normal machinery of <a href="../../year-1/probability-and-statistics/lesson-02-continuous-distributions-normal.html">Continuous distributions and the normal</a>, the Monte Carlo estimation of <a href="../../foundation-companion/integration/lesson-09-monte-carlo-finance.html">Monte Carlo in finance</a>, and the root-finding discipline of <a href="../../foundation-companion/optimisation/lesson-06-numerical-optimisation-python.html">Numerical optimisation in Python</a>. It is the direct prerequisite for <a href="lesson-04-greeks-delta-hedging.html">lesson 4</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>The Black–Scholes model is on the official topic list, and it is also the piece of the syllabus most often learned in a form that will not survive contact with a screen. Learned as "the formula that gives the option's value", it invites the question of whether the market price is right or wrong. Learned as it is actually used — as a bijection between a price and a number called implied volatility — it stops being a valuation theory and becomes a unit of account. Option markets do not quote prices in pounds when they can help it. They quote volatilities, because a volatility is comparable across strikes, maturities and underlyings in a way that a premium in pounds is not.</p>
+<p>Three consequences follow immediately, and all three are examinable and interviewable. First, the inverse problem has to be solved numerically, which makes vega, Newton–Raphson and a bisection fallback part of the syllabus rather than an appendix to it. Second, when a whole ladder of strikes is converted to implied volatilities, the numbers are not equal — they trace a smile or a skew — and that is a direct measurement of the model's failure, visible from the inside. Third, the profession's response to that failure is not to abandon the formula but to feed it a different volatility at every strike and maturity, which is the volatility surface. A candidate who can explain why that is a defensible thing to do, and what it does and does not entitle one to conclude, has understood the model better than one who can only differentiate it.</p>
+<p>Beyond this module the same structure recurs. <a href="../financial-engineering-and-stochastic-calculus.html">Financial Engineering and Stochastic Calculus</a> derives the formula from Itô's lemma and the replicating argument; here it is taken as given and interrogated. <a href="../../year-2/econometrics-2/lesson-01-time-series-foundations.html">Econometrics 2</a> supplies the realised-volatility estimates against which implied volatility is compared, and the persistent gap between the two is the variance risk premium. And the habit of holding a model and its known failure in mind at the same time — using it because it is a convenient coordinate system, not because it is true — is the most transferable idea in quantitative finance.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-02-binomial-pricing-american-dividends.html">Lesson 2: binomial pricing</a> — risk-neutral valuation, and the limit this formula is.</li>
+<li><a href="../../year-1/probability-and-statistics/lesson-02-continuous-distributions-normal.html">Continuous distributions and the normal</a> — \(N(\cdot)\), the density \(\varphi(\cdot)\), and what a lognormal random variable is.</li>
+<li><a href="../../foundation-companion/integration/lesson-09-monte-carlo-finance.html">Monte Carlo in finance</a> — the simulation used here to verify the formula's two components.</li>
+<li><a href="../../foundation-companion/optimisation/lesson-06-numerical-optimisation-python.html">Numerical optimisation in Python</a> — Newton–Raphson, bracketing and convergence diagnosis.</li>
+<li><a href="lesson-01-forwards-futures-payoffs-parity.html">Lesson 1</a> — the no-arbitrage bounds that decide whether an implied volatility exists at all.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-derivatives-and-structured-products-l03"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Shrink the binomial tree's steps until they vanish. The terminal share price stops being a lattice and becomes a continuous distribution — lognormal, because the log price is a sum of many small independent moves and the central limit theorem does the rest. The option's price is still a discounted risk-neutral expectation; it has become an integral rather than a sum, and that integral can be evaluated in closed form. What comes out is the Black–Scholes formula.</p>
+<p>The formula reads as a difference of two things you would expect to see. A call holder who exercises receives the share and pays the strike. So the value ought to be "the present value of the share you get, in the states where you get it" minus "the present value of the cash you pay, in the states where you pay it". That is exactly what \(S_0N(d_1)-Ke^{-rT}N(d_2)\) is. The second term is transparent once you know that \(N(d_2)\) is the risk-neutral probability of exercise: it is the strike, discounted, weighted by the chance of paying it. The first term is subtler, because it is not \(S_0\) times a probability; it is the discounted expectation of the share <em>restricted to the states where the option finishes in the money</em>, and it happens to equal \(S_0\) times a different normal probability. The two \(N\) terms are not two versions of the same number, and treating \(N(d_1)\) as a probability of anything is a persistent error.</p>
+<p>Now turn the formula round. In practice you do not know \(\sigma\); you know the price, because it is on the screen. Everything else in the formula — the share price, the strike, the maturity, the rate — is observable. So there is exactly one unknown, and one equation. Solving it gives the <em>implied volatility</em>: the volatility that, fed into Black–Scholes, reproduces the quoted price. There is no formula for it, so it is found numerically, and because the price is strictly increasing in \(\sigma\) the answer is unique whenever the quote is not itself an arbitrage.</p>
+<p>Do that for every strike on the same underlying with the same maturity, and the punchline arrives. The implied volatilities are not equal. They are typically higher for low strikes than for high ones — a skew — and often curl up again at the far high strikes, making a smile. Since the model insists that a single \(\sigma\) describes the share, and the market's prices require a different \(\sigma\) at every strike, the market is telling us the model is false. It is telling us so in the model's own units, which is unusually polite. The profession's answer is to keep the formula and abandon the claim: quote a volatility per strike and maturity, build a surface out of them, and treat Black–Scholes as a translation device between the price you must pay and a number you can compare. That is what "the model is wrong but the price is right" means.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Model assumptions.</strong> The share price follows a geometric Brownian motion with constant volatility \(\sigma\) and no dividends; the risk-free rate \(r\) is constant; trading is continuous and frictionless; short selling is unrestricted; and there is no arbitrage. Under the risk-neutral measure \(S_T=S_0\exp\bigl((r-\tfrac12\sigma^{2})T+\sigma\sqrt{T}\,Z\bigr)\) with \(Z\sim\mathcal N(0,1)\), so \(S_T\) is lognormal.</p>
+<p><strong>The formula</strong> for a European call and put on a non-dividend-paying share:</p>
+$$c=S_0N(d_1)-Ke^{-rT}N(d_2),\qquad p=Ke^{-rT}N(-d_2)-S_0N(-d_1),$$
+$$d_1=\frac{\ln(S_0/K)+\bigl(r+\tfrac12\sigma^{2}\bigr)T}{\sigma\sqrt{T}},\qquad d_2=d_1-\sigma\sqrt{T}.$$
+<p>With a continuous dividend yield \(q\), replace \(S_0\) by \(S_0e^{-qT}\) throughout and \(r\) by \(r-q\) in the numerator of \(d_1\).</p>
+<p><strong>Interpretation of the terms.</strong> Under the risk-neutral measure,</p>
+$$\mathbb{Q}(S_T&gt;K)=N(d_2),\qquad e^{-rT}\,\mathbb{E}^{\mathbb{Q}}\bigl[S_T\mathbf{1}\{S_T&gt;K\}\bigr]=S_0N(d_1),$$
+<p>so \(c\) is the discounted expected share received minus the discounted expected strike paid, each restricted to the exercise states. \(N(d_1)\) is also the call's delta; it is <em>not</em> a probability of exercise.</p>
+<p><strong>Vega.</strong> \(\ \mathcal{V}=\dfrac{\partial c}{\partial\sigma}=S_0\varphi(d_1)\sqrt{T}&gt;0\), the same for a call and a put, where \(\varphi\) is the standard normal density.</p>
+<p><strong>Implied volatility.</strong> Given a quoted price \(c^{\text{mkt}}\), the implied volatility \(\sigma_{\text{imp}}\) solves \(c^{\text{BS}}(\sigma_{\text{imp}})=c^{\text{mkt}}\). Because \(c^{\text{BS}}\) is continuous and strictly increasing in \(\sigma\), rising from \(\max(S_0-Ke^{-rT},0)\) as \(\sigma\to0^{+}\) to \(S_0\) as \(\sigma\to\infty\), a solution exists and is unique for every quote strictly inside that band, and for no quote outside it.</p>
+<p><strong>Volatility smile / skew.</strong> The function \(K\mapsto\sigma_{\text{imp}}(K)\) at fixed \(T\). A <em>skew</em> is a monotone decrease in \(K\); a <em>smile</em> is a U shape. Under the model's own assumptions it would be flat.</p>
+<p><strong>Volatility surface.</strong> The map \((K,T)\mapsto\sigma_{\text{imp}}(K,T)\), usually quoted against moneyness \(K/S_0\) or \(K/F_{0,T}\).</p>
+<p><strong>Term structure and forward variance.</strong> Total implied variance is \(w(T)=\sigma_{\text{imp}}^{2}(T)\,T\); the forward variance between \(T_1\) and \(T_2\) is \(\bigl(w(T_2)-w(T_1)\bigr)/(T_2-T_1)\), which must be non-negative to preclude calendar arbitrage.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Use the closed form when the contract is European, the underlying pays at most a constant yield, and a number is needed quickly and repeatedly — which describes index options, currency options and every screen that quotes in volatility terms. Use a tree or a numerical scheme instead when there is an exercise decision, a discrete cash dividend or a path-dependent feature; the formula has no way to represent any of them.</p>
+<p>The signal that you are being asked an <em>implied</em>-volatility question rather than a pricing question is that a market price is supplied. When it is, the expected work is: check that the quote lies inside \([\max(S_0-Ke^{-rT},0),\,S_0]\); solve for \(\sigma\); and then say something about the answer relative to its neighbours — higher than the at-the-money level, in line with the skew, out of line and therefore worth a second look at the data. A bare number is half an answer.</p>
+<p>Two failure signals worth recognising on sight. If a solver returns a wildly large or a negative volatility, suspect the quote before the algorithm: a price outside the no-arbitrage band has no implied volatility, and no numerical method can manufacture one. If a solver returns different answers from different starting points, it has been run on an option whose vega is close to zero — far out of the money or very close to expiry — where the price carries almost no information about \(\sigma\) and the inverse problem is ill-conditioned even though it is well-posed.</p>
+
+<h2>Formula / method — from a quote to an implied volatility</h2>
+<div class="box method">
+<ol>
+<li><strong>Fix the inputs and their conventions.</strong> \(S_0\) is the spot at the same instant as the option quote; \(r\) is continuously compounded over the option's maturity, taken from the curve at that maturity; \(T\) is in years on the market's day-count.</li>
+<li><strong>Decide which price to invert.</strong> Mid, bid or ask — each gives a different implied volatility, and the bid–ask spread in volatility terms is the honest measure of how well determined the answer is.</li>
+<li><strong>Check the no-arbitrage band.</strong> A call quote must lie in \([\max(S_0-Ke^{-rT},0),\,S_0]\), a put quote in \([\max(Ke^{-rT}-S_0,0),\,Ke^{-rT}]\). Outside it, report that no implied volatility exists and treat the quote as stale or misaligned with the spot.</li>
+<li><strong>Bracket.</strong> Take \([\sigma_{\text{lo}},\sigma_{\text{hi}}]=[10^{-6},5]\) and confirm the model price straddles the quote.</li>
+<li><strong>Bisect</strong> until the bracket is narrow. Each iteration halves the interval, so 60 iterations reduce a bracket of 5 to about \(4\times10^{-18}\) — more than enough, and it cannot fail.</li>
+<li><strong>Polish with Newton–Raphson</strong> if speed matters: \(\sigma_{k+1}=\sigma_k-\bigl(c^{\text{BS}}(\sigma_k)-c^{\text{mkt}}\bigr)/\mathcal{V}(\sigma_k)\), which roughly squares the error each step near the root.</li>
+<li><strong>Guard the Newton step.</strong> Reject any step that leaves the bracket or makes \(\sigma\le0\), and fall back to a bisection step. Never divide by a vega below a tolerance.</li>
+<li><strong>Sanity-check the answer.</strong> Reprice at \(\sigma_{\text{imp}}\) and confirm the price is recovered; check that a put and a call at the same strike return the same implied volatility, which they must if parity holds in the data.</li>
+<li><strong>Place it on the surface.</strong> Plot or tabulate against moneyness and maturity, and read the answer in context: a single implied volatility means little; its position on the smile means a great deal.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Reading the formula: what \(N(d_2)\) and \(S_0N(d_1)\) actually are</h2>
+<p>The formula is a difference of two expectations, and identifying them removes most of the mystery.</p>
+<p><strong>The price as a restricted expectation.</strong> Risk-neutral valuation says</p>
+$$c=e^{-rT}\,\mathbb{E}^{\mathbb{Q}}\bigl[\max(S_T-K,0)\bigr]
+=e^{-rT}\,\mathbb{E}^{\mathbb{Q}}\bigl[S_T\mathbf{1}\{S_T&gt;K\}\bigr]-Ke^{-rT}\,\mathbb{Q}(S_T&gt;K).$$
+<p>The second piece is the strike, discounted, multiplied by the probability of paying it. The first is the discounted expectation of the share, but only over the states in which it is received.</p>
+<p><strong>Evaluating the probability.</strong> Under \(\mathbb{Q}\), \(\ln S_T=\ln S_0+(r-\tfrac12\sigma^{2})T+\sigma\sqrt{T}Z\) with \(Z\) standard normal. Then</p>
+$$\mathbb{Q}(S_T&gt;K)=\mathbb{Q}\Bigl(Z&gt;\frac{\ln(K/S_0)-(r-\tfrac12\sigma^{2})T}{\sigma\sqrt{T}}\Bigr)
+=N\Bigl(\frac{\ln(S_0/K)+(r-\tfrac12\sigma^{2})T}{\sigma\sqrt{T}}\Bigr)=N(d_2),$$
+<p>using the symmetry \(1-N(x)=N(-x)\). So \(d_2\) carries the drift \(r-\tfrac12\sigma^{2}\), which is the drift of the <em>log</em> price, and \(N(d_2)\) is the risk-neutral probability that the call finishes in the money. Note the qualifier: it is a probability under \(\mathbb{Q}\), not under the real-world measure, so it is not a forecast of exercise any more than the binomial \(q\) is a forecast of an up-move.</p>
+<p><strong>Evaluating the restricted expectation.</strong> Write \(S_T=S_0e^{(r-\sigma^{2}/2)T+\sigma\sqrt{T}Z}\) and integrate:</p>
+$$\mathbb{E}^{\mathbb{Q}}\bigl[S_T\mathbf{1}\{Z&gt;-d_2\}\bigr]=S_0e^{(r-\sigma^{2}/2)T}\int_{-d_2}^{\infty}e^{\sigma\sqrt{T}z}\varphi(z)\,dz .$$
+<p>Complete the square in the exponent: \(e^{\sigma\sqrt{T}z}\varphi(z)=e^{\sigma^{2}T/2}\varphi(z-\sigma\sqrt{T})\). Substituting \(y=z-\sigma\sqrt{T}\) turns the integral into \(e^{\sigma^{2}T/2}\int_{-d_2-\sigma\sqrt{T}}^{\infty}\varphi(y)\,dy=e^{\sigma^{2}T/2}N(d_2+\sigma\sqrt{T})=e^{\sigma^{2}T/2}N(d_1)\). Hence</p>
+$$e^{-rT}\mathbb{E}^{\mathbb{Q}}\bigl[S_T\mathbf{1}\{S_T&gt;K\}\bigr]=e^{-rT}S_0e^{(r-\sigma^{2}/2)T}e^{\sigma^{2}T/2}N(d_1)=S_0N(d_1).$$
+<p>The exponentials cancel exactly, which is why the first term is so deceptively clean. The step that produced \(d_1\) from \(d_2\) is the change of measure from the risk-neutral measure to the share-price measure — under which the share, rather than the bank account, is the unit of account — and \(N(d_1)\) is the probability of exercise <em>under that other measure</em>. That is the precise sense in which \(N(d_1)\) is a probability, and it is not the sense anyone means when they misquote it.</p>
+<p><strong>Both claims, verified by simulation.</strong> With \(S_0=152.40\), \(K=155\), \(r=4.2\%\), \(\sigma=26\%\), \(T=0.75\) and four million simulated terminal prices under \(\mathbb{Q}\) (seed 20260804):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Quantity</th><th>Monte Carlo</th><th>Closed form</th></tr></thead>
+<tbody>
+<tr><td>\(\mathbb{Q}(S_T&gt;K)\)</td><td>0.480882</td><td>\(N(d_2)=0.480932\)</td></tr>
+<tr><td>\(e^{-rT}\mathbb{E}^{\mathbb{Q}}[S_T\mathbf 1\{S_T&gt;K\}]\)</td><td>86.917985</td><td>\(S_0N(d_1)=86.926470\)</td></tr>
+<tr><td>\(Ke^{-rT}\mathbb{Q}(S_T&gt;K)\)</td><td>72.225473</td><td>\(Ke^{-rT}N(d_2)=72.232849\)</td></tr>
+<tr><td>\(\mathbb{E}^{\mathbb{Q}}[S_T]\)</td><td>157.266287</td><td>\(S_0e^{rT}=157.277010\)</td></tr>
+<tr><td>call price</td><td>14.692512 (±0.023162 at 95%)</td><td>14.693621</td></tr>
+</tbody>
+</table>
+</div>
+<p>The call estimate sits \(0.094\) standard errors from the closed form, so the agreement is what sampling error alone would produce. The last row of the table is the martingale check: the simulated share price grows at the risk-free rate, confirming that the simulation was run under \(\mathbb{Q}\) and not under some real-world drift. A binomial tree provides the third route: 14.693899 at 500 steps, and averaging the 2,000- and 2,001-step trees gives 14.694344, both within a thousandth of the closed form.</p>
+<p><strong>A reading worth carrying.</strong> Because \(0&lt;N(d_2)&lt;N(d_1)&lt;1\) always, and \(d_1&gt;d_2\) by exactly \(\sigma\sqrt{T}\), the gap between the two terms widens with volatility and with maturity. Deep in the money both tend to 1 and the call tends to \(S_0-Ke^{-rT}\), the forward's value from <a href="lesson-01-forwards-futures-payoffs-parity.html">lesson 1</a>. Deep out of the money both tend to 0. That is the whole shape of the formula in one sentence, and it is a useful check that an implementation has not gone astray.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>For \(S_0=90\), \(K=95\), \(r=3\%\), \(\sigma=25\%\), \(T=0.5\): (a) compute \(d_1\) and \(d_2\); (b) compute \(N(d_1)=0.447251\) and \(N(d_2)=0.378514\) into the formula and give the call price; (c) give the put by parity; (d) state, in one sentence each, what the two terms of the call price mean.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\ln(90/95)=-0.054067\); \(\sigma^{2}/2=0.03125\), so \((r+\sigma^{2}/2)T=(0.03+0.03125)(0.5)=0.030625\); \(\sigma\sqrt{T}=0.25\times0.707107=0.176777\). Then \(d_1=\dfrac{-0.054067+0.030625}{0.176777}=\dfrac{-0.023442}{0.176777}=-0.132609\) and \(d_2=-0.132609-0.176777=-0.309386\).</p>
+<p>(b) \(e^{-rT}=e^{-0.015}=0.985112\), so \(Ke^{-rT}=95\times0.985112=93.585634\). Then \(c=90(0.447251)-93.585634(0.378514)=40.252609-35.423472=4.829138\).</p>
+<p>(c) \(p=c-S_0+Ke^{-rT}=4.829138-90+93.585634=8.414772\).</p>
+<p>(d) \(S_0N(d_1)=40.252609\) is the present value of the share the holder receives, counted only in the states where the option is exercised. \(Ke^{-rT}N(d_2)=35.423472\) is the present value of the strike the holder pays, counted only in those same states; \(N(d_2)=0.378514\) is the risk-neutral probability of being in them.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — a price, then the inverse problem</h2>
+<p>This is the example to be able to run end to end. A share trades at \(S_0=152.40\). A European call struck at \(K=155\) expires in \(T=0.75\) years. The continuously compounded rate for that maturity is \(r=4.2\%\).</p>
+<p><strong>Part one — the forward problem.</strong> Suppose the volatility is \(\sigma=26\%\).</p>
+<p><em>Step 1.</em> \(\ln(S_0/K)=\ln(152.40/155)=-0.016916\).</p>
+<p><em>Step 2.</em> \(\sigma^{2}/2=0.26^{2}/2=0.0676/2=0.0338\), so \((r+\sigma^{2}/2)T=(0.042+0.0338)(0.75)=0.0758\times0.75=0.056850\).</p>
+<p><em>Step 3.</em> \(\sigma\sqrt{T}=0.26\sqrt{0.75}=0.26\times0.866025=0.225167\).</p>
+<p><em>Step 4.</em> \(d_1=\dfrac{-0.016916+0.056850}{0.225167}=\dfrac{0.039934}{0.225167}=0.177351\) and \(d_2=0.177351-0.225167=-0.047816\).</p>
+<p><em>Step 5.</em> \(N(d_1)=0.570384\) and \(N(d_2)=0.480932\). Note the sign pattern: \(d_2\) is negative, so the risk-neutral probability of exercise is a little under one half, which fits an option struck 1.7% above spot.</p>
+<p><em>Step 6.</em> \(e^{-rT}=e^{-0.0315}=0.968991\), so \(Ke^{-rT}=155\times0.968991=150.193598\).</p>
+<p><em>Step 7.</em> \(c=152.40(0.570384)-150.193598(0.480932)=86.926470-72.232849=14.693621\).</p>
+<p><em>Step 8 — the put, and a check.</em> By parity, \(p=c-S_0+Ke^{-rT}=14.693621-152.40+150.193598=12.487220\), and the direct put formula \(Ke^{-rT}N(-d_2)-S_0N(-d_1)\) returns the same 12.487220. Two independent routes to the price, and a third and fourth — Monte Carlo at 14.692512 with a 95% interval of \(\pm0.023162\), and a 500-step binomial tree at 14.693899 — are reported in the verification table above.</p>
+<p><em>Step 9 — vega, needed next.</em> \(\varphi(d_1)=\varphi(0.177351)=0.392717\), so \(\mathcal{V}=S_0\varphi(d_1)\sqrt{T}=152.40\times0.392717\times0.866025=51.831723\) per unit of volatility, that is \(0.5183\) per volatility point. A one-point rise in volatility, from 26% to 27%, adds about 52 pence to a call worth £14.69.</p>
+<p><strong>Part two — the inverse problem.</strong> Now forget \(\sigma\). The market quotes this call at \(c^{\text{mkt}}=16.40\). What volatility does that price imply?</p>
+<p><em>Step 10 — check that an answer exists.</em> The no-arbitrage band for the quote is \([\max(152.40-150.193598,0),\ 152.40]=[2.206402,\ 152.400000]\). The quote 16.40 sits inside it, and because the Black–Scholes price is strictly increasing in \(\sigma\) — its derivative, vega, is strictly positive — there is exactly one volatility that reproduces it.</p>
+<p><em>Step 11 — Newton–Raphson.</em> Start at \(\sigma_0=0.20\). The iteration is \(\sigma_{k+1}=\sigma_k-\bigl(c^{\text{BS}}(\sigma_k)-16.40\bigr)/\mathcal V(\sigma_k)\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Iteration</th><th>\(\sigma_k\)</th><th>Model price</th><th>Error</th><th>Vega</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.2000000000</td><td>11.5814753360</td><td>\(-4.8185\times10^{0}\)</td><td>51.890859</td></tr>
+<tr><td>2</td><td>0.2928588332</td><td>16.3957308702</td><td>\(-4.2691\times10^{-3}\)</td><td>51.766517</td></tr>
+<tr><td>3</td><td>0.2929413021</td><td>16.3999999923</td><td>\(-7.6803\times10^{-9}\)</td><td>51.766331</td></tr>
+<tr><td>4</td><td>0.2929413023</td><td>16.4000000000</td><td>\(-7.1054\times10^{-15}\)</td><td>51.766331</td></tr>
+</tbody>
+</table>
+</div>
+<p>The implied volatility is \(29.2941\%\). Watch the error column: it falls from \(4.8\) to \(4\times10^{-3}\) to \(8\times10^{-9}\) to \(7\times10^{-15}\). The number of correct digits roughly doubles at each step, which is the quadratic convergence Newton–Raphson delivers once it is near the root — and the reason a production solver uses it after a safe bracketing phase rather than instead of one.</p>
+<p><em>Step 12 — bisection, as the method that cannot fail.</em> Starting from the bracket \([0.0001,\ 3.0]\), each step halves the interval:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Iteration</th><th>Bracket</th><th>Midpoint</th><th>Model price</th><th>Error</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>[0.000100, 3.000000]</td><td>1.5000500</td><td>74.336525</td><td>\(+57.94\)</td></tr>
+<tr><td>2</td><td>[0.000100, 1.500050]</td><td>0.7500750</td><td>39.642044</td><td>\(+23.24\)</td></tr>
+<tr><td>3</td><td>[0.000100, 0.750075]</td><td>0.3750875</td><td>20.643469</td><td>\(+4.243\)</td></tr>
+<tr><td>4</td><td>[0.000100, 0.375088]</td><td>0.1875938</td><td>10.937709</td><td>\(-5.462\)</td></tr>
+<tr><td>5</td><td>[0.187594, 0.375088]</td><td>0.2813406</td><td>15.799328</td><td>\(-0.6007\)</td></tr>
+<tr><td>8</td><td>[0.281341, 0.304777]</td><td>0.2930590</td><td>16.406092</td><td>\(+6.09\times10^{-3}\)</td></tr>
+<tr><td>20</td><td>[0.292939, 0.292945]</td><td>0.2929417</td><td>16.400020</td><td>\(+1.99\times10^{-5}\)</td></tr>
+<tr><td>40</td><td>[0.292941, 0.292941]</td><td>0.2929413</td><td>16.400000</td><td>\(-4.02\times10^{-11}\)</td></tr>
+<tr><td>60</td><td>[0.292941, 0.292941]</td><td>0.2929413</td><td>16.400000</td><td>\(+7.11\times10^{-15}\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Bisection reaches the same \(0.2929413023\); the two answers differ by \(1.11\times10^{-16}\), which is one unit in the last place of a double. Bisection needed 60 iterations where Newton needed 4, and it is worth being explicit about the trade: bisection's error is guaranteed to fall by a factor of two per step and can never diverge, while Newton's error can fall much faster and can also leave the domain entirely, as the next section shows.</p>
+<p><strong>What to say about the answer.</strong> The market is paying 16.40 for an option that Black–Scholes values at 14.69 with a 26% volatility, and the difference is worth \(29.29-26.00=3.29\) volatility points. At a vega of about 0.52 per point, \(3.29\times0.5183=1.71\), which reconciles with the price gap \(16.40-14.69=1.71\) — a useful arithmetic check, and the reason desks think in vega-weighted terms. Whether 29.29% is high is not a question this option can answer on its own; it is answered by where the number sits on the smile and the term structure, which the next sections construct.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A six-month call struck at \(K=95\) on a share at \(S_0=90\) with \(r=3\%\) is quoted at 5.20. From the checkpoint above you know that at \(\sigma=25\%\) the model price is 4.829138 and vega is 25.166278. (a) Take one Newton–Raphson step and state the new volatility. (b) Reprice there and give the remaining error. (c) The exact implied volatility is 26.471992%; comment on the step's accuracy. (d) Confirm that an implied volatility exists at all.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) The error is \(f(\sigma_0)=4.829138-5.20=-0.370862\). The step is \(-f/\mathcal V=0.370862/25.166278=0.014736\), so \(\sigma_1=0.25+0.014736=0.264736\).</p>
+<p>(b) Repricing at \(\sigma_1=0.264736\) gives 5.200417, an error of \(+4.17\times10^{-4}\) — about four hundredths of a penny on a price of £5.20.</p>
+<p>(c) The step landed at 26.4736% against the exact 26.4720%, an error of \(1.65\times10^{-5}\) in volatility from a starting error of \(1.47\times10^{-2}\). One step reduced the volatility error by a factor of about 890, which is the quadratic behaviour: the error is roughly proportional to the square of the previous error, and a second step would take it to machine precision.</p>
+<p>(d) The no-arbitrage band for the call quote is \([\max(90-93.585634,0),\,90]=[0,\,90]\). The quote 5.20 is inside it, and vega is strictly positive, so a unique implied volatility exists.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Where the solvers fail, and the solver that does not</h2>
+<p>Newton–Raphson divides by vega, and vega is small in exactly the places where option quotes are least informative. Two failures, both run rather than described.</p>
+<p><strong>Failure 1 — a far out-of-the-money option started too low.</strong> Take \(K=230\) against a spot of 152.40, quoted at 0.12, and start the iteration at \(\sigma=0.05\). At that volatility the model price is 0 to machine precision and vega is \(1.19\times10^{-15}\). The Newton step is \(-f/\mathcal V=+1.011\times10^{14}\), and the second iterate is \(\sigma=1.011\times10^{14}\), where the model price is the upper bound 152.40 and vega has underflowed to exactly zero. The iteration is dead: there is no finite step back. Started instead at \(\sigma=1.20\) the same problem converges in nine iterations to 19.2714%, which bisection confirms. The lesson is not that Newton is unreliable but that its basin of attraction is small when the function is nearly flat, and a bad start is not recoverable.</p>
+<p><strong>Failure 2 — a quote that has no implied volatility.</strong> Take \(K=105\), deep in the money, quoted at 50.60. The no-arbitrage floor is \(S_0-Ke^{-rT}=152.40-105e^{-0.0315}=152.40-101.744050=50.655950\), so the quote is 0.005950 <em>below</em> the floor: it is an arbitrage, and no volatility reproduces it. Newton does not know that. It walks down through 0.400000, 0.277863, 0.217527, 0.173409, 0.107001 — with vega collapsing from 21.47 to \(3.20\times10^{-3}\) as it goes — and then takes a step of \(-17.50\), landing at \(\sigma=-17.396262\). A solver that reports that number, or that clips it to zero and reports 0%, has hidden a data problem inside a volatility.</p>
+<p><strong>The solver that handles both.</strong> Three defences, in order. Check the band first and refuse quotes outside it, returning a diagnosis rather than a number. Then bisect on a wide bracket, which cannot diverge. Then, if speed is needed, polish with Newton from a point already close to the root, rejecting any step that leaves the bracket. Running that solver on four quotes:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Strike</th><th>Quote</th><th>Implied volatility</th><th>Diagnosis</th></tr></thead>
+<tbody>
+<tr><td>155.0</td><td>16.40</td><td>29.294130%</td><td>converged</td></tr>
+<tr><td>230.0</td><td>0.12</td><td>19.271422%</td><td>converged</td></tr>
+<tr><td>105.0</td><td>50.60</td><td>none</td><td>quote below the no-arbitrage floor 50.655950</td></tr>
+<tr><td>155.0</td><td>200.00</td><td>none</td><td>quote above the cap \(S_0=152.40\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Two practical notes. The 230-strike answer of 19.27% is <em>correct</em> and also nearly meaningless in isolation: vega there is 4.75, so a one-penny change in the quote moves the implied volatility by about \(0.01/4.75=0.21\) volatility points, and a typical bid–ask spread on such an option would span several points. Report an implied volatility for a deep wing with its spread, or do not report it. And the second failure is the more common one in practice, because it usually arises from a timing mismatch: the option quote is a few seconds stale relative to the spot, so the pair is momentarily inconsistent. The right response is to refresh the data, not to widen the solver.</p>
+
+<h2>The smile: exhibited, not asserted</h2>
+<p>If the model were true, inverting every quoted price on the same underlying and maturity would return the same volatility, because there would be one \(\sigma\) generating all of them. It does not. To show why without pretending to quote a live market, the prices below are <em>generated</em> by a different model — one with fat tails and a crash risk — and then read through the Black–Scholes lens. They are not market quotes; they are a controlled experiment whose answer is known in advance.</p>
+<p><strong>The generating model.</strong> Merton's jump-diffusion adds a Poisson stream of sudden moves to a geometric Brownian motion. The share diffuses with volatility 20%; jumps arrive at rate \(\lambda=0.5\) per year; each jump multiplies the price by \(e^{Y}\) with \(Y\sim\mathcal N(-0.15,\,0.10^{2})\), so the mean proportional jump is \(e^{-0.15+0.005}-1=-0.134978\) — a typical jump is a 13.5% fall. The call price is a Poisson mixture of Black–Scholes prices, which is exact rather than simulated. Total variance per year is \(0.20^{2}+0.5(0.15^{2}+0.10^{2})=0.056250\), so the long-run volatility of this process is \(23.7171\%\).</p>
+<p><strong>The surface it produces.</strong> Each entry is the Black–Scholes implied volatility of the jump-model price, in per cent, with \(S_0=152.40\) and \(r=4.2\%\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Strike</th><th>\(K/S_0\)</th><th>1 month</th><th>3 months</th><th>6 months</th><th>1 year</th><th>2 years</th></tr></thead>
+<tbody>
+<tr><td>120.00</td><td>0.787</td><td>37.8049</td><td>28.3375</td><td>25.6992</td><td>24.5225</td><td>23.9985</td></tr>
+<tr><td>130.00</td><td>0.853</td><td>31.9687</td><td>26.0240</td><td>24.6742</td><td>24.0702</td><td>23.7898</td></tr>
+<tr><td>140.00</td><td>0.919</td><td>25.6171</td><td>24.1438</td><td>23.8340</td><td>23.6821</td><td>23.6045</td></tr>
+<tr><td>150.00</td><td>0.984</td><td>22.3323</td><td>22.9080</td><td>23.1834</td><td>23.3516</td><td>23.4393</td></tr>
+<tr><td>152.40</td><td>1.000</td><td>21.9568</td><td>22.6921</td><td>23.0525</td><td>23.2801</td><td>23.4023</td></tr>
+<tr><td>160.00</td><td>1.050</td><td>21.2528</td><td>22.1581</td><td>22.6923</td><td>23.0713</td><td>23.2914</td></tr>
+<tr><td>170.00</td><td>1.115</td><td>20.8637</td><td>21.6973</td><td>22.3225</td><td>22.8333</td><td>23.1587</td></tr>
+<tr><td>180.00</td><td>1.181</td><td>20.7793</td><td>21.4023</td><td>22.0411</td><td>22.6307</td><td>23.0390</td></tr>
+<tr><td>190.00</td><td>1.247</td><td>21.1689</td><td>21.2069</td><td>21.8237</td><td>22.4573</td><td>22.9306</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Four things this table says.</strong></p>
+<p><em>The volatilities are not equal, so the model is false.</em> At one month they run from 37.80% at the 120 strike to 20.78% at the 180 strike — a spread of seventeen volatility points on options written on the same share for the same date. No single \(\sigma\) can produce that column, and the demonstration is airtight because the prices were generated by something else.</p>
+<p><em>The shape is a skew with a smile at the far right.</em> Implied volatility falls monotonically from the low strikes to about \(K/S_0=1.18\) and then turns up again at 190. The skew comes from the jumps being <em>downward</em> on average, which fattens the left tail of the terminal distribution far more than the right; the upturn at the extreme right comes from the jump component fattening both tails relative to a lognormal, so very far out-of-the-money calls are also worth more than the model says.</p>
+<p><em>The skew flattens as maturity lengthens.</em> The 130-strike minus 180-strike spread is 4.6217 points at three months and 0.7508 points at two years. Jumps matter most over short horizons: over two years the diffusion accumulates enough variance for the central limit theorem to pull the terminal distribution back towards lognormal, and the smile relaxes. The same mechanism explains why the entire two-year column sits near 23%, close to the process's long-run 23.7171%.</p>
+<p><em>The at-the-money level is not the whole story.</em> A desk quoting only the at-the-money volatility would state 22.69% at three months and be wrong about every other strike, in a direction that depends on which side of the money it is.</p>
+<p><strong>What one volatility costs.</strong> Take the three-month at-the-money implied volatility of 22.6921% and price the entire three-month ladder with it:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Strike</th><th>True price</th><th>Priced at one \(\sigma\)</th><th>Error</th><th>Error %</th></tr></thead>
+<tbody>
+<tr><td>120.00</td><td>33.952791</td><td>33.728083</td><td>−0.224708</td><td>−0.66%</td></tr>
+<tr><td>130.00</td><td>24.581830</td><td>24.229637</td><td>−0.352193</td><td>−1.43%</td></tr>
+<tr><td>140.00</td><td>16.006028</td><td>15.704637</td><td>−0.301392</td><td>−1.88%</td></tr>
+<tr><td>150.00</td><td>9.033968</td><td>8.971019</td><td>−0.062949</td><td>−0.70%</td></tr>
+<tr><td>152.40</td><td>7.683795</td><td>7.683788</td><td>−0.000008</td><td>−0.00%</td></tr>
+<tr><td>160.00</td><td>4.301826</td><td>4.457728</td><td>+0.155902</td><td>+3.62%</td></tr>
+<tr><td>170.00</td><td>1.709311</td><td>1.922723</td><td>+0.213412</td><td>+12.49%</td></tr>
+<tr><td>180.00</td><td>0.568549</td><td>0.724102</td><td>+0.155553</td><td>+27.36%</td></tr>
+<tr><td>190.00</td><td>0.160313</td><td>0.240595</td><td>+0.080283</td><td>+50.08%</td></tr>
+</tbody>
+</table>
+</div>
+<p>The at-the-money strike is matched to eight decimal places, because the single volatility was calibrated there. Everything else is wrong, and the proportional error explodes in the wings — the 190 strike is overpriced by half its value. In absolute terms the largest error is 0.35 on a 24.58 option, which looks tolerable; in a book of thousands of contracts, and for a desk whose entire margin is a fraction of a point, it is not.</p>
+<p><strong>Why real markets show a skew.</strong> The experiment above proves that <em>some</em> departure from lognormality produces a smile; it does not prove which departure real markets embody. Three explanations are standard and are complementary rather than competing. Returns have <strong>fat tails</strong>: large moves occur far more often than a normal distribution allows, so options on both wings are worth more than the model says. There is <strong>crash risk</strong> specifically: equity indices fall further and faster than they rise, and falling markets are more volatile, so the left tail is fatter than the right — which produces a skew rather than a symmetric smile, and is the leverage effect in another vocabulary. And there is <strong>supply and demand for protection</strong>: institutions that hold equities are structurally long the underlying and short protection, so downside puts trade at a premium that is a price of insurance rather than a statement about the distribution. The persistent gap between implied and subsequently realised volatility — the variance risk premium — is evidence that the third mechanism is genuinely present and is not a modelling artefact.</p>
+
+<h2>The term structure, and "the model is wrong but the price is right"</h2>
+<p><strong>At-the-money volatility across maturity.</strong> Reading the same generated surface at the forward strike \(K=S_0e^{rT}\) for each maturity:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Maturity</th><th>Forward strike</th><th>Implied volatility</th><th>Total implied variance \(\sigma^{2}T\)</th></tr></thead>
+<tbody>
+<tr><td>1 month</td><td>152.9343</td><td>21.8863%</td><td>0.003992</td></tr>
+<tr><td>3 months</td><td>154.0086</td><td>22.5615%</td><td>0.012726</td></tr>
+<tr><td>6 months</td><td>155.6342</td><td>22.8896%</td><td>0.026197</td></tr>
+<tr><td>1 year</td><td>158.9371</td><td>23.0989%</td><td>0.053356</td></tr>
+<tr><td>2 years</td><td>165.7546</td><td>23.2133%</td><td>0.107771</td></tr>
+<tr><td>3 years</td><td>172.8646</td><td>23.2522%</td><td>0.162199</td></tr>
+<tr><td>5 years</td><td>188.0125</td><td>23.2835%</td><td>0.271061</td></tr>
+</tbody>
+</table>
+</div>
+<p>The level rises with maturity and flattens towards the process's long-run 23.7171%. The mechanism is that at short horizons the option's value is dominated by the diffusive part — a jump has probably not happened yet — while at long horizons the expected number of jumps grows linearly and the extra variance is fully priced. Real markets show term structures of both signs: upward-sloping in calm periods, when short-dated volatility is low and expected to rise, and sharply downward-sloping in a crisis, when short-dated volatility is extreme and expected to subside.</p>
+<p>The right way to read a term structure is through <em>total variance</em>, not volatility. The forward variance between one and two years is</p>
+$$\frac{w(2)-w(1)}{2-1}=\frac{0.107771-0.053356}{1}=0.054415,$$
+<p>so the market's view of the variance rate over that forward year corresponds to a volatility of \(\sqrt{0.054415}=23.3271\%\), a little above the one-year spot level of 23.0989%. This decomposition is the volatility analogue of forward rates, and the same discipline applies: total variance must be non-decreasing in \(T\) at a fixed strike, or a calendar spread would be an arbitrage.</p>
+<p><strong>What the slogan means.</strong> "The model is wrong but the price is right" is the practitioner's summary of the whole picture, and it has a precise content in three parts.</p>
+<p><em>The model is wrong.</em> Its central assumption — one constant volatility — is contradicted by its own outputs, in its own units, at every strike. That is not a subtle statistical failure; it is a seventeen-point spread in the one-month column above.</p>
+<p><em>The price is right.</em> When a desk quotes an option using an implied volatility taken from the surface, the formula is being used to convert a number that market participants have agreed on into a premium in pounds. The premium is whatever the market says it is; Black–Scholes contributes no view about its level. In that role the model is a coordinate system rather than a theory, and a coordinate system cannot be wrong, only inconvenient.</p>
+<p><em>What this does and does not license.</em> It licenses quoting, comparing and interpolating: implied volatility is monotone in price, so it is a faithful relabelling, and it makes options on different strikes, maturities and underlyings comparable. It does <em>not</em> license using one strike's implied volatility to price another strike — that is exactly the error the mispricing table quantifies. It does not license computing risk sensitivities as if the surface were flat, because a delta computed at a fixed \(\sigma\) ignores the fact that the volatility used moves with the strike and with spot; that is the sticky-strike-versus-sticky-delta question taken up in <a href="lesson-04-greeks-delta-hedging.html">lesson 4</a>. And it does not license valuing an exotic contract by plugging some average implied volatility into a Black–Scholes-style formula, because a payoff that depends on more than one point of the terminal distribution is sensitive to the shape of the smile, not only to its level — which is why <a href="lesson-05-spreads-exotics-structured-products.html">lesson 5</a> insists on decomposing structured products into pieces that can each be priced off the surface at their own strike.</p>
+
+<h2>Python lab — pricing, verifying, inverting, and building a smile</h2>
+<p>The blocks below run in the order shown and share their variables; block 2 uses the simulated terminal prices from block 1, and blocks 4 and 5 use the solver defined in block 4. Every output shown is the actual printed output of the block above it, and the Monte Carlo block uses a fixed seed so that its numbers reproduce exactly.</p>
+<p><strong>Block 1 — the formula and two independent checks.</strong></p>
+<pre><code>import math
+import numpy as np
+from math import log, sqrt, exp, erf, pi
+
+S0, K, r, sigma, T = 152.40, 155.0, 0.042, 0.26, 0.75
+
+def N(x):  return 0.5 * (1.0 + erf(x / sqrt(2.0)))
+def phi(x): return exp(-x*x/2.0) / sqrt(2.0*pi)
+
+def bs_call(S, K, r, s, T):
+    if s &lt;= 0 or T &lt;= 0:
+        return max(S - K*exp(-r*T), 0.0)
+    d1 = (log(S/K) + (r + s*s/2)*T) / (s*sqrt(T))
+    d2 = d1 - s*sqrt(T)
+    return S*N(d1) - K*exp(-r*T)*N(d2)
+
+def bs_vega(S, K, r, s, T):
+    if s &lt;= 0 or T &lt;= 0:
+        return 0.0
+    d1 = (log(S/K) + (r + s*s/2)*T) / (s*sqrt(T))
+    return S*phi(d1)*sqrt(T)
+
+print("BLOCK 1 - Black-Scholes, then the same price by two other routes")
+d1 = (log(S0/K) + (r + sigma**2/2)*T) / (sigma*sqrt(T))
+d2 = d1 - sigma*sqrt(T)
+call = bs_call(S0, K, r, sigma, T)
+put  = call - S0 + K*exp(-r*T)
+print(f"  ln(S/K)={log(S0/K):+.6f}   (r+s^2/2)T={(r+sigma**2/2)*T:.6f}   s*sqrt(T)={sigma*sqrt(T):.6f}")
+print(f"  d1={d1:+.6f}  d2={d2:+.6f}  N(d1)={N(d1):.6f}  N(d2)={N(d2):.6f}")
+print(f"  S*N(d1)={S0*N(d1):.6f}   K e^-rT N(d2)={K*exp(-r*T)*N(d2):.6f}")
+print(f"  call={call:.6f}   put (by parity)={put:.6f}   vega={bs_vega(S0,K,r,sigma,T):.6f} per unit of sigma")
+
+rng = np.random.default_rng(20260804)
+n_paths = 4_000_000
+Z  = rng.standard_normal(n_paths)
+ST = S0*np.exp((r - sigma**2/2)*T + sigma*sqrt(T)*Z)
+pay = np.maximum(ST - K, 0.0)
+mc, se = exp(-r*T)*pay.mean(), exp(-r*T)*pay.std(ddof=1)/sqrt(n_paths)
+print(f"  Monte Carlo ({n_paths:,} paths, seed 20260804): {mc:.6f} +/- {1.96*se:.6f} at 95%   z-score {(mc-call)/se:+.3f}")
+
+def crr(S0, K, r, s, T, n):
+    dt = T/n; u = exp(s*sqrt(dt)); d = 1/u; R = exp(r*dt); q = (R-d)/(u-d)
+    V = [max(S0*u**(n-j)*d**j - K, 0.0) for j in range(n+1)]
+    for i in range(n-1, -1, -1):
+        V = [(q*V[j] + (1-q)*V[j+1])/R for j in range(i+1)]
+    return V[0]
+t2000, t2001 = crr(S0,K,r,sigma,T,2000), crr(S0,K,r,sigma,T,2001)
+print(f"  binomial n=500: {crr(S0,K,r,sigma,T,500):.6f};  n=2000: {t2000:.6f};  n=2001: {t2001:.6f};"
+      f"  averaged: {(t2000+t2001)/2:.6f}")</code></pre>
+<pre class="expected-output">BLOCK 1 - Black-Scholes, then the same price by two other routes
+  ln(S/K)=-0.016916   (r+s^2/2)T=0.056850   s*sqrt(T)=0.225167
+  d1=+0.177351  d2=-0.047816  N(d1)=0.570384  N(d2)=0.480932
+  S*N(d1)=86.926470   K e^-rT N(d2)=72.232849
+  call=14.693621   put (by parity)=12.487220   vega=51.831723 per unit of sigma
+  Monte Carlo (4,000,000 paths, seed 20260804): 14.692512 +/- 0.023162 at 95%   z-score -0.094
+  binomial n=500: 14.693899;  n=2000: 14.694813;  n=2001: 14.693875;  averaged: 14.694344</pre>
+
+<p><strong>Block 2 — the two \(N\) terms identified.</strong> These four lines are the difference between reciting the formula and understanding it.</p>
+<pre><code>print()
+print("BLOCK 2 - what N(d2) and S*N(d1) actually are")
+exercised = ST &gt; K
+print(f"  risk-neutral probability of finishing in the money:")
+print(f"    Monte Carlo {exercised.mean():.6f}   N(d2) = {N(d2):.6f}")
+print(f"  discounted expected share received, conditional on exercise:")
+print(f"    Monte Carlo {exp(-r*T)*(ST*exercised).mean():.6f}   S0*N(d1) = {S0*N(d1):.6f}")
+print(f"  discounted expected strike paid, conditional on exercise:")
+print(f"    Monte Carlo {exp(-r*T)*K*exercised.mean():.6f}   K e^-rT N(d2) = {K*exp(-r*T)*N(d2):.6f}")
+print(f"  martingale check: E^Q[S_T] = {ST.mean():.6f} against S0 e^rT = {S0*exp(r*T):.6f}")</code></pre>
+<pre class="expected-output">
+BLOCK 2 - what N(d2) and S*N(d1) actually are
+  risk-neutral probability of finishing in the money:
+    Monte Carlo 0.480882   N(d2) = 0.480932
+  discounted expected share received, conditional on exercise:
+    Monte Carlo 86.917985   S0*N(d1) = 86.926470
+  discounted expected strike paid, conditional on exercise:
+    Monte Carlo 72.225473   K e^-rT N(d2) = 72.232849
+  martingale check: E^Q[S_T] = 157.266287 against S0 e^rT = 157.277010</pre>
+
+<p><strong>Block 3 — the inverse problem, both ways.</strong></p>
+<pre><code>print()
+print("BLOCK 3 - implied volatility: Newton-Raphson, then bisection")
+market = 16.40
+print(f"  market price {market:.2f}; Newton-Raphson from sigma = 0.20")
+s = 0.20
+for i in range(1, 7):
+    f = bs_call(S0, K, r, s, T) - market
+    v = bs_vega(S0, K, r, s, T)
+    print(f"    iteration {i}: sigma={s:.10f}  model price={f+market:.10f}  error={f:+.4e}  vega={v:.6f}")
+    if abs(f) &lt; 1e-12:
+        break
+    s -= f/v
+print(f"  Newton-Raphson implied volatility = {s:.10f}")
+
+lo, hi = 1e-4, 3.0
+print("  bisection on the bracket [0.0001, 3.0]")
+for i in range(1, 61):
+    mid = (lo + hi)/2
+    pm  = bs_call(S0, K, r, mid, T)
+    if i &lt;= 8 or i in (20, 40, 60):
+        print(f"    iteration {i:2d}: lo={lo:.10f}  hi={hi:.10f}  mid={mid:.10f}  price={pm:.8f}  error={pm-market:+.3e}")
+    if pm &lt; market: lo = mid
+    else:           hi = mid
+print(f"  bisection implied volatility = {(lo+hi)/2:.10f};  the two methods differ by {abs((lo+hi)/2 - s):.2e}")</code></pre>
+<pre class="expected-output">
+BLOCK 3 - implied volatility: Newton-Raphson, then bisection
+  market price 16.40; Newton-Raphson from sigma = 0.20
+    iteration 1: sigma=0.2000000000  model price=11.5814753360  error=-4.8185e+00  vega=51.890859
+    iteration 2: sigma=0.2928588332  model price=16.3957308702  error=-4.2691e-03  vega=51.766517
+    iteration 3: sigma=0.2929413021  model price=16.3999999923  error=-7.6803e-09  vega=51.766331
+    iteration 4: sigma=0.2929413023  model price=16.4000000000  error=-7.1054e-15  vega=51.766331
+  Newton-Raphson implied volatility = 0.2929413023
+  bisection on the bracket [0.0001, 3.0]
+    iteration  1: lo=0.0001000000  hi=3.0000000000  mid=1.5000500000  price=74.33652508  error=+5.794e+01
+    iteration  2: lo=0.0001000000  hi=1.5000500000  mid=0.7500750000  price=39.64204371  error=+2.324e+01
+    iteration  3: lo=0.0001000000  hi=0.7500750000  mid=0.3750875000  price=20.64346883  error=+4.243e+00
+    iteration  4: lo=0.0001000000  hi=0.3750875000  mid=0.1875937500  price=10.93770862  error=-5.462e+00
+    iteration  5: lo=0.1875937500  hi=0.3750875000  mid=0.2813406250  price=15.79932759  error=-6.007e-01
+    iteration  6: lo=0.2813406250  hi=0.3750875000  mid=0.3282140625  price=18.22442666  error=+1.824e+00
+    iteration  7: lo=0.2813406250  hi=0.3282140625  mid=0.3047773437  price=17.01254593  error=+6.125e-01
+    iteration  8: lo=0.2813406250  hi=0.3047773437  mid=0.2930589844  price=16.40609195  error=+6.092e-03
+    iteration 20: lo=0.2929388254  hi=0.2929445473  mid=0.2929416863  price=16.40001988  error=+1.988e-05
+    iteration 40: lo=0.2929413023  hi=0.2929413023  mid=0.2929413023  price=16.40000000  error=-4.024e-11
+    iteration 60: lo=0.2929413023  hi=0.2929413023  mid=0.2929413023  price=16.40000000  error=+7.105e-15
+  bisection implied volatility = 0.2929413023;  the two methods differ by 1.11e-16</pre>
+
+<p><strong>Block 4 — the two failures, then a solver that survives them.</strong></p>
+<pre><code>print()
+print("BLOCK 4 - where Newton-Raphson fails, and the solver that does not")
+def newton_trace(K_, market_, start, label, iters=6):
+    print(f"  {label}: K={K_}, quote={market_}, start sigma={start}")
+    print(f"    no-arbitrage band for the quote: [{max(S0-K_*exp(-r*T),0.0):.6f}, {S0:.6f}]")
+    s = start
+    for i in range(1, iters+1):
+        f = bs_call(S0, K_, r, s, T) - market_
+        v = bs_vega(S0, K_, r, s, T)
+        step = (-f/v) if v &gt; 1e-300 else float('inf')
+        print(f"    iteration {i}: sigma={s:.8f}  price={f+market_:.8f}  vega={v:.4e}  step={step:+.6e}")
+        if v &lt;= 1e-300 or abs(f) &lt; 1e-12:
+            print("    the derivative has underflowed; Newton-Raphson cannot continue")
+            break
+        s -= f/v
+        if s &lt;= 0:
+            print(f"    Newton-Raphson stepped to sigma={s:.6f}, outside the domain -- it has failed")
+            break
+
+newton_trace(230.0, 0.12, 0.05, "(a) deep out of the money, started too low")
+newton_trace(105.0, 50.60, 0.40, "(b) a quote below the no-arbitrage floor")
+
+def implied_vol(price, S, K_, r, T, tol=1e-10):
+    """Bounds check, then bisection to a safe bracket, then Newton-Raphson to polish."""
+    floor_, cap = max(S - K_*exp(-r*T), 0.0), S
+    if not (floor_ - 1e-12 &lt;= price &lt;= cap + 1e-12):
+        return None, f"quote {price} lies outside the no-arbitrage band [{floor_:.6f}, {cap:.6f}]"
+    lo, hi = 1e-6, 5.0
+    for _ in range(60):
+        mid = (lo + hi)/2
+        if bs_call(S, K_, r, mid, T) &lt; price: lo = mid
+        else:                                 hi = mid
+    s, steps = (lo + hi)/2, 0
+    for _ in range(20):
+        f = bs_call(S, K_, r, s, T) - price
+        v = bs_vega(S, K_, r, s, T)
+        if abs(f) &lt; tol or v &lt; 1e-12: break
+        s -= f/v; steps += 1
+    return s, f"converged after 60 bisections and {steps} Newton steps"
+
+for K_, q_ in [(155.0, 16.40), (230.0, 0.12), (105.0, 50.60), (155.0, 200.0)]:
+    v_, msg = implied_vol(q_, S0, K_, r, T)
+    shown = "none" if v_ is None else f"{v_*100:.6f}%"
+    print(f"  safe solver: K={K_:6.1f} quote={q_:7.2f} -&gt; implied vol {shown:&gt;12s}   ({msg})")</code></pre>
+<pre class="expected-output">
+BLOCK 4 - where Newton-Raphson fails, and the solver that does not
+  (a) deep out of the money, started too low: K=230.0, quote=0.12, start sigma=0.05
+    no-arbitrage band for the quote: [0.000000, 152.400000]
+    iteration 1: sigma=0.05000000  price=0.00000000  vega=1.1869e-15  step=+1.011065e+14
+    iteration 2: sigma=101106547893793.95312500  price=152.40000000  vega=0.0000e+00  step=+inf
+    the derivative has underflowed; Newton-Raphson cannot continue
+  (b) a quote below the no-arbitrage floor: K=105.0, quote=50.6, start sigma=0.4
+    no-arbitrage band for the quote: [50.655950, 152.400000]
+    iteration 1: sigma=0.40000000  price=53.22180125  vega=2.1466e+01  step=-1.221367e-01
+    iteration 2: sigma=0.27786327  price=51.22938257  vega=1.0431e+01  step=-6.033596e-02
+    iteration 3: sigma=0.21752731  price=50.78943389  vega=4.2938e+00  step=-4.411838e-02
+    iteration 4: sigma=0.17340892  price=50.67635070  vega=1.1497e+00  step=-6.640794e-02
+    iteration 5: sigma=0.10700098  price=50.65596529  vega=3.1974e-03  step=-1.750326e+01
+    Newton-Raphson stepped to sigma=-17.396262, outside the domain -- it has failed
+  safe solver: K= 155.0 quote=  16.40 -&gt; implied vol   29.294130%   (converged after 60 bisections and 0 Newton steps)
+  safe solver: K= 230.0 quote=   0.12 -&gt; implied vol   19.271422%   (converged after 60 bisections and 0 Newton steps)
+  safe solver: K= 105.0 quote=  50.60 -&gt; implied vol         none   (quote 50.6 lies outside the no-arbitrage band [50.655950, 152.400000])
+  safe solver: K= 155.0 quote= 200.00 -&gt; implied vol         none   (quote 200.0 lies outside the no-arbitrage band [2.206402, 152.400000])</pre>
+
+<p><strong>Block 5 — the smile, generated and then measured.</strong> The prices come from a jump-diffusion; the volatilities come from inverting Black–Scholes on those prices. Nothing here is a market quote.</p>
+<pre><code>print()
+print("BLOCK 5 - a smile, generated rather than asserted")
+from math import factorial
+def merton_call(S, K_, r, s, T, lam, muJ, dJ, nmax=60):
+    """Merton jump-diffusion call: a Poisson mixture of Black-Scholes prices."""
+    m    = exp(muJ + dJ*dJ/2) - 1.0
+    lamp = lam*(1 + m)
+    total = 0.0
+    for k in range(nmax):
+        w  = exp(-lamp*T)*(lamp*T)**k/factorial(k)
+        sk = sqrt(s*s + k*dJ*dJ/T)
+        rk = r - lam*m + k*log(1 + m)/T
+        total += w*bs_call(S, K_, rk, sk, T)
+    return total
+
+s_diff, lam, muJ, dJ = 0.20, 0.50, -0.15, 0.10
+print(f"  jump model: diffusive vol {s_diff:.0%}, {lam} jumps per year, mean log jump {muJ:+.0%}, jump sd {dJ:.0%}")
+print(f"  mean proportional jump m = {exp(muJ+dJ*dJ/2)-1:+.6f};  total variance {s_diff**2 + lam*(muJ**2+dJ**2):.6f}"
+      f"  (vol {sqrt(s_diff**2 + lam*(muJ**2+dJ**2)):.4%})")
+mats = [1/12, 0.25, 0.5, 1.0, 2.0]
+print("  Black-Scholes implied volatility (%) of jump-model prices")
+print("     K      K/S    " + "".join(f"  T={t:6.4f}" for t in mats))
+for K_ in (120, 130, 140, 150, 152.40, 160, 170, 180, 190):
+    row = []
+    for T_ in mats:
+        pr = merton_call(S0, K_, r, s_diff, T_, lam, muJ, dJ)
+        iv, _ = implied_vol(pr, S0, K_, r, T_)
+        row.append(iv)
+    print(f"  {K_:7.2f}  {K_/S0:6.3f}  " + "".join(f"  {100*x:8.4f}" for x in row))
+
+print("  at-the-money-forward term structure")
+for T_ in (1/12, 0.25, 0.5, 1.0, 2.0, 3.0, 5.0):
+    Kf = S0*exp(r*T_)
+    iv, _ = implied_vol(merton_call(S0, Kf, r, s_diff, T_, lam, muJ, dJ), S0, Kf, r, T_)
+    print(f"    T={T_:6.4f}  forward strike {Kf:8.4f}  implied vol {100*iv:.4f}%")
+
+print("  what one sigma costs: every 3-month strike priced at the 22.6921% at-the-money implied vol")
+one, T3 = 0.226921, 0.25
+print("       K     jump-model price   one-sigma price      error     % error")
+for K_ in (120, 130, 140, 150, 152.40, 160, 170, 180, 190):
+    tr = merton_call(S0, K_, r, s_diff, T3, lam, muJ, dJ)
+    bb = bs_call(S0, K_, r, one, T3)
+    print(f"    {K_:7.2f}  {tr:15.6f}  {bb:16.6f}  {bb-tr:+10.6f}  {100*(bb-tr)/tr:+8.2f}%")</code></pre>
+<pre class="expected-output">
+BLOCK 5 - a smile, generated rather than asserted
+  jump model: diffusive vol 20%, 0.5 jumps per year, mean log jump -15%, jump sd 10%
+  mean proportional jump m = -0.134978;  total variance 0.056250  (vol 23.7171%)
+  Black-Scholes implied volatility (%) of jump-model prices
+     K      K/S      T=0.0833  T=0.2500  T=0.5000  T=1.0000  T=2.0000
+   120.00   0.787     37.8049   28.3375   25.6992   24.5225   23.9985
+   130.00   0.853     31.9687   26.0240   24.6742   24.0702   23.7898
+   140.00   0.919     25.6171   24.1438   23.8340   23.6821   23.6045
+   150.00   0.984     22.3323   22.9080   23.1834   23.3516   23.4393
+   152.40   1.000     21.9568   22.6921   23.0525   23.2801   23.4023
+   160.00   1.050     21.2528   22.1581   22.6923   23.0713   23.2914
+   170.00   1.115     20.8637   21.6973   22.3225   22.8333   23.1587
+   180.00   1.181     20.7793   21.4023   22.0411   22.6307   23.0390
+   190.00   1.247     21.1689   21.2069   21.8237   22.4573   22.9306
+  at-the-money-forward term structure
+    T=0.0833  forward strike 152.9343  implied vol 21.8863%
+    T=0.2500  forward strike 154.0086  implied vol 22.5615%
+    T=0.5000  forward strike 155.6342  implied vol 22.8896%
+    T=1.0000  forward strike 158.9371  implied vol 23.0989%
+    T=2.0000  forward strike 165.7546  implied vol 23.2133%
+    T=3.0000  forward strike 172.8646  implied vol 23.2522%
+    T=5.0000  forward strike 188.0125  implied vol 23.2835%
+  what one sigma costs: every 3-month strike priced at the 22.6921% at-the-money implied vol
+       K     jump-model price   one-sigma price      error     % error
+     120.00        33.952791         33.728083   -0.224708     -0.66%
+     130.00        24.581830         24.229637   -0.352193     -1.43%
+     140.00        16.006028         15.704637   -0.301392     -1.88%
+     150.00         9.033968          8.971019   -0.062949     -0.70%
+     152.40         7.683795          7.683788   -0.000008     -0.00%
+     160.00         4.301826          4.457728   +0.155902     +3.62%
+     170.00         1.709311          1.922723   +0.213412    +12.49%
+     180.00         0.568549          0.724102   +0.155553    +27.36%
+     190.00         0.160313          0.240595   +0.080283    +50.08%</pre>
+
+<h2>Debugging task — vega in the wrong units</h2>
+<p>This is a <strong>debugging task</strong>. The solver below is a correct Newton–Raphson iteration except that its derivative is vega expressed <em>per volatility point</em> rather than per unit of volatility — the form a trading system displays, because 0.52 is more readable than 51.83. Run it, watch the first step, and say precisely how large the error in the step is and what it does to the iteration. <em>The output below is the output of the broken code as written.</em></p>
+<pre><code>print()
+print("BLOCK 6 - an implied-vol solver with vega in the wrong units (debugging task)")
+s = 0.20
+for i in range(1, 7):
+    f = bs_call(S0, K, r, s, T) - 16.40
+    v_point = bs_vega(S0, K, r, s, T)/100.0        # &lt;-- suspect line: vega per volatility POINT
+    if v_point &lt;= 0.0:
+        print(f"    iteration {i}: sigma={s:.8f}  price={f+16.40:.8f}  'vega'={v_point:.6f}"
+              f"  -- the derivative has underflowed, the iteration is stuck")
+        break
+    print(f"    iteration {i}: sigma={s:.8f}  price={f+16.40:.8f}  'vega'={v_point:.6f}  step={-f/v_point:+.6f}")
+    if abs(f) &lt; 1e-12:
+        break
+    s -= f/v_point
+    if s &lt;= 0:
+        print(f"    the iteration has left the domain at sigma={s:.6f}")
+        break
+print(f"  the correct implied volatility is 0.292941")</code></pre>
+<pre class="expected-output">
+BLOCK 6 - an implied-vol solver with vega in the wrong units (debugging task)
+    iteration 1: sigma=0.20000000  price=11.58147534  'vega'=0.518909  step=+9.285883
+    iteration 2: sigma=9.48588332  price=152.39394904  'vega'=0.000113  step=-1199188.561909
+    the iteration has left the domain at sigma=-1199179.076026
+  the correct implied volatility is 0.292941</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> <code>v_point = bs_vega(...)/100.0</code> divides the derivative by 100, so the Newton step \(-f/\mathcal V\) is multiplied by 100. The correction is to remove the division:</p>
+<pre><code>    v = bs_vega(S0, K, r, s, T)                   # per unit of sigma, matching the units of the step</code></pre>
+<p>With that change the iteration reproduces block 3: 0.2000000000, 0.2928588332, 0.2929413021, 0.2929413023.</p>
+<p><strong>The arithmetic of the failure.</strong> At \(\sigma=0.20\) the pricing error is \(-4.818525\) and the true vega is \(51.890859\), so the correct step is \(+0.092859\), landing at \(0.292859\) — inside a thousandth of the answer. The broken derivative is \(0.518909\), giving a step of \(+9.285883\), a hundred times too large, and the iterate lands at \(\sigma=9.485883\). There the model price is \(152.393949\), effectively the upper bound \(S_0=152.40\), and vega has collapsed to \(0.000113\). The next step is \(-1{,}199{,}188.56\), and the iteration leaves the domain entirely. One misplaced factor of 100 turned a four-step convergence into a divergence in two steps.</p>
+<p><strong>Why the units are worth stating explicitly.</strong> Vega is a derivative with respect to \(\sigma\) measured as a decimal, so its units are price per unit of volatility: 51.83 means that raising \(\sigma\) from 0.26 to 1.26 would raise the price by about 51.83 — an extrapolation nobody would make, which is why desks quote \(\mathcal V/100=0.5183\), the change for a one-point move. Both numbers are correct and they answer different questions. The rule that prevents the error is that any derivative used inside a Newton step must be expressed in the same units as the variable being stepped: if \(\sigma\) is a decimal, vega must be per unit of decimal.</p>
+<p><strong>How to catch it without reading the code.</strong> Three diagnostics. A first Newton step that overshoots by two orders of magnitude is a units error far more often than a bug in the pricer. A finite-difference check settles it in one line: \(\bigl(c(\sigma+10^{-5})-c(\sigma-10^{-5})\bigr)/(2\times10^{-5})\) returns 51.89, matching the analytic vega and not the displayed one. And a solver that always converges when it is bracketed and always diverges when it is not is behaving like one with a mis-scaled derivative — which is the argument for bracketing first and polishing second, since the safe solver in block 4 would have returned the right answer even with this bug present.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Misreading the two \(N\) terms.</strong> Three faces. (i) Calling \(N(d_1)\) the probability of exercise — it is the call's delta, and it is the exercise probability only under a different measure in which the share is the numeraire; the exercise probability under \(\mathbb{Q}\) is \(N(d_2)\), and in the worked example the two are 0.570384 and 0.480932, nine percentage points apart. (ii) Calling \(N(d_2)\) a real-world probability and using it to forecast — it is a risk-neutral quantity, exactly like the binomial \(q\) of <a href="lesson-02-binomial-pricing-american-dividends.html">lesson 2</a>. (iii) Reading \(S_0N(d_1)\) as "the share times the chance of getting it"; it is a restricted expectation that happens to factor that way. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Inverting a quote without checking that it can be inverted.</strong> Two faces. (i) Feeding a solver a price outside \([\max(S_0-Ke^{-rT},0),\,S_0]\) and reporting whatever it returns; in the run above a call quoted at 50.60 against a floor of 50.655950 drove Newton–Raphson to \(\sigma=-17.396262\). (ii) Reporting an implied volatility from a deep wing without its uncertainty: at the 230 strike vega is 4.75, so a penny of quote error is 0.21 volatility points, and the bid–ask spread there covers several points. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Using one volatility across the surface, or mismatched units inside the solver.</strong> Two faces. (i) Taking the at-the-money implied volatility and pricing other strikes with it: on the generated three-month ladder that overprices the 190 strike by 50.08% and underprices the 130 strike by 1.43%, while matching the at-the-money strike exactly — the pattern that makes the error invisible if only one strike is checked. (ii) Mixing vega per unit of \(\sigma\) with vega per volatility point inside a Newton step, which scales the step by 100 and diverges in two iterations, as the debugging task shows. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>probability-misinterpretation</code> trap survives because both \(N\) terms are numbers between 0 and 1 sitting next to each other. The correction is to derive the price once as \(e^{-rT}\mathbb{E}^{\mathbb{Q}}[S_T\mathbf1]-Ke^{-rT}\mathbb{Q}(S_T&gt;K)\) and to label the two brackets before evaluating them; after that the roles are hard to swap. A quick self-test: \(N(d_1)\) must always exceed \(N(d_2)\), since \(d_1-d_2=\sigma\sqrt{T}&gt;0\), so a computation returning the reverse ordering has an error in it regardless of interpretation.</p>
+<p>The <code>conditions-ignored</code> trap is closed by making the bounds check the first line of the solver rather than a comment near it, and by returning a diagnosis rather than a number when it fails. When the bound is violated in live data the usual cause is a timing mismatch between the option quote and the spot, so the correct response is to re-fetch rather than to widen the search. A second habit worth building: alongside every implied volatility, compute the volatility implied by the bid and by the ask, and report the interval.</p>
+<p>The <code>units-scaling</code> trap is best caught by finite differences. Any analytic derivative in a pricing library should be checked once against \(\bigl(f(x+h)-f(x-h)\bigr)/(2h)\) with \(h=10^{-5}\); for the worked example that returns 51.89 rather than 0.5189, which localises the error immediately. And a Newton step that overshoots by roughly two orders of magnitude should prompt a units check before anything else, since a genuine modelling error rarely produces so round a factor.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Inputs taken at the same instant: spot, quote and rate for the option's own maturity.</li>
+<li>\(T\) in years, \(r\) continuously compounded, dividends handled by \(S_0e^{-qT}\) if present.</li>
+<li>\(d_1\) and \(d_2\) computed and \(d_1-d_2=\sigma\sqrt{T}\) confirmed.</li>
+<li>Price checked by parity, and where it matters by a second route — tree or simulation.</li>
+<li>\(N(d_2)\) read as the risk-neutral exercise probability; \(N(d_1)\) read as the delta, never as an exercise probability.</li>
+<li>No-arbitrage band checked before any inversion; a quote outside it reported as a data problem.</li>
+<li>Bracket first, bisect, then polish with Newton–Raphson; every Newton step guarded against leaving the bracket or the domain.</li>
+<li>Vega expressed in the same units as the variable being stepped; analytic derivatives finite-difference checked once.</li>
+<li>Implied volatility reported with the spread implied by bid and ask, especially in the wings where vega is small.</li>
+<li>Result placed on the smile and the term structure before it is interpreted.</li>
+<li>Total implied variance checked non-decreasing in \(T\) at each strike.</li>
+<li>One volatility never used across strikes; each strike priced at its own point on the surface.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Black–Scholes call</td><td>\(c=S_0N(d_1)-Ke^{-rT}N(d_2)\)</td><td>European, no dividends</td></tr>
+<tr><td>Black–Scholes put</td><td>\(p=Ke^{-rT}N(-d_2)-S_0N(-d_1)\)</td><td>equals \(c-S_0+Ke^{-rT}\)</td></tr>
+<tr><td>\(d_1\), \(d_2\)</td><td>\(d_1=\dfrac{\ln(S_0/K)+(r+\sigma^{2}/2)T}{\sigma\sqrt{T}}\), \(d_2=d_1-\sigma\sqrt{T}\)</td><td>\(d_1-d_2=\sigma\sqrt{T}\)</td></tr>
+<tr><td>With a dividend yield</td><td>replace \(S_0\) by \(S_0e^{-qT}\), \(r\) by \(r-q\) in \(d_1\)</td><td>index and currency options</td></tr>
+<tr><td>Exercise probability</td><td>\(\mathbb{Q}(S_T&gt;K)=N(d_2)\)</td><td>risk-neutral, not real-world</td></tr>
+<tr><td>Restricted expectation</td><td>\(e^{-rT}\mathbb{E}^{\mathbb{Q}}[S_T\mathbf1\{S_T&gt;K\}]=S_0N(d_1)\)</td><td>\(N(d_1)\) is the delta</td></tr>
+<tr><td>Vega</td><td>\(\mathcal V=S_0\varphi(d_1)\sqrt{T}\)</td><td>same for call and put; \(\mathcal V/100\) per point</td></tr>
+<tr><td>Implied volatility</td><td>solve \(c^{\text{BS}}(\sigma)=c^{\text{mkt}}\)</td><td>unique because \(\mathcal V&gt;0\)</td></tr>
+<tr><td>Existence band (call)</td><td>\(\max(S_0-Ke^{-rT},0)\le c^{\text{mkt}}\le S_0\)</td><td>outside it, no solution exists</td></tr>
+<tr><td>Newton–Raphson step</td><td>\(\sigma_{k+1}=\sigma_k-\bigl(c^{\text{BS}}(\sigma_k)-c^{\text{mkt}}\bigr)/\mathcal V(\sigma_k)\)</td><td>quadratic near the root</td></tr>
+<tr><td>Bisection</td><td>bracket halved each step</td><td>60 steps take a bracket of 5 to \(4\times10^{-18}\)</td></tr>
+<tr><td>Total implied variance</td><td>\(w(T)=\sigma_{\text{imp}}^{2}(T)\,T\)</td><td>must be non-decreasing in \(T\)</td></tr>
+<tr><td>Forward variance</td><td>\(\bigl(w(T_2)-w(T_1)\bigr)/(T_2-T_1)\)</td><td>negative values imply calendar arbitrage</td></tr>
+<tr><td>Vega-to-price conversion</td><td>\(\Delta c\approx\mathcal V\times\Delta\sigma\)</td><td>3.29 points \(\times\) 0.5183 = 1.71</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>An implied volatility is a price wearing different clothes. It is not an estimate of anything, and it is not a forecast: it is the number that makes one particular formula reproduce one particular quote. Two options on the same share with the same maturity and different strikes have different implied volatilities, and neither is more nearly correct than the other. That does not make implied volatility useless — a faithful, monotone relabelling of price is genuinely valuable, because it strips out the mechanical dependence on spot, strike and maturity and leaves a number that can be compared across contracts and through time. It does mean that the sentence "the market expects 29% volatility" is at best an approximation and at worst a confusion, because the implied number also contains a risk premium for bearing variance risk, and empirically that premium is large and persistently positive.</p>
+<p>Four limitations to state whenever this machinery is used. The model's assumptions are false in known ways — constant volatility contradicted by the smile, continuous paths contradicted by gaps, frictionless trading contradicted by every bid–ask spread — and the smile is the price data's own report of the first of these. The inverse problem is well-posed but can be badly conditioned: away from the money vega collapses, so implied volatility becomes extremely sensitive to quote noise, and a wing volatility reported without its spread is close to meaningless. The surface is only as good as its interpolation: strikes and maturities are traded on a grid, and any value between grid points is a modelling choice that can create arbitrage if made carelessly, which is why total variance must be monotone in maturity and the smile must satisfy shape constraints in strike. And a surface calibrated to European vanilla prices pins down the terminal distribution at each maturity but says nothing about the dynamics between them, so two models that fit the same surface perfectly can price a path-dependent contract very differently — the reason exotic pricing needs more than a surface, taken up in <a href="lesson-05-spreads-exotics-structured-products.html">lesson 5</a>.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>For \(S_0=90\), \(K=95\), \(r=3\%\), \(\sigma=25\%\) and \(T=0.5\): (a) compute \(\ln(S_0/K)\), \((r+\sigma^{2}/2)T\), \(\sigma\sqrt{T}\), \(d_1\) and \(d_2\); (b) given \(N(d_1)=0.447251\) and \(N(d_2)=0.378514\), compute the call price; (c) compute the put by parity and check it against the direct formula's ingredients; (d) compute vega given \(\varphi(d_1)=0.395450\), and state it both per unit of \(\sigma\) and per volatility point.</li>
+<li>Show from the risk-neutral representation that \(\mathbb{Q}(S_T&gt;K)=N(d_2)\), stating where the lognormal form and the symmetry of the normal distribution are used. Then explain in three sentences why \(N(d_1)\) is not the probability of exercise, and give the numerical gap between the two for the parameters of question 1.</li>
+<li>Prove that a European call's Black–Scholes price is strictly increasing in \(\sigma\), and deduce the exact set of quoted prices for which an implied volatility exists. Then determine whether an implied volatility exists for each of: (a) \(S_0=152.40\), \(K=105\), \(r=4.2\%\), \(T=0.75\), quote 50.60; (b) the same option quoted at 52.00; (c) \(K=155\) quoted at 200.00.</li>
+<li>A six-month call struck at 95 on a share at 90 with \(r=3\%\) is quoted at 5.20. At \(\sigma=25\%\) the model price is 4.829138 and vega is 25.166278. (a) Perform one Newton–Raphson step. (b) Reprice at the new volatility, given that the answer is 5.200417, and give the error. (c) The exact implied volatility is 26.471992%; compute the volatility error before and after the step and comment on the rate of convergence. (d) State one circumstance in which this step would have been a poor idea.</li>
+<li>From the generated surface in this lesson: (a) compute the three-month skew as the 130-strike implied volatility minus the 180-strike implied volatility, and the same quantity at two years; (b) explain the direction of the change with maturity; (c) give three distinct reasons why real equity-index markets display a downward skew; (d) state what the existence of the skew proves about the Black–Scholes model, and what it does not prove about which alternative model is right.</li>
+<li>Using the at-the-money term structure in this lesson: (a) compute total implied variance at one and two years; (b) compute the forward variance and the corresponding forward volatility between those dates; (c) state the no-arbitrage condition that total variance must satisfy across maturity and what trade would exploit its violation; (d) explain why the term structure of this generated surface slopes upwards.</li>
+<li>A trading system reports vega as 0.5183 for the option in the central worked example at \(\sigma=26\%\), while the analytic formula returns 51.831723. (a) Explain the relationship between the two numbers. (b) A colleague runs a Newton–Raphson step for the same option from \(\sigma=0.20\), where the pricing error is \(-4.818525\) and the analytic vega is 51.890859, but uses the system's displayed figure of 0.518909 as the derivative. Compute the step they take, the volatility they land on, and the step they should have taken. (c) At that new volatility the model price is 152.393949 and the displayed vega is 0.000113405. Compute the next step and describe what happens. (d) Give a one-line finite-difference check that would have caught the error.</li>
+<li>Three-month options on the generated surface are priced by a desk using the single at-the-money implied volatility of 22.6921%. (a) Using the table in this lesson, state the absolute and percentage error at the 130 and 190 strikes. (b) Explain why the percentage error grows towards the wings while the absolute error does not. (c) Explain what "the model is wrong but the price is right" licenses and what it does not. (d) State the practical rule that follows for quoting a strike ladder.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\ln(90/95)=\ln(0.947368)=-0.054067\). \(\sigma^{2}/2=0.25^{2}/2=0.0625/2=0.031250\), so \((r+\sigma^{2}/2)T=(0.03+0.031250)(0.5)=0.061250\times0.5=0.030625\). \(\sigma\sqrt{T}=0.25\sqrt{0.5}=0.25\times0.707107=0.176777\). Then</p>
+<p>\(d_1=\dfrac{-0.054067+0.030625}{0.176777}=\dfrac{-0.023442}{0.176777}=-0.132609\), and \(d_2=-0.132609-0.176777=-0.309386\). Check: \(d_1-d_2=0.176777=\sigma\sqrt{T}\) ✓.</p>
+<p><em>(b)</em> \(e^{-rT}=e^{-0.015}=0.985112\), so \(Ke^{-rT}=95\times0.985112=93.585634\). Then</p>
+<p>\(c=90(0.447251)-93.585634(0.378514)=40.252609-35.423472=4.829138\).</p>
+<p><em>(c)</em> By parity \(p=c-S_0+Ke^{-rT}=4.829138-90+93.585634=8.414772\). The direct formula uses \(N(-d_2)=1-0.3785140=0.6214860\) and \(N(-d_1)=1-0.4472512=0.5527488\), giving \(93.585634(0.6214860)-90(0.5527488)=58.162162-49.747391=8.414772\) ✓ — the same number by an independent route.</p>
+<p><em>(d)</em> \(\mathcal V=S_0\varphi(d_1)\sqrt{T}=90\times0.395450\times0.707107=25.166278\) per unit of \(\sigma\), that is \(0.251663\) per volatility point. Reading: raising the volatility from 25% to 26% should add about \(0.251663\) to the price, and repricing exactly at 26% gives 5.080997 against 4.829138, a rise of \(0.251859\) — the linear estimate is accurate to two hundredths of a penny, which is what a small vega move buys you.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>The derivation.</em> Under \(\mathbb{Q}\), \(S_T=S_0\exp\bigl((r-\tfrac12\sigma^{2})T+\sigma\sqrt{T}Z\bigr)\) with \(Z\sim\mathcal N(0,1)\) — this is where the lognormal form is used. Then</p>
+<p>\(S_T&gt;K\iff(r-\tfrac12\sigma^{2})T+\sigma\sqrt{T}Z&gt;\ln(K/S_0)\iff Z&gt;\dfrac{\ln(K/S_0)-(r-\frac12\sigma^{2})T}{\sigma\sqrt{T}}\).</p>
+<p>Write the right-hand side as \(-d_2\), since \(-d_2=\dfrac{-\ln(S_0/K)-(r-\frac12\sigma^{2})T}{\sigma\sqrt{T}}=\dfrac{\ln(K/S_0)-(r-\frac12\sigma^{2})T}{\sigma\sqrt{T}}\). Hence \(\mathbb{Q}(S_T&gt;K)=\mathbb{Q}(Z&gt;-d_2)=1-N(-d_2)=N(d_2)\), where the last equality uses the symmetry \(1-N(-x)=N(x)\) of the standard normal. ∎</p>
+<p><em>Why \(N(d_1)\) is not the exercise probability.</em> The first term of the formula is not a probability times a price; it is the discounted expectation \(e^{-rT}\mathbb{E}^{\mathbb{Q}}[S_T\mathbf1\{S_T&gt;K\}]\), which weights the exercise states by how much the share is worth in them, not merely by whether they occur. Evaluating that integral by completing the square produces \(S_0N(d_1)\), and the shift from \(d_2\) to \(d_1=d_2+\sigma\sqrt{T}\) is the change of measure to the one in which the share, rather than cash, is the unit of account — so \(N(d_1)\) is an exercise probability under <em>that</em> measure, and is also the option's delta. Numerically, for question 1's parameters, \(N(d_1)=0.447251\) and \(N(d_2)=0.378514\), a gap of \(0.068737\), so treating them as interchangeable misstates the exercise probability by nearly seven percentage points.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>Monotonicity.</em> Differentiating the formula with respect to \(\sigma\) and using the identity \(S_0\varphi(d_1)=Ke^{-rT}\varphi(d_2)\) (which follows from substituting \(d_2=d_1-\sigma\sqrt T\) into the normal density and simplifying), the terms in \(\partial d_1/\partial\sigma\) and \(\partial d_2/\partial\sigma\) cancel and what remains is</p>
+<p>\(\dfrac{\partial c}{\partial\sigma}=S_0\varphi(d_1)\sqrt{T}\).</p>
+<p>For \(T&gt;0\), \(S_0&gt;0\) and \(\varphi&gt;0\) everywhere, this is strictly positive, so \(c\) is strictly increasing in \(\sigma\). ∎</p>
+<p><em>The range.</em> As \(\sigma\to0^{+}\), \(d_1\) and \(d_2\) both tend to \(+\infty\) if \(S_0&gt;Ke^{-rT}\) and to \(-\infty\) otherwise, so \(c\to\max(S_0-Ke^{-rT},0)\). As \(\sigma\to\infty\), \(d_1\to+\infty\) and \(d_2\to-\infty\), so \(N(d_1)\to1\), \(N(d_2)\to0\) and \(c\to S_0\). A continuous, strictly increasing function attains every value strictly between its limits exactly once, so an implied volatility exists and is unique precisely for quotes in the open interval \(\bigl(\max(S_0-Ke^{-rT},0),\ S_0\bigr)\), with the endpoints attained only in the degenerate limits.</p>
+<p><em>(a)</em> \(Ke^{-rT}=105e^{-0.042\times0.75}=105e^{-0.0315}=105\times0.968991=101.744050\), so the floor is \(152.40-101.744050=50.655950\). The quote 50.60 is below it by 0.005950, so <strong>no implied volatility exists</strong>; the quote is an arbitrage (buy the call, short the share, lend \(101.744050\)) or, far more likely, a stale quote.</p>
+<p><em>(b)</em> The quote 52.00 lies in \((50.655950,\ 152.40)\), so a unique implied volatility exists.</p>
+<p><em>(c)</em> With \(K=155\) the floor is \(\max(152.40-150.193598,0)=2.206402\) and the cap is \(S_0=152.40\). The quote 200.00 exceeds the cap, so no implied volatility exists: a call can never be worth more than the share it is written on, since exercising costs a further \(K&gt;0\).</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> The Newton step is \(\sigma_1=\sigma_0-\dfrac{c^{\text{BS}}(\sigma_0)-c^{\text{mkt}}}{\mathcal V(\sigma_0)}\). Here \(c^{\text{BS}}(0.25)-5.20=4.829138-5.20=-0.370862\), so the step is \(+0.370862/25.166278=+0.014736\) and \(\sigma_1=0.25+0.014736=0.264736\).</p>
+<p><em>(b)</em> Repricing at 0.264736 gives 5.200417, so the remaining pricing error is \(+0.000417\), about four hundredths of a penny.</p>
+<p><em>(c)</em> Volatility error before the step: \(|0.25-0.264720|=0.014720\). After: \(|0.264736-0.264720|=1.65\times10^{-5}\). The error fell by a factor of about 890. For a quadratically convergent method the new error should be roughly proportional to the square of the old: \((0.014720)^{2}=2.17\times10^{-4}\), and the observed \(1.65\times10^{-5}\) is of that order with a constant of about 0.08, which is the behaviour expected. A second step would reach machine precision.</p>
+<p><em>(d)</em> Any circumstance in which vega at the starting point is small relative to the pricing error — a far out-of-the-money or very short-dated option, or a starting volatility far below the answer. The lesson's run of a 230-strike option started at \(\sigma=0.05\) had vega \(1.19\times10^{-15}\) and took a step of \(+1.011\times10^{14}\), from which no recovery was possible. The remedy is to bracket and bisect first, and to use Newton only to polish.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> At three months: \(26.0240-21.4023=4.6217\) volatility points. At two years: \(23.7898-23.0390=0.7508\) points.</p>
+<p><em>(b)</em> The skew flattens by a factor of about six. In the generating model the departure from lognormality comes from jumps, and jumps are a fixed-size shock arriving at a fixed rate. Over a short horizon a single jump dominates the terminal distribution and makes its left tail very fat relative to a lognormal, so the wings need much higher implied volatilities. Over a long horizon the diffusive part accumulates variance proportional to \(T\) while the number of jumps grows only linearly in expectation and their effects are averaged; by the central limit theorem the sum of many independent shocks looks more nearly normal in logs, so the terminal distribution approaches lognormal and the smile relaxes towards the flat line the model would predict. Note that the two-year level, about 23%, is close to the process's long-run volatility of 23.7171%.</p>
+<p><em>(c)</em> Three distinct reasons. <strong>Fat tails:</strong> the empirical distribution of returns has far more mass in both tails than a normal, so options on the wings are worth more than a lognormal model says. <strong>Asymmetric crash risk and the leverage effect:</strong> equity indices fall faster than they rise, and volatility rises when prices fall, which fattens the left tail specifically and produces a skew rather than a symmetric smile. <strong>Demand for protection:</strong> institutions holding equity are structurally buyers of downside puts and sellers of upside calls, and the resulting order imbalance means downside strikes trade at a premium that is a price of insurance; the persistently positive variance risk premium is evidence that this is real and not only a distributional artefact.</p>
+<p><em>(d)</em> The existence of a non-flat implied-volatility curve proves that market prices are inconsistent with the Black–Scholes model — no single \(\sigma\) reproduces the whole strike ladder, and the demonstration in this lesson is airtight because the prices were generated by a known alternative. It does <em>not</em> identify the alternative: jump-diffusion, stochastic volatility, a local-volatility function and a risk premium on downside states can all produce a similar skew, and the smile alone cannot distinguish them. Doing so requires information the surface does not contain, principally about the dynamics of volatility between maturities.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> Total implied variance is \(w(T)=\sigma^{2}_{\text{imp}}T\). At one year, \(w(1)=(0.230989)^{2}\times1=0.053356\). At two years, \(w(2)=(0.232133)^{2}\times2=0.053886\times2=0.107771\).</p>
+<p><em>(b)</em> The forward variance over the year from \(T=1\) to \(T=2\) is \(\dfrac{w(2)-w(1)}{2-1}=\dfrac{0.107771-0.053356}{1}=0.054415\), so the forward volatility is \(\sqrt{0.054415}=0.233271\), that is 23.3271%. It exceeds the one-year spot implied volatility of 23.0989%, which is what an upward-sloping term structure means: the market's variance rate for the second year is higher than its average rate over the first.</p>
+<p><em>(c)</em> Total variance must be non-decreasing in \(T\) at a fixed strike: \(w(T_2)\ge w(T_1)\) for \(T_2&gt;T_1\), equivalently the forward variance must be non-negative. If it were violated — a longer-dated option worth less than a shorter-dated one at the same strike — the arbitrage is a calendar spread: buy the longer-dated call and sell the shorter-dated one at the same strike for a net credit. At the near expiry the short position pays at most \(\max(S_{T_1}-K,0)\), which is at most the value of the long call still alive (whose price is at least its intrinsic value), so the position can be unwound without loss and the initial credit is kept.</p>
+<p><em>(d)</em> In the generating model the jump component contributes variance at a constant rate but its <em>effect on option prices</em> is concentrated in the tails, and at very short maturities a jump has probably not yet occurred, so short-dated at-the-money options are priced close to the diffusive volatility of 20%. As maturity lengthens the expected number of jumps rises and their variance contribution is increasingly reflected in at-the-money prices, so the implied level climbs towards the total-variance volatility of 23.7171% — reaching 23.2835% by five years. Real markets can slope either way: upward in calm conditions when short-dated volatility is low and expected to normalise, and steeply downward in a crisis when short-dated volatility is extreme and expected to subside.</p>
+</details>
+
+<details class="solution"><summary>Solution 7</summary>
+<p><em>(a)</em> \(0.5183=51.831723/100\). The analytic vega is the derivative of price with respect to \(\sigma\) measured as a decimal, so its units are price per unit of volatility; the displayed figure is the change in price for a one <em>point</em> move, that is for \(\Delta\sigma=0.01\). Both are correct answers to different questions, and only the first has the units required by a Newton step in \(\sigma\).</p>
+<p><em>(b)</em> Using the displayed figure, the step is \(-f/0.518909=+4.818525/0.518909=+9.285883\), so \(\sigma_1=0.20+9.285883=9.485883\). The correct step is \(-f/51.890859=+4.818525/51.890859=+0.092859\), landing at \(0.292859\) — inside a thousandth of the true implied volatility of 0.292941. The broken step is exactly a hundred times too large, because the derivative was a hundred times too small.</p>
+<p><em>(c)</em> At \(\sigma=9.485883\) the model price is 152.393949 — within seven thousandths of the cap \(S_0=152.40\) — so the pricing error is \(152.393949-16.40=+135.993949\). With the displayed derivative \(0.000113405\) the next step is \(-135.993949/0.000113405=-1{,}199{,}188.56\), giving \(\sigma_2=9.485883-1{,}199{,}188.56=-1{,}199{,}179.08\). The iteration has left the domain and cannot return: two steps to failure from a start that a correct implementation solves in four.</p>
+<p><em>(d)</em> A central difference: \(\bigl(c(\sigma+10^{-5})-c(\sigma-10^{-5})\bigr)/(2\times10^{-5})\). At \(\sigma=0.26\) this returns 51.83, matching the analytic vega and not the displayed 0.5183, which localises the error to the units rather than to the pricer.</p>
+</details>
+
+<details class="solution"><summary>Solution 8</summary>
+<p><em>(a)</em> At the 130 strike the true price is 24.581830 and the one-volatility price is 24.229637, an error of \(-0.352193\), or \(-1.43\%\). At the 190 strike the true price is 0.160313 and the one-volatility price is 0.240595, an error of \(+0.080283\), or \(+50.08\%\).</p>
+<p><em>(b)</em> The absolute error is bounded by roughly vega times the volatility error, and vega falls away towards both wings — at three months it is 0.0914 per point at the 130 strike, 0.3006 at the money and 0.0608 at the 190 strike. So the absolute error is largest near the money and shrinks in the wings. The <em>proportional</em> error behaves oppositely because the price itself shrinks far faster than the error does: the 190-strike option is worth only 0.16, so an absolute error of 0.08 is half its value. This is the general reason wing options are quoted and risk-managed in volatility terms rather than in price terms.</p>
+<p><em>(c)</em> The slogan licenses using Black–Scholes as a translator: because the price is strictly increasing in \(\sigma\), quoting a volatility is the same information as quoting a price, and the volatility is the more comparable of the two across strikes, maturities and underlyings. It does not license inferring the level of any price from the model — the market sets that — and it emphatically does not license using one strike's implied volatility at another strike, which is precisely the exercise that produced the errors in part (a). It also does not license treating the model's risk sensitivities as complete: a delta computed at a fixed \(\sigma\) ignores that the relevant volatility itself moves with spot and strike.</p>
+<p><em>(d)</em> Quote each strike at its own point on the surface. Calibrate the surface to the traded grid, interpolate within it subject to no-arbitrage shape constraints, and never let a single volatility travel across strikes. Where a single number must be reported for a book, report it as a vega-weighted average and say so, because that is a summary of exposure rather than a pricing input.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-derivatives-and-structured-products" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y3-derivatives-and-structured-products-l03-check",
+  "title": "Confidence check: Black-Scholes, implied volatility and the smile",
+  "questions": [
+    { "type": "numeric",
+      "q": "For \\(S_0=90\\), \\(K=95\\), \\(r=3\\%\\), \\(\\sigma=25\\%\\) and \\(T=0.5\\), compute \\(d_1\\) to 4 d.p.",
+      "answer": -0.1326, "tolerance": 0.002,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\ln(90/95)=-0.054067\\); \\((r+\\sigma^2/2)T=(0.03+0.03125)(0.5)=0.030625\\); \\(\\sigma\\sqrt{T}=0.25\\times0.707107=0.176777\\). So \\(d_1=(-0.054067+0.030625)/0.176777=-0.023442/0.176777=-0.1326\\), and \\(d_2=d_1-0.176777=-0.3094\\). A check worth making every time: \\(d_1-d_2\\) must equal \\(\\sigma\\sqrt{T}\\) exactly." },
+    { "type": "mc",
+      "q": "In the Black-Scholes call formula, what is \\(N(d_2)\\)?",
+      "choices": ["The risk-neutral probability that the option finishes in the money", "The real-world probability that the option finishes in the money", "The option's delta, that is the number of shares in the replicating portfolio", "The proportion of the premium accounted for by time value"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "notation-misread", "notation-misread"],
+      "explain": "\\(\\mathbb{Q}(S_T>K)=N(d_2)\\) follows from the lognormal form of \\(S_T\\) under the risk-neutral measure. It is a risk-neutral quantity, so it is not a forecast — the same distinction as the binomial \\(q\\). The delta is \\(N(d_1)\\), which is strictly larger since \\(d_1-d_2=\\sigma\\sqrt{T}>0\\); in the worked example on this page they are 0.570384 and 0.480932. \\(S_0N(d_1)\\) is the discounted expected share received conditional on exercise, not a probability at all." },
+    { "type": "numeric",
+      "q": "A call is quoted at 5.20. At \\(\\sigma=25\\%\\) the Black-Scholes price is 4.829138 and vega is 25.166278 per unit of volatility. Take one Newton-Raphson step and give the new volatility to 4 d.p.",
+      "answer": 0.2647, "tolerance": 0.002,
+      "pattern": "units-scaling",
+      "explain": "The step is \\(\\sigma_1=\\sigma_0-(c^{BS}-c^{mkt})/\\mathcal{V}=0.25-(4.829138-5.20)/25.166278=0.25+0.370862/25.166278=0.25+0.014736=0.2647\\). Repricing there gives 5.200417 against an exact implied volatility of 26.4720%, so one step removed 99.9% of the error. Dividing by vega per volatility point (0.251663) instead would give a step of +1.4736 and a volatility of 172%, which is the units error the debugging task on this page runs." },
+    { "type": "mc",
+      "q": "A solver is given a call with \\(S_0=152.40\\), \\(K=105\\), \\(r=4.2\\%\\), \\(T=0.75\\) and a quote of 50.60, and returns an implied volatility of -17.40. What is the correct diagnosis?",
+      "choices": ["The quote lies below the no-arbitrage floor \\(S_0-Ke^{-rT}=50.655950\\), so no implied volatility exists and the data should be re-checked", "The starting volatility was too high and the solver should be restarted from a lower value", "The option is so deep in the money that implied volatility is genuinely negative there", "Vega was computed for a put rather than a call, reversing the sign of the step"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "probability-misinterpretation", "sign-error"],
+      "explain": "The Black-Scholes call price is strictly increasing in \\(\\sigma\\) from \\(\\max(S_0-Ke^{-rT},0)=50.655950\\) up to \\(S_0=152.40\\), so a quote of 50.60 lies outside its range and no volatility reproduces it. Newton-Raphson chases it anyway: it walks down through 0.4000, 0.2779, 0.2175, 0.1734, 0.1070 with vega collapsing to 0.0032, then steps by -17.50. Volatility cannot be negative, and no restart helps. In live data the usual cause is a stale option quote relative to the spot. Vega is identical for a call and a put, so choice 4 is impossible." },
+    { "type": "mc",
+      "q": "Inverting Black-Scholes on a full ladder of three-month strikes returns implied volatilities of 28.34% at \\(K/S_0=0.79\\), 22.69% at the money and 21.21% at \\(K/S_0=1.25\\). What does this establish?",
+      "choices": ["That market prices are inconsistent with a single constant volatility, so the Black-Scholes model is false — though it does not identify which alternative model is correct", "That the low-strike options are overpriced and should be sold against the high-strike ones", "That the underlying's volatility will be higher if the price falls than if it rises", "That the implied volatilities have been computed with the wrong interest rate"],
+      "answer": 0,
+      "patterns": [null, "causal-misinterpretation", "causal-misinterpretation", "conditions-ignored"],
+      "explain": "A non-flat curve is the price data's own report that no single \\(\\sigma\\) generates the whole ladder, which contradicts the model's central assumption. It is a statement about prices, not a trading signal: the low strikes are dearer in volatility terms because the market prices fat left tails, crash risk and demand for protection, and selling them is selling insurance rather than harvesting a mispricing. Choice 3 states one plausible mechanism (the leverage effect) as though the smile proved it; jump risk, stochastic volatility and a risk premium all produce similar skews and the smile alone cannot distinguish them. The prices behind these numbers were generated by a jump-diffusion, which is how this page knows the answer in advance." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Black–Scholes is the continuous-time limit of the binomial tree: the terminal share price is lognormal under the risk-neutral measure, so the option's price is a discounted risk-neutral expectation you can integrate in closed form. I read the call formula as the discounted share you receive minus the discounted strike you pay, each counted only in the states where the option is exercised. \(N(d_2)\) is the risk-neutral probability of exercise; \(S_0N(d_1)\) is the discounted expected share received conditional on exercise, and \(N(d_1)\) is the delta rather than a probability of exercise — for an option I priced with spot 152.40 and strike 155 they were 0.5704 and 0.4809, so they are not interchangeable. I verified both by simulation: four million risk-neutral paths gave an exercise frequency of 0.4809 against \(N(d_2)=0.4809\), and a price of 14.6925 against the closed form's 14.6936, a tenth of a standard error apart. In practice the formula is run backwards. Everything except volatility is observable, so you solve for the volatility that reproduces the quoted price — the implied volatility. It exists and is unique whenever the quote is inside the no-arbitrage band, because vega is strictly positive. I solve it by bracketing and bisecting first and then polishing with Newton–Raphson: Newton converged that option's 16.40 quote to 29.29% in four iterations with the error going from 4.8 to \(10^{-15}\), but it also fails hard — started too low on a deep out-of-the-money strike, vega underflowed and the first step was \(10^{14}\); on a quote below the arbitrage floor it walked to minus seventeen. The interesting part is what implied volatility does when you compute it across a whole strike ladder: it is not flat. In a controlled experiment where I generated prices from a jump-diffusion and inverted them, one-month implied volatility ran from 37.8% at a 0.79 moneyness down to 20.8% at 1.18 and back up at 1.25 — a smile with a strong left skew, flattening to under a point of spread at two years. That is the model telling you, in its own units, that it is wrong. The response is not to discard it but to demote it: it becomes a quoting convention, a monotone relabelling of price that is comparable across strikes and maturities. That is what people mean by 'the model is wrong but the price is right'. What it does not license is using one strike's volatility at another — pricing that whole three-month ladder at the at-the-money volatility overpriced the far wing by 50% while matching the at-the-money strike exactly, which is the pattern that hides the error if you only check one strike."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#options-pricing-tool">options pricing tool</a> project should contain the safe implied-volatility solver from block 4 as a first-class component, complete with the bounds check that returns a diagnosis rather than a number, and a finite-difference test on every analytic Greek. The <a href="../../../projects.html#volatility-forecasting">volatility forecasting</a> project is the natural companion: it estimates realised volatility from returns, and comparing it with the implied volatilities computed here is the empirical content of the variance risk premium — an implied level persistently above the subsequently realised one. The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> needs a surface rather than a scalar, because revaluing an option book under a stress requires each position at its own strike and maturity.</p>
+
+<h2>Next action</h2>
+<p>Previous lesson: <a href="lesson-02-binomial-pricing-american-dividends.html">Binomial pricing: replication, risk-neutral valuation, American exercise and dividends</a>, whose convergence table this page's closed form is the limit of. Next: <a href="lesson-04-greeks-delta-hedging.html">The Greeks, delta hedging and the limits of dynamic hedging</a>, which differentiates the formula stated here and asks what a hedge built from those derivatives does and fails to do — including what the smile means for a delta computed at a fixed volatility. The <a href="../derivatives-and-structured-products.html">module hub</a> carries the topic checklist, formula sheet and assessments. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>probability</strong> and <strong>quant-finance-applications</strong> blocks.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401 Finance Theory I (Andrew Lo)</a> — the option-pricing lectures reach Black–Scholes from the tree in the same sequence used here, and treat implied volatility as the practical output.</li>
+<li><a href="https://oyc.yale.edu/economics/econ-252" target="_blank" rel="noopener">Open Yale ECON 252: Financial Markets (Robert Shiller)</a> — market context for volatility indices, the demand for protection and the history of the model's adoption.</li>
+<li><a href="https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/" target="_blank" rel="noopener">MIT OCW 18.05 Introduction to Probability and Statistics</a> — the normal and lognormal distributions and the integral manipulations behind the \(N(d_1)\) term.</li>
+<li><a href="https://pages.stern.nyu.edu/~adamodar/" target="_blank" rel="noopener">Damodaran Online</a> — Black–Scholes and implied-volatility spreadsheets, useful as an independent implementation to check a solver against.</li>
+<li><a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED — Federal Reserve Economic Data</a> — Treasury yields for the rate input, and the VIX series as a market-wide implied-volatility index to compare with realised volatility.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — the vectorised simulation and random-number machinery used in the verification blocks.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-derivatives-and-structured-products-l03">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

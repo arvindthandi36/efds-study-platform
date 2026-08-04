@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Greeks, delta hedging and the limits of dynamic hedging — EFDS Companion</title>
+<meta name="description" content="Delta and vega derived from the Black-Scholes formula and the remaining Greeks stated with their signs and shapes, every one cross-checked against a central finite difference; the gamma-theta trade-off written as an exact P&L identity and verified day by day; a short call delta-hedged along 20,000 simulated paths at six rebalancing frequencies, with the hedging error distribution shrinking as the square root of frequency but never to zero; transaction costs, jumps and volatility misestimation measured; static versus dynamic hedging; and a three-option book made gamma-neutral and then delta-neutral with the residual vega left visible.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/derivatives-and-structured-products/lesson-04-greeks-delta-hedging" data-page-title="The Greeks and delta hedging" data-crumbs="EFDS Year 3|year3.html;Derivatives and Structured Products|content/year-3/derivatives-and-structured-products.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>The Greeks, delta hedging and the limits of dynamic hedging</h1>
+
+<h2>Learning objective</h2>
+<p>Turn the Black–Scholes formula into a risk-management instrument. You will differentiate the formula to obtain delta and vega in full, state gamma, theta and rho with their signs and their shapes across strike and maturity, and check every one against a central finite difference; read each Greek as a quantity a desk actually manages rather than a symbol; derive the profit-and-loss identity for a delta-hedged position and see that a hedged option earns or pays exactly \(\tfrac12\Gamma S^2(\sigma_{\text{realised}}^2-\sigma_{\text{implied}}^2)\,dt\) per unit of time; run a delta-hedging simulation of a short call over 20,000 paths at six rebalancing frequencies and watch the distribution of hedging error contract as the square root of frequency without ever collapsing to zero; measure how much of that replication is destroyed by transaction costs, by a price gap and by getting volatility wrong; distinguish static from dynamic hedging and say when each is the right instrument; and hedge a three-option book by neutralising gamma with a listed option and then delta with shares, reporting honestly what exposure survives.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="lesson-03-black-scholes-implied-vol-surface.html">Lesson 3</a> established the Black–Scholes price and the implied volatility that markets quote it in; this page differentiates that price. The module hub carries a short Greeks summary with a single delta figure and a qualitative statement that a delta hedge leaves gamma and vega exposed. What is new here is the derivation of that statement, its conversion into an exact P&amp;L identity, and a simulation that measures how large the residual actually is — because "hedging removes the first derivative, not the second" is a slogan until somebody reports the standard deviation of the leftover.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>differentiation</strong> and <strong>probability</strong> and applies <strong>quant-finance-applications</strong> and <strong>python</strong>. The chain and quotient rules of <a href="../../foundation-companion/differentiation.html">Differentiation</a> do the analytic work; the normal density and distribution function of <a href="../../year-1/probability-and-statistics/lesson-02-continuous-distributions-normal.html">Probability and Statistics lesson 2</a> are the objects being differentiated; the Monte Carlo discipline of <a href="../../foundation-companion/integration/lesson-09-monte-carlo-finance.html">Integration lesson 9</a> and the vectorised array work of <a href="../../foundation-companion/python/lesson-01-numpy-vectorised-finance.html">Python lesson 1</a> carry the hedging simulation. Sampling error in the simulated distributions is read with the standard-error machinery of <a href="../../foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt.html">Statistical Inference lesson 1</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>An options desk does not hold a view on where a share is going. It sells optionality, hedges the direction away, and lives on the difference between the volatility it charged and the volatility that arrives. Every part of that sentence is a Greek. Delta is the direction it hedges away. Gamma is the rate at which the hedge goes stale. Theta is what it collects for holding a wasting asset, or pays for holding one. Vega is what it makes or loses when the market re-prices uncertainty itself. Rho is what happens when the discount curve moves. A trader who cannot state the sign of each of these on their own book is not hedged; they are exposed and unaware.</p>
+<p>Three concrete EFDS destinations run through this page. <strong>The derivatives module's own market-data work</strong> asks you to take a real quote, extract an implied volatility, and say what a position in it is exposed to; the exposure statement is a Greeks statement. <strong>Risk management</strong>, met again in the Value-at-Risk material, uses the delta–gamma approximation as the standard first-pass revaluation of an option book under a shocked market, and the accuracy of that approximation is measured below at gaps of 2%, 5%, 10% and 20%. <strong>Quantitative interviews</strong> return to this material more often than to any other in derivatives: the two questions asked most are "what is the P&amp;L of a delta-hedged option" and "why does delta hedging fail", and both are answered quantitatively on this page rather than qualitatively.</p>
+<p>There is also a conceptual payoff worth naming in advance. The Black–Scholes price was derived by a replication argument: a continuously rebalanced portfolio of shares and cash reproduces the option exactly, so the option must cost what the portfolio costs. That argument is an idealisation, and this page is where the idealisation is tested. Rebalancing 21 times over six months instead of continuously leaves a hedging error with standard deviation \(1.301\) against a premium of \(8.008\) — sixteen per cent of the price of the thing being replicated. Rebalancing 1,008 times cuts that to \(0.195\), and no finite number cuts it to zero. Replication is a limit, not a procedure.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-03-black-scholes-implied-vol-surface.html">Lesson 3: Black–Scholes in practice</a> — the formula, \(d_1\) and \(d_2\), and the implied volatility that every Greek below is computed at.</li>
+<li><a href="lesson-02-binomial-pricing-american-dividends.html">Lesson 2: binomial pricing</a> — the replicating portfolio in its discrete form, which is what a delta hedge is a continuous-time version of.</li>
+<li><a href="../../foundation-companion/differentiation.html">Differentiation</a> — the chain, product and quotient rules, used without ceremony in the derivations below.</li>
+<li><a href="../../year-1/probability-and-statistics/lesson-02-continuous-distributions-normal.html">Continuous distributions and the normal</a> — the density \(\varphi\), the distribution function \(N\), and the fact that \(N'=\varphi\).</li>
+<li><a href="../../foundation-companion/integration/lesson-09-monte-carlo-finance.html">Monte Carlo in finance</a> — simulating geometric Brownian motion and reading a standard error.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-derivatives-and-structured-products-l04"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Picture a desk that has sold you a six-month call on a share at 100 and now wants to owe you nothing it cannot pay. It cannot buy the call back — you would want to be paid to sell it — so it manufactures one instead. The recipe was fixed by the pricing argument: hold a certain number of shares, borrow the rest. Today that number is \(0.579856\) shares per call. The desk buys them, and for a small move in the share price the value of those shares moves by the same amount as its liability. It is, for the moment, indifferent to direction.</p>
+<p>The trouble starts immediately. The right number of shares is not a constant. If the share rises, the call becomes more likely to finish in the money and the recipe calls for more shares; if it falls, fewer. The desk is running a position whose required hedge changes as the thing it is hedging moves — and it always has to buy after the price has risen and sell after it has fallen. That is the sense in which a short option position is <em>short gamma</em>: it is committed to trading against itself, buying high and selling low, in small amounts, all day, for as long as the option lives.</p>
+<p>The desk is paid for this. An option loses value as time passes even when nothing happens, and a short option position collects that decay. Theta is the fee; gamma is the service being provided. The exchange has an exact rate, computed below: over a single day the desk breaks even if the share moves by \(1.5749\) — that is, by one standard deviation of the volatility it charged. Smaller moves and it keeps the decay; larger moves and the rebalancing losses exceed it. Repeat that comparison every day for six months and you have the entire economics of an options book in one sentence: <em>you are paid implied volatility and you pay realised volatility, weighted at every instant by gamma</em>.</p>
+<p>Two further exposures sit alongside. If the market's <em>opinion</em> about future volatility changes, every option on the book is re-marked even though the share has not moved: that sensitivity is vega, and no quantity of shares hedges it, because a share has no vega. And if the discount curve shifts, the present value of the strike shifts with it: that is rho, small for short-dated equity options and material for long-dated ones and for anything on a rates underlying.</p>
+<p>The last idea to hold onto is the honest one. The replication argument that produced the price assumed continuous rebalancing at no cost with the volatility known. Every one of those three assumptions fails in a measurable way, and the rest of this page measures them.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p>Throughout, \(S\) is the underlying price, \(K\) the strike, \(r\) the continuously compounded rate, \(\sigma\) the volatility, \(T\) the time remaining, \(N\) the standard normal distribution function and \(\varphi(x)=e^{-x^{2}/2}/\sqrt{2\pi}\) its density. For a European call on a non-dividend-paying share,</p>
+$$c=S\,N(d_1)-Ke^{-rT}N(d_2),\qquad d_1=\frac{\ln(S/K)+(r+\sigma^{2}/2)T}{\sigma\sqrt{T}},\qquad d_2=d_1-\sigma\sqrt{T}.$$
+<p><strong>The Greeks</strong> are the partial derivatives of the price with respect to each input.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Greek</th><th>Definition</th><th>Call</th><th>Put</th></tr></thead>
+<tbody>
+<tr><td>Delta \(\Delta\)</td><td>\(\partial V/\partial S\)</td><td>\(N(d_1)\in(0,1)\)</td><td>\(N(d_1)-1\in(-1,0)\)</td></tr>
+<tr><td>Gamma \(\Gamma\)</td><td>\(\partial^{2}V/\partial S^{2}\)</td><td colspan="2">\(\dfrac{\varphi(d_1)}{S\sigma\sqrt{T}}&gt;0\) — identical for call and put</td></tr>
+<tr><td>Vega \(\nu\)</td><td>\(\partial V/\partial\sigma\)</td><td colspan="2">\(S\varphi(d_1)\sqrt{T}&gt;0\) — identical for call and put</td></tr>
+<tr><td>Theta \(\Theta\)</td><td>\(\partial V/\partial t=-\partial V/\partial T\)</td><td>\(-\dfrac{S\varphi(d_1)\sigma}{2\sqrt{T}}-rKe^{-rT}N(d_2)\)</td><td>\(-\dfrac{S\varphi(d_1)\sigma}{2\sqrt{T}}+rKe^{-rT}N(-d_2)\)</td></tr>
+<tr><td>Rho \(\rho\)</td><td>\(\partial V/\partial r\)</td><td>\(KTe^{-rT}N(d_2)&gt;0\)</td><td>\(-KTe^{-rT}N(-d_2)&lt;0\)</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>The central identity behind every one of them</strong> is \(S\varphi(d_1)=Ke^{-rT}\varphi(d_2)\), proved below. It is what makes delta come out as \(N(d_1)\) rather than as \(N(d_1)\) plus two messy terms.</p>
+<p><strong>Delta hedging.</strong> A position of \(n\) options with delta \(\Delta\) each is made delta-neutral by holding \(-n\Delta\) units of the underlying. The hedge is exact only to first order and only at the instant it is set.</p>
+<p><strong>P&amp;L identity for a delta-hedged position.</strong> For a long option hedged continuously with delta computed at implied volatility \(\sigma_i\), and with the net position financed at \(r\),</p>
+$$d\Pi=\tfrac12\,\Gamma\,S^{2}\bigl(\sigma_r^{2}-\sigma_i^{2}\bigr)\,dt,$$
+<p>where \(\sigma_r\) is the volatility actually realised over \(dt\). A short position earns the negative of this.</p>
+<p><strong>Delta–gamma approximation.</strong> For a move \(\delta S\) with no time elapsing, \(\delta V\approx\Delta\,\delta S+\tfrac12\Gamma(\delta S)^{2}\); a delta-hedged position keeps only the second term.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for a particular Greek by asking which input is about to move and how much control you have over it.</p>
+<p><strong>The underlying is about to move a little.</strong> Delta, and delta alone, is the answer; it is the only Greek that can be neutralised with the underlying itself, and that is why it is neutralised first and most often. <strong>The underlying is about to move a lot, or in a gap.</strong> Delta is no longer the answer and gamma is: a delta-hedged book gains or loses \(\tfrac12\Gamma(\delta S)^{2}\) whichever way the move goes, so the sign of gamma decides whether a violent market is good or bad news. <strong>Nothing is about to move.</strong> Theta, which pays a short-gamma book and bleeds a long-gamma one. <strong>The market's opinion about the future is about to move</strong> — an earnings announcement, a central-bank meeting, a crisis — and the share may not move at all: vega. <strong>The horizon is long and the underlying is a rate or a long-dated forward:</strong> rho stops being negligible.</p>
+<p>Two cross-checks are worth internalising because they catch errors before they reach a position. Gamma and vega are the same for a call and a put with the same strike and maturity, which follows from put–call parity: the difference \(c-p=S-Ke^{-rT}\) is linear in \(S\) and free of \(\sigma\), so its second \(S\)-derivative and its \(\sigma\)-derivative both vanish. And delta of a call minus delta of a put is exactly 1, from differentiating the same identity once. If a pricing sheet reports different gammas for a call and a put at the same strike, the sheet is wrong before the market is.</p>
+<p>The signal that Greeks are the <em>wrong</em> tool is a payoff with a discontinuity that a small hedge cannot straddle — a digital, a barrier near the spot, a position about to expire exactly at the money. There, delta and gamma become arbitrarily large near the discontinuity and the local linear-plus-quadratic picture stops describing anything; those cases are handled by static replication with vanilla options, which <a href="lesson-05-spreads-exotics-structured-products.html">lesson 5</a> takes up.</p>
+
+<h2>Formula / method — the hedging routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Fix the volatility you are marking at.</strong> Every Greek is a derivative of a formula evaluated at a particular \(\sigma\). Write down whether it is the implied volatility of that strike, a surface interpolation, or a house forecast; the number changes materially with the choice.</li>
+<li><strong>Compute the position Greeks, not the per-option Greeks.</strong> Multiply by the number of contracts and by the contract multiplier, and carry the sign of the position. A short position has the opposite sign of every Greek.</li>
+<li><strong>Aggregate across the book</strong> by summing each Greek over positions on the same underlying. Delta, gamma, vega, theta and rho are all additive; nothing else about the book is.</li>
+<li><strong>State the units.</strong> Delta in shares. Gamma in shares per unit of price. Vega per unit of \(\sigma\) — divide by 100 for "per volatility point". Theta per year — divide by 365 for "per calendar day" or by 252 for "per trading day", and say which. Rho per unit of \(r\) — divide by 10,000 for "per basis point".</li>
+<li><strong>Neutralise in the right order: gamma and vega first, delta last.</strong> Gamma and vega need options, and any option traded to fix them changes delta; shares change delta alone, so the share leg is set once the option legs are decided.</li>
+<li><strong>Compute the break-even move</strong> \(S\sigma\sqrt{\Delta t}\) for the rebalancing interval you actually intend to use, and compare the theta collected with the gamma cost at that move. That single comparison is the position's economics.</li>
+<li><strong>Re-hedge on a stated rule</strong> — fixed time, a delta band, or a price band — and record it. An unstated rule is not a hedge.</li>
+<li><strong>Report the residual.</strong> After hedging, say what is left: gamma if only delta was hedged, vega if the gamma hedge used a different maturity, jump exposure always. A hedge report that ends with "we are hedged" is incomplete.</li>
+<li><strong>Check numerically.</strong> Revalue the book under an actual shock and compare with the delta–gamma prediction. Where they disagree by more than a few per cent, the shock is too large for the quadratic approximation and full revaluation is required.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Deriving the Greeks</h2>
+
+<h3>The identity that makes delta come out clean</h3>
+<p>Almost everyone meeting \(\Delta=N(d_1)\) for the first time assumes it follows by differentiating \(c=S\,N(d_1)-Ke^{-rT}N(d_2)\) and treating \(N(d_1)\) and \(N(d_2)\) as constants. They are not constants: both \(d_1\) and \(d_2\) depend on \(S\). The result is true, but it requires an identity, and the identity is worth proving because the same cancellation reappears in vega and in theta.</p>
+<p><strong>Claim.</strong> \(\ S\varphi(d_1)=Ke^{-rT}\varphi(d_2)\).</p>
+<p><em>Proof.</em> Take the ratio of the two densities and use \(d_2=d_1-\sigma\sqrt{T}\):</p>
+$$\frac{\varphi(d_1)}{\varphi(d_2)}=\exp\!\left(-\tfrac12 d_1^{2}+\tfrac12 d_2^{2}\right)=\exp\!\left(-\tfrac12\bigl(d_1^{2}-(d_1-\sigma\sqrt T)^{2}\bigr)\right)=\exp\!\left(-\tfrac12\bigl(2d_1\sigma\sqrt T-\sigma^{2}T\bigr)\right).$$
+<p>Now substitute \(d_1\sigma\sqrt{T}=\ln(S/K)+(r+\sigma^{2}/2)T\), which is the definition of \(d_1\) multiplied through by \(\sigma\sqrt T\):</p>
+$$-\tfrac12\bigl(2d_1\sigma\sqrt T-\sigma^{2}T\bigr)=-\ln(S/K)-\left(r+\tfrac{\sigma^{2}}{2}\right)T+\tfrac{\sigma^{2}}{2}T=-\ln(S/K)-rT.$$
+<p>Hence \(\varphi(d_1)/\varphi(d_2)=e^{-\ln(S/K)-rT}=(K/S)e^{-rT}\), which rearranges to \(S\varphi(d_1)=Ke^{-rT}\varphi(d_2)\). ∎</p>
+<p>The numerical check at the parameters used throughout this page (\(S=K=100\), \(r=4\%\), \(\sigma=25\%\), \(T=0.5\)) is \(S\varphi(d_1)=39.092296\) and \(Ke^{-rT}\varphi(d_2)=39.092296\), agreeing to every digit carried.</p>
+
+<h3>Delta</h3>
+<p>Differentiate \(c=S\,N(d_1)-Ke^{-rT}N(d_2)\) with respect to \(S\), using the product rule on the first term and the chain rule on both:</p>
+$$\frac{\partial c}{\partial S}=N(d_1)+S\varphi(d_1)\frac{\partial d_1}{\partial S}-Ke^{-rT}\varphi(d_2)\frac{\partial d_2}{\partial S}.$$
+<p>Since \(d_2=d_1-\sigma\sqrt T\) and \(\sigma\sqrt T\) does not depend on \(S\), the two partial derivatives are equal: \(\partial d_1/\partial S=\partial d_2/\partial S=1/(S\sigma\sqrt T)\). So the last two terms are</p>
+$$\frac{1}{S\sigma\sqrt T}\Bigl[S\varphi(d_1)-Ke^{-rT}\varphi(d_2)\Bigr]=0$$
+<p>by the identity, leaving \(\Delta=N(d_1)\). The two terms that cancel are not small; each is \(39.092296/(100\times0.176777)=2.211394\) at the working parameters, so a derivation that drops one of them and keeps the other is out by more than two units of delta.</p>
+<p>Two readings of the result. Analytically, \(N(d_1)\) is the number of shares in the continuously rebalanced replica — the direct descendant of the binomial \(\Delta=(C_u-C_d)/(S_0(u-d))\). Probabilistically, \(N(d_1)\) is the risk-neutral probability of finishing in the money computed under the measure that uses the share itself as the unit of account, which is why it exceeds \(N(d_2)\); the difference \(N(d_1)-N(d_2)=0.069984\) here is the effect of that change of numéraire, not a rounding artefact.</p>
+
+<h3>Gamma</h3>
+<p>Differentiate delta once more: \(\Gamma=\partial N(d_1)/\partial S=\varphi(d_1)\,\partial d_1/\partial S=\varphi(d_1)/(S\sigma\sqrt T)\). Three properties follow directly from that expression and each has a trading consequence. It is positive for any long option, call or put, so any long option position is convex in the underlying. It is largest when \(d_1\) is near zero, that is for a roughly at-the-money option, and it falls away in both tails. And it carries \(\sqrt T\) in the denominator, so it grows without bound as an at-the-money option approaches expiry: gamma of \(0.022114\) at six months becomes \(0.113197\) at one week (five trading days) and \(0.253280\) at one trading day, at the same spot and volatility — a factor of \(11.5\) between six months out and the final day, of which a factor of \(2.24\) arrives inside the last week alone. A book that is comfortable at six months can be unmanageable in expiry week with no change in position.</p>
+
+<h3>Vega</h3>
+<p>Differentiate with respect to \(\sigma\). Both \(d_1\) and \(d_2\) depend on \(\sigma\), and now their derivatives differ:</p>
+$$\frac{\partial c}{\partial\sigma}=S\varphi(d_1)\frac{\partial d_1}{\partial\sigma}-Ke^{-rT}\varphi(d_2)\frac{\partial d_2}{\partial\sigma}.$$
+<p>Apply the identity \(S\varphi(d_1)=Ke^{-rT}\varphi(d_2)\) to the second term, so both terms carry the same factor \(S\varphi(d_1)\):</p>
+$$\frac{\partial c}{\partial\sigma}=S\varphi(d_1)\left[\frac{\partial d_1}{\partial\sigma}-\frac{\partial d_2}{\partial\sigma}\right]=S\varphi(d_1)\,\frac{\partial}{\partial\sigma}\bigl[d_1-d_2\bigr]=S\varphi(d_1)\,\frac{\partial}{\partial\sigma}\bigl[\sigma\sqrt T\bigr]=S\varphi(d_1)\sqrt T.$$
+<p>The whole of the messy \(\partial d_1/\partial\sigma\) — which is \(\sqrt T-\ln(S/K)/(\sigma^{2}\sqrt T)+\ldots\) if written out — never has to be computed, because only the difference \(d_1-d_2=\sigma\sqrt T\) survives. That is the payoff of proving the identity first. The same manoeuvre gives the density part of theta.</p>
+<p>Vega is positive for every vanilla option, long or short strike, call or put: more uncertainty is worth more when the payoff is one-sided. It is largest near the money and it grows roughly with \(\sqrt T\), so long-dated options carry far more volatility exposure per contract than short-dated ones — at these parameters vega is \(27.642427\) for six months and \(38.306483\) for a year. Note the unit convention carefully: vega as written is per <em>one unit</em> of \(\sigma\), that is per 100 volatility points. A move from 25% to 26% changes the call by approximately \(27.642427\times0.01=0.276424\); the exact revaluation gives \(0.276449\), the difference being the second-order volatility term.</p>
+
+<h3>Theta, rho, and the PDE that ties them together</h3>
+<p>Theta is written here as the derivative with respect to calendar time, \(\Theta=\partial V/\partial t=-\partial V/\partial T\), so that a decaying option has negative theta. Differentiating with respect to \(T\) and using the identity again on the density terms gives, for a call,</p>
+$$\Theta_c=-\frac{S\varphi(d_1)\sigma}{2\sqrt T}-rKe^{-rT}N(d_2),$$
+<p>and for a put the second term changes sign and takes \(N(-d_2)\). The first term is the decay of optionality and is negative for both; the second is the interest on the deferred strike payment, a cost for the call holder and a benefit for the put holder. A deep in-the-money European put can therefore have <em>positive</em> theta, since the second term dominates — the holder is waiting to receive cash and gains as the wait shortens.</p>
+<p>Rho is the simplest: only the discount factor and \(N(d_2)\) depend on \(r\), and the density terms cancel once more, leaving \(\rho_c=KTe^{-rT}N(d_2)\) and \(\rho_p=-KTe^{-rT}N(-d_2)\). Two consistency checks fall out and both are verified numerically below: \(\Theta_c-\Theta_p=-rKe^{-rT}\) and \(\rho_c-\rho_p=KTe^{-rT}\), each obtained by differentiating put–call parity once with respect to the relevant variable.</p>
+<p>Finally, the Greeks are not independent. Substituting them into the Black–Scholes partial differential equation gives</p>
+$$\Theta+\tfrac12\sigma^{2}S^{2}\Gamma+rS\Delta-rV=0,$$
+<p>an identity satisfied by every European option priced by the formula. It is worth treating as a numerical test of any Greeks implementation: the residual at the parameters below is \(-1.39\times10^{-15}\), which is machine precision. It is also the source of the P&amp;L identity derived later on this page — the equation says exactly that theta pays for gamma once financing is accounted for.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Using the identity \(S\varphi(d_1)=Ke^{-rT}\varphi(d_2)\), and put–call parity \(c-p=S-Ke^{-rT}\): (a) prove that a call and a put with the same strike and maturity have identical gamma; (b) prove that they have identical vega; (c) prove \(\Delta_c-\Delta_p=1\); (d) at \(S=K=100\), \(r=4\%\), \(\sigma=25\%\), \(T=0.5\), the call delta is \(0.579856\) — state the put delta and say what a hedge of a short put looks like.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Differentiate parity twice with respect to \(S\). The right-hand side \(S-Ke^{-rT}\) is affine in \(S\), so its second derivative is zero: \(\Gamma_c-\Gamma_p=0\). The identity is not even needed for this one — only the linearity of the parity relation.</p>
+<p>(b) Differentiate parity once with respect to \(\sigma\). Neither \(S\) nor \(Ke^{-rT}\) contains \(\sigma\), so the right-hand side has zero \(\sigma\)-derivative and \(\nu_c=\nu_p\). Directly: \(\nu_p=\nu_c=S\varphi(d_1)\sqrt T=27.642427\) here.</p>
+<p>(c) Differentiate parity once with respect to \(S\): \(\Delta_c-\Delta_p=1\). Combined with \(\Delta_c=N(d_1)\) this gives \(\Delta_p=N(d_1)-1\), which is the standard formula, obtained without differentiating the put formula at all.</p>
+<p>(d) \(\Delta_p=0.579856-1=-0.420144\). A <em>short</em> put has delta \(+0.420144\) per option, so a desk short 1,000 puts is long \(420.144\) shares of exposure and hedges by <strong>selling</strong> \(420\) shares. The sign trips people constantly: a short put is a bullish position, so its hedge is a sale, not a purchase.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — the complete Greek set for one option, checked twice</h2>
+<p><strong>The position.</strong> A desk is short 10,000 six-month European calls on a non-dividend-paying share. Spot \(S=100\), strike \(K=100\), continuously compounded rate \(r=4\%\), implied volatility \(\sigma=25\%\), \(T=0.5\) years. Every number below was computed in closed form and then re-derived by a central finite difference; the two routes are reported side by side.</p>
+<p><em>Step 1 — the arguments.</em> \(\sigma\sqrt T=0.25\times\sqrt{0.5}=0.25\times0.707107=0.176777\). The numerator of \(d_1\) is \(\ln(100/100)+(0.04+0.25^{2}/2)\times0.5=0+(0.04+0.03125)\times0.5=0.035625\). Hence</p>
+$$d_1=\frac{0.035625}{0.176777}=0.201525,\qquad d_2=0.201525-0.176777=0.024749.$$
+<p><em>Step 2 — the normal values.</em> \(N(d_1)=0.579856\), \(N(d_2)=0.509872\), \(\varphi(d_1)=0.390923\). The discounted strike is \(Ke^{-rT}=100\,e^{-0.02}=98.019867\).</p>
+<p><em>Step 3 — the price.</em> \(c=100\times0.579856-98.019867\times0.509872=57.985613-49.977616=8.007997\). The matching put is \(p=c-S+Ke^{-rT}=8.007997-100+98.019867=6.027864\), and parity holds: \(c-p=1.980133=S-Ke^{-rT}\).</p>
+<p><em>Step 4 — the five Greeks, per option.</em></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Greek</th><th>Formula evaluated</th><th>Value</th><th>Finite difference</th><th>Desk units</th></tr></thead>
+<tbody>
+<tr><td>Delta</td><td>\(N(d_1)\)</td><td>0.579856</td><td>0.579856</td><td>0.579856 shares per call</td></tr>
+<tr><td>Gamma</td><td>\(\dfrac{0.390923}{100\times0.176777}\)</td><td>0.022114</td><td>0.022111</td><td>shares gained per 1 of spot</td></tr>
+<tr><td>Vega</td><td>\(100\times0.390923\times0.707107\)</td><td>27.642427</td><td>27.642427</td><td>0.276424 per volatility point</td></tr>
+<tr><td>Theta</td><td>\(-\dfrac{100(0.390923)(0.25)}{2\sqrt{0.5}}-0.04(98.019867)(0.509872)\)</td><td>&minus;8.909711</td><td>&minus;8.909711</td><td>&minus;0.024410 per calendar day</td></tr>
+<tr><td>Rho</td><td>\(100\times0.5\times0.980199\times0.509872\)</td><td>24.988808</td><td>24.988808</td><td>0.002499 per basis point</td></tr>
+</tbody>
+</table>
+</div>
+<p>The theta arithmetic in full: the first term is \(-100\times0.390923\times0.25/(2\times0.707107)=-9.773074/1.414214=-6.910449\); the second is \(-0.04\times98.019867\times0.509872=-1.999262\); the sum is \(-8.909711\) per year. The gamma column shows the only visible disagreement between the two routes, \(2.56\times10^{-6}\), and it is a property of the check rather than of the formula: a second difference divides by \(h^{2}=10^{-8}\), so rounding at the sixteenth significant figure of the prices becomes visible at the sixth of the answer.</p>
+<p><em>Step 5 — scale to the position.</em> Short 10,000 calls means multiplying every per-option Greek by \(-10{,}000\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Position Greek</th><th>Value</th><th>What it says</th></tr></thead>
+<tbody>
+<tr><td>Delta</td><td>&minus;5,798.56 shares</td><td>Buy 5,799 shares to be delta-neutral.</td></tr>
+<tr><td>Gamma</td><td>&minus;221.14</td><td>Every 1 rise in the share destroys 221 shares of the hedge; the desk must buy them.</td></tr>
+<tr><td>Vega</td><td>&minus;2,764.24 per volatility point</td><td>Implied volatility rising from 25% to 26% costs 2,764.</td></tr>
+<tr><td>Theta</td><td>+244.10 per calendar day</td><td>The decay collected for holding the short position for one day with nothing happening.</td></tr>
+<tr><td>Rho</td><td>&minus;24.99 per basis point</td><td>Small — 100 basis points of rate rise costs about 2,499, under one per cent of the premium.</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 6 — the sanity checks.</em> The exact revaluation of the position when implied volatility rises one point is \(-10{,}000\,[c(0.26)-c(0.25)]=-2{,}764.49\) against the vega estimate of \(-2{,}764.24\), a discrepancy of \(0.25\) on 2,764 — second-order volatility exposure, and a reminder that vega is itself a local number. The parity cross-checks hold exactly: \(\Theta_c-\Theta_p=-8.909711-(-4.988917)=-3.920794=-rKe^{-rT}\), and \(\rho_c-\rho_p=24.988808+24.021126=49.009934=KTe^{-rT}\).</p>
+<p><strong>The reading a desk would take.</strong> This is a short-volatility position. It is long theta and short gamma and vega, which is the same statement three times: it collects 244 a day for accepting the risk of a large move and the risk of a re-pricing of uncertainty. Its delta is neutralised with 5,799 shares, and that neutrality lasts until the share moves. The rest of this lesson is about what happens next.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Same option and same position (short 10,000 calls, \(\Delta=0.579856\), \(\Gamma=0.022114\) per option). The share gaps 2 higher overnight with no change in implied volatility and no time elapsing. (a) Estimate the P&amp;L of the <em>unhedged</em> short position using delta alone. (b) Estimate the P&amp;L of the <em>delta-hedged</em> position using the quadratic term. (c) The exact revaluation of the delta-hedged position is \(-435.61\). Compare with your estimate and explain the direction of the discrepancy. (d) State the P&amp;L for a gap of 2 <em>lower</em> and say what that tells you about a short-gamma book.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Delta of the position is \(-5{,}798.56\) shares, so a move of \(+2\) gives approximately \(-5{,}798.56\times2=-11{,}597.12\). The position loses because a short call loses when the share rises.</p>
+<p>(b) Delta-hedged, the linear term is cancelled by the 5,799 shares and the leading survivor is \(\tfrac12\Gamma(\delta S)^{2}\) with position gamma \(-221.14\): \(\tfrac12\times(-221.14)\times2^{2}=-442.28\).</p>
+<p>(c) The exact figure \(-435.61\) is a loss of \(6.67\) less than the quadratic estimate. The quadratic term is the first two of an infinite series, and the next term involves the third derivative (the "speed"), which for a call at these parameters is positive on the upside and partially offsets gamma. The pattern is systematic: the quadratic approximation overstates the loss for upward gaps and understates it for downward gaps. Checked against exact revaluation of this 10,000-lot position, at \(+5\%\) the figures are \(-2{,}652.69\) exact against \(-2{,}764.24\) quadratic; at \(+10\%\), \(-10{,}086.30\) against \(-11{,}056.97\); at \(+20\%\), \(-35{,}758.01\) against \(-44{,}227.88\). By a 20% gap the approximation is out by 24%, which is why large shocks require full revaluation.</p>
+<p>(d) For a gap of \(-2\) the quadratic estimate is the same, \(-442.28\), because \((\delta S)^{2}\) is unsigned; exact revaluation gives \(-448.20\) — a slightly larger loss than on the upward gap, since the approximation understates on the downside. A short-gamma book loses on large moves <em>in either direction</em>. It is not a directional position. It is a bet that nothing much happens, and its P&amp;L profile is a downward-opening parabola centred on today's spot.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The gamma–theta trade-off made exact</h2>
+<p>The pieces are now in place to write down what a hedged option position actually earns. Hold one option worth \(V\), short \(\Delta\) units of the underlying, and finance the net investment \(V-\Delta S\) at the risk-free rate so that the strategy costs nothing to run. Over a short interval \(dt\) during which the underlying moves by \(dS\), the change in the value of the whole package is</p>
+$$d\Pi=\underbrace{dV}_{\text{the option}}-\underbrace{\Delta\,dS}_{\text{the shares}}-\underbrace{r(V-\Delta S)\,dt}_{\text{financing}}.$$
+<p>Expand \(dV\) to second order in \(dS\) and first order in \(dt\) — this is Itô's lemma, and the only feature of it needed here is that \((dS)^{2}\) is of order \(dt\) rather than negligible:</p>
+$$dV=\Theta\,dt+\Delta\,dS+\tfrac12\Gamma(dS)^{2}.$$
+<p>The \(\Delta\,dS\) terms cancel — that is what the hedge was for — leaving</p>
+$$d\Pi=\Theta\,dt+\tfrac12\Gamma(dS)^{2}-r(V-\Delta S)\,dt.$$
+<p>Now use the Black–Scholes equation \(\Theta+\tfrac12\sigma_i^{2}S^{2}\Gamma+rS\Delta-rV=0\), rearranged as \(\Theta-r(V-\Delta S)=-\tfrac12\sigma_i^{2}S^{2}\Gamma\), where \(\sigma_i\) is the volatility the price was computed at. Writing the realised move as \((dS)^{2}=\sigma_r^{2}S^{2}dt\), the whole expression collapses to</p>
+$$\boxed{\;d\Pi=\tfrac12\,\Gamma\,S^{2}\bigl(\sigma_r^{2}-\sigma_i^{2}\bigr)\,dt\;}$$
+<p>This is the single most useful equation in options trading. Read it slowly. A delta-hedged long option makes money if and only if the volatility that arrives exceeds the volatility that was paid for, and the amount is weighted at every instant by \(\tfrac12\Gamma S^{2}\), the <em>dollar gamma</em>. A short position earns the negative. Direction has vanished entirely: the drift of the underlying does not appear, which is the continuous-time descendant of the binomial model's real-world probability dropping out of the price.</p>
+<p><strong>The break-even move.</strong> Setting \(d\Pi=0\) over one rebalancing interval \(\Delta t\) gives \(|dS|=S\sigma_i\sqrt{\Delta t}\): the hedged position breaks even when the underlying moves by exactly one standard deviation of the implied distribution. At the working parameters with \(\Delta t=1/252\), that is \(100\times0.25\times\sqrt{1/252}=1.574852\). Larger daily moves and a long-gamma position wins; smaller and it bleeds.</p>
+<p><strong>Verified day by day.</strong> The table below revalues the delta-hedged <em>long</em> call exactly after one trading day for a range of moves, and compares with the two components and with the identity. Every column is a computed number, not an illustration.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Move \(dS\)</th><th>Exact P&amp;L</th><th>Theta term \(\Theta\Delta t\)</th><th>Gamma term \(\tfrac12\Gamma(dS)^{2}\)</th><th>Identity \(\tfrac12\Gamma S^{2}(\sigma_r^{2}-\sigma_i^{2})\Delta t\)</th></tr></thead>
+<tbody>
+<tr><td>&minus;3.0000</td><td>+0.075321</td><td>&minus;0.035356</td><td>0.099513</td><td>0.072090</td></tr>
+<tr><td>&minus;2.0000</td><td>+0.018152</td><td>&minus;0.035356</td><td>0.044228</td><td>0.016805</td></tr>
+<tr><td>&minus;1.5749</td><td>+0.000844</td><td>&minus;0.035356</td><td>0.027423</td><td>0.000000</td></tr>
+<tr><td>&minus;1.0000</td><td>&minus;0.015987</td><td>&minus;0.035356</td><td>0.011057</td><td>&minus;0.016366</td></tr>
+<tr><td>0.0000</td><td>&minus;0.027480</td><td>&minus;0.035356</td><td>0.000000</td><td>&minus;0.027423</td></tr>
+<tr><td>+1.5749</td><td>&minus;0.000760</td><td>&minus;0.035356</td><td>0.027423</td><td>0.000000</td></tr>
+<tr><td>+3.0000</td><td>+0.069189</td><td>&minus;0.035356</td><td>0.099513</td><td>0.072090</td></tr>
+</tbody>
+</table>
+</div>
+<p>Three things to take from the table. The break-even move of \(\pm1.5749\) produces an exact P&amp;L of \(+0.000844\) and \(-0.000760\), within a thousandth of zero — the identity predicts exactly zero and the residual is the third-order term. When nothing moves at all, the long position loses \(0.027480\), which the identity predicts as \(-\tfrac12\Gamma S^{2}\sigma_i^{2}\Delta t=-0.027423\); note that this is <em>not</em> \(\Theta\Delta t=-0.035356\), because the financing benefit of \(+0.007933\) on the short share leg offsets part of the decay. Confusing the two is the commonest error in reporting the carry of a hedged book, and the difference is 29% of the theta figure. And the profile is symmetric in \(\pm dS\) to second order, exactly as gamma being an even function of the move requires.</p>
+<p><strong>What the identity buys in practice.</strong> It converts "should I sell this option?" into a forecasting question with a precise target: sell if you believe realised volatility will come in below the implied volatility you are paid, and size the position by dollar gamma rather than by contract count. It also explains why volatility trading is uncomfortable: the P&amp;L accrues in small daily increments weighted by \(\Gamma S^{2}\), which is largest exactly when the option is near the money and near expiry — so most of the outcome is decided in a small fraction of the position's life.</p>
+</div>
+
+<h2>Python lab — delta hedging simulated, and everything that breaks it</h2>
+<p>The blocks below run in the order shown and share their variables: block 2 uses the Greeks computed in block 1, blocks 4 to 6 use the pricing and hedging functions defined earlier. Every output shown is the actual printed output of the block above it, obtained with fixed random seeds so that the figures reproduce exactly.</p>
+
+<p><strong>Block 1 — the Greeks, cross-checked against finite differences and against the Black–Scholes equation.</strong> Analytic formulas are worth nothing until an independent route agrees with them.</p>
+<pre><code>import numpy as np
+from math import log, exp, sqrt
+from scipy.stats import norm
+
+S0, K, r, sigma, T = 100.0, 100.0, 0.04, 0.25, 0.5
+
+def bs_call(S, K, r, sig, T):
+    if T &lt;= 0:
+        return np.maximum(S - K, 0.0)
+    d1 = (np.log(S / K) + (r + sig * sig / 2) * T) / (sig * np.sqrt(T))
+    d2 = d1 - sig * np.sqrt(T)
+    return S * norm.cdf(d1) - K * np.exp(-r * T) * norm.cdf(d2)
+
+def greeks(S, K, r, sig, T):
+    d1 = (log(S / K) + (r + sig * sig / 2) * T) / (sig * sqrt(T))
+    d2 = d1 - sig * sqrt(T)
+    ph = norm.pdf(d1)
+    return {"d1": d1, "d2": d2,
+            "delta": norm.cdf(d1),
+            "gamma": ph / (S * sig * sqrt(T)),
+            "vega":  S * ph * sqrt(T),
+            "theta": -(S * ph * sig) / (2 * sqrt(T)) - r * K * exp(-r * T) * norm.cdf(d2),
+            "rho":   K * T * exp(-r * T) * norm.cdf(d2)}
+
+g = greeks(S0, K, r, sigma, T)
+V0 = float(bs_call(S0, K, r, sigma, T))
+print("BLOCK 1 - analytic Greeks vs central finite differences")
+print(f"  call price {V0:.6f}   d1 {g['d1']:.6f}   d2 {g['d2']:.6f}")
+h, hv, ht, hr = 1e-4, 1e-5, 1e-6, 1e-6
+fd = {
+ "delta": (bs_call(S0+h,K,r,sigma,T) - bs_call(S0-h,K,r,sigma,T)) / (2*h),
+ "gamma": (bs_call(S0+h,K,r,sigma,T) - 2*bs_call(S0,K,r,sigma,T) + bs_call(S0-h,K,r,sigma,T)) / h**2,
+ "vega":  (bs_call(S0,K,r,sigma+hv,T) - bs_call(S0,K,r,sigma-hv,T)) / (2*hv),
+ "theta": -(bs_call(S0,K,r,sigma,T+ht) - bs_call(S0,K,r,sigma,T-ht)) / (2*ht),
+ "rho":   (bs_call(S0,K,r+hr,sigma,T) - bs_call(S0,K,r-hr,sigma,T)) / (2*hr)}
+print("  greek    analytic    finite difference   difference")
+for k in ("delta","gamma","vega","theta","rho"):
+    print(f"  {k:&lt;7}{g[k]:12.6f}{float(fd[k]):19.6f}{g[k]-float(fd[k]):14.2e}")
+print(f"  Black-Scholes PDE residual  theta + 0.5*sig^2*S^2*gamma + r*S*delta - r*V = "
+      f"{g['theta'] + 0.5*sigma**2*S0**2*g['gamma'] + r*S0*g['delta'] - r*V0:.2e}")</code></pre>
+<pre class="expected-output">BLOCK 1 - analytic Greeks vs central finite differences
+  call price 8.007997   d1 0.201525   d2 0.024749
+  greek    analytic    finite difference   difference
+  delta      0.579856           0.579856     -1.09e-11
+  gamma      0.022114           0.022111      2.56e-06
+  vega      27.642427          27.642427      4.98e-10
+  theta     -8.909711          -8.909711     -9.29e-10
+  rho       24.988808          24.988808     -3.27e-09
+  Black-Scholes PDE residual  theta + 0.5*sig^2*S^2*gamma + r*S*delta - r*V = -1.39e-15</pre>
+<p>All five agree to at least six significant figures, and the PDE residual is at machine precision, which is the strongest available evidence that the derivations above were carried out correctly. The gamma discrepancy of \(2.56\times10^{-6}\) is the finite difference's fault, not the formula's, for the reason given in the worked example.</p>
+
+<p><strong>Block 2 — the gamma–theta identity, day by day.</strong> This is the table from the derivation, computed rather than asserted.</p>
+<pre><code>print()
+print("BLOCK 2 - one day of a delta-hedged LONG call: theta against gamma")
+dt = 1 / 252
+be = S0 * sigma * sqrt(dt)
+print(f"  theta*dt = {g['theta']*dt:.6f}   carry -r(V - delta*S)dt = {-r*(V0-g['delta']*S0)*dt:.6f}")
+print(f"  break-even move S*sigma*sqrt(dt) = {be:.6f}")
+print("     dS    exact P&amp;L   theta term   gamma term   identity 0.5*G*S^2*(rv - iv)*dt")
+for dS in (-3.0, -2.0, -be, -1.0, 0.0, 1.0, be, 2.0, 3.0):
+    S1 = S0 + dS
+    exact = (float(bs_call(S1,K,r,sigma,T-dt)) - V0 - g['delta']*dS
+             - r*(V0 - g['delta']*S0)*dt)
+    ident = 0.5*g['gamma']*S0**2*((dS/S0)**2/dt - sigma**2)*dt
+    print(f"  {dS:7.4f}{exact:12.6f}{g['theta']*dt:13.6f}{0.5*g['gamma']*dS**2:13.6f}{ident:26.6f}")</code></pre>
+<pre class="expected-output">BLOCK 2 - one day of a delta-hedged LONG call: theta against gamma
+  theta*dt = -0.035356   carry -r(V - delta*S)dt = 0.007933
+  break-even move S*sigma*sqrt(dt) = 1.574852
+     dS    exact P&amp;L   theta term   gamma term   identity 0.5*G*S^2*(rv - iv)*dt
+  -3.0000    0.075321    -0.035356     0.099513                  0.072090
+  -2.0000    0.018152    -0.035356     0.044228                  0.016805
+  -1.5749    0.000844    -0.035356     0.027423                  0.000000
+  -1.0000   -0.015987    -0.035356     0.011057                 -0.016366
+   0.0000   -0.027480    -0.035356     0.000000                 -0.027423
+   1.0000   -0.016772    -0.035356     0.011057                 -0.016366
+   1.5749   -0.000760    -0.035356     0.027423                  0.000000
+   2.0000    0.015635    -0.035356     0.044228                  0.016805
+   3.0000    0.069189    -0.035356     0.099513                  0.072090</pre>
+
+<p><strong>Block 3 — the central experiment: hedging error against rebalancing frequency.</strong> A short call is sold at the model price, the premium banked, delta shares bought, and the hedge adjusted \(n\) times over the six months along 20,000 simulated paths. The share drifts at 10% a year in the real world, which the model never uses; realised volatility equals implied volatility, so the only thing being measured is the cost of hedging discretely.</p>
+<pre><code>mu = 0.10
+def bs_delta(S, K, r, sig, T):
+    if T &lt;= 0:
+        return (S &gt; K).astype(float)
+    d1 = (np.log(S / K) + (r + sig * sig / 2) * T) / (sig * np.sqrt(T))
+    return norm.cdf(d1)
+
+def hedge_short_call(nsteps, npaths=20000, seed=12345,
+                     sig_real=None, sig_hedge=None, cost_bp=0.0, stale=False):
+    sig_real  = sigma if sig_real  is None else sig_real
+    sig_hedge = sigma if sig_hedge is None else sig_hedge
+    rng = np.random.default_rng(seed)                 # fixed seed: reproducible
+    dt = T / nsteps
+    Z = rng.standard_normal((npaths, nsteps))
+    logS = np.log(S0) + np.cumsum((mu - 0.5*sig_real**2)*dt + sig_real*sqrt(dt)*Z, axis=1)
+    S = np.hstack([np.full((npaths, 1), S0), np.exp(logS)])   # (npaths, nsteps+1)
+    d = bs_delta(S[:, 0], K, r, sig_hedge, T)
+    traded = np.abs(d) * S[:, 0]
+    cash = V0 - d*S[:, 0] - cost_bp/10000.0*traded            # sell the call, buy delta shares
+    for i in range(1, nsteps):
+        cash *= exp(r*dt)
+        dnew = d if stale else bs_delta(S[:, i], K, r, sig_hedge, T - i*dt)
+        tc = np.abs(dnew - d)*S[:, i]*cost_bp/10000.0
+        cash -= (dnew - d)*S[:, i] + tc
+        traded += np.abs(dnew - d)*S[:, i]
+        d = dnew
+    cash *= exp(r*dt)
+    ST = S[:, -1]
+    tc = np.abs(d)*ST*cost_bp/10000.0
+    return cash + d*ST - tc - np.maximum(ST - K, 0.0), traded + np.abs(d)*ST
+
+print()
+print("BLOCK 3 - hedging error of a short call, rebalanced n times over six months")
+print(f"  premium received {V0:.6f}; 20,000 paths; real drift {mu:.0%}, real vol = implied vol = {sigma:.0%}")
+print("     n     mean       sd    sd*sqrt(n)      5%       95%   P(|error| &gt; 0.5)")
+for n in (5, 10, 21, 63, 252, 1008):
+    pnl, _ = hedge_short_call(n)
+    print(f"  {n:5d}{pnl.mean():10.6f}{pnl.std(ddof=1):10.6f}{pnl.std(ddof=1)*sqrt(n):11.6f}"
+          f"{np.percentile(pnl,5):10.6f}{np.percentile(pnl,95):10.6f}{np.mean(np.abs(pnl)&gt;0.5):15.4f}")</code></pre>
+<pre class="expected-output">BLOCK 3 - hedging error of a short call, rebalanced n times over six months
+  premium received 8.007997; 20,000 paths; real drift 10%, real vol = implied vol = 25%
+     n     mean       sd    sd*sqrt(n)      5%       95%   P(|error| &gt; 0.5)
+      5 -0.021185  2.556004   5.715400 -4.349147  4.022558         0.8274
+     10  0.006994  1.865145   5.898106 -3.131051  3.002896         0.7576
+     21 -0.000742  1.301198   5.962837 -2.149963  2.101150         0.6479
+     63 -0.001317  0.766773   6.086074 -1.269454  1.238086         0.4475
+    252 -0.000572  0.386279   6.131991 -0.622494  0.635579         0.1687
+   1008 -0.002436  0.194946   6.189328 -0.317480  0.312835         0.0216</pre>
+<p><strong>Four readings, and they are the point of the lesson.</strong></p>
+<p><em>The hedge is unbiased and useless on its own.</em> The mean error is within \(0.003\) of zero at every frequency, which confirms the pricing argument: the model price is the right price on average. But the mean is not what a desk manages. At 21 rebalances — roughly monthly — the standard deviation is \(1.301\) against a premium of \(8.008\), so the desk's realised P&amp;L on a "riskless" replication is routinely a sixth of the fee it charged, in either direction. The 5th and 95th percentiles at that frequency are \(-2.150\) and \(+2.101\).</p>
+<p><em>The error falls as \(1/\sqrt{n}\), approximately.</em> The successive ratios of standard deviations are \(1.3704\), \(1.4334\), \(1.6970\), \(1.9850\) and \(1.9815\) against the square-root predictions \(1.4142\), \(1.4491\), \(1.7321\), \(2\) and \(2\). Each observed ratio is a little below its prediction, so the column \(sd\times\sqrt n\) drifts upward from \(5.715\) to \(6.189\) rather than settling. Extrapolating from \(n=21\) to \(n=252\) by the square-root rule predicts \(1.301198\times\sqrt{21/252}=0.375624\) against the measured \(0.386279\), an under-estimate of 2.8%. Treat "quadruple the rebalancing frequency and halve the error" as a good working rule that is slightly optimistic, not as a theorem.</p>
+<p><em>It never reaches zero.</em> At 1,008 rebalances — roughly eight times a day for six months — the standard deviation is still \(0.195\), and 2.2% of paths still miss by more than \(0.5\). Continuous rebalancing is a limit that costs infinitely much to approach and is never attained.</p>
+<p><em>The residual is exactly the gamma term the identity predicted.</em> Over each interval the hedged position earns \(\tfrac12\Gamma S^{2}(\sigma_r^{2}-\sigma_i^{2})\Delta t\), and \(\sigma_r^{2}\) estimated from a single move is an extremely noisy estimate of \(\sigma_i^{2}\) — it is \(\sigma_i^{2}Z^{2}\) with \(Z\) standard normal, a \(\chi^{2}_{1}\) variable with variance 2. Averaging \(n\) of them cuts the variance by \(n\), which is the square-root law, and the drift in \(sd\times\sqrt n\) comes from the intervals near expiry where an at-the-money gamma is largest and the approximation is worst.</p>
+
+<div class="full-only">
+<p><strong>Block 4 — what breaks the replication argument.</strong> Three separate assaults, measured in the same units as the premium of \(8.008\).</p>
+<pre><code>print()
+print("BLOCK 4 - what breaks the replication argument")
+print("  (a) transaction costs, one-way, in basis points of traded notional")
+print("      rebalances   cost(bp)     mean P&amp;L     sd      mean total cost   as % of premium")
+for n in (21, 126):
+    for bp in (0, 5, 10, 20):
+        pnl, tr = hedge_short_call(n, cost_bp=bp)
+        cost = bp/10000.0*tr.mean()
+        print(f"      {n:9d}{bp:11d}{pnl.mean():13.6f}{pnl.std(ddof=1):9.6f}{cost:17.6f}{100*cost/V0:16.2f}")
+print("  (b) volatility misestimation: sold at implied 25%, hedged at 25%, realised vol differs")
+print("      realised    mean P&amp;L      sd        5%        95%    theory (c(0.25)-c(realised))e^{rT}")
+for sv in (0.15, 0.20, 0.25, 0.30, 0.35):
+    pnl, _ = hedge_short_call(252, sig_real=sv)
+    theory = (V0 - float(bs_call(S0, K, r, sv, T)))*exp(r*T)
+    print(f"      {sv:8.2f}{pnl.mean():12.6f}{pnl.std(ddof=1):10.6f}{np.percentile(pnl,5):10.6f}"
+          f"{np.percentile(pnl,95):10.6f}{theory:26.6f}")
+print("  (c) a hedge set once and left alone (stale delta), 252 calendar steps but no rebalancing")
+pnl, _ = hedge_short_call(252, stale=True)
+print(f"      mean {pnl.mean():.6f}   sd {pnl.std(ddof=1):.6f}   5% {np.percentile(pnl,5):.6f}"
+      f"   95% {np.percentile(pnl,95):.6f}")</code></pre>
+<pre class="expected-output">BLOCK 4 - what breaks the replication argument
+  (a) transaction costs, one-way, in basis points of traded notional
+      rebalances   cost(bp)     mean P&amp;L     sd      mean total cost   as % of premium
+             21          0    -0.000742 1.301198         0.000000            0.00
+             21          5    -0.134329 1.307730         0.132306            1.65
+             21         10    -0.267916 1.315068         0.264612            3.30
+             21         20    -0.535089 1.332110         0.529223            6.61
+            126          0     0.001212 0.544373         0.000000            0.00
+            126          5    -0.238504 0.553114         0.237379            2.96
+            126         10    -0.478220 0.569704         0.474757            5.93
+            126         20    -0.957651 0.623635         0.949514           11.86
+  (b) volatility misestimation: sold at implied 25%, hedged at 25%, realised vol differs
+      realised    mean P&amp;L      sd        5%        95%    theory (c(0.25)-c(realised))e^{rT}
+          0.15    2.740217  0.850033  1.371865  4.112313                  2.811891
+          0.20    1.386816  0.572207  0.540945  2.409268                  1.408815
+          0.25   -0.000572  0.386279 -0.622494  0.635579                  0.000000
+          0.30   -1.398980  0.743399 -2.777257 -0.409615                 -1.410371
+          0.35   -2.803327  1.357094 -5.241644 -0.893528                 -2.820247
+  (c) a hedge set once and left alone (stale delta), 252 calendar steps but no rebalancing
+      mean -0.132031   sd 5.499254   5% -10.683866   95% 6.454342</pre>
+<p><strong>(a) Transaction costs turn the rebalancing decision into a genuine optimisation.</strong> Costs enter the mean, not the variance — the standard deviation barely moves — and they scale with the number of rebalances, while the hedging-error standard deviation falls with its square root. At 5 basis points one-way, going from 21 to 126 rebalances cuts the standard deviation from \(1.308\) to \(0.553\) and raises the expected cost from \(0.132\) to \(0.237\): a good trade. At 20 basis points, 126 rebalances cost \(0.950\), which is 11.86% of the premium and larger than the standard deviation of the error being removed. The optimum is finite and depends on the cost, which is the theoretical content of the transaction-cost literature and the practical reason desks rebalance on delta bands rather than on the clock.</p>
+<p><strong>(b) Volatility misestimation is a first-order loss, and the identity predicts it.</strong> Selling at 25% implied into a market that realises 35% loses \(2.803\) on average — 35% of the premium — with a 5th percentile of \(-5.242\). Selling into a market that realises 15% earns \(2.740\). The final column is an independent prediction from a completely different route: if the position had been hedged with the delta computed at the <em>realised</em> volatility, the P&amp;L would be exactly \(\bigl[c(\sigma_i)-c(\sigma_r)\bigr]e^{rT}\), a deterministic number with no simulation involved. Hedging at implied instead makes the outcome path-dependent but leaves the mean close: \(-2.803\) simulated against \(-2.820\) predicted at \(\sigma_r=0.35\), and \(+2.740\) against \(+2.812\) at \(\sigma_r=0.15\). Two routes, agreeing to within the residual path-dependence, which is exactly the cross-check the identity licenses.</p>
+<p><strong>(c) A hedge set once is barely a hedge.</strong> Buying \(0.579856\) shares at inception and never touching them again leaves a standard deviation of \(5.499\) — 69% of the premium, and fourteen times the error from daily rebalancing. The 5th percentile is \(-10.684\), a loss larger than the entire premium received. Delta hedging is a process, not a trade.</p>
+
+<p><strong>Block 5 — a jump, where the whole framework breaks rather than degrades.</strong> A gap is not a fast diffusion: it is a move with no opportunity to rebalance during it, so the quadratic term is realised in full at once.</p>
+<pre><code>print()
+print("BLOCK 5 - a jump: instantaneous P&amp;L of a delta-hedged SHORT call, no time elapsed")
+print("      gap      new S     exact P&amp;L   quadratic estimate -0.5*Gamma*(dS)^2")
+for pct in (-0.20, -0.10, -0.05, -0.02, 0.02, 0.05, 0.10, 0.20):
+    dS = S0*pct
+    exact = -(float(bs_call(S0+dS, K, r, sigma, T)) - V0) + g['delta']*dS
+    print(f"    {pct:+7.0%}{S0+dS:11.2f}{exact:14.6f}{-0.5*g['gamma']*dS**2:32.6f}")</code></pre>
+<pre class="expected-output">BLOCK 5 - a jump: instantaneous P&amp;L of a delta-hedged SHORT call, no time elapsed
+      gap      new S     exact P&amp;L   quadratic estimate -0.5*Gamma*(dS)^2
+       -20%      80.00     -4.560434                       -4.422788
+       -10%      90.00     -1.156668                       -1.105697
+        -5%      95.00     -0.284675                       -0.276424
+        -2%      98.00     -0.044820                       -0.044228
+        +2%     102.00     -0.043561                       -0.044228
+        +5%     105.00     -0.265269                       -0.276424
+       +10%     110.00     -1.008630                       -1.105697
+       +20%     120.00     -3.575801                       -4.422788</pre>
+<p>The delta-hedged short position loses on every gap, up or down, and the loss grows quadratically: a 20% gap costs \(4.560\) down and \(3.576\) up per option, against a premium of \(8.008\) and a daily theta collection of \(0.024410\). It would take \(4.560434/0.024410=186.8\) quiet calendar days to earn back the downward gap, and the option has only \(182.5\) calendar days to live in total. That asymmetry — small gains collected slowly, large losses delivered instantly — is the shape of every short-volatility strategy, and it is not captured anywhere in a Black–Scholes world, where the price path is continuous by assumption. Note also that the quadratic approximation is unreliable at these sizes and asymmetric in a way the approximation itself cannot represent: at a 10% gap it is 4.4% out on the downside and 9.6% out on the upside, and at a 20% gap 3.0% and 23.7%. The estimate is even in \(\delta S\) while the exact figures are not. Stress tests on option books must revalue, not approximate.</p>
+
+<h2>Debugging task — a delta that uses the wrong clock</h2>
+<p>This is a <strong>debugging task</strong>. The code below is a modified version of the hedging simulation in which the delta at each rebalance is computed with the time <em>elapsed</em> rather than the time <em>remaining</em>. It raises no error, the numbers look like plausible option deltas throughout, and the mean hedging error is still near zero — which is what makes it worth meeting. Run it, compare its dispersion with the correct figures from block 3, and identify the wrong line and the symptom before opening the solution. <em>The output below is the output of the broken code as written.</em></p>
+<pre><code>def broken_hedge(nsteps=252, npaths=20000, seed=12345):
+    rng = np.random.default_rng(seed)
+    dt = T / nsteps
+    Z = rng.standard_normal((npaths, nsteps))
+    S = np.hstack([np.full((npaths, 1), S0),
+                   np.exp(np.log(S0) + np.cumsum((mu - 0.5*sigma**2)*dt
+                                                 + sigma*sqrt(dt)*Z, axis=1))])
+    d = bs_delta(S[:, 0], K, r, sigma, T)
+    cash = V0 - d*S[:, 0]
+    for i in range(1, nsteps):
+        cash *= exp(r*dt)
+        dnew = bs_delta(S[:, i], K, r, sigma, i*dt)      # &lt;-- suspect line
+        cash -= (dnew - d)*S[:, i]
+        d = dnew
+    cash *= exp(r*dt)
+    ST = S[:, -1]
+    return cash + d*ST - np.maximum(ST - K, 0.0)
+
+p = broken_hedge()
+print()
+print("broken hedge, 252 rebalances, 20,000 paths")
+print(f"  mean {p.mean():.6f}   sd {p.std(ddof=1):.6f}"
+      f"   5% {np.percentile(p,5):.6f}   95% {np.percentile(p,95):.6f}")
+print( "  correct version (block 3, n=252): mean -0.000572   sd 0.386279")</code></pre>
+<pre class="expected-output">broken hedge, 252 rebalances, 20,000 paths
+  mean 0.000818   sd 2.218063   5% -3.338382   95% 3.820987
+  correct version (block 3, n=252): mean -0.000572   sd 0.386279</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> The delta of an option depends on the time <em>left</em> to expiry, not the time already served. The suspect line passes <code>i*dt</code>, which counts upwards from zero, where it should pass the remaining life. The correction is one expression:</p>
+<pre><code>        dnew = bs_delta(S[:, i], K, r, sigma, T - i*dt)</code></pre>
+<p>With that restored the function reproduces block 3 exactly: mean \(-0.000572\), standard deviation \(0.386279\).</p>
+<p><strong>Why it is not caught by the mean.</strong> The mean error stays near zero (\(+0.000818\)) because the hedge is still a self-financing strategy in shares and cash, and any such strategy has zero expected excess return under the risk-neutral dynamics — misjudging the delta redistributes P&amp;L across paths rather than creating it. What the bug destroys is precision, and the standard deviation of \(2.218\) is 5.7 times the correct \(0.386\) — comparable to rebalancing only seven or eight times over the six months instead of 252 times. Watching the mean alone would certify a broken hedger as working, which is the general lesson: <em>an unbiased estimator of a hedging error tells you nothing about the hedge</em>.</p>
+<p><strong>The diagnostic that finds it in one line.</strong> Print the delta the code is using at a single known point. One day into the option's life at \(S=100\), the broken code uses a time of \(0.001984\) years and returns a delta of \(0.505064\); the correct remaining time of \(0.498016\) years gives \(0.579700\). The gap widens dramatically away from the money: at \(S=101\) after one day the broken delta is \(0.817594\) against the correct \(0.601613\). With a near-zero time to expiry the formula produces a near-digital delta — 0 or 1 with a violent transition — so the code hedges the first months of the option as if it expired tomorrow, and the last months (where \(i\,dt\) is large) as if it had months to run. It has the whole time profile reversed.</p>
+<p><strong>The habit that prevents it.</strong> Give the variable a name that cannot be misread — <code>tau</code> or <code>time_to_expiry</code>, never <code>t</code> — and assert its properties in the loop: <code>assert 0 &lt; tau &lt;= T</code> and <code>assert tau</code> decreasing. Then check one delta by hand against the analytic value before running twenty thousand paths. Any quantity that should be monotone in time is worth asserting monotone.</p>
+</details>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A desk sells the six-month at-the-money call for \(8.007997\) at an implied volatility of 25% and hedges daily. (a) Using \(sd\approx6.13/\sqrt n\) calibrated at \(n=252\), estimate the standard deviation of the hedging error at 63 rebalances and compare with the measured \(0.766773\). (b) One-way transaction costs are 10 basis points. Using the simulated cost figures, state which of 21 and 126 rebalances gives the lower expected loss, and which gives the lower dispersion. (c) Realised volatility comes in at 30%. State the expected P&amp;L from the deterministic route and say why the simulated mean differs from it. (d) State in one sentence what the desk is actually selling.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(6.13/\sqrt{63}=6.13/7.937254=0.772311\) against the measured \(0.766773\), an over-estimate of 0.7%. The calibration constant drifts upward with \(n\), so a constant fitted at 252 slightly overstates the error at lower frequencies and understates it at higher ones — at \(n=1008\) the same constant predicts \(0.193\) against the measured \(0.195\).</p>
+<p>(b) At 10 basis points the mean P&amp;L is \(-0.267916\) at 21 rebalances and \(-0.478220\) at 126, so 21 rebalances has the lower expected loss. The standard deviation is \(1.315068\) at 21 and \(0.569704\) at 126, so 126 has much the lower dispersion. The choice is a genuine trade-off between the two and depends on how the desk is charged for variance — which is why the answer is a risk-appetite question, not a mathematical one.</p>
+<p>(c) The deterministic route: had the desk hedged with the delta computed at the realised 30%, its P&amp;L would be exactly \(\bigl[c(0.25)-c(0.30)\bigr]e^{rT}=(8.007997-9.390440)e^{0.02}=-1.410371\). The simulated mean, hedging at implied, is \(-1.398980\). The two differ because hedging at the wrong volatility makes the outcome path-dependent: the loss is accumulated as \(\tfrac12\Gamma S^{2}(\sigma_r^{2}-\sigma_i^{2})dt\) with \(\Gamma\) evaluated at implied volatility along a path driven by realised volatility, so the weighting differs path by path. The dispersion tells the same story — \(0.743399\), nearly double the \(0.386279\) at matched volatilities.</p>
+<p>(d) The desk is selling insurance against realised volatility exceeding 25% over the next six months, and it will be paid in daily instalments of theta and charged in daily instalments of gamma.</p>
+</div></details>
+</div>
+
+<h2>Static hedging, dynamic hedging, and when each is right</h2>
+<p>A <strong>dynamic hedge</strong> reproduces a payoff by trading through time according to a model: delta hedging is the archetype, and everything measured above applies to it. A <strong>static hedge</strong> reproduces a payoff by buying instruments once and holding them to maturity. Put–call parity is a static hedge: a call is replicated exactly by a put, a share and a bond, with no rebalancing, no model, and no volatility assumption whatsoever. So is a forward, replicated by borrowing and buying spot.</p>
+<p>The comparison is one-sided wherever a static hedge exists. It has no rebalancing error, no transaction-cost accumulation, no exposure to a jump and no exposure to the volatility assumption being wrong — the four failures documented above are all absent. It requires only that the hedging instruments trade and that the payoff is genuinely reproducible from them. That is why a desk will always prefer to offset an option with another option, and will use shares only for what remains.</p>
+<p>The limitation is coverage. Static replication with vanillas works exactly for payoffs that are piecewise-linear functions of the terminal price — spreads, straddles, butterflies, and by a limiting argument digitals — and approximately for smooth payoffs, by the Carr–Madan style decomposition into a bond, a forward and a strip of options across strikes. It does not work for path-dependent payoffs: an Asian option depends on an average and a barrier on whether a level was touched, and no static portfolio of terminal-payoff instruments reproduces either exactly. Those need dynamic hedging, or a semi-static hedge that is adjusted only when the barrier is approached. <a href="lesson-05-spreads-exotics-structured-products.html">Lesson 5</a> builds precisely these payoffs and shows which are statically replicable and which are not.</p>
+<p>The practical rule a desk follows: <em>hedge risk with the same kind of instrument that created it</em>. Vega is hedged with options, gamma with options, delta with the underlying, and rho with rates instruments. Reaching for shares to fix a vega problem is not a partial solution; it is no solution, because a share has zero vega.</p>
+
+<h2>Hedging a book rather than a single option</h2>
+<p>Nothing above changes when there are many positions, because every Greek is additive: the book's delta is the sum of position deltas, and the same for gamma, vega, theta and rho. What changes is that the desk now has choices about <em>which</em> exposure to neutralise and with what, and those choices interact.</p>
+<p>Take a book on one underlying at \(S=100\), \(r=4\%\), \(\sigma=25\%\): short 500 six-month calls struck at 100, long 300 six-month calls struck at 110, short 200 three-month puts struck at 90.</p>
+<pre><code>def greeks_any(S, K, r, sig, T, kind="c"):
+    d1 = (log(S/K) + (r + sig*sig/2)*T)/(sig*sqrt(T)); d2 = d1 - sig*sqrt(T)
+    ph = norm.pdf(d1)
+    if kind == "c":
+        price = S*norm.cdf(d1) - K*exp(-r*T)*norm.cdf(d2); delta = norm.cdf(d1)
+        theta = -(S*ph*sig)/(2*sqrt(T)) - r*K*exp(-r*T)*norm.cdf(d2)
+    else:
+        price = K*exp(-r*T)*norm.cdf(-d2) - S*norm.cdf(-d1); delta = norm.cdf(d1) - 1
+        theta = -(S*ph*sig)/(2*sqrt(T)) + r*K*exp(-r*T)*norm.cdf(-d2)
+    return {"price": price, "delta": delta, "gamma": ph/(S*sig*sqrt(T)),
+            "vega": S*ph*sqrt(T), "theta": theta}
+
+book = [(-500, 100.0, 0.5, "c"), (+300, 110.0, 0.5, "c"), (-200, 90.0, 0.25, "p")]
+tot = {k: 0.0 for k in ("price", "delta", "gamma", "vega", "theta")}
+print()
+print("BLOCK 6 - hedging a book rather than a single option")
+print("   position                 price     delta     gamma      vega      theta")
+for n, Kx, Tx, kind in book:
+    gg = greeks_any(S0, Kx, r, sigma, Tx, kind)
+    print(f"  {n:+5d} x {kind} K={Kx:5.1f} T={Tx:4.2f}{gg['price']:9.6f}{gg['delta']:10.6f}"
+          f"{gg['gamma']:10.6f}{gg['vega']:10.6f}{gg['theta']:11.6f}")
+    for k in tot:
+        tot[k] += n*gg[k]
+print(f"  BOOK TOTAL           {tot['price']:12.4f}{tot['delta']:10.4f}{tot['gamma']:10.4f}"
+      f"{tot['vega']:10.1f}{tot['theta']:11.1f}")
+print(f"  vega per volatility point {tot['vega']/100:.4f};  theta per calendar day {tot['theta']/365:.4f}")
+hg = greeks_any(S0, 105.0, r, sigma, 0.25, "c")
+n_h = -tot["gamma"]/hg["gamma"]
+d_after = tot["delta"] + n_h*hg["delta"]
+print(f"  hedge instrument: 3-month 105 call, price {hg['price']:.6f}, delta {hg['delta']:.6f}, "
+      f"gamma {hg['gamma']:.6f}, vega {hg['vega']:.6f}")
+print(f"  buy {n_h:.4f} contracts to set gamma to zero, costing {n_h*hg['price']:.4f}")
+print(f"  residual delta {d_after:.4f} -&gt; buy {-d_after:.4f} shares, costing {-d_after*S0:.4f}")
+print(f"  after both legs: gamma {tot['gamma']+n_h*hg['gamma']:.10f}, delta {d_after-d_after:.10f}, "
+      f"vega {tot['vega']+n_h*hg['vega']:.1f}, theta {tot['theta']+n_h*hg['theta']:.1f}")
+print("   share move   delta-hedged only   delta and gamma hedged")
+def book_value(S, shares=0.0, nh=0.0):
+    v = sum(n*greeks_any(S, Kx, r, sigma, Tx, kind)["price"] for n, Kx, Tx, kind in book)
+    return v + nh*greeks_any(S, 105.0, r, sigma, 0.25, "c")["price"] + shares*S
+for dS in (-5, -3, -1, 1, 3, 5):
+    a = book_value(S0+dS, shares=-tot['delta']) - book_value(S0, shares=-tot['delta'])
+    b = book_value(S0+dS, shares=-d_after, nh=n_h) - book_value(S0, shares=-d_after, nh=n_h)
+    print(f"    {dS:+8d}{a:20.4f}{b:25.4f}")</code></pre>
+<pre class="expected-output">BLOCK 6 - hedging a book rather than a single option
+   position                 price     delta     gamma      vega      theta
+   -500 x c K=100.0 T=0.50 8.007997  0.579856  0.022114 27.642427  -8.909711
+   +300 x c K=110.0 T=0.50 4.059911  0.367821  0.021317 26.646583  -7.970533
+   -200 x p K= 90.0 T=0.25 1.134773 -0.162218  0.019641 12.275354  -5.443415
+  BOOK TOTAL             -3012.9794 -147.1383   -8.5899   -8282.3     3152.4
+  vega per volatility point -82.8231;  theta per calendar day 8.6367
+  hedge instrument: 3-month 105 call, price 3.346875, delta 0.402136, gamma 0.030950, vega 19.343893
+  buy 277.5393 contracts to set gamma to zero, costing 928.8892
+  residual delta -35.5296 -&gt; buy 35.5296 shares, costing 3552.9629
+  after both legs: gamma 0.0000000000, delta 0.0000000000, vega -2913.6, theta 58.8
+   share move   delta-hedged only   delta and gamma hedged
+          -5           -120.6447                 -16.4385
+          -3            -41.5436                  -3.4534
+          -1             -4.4023                  -0.1237
+          +1             -4.1878                   0.1189
+          +3            -35.7768                   3.0731
+          +5            -94.1680                  13.5547</pre>
+<p><strong>Reading the book.</strong> It is short gamma (\(-8.5899\)), short vega (\(-82.82\) per volatility point) and long theta (\(+8.64\) a day): a short-volatility book, even though it contains a long option position, because the long 110 calls are outweighed. Its net value is \(-3{,}012.98\), a liability. Note that the individual positions do not each have to be short volatility for the book to be — aggregation is the only reliable way to read exposure, and a position-by-position narrative will mislead.</p>
+<p><strong>The hedge, in the right order.</strong> Gamma is neutralised first because it needs an option: buying \(277.5393\) of the three-month 105 calls sets book gamma to zero at a cost of \(928.89\). That trade changes delta from \(-147.14\) to \(-35.53\), so the share leg is set afterwards — buy \(35.53\) shares for \(3{,}552.96\). Doing it the other way round means buying shares twice.</p>
+<p><strong>What the hedge bought and what it cost.</strong> The final two columns show the instantaneous revaluation under share moves. Delta-hedged alone, a 5-point fall costs \(120.64\) and a 5-point rise costs \(94.17\) — losses in both directions, the signature of short gamma. Delta- and gamma-hedged, the same moves give \(-16.44\) and \(+13.55\), an order of magnitude smaller and no longer one-signed. The price is paid in two currencies. Theta collapses from \(+3{,}152\) a year to \(+59\): buying gamma means giving up almost all the decay, exactly as the identity requires. And vega is <em>not</em> repaired — it moves from \(-8{,}282\) to \(-2{,}914\), still short by 35% of the original, because the hedging option has three months to run while most of the book's vega sits at six months. Gamma and vega are separate exposures with different term structures, and one instrument cannot in general neutralise both.</p>
+<p>The honest hedge report for this book therefore reads: delta zero, gamma zero, vega \(-29.14\) per volatility point concentrated at the six-month tenor, theta \(+0.16\) a day, and full exposure to a jump. That last item never disappears; it can only be reduced by buying options struck far from the money, which is what a tail hedge is.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Sign, scale and unit errors — the ones that lose money without being wrong about anything conceptual.</strong> Four faces. (i) Hedging a short call by <em>selling</em> shares: a short call has delta \(-N(d_1)\), so neutralising it requires a purchase, and selling doubles the exposure rather than cancelling it. Write the position delta with its sign before trading, every time. (ii) Quoting per-option Greeks as though they were position Greeks: the option's gamma of \(0.022114\) is unmanageable-sounding until multiplied by \(-10{,}000\) to give \(-221.14\), which is the number that matters. (iii) Mixing vega conventions: \(27.642427\) per unit of \(\sigma\) and \(0.276424\) per volatility point differ by a factor of 100, and a risk report that mixes them misstates exposure by two orders of magnitude. (iv) Mixing theta conventions: \(-8.909711\) per year, \(-0.024410\) per calendar day and \(-0.035356\) per trading day are three different correct numbers, and which one is meant must be stated. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Believing the hedge does more than it does.</strong> Four faces. (i) Treating "delta-neutral" as "risk-free": at 21 rebalances the hedging error on a single call has standard deviation \(1.301\) against a premium of \(8.008\), and gamma, vega and jump exposure are untouched by any share trade. (ii) Setting a hedge and leaving it: with the delta fixed at inception the standard deviation is \(5.499\), fourteen times the daily-rebalanced figure, with a 5th percentile worse than losing the entire premium. (iii) Assuming the Greeks are constant: gamma at a fixed at-the-money spot rises from \(0.022114\) at six months to \(0.253280\) with one trading day left, so a position that was comfortable becomes unmanageable with no trade having taken place. (iv) Using the delta–gamma approximation for a stress test: at a 20% gap it is 24% out, and stress scenarios must be fully revalued. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Confusing the two volatilities, and the two thetas.</strong> Two faces. (i) A hedged option's P&amp;L is \(\tfrac12\Gamma S^{2}(\sigma_r^{2}-\sigma_i^{2})dt\) — a comparison between the volatility <em>realised</em> and the volatility <em>paid for</em>. Reporting "we are long volatility so we made money because the market fell" confuses direction with volatility; a long-gamma position makes money on large moves in either direction and loses on quiet markets whatever the direction. (ii) The carry of a delta-hedged position is not \(\Theta\,dt\); it is \(\Theta\,dt-r(V-\Delta S)dt=-\tfrac12\Gamma S^{2}\sigma_i^{2}dt\), because the share leg is financed. At the working parameters those are \(-0.035356\) and \(-0.027423\), a difference of 29% of the theta figure. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>units-scaling</code> family survives because every Greek is correct in some convention, so nothing looks wrong on the page. The self-check is to force a sentence with a unit in it before any number is used: "position delta is \(-5{,}798.56\) <em>shares</em>", "position vega is \(-2{,}764.24\) <em>per volatility point</em>", "position theta is \(+244.10\) <em>per calendar day</em>". A number that cannot be given a unit out loud is not ready to be traded on. The sign half of the family has a second check: state what the position <em>wants</em> the market to do, and confirm the hedge is the opposite. A short call wants the share down; therefore the hedge is long shares; therefore the trade is a purchase.</p>
+<p>The <code>conditions-ignored</code> family survives because a delta-neutral report is a single number equal to zero, and zeros are persuasive. The correction is to institutionalise the residual: never report delta without gamma and vega beside it, and never report today's Greeks without the same Greeks under a shocked market. Compute the position's revaluation at \(\pm5\%\) and \(\pm20\%\) alongside the linear picture; where the two disagree materially, the linear picture is decoration. The block-5 table is what that discipline produces.</p>
+<p>The <code>probability-misinterpretation</code> family survives because "volatility" is used for two different things — the market's price of uncertainty and the amount of movement that actually occurs — and English does not distinguish them. Write \(\sigma_i\) and \(\sigma_r\) explicitly in every P&amp;L attribution and the confusion cannot form. The second habit is to attribute P&amp;L rather than describe it: split each day's change into a delta term, a gamma term, a vega term, a theta term and a residual, and check that they sum to the observed change. A large residual is a signal that something outside the model moved, and it is the single most informative number on a daily risk report.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Volatility used for the Greeks stated explicitly, and its source named (implied at that strike, surface, or house forecast).</li>
+<li>Every Greek scaled to the position, with the sign of the position carried through.</li>
+<li>Units written next to every number: shares, shares per unit of price, per volatility point, per calendar or trading day, per basis point.</li>
+<li>Greeks aggregated across the book on each underlying, not read position by position.</li>
+<li>Analytic Greeks verified once against a central finite difference, and the Black–Scholes PDE residual checked at machine precision.</li>
+<li>Gamma and vega neutralised with options first; delta neutralised with the underlying last.</li>
+<li>Break-even move \(S\sigma\sqrt{\Delta t}\) computed for the intended rebalancing interval, and theta collected compared with gamma cost at that move.</li>
+<li>Rebalancing rule stated — fixed interval, delta band or price band — and its transaction cost estimated against the hedging-error reduction it buys.</li>
+<li>Residual exposures reported after hedging: gamma, vega by tenor, jump, and financing.</li>
+<li>Stress scenarios fully revalued, never approximated by delta–gamma beyond a few per cent of spot.</li>
+<li>P&amp;L attributed into delta, gamma, vega, theta and residual, with the residual monitored as a model-failure signal.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Density identity</td><td>\(S\varphi(d_1)=Ke^{-rT}\varphi(d_2)\)</td><td>the cancellation behind every Greek</td></tr>
+<tr><td>Delta</td><td>\(\Delta_c=N(d_1)\), \(\Delta_p=N(d_1)-1\)</td><td>shares in the replica; \(\Delta_c-\Delta_p=1\)</td></tr>
+<tr><td>Gamma</td><td>\(\Gamma=\dfrac{\varphi(d_1)}{S\sigma\sqrt T}\)</td><td>same for call and put; explodes as \(T\to0\) at the money</td></tr>
+<tr><td>Vega</td><td>\(\nu=S\varphi(d_1)\sqrt T\)</td><td>same for call and put; per unit of \(\sigma\) — divide by 100 per point</td></tr>
+<tr><td>Theta (call)</td><td>\(\Theta_c=-\dfrac{S\varphi(d_1)\sigma}{2\sqrt T}-rKe^{-rT}N(d_2)\)</td><td>put replaces the second term by \(+rKe^{-rT}N(-d_2)\)</td></tr>
+<tr><td>Rho</td><td>\(\rho_c=KTe^{-rT}N(d_2)\), \(\rho_p=-KTe^{-rT}N(-d_2)\)</td><td>\(\rho_c-\rho_p=KTe^{-rT}\)</td></tr>
+<tr><td>Black–Scholes equation</td><td>\(\Theta+\tfrac12\sigma^{2}S^{2}\Gamma+rS\Delta-rV=0\)</td><td>numerical test of any Greeks implementation</td></tr>
+<tr><td>Hedged P&amp;L identity</td><td>\(d\Pi=\tfrac12\Gamma S^{2}(\sigma_r^{2}-\sigma_i^{2})\,dt\)</td><td>long option; short earns the negative</td></tr>
+<tr><td>Break-even move</td><td>\(|dS|=S\sigma\sqrt{\Delta t}\)</td><td>one implied standard deviation over the interval</td></tr>
+<tr><td>Delta–gamma revaluation</td><td>\(\delta V\approx\Delta\,\delta S+\tfrac12\Gamma(\delta S)^{2}\)</td><td>24% out at a 20% gap — revalue instead</td></tr>
+<tr><td>Hedging-error scaling</td><td>\(\text{sd}\propto n^{-1/2}\) approximately</td><td>measured constant drifts from 5.72 to 6.19 over \(n=5\) to \(1008\)</td></tr>
+<tr><td>Gamma-neutral quantity</td><td>\(n_h=-\Gamma_{\text{book}}/\Gamma_h\)</td><td>then \(-\Delta_{\text{new}}\) shares; order matters</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Every number on this page is a derivative of a model, and it inherits that model's assumptions in full. \(\Delta=N(d_1)\) is not a property of the option; it is the property of a Black–Scholes representation of the option at a stated volatility. Change the volatility used and the delta changes — at the working parameters, marking the same call at 20% instead of 25% moves delta from \(0.579856\) to \(0.583998\), and at 30% to \(0.579395\). The effect is small at the money, where \(d_1\) is near zero, and much larger away from it, where the volatility scales the whole moneyness measure. Since the volatility surface of <a href="lesson-03-black-scholes-implied-vol-surface.html">lesson 3</a> means different strikes are marked at different volatilities, a book's aggregate Greeks depend on how the surface is built, and two desks with identical positions can report materially different exposures.</p>
+<p>Three limitations to state whenever Greeks are used in anger. <strong>They are local.</strong> Delta and gamma describe behaviour in a neighbourhood of today's spot; the block-5 table shows the quadratic picture failing by up to 24% at a 20% gap, so any risk framework that stops at delta–gamma is silent about precisely the events that matter. <strong>They assume a diffusion.</strong> The whole apparatus rests on the price path being continuous, so that a hedge can be adjusted before any large move completes. Real markets gap on news, and a gap converts a hedged position into an unhedged loss with no opportunity to intervene; the losses in block 5 are one-signed for a short book and grow quadratically. <strong>They assume the hedge can be traded.</strong> Liquidity is not in the model anywhere: the simulation charges a proportional cost, but in a stressed market the cost is not proportional, the underlying may be hard to borrow for a short leg, and the option used for the gamma hedge may have no bid at all. Hedging strategies fail together with the markets they run in, which is the historical lesson of portfolio insurance in 1987 and of every subsequent episode in which a dynamic strategy was assumed to be a substitute for capital.</p>
+<p>A final interpretive point about what the simulation does and does not establish. The hedging errors reported here are computed under the assumption that the underlying really is a geometric Brownian motion with the volatility stated. That is the most favourable possible world for delta hedging — the model is exactly right — and the error is still 16% of the premium at monthly rebalancing. Every departure from that world makes it worse. The measured numbers are therefore a lower bound on the practical difficulty, not an estimate of it.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A European put has \(S=100\), \(K=100\), \(r=4\%\), \(\sigma=25\%\), \(T=0.5\). Given \(N(d_1)=0.579856\), \(N(d_2)=0.509872\) and \(\varphi(d_1)=0.390923\): (a) compute delta, gamma, vega, theta and rho, showing every substitution; (b) verify \(\Theta_c-\Theta_p=-rKe^{-rT}\) and \(\rho_c-\rho_p=KTe^{-rT}\) numerically; (c) state the hedge for a position short 2,000 of these puts; (d) state the position's vega per volatility point and its theta per calendar day.</li>
+<li>Prove that \(S\varphi(d_1)=Ke^{-rT}\varphi(d_2)\), then use it to derive \(\Delta=N(d_1)\) and \(\nu=S\varphi(d_1)\sqrt T\) for a European call, naming every differentiation rule used. State the numerical size of the two terms that cancel in the delta derivation at the parameters of question 1.</li>
+<li>A desk is long 1,000 six-month at-the-money calls with \(\Gamma=0.022114\) and \(\Theta=-8.909711\) per option, at \(S=100\), \(\sigma=25\%\). (a) Compute the daily break-even move using 252 trading days. (b) Compute the gamma gain over one day if the share moves 3, and the theta loss over the same day. (c) State the net, and identify which volatility figure the trade is a bet on. (d) The share instead moves 0.5 a day for five consecutive days. Compute the approximate five-day P&amp;L and comment.</li>
+<li>Using the hedging simulation results — standard deviations \(1.301198\) at \(n=21\), \(0.766773\) at \(n=63\), \(0.386279\) at \(n=252\) and \(0.194946\) at \(n=1008\): (a) test the \(1/\sqrt n\) law by computing the four implied constants \(sd\sqrt n\); (b) predict the standard deviation at \(n=126\) from the \(n=252\) figure and state your confidence in the prediction; (c) explain why the mean error is near zero at every frequency yet the strategy is risky; (d) state what would have to be true of the market for the error to vanish.</li>
+<li>A book has gamma \(-8.5899\) and delta \(-147.1383\). A listed option has delta \(0.402136\), gamma \(0.030950\) and vega \(19.343893\); the book's vega is \(-8{,}282.3\). (a) Compute the number of listed options needed for gamma neutrality. (b) Compute the resulting delta and the share trade required. (c) Compute the residual vega and express it as a percentage of the original. (d) Explain in two sentences why the vega is not neutralised and what would be needed to neutralise it.</li>
+<li>A desk sells a six-month at-the-money call at 25% implied for \(8.007997\) and hedges 252 times. Realised volatility turns out to be 35%. (a) Compute the P&amp;L the desk would have made had it hedged with the delta computed at 35%, using \(c(0.35)=10.772399\). (b) The simulated mean when hedging at 25% is \(-2.803327\) with standard deviation \(1.357094\); state why the two differ and which is the larger loss. (c) Compute the number of quiet days of theta at \(-0.024410\) per option per day that would be needed to recover the loss in (a), and compare with the option's life. (d) State the single position change that would have capped this loss and what it costs.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\sigma\sqrt T=0.25\times0.707107=0.176777\) and \(Ke^{-rT}=100\,e^{-0.02}=98.019867\).</p>
+<p><strong>Delta.</strong> \(\Delta_p=N(d_1)-1=0.579856-1=-0.420144\).</p>
+<p><strong>Gamma.</strong> Identical to the call's: \(\Gamma=\dfrac{\varphi(d_1)}{S\sigma\sqrt T}=\dfrac{0.390923}{100\times0.176777}=\dfrac{0.390923}{17.677670}=0.022114\).</p>
+<p><strong>Vega.</strong> Identical to the call's: \(\nu=S\varphi(d_1)\sqrt T=100\times0.390923\times0.707107=27.642427\).</p>
+<p><strong>Theta.</strong> \(\Theta_p=-\dfrac{S\varphi(d_1)\sigma}{2\sqrt T}+rKe^{-rT}N(-d_2)\). First term: \(-\dfrac{100\times0.390923\times0.25}{2\times0.707107}=-\dfrac{9.773074}{1.414214}=-6.910449\). Second term: \(N(-d_2)=1-0.509872=0.490128\), so \(+0.04\times98.019867\times0.490128=+1.921532\). Sum: \(\Theta_p=-6.910449+1.921532=-4.988917\) per year.</p>
+<p><strong>Rho.</strong> \(\rho_p=-KTe^{-rT}N(-d_2)=-100\times0.5\times0.980199\times0.490128=-24.021126\).</p>
+<p><em>(b)</em> \(\Theta_c-\Theta_p=-8.909711-(-4.988917)=-3.920794\), and \(-rKe^{-rT}=-0.04\times98.019867=-3.920795\) — agreement to the last digit carried, the \(10^{-6}\) gap being rounding of the intermediates. \(\rho_c-\rho_p=24.988808-(-24.021126)=49.009934\), and \(KTe^{-rT}=100\times0.5\times0.980199=49.009934\) ✓. Both identities come from differentiating put–call parity \(c-p=S-Ke^{-rT}\): once with respect to \(t\) for theta (the right-hand side changes only through \(Ke^{-rT}\), whose \(t\)-derivative is \(-rKe^{-rT}\) since \(T\) falls as \(t\) rises... written as \(\partial/\partial T\) it is \(+rKe^{-rT}\), giving the stated relation) and once with respect to \(r\) for rho.</p>
+<p><em>(c)</em> Short 2,000 puts: position delta \(=-2{,}000\times(-0.420144)=+840.29\) shares. To neutralise, <strong>sell</strong> 840 shares. The sign is worth pausing on: a short put profits when the share rises, so it behaves like a long share position and is hedged by a sale.</p>
+<p><em>(d)</em> Position vega \(=-2{,}000\times27.642427=-55{,}284.85\) per unit of \(\sigma\), that is \(-552.85\) per volatility point. Position theta \(=-2{,}000\times(-4.988917)=+9{,}977.83\) per year, that is \(+27.34\) per calendar day. The position is short volatility and long decay, as any short option position must be.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>The identity.</em> Form the ratio of densities and substitute \(d_2=d_1-\sigma\sqrt T\):</p>
+<p>\(\dfrac{\varphi(d_1)}{\varphi(d_2)}=\exp\bigl(-\tfrac12 d_1^{2}+\tfrac12 d_2^{2}\bigr)=\exp\bigl(-\tfrac12[d_1^{2}-(d_1-\sigma\sqrt T)^{2}]\bigr)\).</p>
+<p>Expanding the square: \(d_1^{2}-(d_1^{2}-2d_1\sigma\sqrt T+\sigma^{2}T)=2d_1\sigma\sqrt T-\sigma^{2}T\), so the exponent is \(-d_1\sigma\sqrt T+\tfrac12\sigma^{2}T\). By the definition of \(d_1\), \(d_1\sigma\sqrt T=\ln(S/K)+(r+\sigma^{2}/2)T\), so the exponent equals \(-\ln(S/K)-rT-\tfrac12\sigma^{2}T+\tfrac12\sigma^{2}T=-\ln(S/K)-rT\). Hence \(\varphi(d_1)/\varphi(d_2)=(K/S)e^{-rT}\), that is \(S\varphi(d_1)=Ke^{-rT}\varphi(d_2)\). ∎</p>
+<p><em>Delta.</em> Differentiate \(c=S\,N(d_1)-Ke^{-rT}N(d_2)\) with respect to \(S\). The <strong>product rule</strong> on the first term gives \(N(d_1)+S\,\dfrac{d}{dS}N(d_1)\); the <strong>chain rule</strong> gives \(\dfrac{d}{dS}N(d_i)=\varphi(d_i)\dfrac{\partial d_i}{\partial S}\), using \(N'=\varphi\). Since \(d_1=[\ln S-\ln K+(r+\sigma^{2}/2)T]/(\sigma\sqrt T)\), the derivative of \(\ln S\) gives \(\partial d_1/\partial S=1/(S\sigma\sqrt T)\), and \(\partial d_2/\partial S\) is the same because \(d_2\) and \(d_1\) differ by a constant in \(S\). So</p>
+<p>\(\dfrac{\partial c}{\partial S}=N(d_1)+\dfrac{1}{S\sigma\sqrt T}\bigl[S\varphi(d_1)-Ke^{-rT}\varphi(d_2)\bigr]=N(d_1)+0=N(d_1)\).</p>
+<p>At the parameters of question 1 each of the two cancelling terms equals \(39.092296/17.677670=2.211394\). They are not negligible: an argument that keeps one and drops the other errs by more than two whole units of delta, so the identity is doing real work.</p>
+<p><em>Vega.</em> Differentiate with respect to \(\sigma\). Both \(d_1\) and \(d_2\) depend on \(\sigma\) and their derivatives now differ, so no cancellation is available term by term:</p>
+<p>\(\dfrac{\partial c}{\partial\sigma}=S\varphi(d_1)\dfrac{\partial d_1}{\partial\sigma}-Ke^{-rT}\varphi(d_2)\dfrac{\partial d_2}{\partial\sigma}\).</p>
+<p>Replace \(Ke^{-rT}\varphi(d_2)\) by \(S\varphi(d_1)\) using the identity, and factor:</p>
+<p>\(\dfrac{\partial c}{\partial\sigma}=S\varphi(d_1)\left[\dfrac{\partial d_1}{\partial\sigma}-\dfrac{\partial d_2}{\partial\sigma}\right]=S\varphi(d_1)\dfrac{\partial(d_1-d_2)}{\partial\sigma}=S\varphi(d_1)\dfrac{\partial(\sigma\sqrt T)}{\partial\sigma}=S\varphi(d_1)\sqrt T\).</p>
+<p>The individual derivative \(\partial d_1/\partial\sigma=\sqrt T-\dfrac{\ln(S/K)+rT}{\sigma^{2}\sqrt T}+\ldots\) is never needed, because only the difference survives — the point of proving the identity before differentiating anything.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> The break-even move over an interval \(\Delta t\) is \(S\sigma\sqrt{\Delta t}\). With \(\Delta t=1/252=0.003968\), \(\sqrt{\Delta t}=0.062994\), so the move is \(100\times0.25\times0.062994=1.574852\).</p>
+<p><em>(b)</em> Position gamma \(=1{,}000\times0.022114=22.114\); position theta \(=1{,}000\times(-8.909711)=-8{,}909.711\) per year. Gamma gain for a move of 3: \(\tfrac12\times22.114\times3^{2}=\tfrac12\times22.114\times9=99.513\). Theta loss over one day: \(-8{,}909.711/252=-35.356\) using trading days.</p>
+<p><em>(c)</em> Net \(=99.513-35.356=+64.157\). Adding the financing benefit on the short share leg, \(-r(V-\Delta S)\Delta t\times1{,}000=+7.933\), gives \(+72.090\), which is exactly what the identity \(\tfrac12\Gamma S^{2}(\sigma_r^{2}-\sigma_i^{2})\Delta t\) predicts. Exact revaluation gives \(+69.189\) for a rise of 3 and \(+75.321\) for a fall of 3; the spread around \(72.090\) is the third-order term, which is why the identity is a second-order statement rather than an equality. The trade is a bet that <em>realised</em> volatility will exceed the <em>implied</em> volatility of 25% that was paid; the direction of the move is close to irrelevant, since a move of \(-3\) gives the same gamma gain.</p>
+<p><em>(d)</em> Each day the gamma gain is \(\tfrac12\times22.114\times0.5^{2}=2.764\) against a theta loss of \(35.356\), so the daily net is \(-32.592\) and the five-day total is approximately \(-162.96\). The realised volatility implied by a steady 0.5 daily move is \(0.005\times\sqrt{252}=7.94\%\) a year, far below the 25% paid, so the identity predicts a loss and delivers one. This is the characteristic experience of a long-gamma position in a quiet market: it bleeds every day, and the trade is a wager on that quiet ending.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> \(sd\sqrt n\): at \(n=21\), \(1.301198\times4.582576=5.962837\); at \(n=63\), \(0.766773\times7.937254=6.086074\); at \(n=252\), \(0.386279\times15.874508=6.131991\); at \(n=1008\), \(0.194946\times31.749016=6.189328\). The constant is not constant: it rises by 3.8% from \(n=21\) to \(n=1008\). The \(1/\sqrt n\) law is a good approximation with a slow upward drift, so it consistently under-predicts the error at higher frequencies.</p>
+<p><em>(b)</em> From \(n=252\): \(0.386279\times\sqrt{252/126}=0.386279\times1.414214=0.546268\). The simulated figure with the same seed is \(0.544373\), so the prediction is high by 0.35%. Confidence is high for a factor-of-two extrapolation and should be lower for a factor of ten, where the drift in the constant accumulates: extrapolating from \(n=21\) to \(n=252\) gives \(0.375624\) against the measured \(0.386279\), an error of 2.8%.</p>
+<p><em>(c)</em> The mean is near zero because the model price is by construction the cost of a self-financing strategy that reproduces the payoff in the limit; discretising the strategy does not change its expected cost, only its accuracy. Risk lives in the second moment. Each rebalancing interval contributes \(\tfrac12\Gamma S^{2}\sigma_i^{2}(Z^{2}-1)\Delta t\) with \(Z\) standard normal, which has mean zero and variance \(2(\tfrac12\Gamma S^{2}\sigma_i^{2}\Delta t)^{2}\); summing \(n\) such independent terms leaves a mean of zero and a variance falling like \(1/n\). Zero expected error with a standard deviation of 16% of the premium is a bad hedge, not a good one.</p>
+<p><em>(d)</em> The error vanishes only in the joint limit of continuous rebalancing at zero cost with the underlying following exactly the diffusion assumed and its volatility known. Any one failure alone leaves a residual: discrete rebalancing leaves the \(1/\sqrt n\) term; costs leave a mean drag; jumps leave a one-signed loss; and a wrong volatility leaves the first-order term \(\bigl[c(\sigma_i)-c(\sigma_r)\bigr]e^{rT}\), which dominates the others.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Gamma neutrality requires \(\Gamma_{\text{book}}+n_h\Gamma_h=0\), so \(n_h=-\Gamma_{\text{book}}/\Gamma_h=8.5899/0.030950=277.5393\) contracts, bought.</p>
+<p><em>(b)</em> New delta \(=-147.1383+277.5393\times0.402136=-147.1383+111.6085=-35.5298\); carrying full precision through the gamma ratio rather than the rounded \(277.5393\) gives \(-35.5296\). To neutralise, buy \(35.53\) shares, costing about \(3{,}552.96\).</p>
+<p><em>(c)</em> Residual vega \(=-8{,}282.3+277.5393\times19.343893=-8{,}282.3+5{,}368.69=-2{,}913.61\) per unit of \(\sigma\), that is \(-29.14\) per volatility point. As a percentage of the original: \(2{,}913.61/8{,}282.3=35.2\%\) of the book's vega survives.</p>
+<p><em>(d)</em> Gamma and vega are different functionals of the same option: gamma carries \(1/\sqrt T\) and vega carries \(\sqrt T\), so a short-dated option has a large gamma per unit of vega and a long-dated one the reverse. The hedging instrument here has three months to run while the bulk of the book's vega sits at six months, so the quantity that zeroes gamma inevitably over- or under-hedges vega. Neutralising both requires at least two hedging instruments with different maturities, solving a two-by-two system in gamma and vega — and even then the hedge is only exact at today's spot and today's surface.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> Had the desk hedged with the delta computed at the realised volatility of 35%, its hedge would have replicated the option priced at 35%, so the P&amp;L is the difference between what it charged and what the replication cost, accumulated to expiry: \(\bigl[c(0.25)-c(0.35)\bigr]e^{rT}=(8.007997-10.772399)\,e^{0.04\times0.5}=(-2.764402)\times1.020201=-2.820247\). A loss of \(2.820247\) per option, 35.2% of the premium received — and, importantly, a <em>deterministic</em> loss, with no path-dependence at all.</p>
+<p><em>(b)</em> Hedging at implied volatility instead makes the outcome path-dependent, because the position accumulates \(-\tfrac12\Gamma S^{2}(\sigma_r^{2}-\sigma_i^{2})dt\) with \(\Gamma\) evaluated at 25% along a path generated at 35%; how much time the path spends near the strike then matters. The simulated mean of \(-2.803327\) is slightly smaller in magnitude than the deterministic \(-2.820247\), a difference of \(0.017\), and it comes with a standard deviation of \(1.357094\) that the deterministic route does not have. The deterministic loss is the larger in magnitude on average, but the hedged-at-implied route has a worse 5th percentile at \(-5.241644\). Neither route rescues the position: mispricing volatility by ten points is a first-order loss that no rebalancing frequency repairs.</p>
+<p><em>(c)</em> Theta collection is \(0.024410\) per option per calendar day, so recovering \(2.820247\) requires \(2.820247/0.024410=115.5\) days of complete calm. The option has 182.5 calendar days of life in total, so more than three-fifths of its entire life would have to be spent with the share motionless — while by assumption it is moving at 35% a year. The arithmetic makes the point that a volatility misjudgement cannot be traded out of by patience.</p>
+<p><em>(d)</em> Buying a cheaper out-of-the-money call against the short position — that is, selling a call spread rather than a naked call — caps the loss at the difference between the strikes less the net premium, and converts an unbounded exposure into a bounded one. The cost is the premium of the option bought, which reduces the fee earned; at these parameters a 110-strike six-month call costs \(4.059911\), so the net premium falls from \(8.007997\) to \(3.948086\), a shade under half. That trade-off — pay away half the fee to bound the loss — is the everyday decision on an options desk, and it is the subject of <a href="lesson-05-spreads-exotics-structured-products.html">lesson 5</a>.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-derivatives-and-structured-products" data-subject="quant-finance">
+<script type="application/json">
+{
+  "id": "y3-derivatives-and-structured-products-l04-check",
+  "title": "Confidence check: the Greeks, the gamma-theta trade-off and dynamic hedging",
+  "questions": [
+    { "type": "numeric",
+      "q": "A six-month call has \\(S=100\\), \\(K=100\\), \\(r=4\\%\\), \\(\\sigma=25\\%\\), with \\(\\varphi(d_1)=0.390923\\). Compute its vega per ONE VOLATILITY POINT (that is, the change in price when \\(\\sigma\\) rises from 25% to 26%), to 4 decimal places.",
+      "answer": 0.2764, "tolerance": 0.002,
+      "pattern": "units-scaling",
+      "explain": "Vega in its raw form is per unit of \\(\\sigma\\): \\(\\nu = S\\varphi(d_1)\\sqrt{T} = 100 \\times 0.390923 \\times 0.707107 = 27.642427\\). One volatility point is \\(0.01\\) of a unit, so the per-point figure is \\(27.642427/100 = 0.276424\\). The exact revaluation \\(c(0.26)-c(0.25) = 0.276449\\) confirms it to four decimal places, the remainder being second-order volatility exposure. Answering 27.64 quotes the raw convention where the question asked for points — a factor-of-100 error that is the single commonest unit slip on a risk report." },
+    { "type": "numeric",
+      "q": "The same option has \\(\\Gamma=0.022114\\). A desk is SHORT 10,000 of them and is delta-hedged. The share gaps 2 points higher instantly. Estimate the P&L using the quadratic term, to the nearest unit.",
+      "answer": -442, "tolerance": 3,
+      "pattern": "sign-error",
+      "explain": "Position gamma is \\(-10{,}000 \\times 0.022114 = -221.14\\). The delta term is cancelled by the hedge, leaving \\(\\tfrac12\\Gamma(\\delta S)^2 = 0.5 \\times (-221.14) \\times 4 = -442.28\\). Exact revaluation gives \\(-435.61\\), so the quadratic estimate overstates the loss by 1.5% at this size. The sign matters more than the magnitude: a short-gamma book loses on a gap in EITHER direction — a 2-point fall gives the same quadratic estimate of \\(-442.28\\) and an exact figure of \\(-448.20\\). Answering \\(+442\\) has the sign of a LONG gamma position." },
+    { "type": "numeric",
+      "q": "With \\(S=100\\) and \\(\\sigma=25\\%\\), compute the daily break-even move for a delta-hedged option position, using 252 trading days a year. Give your answer to 4 decimal places.",
+      "answer": 1.5749, "tolerance": 0.01,
+      "pattern": "units-scaling",
+      "explain": "The hedged position earns \\(\\tfrac12\\Gamma S^2(\\sigma_r^2-\\sigma_i^2)\\Delta t\\), which is zero when the realised move equals one implied standard deviation: \\(|dS| = S\\sigma\\sqrt{\\Delta t} = 100 \\times 0.25 \\times \\sqrt{1/252} = 100 \\times 0.25 \\times 0.062994 = 1.574852\\). Verified by exact revaluation: a move of \\(-1.5749\\) gives a P&L of \\(+0.000844\\) and \\(+1.5749\\) gives \\(-0.000760\\), both within a thousandth of zero. Using 365 days instead of 252 gives 1.3086, which is a defensible convention only if the volatility was quoted on the same basis — mixing the two is the error." },
+    { "type": "mc",
+      "q": "A short call is delta-hedged and rebalanced 20,000 times over its life at zero transaction cost, with the underlying following exactly the geometric Brownian motion assumed and volatility known. The hedging error is:",
+      "choices": ["Exactly zero, since the replication argument holds in the limit",
+                  "Random with mean near zero and a standard deviation that falls roughly as \\(1/\\sqrt{n}\\) but never reaches zero for finite \\(n\\)",
+                  "Random with mean equal to the option premium",
+                  "Deterministic and equal to the accumulated theta"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "notation-misread", "probability-misinterpretation"],
+      "explain": "Continuous rebalancing is a limit, not an attainable procedure. In the simulation reported on this page the mean error is within 0.003 of zero at every frequency — the price is right on average — while the standard deviation falls from 2.556 at 5 rebalances to 0.195 at 1,008, roughly as \\(1/\\sqrt{n}\\). Even at 1,008 rebalances, 2.2% of paths miss by more than 0.5 on a premium of 8.008. The residual is the gamma term: each interval contributes \\(\\tfrac12\\Gamma S^2\\sigma^2(Z^2-1)\\Delta t\\), which has mean zero and non-zero variance, and averaging \\(n\\) of them divides the variance by \\(n\\)." },
+    { "type": "mc",
+      "q": "A book has gamma \\(-8.59\\) and vega \\(-8{,}282\\). The desk buys 277.54 three-month options to set gamma to exactly zero. Its vega afterwards is \\(-2{,}914\\). Why did the gamma hedge not neutralise vega?",
+      "choices": ["The calculation contains an arithmetic error; a gamma-neutral book is always vega-neutral",
+                  "Gamma carries \\(1/\\sqrt{T}\\) and vega carries \\(\\sqrt{T}\\), so the ratio of the two differs by maturity; a three-month hedge against six-month exposure cannot zero both",
+                  "Vega cannot be hedged with options at all",
+                  "The vega figure is quoted in different units from the gamma figure"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "conditions-ignored", "units-scaling"],
+      "explain": "\\(\\Gamma = \\varphi(d_1)/(S\\sigma\\sqrt{T})\\) and \\(\\nu = S\\varphi(d_1)\\sqrt{T}\\), so \\(\\nu/\\Gamma = S^2\\sigma T\\) — the ratio rises linearly with maturity. A short-dated option delivers much gamma per unit of vega and a long-dated one the reverse, so a single instrument sets one to zero and leaves the other. Here 35.2% of the original vega survives, concentrated at the six-month tenor. Neutralising both needs two instruments of different maturities solved as a two-by-two system. Options are exactly the right instrument for vega — shares have none — so the third choice is wrong in the opposite direction." },
+    { "type": "numeric",
+      "q": "A desk sells a six-month call at 25% implied for 8.007997 and hedges continuously with delta computed at the volatility that actually realises, 35%. Given \\(c(0.35)=10.772399\\) and \\(r=4\\%\\), compute the desk's profit or loss at expiry to 4 decimal places (a loss is negative).",
+      "answer": -2.8202, "tolerance": 0.01,
+      "pattern": "compounding-convention",
+      "explain": "Hedging with the delta computed at the realised volatility replicates the option priced at that volatility, so the outcome is deterministic: the desk charged \\(c(0.25)\\) and the replication cost \\(c(0.35)\\), and the shortfall accrues to expiry at the risk-free rate. \\((8.007997 - 10.772399)e^{0.04 \\times 0.5} = -2.764402 \\times 1.020201 = -2.820247\\), a loss of 35.2% of the premium. Omitting the compounding factor gives \\(-2.7644\\) — the shortfall is a time-0 quantity and must be carried forward. Simulating instead with the delta computed at 25% gives a mean of \\(-2.803327\\) with a standard deviation of 1.357094: the same first-order loss plus path-dependence." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"The Greeks are the partial derivatives of the option price, and each one is a risk a desk manages. Delta is \(N(d_1)\), the shares in the replicating portfolio — and it is worth knowing that isn't obvious from the formula: differentiating gives two extra terms that cancel only because \(S\varphi(d_1)=Ke^{-rT}\varphi(d_2)\), and each of those terms is about 2.2 at typical parameters, so it isn't a small correction. Gamma is how fast delta moves, vega is exposure to implied volatility, theta is decay, rho is rates. Gamma and vega are the same for a call and a put with the same strike, which falls straight out of differentiating put–call parity, and that is my first check on any risk system. The single equation that matters is the P&amp;L of a delta-hedged position: it is a half gamma S-squared times realised variance minus implied variance, per unit of time. Direction has completely dropped out. So you're paid implied and you pay realised, weighted by dollar gamma, and you break even on the day when the underlying moves exactly one implied standard deviation — with a 25% vol on a 100 share that's about 1.57 a day. On the limits, I'd say three things, and I've measured them. Discrete rebalancing: I simulated a short six-month at-the-money call, 20,000 paths, and hedging 21 times leaves a standard deviation of 1.30 against a premium of 8.01 — sixteen per cent of the price of the thing you're replicating. It falls roughly as one over root n, so 252 rebalances gives 0.39 and 1,008 gives 0.19, and it never gets to zero. Transaction costs at 10 basis points cost about 3% of the premium at monthly and 6% at daily, so the rebalancing frequency is a real optimisation, which is why desks use delta bands rather than the clock. And getting volatility wrong is a first-order loss: selling at 25 into a market that realises 35 loses 2.82, which is exactly \(c(0.25)-c(0.35)\) compounded — a deterministic number, and it would take 115 quiet days of theta to earn back on an option with 182 days to live. The thing the model can't see at all is a jump: a hedged short call loses on a gap either way and quadratically, and the delta-gamma approximation is 24% out by the time you're 20% away, so stress tests have to revalue rather than approximate."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> project is where this material becomes infrastructure. A VaR calculation on a portfolio containing options has to decide between a delta–gamma approximation — fast, additive, and demonstrably 24% wrong at a 20% shock — and full revaluation, which is exact and expensive. The block-5 table on this page is the evidence needed to choose, and extending the project to report both alongside each other is the natural exercise. The <a href="../../../projects.html#strategy-backtest">trading-strategy backtest</a> project meets the same machinery from the other side: a systematic option-selling strategy is a short-gamma, long-theta position, and backtesting it honestly requires modelling the rebalancing rule and its transaction costs rather than assuming the option is held to expiry.</p>
+
+<h2>Next action</h2>
+<p>Previous lesson: <a href="lesson-03-black-scholes-implied-vol-surface.html">Black–Scholes in practice: implied volatility, smile and surface</a>, which supplies the volatility every Greek on this page was computed at. Next lesson: <a href="lesson-05-spreads-exotics-structured-products.html">Spreads, exotics and structured products decomposed</a>, which builds the positions whose exposures you have now learned to measure, and which shows where static replication removes the need for the dynamic hedging measured here. Return to the <a href="../derivatives-and-structured-products.html">module hub</a> for the topic checklist, the formula sheet, the capital-protected-note case study and the timed problem sets. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>quant-finance-applications</strong> block.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401 Finance Theory I</a> — the option lectures cover replication and the hedging argument at the level assumed here, and are the cleanest free statement of why the drift drops out.</li>
+<li><a href="https://pages.stern.nyu.edu/~adamodar/" target="_blank" rel="noopener">Damodaran Online</a> — option-pricing spreadsheets useful as an independent implementation to check your own Greeks against, which is the discipline block 1 practises.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — the array broadcasting and random-generator references behind the vectorised path simulation used throughout the lab.</li>
+<li><a href="https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/" target="_blank" rel="noopener">MIT OCW 18.01SC, Single Variable Calculus</a> — the product, quotient and chain rules that do the analytic work in the derivations, plus the Taylor expansion behind the delta–gamma approximation.</li>
+<li><a href="https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/" target="_blank" rel="noopener">MIT OCW 18.05, Introduction to Probability and Statistics</a> — the normal density and distribution function, and the sampling distributions needed to read the hedging-error percentiles honestly.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-derivatives-and-structured-products-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

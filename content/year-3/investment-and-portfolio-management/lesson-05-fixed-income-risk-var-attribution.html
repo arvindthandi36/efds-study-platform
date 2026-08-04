@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interest-rate risk, VaR, expected shortfall and performance measurement — EFDS Companion</title>
+<meta name="description" content="Duration and convexity derived as the first and second derivatives of the bond price in yield and checked against exact repricing for a 300 basis-point move, portfolio duration and immunisation tested under parallel shifts and curve twists, Value at Risk computed by the parametric, historical and Monte Carlo routes on one portfolio and reconciled, expected shortfall derived in closed form under normality with a worked subadditivity violation showing why VaR is not coherent, fat tails and stress testing quantified with a Student-t comparison, and Sharpe, Sortino and information ratios computed on a single track record alongside a Brinson return attribution.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/investment-and-portfolio-management/lesson-05-fixed-income-risk-var-attribution" data-page-title="Rate risk, VaR and performance" data-crumbs="EFDS Year 3|year3.html;Investment and Portfolio Management|content/year-3/investment-and-portfolio-management.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Interest-rate risk, VaR, expected shortfall and performance measurement</h1>
+
+<h2>Learning objective</h2>
+<p>Measure the two risks an institutional portfolio is actually managed against — the risk that rates move and the risk that markets fall — and then measure whether the manager did anything worth paying for. You will derive Macaulay duration, modified duration and convexity as the first and second derivatives of the bond price with respect to yield, check both against a numerical differentiation, and compare the first-order and second-order price approximations with exact repricing for moves up to 300 basis points; build a duration-matched immunising portfolio, verify the surplus under parallel shifts, and watch it fail under a curve twist; compute Value at Risk by the parametric, historical-simulation and Monte Carlo routes on a single portfolio and reconcile the three to the last pound; derive expected shortfall in closed form under normality from the Mills ratio, state the four coherence axioms and construct a two-bond portfolio on which VaR violates subadditivity by 102 while expected shortfall does not; quantify what fat tails do to both measures using a Student-\(t\) with the identical covariance matrix; and compute the Sharpe, Sortino and information ratios of one track record together with a Brinson allocation–selection–interaction attribution that reconciles exactly to the active return.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="../../year-2/corporate-finance/lesson-03-bonds-duration.html">Corporate Finance lesson 3</a> introduced bond pricing and quoted the duration approximation; <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a> established that risk models estimated from data understate the risk of the portfolios chosen with them. This page derives the duration and convexity results rather than asserting them, adds the second-order correction and tests it against exact repricing, and then builds the market-risk apparatus — VaR, expected shortfall, stress testing — that a risk function actually reports. It closes the module by asking the question the whole subject exists to answer: given a track record, what can be concluded about the manager?</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>differentiation</strong> and <strong>statistics</strong> and applies <strong>python</strong> and <strong>quant-finance-applications</strong>. The derivative work is the chain and power rules of <a href="../../foundation-companion/differentiation.html">Differentiation</a> applied to a finite sum; the second-order approximation is the Taylor expansion of <a href="../../foundation-companion/derivative-applications.html">Derivative applications</a>. The distributional work uses the normal quantile and density from <a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Probability lesson 5</a>, the sampling theory of <a href="../../foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt.html">Statistical inference lesson 1</a>, and the simulation discipline of <a href="../../foundation-companion/probability/lesson-06-simulation-python.html">Probability lesson 6</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Three of the module's official topics converge here — interest-rate risk, yield-curve analysis and the performance-evaluation half of the alpha-versus-beta question — and the material is the daily vocabulary of an entire industry. A fixed-income desk is run on duration and convexity: those two numbers, plus the key-rate breakdown they generalise to, describe the whole first- and second-order exposure of a portfolio worth billions to the object that determines its value. A pension scheme is run on the surplus between assets and liabilities, and immunisation is the technology that keeps the surplus stable; the United Kingdom's liability-driven investment episode of September 2022 was a lesson in what happens when a duration-matched programme is financed with leverage and rates move faster than collateral can be posted. And every regulated institution reports Value at Risk or expected shortfall daily, backtests it monthly, and is capitalised against it.</p>
+<p>The numbers on this page are the ones that make the concepts operational. For a ten-year 5% coupon bond at a 4% yield, a 200 basis-point rise costs 14.3103% of value; the duration approximation predicts 15.7517% — an over-statement of 1.44 percentage points, or roughly £14.4m on a £1bn book — while adding convexity brings the prediction to 14.2021%, an error of 0.11 points. On a £10m portfolio of equities and bonds, the one-day 99% Value at Risk is £164,115.56 by parametric formula, £167,299.91 by historical simulation on a thousand days and £164,075.84 by a million-path Monte Carlo: three routes, one answer, and the small disagreements are informative rather than embarrassing. Expected shortfall at the same confidence is £188,021.37, exactly \(\phi(z_{0.99})/0.01=2.665214\) times the volatility rather than \(z_{0.99}=2.326348\) times it. And on a two-bond portfolio built below, VaR at 95% says the pair is riskier than the sum of its parts by 102 units — a violation of the one property a risk measure most needs.</p>
+<p>The performance half matters for a different reason. The module's central question is whether a return stream is skill or exposure; <a href="lesson-03-capm-factors-alpha-beta.html">lesson 3</a> answered it with a regression. Ratios answer a complementary question — was the risk taken rewarded? — and each ratio embeds a different definition of risk. A manager with a Sharpe ratio of 1.107 and a Sortino ratio of 1.970 is telling you that the volatility that drove the first number was mostly upside; an information ratio of 1.622 says something different again, that the <em>active</em> bets against the benchmark paid. Knowing which ratio answers which question, and being able to compute all three from the same twelve numbers, is a standard interview exercise and a standard piece of client reporting.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../../year-2/corporate-finance/lesson-03-bonds-duration.html">Bonds and duration</a> — bond pricing from a cash-flow schedule, yield to maturity, and the compounding conventions used throughout.</li>
+<li><a href="../../foundation-companion/differentiation.html">Differentiation</a> — the power and chain rules, applied here to \((1+y)^{-t}\).</li>
+<li><a href="../../foundation-companion/derivative-applications.html">Derivative applications</a> — linear approximation and the second-order Taylor term, which is exactly what convexity is.</li>
+<li><a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Expectation and variance</a> — the conditional expectation \(\mathbb{E}[Z\mid Z>z]\) at the centre of expected shortfall.</li>
+<li><a href="lesson-01-portfolio-mathematics-matrix-form.html">Lesson 1: portfolio mathematics in matrix form</a> — \(\mathbf{w}^{\!\top}\boldsymbol\Sigma\mathbf{w}\) is how the portfolio volatility feeding every VaR number is computed.</li>
+<li><a href="lesson-04-estimation-error-shrinkage-costs.html">Lesson 4: estimation error, shrinkage and the cost of trading</a> — the scepticism about estimated covariance matrices carries directly into risk reporting.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-investment-and-portfolio-management-l05"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A bond is a schedule of fixed payments. Its price is what those payments are worth today, and what they are worth today depends on the discount rate. Raise the rate and every payment is worth less, but not equally less: a payment twenty years out is discounted twenty times, a payment next year once, so distant money is far more rate-sensitive than near money. It follows that the sensitivity of a whole bond is governed by <em>when</em> its money arrives — by the present-value-weighted average arrival time. That average is <strong>duration</strong>, and it is a number of years that doubles as a percentage sensitivity: a modified duration of 7.88 means a one-percentage-point rise in yield costs about 7.88% of value.</p>
+<p>"About" is doing work. The relationship between price and yield is a curve, not a line, and duration is the tangent to that curve at today's yield. The curve is convex — it bends upwards — so the tangent lies below it everywhere. For a rate <em>rise</em> the tangent predicts a larger loss than actually occurs; for a rate <em>fall</em>, a smaller gain. That asymmetry is a real economic benefit and it has a name: <strong>convexity</strong>. It is the second derivative, and adding half of it times the squared yield change recovers almost all of the missing accuracy. A bondholder is long convexity and is happy to be; a mortgage lender, whose borrowers refinance when rates fall and stay put when rates rise, is short it and charges for the privilege.</p>
+<p>An institution with liabilities faces a sharper version of the problem. A pension scheme owes money at known dates decades away, and the present value of that promise moves with rates exactly as a long bond does. If assets and liabilities have the same duration, a small parallel move in rates changes both by the same amount and the surplus survives. That is <strong>immunisation</strong>. Two things spoil it. Rates do not move in parallel — curves steepen, flatten and twist — and duration matching hedges nothing against a twist. And duration itself drifts as time passes and as yields move, so an immunised portfolio is a programme requiring maintenance rather than a position taken once.</p>
+<p>Market risk asks a different question: not "how much do I lose if rates move one point?" but "how bad is a bad day?" The standard summary is <strong>Value at Risk</strong> — a loss level that is exceeded with a stated small probability over a stated horizon. It answers "how deep is the water at the edge of the deep end?" and there are three ways to find out: assume a distribution and read off its quantile (parametric); look at what actually happened on the worst days of a past sample (historical simulation); or simulate a great many futures from a model and read off the quantile of the simulated losses (Monte Carlo). Each route makes different assumptions, and running all three on the same portfolio is how a risk function learns which assumption is binding.</p>
+<p>Value at Risk has a defect that matters. It reports the <em>threshold</em> of the tail and says nothing about what lies beyond it, so a position that loses a modest amount 4% of the time and a catastrophic amount 1% of the time can have a smaller 95% VaR than a position that loses steadily. Worse, VaR can say that a diversified portfolio is riskier than the sum of its parts, which no coherent measure of risk should. <strong>Expected shortfall</strong> — the average loss <em>given</em> that the VaR level is breached — fixes both problems, and the regulatory framework moved to it for exactly this reason.</p>
+<p>Finally, ratios. A track record is a sequence of returns, and reducing it to one number requires choosing what counts as risk. Total volatility gives the Sharpe ratio; downside volatility alone gives the Sortino ratio; volatility of the difference from a benchmark gives the information ratio. They are not competing estimates of the same quantity — they answer different questions, and a professional report gives all three plus the attribution that says <em>where</em> the active return came from.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Bond price.</strong> With annual cash flows \(CF_t\) at \(t=1,\dots,n\) and yield \(y\) compounded annually,</p>
+$$P(y)=\sum_{t=1}^{n}\frac{CF_t}{(1+y)^{t}} .$$
+<p><strong>Macaulay duration</strong> is the present-value-weighted average arrival time, \(D=\sum_t t\,w_t\) with \(w_t=\dfrac{CF_t(1+y)^{-t}}{P}\) and \(\sum_t w_t=1\). <strong>Modified duration</strong> is \(D^{*}=D/(1+y)\) and satisfies \(P'(y)=-D^{*}P\). <strong>Convexity</strong> is</p>
+$$C=\frac{1}{P}\frac{d^{2}P}{dy^{2}}=\frac{1}{P}\sum_{t=1}^{n}\frac{t(t+1)\,CF_t}{(1+y)^{t+2}},\qquad
+\frac{\Delta P}{P}\approx-D^{*}\Delta y+\tfrac12 C(\Delta y)^{2}.$$
+<p><strong>Portfolio duration and immunisation.</strong> For value weights \(w_i\), \(D^{*}_{P}=\sum_i w_iD^{*}_i\) and \(C_P=\sum_i w_iC_i\). A liability of modified duration \(D^{*}_L\) is immunised at first order by \(\sum_i w_iD^{*}_i=D^{*}_L\) with \(\sum_i w_i=1\) and equal present values; surplus convexity \(C_P>C_L\) makes the surplus non-negative under any parallel shift, to second order.</p>
+<p><strong>Value at Risk.</strong> Let \(L\) be the loss over the horizon (a positive number is a loss). For confidence \(\alpha\),</p>
+$$\mathrm{VaR}_\alpha=\inf\{\ell:\Pr(L\le \ell)\ge\alpha\}=F_L^{-1}(\alpha).$$
+<p>Under \(L\sim N(\mu_L,\sigma^{2})\), \(\mathrm{VaR}_\alpha=\mu_L+z_\alpha\sigma\) with \(z_\alpha=\Phi^{-1}(\alpha)\). With independent-and-identically-distributed increments, the \(h\)-period VaR scales as \(\sqrt{h}\) if \(\mu_L=0\).</p>
+<p><strong>Expected shortfall.</strong> \(\mathrm{ES}_\alpha=\dfrac{1}{1-\alpha}\displaystyle\int_{\alpha}^{1}\mathrm{VaR}_u\,du\), which equals \(\mathbb{E}[L\mid L\ge \mathrm{VaR}_\alpha]\) when \(F_L\) is continuous. Under normality,</p>
+$$\mathrm{ES}_\alpha=\mu_L+\sigma\,\frac{\phi(z_\alpha)}{1-\alpha}.$$
+<p><strong>Coherence (Artzner, Delbaen, Eber, Heath).</strong> A risk measure \(\rho\) is coherent if for all positions \(X,Y\): <em>monotonicity</em> (\(X\le Y\Rightarrow\rho(X)\le\rho(Y)\)); <em>translation invariance</em> (\(\rho(X+c)=\rho(X)-c\) for cash \(c\)); <em>positive homogeneity</em> (\(\rho(\lambda X)=\lambda\rho(X)\), \(\lambda\ge0\)); and <em>subadditivity</em> (\(\rho(X+Y)\le\rho(X)+\rho(Y)\)). VaR satisfies the first three and fails the fourth in general; expected shortfall satisfies all four.</p>
+<p><strong>Performance ratios.</strong> With returns \(r_t\), risk-free \(r_f\), benchmark \(b_t\), \(n\) observations per period and \(m\) periods per year:</p>
+$$\mathrm{SR}=\frac{\bar r-r_f}{s_r},\qquad
+\mathrm{Sortino}=\frac{\bar r-\text{MAR}}{\sqrt{\frac1n\sum_t\min(r_t-\text{MAR},0)^{2}}},\qquad
+\mathrm{IR}=\frac{\overline{r-b}}{s_{r-b}} ,$$
+<p>each annualised by \(\times\sqrt{m}\). <strong>Brinson attribution</strong> across sectors \(i\), with portfolio and benchmark weights \(w^{P}_i,w^{B}_i\) and returns \(r^{P}_i,r^{B}_i\) and benchmark total \(R_B\):</p>
+$$\underbrace{(w^{P}_i-w^{B}_i)(r^{B}_i-R_B)}_{\text{allocation}}+\underbrace{w^{B}_i(r^{P}_i-r^{B}_i)}_{\text{selection}}+\underbrace{(w^{P}_i-w^{B}_i)(r^{P}_i-r^{B}_i)}_{\text{interaction}},$$
+<p>and summing over \(i\) gives exactly \(R_P-R_B\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for <strong>duration</strong> when the question is about a small, roughly parallel move in yields and the instrument has fixed cash flows. Reach for <strong>duration plus convexity</strong> when the move is large — the correction is quadratic, so it is negligible at 25 basis points and decisive at 300 — or when two portfolios have matched durations and you need to say which is preferable. Abandon both and reprice exactly when the cash flows are not fixed: a callable bond, a mortgage pool or a bond with an embedded option has cash flows that change with the yield, and its <em>effective</em> duration must be computed by repricing under shifted curves rather than by the weighted-average-time formula, which does not apply.</p>
+<p>Reach for <strong>VaR or expected shortfall</strong> when the question is about the distribution of portfolio value over a fixed horizon rather than about sensitivity to one factor. Choose the parametric route when positions are close to linear in a few risk factors and the horizon is short; choose historical simulation when the joint distribution matters more than any parametric family and enough history exists; choose Monte Carlo when the portfolio contains options, so that the loss is a nonlinear function of the factors and no quantile formula applies. The signal that the parametric route is the wrong one is optionality: a delta-normal VaR on a book of short options can understate the risk by an order of magnitude, because it linearises away precisely the convexity that makes the position dangerous.</p>
+<p>For <strong>performance</strong>, match the ratio to the mandate. An absolute-return mandate is judged on the Sharpe ratio. A mandate whose investor cares about drawdowns and is indifferent to upside variability is judged on the Sortino ratio. A benchmarked mandate — nearly every institutional equity mandate — is judged on the information ratio, because the manager's job is defined relative to the benchmark and the tracking error is the risk the client bears by hiring them rather than an index fund. Quoting a Sharpe ratio for a benchmarked mandate mostly measures the benchmark.</p>
+
+<h2>Formula / method — the two risk routines</h2>
+<div class="box method">
+<p><strong>A. Interest-rate risk on a fixed-cash-flow portfolio.</strong></p>
+<ol>
+<li>Write the cash-flow schedule with dates and amounts, and state the compounding convention. Annual, semi-annual and continuous conventions give different numbers for the same bond; record which is in use.</li>
+<li>Price at the current yield or off the current zero curve. Keep the present value of each cash flow, not merely the total.</li>
+<li>Compute the weights \(w_t=PV_t/P\), verify they sum to 1, and compute \(D=\sum_t t\,w_t\).</li>
+<li>Compute \(D^{*}=D/(1+y)\) and \(C=\frac1P\sum_t t(t+1)CF_t(1+y)^{-(t+2)}\).</li>
+<li>Check both against a numerical derivative of the pricing function — a central difference with a step of \(10^{-6}\) agrees with \(-D^{*}P\) and \(CP\) to several decimal places, and catches sign and off-by-one errors immediately.</li>
+<li>Approximate the price change as \(-D^{*}\Delta y+\tfrac12C(\Delta y)^{2}\), and <em>always</em> reprice exactly alongside it for any move above 50 basis points, reporting the approximation error.</li>
+<li>For a portfolio, take value-weighted averages of \(D^{*}\) and \(C\). To immunise, match present values and durations, and prefer surplus convexity.</li>
+<li>Test the hedge under at least one non-parallel scenario — a steepening and a flattening — and report the surplus in each. Duration matching does not hedge a twist and you should be able to say how much it fails by.</li>
+</ol>
+<p><strong>B. Market risk and performance.</strong></p>
+<ol>
+<li>Define the loss variable, the horizon and the confidence level explicitly, and state the sign convention (here a positive number is a loss).</li>
+<li>Compute the portfolio's P&amp;L volatility \(\sigma=\sqrt{\mathbf{v}^{\!\top}\mathbf{C}\mathbf{v}}\), where \(\mathbf{v}\) holds the monetary exposures and \(\mathbf{C}\) the factor covariance matrix.</li>
+<li>Parametric: \(\mathrm{VaR}_\alpha=z_\alpha\sigma\), \(\mathrm{ES}_\alpha=\sigma\phi(z_\alpha)/(1-\alpha)\) under a zero-mean normal.</li>
+<li>Historical: revalue today's portfolio under each of the past \(n\) days' factor moves, sort the resulting P&amp;L, and take the \(\lceil(1-\alpha)n\rceil\)-th worst as VaR and the average of those worst outcomes as ES.</li>
+<li>Monte Carlo: draw factor moves from the fitted distribution, revalue (fully, if there are options), and take the same order statistics.</li>
+<li>Reconcile the three. Agreement validates the code; disagreement localises the assumption that is binding — a historical VaR far above the parametric one is evidence of fat tails, not of a bug.</li>
+<li>Scale across horizons by \(\sqrt{h}\) only when increments are independent and the mean is negligible, and say so when you do.</li>
+<li>Stress test outside the model: historical episodes, hypothetical shocks and reverse stress tests that ask what would have to happen to lose a stated amount.</li>
+<li>Backtest: count exceptions over \(n\) days, compare with the expected \(n(1-\alpha)\), and run a proportion-of-failures test.</li>
+<li>Report performance as a family — Sharpe, Sortino, information ratio, worst drawdown — with the observation count, and attribute the active return to allocation, selection and interaction so that the components sum to the total.</li>
+</ol>
+</div>
+
+<h2>Central worked example — duration, convexity and exact repricing</h2>
+<p><strong>The bond.</strong> Ten years to maturity, 5% annual coupon on a face value of 100, yield 4% compounded annually. Cash flows are 5 at \(t=1,\dots,9\) and 105 at \(t=10\).</p>
+<p><em>Step 1 — price and cash-flow weights.</em> Discounting each cash flow at \(1.04^{-t}\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(t\)</th><th>\(CF_t\)</th><th>\(PV_t=CF_t(1.04)^{-t}\)</th><th>\(w_t=PV_t/P\)</th><th>\(t\,w_t\)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>5</td><td>4.807692</td><td>0.044470</td><td>0.044470</td></tr>
+<tr><td>2</td><td>5</td><td>4.622781</td><td>0.042760</td><td>0.085519</td></tr>
+<tr><td>3</td><td>5</td><td>4.444982</td><td>0.041115</td><td>0.123345</td></tr>
+<tr><td>4</td><td>5</td><td>4.274021</td><td>0.039534</td><td>0.158135</td></tr>
+<tr><td>5</td><td>5</td><td>4.109636</td><td>0.038013</td><td>0.190066</td></tr>
+<tr><td>6</td><td>5</td><td>3.951573</td><td>0.036551</td><td>0.219307</td></tr>
+<tr><td>7</td><td>5</td><td>3.799589</td><td>0.035145</td><td>0.246017</td></tr>
+<tr><td>8</td><td>5</td><td>3.653451</td><td>0.033794</td><td>0.270348</td></tr>
+<tr><td>9</td><td>5</td><td>3.512934</td><td>0.032494</td><td>0.292444</td></tr>
+<tr><td>10</td><td>105</td><td>70.934238</td><td>0.656125</td><td>6.561248</td></tr>
+<tr><td><strong>total</strong></td><td>—</td><td><strong>108.110896</strong></td><td><strong>1.000000</strong></td><td><strong>8.190899</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p>So \(P=108.110896\) and the Macaulay duration is \(D=8.190899\) years. Two sanity checks: the weights sum to one, and \(D<10\) with the gap explained by the coupons arriving early — 65.6% of the present value is the final payment, and the remaining 34.4% pulls the average arrival time down from 10 to 8.19.</p>
+<p><em>Step 2 — modified duration and convexity.</em> \(D^{*}=D/(1+y)=8.190899/1.04=7.875864\). Convexity is \(C=\frac1P\sum_t t(t+1)CF_t(1.04)^{-(t+2)}=77.482001\).</p>
+<p><em>Step 3 — check both against a numerical derivative.</em> With a step \(h=10^{-6}\), the central difference \(\bigl(P(y+h)-P(y-h)\bigr)/(2h)=-851.466740\), and \(-D^{*}P=-7.875864\times108.110896=-851.466740\) — agreement to six decimal places. The second central difference \(\bigl(P(y+h)-2P(y)+P(y-h)\bigr)/h^{2}=8376.829896\) against \(CP=8376.648512\); these agree to four significant figures, the residual being the truncation error of a second difference at this step size rather than a disagreement of substance.</p>
+<p><em>Step 4 — approximate against exact.</em> Reprice the bond at shifted yields and compare with the two approximations. Percentages are of the original price.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(\Delta y\)</th><th>Exact price</th><th>Exact change</th><th>Duration only</th><th>Duration + convexity</th><th>Error of the second-order estimate</th></tr></thead>
+<tbody>
+<tr><td>−200 bp</td><td>126.947755</td><td>+17.423646%</td><td>+15.751729%</td><td>+17.301369%</td><td>−0.122277 pp</td></tr>
+<tr><td>−100 bp</td><td>117.060406</td><td>+8.278083%</td><td>+7.875864%</td><td>+8.263274%</td><td>−0.014809 pp</td></tr>
+<tr><td>−50 bp</td><td>112.474908</td><td>+4.036607%</td><td>+3.937932%</td><td>+4.034785%</td><td>−0.001823 pp</td></tr>
+<tr><td>+50 bp</td><td>103.956359</td><td>−3.842847%</td><td>−3.937932%</td><td>−3.841080%</td><td>+0.001768 pp</td></tr>
+<tr><td>+100 bp</td><td>100.000000</td><td>−7.502385%</td><td>−7.875864%</td><td>−7.488454%</td><td>+0.013931 pp</td></tr>
+<tr><td>+200 bp</td><td>92.639913</td><td>−14.310290%</td><td>−15.751729%</td><td>−14.202088%</td><td>+0.108202 pp</td></tr>
+<tr><td>+300 bp</td><td>85.952837</td><td>−20.495676%</td><td>−23.627593%</td><td>−20.140903%</td><td>+0.354773 pp</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 5 — reading the table.</em> Four things are worth stating out loud. The duration-only estimate is <em>symmetric</em> by construction — \(\pm200\) bp give \(\mp15.751729\%\) — while the truth is not: the bond gains 17.42% when rates fall 200 bp and loses only 14.31% when they rise 200 bp. That asymmetry, worth \(3.11\) percentage points on this move, <em>is</em> convexity, and it is a benefit to the holder. Adding \(\tfrac12C(\Delta y)^{2}\) captures nearly all of it: the error falls from \(1.44\) percentage points to \(0.11\) at \(+200\) bp, a factor of thirteen. The approximation error grows like \(|\Delta y|^{3}\) — from 0.0018 to 0.0139 to 0.1082 to 0.3548 as the shift goes 50, 100, 200, 300 bp, roughly the cube ratios \(1:8:64:216\) — which is exactly what a truncated Taylor series should do. And at \(\Delta y=+100\) bp the yield equals the coupon rate, so the exact price is par, \(100.000000\): a free arithmetic check that the pricing function is right.</p>
+<p><em>Step 6 — what this is worth in money.</em> On a £1bn holding a 200 basis-point rise costs £143.10m. The duration-only estimate says £157.52m and the convexity-corrected estimate says £142.02m. A risk report using duration alone would over-state the loss by £14.4m — an error large enough to trigger the wrong hedging decision, and in the wrong direction, since it exaggerates the danger of the move the portfolio is already better protected against than it looks.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A five-year bond pays a 6% annual coupon on face 100 and yields 5%. (a) Price it. (b) Compute Macaulay duration and modified duration. (c) Compute convexity. (d) For \(\Delta y=+150\) bp, give the exact price change in per cent, the duration-only estimate and the duration-plus-convexity estimate, and state the improvement.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Present values at \(1.05^{-t}\): \(6/1.05=5.714286\); \(6/1.05^{2}=5.442177\); \(6/1.05^{3}=5.183026\); \(6/1.05^{4}=4.936215\); \(106/1.05^{5}=83.053774\). Sum \(P=104.329477\).</p>
+<p>(b) Weights \(PV_t/P\): \(0.054772,\ 0.052163,\ 0.049679,\ 0.047314,\ 0.796072\) (summing to 1). Then \(D=\sum t\,w_t=0.054772+0.104327+0.149038+0.189255+3.980360=4.477751\) years, and \(D^{*}=4.477751/1.05=4.264525\).</p>
+<p>(c) \(C=\frac1P\sum_t t(t+1)CF_t(1.05)^{-(t+2)}=23.444091\).</p>
+<p>(d) Exact: repricing at \(y=6.5\%\) gives \(97.922160\), a change of \((97.922160-104.329477)/104.329477=-6.141425\%\). Duration only: \(-4.264525\times0.015=-0.063968\), that is \(-6.396787\%\). Duration plus convexity: \(-6.396787+\tfrac12(23.444091)(0.015)^{2}\times100=-6.396787+0.263746=-6.133041\%\). The first-order error is \(0.255362\) percentage points and the second-order error is \(0.008383\) — an improvement by a factor of \(30.5\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Deriving duration and convexity</h2>
+<p>Everything above follows from differentiating the price function twice, and doing the derivation once removes any need to memorise the formulae.</p>
+<p><strong>First derivative.</strong> Write \(P(y)=\sum_{t=1}^{n}CF_t(1+y)^{-t}\). Each term is a power of \((1+y)\), so by the power and chain rules \(\dfrac{d}{dy}(1+y)^{-t}=-t(1+y)^{-t-1}\), and</p>
+$$\frac{dP}{dy}=-\sum_{t=1}^{n}t\,CF_t(1+y)^{-t-1}=-\frac{1}{1+y}\sum_{t=1}^{n}t\,CF_t(1+y)^{-t}=-\frac{1}{1+y}\sum_{t=1}^{n}t\,PV_t .$$
+<p>Divide both sides by \(P\) and insert \(w_t=PV_t/P\):</p>
+$$\frac{1}{P}\frac{dP}{dy}=-\frac{1}{1+y}\sum_{t=1}^{n}t\,w_t=-\frac{D}{1+y}=-D^{*} .$$
+<p>Two readings are available. Reading it as an elasticity, \(D^{*}=-\dfrac{dP/P}{dy}\) is the percentage price change per unit change in yield — a pure sensitivity with units of years only by accident of the weighting. Reading it as a weighted average, \(D=\sum_t t\,w_t\) is a time: the moment of the present-value distribution across dates. The two readings are the same number because the derivative pulled a factor of \(t\) down from every exponent, and that is the whole content of the duration result.</p>
+<p><strong>Second derivative.</strong> Differentiating again, \(\dfrac{d}{dy}\bigl[-t(1+y)^{-t-1}\bigr]=t(t+1)(1+y)^{-t-2}\), so</p>
+$$\frac{d^{2}P}{dy^{2}}=\sum_{t=1}^{n}t(t+1)CF_t(1+y)^{-t-2}>0 ,$$
+<p>which is positive term by term whenever all cash flows are positive. So \(P\) is a strictly convex function of \(y\) for an ordinary bond — the tangent lies below the curve everywhere, which is the geometric statement of everything the table in step 4 recorded. Dividing by \(P\) defines convexity \(C\).</p>
+<p><strong>The approximation.</strong> Taylor's theorem about the current yield gives</p>
+$$P(y+\Delta y)=P(y)+P'(y)\Delta y+\tfrac12P''(y)(\Delta y)^{2}+\tfrac16P'''(\xi)(\Delta y)^{3}$$
+<p>for some \(\xi\) between \(y\) and \(y+\Delta y\). Dividing by \(P\) and substituting \(P'/P=-D^{*}\) and \(P''/P=C\),</p>
+$$\frac{\Delta P}{P}=-D^{*}\Delta y+\tfrac12C(\Delta y)^{2}+O\bigl((\Delta y)^{3}\bigr),$$
+<p>and the cubic remainder is why the errors in the table scale roughly as the cube of the shift. Note the signs: the first term is negative for a rate rise, the second is positive whatever the sign of \(\Delta y\), so convexity always helps the holder of a portfolio with positive cash flows.</p>
+<p><strong>Three properties worth carrying.</strong> Duration rises with maturity and falls with the coupon rate, because a larger coupon moves present value earlier; a zero-coupon bond has \(D=n\) exactly, since all its weight sits at one date, which is why zeros are the natural building blocks for immunisation. Convexity rises with the <em>dispersion</em> of cash flows about their mean date as well as with duration — for a zero, \(C=n(n+1)/(1+y)^{2}\), so a barbell of a short and a long zero has more convexity than a single bond of the same duration, and that difference is the whole point of a barbell. And an instrument whose cash flows respond to yields — a callable bond, a mortgage pool, a bond with a prepayment option — can have <em>negative</em> convexity, because the option is exercised against the holder exactly when rates move favourably; for those instruments duration must be computed as an effective duration, \(\bigl(P_{-}-P_{+}\bigr)/\bigl(2P_0\Delta y\bigr)\), by full repricing under shifted curves.</p>
+
+<h2>Immunisation, and how it fails</h2>
+<p><strong>The problem.</strong> A scheme owes £100m in exactly eight years. The flat yield curve is at 4%, so the liability's present value is \(100\times1.04^{-8}=£73.069021\)m, its duration is 8 years exactly (a single payment), its modified duration is \(8/1.04=7.692308\), and its convexity is \(8\times9/1.04^{2}=66.568047\). The scheme may hold three-year and fifteen-year zero-coupon bonds.</p>
+<p><em>Step 1 — the weights.</em> Match durations with value weights summing to one: \(3w+15(1-w)=8\), so \(15-12w=8\) and \(w=7/12=0.583333\), leaving \(0.416667\) in the fifteen-year zero. Check: \(0.583333(3)+0.416667(15)=1.75+6.25=8.00\) ✓. Because both instruments and the liability are discounted at the same flat yield, matching Macaulay durations also matches modified durations.</p>
+<p><em>Step 2 — the holdings.</em> The three-year zero is priced at \(1.04^{-3}=0.888996\) per unit of face and the fifteen-year at \(1.04^{-15}=0.555265\). Investing \(0.583333\times73.069021=£42.623929\)m in the short zero buys \(42.623929/0.888996=£47.945748\)m of face; investing \(0.416667\times73.069021=£30.445092\)m in the long zero buys \(30.445092/0.555265=£54.830491\)m of face. Check the total value: \(47.945748(0.888996)+54.830491(0.555265)=73.069021\) ✓.</p>
+<p><em>Step 3 — convexity.</em> \(C_{3}=3(4)/1.04^{2}=11.094675\) and \(C_{15}=15(16)/1.04^{2}=221.893491\), so the asset convexity is \(0.583333(11.094675)+0.416667(221.893491)=98.927515\) against the liability's \(66.568047\). The assets are more convex than the liability by \(32.36\), which is the barbell effect: two zeros straddling the liability date have the same average date and more dispersion.</p>
+<p><em>Step 4 — parallel shifts.</em> Reprice both sides under a range of parallel moves:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Parallel shift</th><th>Assets (£m)</th><th>Liability (£m)</th><th>Surplus (£m)</th></tr></thead>
+<tbody>
+<tr><td>−200 bp</td><td>85.920211</td><td>85.349037</td><td>+0.571174</td></tr>
+<tr><td>−100 bp</td><td>79.070757</td><td>78.940923</td><td>+0.129833</td></tr>
+<tr><td>0</td><td>73.069021</td><td>73.069021</td><td>0.000000</td></tr>
+<tr><td>+100 bp</td><td>67.791743</td><td>67.683936</td><td>+0.107807</td></tr>
+<tr><td>+200 bp</td><td>63.135023</td><td>62.741237</td><td>+0.393785</td></tr>
+</tbody>
+</table>
+</div>
+<p>The surplus is zero at the current curve and <em>positive</em> for a move in either direction. That is not luck: it is the convexity difference. To second order the surplus is \(\tfrac12(C_A-C_L)P(\Delta y)^{2}=\tfrac12(32.359468)(73.069021)(\Delta y)^{2}\), which at \(\Delta y=0.02\) predicts \(£0.4729\)m against the exact \(£0.3938\)m — the right order and sign, the gap being third-order terms. A duration-matched, convexity-surplus position is long a small option on rate volatility, which is why such positions are never free: their yield is lower than a duration-matched bullet's, and that yield give-up is the price of the convexity.</p>
+<p><em>Step 5 — how it fails.</em> Now let the curve twist rather than shift. Suppose the eight-year point still rises 100 bp, but the three-year rises 50 bp and the fifteen-year rises 150 bp (a steepening). Assets fall to \(£66.575085\)m while the liability falls only to \(£67.683936\)m, so the surplus is \(-£1.108851\)m — a deficit of 1.5% of the fund from a curve move that left the liability's own discount rate exactly where the parallel scenario put it. Reverse the twist (three-year \(+150\) bp, fifteen-year \(+50\) bp, a flattening) and the surplus is \(+£1.479353\)m. Duration matching hedges the <em>level</em> of the curve and nothing else; the barbell is structurally short the steepening and long the flattening, because its long leg carries far more of the interest-rate exposure per pound invested than its short leg.</p>
+<p><em>Step 6 — the professional response.</em> Three layers. Match <em>key-rate durations</em> — sensitivities to a move at each of several maturity points — rather than a single aggregate duration, which requires as many instruments as key rates. Or match cash flows outright where the liability schedule is known, which is dedication rather than immunisation and removes reinvestment risk as well. Or hedge the level with duration and the residual twist exposure with a curve trade, monitoring both. Whichever is chosen, the position must be rebalanced: as a year passes the liability's duration falls from 8 to 7 while the three-year zero's falls to 2 and the fifteen-year's to 14, so the matching weights change and the hedge drifts out of line without any move in rates at all.</p>
+</div>
+
+<h2>Value at Risk by three routes, reconciled</h2>
+<p><strong>The portfolio.</strong> £10m in total: £6m in an equity index with a daily volatility of 1.20% and £4m in a bond portfolio with a daily volatility of 0.35%, with a correlation of \(-0.20\) between the two daily returns. Over one day the expected returns are negligible and are set to zero, which is the standard convention for short-horizon VaR and is conservative in the sense that it removes the drift that would otherwise offset losses.</p>
+<p><em>Step 1 — the portfolio's P&amp;L volatility.</em> Monetary exposures are \(\mathbf{v}=(6,4)\) in £m. The covariance of the two daily returns is \(\sigma_{eb}=\rho\sigma_e\sigma_b=-0.20(0.0120)(0.0035)=-8.4\times10^{-6}\). Then</p>
+$$\sigma^{2}=v_e^{2}\sigma_e^{2}+v_b^{2}\sigma_b^{2}+2v_ev_b\sigma_{eb}=(6\times0.0120)^{2}+(4\times0.0035)^{2}+2(6)(4)(-8.4\times10^{-6}),$$
+$$\sigma^{2}=0.005184+0.000196-0.000403=0.0049768\ (\pounds\text{m})^{2},\qquad \sigma=\pounds0.070546\text{m}=\pounds70{,}546.44 .$$
+<p>As a percentage of the £10m portfolio that is 0.705464% per day. Note the diversification: the two standalone volatilities are £72,000 and £14,000, summing to £86,000, and the portfolio's is £70,546 — the negative correlation removes £15,454 of it.</p>
+<p><em>Step 2 — the parametric route.</em> Under a zero-mean normal, \(\mathrm{VaR}_\alpha=z_\alpha\sigma\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Confidence</th><th>\(z_\alpha\)</th><th>Parametric VaR</th><th>\(\phi(z_\alpha)/(1-\alpha)\)</th><th>Parametric ES</th><th>ES/VaR</th></tr></thead>
+<tbody>
+<tr><td>95%</td><td>1.644854</td><td>£116,038.57</td><td>2.062713</td><td>£145,517.04</td><td>1.254040</td></tr>
+<tr><td>99%</td><td>2.326348</td><td>£164,115.56</td><td>2.665214</td><td>£188,021.37</td><td>1.145665</td></tr>
+<tr><td>99.9%</td><td>3.090232</td><td>£218,004.88</td><td>3.367090</td><td>£237,536.21</td><td>1.089591</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 3 — historical simulation.</em> Take 1,000 days of joint factor moves (here simulated from the same normal distribution with a fixed seed, so that the three routes are estimating the same quantity), revalue today's £6m/£4m portfolio under each day's moves, sort the 1,000 P&amp;L outcomes and take the 50th and 10th worst. That gives \(\mathrm{VaR}_{95}=\pounds112{,}804.89\) and \(\mathrm{VaR}_{99}=\pounds167{,}299.91\), with expected shortfalls of \(\pounds144{,}737.54\) and \(\pounds184{,}288.58\) as the averages of the worst 50 and worst 10.</p>
+<p><em>Step 4 — Monte Carlo.</em> Draw 1,000,000 bivariate normal factor moves through the Cholesky factor of the covariance matrix, revalue, and take the same order statistics: \(\mathrm{VaR}_{95}=\pounds116{,}219.15\), \(\mathrm{VaR}_{99}=\pounds164{,}075.84\), with expected shortfalls \(\pounds145{,}535.83\) and \(\pounds187{,}737.62\).</p>
+<p><em>Step 5 — the reconciliation, which is the point of the exercise.</em></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Measure</th><th>Parametric</th><th>Historical (1,000 days)</th><th>Monte Carlo (1,000,000 paths)</th></tr></thead>
+<tbody>
+<tr><td>VaR 95%</td><td>£116,038.57</td><td>£112,804.89</td><td>£116,219.15</td></tr>
+<tr><td>ES 95%</td><td>£145,517.04</td><td>£144,737.54</td><td>£145,535.83</td></tr>
+<tr><td>VaR 99%</td><td>£164,115.56</td><td>£167,299.91</td><td>£164,075.84</td></tr>
+<tr><td>ES 99%</td><td>£188,021.37</td><td>£184,288.58</td><td>£187,737.62</td></tr>
+</tbody>
+</table>
+</div>
+<p>The Monte Carlo figures sit within £180 of the parametric ones at 95% and within £40 at 99% — agreement to about a tenth of one per cent, which is the correct outcome, because the simulation is drawing from exactly the distribution the formula assumes and the only difference is sampling error in the quantile. The historical figures wander further: \(-2.8\%\) at the 95% level and \(+1.9\%\) at the 99% level. That is not a defect. A 99% VaR estimated from 1,000 days rests on the tenth-worst observation, and the sampling standard error of such an order statistic is large — roughly \(\sqrt{\alpha(1-\alpha)/n}\big/f(q_\alpha)\), where \(f\) is the loss density at the quantile. Here \(f(q_{0.99})=\phi(z_{0.99})/\sigma=3.778\times10^{-7}\) per pound, giving a standard error of £8,328, so the £3,184 discrepancy is well inside one standard error; at the 95% level the corresponding standard error is £4,714 against a £3,234 discrepancy. <strong>The discipline this establishes:</strong> when the three routes agree, the implementation is validated; when historical simulation exceeds parametric by far more than its sampling error, the data have fatter tails than the normal assumption, which is a finding about the world rather than a bug in the code.</p>
+<p><em>Step 6 — horizons.</em> Under independent daily increments with zero mean, the \(h\)-day VaR is \(\sqrt{h}\) times the one-day figure. The ten-day 99% VaR is therefore \(164{,}115.56\times\sqrt{10}=\pounds518{,}978.96\). A direct Monte Carlo over 2,000,000 ten-day paths — summing ten independent daily P&amp;Ls and taking the 1% quantile — returns \(\pounds519{,}172.33\), confirming the scaling to within 0.04%. The independence assumption is what earns the \(\sqrt{h}\); with positively autocorrelated returns or volatility clustering the true multiplier exceeds \(\sqrt{h}\), and with mean reversion it falls below.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A £25m portfolio has a daily volatility of 1.1% and a zero expected daily return. (a) Compute the one-day 95% and 99% parametric VaR, using \(z_{0.95}=1.644854\) and \(z_{0.99}=2.326348\). (b) Compute the one-day 99% expected shortfall, using \(\phi(2.326348)=0.026652\). (c) Compute the ten-day 99% VaR by the square-root-of-time rule. (d) State one circumstance in which that scaling would understate the true ten-day figure.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\sigma=0.011\times25{,}000{,}000=\pounds275{,}000\) per day. \(\mathrm{VaR}_{95}=1.644854\times275{,}000=\pounds452{,}334.75\); \(\mathrm{VaR}_{99}=2.326348\times275{,}000=\pounds639{,}745.67\).</p>
+<p>(b) \(\mathrm{ES}_{99}=\sigma\phi(z)/(1-\alpha)=275{,}000\times0.026652/0.01=275{,}000\times2.665214=\pounds732{,}933.91\). The ratio to VaR is \(2.665214/2.326348=1.145665\), as it must be for any zero-mean normal at 99% regardless of the portfolio.</p>
+<p>(c) \(\pounds639{,}745.67\times\sqrt{10}=639{,}745.67\times3.162278=\pounds2{,}023{,}053.43\).</p>
+<p>(d) Volatility clustering: after a large move, volatility is elevated for several days, so the ten-day variance exceeds ten times the average one-day variance and the true VaR is larger. Positive autocorrelation of returns (momentum, or stale prices in illiquid assets) does the same. The scaling also fails when the position itself changes over the horizon — a hedge that cannot be executed for ten days is a different position from one rebalanced daily.</p>
+</div></details>
+</div>
+
+<h2>Expected shortfall, coherence, and where VaR breaks</h2>
+<p><strong>The closed form under normality.</strong> Let the loss be \(L=\mu_L+\sigma Z\) with \(Z\sim N(0,1)\). Then \(\mathrm{VaR}_\alpha=\mu_L+\sigma z_\alpha\), and the expected shortfall is \(\mathrm{ES}_\alpha=\mathbb{E}[L\mid L\ge \mathrm{VaR}_\alpha]=\mu_L+\sigma\,\mathbb{E}[Z\mid Z\ge z_\alpha]\). The conditional expectation is the Mills ratio, and it is obtained in two lines. Since \(\dfrac{d}{du}\bigl[-\phi(u)\bigr]=u\phi(u)\),</p>
+$$\int_{z}^{\infty}u\,\phi(u)\,du=\bigl[-\phi(u)\bigr]_{z}^{\infty}=\phi(z),$$
+<p>and dividing by \(\Pr(Z\ge z)=1-\alpha\) gives \(\mathbb{E}[Z\mid Z\ge z_\alpha]=\dfrac{\phi(z_\alpha)}{1-\alpha}\). Hence</p>
+$$\boxed{\ \mathrm{ES}_\alpha=\mu_L+\sigma\,\frac{\phi(z_\alpha)}{1-\alpha}\ }$$
+<p>Numerical integration of \(\int_z^{\infty}u\phi(u)\,du/(1-\alpha)\) reproduces \(2.062713\), \(2.665214\) and \(3.367090\) at the three confidence levels to eight decimal places, which is the check worth running once. Notice that the multiplier <em>ratio</em> \(\mathrm{ES}/\mathrm{VaR}\) falls as \(\alpha\) rises — 1.2540 at 95%, 1.1457 at 99%, 1.0896 at 99.9% — because the normal tail thins so fast that conditioning on being beyond a very high threshold adds little. Under a fat-tailed distribution that ratio behaves quite differently, as the next section shows.</p>
+<p><strong>Why coherence matters.</strong> The four axioms are not aesthetics. Monotonicity says a position that always loses more is riskier. Translation invariance says adding \(c\) of cash reduces required capital by exactly \(c\). Positive homogeneity says doubling a position doubles its risk. And subadditivity says merging two portfolios cannot create risk — the property on which the entire logic of diversification, of firm-wide risk aggregation and of allocating capital to desks depends. If a measure is not subadditive, a firm can reduce its measured risk by splitting itself into separately-measured units, which is regulatory arbitrage on a formula.</p>
+<p><strong>A worked violation.</strong> Two corporate bonds, held one unit each, default independently with probability 4%. If a bond survives it pays a coupon, giving the holder a gain of 2 (a loss of \(-2\)); if it defaults the holder loses 100.</p>
+<p><em>Step 1 — VaR of one bond at 95%.</em> The loss is \(-2\) with probability \(0.96\) and \(+100\) with probability \(0.04\). Then \(\Pr(L\le-2)=0.96\ge0.95\), so the 95th percentile of the loss is \(-2\): \(\mathrm{VaR}_{95}=-2\). (A negative VaR is a gain at that confidence — the position is safe enough at the 95% level that the measure records a profit.) For two such bonds held separately, \(\mathrm{VaR}_{95}(A)+\mathrm{VaR}_{95}(B)=-4\).</p>
+<p><em>Step 2 — the portfolio's loss distribution.</em> With independent defaults, both survive with probability \(0.96^{2}=0.9216\) giving a loss of \(-4\); exactly one defaults with probability \(2(0.96)(0.04)=0.0768\) giving \(100-2=98\); both default with probability \(0.04^{2}=0.0016\) giving \(200\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Portfolio loss</th><th>Probability</th><th>Cumulative</th></tr></thead>
+<tbody>
+<tr><td>−4</td><td>0.921600</td><td>0.921600</td></tr>
+<tr><td>98</td><td>0.076800</td><td>0.998400</td></tr>
+<tr><td>200</td><td>0.001600</td><td>1.000000</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 3 — VaR of the portfolio.</em> The smallest loss whose cumulative probability reaches 0.95 is 98, since \(0.9216<0.95\le0.9984\). So \(\mathrm{VaR}_{95}(A+B)=98\).</p>
+<p><em>Step 4 — the violation.</em> \(98>-4\): the diversified portfolio's VaR exceeds the sum of the standalone VaRs by 102. Subadditivity fails, and it fails in the most damaging direction, telling a risk manager that pooling two independent credits <em>created</em> risk. The mechanism is visible in the arithmetic: at 95% confidence a single 4% default event hides below the threshold, but the 7.84% probability that <em>at least one</em> of two bonds defaults does not.</p>
+<p><em>Step 5 — expected shortfall on the same position.</em> Using \(\mathrm{ES}_\alpha=\frac{1}{1-\alpha}\int_\alpha^1\mathrm{VaR}_u\,du\), which for a discrete loss is the probability-weighted average of the worst \(5\%\) of outcomes. For one bond the worst 4% is the loss of 100 and the next 1% is the loss of \(-2\):</p>
+$$\mathrm{ES}_{95}(A)=\frac{0.04(100)+0.01(-2)}{0.05}=\frac{4-0.02}{0.05}=\frac{3.98}{0.05}=79.60,\qquad \mathrm{ES}_{95}(A)+\mathrm{ES}_{95}(B)=159.20 .$$
+<p>For the portfolio the worst \(0.16\%\) is 200 and the next \(4.84\%\) is 98:</p>
+$$\mathrm{ES}_{95}(A+B)=\frac{0.0016(200)+0.0484(98)}{0.05}=\frac{0.32+4.7432}{0.05}=\frac{5.0632}{0.05}=101.264 .$$
+<p>Since \(101.264\le159.20\), expected shortfall is subadditive here, and it records the diversification benefit — the pooled position is measured as \(63.6\%\) as risky as two standalone ones — which is what a risk measure is for. A simulation of four million independent pairs confirms the arithmetic: the empirical tail averages are \(79.3771\) and \(101.1926\) against the exact \(79.60\) and \(101.264\).</p>
+<p><strong>What this changed in practice.</strong> The Basel framework's Fundamental Review of the Trading Book replaced 99% VaR with 97.5% expected shortfall as the capital metric, and this example is the reason stated in the literature: expected shortfall is coherent, it is sensitive to the shape of the tail beyond the threshold, and it cannot be reduced by rearranging a portfolio into separately-measured pieces. The cost is that expected shortfall is harder to backtest — VaR exceptions are countable events with a known binomial distribution, whereas the average size of an exceedance is estimated from very few observations.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two bonds default independently with probability 3%. A surviving bond gives the holder a gain of 3 (a loss of \(-3\)); a defaulting bond loses 200. (a) Give \(\mathrm{VaR}_{95}\) of one bond and the sum for two held separately. (b) Give the portfolio loss distribution. (c) Give \(\mathrm{VaR}_{95}\) of the portfolio and state whether subadditivity holds. (d) Compute \(\mathrm{ES}_{95}\) of one bond and of the portfolio, and check subadditivity for expected shortfall.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\Pr(L\le-3)=0.97\ge0.95\), so \(\mathrm{VaR}_{95}=-3\) for one bond and \(-6\) for the two held separately.</p>
+<p>(b) Both survive: \(0.97^{2}=0.9409\), loss \(-6\). Exactly one defaults: \(2(0.97)(0.03)=0.0582\), loss \(200-3=194\). Both default: \(0.03^{2}=0.0009\), loss \(400\). Cumulative probabilities are \(0.9409\), \(0.9991\), \(1.0000\).</p>
+<p>(c) Since \(0.9409<0.95\le0.9991\), \(\mathrm{VaR}_{95}(A+B)=194\). As \(194>-6\), subadditivity fails, this time by 200.</p>
+<p>(d) One bond: the worst 3% is 200 and the next 2% is \(-3\), so \(\mathrm{ES}_{95}=\bigl(0.03(200)+0.02(-3)\bigr)/0.05=(6-0.06)/0.05=118.80\), and two separately give \(237.60\). Portfolio: the worst \(0.09\%\) is 400 and the next \(4.91\%\) is 194, so \(\mathrm{ES}_{95}=\bigl(0.0009(400)+0.0491(194)\bigr)/0.05=(0.36+9.5254)/0.05=197.708\). Since \(197.708\le237.60\), expected shortfall is subadditive, recording the pooled position as \(83.2\%\) as risky as two standalone ones.</p>
+</div></details>
+</div>
+
+<h2>Fat tails and stress testing</h2>
+<p>Every number in the VaR section assumed normality. Financial returns are not normal: their tails are heavier, so the events that matter most are precisely the ones the normal distribution under-prices. The cleanest way to see the size of the effect is to replace the normal with a Student-\(t\) rescaled to have the <em>identical</em> covariance matrix, so that nothing changes except the shape of the tails.</p>
+<p><strong>The construction.</strong> Take \(\mathbf{X}=k\sqrt{\nu/W}\,\mathbf{Z}\) with \(\mathbf{Z}\sim N(\mathbf{0},\mathbf{C})\), \(W\sim\chi^{2}_{\nu}\) independent, and \(k=\sqrt{(\nu-2)/\nu}\). This is a multivariate \(t\) with \(\nu\) degrees of freedom and covariance exactly \(\mathbf{C}\). Any linear combination of its components is a univariate scaled \(t\), so the portfolio's VaR and ES have closed forms: with \(q_\alpha\) the \(\alpha\)-quantile of the standard \(t_\nu\) and \(f_\nu\) its density,</p>
+$$\mathrm{VaR}^{t}_\alpha=k\,q_\alpha\,\sigma,\qquad \mathrm{ES}^{t}_\alpha=k\,\sigma\,\frac{\nu+q_\alpha^{2}}{\nu-1}\cdot\frac{f_\nu(q_\alpha)}{1-\alpha}.$$
+<p>Applying this to the same £6m/£4m portfolio with \(\nu=4\), and checking every figure against a two-million-path simulation:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Confidence</th><th>Normal VaR</th><th>\(t_4\) VaR (closed form)</th><th>\(t_4\) VaR (simulated)</th><th>Ratio</th><th>Normal ES</th><th>\(t_4\) ES (closed form)</th><th>\(t_4\) ES (simulated)</th><th>Ratio</th></tr></thead>
+<tbody>
+<tr><td>95%</td><td>£116,038.57</td><td>£106,344.76</td><td>£106,383.47</td><td>0.9165</td><td>£145,517.04</td><td>£159,771.56</td><td>£159,804.50</td><td>1.0980</td></tr>
+<tr><td>99%</td><td>£164,115.56</td><td>£186,912.22</td><td>£186,917.25</td><td>1.1389</td><td>£188,021.37</td><td>£260,422.92</td><td>£260,164.36</td><td>1.3851</td></tr>
+<tr><td>99.9%</td><td>£218,004.88</td><td>£357,826.05</td><td>£358,589.99</td><td>1.6414</td><td>£237,536.21</td><td>£483,186.05</td><td>£480,140.36</td><td>2.0342</td></tr>
+</tbody>
+</table>
+</div>
+<p>Three readings, and the first is counter-intuitive. At the 95% level the fat-tailed VaR is <em>lower</em> than the normal one — a ratio of 0.9165 — because a distribution with the same variance and heavier tails must have thinner shoulders, and the 95th percentile sits in the shoulder. Anyone validating a risk model by comparing 95% VaR against a normal benchmark would conclude, wrongly, that the fat-tailed model is less conservative. Second, the ordering reverses and then explodes further into the tail: at 99% the \(t_4\) VaR is 14% higher, at 99.9% it is 64% higher. Third, expected shortfall shows the problem at every level — 1.0980, 1.3851 and 2.0342 — because it averages over the whole tail rather than reading one point of it. <strong>That is the practical argument for expected shortfall in one table:</strong> the measure that ignores tail shape is the one that can be fooled at the confidence level regulators used for two decades.</p>
+<p><strong>Backtesting.</strong> A VaR model is validated by counting exceptions — days on which the realised loss exceeded the reported VaR. Under a correct 99% model, exceptions are Bernoulli with probability 0.01, so over \(n=500\) days the expected count is 5. Suppose 12 are observed. Kupiec's proportion-of-failures statistic,</p>
+$$LR_{uc}=-2\ln\Bigl[(1-p)^{n-x}p^{x}\Bigr]+2\ln\Bigl[(1-\tfrac{x}{n})^{n-x}(\tfrac{x}{n})^{x}\Bigr]\ \sim\ \chi^{2}_{1},$$
+<p>evaluates to \(7.110710\) with \(p\)-value \(0.007662\), against the 5% critical value \(3.841459\): the model is rejected. The exact binomial gives \(\Pr(X\ge12\mid n=500,p=0.01)=0.005208\), agreeing on the conclusion. For comparison, 10 exceptions give \(LR_{uc}=3.913620\) (\(p=0.047896\), a marginal rejection) and 8 give \(1.538277\) (\(p=0.214874\), retained). The Basel traffic-light system uses 250 days at 99%, where the expected count is 2.5: \(\Pr(X\le4)=0.892188\) defines the green zone and \(\Pr(X\ge10)=0.000250\) the red. Note what this test does <em>not</em> do — it checks the frequency of exceptions and not their independence, so a model that is right on average but produces all its exceptions in one week passes; that is what conditional-coverage tests are for.</p>
+<p><strong>Stress testing.</strong> VaR and expected shortfall summarise a fitted distribution and therefore cannot say anything about events the fitting sample does not contain. Stress testing fills the gap, in three forms. <em>Historical scenarios</em> replay actual episodes through today's positions — October 1987, the autumn of 2008, March 2020, the September 2022 gilt move — which has the merit that nobody can argue the scenario is impossible. <em>Hypothetical scenarios</em> specify shocks directly: a 300 basis-point parallel rise with a simultaneous 20% equity fall and a widening of credit spreads, chosen to be coherent rather than merely severe. <em>Reverse stress testing</em> inverts the question — what combination of moves would exhaust the capital? — and is the most informative of the three, because it identifies the exposure the firm did not know it had. A stress result is not a probability statement and should never be reported as one; it is a conditional loss, and its usefulness lies in the conditioning.</p>
+
+<h2>Performance measurement and attribution</h2>
+<p>A track record: twelve monthly returns for a fund and its benchmark, with a risk-free rate of 0.20% per month.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Month</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th></tr></thead>
+<tbody>
+<tr><td>Fund (%)</td><td>2.4</td><td>−1.8</td><td>3.1</td><td>0.6</td><td>−3.2</td><td>4.0</td><td>1.2</td><td>−0.5</td><td>2.8</td><td>−2.1</td><td>1.7</td><td>3.3</td></tr>
+<tr><td>Benchmark (%)</td><td>1.9</td><td>−2.4</td><td>2.6</td><td>1.1</td><td>−2.8</td><td>3.2</td><td>0.8</td><td>−0.2</td><td>2.1</td><td>−1.6</td><td>1.4</td><td>2.5</td></tr>
+<tr><td>Active (%)</td><td>0.5</td><td>0.6</td><td>0.5</td><td>−0.5</td><td>−0.4</td><td>0.8</td><td>0.4</td><td>−0.3</td><td>0.7</td><td>−0.5</td><td>0.3</td><td>0.8</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 1 — the Sharpe ratio.</em> The fund's returns sum to \(11.5\%\), so \(\bar r=11.5/12=0.958333\%\) per month. The sample standard deviation (with \(n-1=11\) in the denominator) is \(s_r=2.372363\%\). Hence</p>
+$$\mathrm{SR}_{\text{monthly}}=\frac{0.958333-0.200000}{2.372363}=\frac{0.758333}{2.372363}=0.319653,\qquad \mathrm{SR}_{\text{annual}}=0.319653\sqrt{12}=1.107311 .$$
+<p>Annualising a Sharpe ratio multiplies by \(\sqrt{12}\), not 12, because the numerator scales with the number of periods and the denominator with its square root. The benchmark's Sharpe ratio on the same data is \(0.255116\) monthly, \(0.883749\) annualised — so the fund is ahead on this measure too, though the comparison confounds the manager's bets with the market's realised return.</p>
+<p><em>Step 2 — the Sortino ratio.</em> Take the minimum acceptable return to be the risk-free rate. The shortfalls \(\min(r_t-r_f,0)\) are zero in eight months and \(-2.0,\,-3.4,\,-0.7,\,-2.3\) percentage points in months 2, 5, 8 and 10. The downside deviation divides the sum of their squares by \(n=12\) (not by the number of negative months, which would flatter the measure):</p>
+$$\sigma_D=\sqrt{\frac{2.0^{2}+3.4^{2}+0.7^{2}+2.3^{2}}{12}}=\sqrt{\frac{4.00+11.56+0.49+5.29}{12}}=\sqrt{\frac{21.34}{12}}=\sqrt{1.778333}=1.333542\% ,$$
+$$\mathrm{Sortino}=\frac{0.758333}{1.333542}=0.568661\ \text{monthly},\qquad 0.568661\sqrt{12}=1.969900\ \text{annualised}.$$
+<p>The Sortino ratio is \(78\%\) higher than the Sharpe ratio, and the reason is legible in the data: the two largest absolute moves are \(+4.0\) and \(+3.3\), which inflate the total volatility while contributing nothing to the downside deviation. A manager whose Sortino ratio far exceeds their Sharpe ratio has an upside-skewed record; one whose Sortino ratio is <em>below</em> their Sharpe ratio has a record with rare large losses, which is the profile of a strategy that sells options or takes credit risk.</p>
+<p><em>Step 3 — the information ratio.</em> The active returns average \(0.241667\%\) per month with a sample standard deviation — the tracking error — of \(0.516031\%\). Hence</p>
+$$\mathrm{IR}=\frac{0.241667}{0.516031}=0.468318\ \text{monthly},\qquad 0.468318\sqrt{12}=1.622302\ \text{annualised}.$$
+<p>An annualised information ratio of 1.62 would be exceptional over a long record; over twelve months it is barely evidence at all. The \(t\)-statistic for the mean active return is \(\mathrm{IR}\times\sqrt{n}=0.468318\sqrt{12}=1.622302\), which is below 1.96 — so on a two-sided test at 5% one cannot reject the hypothesis that the true active return is zero. Reaching significance at this information ratio requires \(n\ge(1.96/0.468318)^{2}=17.5\), that is 18 months. This is the same \(\sqrt{T}\) arithmetic as the alpha \(t\)-statistic in <a href="lesson-03-capm-factors-alpha-beta.html">lesson 3</a>, and it is why performance claims from short records deserve so little weight.</p>
+<p><em>Step 4 — compounding and drawdown.</em> Compounding the twelve monthly returns gives a cumulative fund return of \(11.783438\%\) against the benchmark's \(8.703171\%\). The worst peak-to-trough decline of the cumulative series is \(-3.200000\%\), which occurs in month 5 — for this record the largest single monthly loss and the largest drawdown coincide, because no two losing months are adjacent.</p>
+<p><em>Step 5 — where did the active return come from?</em> Ratios say how much; attribution says why. Suppose the fund and benchmark hold three sectors:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Sector</th><th>\(w^{P}\)</th><th>\(w^{B}\)</th><th>\(r^{P}\)</th><th>\(r^{B}\)</th><th>Allocation</th><th>Selection</th><th>Interaction</th></tr></thead>
+<tbody>
+<tr><td>Technology</td><td>0.50</td><td>0.40</td><td>+8.0%</td><td>+6.0%</td><td>+0.2800%</td><td>+0.8000%</td><td>+0.2000%</td></tr>
+<tr><td>Banks</td><td>0.30</td><td>0.40</td><td>+2.0%</td><td>+3.0%</td><td>+0.0200%</td><td>−0.4000%</td><td>+0.1000%</td></tr>
+<tr><td>Utilities</td><td>0.20</td><td>0.20</td><td>−1.0%</td><td>−2.0%</td><td>0.0000%</td><td>+0.2000%</td><td>0.0000%</td></tr>
+<tr><td><strong>Total</strong></td><td>1.00</td><td>1.00</td><td>+4.4%</td><td>+3.2%</td><td><strong>+0.3000%</strong></td><td><strong>+0.6000%</strong></td><td><strong>+0.3000%</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p>The benchmark return is \(R_B=0.40(6.0)+0.40(3.0)+0.20(-2.0)=2.40+1.20-0.40=3.20\%\) and the portfolio's is \(0.50(8.0)+0.30(2.0)+0.20(-1.0)=4.00+0.60-0.20=4.40\%\), so the active return is \(1.20\%\). Take Technology as the worked line: allocation is \((0.50-0.40)(6.0-3.2)=0.10(2.8)=0.28\%\) — overweighting a sector that beat the benchmark; selection is \(0.40(8.0-6.0)=0.80\%\) — the manager's stocks beat the sector, valued at the benchmark weight; interaction is \((0.50-0.40)(8.0-6.0)=0.20\%\) — the extra reward for having overweighted the sector in which the stock picking also worked. Banks contributes a <em>positive</em> allocation of \((0.30-0.40)(3.0-3.2)=(-0.10)(-0.2)=+0.02\%\), because underweighting a sector that underperformed the total benchmark helps, even though that sector's return was positive: allocation is measured against \(R_B\), not against zero, which is the single most misread line in an attribution report. The three columns sum to \(0.30+0.60+0.30=1.20\%\), exactly the active return — an identity that holds by construction and is the first thing to check on any attribution.</p>
+<p><em>Step 6 — the reading.</em> Half the active return came from stock selection, a quarter from sector allocation and a quarter from the interaction of the two. For a manager hired as a stock-picker, that is the right shape; for one hired as a sector rotator, it says the mandate and the process are misaligned. The interaction term has no independent economic meaning — it is the algebraic residual that makes the identity exact — and many commercial systems fold it into selection, which should be stated when the numbers are quoted so that two reports can be compared.</p>
+
+<div class="full-only">
+<h2>Python lab</h2>
+<p>Five blocks, run in the order shown, sharing state where noted: block 4 reuses the covariance matrix, exposure vector and <code>tail</code> function defined in block 3. Every figure printed is the actual output of the block above it, produced with numpy 2.5.0 and scipy 1.18.0 and fixed seeds; the file runs in about half a second.</p>
+<p><strong>Block 1 — pricing, duration, convexity, and a numerical check.</strong></p>
+<pre><code>import numpy as np
+from scipy import stats
+np.set_printoptions(suppress=True, precision=6)
+
+def bond(y, c=5.0, F=100.0, n=10):
+    t  = np.arange(1, n+1)
+    cf = np.full(n, float(c)); cf[-1] += F
+    pv = cf*(1+y)**(-t)
+    P  = pv.sum()
+    D  = (t*pv).sum()/P                                  # Macaulay duration
+    Cx = (t*(t+1)*cf*(1+y)**(-(t+2))).sum()/P            # convexity
+    return P, D, D/(1+y), Cx
+
+y0 = 0.04
+P0, D0, Dm0, C0 = bond(y0)
+print("BLOCK 1 - a 10-year 5% annual-coupon bond at a 4% yield")
+print(f"  price {P0:.6f}   Macaulay duration {D0:.6f} yr   modified duration {Dm0:.6f}   convexity {C0:.6f}")
+h = 1e-6
+Pp, Pm = bond(y0+h)[0], bond(y0-h)[0]
+print(f"  dP/dy   central difference {(Pp-Pm)/(2*h):12.6f}   -D* x P {-Dm0*P0:12.6f}")
+print(f"  d2P/dy2 central difference {(Pp-2*P0+Pm)/h**2:12.6f}   C x P   {C0*P0:12.6f}")
+print("   dy(bp)      exact P    exact %   duration %  dur+conv %   error(pp)")
+for dbp in (-200, -100, -50, 50, 100, 200, 300):
+    dy = dbp/1e4
+    P1 = bond(y0+dy)[0]
+    ex = (P1-P0)/P0*100
+    du = -Dm0*dy*100
+    dc = (-Dm0*dy + 0.5*C0*dy*dy)*100
+    print(f"   {dbp:6d}  {P1:11.6f} {ex:10.6f} {du:11.6f} {dc:11.6f} {dc-ex:11.6f}")</code></pre>
+<pre class="expected-output">BLOCK 1 - a 10-year 5% annual-coupon bond at a 4% yield
+  price 108.110896   Macaulay duration 8.190899 yr   modified duration 7.875864   convexity 77.482001
+  dP/dy   central difference  -851.466740   -D* x P  -851.466740
+  d2P/dy2 central difference  8376.829896   C x P    8376.648512
+   dy(bp)      exact P    exact %   duration %  dur+conv %   error(pp)
+     -200   126.947755  17.423646   15.751729   17.301369   -0.122277
+     -100   117.060406   8.278083    7.875864    8.263274   -0.014809
+      -50   112.474908   4.036607    3.937932    4.034785   -0.001823
+       50   103.956359  -3.842847   -3.937932   -3.841080    0.001768
+      100   100.000000  -7.502385   -7.875864   -7.488454    0.013931
+      200    92.639913 -14.310290  -15.751729  -14.202088    0.108202
+      300    85.952837 -20.495676  -23.627593  -20.140903    0.354773</pre>
+
+<p><strong>Block 2 — immunisation under parallel shifts and under twists.</strong></p>
+<pre><code>print()
+print("BLOCK 2 - immunising an 8-year liability with 3-year and 15-year zeros")
+z  = lambda n, y: (1+y)**(-n)
+y  = 0.04
+PL = 100.0*z(8, y)
+w3 = (15-8)/(15-3)
+n3, n15 = PL*w3/z(3, y), PL*(1-w3)/z(15, y)
+print(f"  liability PV £{PL:.6f}m, duration 8.000000, convexity {8*9/(1+y)**2:.6f}")
+print(f"  weights {w3:.6f} / {1-w3:.6f};  face amounts £{n3:.6f}m and £{n15:.6f}m")
+print(f"  asset convexity {w3*3*4/(1+y)**2 + (1-w3)*15*16/(1+y)**2:.6f} against the liability's {8*9/(1+y)**2:.6f}")
+for dbp in (-200, -100, 0, 100, 200):
+    dy = dbp/1e4
+    a = n3*z(3, y+dy) + n15*z(15, y+dy); l = 100.0*z(8, y+dy)
+    print(f"  parallel {dbp:+5d}bp: assets {a:10.6f}  liability {l:10.6f}  surplus {a-l:+9.6f}")
+for lab, s, m, lg in [("steepening", 0.0050, 0.0100, 0.0150), ("flattening", 0.0150, 0.0100, 0.0050)]:
+    a = n3*z(3, y+s) + n15*z(15, y+lg); l = 100.0*z(8, y+m)
+    print(f"  {lab} twist (3y {s*1e4:+.0f}, 8y {m*1e4:+.0f}, 15y {lg*1e4:+.0f} bp): surplus {a-l:+9.6f}")</code></pre>
+<pre class="expected-output">BLOCK 2 - immunising an 8-year liability with 3-year and 15-year zeros
+  liability PV £73.069021m, duration 8.000000, convexity 66.568047
+  weights 0.583333 / 0.416667;  face amounts £47.945748m and £54.830491m
+  asset convexity 98.927515 against the liability's 66.568047
+  parallel  -200bp: assets  85.920211  liability  85.349037  surplus +0.571174
+  parallel  -100bp: assets  79.070757  liability  78.940923  surplus +0.129833
+  parallel    +0bp: assets  73.069021  liability  73.069021  surplus +0.000000
+  parallel  +100bp: assets  67.791743  liability  67.683936  surplus +0.107807
+  parallel  +200bp: assets  63.135023  liability  62.741237  surplus +0.393785
+  steepening twist (3y +50, 8y +100, 15y +150 bp): surplus -1.108851
+  flattening twist (3y +150, 8y +100, 15y +50 bp): surplus +1.479353</pre>
+
+<p><strong>Block 3 — VaR and expected shortfall by three routes.</strong></p>
+<pre><code>print()
+print("BLOCK 3 - one-day VaR and expected shortfall, three routes")
+we, wb = 6.0, 4.0
+se, sb, rho = 0.0120, 0.0035, -0.20
+C = np.array([[se**2, rho*se*sb], [rho*se*sb, sb**2]])
+wv = np.array([we, wb])
+sig = np.sqrt(wv @ C @ wv)
+print(f"  portfolio daily P&amp;L volatility  sigma = £{sig*1e6:,.2f}")
+rng = np.random.default_rng(31415)
+L = np.linalg.cholesky(C)
+hist = (rng.standard_normal((1000, 2)) @ L.T) @ wv        # a 1000-day history
+mc   = (rng.standard_normal((1000000, 2)) @ L.T) @ wv     # Monte Carlo
+def tail(x, a):
+    k = int(round((1-a)*len(x)))
+    s = np.sort(x)
+    return -s[k-1], -s[:k].mean()                          # VaR and ES from the loss tail
+for a in (0.95, 0.99):
+    zq = stats.norm.ppf(a)
+    pv, pe = zq*sig, sig*stats.norm.pdf(zq)/(1-a)
+    hv, he = tail(hist, a); mv, me = tail(mc, a)
+    print(f"  {a*100:.0f}%  VaR: parametric £{pv*1e6:10,.2f} | historical £{hv*1e6:10,.2f} | Monte Carlo £{mv*1e6:10,.2f}")
+    print(f"       ES : parametric £{pe*1e6:10,.2f} | historical £{he*1e6:10,.2f} | Monte Carlo £{me*1e6:10,.2f}"
+          f"   ES/VaR = {pe/pv:.6f}")</code></pre>
+<pre class="expected-output">BLOCK 3 - one-day VaR and expected shortfall, three routes
+  portfolio daily P&amp;L volatility  sigma = £70,546.44
+  95%  VaR: parametric £116,038.57 | historical £112,804.89 | Monte Carlo £116,219.15
+       ES : parametric £145,517.04 | historical £144,737.54 | Monte Carlo £145,535.83   ES/VaR = 1.254040
+  99%  VaR: parametric £164,115.56 | historical £167,299.91 | Monte Carlo £164,075.84
+       ES : parametric £188,021.37 | historical £184,288.58 | Monte Carlo £187,737.62   ES/VaR = 1.145665</pre>
+
+<p><strong>Block 4 — fat tails, and the subadditivity violation.</strong> This block reuses <code>L</code>, <code>wv</code>, <code>sig</code>, <code>rng</code> and <code>tail</code> from block 3.</p>
+<pre><code>print()
+print("BLOCK 4 - fat tails, and a portfolio whose VaR is not subadditive")
+nu = 4; k = np.sqrt((nu-2)/nu)
+Z = rng.standard_normal((2000000, 2)) @ L.T
+W = rng.chisquare(nu, size=2000000)
+pt = (Z * (np.sqrt(nu/W)*k)[:, None]) @ wv                 # multivariate t, SAME covariance
+print(f"  simulated t sd £{pt.std(ddof=1)*1e6:,.2f} against the normal sd £{sig*1e6:,.2f}")
+for a in (0.95, 0.99, 0.999):
+    zq, q = stats.norm.ppf(a), stats.t.ppf(a, nu)
+    nv, ne = zq*sig, sig*stats.norm.pdf(zq)/(1-a)
+    tv = k*q*sig
+    te = k*sig*(nu+q*q)/(nu-1)*stats.t.pdf(q, nu)/(1-a)
+    sv, sE = tail(pt, a)
+    print(f"  {a*100:5.1f}%  normal VaR £{nv*1e6:10,.2f}  t VaR £{tv*1e6:10,.2f} (simulated £{sv*1e6:10,.2f})"
+          f"  ratio {tv/nv:.4f} | normal ES £{ne*1e6:10,.2f}  t ES £{te*1e6:10,.2f} (simulated £{sE*1e6:10,.2f}) ratio {te/ne:.4f}")
+p = 0.04
+print(f"  two independent bonds: loss +100 with probability {p}, loss -2 (a coupon gain) otherwise")
+print(f"  P(L &lt;= -2) = {1-p:.4f} &gt;= 0.95, so VaR95 of each bond = -2, and the sum of the two VaRs = {-4:.0f}")
+probs = {-4: (1-p)**2, 98: 2*p*(1-p), 200: p*p}
+c = 0.0
+for v in sorted(probs):
+    c += probs[v]
+    print(f"    portfolio loss {v:6.0f}  probability {probs[v]:.6f}   cumulative {c:.6f}")
+esA = (p*100 + (0.05-p)*(-2))/0.05
+esP = (probs[200]*200 + (0.05-probs[200])*98)/0.05
+print(f"  VaR95(A+B) = 98 &gt; VaR95(A)+VaR95(B) = -4: subadditivity fails by {98-(-4):.0f}")
+print(f"  ES95(A) = {esA:.6f}, so ES95(A)+ES95(B) = {2*esA:.6f}; ES95(A+B) = {esP:.6f} - subadditive")</code></pre>
+<pre class="expected-output">BLOCK 4 - fat tails, and a portfolio whose VaR is not subadditive
+  simulated t sd £70,582.29 against the normal sd £70,546.44
+   95.0%  normal VaR £116,038.57  t VaR £106,344.76 (simulated £106,383.47)  ratio 0.9165 | normal ES £145,517.04  t ES £159,771.56 (simulated £159,804.50) ratio 1.0980
+   99.0%  normal VaR £164,115.56  t VaR £186,912.22 (simulated £186,917.25)  ratio 1.1389 | normal ES £188,021.37  t ES £260,422.92 (simulated £260,164.36) ratio 1.3851
+   99.9%  normal VaR £218,004.88  t VaR £357,826.05 (simulated £357,858.71)  ratio 1.6414 | normal ES £237,536.21  t ES £483,186.05 (simulated £480,140.36) ratio 2.0342
+  two independent bonds: loss +100 with probability 0.04, loss -2 (a coupon gain) otherwise
+  P(L &lt;= -2) = 0.9600 &gt;= 0.95, so VaR95 of each bond = -2, and the sum of the two VaRs = -4
+    portfolio loss     -4  probability 0.921600   cumulative 0.921600
+    portfolio loss     98  probability 0.076800   cumulative 0.998400
+    portfolio loss    200  probability 0.001600   cumulative 1.000000
+  VaR95(A+B) = 98 &gt; VaR95(A)+VaR95(B) = -4: subadditivity fails by 102
+  ES95(A) = 79.600000, so ES95(A)+ES95(B) = 159.200000; ES95(A+B) = 101.264000 - subadditive</pre>
+
+<p><strong>Block 5 — the performance family and the attribution.</strong></p>
+<pre><code>print()
+print("BLOCK 5 - Sharpe, Sortino, information ratio and a Brinson attribution")
+f = np.array([2.4,-1.8,3.1,0.6,-3.2,4.0,1.2,-0.5,2.8,-2.1,1.7,3.3])/100
+b = np.array([1.9,-2.4,2.6,1.1,-2.8,3.2,0.8,-0.2,2.1,-1.6,1.4,2.5])/100
+rf = 0.002
+mf, sd_f = f.mean(), f.std(ddof=1)
+dd = np.sqrt((np.minimum(f-rf, 0.0)**2).sum()/len(f))
+act = f - b
+print(f"  fund mean {mf*100:.6f}%/mo, sd {sd_f*100:.6f}%/mo, downside deviation {dd*100:.6f}%/mo")
+print(f"  Sharpe      {(mf-rf)/sd_f:.6f} monthly  {(mf-rf)/sd_f*np.sqrt(12):.6f} annualised")
+print(f"  Sortino     {(mf-rf)/dd:.6f} monthly  {(mf-rf)/dd*np.sqrt(12):.6f} annualised")
+print(f"  active mean {act.mean()*100:.6f}%/mo, tracking error {act.std(ddof=1)*100:.6f}%/mo")
+print(f"  information ratio {act.mean()/act.std(ddof=1):.6f} monthly  {act.mean()/act.std(ddof=1)*np.sqrt(12):.6f} annualised")
+cum = np.cumprod(1+f)
+print(f"  compounded fund return {(cum[-1]-1)*100:.6f}%, benchmark {(np.cumprod(1+b)[-1]-1)*100:.6f}%,"
+      f" worst drawdown {(cum/np.maximum.accumulate(cum)-1).min()*100:.6f}%")
+wp  = np.array([0.50, 0.30, 0.20]); wbk = np.array([0.40, 0.40, 0.20])
+rp  = np.array([0.080, 0.020, -0.010]); rbk = np.array([0.060, 0.030, -0.020])
+Rb  = wbk @ rbk
+alloc, sel, inter = (wp-wbk)*(rbk-Rb), wbk*(rp-rbk), (wp-wbk)*(rp-rbk)
+print(f"  portfolio {wp@rp*100:.4f}%  benchmark {Rb*100:.4f}%  active {(wp@rp-Rb)*100:.4f}%")
+print(f"  allocation {alloc.sum()*100:+.4f}%  selection {sel.sum()*100:+.4f}%  interaction {inter.sum()*100:+.4f}%"
+      f"  sum {(alloc.sum()+sel.sum()+inter.sum())*100:+.4f}%")</code></pre>
+<pre class="expected-output">BLOCK 5 - Sharpe, Sortino, information ratio and a Brinson attribution
+  fund mean 0.958333%/mo, sd 2.372363%/mo, downside deviation 1.333542%/mo
+  Sharpe      0.319653 monthly  1.107311 annualised
+  Sortino     0.568661 monthly  1.969900 annualised
+  active mean 0.241667%/mo, tracking error 0.516031%/mo
+  information ratio 0.468318 monthly  1.622302 annualised
+  compounded fund return 11.783438%, benchmark 8.703171%, worst drawdown -3.200000%
+  portfolio 4.4000%  benchmark 3.2000%  active 1.2000%
+  allocation +0.3000%  selection +0.6000%  interaction +0.3000%  sum +1.2000%</pre>
+
+<h2>Debugging task — scaling a one-day VaR to ten days</h2>
+<p>This is a <strong>debugging task</strong>. A risk report needs a ten-day 99% VaR for the £6m/£4m portfolio and the author scales the one-day figure by the horizon rather than by its square root. The number produced is large, round and plausible-looking, and no exception is raised. Run the code, compare its answer with a direct ten-day Monte Carlo, and identify the wrong line and the size of the error before opening the solution. <em>The output shown is that of the broken code as written.</em></p>
+<pre><code>from scipy import stats
+import numpy as np
+we, wb, se_, sb_, rho = 6.0, 4.0, 0.0120, 0.0035, -0.20
+Cm = np.array([[se_**2, rho*se_*sb_], [rho*se_*sb_, sb_**2]])
+wvv = np.array([we, wb])
+sg  = np.sqrt(wvv @ Cm @ wvv)
+var1 = stats.norm.ppf(0.99)*sg
+var10 = var1 * 10                                    # &lt;-- suspect line
+print(f"  1-day 99% VaR                    GBP {var1*1e6:,.2f}")
+print(f"  reported 10-day 99% VaR          GBP {var10*1e6:,.2f}")
+
+Lc = np.linalg.cholesky(Cm)
+rg = np.random.default_rng(2718)
+tot = ((rg.standard_normal((2000000, 10, 2)) @ Lc.T) @ wvv).sum(1)
+kk = int(round(0.01*len(tot))); ss = np.sort(tot)
+print(f"  Monte Carlo 10-day 99% VaR       GBP {-ss[kk-1]*1e6:,.2f}   (2,000,000 ten-day paths)")
+print(f"  simulated 10-day sd              GBP {tot.std(ddof=1)*1e6:,.2f}")</code></pre>
+<pre class="expected-output">  1-day 99% VaR                    GBP 164,115.56
+  reported 10-day 99% VaR          GBP 1,641,155.57
+  Monte Carlo 10-day 99% VaR       GBP 519,172.33   (2,000,000 ten-day paths)
+  simulated 10-day sd              GBP 223,159.32</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> <code>var10 = var1 * 10</code> scales by the horizon. Variances add over independent periods, not standard deviations, so the ten-day standard deviation is \(\sqrt{10}\,\sigma\) and the correct line is</p>
+<pre><code>var10 = var1 * np.sqrt(10)                           # variances add, not volatilities</code></pre>
+<p>which gives \(164{,}115.56\times3.162278=\pounds518{,}978.96\), against the Monte Carlo's \(\pounds519{,}172.33\) — an agreement of 0.04%, the residual being sampling error in a 1% quantile estimated from two million paths.</p>
+<p><strong>The size of the error.</strong> The reported figure over-states the ten-day VaR by a factor of \(10/\sqrt{10}=\sqrt{10}=3.162278\), that is by \(\pounds1{,}122{,}176.61\). The direction matters as much as the magnitude: this error is <em>conservative</em>, so it will not be caught by a backtest, which counts exceptions and would find none at all. Over-statement of risk is not harmless — it consumes capital that could support real positions, and it destroys the credibility of the risk function when the trading desk works out that the numbers are wrong.</p>
+<p><strong>The independent check that catches it.</strong> The simulated ten-day standard deviation is \(\pounds223{,}159.32\), and \(223{,}159.32/70{,}546.44=3.163\) — recognisably \(\sqrt{10}\) rather than 10. Any time-scaling claim can be audited this way in two lines: simulate the multi-period sum and compare its standard deviation with the one-period figure. The same test exposes the opposite error — assuming \(\sqrt{h}\) when returns are autocorrelated or volatility clusters, in which case the simulated ratio exceeds \(\sqrt{h}\) and the \(\sqrt{h}\) rule <em>under</em>-states the risk.</p>
+<p><strong>The habit that prevents it.</strong> Scale variances and then take the square root at the end, never scale a quantity that is already a standard deviation or a quantile by a time factor without writing down why. Keep the units explicit: \(\sigma\) has units of currency per \(\sqrt{\text{day}}\), so multiplying it by days is dimensionally wrong, and a units check catches this class of error before any simulation is needed. The same discipline governs annualising a Sharpe ratio by \(\sqrt{12}\) rather than 12 and annualising a volatility by \(\sqrt{252}\) rather than 252.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Using a first-order sensitivity where a second-order one is needed.</strong> Four faces. (i) Quoting a duration-only price change for a large move — at \(+200\) bp on the bond above, duration alone over-states the loss by 1.44 percentage points, and at \(+300\) bp by 3.13. (ii) Treating duration as symmetric, when the true price–yield relationship is convex and the gain from a fall exceeds the loss from an equal rise. (iii) Applying the weighted-average-time formula to an instrument with rate-dependent cash flows — a callable bond, a mortgage pool — where the correct object is an effective duration computed by repricing, and where convexity can be negative. (iv) Comparing two portfolios on duration alone when their convexities differ, which is precisely the barbell-versus-bullet question. Mistake-pattern id: <code>deriv-integral-confusion</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Mis-scaling risk across time and confidence.</strong> Three faces. (i) Scaling a one-day VaR to ten days by 10 rather than \(\sqrt{10}\), over-stating by a factor of 3.16 as the debugging task shows; and the mirror error of annualising a volatility by 252 rather than \(\sqrt{252}\), or a Sharpe ratio by 12 rather than \(\sqrt{12}\). (ii) Applying \(\sqrt{h}\) when increments are not independent — volatility clustering and autocorrelation both make the true multiplier larger. (iii) Comparing VaR numbers computed at different confidence levels or horizons as though they were the same quantity; a 95% one-day and a 99% ten-day figure differ by a factor of \(3.162278\times2.326348/1.644854=4.47\) for the same portfolio. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reading a risk number as more than it is.</strong> Three faces. (i) Treating VaR as a worst case, when it is by construction the <em>best</em> of the bad outcomes — the threshold of the tail, silent about everything beyond it. (ii) Assuming subadditivity: the two-bond example above has \(\mathrm{VaR}_{95}(A+B)=98\) against \(\mathrm{VaR}_{95}(A)+\mathrm{VaR}_{95}(B)=-4\), so a diversified book can be measured as riskier than its parts. (iii) Assuming normality when the tail is what matters — a \(t_4\) with the identical covariance matrix has a 99.9% VaR 64% higher and a 99.9% expected shortfall 103% higher than the normal figures, while its 95% VaR is 8% <em>lower</em>, so a validation exercise at 95% would reach the wrong conclusion. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>deriv-integral-confusion</code> trap persists because duration is taught as a number rather than as a derivative, so the question "of what, with respect to what, to what order?" never gets asked. The correction is to write \(P'(y)=-D^{*}P\) and \(P''(y)=CP\) explicitly every time, which makes it immediate that duration is a tangent and that a tangent to a convex curve under-estimates the curve. The habit that enforces it: for every move above 50 basis points, reprice exactly alongside the approximation and report the error. This costs one extra line of code and removes the entire class of mistake, and it is also how the effective duration of an option-embedded instrument would have to be computed in any case.</p>
+<p>The <code>units-scaling</code> trap survives because the erroneous number is not absurd — \(\pounds1.64\)m of ten-day VaR on a \(\pounds10\)m portfolio is 16% and looks like a serious risk figure rather than an error. Two counters. Track units explicitly: a volatility carries units of currency per square root of time, so any expression that multiplies it by a time is dimensionally wrong before it is numerically wrong. And check every scaling claim against a direct simulation of the longer horizon — the simulated ten-day standard deviation of \(\pounds223{,}159\) is \(3.163\) times the one-day \(\pounds70{,}546\), which announces \(\sqrt{10}\) rather than 10 in a single ratio.</p>
+<p>The <code>probability-misinterpretation</code> trap is the most stubborn because it is a mistake about what a definition says rather than about arithmetic. The repair is to state the definition in words every time a VaR is quoted: "on 99 days out of 100 the loss is no worse than this; on the hundredth day it is worse, by an amount this number does not describe." Once said aloud, the need for expected shortfall is self-evident, and the two should be reported together as a matter of routine. For subadditivity, the self-check is to compute the standalone measures for the pieces and compare their sum with the whole; if the whole exceeds the sum, the measure has failed and the reporting must say so rather than presenting the number as a diversification result.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Cash-flow schedule written out with dates, amounts and the compounding convention stated.</li>
+<li>Present values retained per cash flow; weights checked to sum to 1 before duration is computed.</li>
+<li>\(D\), \(D^{*}=D/(1+y)\) and \(C\) computed, and both derivatives verified against a central difference.</li>
+<li>Exact repricing performed alongside the approximation for any move above 50 bp, with the error reported.</li>
+<li>For instruments with rate-dependent cash flows, effective duration by repricing rather than the weighted-average-time formula.</li>
+<li>Immunisation: present values matched, durations matched, convexity surplus stated, and the hedge tested under at least one steepening and one flattening scenario.</li>
+<li>Rebalancing schedule for the immunising portfolio stated, because durations drift with time and yields.</li>
+<li>VaR: loss variable, horizon, confidence level and sign convention all stated before any number is quoted.</li>
+<li>All three VaR routes computed where feasible and reconciled, with disagreements attributed to sampling error or to a failed assumption.</li>
+<li>Expected shortfall reported alongside VaR, with the closed form \(\sigma\phi(z_\alpha)/(1-\alpha)\) used as the normal benchmark.</li>
+<li>Time scaling by \(\sqrt{h}\) justified by independence, and checked against a direct multi-period simulation.</li>
+<li>Fat tails examined: a \(t\)-based or historical comparison at 99% and beyond, not at 95% alone.</li>
+<li>Backtest: exception count against the expected \(n(1-\alpha)\), with a proportion-of-failures test and a comment on clustering.</li>
+<li>Stress tests run as historical, hypothetical and reverse scenarios, and reported as conditional losses rather than probabilities.</li>
+<li>Performance: Sharpe, Sortino and information ratios computed from the same series, annualised by \(\sqrt{m}\), with the observation count and the \(t\)-statistic \(\mathrm{IR}\sqrt{n}\) shown.</li>
+<li>Attribution components summed and checked equal to the active return, with the treatment of the interaction term stated.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Bond price</td><td>\(P(y)=\sum_t CF_t(1+y)^{-t}\)</td><td>annual compounding; state the convention</td></tr>
+<tr><td>Macaulay duration</td><td>\(D=\sum_t t\,w_t\), \(w_t=PV_t/P\)</td><td>a time; \(D=n\) for a zero</td></tr>
+<tr><td>Modified duration</td><td>\(D^{*}=D/(1+y)\), \(P'(y)=-D^{*}P\)</td><td>percentage sensitivity per unit of yield</td></tr>
+<tr><td>Convexity</td><td>\(C=\frac1P\sum_t t(t+1)CF_t(1+y)^{-(t+2)}\)</td><td>\(=n(n+1)/(1+y)^{2}\) for a zero; can be negative with embedded options</td></tr>
+<tr><td>Price approximation</td><td>\(\frac{\Delta P}{P}\approx-D^{*}\Delta y+\tfrac12C(\Delta y)^{2}\)</td><td>error is \(O((\Delta y)^{3})\); reprice above 50 bp</td></tr>
+<tr><td>Portfolio duration</td><td>\(D^{*}_P=\sum_i w_iD^{*}_i\)</td><td>value weights; same for convexity</td></tr>
+<tr><td>Immunisation</td><td>match PV and \(\sum_i w_iD^{*}_i=D^{*}_L\)</td><td>parallel shifts only; prefer \(C_P>C_L\); rebalance</td></tr>
+<tr><td>Effective duration</td><td>\((P_--P_+)/(2P_0\Delta y)\)</td><td>for rate-dependent cash flows</td></tr>
+<tr><td>Parametric VaR</td><td>\(\mathrm{VaR}_\alpha=\mu_L+z_\alpha\sigma\)</td><td>\(z_{0.95}=1.644854\), \(z_{0.99}=2.326348\), \(z_{0.999}=3.090232\)</td></tr>
+<tr><td>Normal expected shortfall</td><td>\(\mathrm{ES}_\alpha=\mu_L+\sigma\phi(z_\alpha)/(1-\alpha)\)</td><td>multipliers 2.062713, 2.665214, 3.367090</td></tr>
+<tr><td>Student-\(t\) VaR and ES</td><td>\(k q_\alpha\sigma\); \(k\sigma\frac{\nu+q_\alpha^{2}}{\nu-1}\frac{f_\nu(q_\alpha)}{1-\alpha}\)</td><td>\(k=\sqrt{(\nu-2)/\nu}\) rescales to the same variance</td></tr>
+<tr><td>Time scaling</td><td>\(\mathrm{VaR}_h=\sqrt{h}\,\mathrm{VaR}_1\)</td><td>independent increments and negligible drift only</td></tr>
+<tr><td>Coherence axioms</td><td>monotonicity, translation invariance, positive homogeneity, subadditivity</td><td>ES satisfies all four; VaR fails subadditivity</td></tr>
+<tr><td>Kupiec test</td><td>\(LR_{uc}\sim\chi^{2}_{1}\), critical value 3.841459 at 5%</td><td>frequency only; says nothing about clustering</td></tr>
+<tr><td>Sharpe ratio</td><td>\((\bar r-r_f)/s_r\), \(\times\sqrt{m}\) to annualise</td><td>total volatility as risk</td></tr>
+<tr><td>Sortino ratio</td><td>\((\bar r-\text{MAR})/\sigma_D\), \(\sigma_D^{2}=\frac1n\sum_t\min(r_t-\text{MAR},0)^{2}\)</td><td>divide by \(n\), not by the count of negative months</td></tr>
+<tr><td>Information ratio</td><td>\(\overline{r-b}/s_{r-b}\); \(t=\mathrm{IR}\sqrt{n}\)</td><td>tracking error as risk; the \(t\) shows how little a short record says</td></tr>
+<tr><td>Brinson attribution</td><td>allocation \((w^{P}_i-w^{B}_i)(r^{B}_i-R_B)\); selection \(w^{B}_i(r^{P}_i-r^{B}_i)\); interaction \((w^{P}_i-w^{B}_i)(r^{P}_i-r^{B}_i)\)</td><td>components sum exactly to \(R_P-R_B\)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Duration and convexity are a two-term Taylor expansion in one variable, and every limitation follows from that sentence. They describe a <em>parallel</em> move in a flat yield, so they say nothing about the shape of the curve; the immunised portfolio above lost \(£1.11\)m on a steepening that left the liability's own discount rate exactly where the parallel scenario put it. They assume the cash flows are fixed, so they are inapplicable without modification to any instrument with an embedded option. They are local, so the approximation degrades with the cube of the move. And they say nothing about credit: a corporate bond's price depends on its spread as well as the risk-free curve, and spread duration is a separate exposure that often dominates in a crisis, moving in the opposite direction to the rate exposure the duration figure describes.</p>
+<p>Value at Risk and expected shortfall summarise a distribution that has been estimated, and <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a>'s scepticism applies with full force: the covariance matrix feeding a parametric VaR is a sample estimate with its own condition number and its own bias, and it is biased in the direction that flatters the positions chosen with it. Historical simulation replaces one assumption with another — that the past window is representative of the next day — and a window that contains no crisis will produce a risk number that contains no crisis. Monte Carlo is only as good as the distribution it samples from; drawing from a fitted normal reproduces the parametric answer exactly, which is reassuring about the code and uninformative about the world. None of the three measures anything about liquidity: a VaR computed on marked prices assumes the position can be exited at those prices, which is precisely the assumption that fails on the days the number is designed to describe.</p>
+<p>The performance ratios carry their own warnings. All three are estimates from short samples, and the information ratio's \(t\)-statistic \(\mathrm{IR}\sqrt{n}\) makes the arithmetic explicit — the 1.62 computed above is not significant on twelve observations, and would need eighteen months at the same rate to clear a two-sided 5% test. Ratios are also gameable: writing out-of-the-money options raises a Sharpe ratio for years and then loses everything in a week, and any measure using only the first two moments is blind to that skew, which is one reason to report drawdown and the Sortino–Sharpe gap alongside. Attribution is an accounting identity rather than a causal statement: it tells you where returns arose relative to a benchmark, not whether the manager intended them, and changing the benchmark or the sector definitions changes the split without changing a single trade.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A five-year bond pays a 6% annual coupon on face 100 and yields 5% annually. (a) Compute the price, showing the present value of each cash flow. (b) Compute the Macaulay duration and modified duration. (c) Compute convexity. (d) For \(\Delta y=+300\) bp compute the exact price and percentage change, the duration-only estimate and the duration-plus-convexity estimate, and state both errors.</li>
+<li>Derive the duration and convexity results from the price function. (a) Differentiate \(P(y)=\sum_t CF_t(1+y)^{-t}\) once and show that \(P'(y)/P=-D/(1+y)\). (b) Differentiate again and show that \(P''(y)>0\) for a bond with positive cash flows. (c) Write the second-order Taylor approximation and state the order of the remainder. (d) State, with a reason, one instrument for which \(P''(y)<0\) is possible.</li>
+<li>A scheme owes £50m in exactly 12 years and the flat curve is at 3%. It may hold 5-year and 20-year zero-coupon bonds. (a) Compute the liability's present value, duration and convexity. (b) Compute the immunising value weights and the face amounts of each zero. (c) Compute the asset convexity and compare it with the liability's. (d) Reprice both sides for a parallel \(+100\) bp move and report the surplus, and say in one sentence why it is positive.</li>
+<li>A £25m portfolio has a daily volatility of 1.1% and negligible expected return. (a) Compute the one-day 95% and 99% parametric VaR. (b) Compute the one-day 99% expected shortfall and the ES/VaR ratio, and state why that ratio is the same for every zero-mean normal portfolio at a given confidence. (c) Compute the ten-day 99% VaR, stating the assumption used. (d) The bank's system reports a ten-day 99% VaR of £6,397,456.65. Identify the error and compute the factor by which it over-states the figure.</li>
+<li>Two bonds default independently with probability 3%. A surviving bond gives the holder a gain of 3 (that is, a loss of \(-3\)); a defaulting bond loses 200. (a) Compute \(\mathrm{VaR}_{95}\) of a single bond and the sum for two held separately. (b) Give the portfolio's loss distribution with cumulative probabilities. (c) Compute \(\mathrm{VaR}_{95}\) of the portfolio and state whether subadditivity holds, quantifying the violation. (d) Compute \(\mathrm{ES}_{95}\) of a single bond and of the portfolio and check subadditivity, then state which of the four coherence axioms VaR satisfies.</li>
+<li>Derive the normal expected-shortfall formula. (a) Show that \(\int_z^{\infty}u\phi(u)\,du=\phi(z)\). (b) Deduce \(\mathbb{E}[Z\mid Z\ge z_\alpha]\) and hence \(\mathrm{ES}_\alpha\) for \(L=\mu_L+\sigma Z\). (c) Compute the multiplier \(\phi(z_\alpha)/(1-\alpha)\) at \(\alpha=0.95\) and \(\alpha=0.99\), using \(\phi(1.644854)=0.103136\) and \(\phi(2.326348)=0.026652\). (d) Explain in two sentences why the ES/VaR ratio falls as \(\alpha\) rises under normality but behaves differently under a Student-\(t\).</li>
+<li>A fund's six quarterly returns are \(4.2,\,-2.5,\,3.8,\,1.1,\,-1.4,\,5.0\) per cent; its benchmark's are \(3.5,\,-3.1,\,3.0,\,1.6,\,-1.0,\,4.2\); the risk-free rate is 0.5% per quarter. (a) Compute the quarterly and annualised Sharpe ratio. (b) Compute the downside deviation against the risk-free rate and the quarterly and annualised Sortino ratio. (c) Compute the tracking error and the quarterly and annualised information ratio. (d) Compute the \(t\)-statistic of the mean active return and state the conclusion at the 5% level.</li>
+<li>A portfolio and its benchmark hold three sectors. Portfolio weights are \(0.30,\,0.45,\,0.25\) with sector returns \(5\%,\,3\%,\,10\%\); benchmark weights are \(0.45,\,0.35,\,0.20\) with sector returns \(4\%,\,2\%,\,9\%\). (a) Compute the benchmark and portfolio returns and the active return. (b) Compute the allocation, selection and interaction effects for each sector. (c) Verify that the three totals sum to the active return. (d) Interpret the sign of the allocation effect in the second sector, and state what the split says about how the manager added value.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> Cash flows are 6 at \(t=1,\dots,4\) and 106 at \(t=5\), discounted at \(1.05^{-t}\): \(6/1.05=5.714286\); \(6/1.05^{2}=5.442177\); \(6/1.05^{3}=5.183026\); \(6/1.05^{4}=4.936215\); \(106/1.05^{5}=83.053774\). Summing, \(P=104.329477\).</p>
+<p><em>(b)</em> Weights \(w_t=PV_t/P\): \(0.054772,\ 0.052163,\ 0.049679,\ 0.047314,\ 0.796072\), summing to 1.000000. Then \(D=\sum_t t\,w_t=1(0.054772)+2(0.052163)+3(0.049679)+4(0.047314)+5(0.796072)=0.054772+0.104327+0.149038+0.189255+3.980360=4.477751\) years. Modified duration \(D^{*}=4.477751/1.05=4.264525\).</p>
+<p><em>(c)</em> \(C=\frac1P\sum_t t(t+1)CF_t(1.05)^{-(t+2)}\). Term by term the numerators \(t(t+1)CF_t(1.05)^{-(t+2)}\) are \(2(6)(1.05)^{-3}=10.366051\); \(6(6)(1.05)^{-4}=29.617289\); \(12(6)(1.05)^{-5}=56.413884\); \(20(6)(1.05)^{-6}=89.545848\); \(30(106)(1.05)^{-7}=2259.966630\). Their sum is \(2445.909702\), and \(C=2445.909702/104.329477=23.444091\).</p>
+<p><em>(d)</em> At \(y=8\%\) the exact price is \(6/1.08+6/1.08^{2}+6/1.08^{3}+6/1.08^{4}+106/1.08^{5}=92.014580\), a change of \((92.014580-104.329477)/104.329477=-11.803852\%\). Duration only: \(-4.264525\times0.03=-0.127936\), that is \(-12.793575\%\), an error of \(-0.989723\) percentage points (it over-states the loss). Duration plus convexity: \(-12.793575+\tfrac12(23.444091)(0.03)^{2}\times100=-12.793575+1.054984=-11.738591\%\), an error of \(+0.065261\) percentage points. The second-order estimate is better by a factor of \(15.2\), and it now slightly <em>under</em>-states the loss because the third-order term has the opposite sign.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(P(y)=\sum_{t=1}^{n}CF_t(1+y)^{-t}\). Differentiating term by term with the power and chain rules, \(\dfrac{d}{dy}(1+y)^{-t}=-t(1+y)^{-t-1}\), so</p>
+<p>\(P'(y)=-\sum_t t\,CF_t(1+y)^{-t-1}=-\dfrac{1}{1+y}\sum_t t\,CF_t(1+y)^{-t}=-\dfrac{1}{1+y}\sum_t t\,PV_t\).</p>
+<p>Dividing by \(P\) and writing \(w_t=PV_t/P\), \(\dfrac{P'(y)}{P}=-\dfrac{1}{1+y}\sum_t t\,w_t=-\dfrac{D}{1+y}=-D^{*}\), as required. The factor \(1/(1+y)\) is exactly what distinguishes modified from Macaulay duration, and it arises because the derivative produces one extra power of \((1+y)\) in the denominator.</p>
+<p><em>(b)</em> Differentiating \(-t(1+y)^{-t-1}\) gives \(t(t+1)(1+y)^{-t-2}\), so \(P''(y)=\sum_t t(t+1)CF_t(1+y)^{-t-2}\). With \(CF_t\ge0\) for all \(t\) and at least one strictly positive, and \(t(t+1)>0\) and \((1+y)^{-t-2}>0\) for \(y>-1\), every term is non-negative and at least one is positive, so \(P''(y)>0\). The price is therefore a strictly convex function of the yield.</p>
+<p><em>(c)</em> Taylor's theorem with Lagrange remainder about \(y\): \(P(y+\Delta y)=P+P'\Delta y+\tfrac12P''(\Delta y)^{2}+\tfrac16P'''(\xi)(\Delta y)^{3}\) for some \(\xi\) between \(y\) and \(y+\Delta y\). Dividing by \(P\) and substituting \(P'/P=-D^{*}\), \(P''/P=C\):</p>
+<p>\(\dfrac{\Delta P}{P}=-D^{*}\Delta y+\tfrac12C(\Delta y)^{2}+O\bigl((\Delta y)^{3}\bigr)\). The remainder is third order, which is why the errors in the lesson's table grow roughly as the cube of the shift: \(0.001768,\ 0.013931,\ 0.108202,\ 0.354773\) for shifts of 50, 100, 200 and 300 bp, ratios of about \(7.9,\ 7.8,\ 3.3\) against the cube ratios \(8,\ 8,\ 3.375\).</p>
+<p><em>(d)</em> A callable bond, or any mortgage-backed security. Its cash flows are not fixed: when yields fall, the issuer calls or the borrowers refinance, so the long cash flows the holder was counting on disappear precisely when they would have been most valuable. The price is therefore capped near the call price, the price–yield curve bends the wrong way over that region, and \(P''(y)<0\) — negative convexity. The weighted-average-time formula does not apply because \(CF_t\) depends on \(y\); the correct measure is effective duration \((P_--P_+)/(2P_0\Delta y)\), computed by repricing under shifted curves with the option behaviour modelled.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> \(PV=50(1.03)^{-12}=50\times0.701380=£35.068994\)m. For a single payment the Macaulay duration is the payment date, \(D=12\) years, and the modified duration is \(12/1.03=11.650485\). Convexity is \(C=12(13)/1.03^{2}=156/1.0609=147.044962\).</p>
+<p><em>(b)</em> Match durations with weights summing to one: \(5w+20(1-w)=12\), so \(20-15w=12\) and \(w=8/15=0.533333\) in the five-year zero, \(0.466667\) in the twenty-year. Check: \(0.533333(5)+0.466667(20)=2.666667+9.333333=12.000000\) ✓. Prices per unit of face: \(1.03^{-5}=0.862609\) and \(1.03^{-20}=0.553676\). Money amounts: \(\tfrac{8}{15}\times35.068994=£18.703463\)m and \(\tfrac{7}{15}\times35.068994=£16.365531\)m. Face amounts: \(18.703463/0.862609=£21.682440\)m of the five-year zero and \(16.365531/0.553676=£29.557969\)m of the twenty-year. Check: \(21.682440(0.862609)+29.557969(0.553676)=35.068994\) ✓.</p>
+<p><em>(c)</em> \(C_{5}=5(6)/1.03^{2}=30/1.0609=28.277878\) and \(C_{20}=20(21)/1.03^{2}=420/1.0609=395.890282\). Asset convexity \(=0.533333(28.277878)+0.466667(395.890282)=15.081535+184.748798=199.830333\), against the liability's \(147.044962\) — a surplus of \(52.785371\), the barbell effect.</p>
+<p><em>(d)</em> At \(y=4\%\): assets \(=21.682440(1.04)^{-5}+29.557969(1.04)^{-20}=17.821206+13.490050=£31.311256\)m; liability \(=50(1.04)^{-12}=£31.229852\)m; surplus \(=+£0.081404\)m. It is positive because the durations are matched, so the first-order effects cancel exactly, leaving the second-order term \(\tfrac12(C_A-C_L)P(\Delta y)^{2}=\tfrac12(52.785371)(35.068994)(0.01)^{2}=£0.092554\)m — the right magnitude, with the small gap from third-order terms — and that term is positive precisely because the assets are more convex than the liability.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> \(\sigma=0.011\times25{,}000{,}000=£275{,}000\) per day. \(\mathrm{VaR}_{95}=1.644854\times275{,}000=£452{,}334.75\). \(\mathrm{VaR}_{99}=2.326348\times275{,}000=£639{,}745.67\).</p>
+<p><em>(b)</em> \(\mathrm{ES}_{99}=\sigma\phi(z_{0.99})/0.01=275{,}000\times0.026652/0.01=275{,}000\times2.665214=£732{,}933.91\). The ratio is \(732{,}933.91/639{,}745.67=1.145665\), equal to \(\phi(z_\alpha)/\bigl[(1-\alpha)z_\alpha\bigr]=2.665214/2.326348\). It is portfolio-independent because \(\sigma\) appears as a common factor in both the VaR and the ES of a zero-mean normal and therefore cancels in the ratio; only \(\alpha\) survives.</p>
+<p><em>(c)</em> \(\mathrm{VaR}^{10\text{d}}_{99}=\sqrt{10}\times639{,}745.67=3.162278\times639{,}745.67=£2{,}023{,}053.43\). The assumption is that daily P&amp;Ls are independent and identically distributed with negligible mean, so variances add across days and standard deviations scale as \(\sqrt{10}\).</p>
+<p><em>(d)</em> The system multiplied by 10 rather than by \(\sqrt{10}\): \(639{,}745.67\times10=£6{,}397{,}456.65\), which is the figure reported. The over-statement factor is \(10/\sqrt{10}=\sqrt{10}=3.162278\), an absolute over-statement of \(6{,}397{,}456.65-2{,}023{,}053.43=£4{,}374{,}403.22\). The error is dimensional: a volatility has units of currency per square root of time, so multiplying it by a number of days is inconsistent before it is numerically wrong. It is also conservative, so a backtest counting exceptions would never detect it.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> A single bond's loss is \(-3\) with probability \(0.97\) and \(+200\) with probability \(0.03\). Since \(\Pr(L\le-3)=0.97\ge0.95\), the 95th percentile is \(-3\), so \(\mathrm{VaR}_{95}=-3\) (a gain of 3 at that confidence). For two held separately the sum of the standalone VaRs is \(-6\).</p>
+<p><em>(b)</em> With independent defaults: both survive, probability \(0.97^{2}=0.940900\), loss \(-6\); exactly one defaults, probability \(2(0.97)(0.03)=0.058200\), loss \(200-3=194\); both default, probability \(0.03^{2}=0.000900\), loss \(400\). Cumulative probabilities: \(0.940900\), \(0.999100\), \(1.000000\).</p>
+<p><em>(c)</em> The smallest loss whose cumulative probability reaches \(0.95\) is \(194\), because \(0.940900<0.95\le0.999100\). So \(\mathrm{VaR}_{95}(A+B)=194\). Since \(194>-6\), subadditivity fails; the violation is \(194-(-6)=200\). The mechanism: a single 3% default probability hides below a 5% threshold, but the \(1-0.97^{2}=5.91\%\) probability that at least one of the two defaults does not.</p>
+<p><em>(d)</em> Single bond: the worst \(3\%\) of outcomes is the loss of 200 and the remaining \(2\%\) of the tail is the loss of \(-3\), so \(\mathrm{ES}_{95}=\bigl(0.03(200)+0.02(-3)\bigr)/0.05=(6.00-0.06)/0.05=5.94/0.05=118.80\), and two separately give \(237.60\). Portfolio: the worst \(0.09\%\) is 400 and the next \(4.91\%\) is 194, so \(\mathrm{ES}_{95}=\bigl(0.0009(400)+0.0491(194)\bigr)/0.05=(0.36+9.5254)/0.05=9.8854/0.05=197.708\). Since \(197.708\le237.60\), expected shortfall is subadditive here and records a genuine diversification benefit. VaR satisfies monotonicity, translation invariance and positive homogeneity; it is the fourth axiom, subadditivity, that fails.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> The standard normal density is \(\phi(u)=(2\pi)^{-1/2}e^{-u^{2}/2}\), so \(\phi'(u)=-u\phi(u)\) and hence \(\dfrac{d}{du}\bigl[-\phi(u)\bigr]=u\phi(u)\). Therefore</p>
+<p>\(\displaystyle\int_z^{\infty}u\phi(u)\,du=\bigl[-\phi(u)\bigr]_z^{\infty}=0-(-\phi(z))=\phi(z)\), using \(\phi(u)\to0\) as \(u\to\infty\).</p>
+<p><em>(b)</em> \(\mathbb{E}[Z\mid Z\ge z_\alpha]=\dfrac{1}{\Pr(Z\ge z_\alpha)}\displaystyle\int_{z_\alpha}^{\infty}u\phi(u)\,du=\dfrac{\phi(z_\alpha)}{1-\alpha}\). For \(L=\mu_L+\sigma Z\) the event \(\{L\ge\mathrm{VaR}_\alpha\}\) is exactly \(\{Z\ge z_\alpha\}\), so by linearity of expectation \(\mathrm{ES}_\alpha=\mathbb{E}[L\mid L\ge\mathrm{VaR}_\alpha]=\mu_L+\sigma\dfrac{\phi(z_\alpha)}{1-\alpha}\).</p>
+<p><em>(c)</em> At \(\alpha=0.95\): \(0.103136/0.05=2.062713\). At \(\alpha=0.99\): \(0.026652/0.01=2.665214\). The corresponding VaR multipliers are \(1.644854\) and \(2.326348\), so the ES/VaR ratios are \(1.254040\) and \(1.145665\).</p>
+<p><em>(d)</em> Under normality the tail decays like \(e^{-z^{2}/2}\), which is so fast that almost all of the probability beyond a high threshold sits immediately beyond it; conditioning on an already-extreme event therefore adds proportionally less as \(\alpha\) rises, and the ratio \(\phi(z_\alpha)/\bigl[(1-\alpha)z_\alpha\bigr]\) falls toward 1. Under a Student-\(t\) the tail decays only polynomially, so a great deal of probability mass lies far beyond the threshold and the conditional mean is much larger relative to the quantile — for \(t_4\) at 99.9% the expected shortfall is \(2.03\) times the normal figure while the VaR is \(1.64\) times it, so the gap widens rather than closing.</p>
+</details>
+
+<details class="solution"><summary>Solution 7</summary>
+<p><em>(a)</em> The returns sum to \(4.2-2.5+3.8+1.1-1.4+5.0=10.2\%\), so \(\bar r=10.2/6=1.700000\%\) per quarter and the excess is \(1.700000-0.500000=1.200000\%\). Deviations from the mean are \(2.5,\,-4.2,\,2.1,\,-0.6,\,-3.1,\,3.3\); their squares sum to \(6.25+17.64+4.41+0.36+9.61+10.89=49.16\), and dividing by \(n-1=5\) gives \(9.832000\), so \(s_r=\sqrt{9.832000}=3.135602\%\). Hence \(\mathrm{SR}=1.200000/3.135602=0.382702\) per quarter, and annualising by \(\sqrt4=2\) gives \(0.765403\).</p>
+<p><em>(b)</em> Shortfalls \(\min(r_t-0.5,0)\) are \(0,\ -3.0,\ 0,\ 0,\ -1.9,\ 0\). Sum of squares \(=9.00+3.61=12.61\); divide by \(n=6\) to get \(2.101667\); \(\sigma_D=\sqrt{2.101667}=1.449713\%\). Sortino \(=1.200000/1.449713=0.827750\) per quarter, \(\times2=1.655501\) annualised. It exceeds the Sharpe ratio because the largest absolute moves (\(+5.0\) and \(+4.2\)) are gains, which inflate total volatility without touching the downside measure.</p>
+<p><em>(c)</em> Active returns are \(0.7,\,0.6,\,0.8,\,-0.5,\,-0.4,\,0.8\), summing to \(2.0\), so the mean is \(0.333333\%\). Deviations are \(0.366667,\,0.266667,\,0.466667,\,-0.833333,\,-0.733333,\,0.466667\); their squares sum to \(0.134444+0.071111+0.217778+0.694444+0.537778+0.217778=1.873333\); dividing by 5 gives \(0.374667\), so the tracking error is \(\sqrt{0.374667}=0.612100\%\). \(\mathrm{IR}=0.333333/0.612100=0.544573\) per quarter, \(\times2=1.089146\) annualised.</p>
+<p><em>(d)</em> \(t=\mathrm{IR}_{\text{quarterly}}\sqrt{n}=0.544573\sqrt6=1.333900\). With five degrees of freedom the two-sided 5% critical value is \(2.571\) (and even the large-sample value \(1.96\) is not reached), so the null of zero mean active return is not rejected. Six observations cannot establish skill at this information ratio: reaching \(t=1.96\) at \(\mathrm{IR}=0.544573\) per quarter would require \(n\ge(1.96/0.544573)^{2}=12.95\), that is 13 quarters, and rather more once the fatter \(t\)-critical values for small samples are respected.</p>
+</details>
+
+<details class="solution"><summary>Solution 8</summary>
+<p><em>(a)</em> \(R_B=0.45(4)+0.35(2)+0.20(9)=1.80+0.70+1.80=4.30\%\). \(R_P=0.30(5)+0.45(3)+0.25(10)=1.50+1.35+2.50=5.35\%\). Active return \(=5.35-4.30=1.05\%\).</p>
+<p><em>(b)</em> Allocation \((w^{P}_i-w^{B}_i)(r^{B}_i-R_B)\): sector 1, \((0.30-0.45)(4-4.30)=(-0.15)(-0.30)=+0.045\%\); sector 2, \((0.45-0.35)(2-4.30)=(0.10)(-2.30)=-0.230\%\); sector 3, \((0.25-0.20)(9-4.30)=(0.05)(4.70)=+0.235\%\). Selection \(w^{B}_i(r^{P}_i-r^{B}_i)\): \(0.45(1)=+0.450\%\); \(0.35(1)=+0.350\%\); \(0.20(1)=+0.200\%\). Interaction \((w^{P}_i-w^{B}_i)(r^{P}_i-r^{B}_i)\): \((-0.15)(1)=-0.150\%\); \((0.10)(1)=+0.100\%\); \((0.05)(1)=+0.050\%\).</p>
+<p><em>(c)</em> Totals: allocation \(0.045-0.230+0.235=+0.050\%\); selection \(0.450+0.350+0.200=+1.000\%\); interaction \(-0.150+0.100+0.050=0.000\%\). Sum \(=0.050+1.000+0.000=1.050\%\), exactly the active return computed in (a) ✓.</p>
+<p><em>(d)</em> Sector 2's allocation effect is \(-0.230\%\) — negative — because the manager <em>overweighted</em> (0.45 against 0.35) a sector whose benchmark return of \(2\%\) was below the total benchmark return of \(4.30\%\). Overweighting a laggard costs, even though that sector's return was positive: allocation is always measured against \(R_B\), never against zero. The split as a whole says the manager is a stock-picker: selection contributed \(1.000\) of the \(1.050\) percentage points, allocation added a negligible \(0.050\), and interaction exactly cancelled. If this fund were sold as a sector-rotation strategy, the attribution would be evidence that the stated process is not what produced the returns.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-investment-and-portfolio-management" data-subject="quant-finance">
+<script type="application/json">
+{
+  "id": "y3-investment-and-portfolio-management-l05-check",
+  "title": "Confidence check: duration, convexity, VaR, expected shortfall and performance",
+  "questions": [
+    { "type": "numeric",
+      "q": "A 10-year 5% annual-coupon bond priced at 108.110896 for a 4% yield has modified duration 7.875864 and convexity 77.482001. Using \\(\\Delta P/P \\approx -D^{*}\\Delta y + \\tfrac12 C(\\Delta y)^2\\), compute the estimated percentage price change for a 200 basis-point RISE. Give the answer as a percentage to 2 d.p. (negative for a fall).",
+      "answer": -14.2, "tolerance": 0.05,
+      "pattern": "deriv-integral-confusion",
+      "explain": "First-order term: \\(-7.875864 \\times 0.02 = -0.15751729\\), that is \\(-15.751729\\%\\). Convexity term: \\(\\tfrac12(77.482001)(0.02)^2 = \\tfrac12(77.482001)(0.0004) = 0.01549640\\), that is \\(+1.549640\\%\\). Sum \\(=-14.202088\\%\\). Exact repricing gives \\(92.639913\\), a change of \\(-14.310290\\%\\), so the second-order estimate errs by 0.108 percentage points against the first-order estimate's 1.441. Answering \\(-15.75\\) uses duration alone and over-states the loss; answering \\(-17.30\\) applies the convexity term with the wrong sign." },
+    { "type": "mc",
+      "q": "Why does the duration-only approximation over-state the loss when yields rise and under-state the gain when they fall?",
+      "choices": ["Because \\(P''(y)=\\sum_t t(t+1)CF_t(1+y)^{-t-2}>0\\) for positive cash flows, so the price–yield curve is convex and its tangent lies below it on both sides",
+                  "Because the yield used in the denominator of modified duration changes when yields move",
+                  "Because coupons are reinvested at the new yield, which the duration formula ignores",
+                  "Because the approximation is exact only for zero-coupon bonds"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "conditions-ignored", "notation-misread"],
+      "explain": "Duration is the tangent to \\(P(y)\\) at today's yield. Every term of the second derivative is positive when all cash flows are positive, so \\(P\\) is strictly convex and the tangent lies below the curve everywhere: for a rise the tangent predicts a lower price than the truth (an over-stated loss), for a fall it also predicts a lower price than the truth (an under-stated gain). Reinvestment and the changing denominator are real effects but neither generates the systematic one-sided error, and the approximation is first order for a zero-coupon bond too — a zero has convexity \\(n(n+1)/(1+y)^2\\), which is far from zero." },
+    { "type": "numeric",
+      "q": "A portfolio holds £6m in equities (daily volatility 1.20%) and £4m in bonds (daily volatility 0.35%), with correlation −0.20 and zero expected return. Compute the one-day 99% parametric VaR in pounds, using \\(z_{0.99}=2.326348\\). Give the answer to the nearest pound.",
+      "answer": 164116, "tolerance": 60,
+      "pattern": "units-scaling",
+      "explain": "Monetary exposures are 6 and 4 (£m). Covariance of returns \\(=-0.20(0.0120)(0.0035)=-8.4\\times10^{-6}\\). Variance \\(=(6\\times0.0120)^2+(4\\times0.0035)^2+2(6)(4)(-8.4\\times10^{-6})=0.005184+0.000196-0.000403=0.0049768\\) (£m)², so \\(\\sigma=£70{,}546.44\\). VaR \\(=2.326348\\times70{,}546.44=£164{,}115.56\\). Dropping the correlation term gives £171,690 and over-states the risk by 4.6%; a million-path Monte Carlo on the same distribution returns £164,075.84, confirming the figure." },
+    { "type": "numeric",
+      "q": "For the same portfolio (daily P&L volatility £70,546.44, zero mean, normal), compute the one-day 99% expected shortfall in pounds using \\(\\mathrm{ES}_\\alpha=\\sigma\\phi(z_\\alpha)/(1-\\alpha)\\) with \\(\\phi(2.326348)=0.026652\\). Give the answer to the nearest pound.",
+      "answer": 188021, "tolerance": 80,
+      "pattern": "probability-misinterpretation",
+      "explain": "The multiplier is \\(\\phi(z)/(1-\\alpha)=0.026652/0.01=2.665214\\), so \\(\\mathrm{ES}_{99}=70{,}546.44\\times2.665214=£188{,}021.37\\). This is 1.145665 times the VaR of £164,115.56, and that ratio holds for every zero-mean normal portfolio at 99% because \\(\\sigma\\) cancels. A million-path Monte Carlo gives £187,737.62. The economic content is that VaR reports the threshold of the tail and expected shortfall reports the average loss once the threshold is breached — which is why the Basel framework moved to expected shortfall." },
+    { "type": "mc",
+      "q": "Two bonds default independently with probability 4%. A surviving bond gives a loss of −2 and a defaulting bond a loss of +100. Each bond alone has \\(\\mathrm{VaR}_{95}=-2\\), yet the two-bond portfolio has \\(\\mathrm{VaR}_{95}=98\\). What does this establish?",
+      "choices": ["That the two bonds must in fact be positively correlated",
+                  "That VaR is not subadditive: a diversified portfolio can be measured as riskier than the sum of its parts, which is why VaR is not a coherent risk measure",
+                  "That the 95% confidence level is too low for credit portfolios and 99% would remove the effect",
+                  "That expected shortfall would show the same violation on this portfolio"],
+      "answer": 1,
+      "patterns": ["causal-misinterpretation", null, "conditions-ignored", "probability-misinterpretation"],
+      "explain": "The defaults are independent by construction, so no correlation is involved. \\(\\Pr(L\\leq-2)=0.96\\geq0.95\\) makes each standalone VaR \\(-2\\), summing to \\(-4\\); the portfolio's loss is \\(-4\\) with probability 0.9216, 98 with probability 0.0768 and 200 with probability 0.0016, so the smallest loss reaching cumulative probability 0.95 is 98. The violation is \\(98-(-4)=102\\). Raising the confidence level does not repair the property in general — it merely moves where the failure occurs. Expected shortfall does NOT fail here: \\(\\mathrm{ES}_{95}(A)=79.60\\) so the sum is 159.20, while \\(\\mathrm{ES}_{95}(A+B)=101.264\\), which is smaller, as coherence requires." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Duration and convexity are the first two derivatives of the bond price with respect to yield. Differentiate \(P=\sum CF_t(1+y)^{-t}\) once and a factor of \(t\) comes down from every exponent, so \(P'/P=-D/(1+y)=-D^{*}\) — the elasticity and the present-value-weighted average payment date turn out to be the same number. Differentiate again and every term is positive, so the price–yield curve is convex and the duration tangent lies below it: duration over-states the loss when rates rise and under-states the gain when they fall. On a ten-year 5% bond at 4% yield, a 200 basis-point rise costs 14.31% exactly, duration alone predicts 15.75%, and adding half of convexity times the squared move gets you to 14.20% — the error drops from 1.44 points to 0.11. Immunisation is duration matching between assets and liabilities, and I'd always flag its limit: I built an eight-year liability hedged with three- and fifteen-year zeros, and it was surplus-positive under every parallel shift because the barbell has more convexity, but a steepening of the curve that raised the fifteen-year point 150 basis points and the three-year point 50 cost 1.5% of the fund. Duration hedges the level of the curve and nothing else. On market risk: VaR is a quantile of the loss distribution and there are three routes to it — parametric, historical, Monte Carlo. On a £10m equity-and-bond book I got £164,116, £167,300 and £164,076 at the one-day 99% level, and the disagreements are within sampling error for a tenth-worst-of-a-thousand order statistic. VaR has two problems. It says nothing about the tail beyond the threshold — expected shortfall, the average loss given a breach, is \(\sigma\phi(z)/(1-\alpha)\) under normality, which at 99% is 2.665 times volatility against VaR's 2.326. And VaR is not subadditive: two bonds each defaulting 4% of the time have a 95% VaR of minus two apiece, but pooled they have a 95% VaR of ninety-eight, so the measure says diversification created risk. Expected shortfall is coherent and doesn't do that, which is why Basel moved to it. Last, fat tails: a Student-\(t\) with four degrees of freedom and the identical covariance matrix has a 99.9% VaR 64% higher and an expected shortfall 103% higher than the normal — but a 95% VaR that's actually 8% lower, because heavier tails with the same variance mean thinner shoulders. Validating a risk model at 95% is how you fool yourself."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> project is this lesson's second half industrialised: it asks for all three routes on a real portfolio, with backtesting and a stress-scenario suite, and the reconciliation table above is the acceptance test it should pass before any result is trusted. The <a href="../../../projects.html#bond-pricing-tool">bond-pricing and duration tool</a> project builds the first half — price, yield, Macaulay and modified duration, convexity, and exactly the question of how well the first- and second-order approximations track true price changes for realistic yield moves. And the <a href="../../../projects.html#strategy-backtest">trading-strategy backtest</a> ends where this lesson ends: a track record needs the whole performance family, the \(t\)-statistic that says how little a short record establishes, and an attribution that reconciles to the active return.</p>
+
+<h2>Next action</h2>
+<p>This is the final lesson of the module. Previous lesson: <a href="lesson-04-estimation-error-shrinkage-costs.html">Estimation error, shrinkage and the cost of trading</a>, whose scepticism about estimated covariance matrices applies directly to every parametric VaR on this page. Return to the <a href="../investment-and-portfolio-management.html">module hub</a> for the topic checklist, the formula sheet, the applied value-and-momentum exercise and the problem sets — and sit the cumulative module test now that all five lessons are complete. The natural continuations are <a href="../derivatives-and-structured-products.html">Derivatives and Structured Products</a>, where the Greeks are the same derivative logic applied to options and where a delta-normal VaR breaks down, and <a href="../financial-engineering-and-stochastic-calculus.html">Financial Engineering and Stochastic Calculus</a>, which supplies the continuous-time machinery behind the distributions assumed here. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>differentiation</strong> and <strong>statistics</strong> blocks.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401, Finance Theory I</a> — the fixed-income lectures cover pricing, duration and immunisation with problem sets at exactly this level.</li>
+<li><a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED — Federal Reserve Economic Data</a> — Treasury constant-maturity yields at every tenor, for building real curves and running the parallel-shift and twist scenarios on live data.</li>
+<li><a href="https://www.bankofengland.co.uk/explainers" target="_blank" rel="noopener">Bank of England explainers</a> — accessible official material on gilt markets, pension-fund liability hedging and the September 2022 episode that made immunisation front-page news.</li>
+<li><a href="https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/" target="_blank" rel="noopener">MIT OCW 18.05, Introduction to Probability and Statistics</a> — quantiles, conditional expectation and the normal tail arithmetic behind expected shortfall.</li>
+<li><a href="https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/" target="_blank" rel="noopener">MIT OCW 18.01SC, Single Variable Calculus</a> — Taylor's theorem with remainder, which is what the duration-plus-convexity approximation is.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> and <a href="https://scikit-learn.org/stable/" target="_blank" rel="noopener">scikit-learn documentation</a> — the array and statistical tooling behind the lab, and the evaluation conventions for the performance section.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-investment-and-portfolio-management-l05">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

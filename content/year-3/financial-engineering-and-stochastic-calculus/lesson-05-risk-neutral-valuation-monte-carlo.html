@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risk-neutral valuation, change of measure and Monte Carlo — EFDS Companion</title>
+<meta name="description" content="Pricing as a discounted expectation under an equivalent martingale measure: the Radon–Nikodym derivative built explicitly on a one-period tree and verified four ways, Girsanov's theorem stated and demonstrated numerically by reweighting two million simulated physical paths to recover the same option price, Monte Carlo valuation of a European call with antithetic variates and a control variate, standard errors and confidence intervals compared with the closed form, the variance-reduction factors checked against their theoretical values, discretisation error measured by pairing Euler–Maruyama against exact geometric Brownian motion stepping, numerical stability and sample-size arithmetic, and a reasoned account of when simulation beats a tree or a partial differential equation and when it does not.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/financial-engineering-and-stochastic-calculus/lesson-05-risk-neutral-valuation-monte-carlo" data-page-title="Risk-neutral valuation and Monte Carlo" data-crumbs="EFDS Year 3|year3.html;Financial Engineering and Stochastic Calculus|content/year-3/financial-engineering-and-stochastic-calculus.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Risk-neutral valuation, change of measure and Monte Carlo</h1>
+
+<h2>Learning objective</h2>
+<p>Turn the pricing equation into an expectation and then estimate that expectation with a computer, reporting an error bar you can defend. You will state risk-neutral valuation as a discounted expectation under an equivalent martingale measure and see why it is the same statement as the partial differential equation of <a href="lesson-04-ito-lemma-black-scholes-pde.html">lesson 4</a>; construct the Radon–Nikodym derivative explicitly on a one-period tree and verify that reweighting the physical probabilities reproduces the price obtained by replication; state Girsanov's theorem in the form used in practice — the drift moves, the volatility does not — and demonstrate it numerically by reweighting two million paths simulated under the physical measure and recovering the risk-neutral price; value a European call by Monte Carlo with antithetic variates and a control variate, computing the standard error and the 95% confidence interval and comparing both with the closed form; measure the discretisation bias of Euler–Maruyama against exact stepping and confirm that it falls in proportion to the step; work out how many paths a target accuracy actually needs; and decide, with reasons and a dimension count, when simulation is the right tool and when a tree or a grid is better.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="lesson-01-no-arbitrage-replication-binomial.html">Lesson 1</a> priced a one-period claim by replication and noticed that the answer could be rewritten as a discounted expectation under artificial probabilities. <a href="lesson-02-conditional-expectation-martingales.html">Lesson 2</a> showed that under those probabilities the discounted price process is a martingale. <a href="lesson-04-ito-lemma-black-scholes-pde.html">Lesson 4</a> derived a partial differential equation by hedging. This page joins the three: it names the artificial probabilities as a measure, gives the object that converts one measure into the other, and then treats the resulting expectation as something to be computed — which for most contracts means simulated rather than solved.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>probability</strong> and <strong>python</strong> and applies <strong>quant-finance-applications</strong> and <strong>statistics</strong>. The estimator, its standard error and its confidence interval are the machinery of <a href="../../foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt.html">sampling distributions and the central limit theorem</a> and <a href="../../foundation-companion/statistical-inference/lesson-04-confidence-intervals.html">confidence intervals</a>, applied to a simulated rather than an observed sample. The simulation technique itself continues <a href="../../foundation-companion/integration/lesson-09-monte-carlo-finance.html">Monte Carlo integration in finance</a> and <a href="../../foundation-companion/probability/lesson-06-simulation-python.html">simulation in Python</a>; the vectorised NumPy idiom is the one built in <a href="../../foundation-companion/python/lesson-01-numpy-vectorised-finance.html">Python lesson 1</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Closed-form option prices exist for a short list of contracts under a short list of models. Everything else — a payoff that depends on the average price over a year, a note whose coupon is knocked out if any of four indices touches a barrier, a portfolio's loss distribution under a stress scenario, a model with stochastic volatility and jumps — is priced by expectation, and that expectation is computed numerically. Simulation is the default engine for that work, and the reason is a single structural fact: its error falls like \(1/\sqrt{N}\) regardless of how many state variables the problem has, while a grid method's cost grows like \(n^{d}\). At three state variables a grid with a hundred points each is a million nodes and entirely practical; at ten it is \(10^{20}\) and is not.</p>
+<p>The measure-change material is what makes the simulation legitimate rather than a plausible-looking average. It is tempting to think that pricing means forecasting: estimate how the share will behave, average the payoff, discount. That procedure is wrong, and the change of measure explains precisely why. The probabilities that price assets are not the probabilities that describe them; they are the physical probabilities tilted towards the states where money is scarce. On the example built below, the physical chance of a call finishing in the money is 0.649906 while the risk-neutral chance is 0.572599 — the same model, the same volatility, a gap of 7.7 percentage points that is entirely the risk premium being moved out of the drift and into the probabilities.</p>
+<p>Three EFDS destinations run on this page. <a href="../derivatives-and-structured-products.html">Derivatives and Structured Products</a> prices exotics that have no formula, so this is the machinery it uses. <a href="../investment-and-portfolio-management.html">Investment and Portfolio Management</a> needs the same distinction between measures to avoid reading option-implied quantities as forecasts — an implied probability of default is a \(\mathbb{Q}\)-probability and exceeds the physical one. And the <a href="../final-project-report.html">final project</a> frequently involves a simulation whose credibility rests on reporting a standard error rather than a single number. In a quant interview, "price a European call by Monte Carlo, and tell me your standard error and how you would reduce it" is a standard task, and the follow-up is "why does the drift become \(r\)".</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-04-ito-lemma-black-scholes-pde.html">Lesson 4: Ito processes, Ito's lemma and the Black–Scholes PDE</a> — the equation whose solution this page rewrites as an expectation, and the geometric Brownian motion solution used in every simulation here.</li>
+<li><a href="lesson-02-conditional-expectation-martingales.html">Lesson 2: conditional expectation and martingales</a> — the martingale property that defines the pricing measure.</li>
+<li><a href="lesson-01-no-arbitrage-replication-binomial.html">Lesson 1: no-arbitrage, replication and the one-period binomial model</a> — the replication argument the central example checks against.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt.html">Sampling distributions and the central limit theorem</a> and <a href="../../foundation-companion/statistical-inference/lesson-04-confidence-intervals.html">confidence intervals</a> — a Monte Carlo price is a sample mean and inherits all of their apparatus.</li>
+<li><a href="../../foundation-companion/python/lesson-01-numpy-vectorised-finance.html">NumPy and vectorised finance</a> — the array idiom every block below uses.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-financial-engineering-and-stochastic-calculus-l05"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Start from something already established. In a one-period tree, an option can be replicated exactly by a position in the share and a loan, so its price is the cost of that position — a fact about arbitrage, with no probabilities in it at all. Rearranging that cost algebraically produces an expression that looks like a discounted expected payoff, with weights \(q\) and \(1-q\) that sum to one and lie between zero and one. Those weights therefore <em>behave</em> like probabilities, and they are not the real ones. They are a bookkeeping device that turns a replication cost into an average.</p>
+<p>What device, exactly? Compare the two sets of weights. The artificial ones put more mass on the states where a pound is worth more — recessions, crashes, the states where marginal utility is high. That is the same tilt as the stochastic discount factor of the module hub, and the ratio of the two probabilities, state by state, is the object that carries the tilt. It has a name — the Radon–Nikodym derivative — and it is a random variable, positive, averaging to one under the physical measure. Multiply by it and you have changed measure.</p>
+<p>In continuous time nothing changes conceptually and the arithmetic gets a formula. Girsanov's theorem says that reweighting the paths of a Brownian motion by an exponential of that Brownian motion shifts its drift by a constant while leaving everything else alone. "Everything else" includes the volatility, and there is a reason it must: volatility is measured by the quadratic variation of a path, which is a property of the path itself, computed from the path's own wiggles. Reweighting how likely each path is cannot change what any individual path looks like. Drift is a statement about which paths are likely; volatility is a statement about how rough each one is. A measure change touches the first and cannot touch the second. That single sentence answers most exam questions on Girsanov.</p>
+<p>Once the price is an expectation under a known measure, computing it is a statistics problem: draw paths, average the discounted payoff, and report the sample mean with a standard error. Two refinements pay for themselves. Pairing each draw with its mirror image — an antithetic pair — makes the two errors offset when the payoff moves monotonically with the shock. And subtracting a quantity whose expectation you already know, scaled to be maximally correlated with the payoff, removes the part of the noise that quantity explains: this is the control variate, and it is regression used as a variance-reduction device. On the example below the two together cut the number of draws needed for a given accuracy by a factor of 35.</p>
+<p>Finally, a warning that separates simulation done well from simulation done badly. There are two distinct errors. <em>Statistical</em> error comes from using finitely many paths and is visible in the standard error, which shrinks as you add paths. <em>Discretisation</em> error comes from stepping the process approximately and is a bias, which does not shrink at all as you add paths — more paths estimate the wrong number more precisely. For geometric Brownian motion the second error can be removed entirely by stepping exactly, and the measurements below show what it costs when it is not.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Equivalent measures.</strong> Two probability measures \(\mathbb{P}\) and \(\mathbb{Q}\) on the same space are <em>equivalent</em> if they agree about which events are impossible: \(\mathbb{P}(A)=0\iff\mathbb{Q}(A)=0\). Equivalent measures disagree about how likely things are, never about what is possible.</p>
+<p><strong>Radon–Nikodym derivative.</strong> For equivalent \(\mathbb{P},\mathbb{Q}\) there is a positive random variable \(\xi=\dfrac{d\mathbb{Q}}{d\mathbb{P}}\) with \(\mathbb{E}^{\mathbb{P}}[\xi]=1\) and</p>
+$$\mathbb{E}^{\mathbb{Q}}[X]=\mathbb{E}^{\mathbb{P}}[\xi X]\quad\text{for every integrable }X .$$
+<p>On a finite state space, \(\xi_i=q_i/p_i\).</p>
+<p><strong>Risk-neutral (equivalent martingale) measure.</strong> \(\mathbb{Q}\) is a risk-neutral measure for a market with numeraire \(B_t=e^{rt}\) if \(\mathbb{Q}\sim\mathbb{P}\) and every traded asset's discounted price \(e^{-rt}S_t\) is a \(\mathbb{Q}\)-martingale. Then for any attainable claim paying \(X_T\) at \(T\),</p>
+$$\boxed{\;V_0=\mathbb{E}^{\mathbb{Q}}\bigl[e^{-rT}X_T\bigr]\;}$$
+<p><strong>Fundamental theorems of asset pricing.</strong> There is no arbitrage \(\iff\) at least one risk-neutral measure exists. The market is complete \(\iff\) it is unique. In an incomplete market the no-arbitrage price of a non-attainable claim is an interval, one endpoint per extreme choice of \(\mathbb{Q}\).</p>
+<p><strong>Girsanov's theorem (the form used here).</strong> Let \(W_t^{\mathbb{P}}\) be Brownian motion under \(\mathbb{P}\) and let \(\lambda\) be a constant. Define</p>
+$$\xi_T=\frac{d\mathbb{Q}}{d\mathbb{P}}=\exp\Bigl(-\lambda W_T^{\mathbb{P}}-\tfrac12\lambda^{2}T\Bigr).$$
+<p>Then \(W_t^{\mathbb{Q}}=W_t^{\mathbb{P}}+\lambda t\) is a Brownian motion under \(\mathbb{Q}\). Applied to \(dS=\mu S\,dt+\sigma S\,dW^{\mathbb{P}}\) with the <strong>market price of risk</strong> \(\lambda=(\mu-r)/\sigma\):</p>
+$$dS=rS\,dt+\sigma S\,dW^{\mathbb{Q}} .$$
+<p>The drift moves from \(\mu\) to \(r\); \(\sigma\) is unchanged.</p>
+<p><strong>Monte Carlo estimator.</strong> With independent draws \(X^{(1)},\dots,X^{(N)}\) of the discounted payoff,</p>
+$$\hat V=\frac1N\sum_{i=1}^{N}X^{(i)},\qquad \widehat{\operatorname{se}}=\frac{s}{\sqrt N},\qquad \text{95\% CI}=\hat V\pm1.959964\,\widehat{\operatorname{se}},$$
+<p>where \(s\) is the sample standard deviation of the \(X^{(i)}\). The estimator is unbiased and the interval is asymptotically valid by the central limit theorem.</p>
+<p><strong>Exact and approximate stepping for geometric Brownian motion.</strong> Over a step of length \(h\) with \(\Delta W=\sqrt h\,Z\), \(Z\sim N(0,1)\):</p>
+$$\text{exact: }S_{k+1}=S_k\exp\Bigl[\Bigl(r-\tfrac12\sigma^{2}\Bigr)h+\sigma\,\Delta W\Bigr],\qquad\text{Euler–Maruyama: }S_{k+1}=S_k+rS_kh+\sigma S_k\,\Delta W .$$
+<p>The Euler scheme has <em>weak</em> order 1: the bias in \(\mathbb{E}[f(S_T)]\) is \(O(h)\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Use risk-neutral valuation when the claim is attainable — that is, replicable by trading the assets in the model — and use the physical measure when the question is about what will actually happen. Two tests separate them. If the question contains the words "price", "value", "no arbitrage" or "hedge", it belongs to \(\mathbb{Q}\). If it contains "probability that", "expected return", "Value at Risk", "how often" or "forecast", it belongs to \(\mathbb{P}\). The commonest error in the field is answering one with the other, and it has a direction: \(\mathbb{Q}\)-probabilities of bad events exceed physical ones, so a default probability read off a credit spread overstates the physical default rate by the risk premium.</p>
+<p>Choose the numerical method by counting state variables and looking for early exercise. One or two state variables with no path dependence: a partial differential equation or a lattice, which give the whole price surface and clean Greeks. Early exercise in one or two dimensions: a lattice or a grid, since the exercise decision is a comparison at each node. Path dependence, or three or more state variables, or a payoff defined by a rule rather than a formula: simulation. Simulation with early exercise is possible but needs regression on the continuation value, which is a genuinely harder algorithm and carries its own bias.</p>
+<p>Reach for a variance-reduction technique when the standard error, not the model, is the binding constraint on the answer. Look first for a control variate: any quantity correlated with the payoff whose expectation is known exactly. The underlying's terminal value is available in every equity problem, a geometric-average Asian option has a closed form and controls an arithmetic-average one well, and the Black–Scholes price of a vanilla controls the price of a lightly exotic contract. Antithetic pairing is worth trying whenever the payoff is monotone in the driving shock, and is worth abandoning when it is not — the measurements below show it losing 45% of the available efficiency on a straddle.</p>
+
+<h2>Formula and method — the Monte Carlo pricing routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Write the claim as a discounted \(\mathbb{Q}\)-expectation</strong>, \(V_0=\mathbb{E}^{\mathbb{Q}}[e^{-rT}X_T]\), and confirm the claim is attainable in the model being simulated.</li>
+<li><strong>Write the \(\mathbb{Q}\)-dynamics</strong>, replacing every drift by the risk-free rate (or \(r-q\) with a dividend yield). Leave the volatility alone. A simulation that still contains \(\mu\) is pricing nothing.</li>
+<li><strong>Choose the stepping scheme.</strong> Use the exact solution where one exists — for geometric Brownian motion it always does — and reserve Euler–Maruyama for processes without one. If a path-dependent payoff needs intermediate values, step; if only \(S_T\) is needed, jump straight to \(T\) in one exact step.</li>
+<li><strong>Fix the seed</strong> and record it, so that the run is reproducible and so that two variants can be compared on common random numbers.</li>
+<li><strong>Simulate, discount and average</strong>, keeping the vector of per-path discounted payoffs rather than only the mean — the standard error needs it.</li>
+<li><strong>Report the standard error and a confidence interval</strong>, never a bare number. Compute \(\widehat{\operatorname{se}}=s/\sqrt N\) from the same vector.</li>
+<li><strong>Apply variance reduction</strong> and re-measure. For a control variate \(C\) with known mean \(\mathbb{E}[C]\), use \(X-b(C-\mathbb{E}[C])\) with \(b=\operatorname{Cov}(X,C)/\operatorname{Var}(C)\); the variance falls by the factor \(1-\rho^{2}\).</li>
+<li><strong>Separate the two errors.</strong> Vary \(N\) to see the statistical error shrink; vary the step size \(h\) to see the discretisation bias shrink. If halving \(h\) moves the answer more than the standard error allows, the bias is binding and adding paths will not help.</li>
+<li><strong>Validate against something independent</strong>: a closed form in a special case, a lattice, a different scheme, or a second seed. Never ship a pricer whose only evidence is its own output.</li>
+</ol>
+</div>
+
+<h2>Central worked example — one tree, four routes to the same price</h2>
+<p><strong>The problem.</strong> A share is at \(S_0=80\). Over one period it moves to \(S_u=96\) (factor \(u=1.20\)) or \(S_d=68\) (factor \(d=0.85\)). The gross risk-free return over the period is \(R=1.03\), and the physical probability of the up move is \(p=0.6\). Price a European call with strike \(K=85\).</p>
+<p><em>Step 1 — check no arbitrage.</em> The condition is \(d&lt;R&lt;u\): here \(0.85<1.03<1.20\) ✓. If it failed, one of the two positions — borrow and buy, or short and lend — would be a riskless profit and no price would exist.</p>
+<p><em>Step 2 — payoffs.</em> \(C_u=\max(96-85,0)=11\) and \(C_d=\max(68-85,0)=0\).</p>
+<p><em>Route 1 — replication, which uses no probabilities at all.</em> Hold \(\Delta\) shares and lend \(B\) so that the portfolio matches the option in both states. Subtracting the two matching equations gives</p>
+$$\Delta=\frac{C_u-C_d}{S_u-S_d}=\frac{11-0}{96-68}=\frac{11}{28}=0.392857 .$$
+<p>From the down state, \(\Delta S_d+RB=C_d\), so \(B=(0-0.392857\times68)/1.03=-26.714286/1.03=-25.936200\): borrow \(25.936200\). The cost today is</p>
+$$V_0=\Delta S_0+B=0.392857\times80-25.936200=31.428571-25.936200=5.492372 .$$
+<p><em>Route 2 — risk-neutral probability.</em> Define \(q=(R-d)/(u-d)=(1.03-0.85)/(1.20-0.85)=0.18/0.35=0.514286\), so \(1-q=0.485714\). Then</p>
+$$V_0=\frac{qC_u+(1-q)C_d}{R}=\frac{0.514286\times11+0}{1.03}=\frac{5.657143}{1.03}=5.492372 . \checkmark$$
+<p>The weights are chosen so that the share itself is priced correctly: \(\bigl(qS_u+(1-q)S_d\bigr)/R=\bigl(0.514286\times96+0.485714\times68\bigr)/1.03\), which is \(82.400000/1.03=80=S_0\). Under \(\mathbb{Q}\) the share's expected gross return is \(82.4/80=1.03=R\), while under \(\mathbb{P}\) it is \((0.6\times96+0.4\times68)/80=84.8/80=1.06\). The 3-percentage-point difference is the risk premium, and it has been removed by moving probability mass from the up state to the down state.</p>
+<p><em>Route 3 — the Radon–Nikodym derivative.</em> The two measures differ state by state, and the ratio is</p>
+$$\xi_u=\frac{q}{p}=\frac{0.514286}{0.6}=0.857143,\qquad \xi_d=\frac{1-q}{1-p}=\frac{0.485714}{0.4}=1.214286 .$$
+<p>Check the defining property: \(\mathbb{E}^{\mathbb{P}}[\xi]=0.6\times0.857143+0.4\times1.214286=0.514286+0.485714=1\) ✓, and both values are strictly positive, so the measures are equivalent. Now price using <em>physical</em> probabilities with the reweighting applied:</p>
+$$V_0=\frac{\mathbb{E}^{\mathbb{P}}[\xi\,C]}{R}=\frac{0.6\times0.857143\times11+0.4\times1.214286\times0}{1.03}=\frac{5.657143}{1.03}=5.492372 . \checkmark$$
+<p>Read the numbers: \(\xi_u<1\) discounts the good state and \(\xi_d>1\) up-weights the bad one. That is the whole content of a change of measure — a state-by-state re-weighting that makes bad states count for more.</p>
+<p><em>Route 4 — the stochastic discount factor.</em> Setting \(m_s=\xi_s/R\) gives \(m_u=0.857143/1.03=0.832178\) and \(m_d=1.214286/1.03=1.178918\), with \(\mathbb{E}^{\mathbb{P}}[m]=0.6\times0.832178+0.4\times1.178918=0.970874\) and \(1/\mathbb{E}[m]=1.030000=R\) ✓, which is the risk-free-rate corollary from the module hub. Then \(V_0=\mathbb{E}^{\mathbb{P}}[mC]=0.6\times0.832178\times11=5.492372\) ✓.</p>
+<p><strong>What the four routes teach.</strong> They agree to six decimal places, and they must, because each is an algebraic rearrangement of the other. Replication is the economics — it says why the price is what it is. The risk-neutral probability is the computational convenience — it turns a hedging calculation into an average. The Radon–Nikodym derivative is the bridge — it says exactly what was done to the probabilities. And the stochastic discount factor is the same bridge with the discounting folded in: \(m=\xi/R\), so \(\mathbb{E}^{\mathbb{Q}}[X]/R=\mathbb{E}^{\mathbb{P}}[mX]\), one identity written two ways. Note what never entered the price: \(p=0.6\) appears in routes 3 and 4 and cancels, and never appears in routes 1 and 2 at all. Two investors who disagree about \(p\) agree about the option, because either can replicate it.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Take the same tree — \(S_0=80\), \(u=1.20\), \(d=0.85\), \(R=1.03\) — but with physical probability \(p=0.45\), and price a put with strike \(K=90\). (a) Give the two payoffs. (b) Price it with \(q\). (c) Compute the Radon–Nikodym derivative for this \(p\) and verify \(\mathbb{E}^{\mathbb{P}}[\xi]=1\). (d) Re-price by reweighting and state what changed relative to the \(p=0.6\) case.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(P_u=\max(90-96,0)=0\); \(P_d=\max(90-68,0)=22\).</p>
+<p>(b) \(q=0.514286\) as before, since \(q\) depends on \(u,d,R\) alone. So \(V_0=\bigl(0.514286\times0+0.485714\times22\bigr)/1.03=10.685714/1.03=10.374480\).</p>
+<p>(c) \(\xi_u=q/p=0.514286/0.45=1.142857\) and \(\xi_d=(1-q)/(1-p)=0.485714/0.55=0.883117\). Check: \(0.45\times1.142857+0.55\times0.883117=0.514286+0.485714=1\) ✓.</p>
+<p>(d) Reweighting: \(\bigl(0.45\times1.142857\times0+0.55\times0.883117\times22\bigr)/1.03=10.685714/1.03=10.374480\) ✓, the same price. What changed is the <em>direction</em> of the tilt: with \(p=0.45\) the physical measure was already pessimistic relative to \(\mathbb{Q}\), so \(\xi_u>1\) and \(\xi_d<1\) — the reweighting now raises the good state. The price is unmoved because \(\xi\) always undoes exactly whatever \(p\) is, which is another way of saying that \(p\) is not an input to a price.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Girsanov in continuous time, and why volatility cannot move</h2>
+<p>The tree showed a finite list of states being reweighted. In continuous time there are uncountably many paths, so the reweighting has to be described by a formula rather than a list, and Girsanov's theorem supplies it.</p>
+<p><strong>The statement, and a check that it is consistent.</strong> With \(\xi_T=\exp(-\lambda W_T^{\mathbb{P}}-\tfrac12\lambda^{2}T)\), the first thing to verify is that \(\xi_T\) is a legitimate density: it is positive, and \(\mathbb{E}^{\mathbb{P}}[\xi_T]=e^{-\lambda^{2}T/2}\,\mathbb{E}^{\mathbb{P}}[e^{-\lambda W_T}]=e^{-\lambda^{2}T/2}e^{\lambda^{2}T/2}=1\), using the normal moment generating function. That is the exponential martingale met in <a href="lesson-04-ito-lemma-black-scholes-pde.html">lesson 4</a>'s practice question 3, and it is a martingale for exactly this reason.</p>
+<p><strong>Why it shifts the drift.</strong> The cleanest check is on the moment generating function. For any \(\theta\),</p>
+$$\mathbb{E}^{\mathbb{Q}}\bigl[e^{\theta W_T^{\mathbb{P}}}\bigr]=\mathbb{E}^{\mathbb{P}}\bigl[\xi_Te^{\theta W_T^{\mathbb{P}}}\bigr]=e^{-\lambda^{2}T/2}\,\mathbb{E}^{\mathbb{P}}\bigl[e^{(\theta-\lambda)W_T^{\mathbb{P}}}\bigr]=e^{-\lambda^{2}T/2}e^{(\theta-\lambda)^{2}T/2}=e^{-\theta\lambda T+\theta^{2}T/2},$$
+<p>which is the moment generating function of \(N(-\lambda T,\ T)\). So under \(\mathbb{Q}\), \(W_T^{\mathbb{P}}\) has mean \(-\lambda T\) and variance \(T\) — the mean has moved and the variance has not. Hence \(W_T^{\mathbb{Q}}=W_T^{\mathbb{P}}+\lambda T\) has mean zero and variance \(T\); the full theorem adds that it also has independent increments and continuous paths, so it is a Brownian motion.</p>
+<p><strong>Applied to the share.</strong> Substituting \(W^{\mathbb{P}}=W^{\mathbb{Q}}-\lambda t\) into \(dS=\mu S\,dt+\sigma S\,dW^{\mathbb{P}}\) gives \(dS=\mu S\,dt+\sigma S\,(dW^{\mathbb{Q}}-\lambda\,dt)=(\mu-\sigma\lambda)S\,dt+\sigma S\,dW^{\mathbb{Q}}\). Choosing \(\lambda=(\mu-r)/\sigma\) makes \(\mu-\sigma\lambda=\mu-(\mu-r)=r\). The value of \(\lambda\) that does the job is the share's Sharpe ratio in instantaneous form, which is why it is called the market price of risk: it is the excess return per unit of volatility, and it is the size of the tilt needed to price risk away.</p>
+<p><strong>Why the volatility is untouchable.</strong> Two arguments, and both are worth being able to give. The <em>pathwise</em> one: \(\sigma^{2}T\) is the quadratic variation of \(\ln S\) over \([0,T]\), computed from a single path by summing squared increments. A change of measure alters how much probability each path carries; it does not edit any path. A quantity computable from one path alone therefore cannot change — and quadratic variation is such a quantity, since it converges almost surely along refining partitions, so it takes the same value under any equivalent measure. The <em>economic</em> one: if a measure change could alter volatility, option prices would depend on the choice of measure, and since the price is the cost of a replicating strategy, that would be a contradiction. The block below confirms it numerically: the realised standard deviation of \(\ln(S_T/S_0)/\sqrt{T}\) is \(0.300154\) on the physical paths and \(0.300154\) on the risk-neutral paths, identical to six decimal places because they are the same shocks.</p>
+<p><strong>What Girsanov does not do.</strong> It does not tell you which \(\lambda\) to use — in an incomplete market several are consistent with no arbitrage, and choosing one is a modelling decision that amounts to pricing the unhedgeable risk. It requires the Novikov condition \(\mathbb{E}[\exp(\tfrac12\int_0^{T}\lambda_s^{2}ds)]<\infty\) for a time-varying \(\lambda\), which guarantees that \(\xi\) is a true martingale rather than a strict local one; with constant \(\lambda\) this holds automatically. And it changes only the drift of a <em>continuous</em> process: for a jump process the measure change also alters jump intensities and sizes, which is why models with jumps are incomplete and carry a jump-risk premium that cannot be hedged away.</p>
+
+<h2>Reweighting demonstrated on two million paths</h2>
+<p>The claim can be tested rather than believed. Simulate the share under the <em>physical</em> measure with drift \(\mu=0.11\); compute the Radon–Nikodym derivative on each path; and price the call as \(e^{-rT}\mathbb{E}^{\mathbb{P}}[\xi\,\max(S_T-K,0)]\). If the theory is right this matches both the direct risk-neutral simulation and the closed form. Parameters throughout: \(S_0=100\), \(K=95\), \(r=0.04\), \(\sigma=0.30\), \(T=0.75\), so \(\lambda=(0.11-0.04)/0.30=0.233333\).</p>
+<pre><code>import numpy as np
+from math import log, exp, sqrt
+from scipy.stats import norm
+
+S0, K, r, sig, T, mu = 100.0, 95.0, 0.04, 0.30, 0.75, 0.11
+d1 = (log(S0 / K) + (r + 0.5 * sig**2) * T) / (sig * sqrt(T))
+d2 = d1 - sig * sqrt(T)
+C_bs = S0 * norm.cdf(d1) - K * exp(-r * T) * norm.cdf(d2)
+
+print("BLOCK 1 - the benchmark, and the two measures side by side")
+print(f"  S0={S0} K={K} r={r} sigma={sig} T={T}   physical drift mu={mu}")
+print(f"  d1 = {d1:.6f}   d2 = {d2:.6f}   N(d1) = {norm.cdf(d1):.6f}   N(d2) = {norm.cdf(d2):.6f}")
+print(f"  closed-form call            = {C_bs:.6f}")
+lam = (mu - r) / sig
+print(f"  market price of risk lambda = (mu - r)/sigma = {lam:.6f}")
+P_itm = norm.cdf((log(S0 / K) + (mu - 0.5 * sig**2) * T) / (sig * sqrt(T)))
+print(f"  Q-probability S_T &gt; K = N(d2) = {norm.cdf(d2):.6f}")
+print(f"  P-probability S_T &gt; K         = {P_itm:.6f}   gap {P_itm - norm.cdf(d2):+.6f}")
+print(f"  drift shift in standardised units, lambda*sqrt(T) = {lam*sqrt(T):.6f}")</code></pre>
+<pre class="expected-output">BLOCK 1 - the benchmark, and the two measures side by side
+  S0=100.0 K=95.0 r=0.04 sigma=0.3 T=0.75   physical drift mu=0.11
+  d1 = 0.442802   d2 = 0.182994   N(d1) = 0.671045   N(d2) = 0.572599
+  closed-form call            = 14.315338
+  market price of risk lambda = (mu - r)/sigma = 0.233333
+  Q-probability S_T &gt; K = N(d2) = 0.572599
+  P-probability S_T &gt; K         = 0.649906   gap +0.077307
+  drift shift in standardised units, lambda*sqrt(T) = 0.202073</pre>
+<p>The two exercise probabilities differ by 7.7 percentage points. The gap is not a modelling choice — it is \(\lambda\sqrt T=0.202073\) standard deviations of drift shift, and \(\Phi(0.182994+0.202073)-\Phi(0.182994)=0.649906-0.572599\) reproduces it exactly. This is the number to have in mind whenever an option-implied probability is quoted as though it were a forecast.</p>
+<pre><code>print()
+print("BLOCK 2 - change of measure by reweighting: one set of paths, two measures")
+rng = np.random.default_rng(11071815)
+n = 2_000_000
+W = sqrt(T) * rng.standard_normal(n)
+S_P = S0 * np.exp((mu - 0.5 * sig**2) * T + sig * W)      # paths drawn under P
+RN = np.exp(-lam * W - 0.5 * lam**2 * T)                   # dQ/dP evaluated path by path
+print(f"  E_P[dQ/dP]       = {np.mean(RN):.6f}   (must be 1; se {np.std(RN, ddof=1)/sqrt(n):.6f})")
+print(f"  E_P[S_T]         = {np.mean(S_P):.6f}   theory S0*exp(mu*T) = {S0*exp(mu*T):.6f}")
+print(f"  E_P[(dQ/dP)*S_T] = {np.mean(RN*S_P):.6f}   theory S0*exp(r*T)  = {S0*exp(r*T):.6f}")
+x_rw = exp(-r * T) * RN * np.maximum(S_P - K, 0.0)
+S_Q = S0 * np.exp((r - 0.5 * sig**2) * T + sig * W)        # same shocks, Q drift
+x_Q = exp(-r * T) * np.maximum(S_Q - K, 0.0)
+print(f"  call by reweighting P-paths  = {x_rw.mean():.6f}   se {x_rw.std(ddof=1)/sqrt(n):.6f}")
+print(f"  call by simulating under Q   = {x_Q.mean():.6f}   se {x_Q.std(ddof=1)/sqrt(n):.6f}")
+print(f"  closed form                  = {C_bs:.6f}")
+print(f"  realised sd of ln(S_T/S0)/sqrt(T):  P-paths {np.std(np.log(S_P/S0), ddof=1)/sqrt(T):.6f}"
+      f"   Q-paths {np.std(np.log(S_Q/S0), ddof=1)/sqrt(T):.6f}   model sigma {sig}")
+print("  the same reweighting under three different physical drifts:")
+for mu_alt in (0.11, 0.04, -0.06):
+    l2 = (mu_alt - r) / sig
+    Sp2 = S0 * np.exp((mu_alt - 0.5 * sig**2) * T + sig * W)
+    x2 = exp(-r * T) * np.exp(-l2 * W - 0.5 * l2**2 * T) * np.maximum(Sp2 - K, 0.0)
+    print(f"    mu = {mu_alt:+.2f}  lambda = {l2:+.6f}:  price {x2.mean():.6f}   se {x2.std(ddof=1)/sqrt(n):.6f}")</code></pre>
+<pre class="expected-output">BLOCK 2 - change of measure by reweighting: one set of paths, two measures
+  E_P[dQ/dP]       = 1.000097   (must be 1; se 0.000144)
+  E_P[S_T]         = 108.592921   theory S0*exp(mu*T) = 108.599867
+  E_P[(dQ/dP)*S_T] = 103.043434   theory S0*exp(r*T)  = 103.045453
+  call by reweighting P-paths  = 14.312764   se 0.011144
+  call by simulating under Q   = 14.313325   se 0.014273
+  closed form                  = 14.315338
+  realised sd of ln(S_T/S0)/sqrt(T):  P-paths 0.300154   Q-paths 0.300154   model sigma 0.3
+  the same reweighting under three different physical drifts:
+    mu = +0.11  lambda = +0.233333:  price 14.312764   se 0.011144
+    mu = +0.04  lambda = +0.000000:  price 14.313325   se 0.014273
+    mu = -0.06  lambda = -0.333333:  price 14.316279   se 0.020547</pre>
+<p>Five readings. The density averages to \(1.000097\) against a required \(1\), inside one standard error of \(0.000144\). Reweighting turns the physical mean of the share, \(108.592921\), into \(103.043434\), which is \(S_0e^{rT}=103.045453\) to within sampling error: the measure change has removed exactly the risk premium and nothing else. The call priced by reweighting physical paths, \(14.312764\), the call priced by simulating risk-neutral paths, \(14.313325\), and the closed form, \(14.315338\), agree to within the reported standard errors. The realised volatility is identical on the two sets of paths to six decimal places, because the paths are the same objects carrying different weights — the numerical demonstration that a measure change cannot move \(\sigma\). And the last three lines show that <em>any</em> physical drift gives the same price once the matching \(\lambda\) is used: \(14.312764\), \(14.313325\), \(14.316279\) for \(\mu=0.11,0.04,-0.06\), which is the statement that \(\mu\) is not an input to an option price, verified rather than asserted.</p>
+<p>One honest caveat about efficiency. The three standard errors are \(0.011144\), \(0.014273\) and \(0.020547\), so reweighting is <em>more</em> efficient here than direct risk-neutral simulation and much less efficient when the tilt runs the other way. That is not a property of measure change but of importance sampling: a positive \(\lambda\) means the physical paths spend more time in the money, where the payoff lives, so the weighted sample is better targeted. With \(\mu=-0.06\) the physical paths mostly finish worthless and the estimator relies on a few heavily weighted draws. Deliberately choosing the sampling measure to concentrate draws where the payoff is large is a variance-reduction technique in its own right, and this arithmetic is why it works.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A share has \(\mu=0.09\), \(r=0.03\) and \(\sigma=0.25\), with \(T=1\). (a) Compute the market price of risk \(\lambda\). (b) By how many standard deviations does the drift of \(\ln S\) shift when moving from \(\mathbb{P}\) to \(\mathbb{Q}\), over the whole year? (c) The \(\mathbb{Q}\)-probability of finishing above a level is \(0.40\), so \(d_2=\Phi^{-1}(0.40)=-0.253347\). Compute the physical probability of the same event. (d) State in one sentence what happens to \(\sigma\) under the change of measure and why.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\lambda=(\mu-r)/\sigma=(0.09-0.03)/0.25=0.06/0.25=0.24\).</p>
+<p>(b) The drift of \(\ln S\) moves from \(\mu-\tfrac12\sigma^{2}\) to \(r-\tfrac12\sigma^{2}\), a change of \(\mu-r=0.06\) per year, that is \(0.06\) over the year. In units of the log's standard deviation \(\sigma\sqrt T=0.25\), that is \(0.06/0.25=0.24\) standard deviations — which is \(\lambda\sqrt T=0.24\times1=0.24\), as it must be.</p>
+<p>(c) The physical probability uses the same threshold with the drift raised by \(\lambda\sqrt T\): \(\Phi(-0.253347+0.24)=\Phi(-0.013347)=0.494675\). So an event with a 40% risk-neutral probability has a 49.5% physical probability — a gap of 9.5 percentage points from a risk premium of six points a year.</p>
+<p>(d) It does not change: volatility is the quadratic variation of a single path, and reweighting how likely each path is cannot alter what any individual path looks like.</p>
+</div></details>
+</div>
+
+<h2>Monte Carlo valuation with error bars</h2>
+<p>With the measure settled, a price is an expectation and an expectation is a statistics problem. Draw \(N\) independent standard normals, form \(S_T=S_0\exp[(r-\tfrac12\sigma^{2})T+\sigma\sqrt T Z]\), discount the payoff, and take the mean. The estimator is unbiased, so the only question is how noisy it is — and that question has a numerical answer, which should always be reported alongside the price.</p>
+<p>With \(S_0=100\), \(K=95\), \(r=0.04\), \(\sigma=0.30\), \(T=0.75\), the closed form gives \(14.315338\). Plain Monte Carlo on 100,000 draws returns \(14.331263\) with a standard error of \(0.064011\) and a 95% interval of \([14.205803,\ 14.456723]\), which contains the true value. Two refinements sharpen it substantially, and both are measured in the lab below:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Estimator</th><th>Estimate</th><th>Standard error</th><th>95% interval</th><th>Draws</th><th>Efficiency vs plain</th></tr></thead>
+<tbody>
+<tr><td>Plain Monte Carlo</td><td>14.331263</td><td>0.064011</td><td>[14.205803, 14.456723]</td><td>100,000</td><td>1.000×</td></tr>
+<tr><td>Antithetic variates</td><td>14.311048</td><td>0.032058</td><td>[14.248215, 14.373882]</td><td>200,000</td><td>1.993×</td></tr>
+<tr><td>Control variate on \(S_T\)</td><td>14.305598</td><td>0.022104</td><td>[14.262275, 14.348921]</td><td>100,000</td><td>8.386×</td></tr>
+<tr><td>Both together</td><td>14.304924</td><td>0.007650</td><td>[14.289930, 14.319918]</td><td>200,000</td><td>35.008×</td></tr>
+<tr><td>Closed form</td><td>14.315338</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+</tbody>
+</table>
+</div>
+<p>All four intervals contain the closed-form value, and the efficiency column is adjusted for the extra work each method costs, so the numbers are comparable. Two of them can be predicted before running anything. The control variate uses \(S_T\), whose risk-neutral mean \(S_0e^{rT}=103.045453\) is known exactly; the theory says the variance falls by the factor \(1-\rho^{2}\), and with a measured correlation of \(0.938488\) between the discounted payoff and \(S_T\) that predicts \(1/(1-0.938488^{2})=8.386\) — against a measured \(8.386\). Antithetic pairing has efficiency \(1/(1+\rho_{\text{pair}})\), and with a measured within-pair correlation of \(-0.496699\) that predicts \(1.987\) against a measured \(1.993\). Agreement of measurement with theory at that level is the evidence that the implementation is right.</p>
+<p><strong>How many paths.</strong> The per-path standard deviation of the discounted payoff here is \(20.242056\), so the half-width of a 95% interval is \(1.959964\times20.242056/\sqrt N\). Requiring 0.10 needs 157,402 draws; 0.05 needs 629,607; and 0.01 needs 15,740,165. The scaling is the whole story: each factor of ten in accuracy costs a factor of one hundred in paths. With antithetic pairing and the control variate the same targets need 4,497, 17,985 and 449,618 draws — the last is a 35-fold saving, which on a real pricing library is the difference between an overnight job and an interactive one.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A Monte Carlo run with 250,000 paths reports a price of \(7.4213\) with a per-path standard deviation of \(10.20\). (a) Compute the standard error and the 95% confidence interval. (b) How many paths are needed for a half-width of \(0.01\)? (c) A control variate with correlation \(0.95\) to the payoff is introduced. By what factor does the variance fall, and how many paths are then needed for the same half-width?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\widehat{\operatorname{se}}=10.20/\sqrt{250000}=10.20/500=0.0204\). The half-width is \(1.959964\times0.0204=0.039983\), so the interval is \([7.381317,\ 7.461283]\).</p>
+<p>(b) Requiring \(1.959964\times10.20/\sqrt N\le0.01\) gives \(\sqrt N\ge1.959964\times1020=1999.163\), so \(N\ge3996653.6\), that is \(3{,}996{,}654\) paths. Sanity check by scaling: the half-width must fall by a factor \(0.039983/0.01=3.9983\), so \(N\) must rise by \(3.9983^{2}=15.987\), and \(250000\times15.987=3{,}996{,}654\) ✓.</p>
+<p>(c) The variance falls by \(1-\rho^{2}=1-0.9025=0.0975\), a reduction of \(1/0.0975=10.256\) times. The required paths fall in the same proportion: \(3996654\times0.0975=389{,}674\) paths. The standard deviation falls by \(\sqrt{0.0975}=0.312250\), not by \(0.0975\) — confusing the two is the commonest slip in reporting a variance reduction.</p>
+</div></details>
+</div>
+
+<h2>Two errors, not one: discretisation against sampling</h2>
+<p>A simulated price carries two errors with different characters. The <strong>statistical</strong> error is random, is reported by the standard error, and falls like \(1/\sqrt N\). The <strong>discretisation</strong> error is a bias from stepping the process approximately; it does not fall at all as \(N\) grows, and a large-\(N\) run with a coarse step reports a wrong number with a small standard error, which is the worst of both worlds.</p>
+<p>For geometric Brownian motion the bias can be removed entirely, because the exact solution of the stochastic differential equation is available: \(S_{k+1}=S_k\exp[(r-\tfrac12\sigma^{2})h+\sigma\sqrt h Z]\) is an exact draw from the true transition law for <em>any</em> step size, including one giant step to \(T\). Euler–Maruyama, \(S_{k+1}=S_k(1+rh+\sigma\sqrt h Z)\), is the general-purpose alternative for processes without a closed form, and it is biased. Running the two side by side on common random numbers isolates the bias from the noise, and it behaves as the theory of weak convergence predicts — proportional to \(h\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Steps</th><th>\(h\)</th><th>Euler price</th><th>Exact price</th><th>Bias</th><th>se(bias)</th><th>Bias / \(h\)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.75000</td><td>14.432413</td><td>14.333128</td><td>+0.099285</td><td>0.005861</td><td>+0.1324</td></tr>
+<tr><td>4</td><td>0.18750</td><td>14.424721</td><td>14.341193</td><td>+0.083528</td><td>0.002901</td><td>+0.4455</td></tr>
+<tr><td>16</td><td>0.04688</td><td>14.266564</td><td>14.242585</td><td>+0.023979</td><td>0.001500</td><td>+0.5115</td></tr>
+<tr><td>64</td><td>0.01172</td><td>14.318059</td><td>14.311578</td><td>+0.006481</td><td>0.000758</td><td>+0.5530</td></tr>
+<tr><td>256</td><td>0.00293</td><td>14.357164</td><td>14.355595</td><td>+0.001569</td><td>0.000379</td><td>+0.5357</td></tr>
+</tbody>
+</table>
+</div>
+<p>Read the last column: from 16 steps onwards the ratio bias/\(h\) settles near \(0.55\), so the bias is proportional to \(h\) and halving the step halves it. That is weak order 1. Read the third and fourth columns together: the Euler and exact prices at 16 steps are both near \(14.25\), well away from the closed form \(14.315338\), because both share the same 500,000 random draws and that particular sample happens to sit low — sampling error, common to both, which the paired difference removes. This is the reason the bias must be measured by pairing rather than by comparing each column with the closed form: the paired standard error at 256 steps is \(0.000379\), while the standard error of either column alone is around \(0.03\), eighty times larger.</p>
+<p>Two practical conclusions. First, use the exact scheme whenever it exists; for a European claim on a single geometric Brownian motion, one exact step is both faster and unbiased, and any multi-step simulation of such a payoff is wasted work. Second, when a scheme must be approximate, decide the step size by measuring the bias rather than by intuition, and stop refining when the bias falls below the standard error you can afford — refining further spends effort on an error that is no longer binding.</p>
+
+<div class="full-only">
+<h2>Monte Carlo in code, with variance reduction measured</h2>
+<p>The blocks continue from blocks 1 and 2 above and share their variables. Every output is the printed output of the block above it, with fixed seeds.</p>
+<p><strong>Block 3 — the four estimators.</strong> The control coefficient \(b\) is fitted from the same sample, which introduces a bias of order \(1/N\) that is negligible at these sample sizes; a pilot run can be used to fit \(b\) if that bias matters.</p>
+<pre><code>print()
+print("BLOCK 3 - Monte Carlo with antithetic variates and a control variate")
+m = 100_000
+g = np.random.default_rng(20260805)
+Zc = g.standard_normal(m)
+disc = exp(-r * T)
+term = lambda z: S0 * np.exp((r - 0.5 * sig**2) * T + sig * sqrt(T) * z)
+
+def report(name, x, draws):
+    est, se = x.mean(), x.std(ddof=1) / sqrt(len(x))
+    print(f"  {name:&lt;30} {est:10.6f}  se {se:.6f}"
+          f"  95% CI [{est-1.959964*se:.6f}, {est+1.959964*se:.6f}]"
+          f"  error {est-C_bs:+.6f}  draws {draws:,}")
+    return se
+
+Sa, Sb = term(Zc), term(-Zc)
+pay_a, pay_b = disc * np.maximum(Sa - K, 0.0), disc * np.maximum(Sb - K, 0.0)
+se_plain = report("plain Monte Carlo", pay_a, m)
+anti = 0.5 * (pay_a + pay_b)
+se_anti = report("antithetic (m pairs)", anti, 2 * m)
+b = np.cov(pay_a, Sa, ddof=1)[0, 1] / np.var(Sa, ddof=1)
+ctrl = pay_a - b * (Sa - S0 * exp(r * T))
+se_ctrl = report("control variate on S_T", ctrl, m)
+rho_c = np.corrcoef(pay_a, Sa)[0, 1]
+print(f"      fitted b = {b:.6f}   corr(discounted payoff, S_T) = {rho_c:.6f}"
+      f"   1/(1-rho^2) = {1/(1-rho_c**2):.6f}")
+anti_S = 0.5 * (Sa + Sb)
+b2 = np.cov(anti, anti_S, ddof=1)[0, 1] / np.var(anti_S, ddof=1)
+both = anti - b2 * (anti_S - S0 * exp(r * T))
+se_both = report("antithetic + control", both, 2 * m)
+print("  work-adjusted variance-reduction factors against plain Monte Carlo:")
+print(f"    antithetic       {(se_plain/se_anti)**2/2:8.3f}x")
+print(f"    control variate  {(se_plain/se_ctrl)**2:8.3f}x")
+print(f"    both             {(se_plain/se_both)**2/2:8.3f}x")
+for tol in (0.10, 0.05, 0.01):
+    n_plain = int(np.ceil((1.959964 * pay_a.std(ddof=1) / tol)**2))
+    n_both = int(np.ceil(2 * (1.959964 * both.std(ddof=1) / tol)**2))
+    print(f"  draws for a 95% CI half-width of {tol:4.2f}:  plain {n_plain:&gt;12,}"
+          f"   antithetic+control {n_both:&gt;10,}")</code></pre>
+<pre class="expected-output">BLOCK 3 - Monte Carlo with antithetic variates and a control variate
+  plain Monte Carlo               14.331263  se 0.064011  95% CI [14.205803, 14.456723]  error +0.015924  draws 100,000
+  antithetic (m pairs)            14.311048  se 0.032058  95% CI [14.248215, 14.373882]  error -0.004290  draws 200,000
+  control variate on S_T          14.305598  se 0.022104  95% CI [14.262275, 14.348921]  error -0.009741  draws 100,000
+      fitted b = 0.696645   corr(discounted payoff, S_T) = 0.938488   1/(1-rho^2) = 8.386388
+  antithetic + control            14.304924  se 0.007650  95% CI [14.289930, 14.319918]  error -0.010414  draws 200,000
+  work-adjusted variance-reduction factors against plain Monte Carlo:
+    antithetic          1.993x
+    control variate     8.386x
+    both               35.008x
+  draws for a 95% CI half-width of 0.10:  plain      157,402   antithetic+control      4,497
+  draws for a 95% CI half-width of 0.05:  plain      629,607   antithetic+control     17,985
+  draws for a 95% CI half-width of 0.01:  plain   15,740,165   antithetic+control    449,618</pre>
+<p>The measured control-variate factor \(8.386\) matches the theoretical \(1/(1-\rho^{2})=8.386388\) to three decimal places, which is worth pausing on: the theory says that regressing the payoff on any known-mean quantity removes the proportion \(\rho^{2}\) of the variance, so the search for a good control variate is a search for high correlation and nothing else. The fitted coefficient \(b=0.696645\) is a regression slope — with a discounted payoff and a control both in price units, it is dimensionless and lies below one because the payoff is flat below the strike and slopes at \(e^{-rT}\) above it, so on average it moves less than one-for-one with \(S_T\).</p>
+<p><strong>Block 4 — the discretisation experiment.</strong> The two schemes are driven by the <em>same</em> Brownian increments, which is what makes the difference a clean measurement of bias.</p>
+<pre><code>print()
+print("BLOCK 4 - discretisation bias: exact GBM stepping against Euler-Maruyama")
+print("  500,000 paths, common random numbers, so the gap is bias and not noise")
+print("   steps        h    Euler price   exact price       bias   se(bias)   bias/h")
+for steps in (1, 2, 4, 8, 16, 32, 64, 128, 256):
+    gg = np.random.default_rng(4242)
+    npath, h = 500_000, T / steps
+    Se, Sx = np.full(npath, S0), np.full(npath, S0)
+    for _ in range(steps):
+        dW = sqrt(h) * gg.standard_normal(npath)
+        Se = Se + r * Se * h + sig * Se * dW                   # Euler-Maruyama
+        Sx = Sx * np.exp((r - 0.5 * sig**2) * h + sig * dW)    # exact GBM step
+    pe = disc * np.maximum(Se - K, 0.0)
+    px = disc * np.maximum(Sx - K, 0.0)
+    dfc = pe - px
+    print(f"  {steps:&gt;6} {h:8.5f} {pe.mean():12.6f} {px.mean():13.6f} {dfc.mean():+10.6f}"
+          f" {dfc.std(ddof=1)/sqrt(npath):9.6f} {dfc.mean()/h:+8.4f}")
+print(f"  closed form {C_bs:.6f}; exact stepping carries no discretisation bias at any step count")</code></pre>
+<pre class="expected-output">BLOCK 4 - discretisation bias: exact GBM stepping against Euler-Maruyama
+  500,000 paths, common random numbers, so the gap is bias and not noise
+   steps        h    Euler price   exact price       bias   se(bias)   bias/h
+       1  0.75000    14.432413     14.333128  +0.099285  0.005861  +0.1324
+       2  0.37500    14.458193     14.338442  +0.119751  0.004033  +0.3193
+       4  0.18750    14.424721     14.341193  +0.083528  0.002901  +0.4455
+       8  0.09375    14.332591     14.287686  +0.044905  0.002100  +0.4790
+      16  0.04688    14.266564     14.242585  +0.023979  0.001500  +0.5115
+      32  0.02344    14.290240     14.277405  +0.012835  0.001066  +0.5476
+      64  0.01172    14.318059     14.311578  +0.006481  0.000758  +0.5530
+     128  0.00586    14.345240     14.341750  +0.003490  0.000536  +0.5956
+     256  0.00293    14.357164     14.355595  +0.001569  0.000379  +0.5357
+  closed form 14.315338; exact stepping carries no discretisation bias at any step count</pre>
+<p>The first two rows do not follow the pattern: with one or two steps the expansion the order-of-convergence result relies on is not accurate, and at \(h=0.75\) an Euler step is not a small perturbation of anything. From 16 steps the ratio settles between \(0.51\) and \(0.60\), and the residual wobble is consistent with the paired standard errors in the previous column — at 256 steps the bias is \(0.001569\) with a standard error of \(0.000379\), so the ratio \(0.5357\) carries an uncertainty of about \(\pm0.13\).</p>
+<p><strong>Block 5 — a stability failure that a plot would not reveal.</strong> Euler stepping multiplies by \((1+rh+\sigma\sqrt h Z)\), which is negative whenever \(Z<-(1+rh)/(\sigma\sqrt h)\). The exact scheme multiplies by an exponential and cannot produce a negative price at any step size.</p>
+<pre><code>print()
+print("BLOCK 5 - numerical stability: Euler can put the price below zero, exact stepping cannot")
+for vol, steps in ((0.30, 1), (0.30, 2), (0.80, 1), (0.80, 2)):
+    h = T / steps
+    thr = -(1 + r * h) / (vol * sqrt(h))
+    gg = np.random.default_rng(4242)
+    npath = 500_000
+    Se = np.full(npath, S0)
+    Sx = np.full(npath, S0)
+    for _ in range(steps):
+        dW = sqrt(h) * gg.standard_normal(npath)
+        Se = Se + r * Se * h + vol * Se * dW
+        Sx = Sx * np.exp((r - 0.5 * vol**2) * h + vol * dW)
+    print(f"  sigma={vol:.2f}, {steps} step(s) of h={h:.5f}: a step turns the price non-positive"
+          f" when Z &lt; {thr:.4f}, probability {norm.cdf(thr):.6f} per step")
+    print(f"      Euler paths ending at or below zero: {(Se &lt;= 0).sum():&gt;6} of {npath:,}"
+          f"  ({100*(Se &lt;= 0).mean():.4f}%)   exact-stepping paths: {(Sx &lt;= 0).sum()}")</code></pre>
+<pre class="expected-output">BLOCK 5 - numerical stability: Euler can put the price below zero, exact stepping cannot
+  sigma=0.30, 1 step(s) of h=0.75000: a step turns the price non-positive when Z &lt; -3.9645, probability 0.000037 per step
+      Euler paths ending at or below zero:     13 of 500,000  (0.0026%)   exact-stepping paths: 0
+  sigma=0.30, 2 step(s) of h=0.37500: a step turns the price non-positive when Z &lt; -5.5250, probability 0.000000 per step
+      Euler paths ending at or below zero:      0 of 500,000  (0.0000%)   exact-stepping paths: 0
+  sigma=0.80, 1 step(s) of h=0.75000: a step turns the price non-positive when Z &lt; -1.4867, probability 0.068550 per step
+      Euler paths ending at or below zero:  34293 of 500,000  (6.8586%)   exact-stepping paths: 0
+  sigma=0.80, 2 step(s) of h=0.37500: a step turns the price non-positive when Z &lt; -2.0719, probability 0.019139 per step
+      Euler paths ending at or below zero:  18742 of 500,000  (3.7484%)   exact-stepping paths: 0</pre>
+<p>At a plausible 30% volatility with one annual-scale step the failure rate is \(2.6\times10^{-5}\), against a predicted \(3.678\times10^{-5}\) — rare enough to survive casual testing and frequent enough to appear in a large production run. At 80% volatility, which a single-name equity can reach in a crisis, \(6.8586\%\) of paths end at or below zero against a predicted per-step probability of \(6.8550\%\), agreement to four decimal places. A negative price makes \(\max(S_T-K,0)\) return zero, so the pricer keeps working and silently understates the value; there is no exception to catch. Refining the step fixes it — the failure probability falls from 6.86% to 3.75% when the step is halved — but the correct fix for geometric Brownian motion is to step exactly, and for processes such as the square-root variance model to use a scheme built to preserve positivity.</p>
+<p><strong>Block 6 — antithetic variates can hurt.</strong> The efficiency of antithetic pairing is \(1/(1+\rho)\) where \(\rho\) is the correlation between the two halves of a pair. A payoff that is monotone in \(Z\) gives \(\rho<0\) and a gain; a payoff that is symmetric in \(Z\) gives \(\rho>0\) and a loss.</p>
+<pre><code>print()
+print("BLOCK 6 - when antithetic variates stop helping")
+F = S0 * exp(r * T)
+for name, strike, payoff in (("call, K = 95", 95.0, lambda s, k: np.maximum(s - k, 0.0)),
+                             ("straddle at the forward", F, lambda s, k: np.abs(s - k)),
+                             ("(S_T - F)^2 / 100", F, lambda s, k: (s - k)**2 / 100.0)):
+    a_ = disc * payoff(term(Zc), strike)
+    b_ = disc * payoff(term(-Zc), strike)
+    pair = 0.5 * (a_ + b_)
+    rho = np.corrcoef(a_, b_)[0, 1]
+    se_pair = pair.std(ddof=1) / sqrt(m)
+    se_plain2 = a_.std(ddof=1) / sqrt(2 * m)     # 2m independent plain draws
+    print(f"  {name:&lt;24} rho(pair) {rho:+.6f}   se antithetic {se_pair:.6f}"
+          f"   se plain on 2m draws {se_plain2:.6f}   efficiency {(se_plain2/se_pair)**2:6.3f}x"
+          f"   1/(1+rho) = {1/(1+rho):6.3f}")</code></pre>
+<pre class="expected-output">BLOCK 6 - when antithetic variates stop helping
+  call, K = 95             rho(pair) -0.496699   se antithetic 0.032058   se plain on 2m draws 0.045263   efficiency  1.993x   1/(1+rho) =  1.987
+  straddle at the forward  rho(pair) +0.836661   se antithetic 0.050028   se plain on 2m draws 0.036947   efficiency  0.545x   1/(1+rho) =  0.544
+  (S_T - F)^2 / 100        rho(pair) +0.545348   se antithetic 0.035939   se plain on 2m draws 0.029099   efficiency  0.656x   1/(1+rho) =  0.647
+</pre>
+<p>The call gains a factor of \(1.993\), close to the predicted \(1.987\). The straddle <em>loses</em>: its efficiency is \(0.545\), so the antithetic estimator needs nearly twice the draws of plain sampling for the same accuracy. The reason is visible in the correlation. A straddle at the forward pays roughly \(|S_T-F|\), which is large when \(Z\) is large in either direction, so a draw and its mirror have similar payoffs and pairing them removes almost no noise while halving the number of independent observations. The rule that follows is worth stating as a rule: pair antithetically when the payoff is monotone in the driving shock, and measure the within-pair correlation before assuming a gain.</p>
+
+<h2>Debugging task — a confidence interval that is not one</h2>
+<p>This is a <strong>debugging task</strong>. The block below computes the antithetic estimate correctly and then computes its standard error by treating the \(2m\) individual payoffs as an independent sample. Nothing raises an error and the number printed is of a plausible size. Run it, work out why the reported interval is not a valid 95% interval, and — this is the part that matters — work out in which direction the error goes and whether that direction is always the same.</p>
+<pre><code>print()
+print("BROKEN BLOCK - an antithetic standard error computed the wrong way")
+all_pay = np.concatenate([pay_a, pay_b])
+est = all_pay.mean()
+se_wrong = all_pay.std(ddof=1) / sqrt(len(all_pay))          # &lt;-- suspect line
+se_right = anti.std(ddof=1) / sqrt(len(anti))
+print(f"  estimate {est:.6f}  (identical to the pair-average estimate {anti.mean():.6f})")
+print(f"  se treating the 2m draws as independent : {se_wrong:.6f}")
+print(f"  se from the m pair averages             : {se_right:.6f}")
+print(f"  ratio se_right/se_wrong = {se_right/se_wrong:.6f}"
+      f"   sqrt(1 + rho) = {sqrt(1 + np.corrcoef(pay_a, pay_b)[0,1]):.6f}")
+print(f"  correlation within a pair = {np.corrcoef(pay_a, pay_b)[0,1]:+.6f}")
+print(f"  wrong 95% CI [{est-1.959964*se_wrong:.6f}, {est+1.959964*se_wrong:.6f}]")
+print(f"  right 95% CI [{anti.mean()-1.959964*se_right:.6f}, {anti.mean()+1.959964*se_right:.6f}]")
+print(f"  closed form {C_bs:.6f}")</code></pre>
+<pre class="expected-output">BROKEN BLOCK - an antithetic standard error computed the wrong way
+  estimate 14.311048  (identical to the pair-average estimate 14.311048)
+  se treating the 2m draws as independent : 0.045188
+  se from the m pair averages             : 0.032058
+  ratio se_right/se_wrong = 0.709441   sqrt(1 + rho) = 0.709437
+  correlation within a pair = -0.496699
+  wrong 95% CI [14.222481, 14.399616]
+  right 95% CI [14.248215, 14.373882]
+  closed form 14.315338</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> The \(2m\) payoffs are not an independent sample: each pair \((X_i,X_i')\) is built from \(Z_i\) and \(-Z_i\), so the two halves are dependent by construction. The valid unit of observation is the pair average, and the standard error must be computed from the \(m\) pair averages:</p>
+<pre><code>se_right = anti.std(ddof=1) / sqrt(len(anti))</code></pre>
+<p>The point estimate is unaffected — the mean of the \(2m\) payoffs equals the mean of the \(m\) pair averages exactly, and the output confirms both are \(14.311048\). Only the uncertainty statement is wrong.</p>
+<p><strong>The size and direction of the error.</strong> If \(\rho\) is the within-pair correlation, then \(\operatorname{Var}(\text{pair average})=\sigma^{2}(1+\rho)/2\), so the correct standard error is \(\sigma\sqrt{(1+\rho)/(2m)}\) while the naive one is \(\sigma/\sqrt{2m}\); their ratio is \(\sqrt{1+\rho}\). The output shows \(0.709441\) measured against \(\sqrt{1-0.496699}=0.709437\) predicted — agreement to five decimal places, which identifies the mechanism beyond doubt.</p>
+<p><strong>The direction is not always the same, and that is the danger.</strong> Here \(\rho<0\), so \(\sqrt{1+\rho}<1\) and the naive standard error is too <em>large</em>: the reported interval \([14.222481,\ 14.399616]\) is wider than the correct \([14.248215,\ 14.373882]\), and the mistake is merely wasteful. But block 6 showed a straddle with \(\rho=+0.836661\), where \(\sqrt{1+\rho}=1.355\): there the naive standard error would be 26% too <em>small</em> and the reported interval would have well under its nominal coverage. A rule that "the naive standard error is conservative" is therefore false in general; it depends on the sign of a correlation the analyst has usually not measured.</p>
+<p><strong>The habit that prevents it.</strong> Whenever a variance-reduction scheme creates dependence between draws — antithetic pairing, stratification, common random numbers across scenarios — reduce each dependent group to one number first and then apply the standard-error formula to those numbers. The general form is batching: split the run into independent batches, average within each, and compute the standard error across batches. It is correct whatever dependence exists inside a batch, and it costs nothing.</p>
+</details>
+</div>
+
+<h2>When simulation is the right tool, and when it is not</h2>
+<p>The choice between simulation, a lattice and a partial differential equation is decided by three questions, and by counting.</p>
+<p><strong>How many state variables?</strong> A grid method discretises each state variable, so its cost is \(n^{d}\) for \(d\) variables at \(n\) points each. At \(n=100\): one variable is 100 nodes, two is \(10^{4}\), three is \(10^{6}\) — all comfortable — five is \(10^{10}\) and ten is \(10^{20}\), which is beyond any computation. Monte Carlo's error is \(1.96\,\sigma/\sqrt N\), and \(\sigma\) depends on the payoff, not on the number of state variables. Simulating a basket option on twenty correlated shares costs twenty draws per path rather than one, a linear increase, against a grid cost of \(100^{20}\). This asymmetry, and not any subtlety, is why simulation dominates in high dimensions.</p>
+<p><strong>Is the payoff path-dependent?</strong> An Asian option on the average price, a lookback on the maximum, a barrier that can knock out at any moment, a structured note with a coupon that depends on the whole history — all are natural in simulation, because a path is exactly what a simulation produces. A grid method has to enlarge the state to carry the running average or the running maximum, which adds a dimension and multiplies the cost by \(n\).</p>
+<p><strong>Is there early exercise?</strong> Here the ranking reverses. An American option requires comparing exercise against continuation at every node, and a lattice or grid does this directly because it computes the continuation value everywhere as part of the backward sweep — the same backward induction met in <a href="../../year-2/operations-research/lesson-05-dynamic-programming-bellman.html">Operations Research lesson 5</a>. A simulation runs forwards and does not know the continuation value, so it must estimate it by regressing realised continuation payoffs on the current state, which is the Longstaff–Schwartz method: workable, widely used, and carrying a bias whose size depends on the regression basis chosen.</p>
+<p><strong>Two more considerations.</strong> Greeks are harder in simulation: a naive bump-and-revalue with independent seeds produces a difference of two noisy numbers divided by a small bump, which can be worse than useless, so common random numbers, pathwise derivatives or likelihood-ratio estimators are needed. A grid, by contrast, produces \(\Delta\) and \(\Gamma\) as by-products of the solution. And the \(1/\sqrt N\) rate is slow — a factor of ten in accuracy costs a hundred times the work — which is why quasi-Monte Carlo with low-discrepancy sequences, which approaches \(1/N\) in moderate dimension, is standard in production libraries.</p>
+<p>A workable rule: one or two state variables with early exercise, use a lattice or a grid; one or two without path dependence, use the closed form if it exists and a grid otherwise; three or more state variables, or genuine path dependence, use simulation and report a standard error. Where both are available, run both — agreement between a grid and a simulation is the strongest routine evidence a pricing library can produce, because the two methods fail in different ways.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Mixing the two measures.</strong> Four faces. (i) Simulating with the physical drift \(\mu\) and discounting at \(r\), which prices nothing — the estimate is neither an expected payoff nor a price. (ii) Reading \(N(d_2)\) as the probability that the option finishes in the money; it is the \(\mathbb{Q}\)-probability, which on the example above is \(0.572599\) against a physical \(0.649906\). (iii) Using risk-neutral probabilities to compute Value at Risk or an expected shortfall, which are questions about what happens and belong to \(\mathbb{P}\). (iv) Treating a default probability implied by a credit spread as a physical default rate, which overstates it by the credit risk premium. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reporting a simulated number without its error, or with the wrong error.</strong> Three specific slips. (i) Quoting a Monte Carlo price to six decimal places when the standard error is in the second — the plain estimate above is \(14.331263\) with a standard error of \(0.064011\), so only the first three digits carry information. (ii) Computing a standard error from dependent draws, as the debugging task shows, where the error can go in either direction depending on the sign of a correlation nobody measured. (iii) Confusing a variance reduction with a standard-error reduction: a control variate with \(\rho=0.95\) cuts the variance by \(10.26\) times and the standard error by \(3.20\) times, and quoting the first as though it were the second overstates the gain. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Treating discretisation bias as though more paths would cure it.</strong> Three faces. (i) Running an Euler scheme with a coarse step on millions of paths, producing a tight interval around a biased value — the bias at four steps above is \(+0.084\), while a million paths give a standard error near \(0.02\), so the interval excludes the truth with confidence. (ii) Using a multi-step Euler simulation for a European claim on a geometric Brownian motion, where one exact step is both faster and unbiased. (iii) Assuming a positive quantity stays positive under Euler stepping: at 80% volatility with a coarse step, 6.86% of paths ended at or below zero, and the payoff function silently returned zero for all of them. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>probability-misinterpretation</code> trap persists because both measures live in the same formulas and the notation rarely announces which is in force. The correction is notational discipline: write \(\mathbb{E}^{\mathbb{Q}}\) or \(\mathbb{E}^{\mathbb{P}}\) with an explicit superscript every time, and write the drift being simulated next to it. The self-check is a question about purpose — is this number a price or a forecast? A price is what you would pay, and prices come from replication, so they use \(\mathbb{Q}\). A forecast is what you expect to happen, and it uses \(\mathbb{P}\). A useful reflex when reading someone else's work is to look for \(\mu\): a valuation containing an expected return either is not a valuation or is using a model where the hedge fails, and either way the author owes an explanation.</p>
+<p>The <code>units-scaling</code> trap survives because a Monte Carlo run prints a number with fifteen digits and no indication of how many are real. Two habits fix it. Always compute the standard error in the same expression that computes the mean, so the two cannot become separated, and quote the price to the precision the standard error supports and no further. And whenever a variance-reduction claim is made, state whether the factor applies to the variance or to the standard error, since they differ by a square root: the 35-fold variance reduction above is a 5.9-fold reduction in the standard error, and a 35-fold saving in paths for a fixed accuracy.</p>
+<p>The <code>conditions-ignored</code> trap is diagnosed by a convergence study rather than by reasoning. Halve the step and re-run with the same seed; if the answer moves by more than the standard error, the bias is binding and more paths will not help. Then double the paths and re-run; if the answer moves by more than the standard error suggests, the sampling is binding instead. Doing both takes two extra runs and settles which error is in charge, which is information no amount of staring at a single number can supply.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Claim written as \(V_0=\mathbb{E}^{\mathbb{Q}}[e^{-rT}X_T]\), with attainability in the model confirmed.</li>
+<li>Every drift in the simulation replaced by \(r\) (or \(r-q\)); volatility left unchanged; no \(\mu\) anywhere in the pricing code.</li>
+<li>Exact stepping used wherever a closed-form transition exists; Euler reserved for processes without one.</li>
+<li>Seed fixed and recorded; common random numbers used when two variants are compared.</li>
+<li>Per-path discounted payoffs retained, not only their mean.</li>
+<li>Standard error and 95% interval reported; the price quoted only to the precision the standard error supports.</li>
+<li>Standard errors computed from independent units — pair averages or batch means, never from draws made dependent by the variance-reduction scheme.</li>
+<li>Control variate chosen for high correlation with a known mean; coefficient \(b=\operatorname{Cov}(X,C)/\operatorname{Var}(C)\); expected gain \(1/(1-\rho^{2})\) stated and then checked against the measurement.</li>
+<li>Antithetic pairing used only after checking that the payoff is monotone in the shock; within-pair correlation measured.</li>
+<li>Convergence study run in both directions: halve the step for bias, double the paths for noise.</li>
+<li>Result validated against an independent route — a closed form, a lattice, or a second scheme.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Risk-neutral valuation</td><td>\(V_0=\mathbb{E}^{\mathbb{Q}}[e^{-rT}X_T]\)</td><td>for attainable claims; \(e^{-rt}S_t\) a \(\mathbb{Q}\)-martingale</td></tr>
+<tr><td>Radon–Nikodym derivative</td><td>\(\mathbb{E}^{\mathbb{Q}}[X]=\mathbb{E}^{\mathbb{P}}[\xi X]\), \(\ \xi=d\mathbb{Q}/d\mathbb{P}>0\)</td><td>\(\mathbb{E}^{\mathbb{P}}[\xi]=1\); on a finite space \(\xi_i=q_i/p_i\)</td></tr>
+<tr><td>Binomial \(q\)</td><td>\(q=\dfrac{R-d}{u-d}\)</td><td>needs \(d&lt;R&lt;u\); the physical \(p\) never enters the price</td></tr>
+<tr><td>SDF and \(\xi\)</td><td>\(m=\xi/R\), so \(\mathbb{E}^{\mathbb{Q}}[X]/R=\mathbb{E}^{\mathbb{P}}[mX]\)</td><td>\(R_f=1/\mathbb{E}^{\mathbb{P}}[m]\)</td></tr>
+<tr><td>Girsanov density</td><td>\(\xi_T=\exp(-\lambda W_T^{\mathbb{P}}-\tfrac12\lambda^{2}T)\)</td><td>an exponential martingale; \(\mathbb{E}^{\mathbb{P}}[\xi_T]=1\)</td></tr>
+<tr><td>Market price of risk</td><td>\(\lambda=\dfrac{\mu-r}{\sigma}\)</td><td>\(W^{\mathbb{Q}}_t=W^{\mathbb{P}}_t+\lambda t\); drift \(\mu\to r\), \(\sigma\) unchanged</td></tr>
+<tr><td>Exercise probabilities</td><td>\(\mathbb{Q}\): \(\Phi(d_2)\); \(\mathbb{P}\): \(\Phi(d_2+\lambda\sqrt T)\)</td><td>the physical probability is the larger when \(\mu>r\)</td></tr>
+<tr><td>Monte Carlo estimator</td><td>\(\hat V=\frac1N\sum X^{(i)}\), \(\ \widehat{\operatorname{se}}=s/\sqrt N\)</td><td>95% interval \(\hat V\pm1.959964\,\widehat{\operatorname{se}}\)</td></tr>
+<tr><td>Required sample size</td><td>\(N=\bigl(1.959964\,s/\varepsilon\bigr)^{2}\)</td><td>ten times the accuracy costs a hundred times the paths</td></tr>
+<tr><td>Control variate</td><td>\(X-b(C-\mathbb{E}[C])\), \(\ b=\dfrac{\operatorname{Cov}(X,C)}{\operatorname{Var}(C)}\)</td><td>variance falls by \(1-\rho^{2}\); factor \(1/(1-\rho^{2})\)</td></tr>
+<tr><td>Antithetic efficiency</td><td>\(1/(1+\rho_{\text{pair}})\)</td><td>a gain when \(\rho<0\), a loss when \(\rho>0\)</td></tr>
+<tr><td>Exact GBM step</td><td>\(S_{k+1}=S_k e^{(r-\sigma^{2}/2)h+\sigma\sqrt h Z}\)</td><td>unbiased at any \(h\); stays positive</td></tr>
+<tr><td>Euler–Maruyama step</td><td>\(S_{k+1}=S_k(1+rh+\sigma\sqrt h Z)\)</td><td>weak order 1: bias \(O(h)\); can go negative</td></tr>
+<tr><td>Euler positivity failure</td><td>\(\Pr\bigl(Z<-(1+rh)/(\sigma\sqrt h)\bigr)\) per step</td><td>\(6.86\%\) at \(\sigma=0.80\), \(h=0.75\)</td></tr>
+<tr><td>Grid versus simulation</td><td>grid cost \(n^{d}\); simulation error \(\propto N^{-1/2}\)</td><td>simulation wins for \(d\ge3\) or path dependence</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>A risk-neutral price is a statement about the cost of replication, not a forecast, and the whole apparatus of this page rests on that reading. It follows that a \(\mathbb{Q}\)-expectation should never be quoted as an expectation of anything that will happen: the risk-neutral probability of a crash exceeds the physical one, and the gap is the price of insurance rather than a disagreement about the world. It follows too that the price is only as good as the claim's attainability. In an incomplete market — one with jumps, with stochastic volatility that is not itself traded, or with trading restrictions — there are many equivalent martingale measures, no unique price, and a genuine interval of no-arbitrage values. Quoting a single number in such a market means a measure has been chosen, and the choice is a modelling judgement about how the unhedgeable risk is priced. That judgement belongs in the write-up.</p>
+<p>Four limitations to state whenever a simulated valuation is used. <strong>The model is an input, not an output</strong>: a simulation under geometric Brownian motion returns the Black–Scholes answer with error bars, and the error bars describe sampling noise rather than model risk, which is invariably the larger of the two. <strong>The \(1/\sqrt N\) rate is slow</strong>, so a demand for high precision is a demand for a great deal of computation, and the honest response to a request for six decimal places is usually to ask why. <strong>Pseudo-random numbers are not random</strong>: modern generators are adequate for pricing, but a poor generator or a repeated seed across supposedly independent runs produces a standard error that understates the true uncertainty, and reusing a seed for a bump-and-revalue Greek is a technique rather than an error and needs to be labelled as such. <strong>Early exercise is not directly available</strong>, and the regression methods that provide it carry their own bias, which is usually downward because a poor continuation estimate makes the exercise policy suboptimal.</p>
+<p>What survives is the structure. The identity \(V_0=\mathbb{E}^{\mathbb{Q}}[e^{-rT}X_T]\) holds in every arbitrage-free model, including those with jumps and stochastic volatility; what changes across models is the dynamics under \(\mathbb{Q}\) and whether \(\mathbb{Q}\) is unique. The discipline of reporting an interval rather than a number, of separating bias from noise, and of validating against an independent route belongs to any numerical work at all, and it transfers directly to the econometric simulation of <a href="../../year-2/econometrics-2.html">Econometrics 2</a> and to the resampling methods of <a href="../../year-2/machine-learning.html">Machine Learning</a>.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A one-period tree has \(S_0=80\), \(u=1.20\), \(d=0.85\), gross risk-free return \(R=1.03\) and physical up-probability \(p=0.6\). (a) Verify the no-arbitrage condition and compute \(q\) to six decimal places. (b) Price a call with \(K=85\) by replication, giving \(\Delta\) and the bond position. (c) Price it again as a discounted \(\mathbb{Q}\)-expectation. (d) Compute \(\xi_u\) and \(\xi_d\), verify \(\mathbb{E}^{\mathbb{P}}[\xi]=1\), and re-price by reweighting the physical probabilities. (e) Compute the stochastic discount factor in each state, verify \(1/\mathbb{E}^{\mathbb{P}}[m]=R\), and price a fourth time.</li>
+<li>A share has \(S_0=100\), \(\mu=0.11\), \(r=0.04\), \(\sigma=0.30\) and \(T=0.75\). (a) Compute the market price of risk \(\lambda\). (b) Write the \(\mathbb{Q}\)-dynamics of \(S\) and state what changed and what did not. (c) Compute the risk-neutral and physical probabilities that \(S_T\) exceeds \(K=95\), given \(d_2=0.182994\). (d) Show that the gap between the two standardised thresholds equals \(\lambda\sqrt T\), and explain in two sentences what an analyst who reads \(\Phi(d_2)\) as a forecast gets wrong and in which direction.</li>
+<li>A Monte Carlo pricer returns \(14.331263\) from 100,000 independent draws with a per-path standard deviation of \(20.242056\). (a) Compute the standard error and the 95% confidence interval. (b) State how many draws a half-width of \(0.01\) requires. (c) A control variate correlated \(0.938488\) with the discounted payoff is added. Compute the variance-reduction factor, the reduction in the standard error, and the new required number of draws. (d) State the general relationship between a variance-reduction factor and the saving in computation.</li>
+<li>Using Euler–Maruyama for a European call under geometric Brownian motion, the measured bias against exact stepping is \(+0.012835\) at 32 steps. (a) Predict the bias at 64, 128 and 256 steps, naming the property used. (b) The measured values are \(+0.006481\), \(+0.003490\) and \(+0.001569\). Comment on the agreement. (c) The paired standard error at 256 steps is \(0.000379\). State whether the discrepancy at 256 steps is significant. (d) Explain why the bias must be measured by pairing rather than by comparing each scheme with the closed form.</li>
+<li>For an antithetic estimator, the correlation between the two halves of a pair is \(\rho\). (a) Derive the variance of the pair average in terms of \(\rho\) and the per-draw variance \(s^{2}\). (b) Show that the efficiency against plain sampling on the same number of draws is \(1/(1+\rho)\). (c) A call gives \(\rho=-0.496699\) and a straddle at the forward gives \(\rho=+0.836661\). Compute both efficiencies and say what each means in practice. (d) Explain why a straddle behaves this way.</li>
+<li>A structured note pays a coupon that depends on the path of four correlated indices over three years, observed monthly, and may be redeemed early by the issuer at two fixed dates. (a) Count the state variables a grid method would need and compute the number of nodes at 100 points per dimension. (b) State which numerical method you would use for the path-dependent part and why. (c) State what the early-redemption feature adds and how it is handled in simulation. (d) Name two validation checks you would run before quoting a price.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> No arbitrage requires \(d&lt;R&lt;u\): \(0.85<1.03<1.20\) ✓. Then \(q=\dfrac{R-d}{u-d}=\dfrac{1.03-0.85}{1.20-0.85}=\dfrac{0.18}{0.35}=0.514286\), and \(1-q=0.485714\).</p>
+<p><em>(b)</em> \(S_u=96\), \(S_d=68\); \(C_u=\max(96-85,0)=11\), \(C_d=0\). The hedge ratio is \(\Delta=\dfrac{C_u-C_d}{S_u-S_d}=\dfrac{11}{28}=0.392857\). Matching the down state, \(\Delta S_d+RB=C_d\) gives \(0.392857\times68+1.03B=0\), so \(B=-26.714286/1.03=-25.936200\) — a loan of \(25.936200\). Cost today: \(0.392857\times80-25.936200=31.428571-25.936200=5.492372\). Check the up state: \(0.392857\times96+1.03\times(-25.936200)=37.714286-26.714286=11=C_u\) ✓.</p>
+<p><em>(c)</em> \(V_0=\dfrac{qC_u+(1-q)C_d}{R}=\dfrac{0.514286\times11+0.485714\times0}{1.03}=\dfrac{5.657143}{1.03}=5.492372\) ✓.</p>
+<p><em>(d)</em> \(\xi_u=q/p=0.514286/0.6=0.857143\); \(\xi_d=(1-q)/(1-p)=0.485714/0.4=1.214286\). Check: \(0.6\times0.857143+0.4\times1.214286=0.514286+0.485714=1.000000\) ✓, and both are positive, so the measures are equivalent. Reweighting: \(V_0=\dfrac{0.6\times0.857143\times11+0.4\times1.214286\times0}{1.03}=\dfrac{5.657143}{1.03}=5.492372\) ✓.</p>
+<p><em>(e)</em> \(m_u=\xi_u/R=0.857143/1.03=0.832178\); \(m_d=1.214286/1.03=1.178918\). Then \(\mathbb{E}^{\mathbb{P}}[m]=0.6\times0.832178+0.4\times1.178918=0.499307+0.471567=0.970874\), and \(1/0.970874=1.030000=R\) ✓. Price: \(V_0=\mathbb{E}^{\mathbb{P}}[mC]=0.6\times0.832178\times11+0.4\times1.178918\times0=5.492372\) ✓. Four routes, one number, and the physical probability \(p\) cancels out of every route in which it appears.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(\lambda=(\mu-r)/\sigma=(0.11-0.04)/0.30=0.07/0.30=0.233333\).</p>
+<p><em>(b)</em> Under \(\mathbb{Q}\), \(dS=rS\,dt+\sigma S\,dW^{\mathbb{Q}}=0.04\,S\,dt+0.30\,S\,dW^{\mathbb{Q}}\), where \(W^{\mathbb{Q}}_t=W^{\mathbb{P}}_t+\lambda t\). The drift changed from \(0.11\) to \(0.04\); the volatility \(0.30\) did not change, because volatility is the quadratic variation of a path and reweighting the probability attached to each path leaves the paths themselves untouched.</p>
+<p><em>(c)</em> Risk-neutral: \(\mathbb{Q}(S_T>95)=\Phi(d_2)=\Phi(0.182994)=0.572599\). Physical: replace the drift \(r-\tfrac12\sigma^{2}\) by \(\mu-\tfrac12\sigma^{2}\), which raises the standardised threshold argument by \((\mu-r)T/(\sigma\sqrt T)=\lambda\sqrt T\). Here \(\lambda\sqrt T=0.233333\times\sqrt{0.75}=0.233333\times0.866025=0.202073\), so \(\mathbb{P}(S_T>95)=\Phi(0.182994+0.202073)=\Phi(0.385067)=0.649906\).</p>
+<p><em>(d)</em> The two arguments differ by \(0.385067-0.182994=0.202073=\lambda\sqrt T\) exactly, which is the drift shift \((\mu-r)T\) expressed in units of the log's standard deviation \(\sigma\sqrt T\). An analyst who reads \(\Phi(d_2)=0.572599\) as the chance of exercise understates it by \(7.73\) percentage points, because the pricing measure has deliberately loaded probability onto the states where money is scarce. The direction is systematic whenever \(\mu>r\): risk-neutral probabilities of good outcomes are too low and of bad outcomes too high, which is why option-implied default and crash probabilities always exceed the historical frequencies they are compared with.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> \(\widehat{\operatorname{se}}=20.242056/\sqrt{100000}=20.242056/316.227766=0.064011\). The half-width is \(1.959964\times0.064011=0.125460\), so the interval is \([14.205803,\ 14.456723]\). It contains the closed-form value \(14.315338\), as it should about 95 times in 100.</p>
+<p><em>(b)</em> Requiring \(1.959964\times20.242056/\sqrt N\le0.01\) gives \(\sqrt N\ge3967.370\), so \(N\ge15{,}740{,}026\); the run reported in the lab, which computes the same quantity from the unrounded sample standard deviation, gives \(15{,}740{,}165\). Either way, roughly sixteen million draws.</p>
+<p><em>(c)</em> The variance falls by the factor \(1-\rho^{2}=1-0.938488^{2}=1-0.880760=0.119240\), so the variance-reduction factor is \(1/0.119240=8.386\). The standard error falls by \(\sqrt{0.119240}=0.345312\), that is by a factor of \(2.896\) — not \(8.386\). The required draws fall in proportion to the variance: \(15740026\times0.119240=1{,}876{,}846\), about \(1.88\) million.</p>
+<p><em>(d)</em> For a fixed target accuracy, the number of draws is proportional to the variance, so a variance-reduction factor of \(k\) is a saving of \(k\) in computation — provided the technique costs nothing extra per draw. When it does cost extra, as antithetic pairing does by requiring two evaluations, the comparison must be work-adjusted: antithetic pairing halves the variance per pair but each pair costs two draws, so the honest factor is \(1/(1+\rho)\) rather than \(2/(1+\rho)\).</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> Euler–Maruyama has weak order 1, so the bias in \(\mathbb{E}[f(S_T)]\) is proportional to the step \(h\) for small \(h\). Halving \(h\) halves the bias. From \(+0.012835\) at 32 steps: \(64\to0.012835/2=0.006418\); \(128\to0.012835/4=0.003209\); \(256\to0.012835/8=0.001604\).</p>
+<p><em>(b)</em> Measured: \(+0.006481\) against predicted \(0.006418\) (out by 1.0%); \(+0.003490\) against \(0.003209\) (out by 8.8%); \(+0.001569\) against \(0.001604\) (out by 2.2%). The agreement is close and the deviations have no systematic sign, which is what a proportional relationship contaminated by sampling noise looks like.</p>
+<p><em>(c)</em> The discrepancy at 256 steps is \(0.001569-0.001604=-0.000035\), against a paired standard error of \(0.000379\). That is \(0.09\) standard errors, so it is not significant — the prediction and the measurement are consistent. The same test at 128 steps gives \((0.003490-0.003209)/0.000536=0.52\) standard errors, also not significant.</p>
+<p><em>(d)</em> Because the sampling error of either scheme alone is far larger than the bias being measured. At 500,000 paths the standard error of a single column is around \(0.03\), while the bias at 256 steps is \(0.0016\) — twenty times smaller, and invisible against that noise. Driving both schemes with the same Brownian increments makes the two estimates almost perfectly correlated, so their difference has a standard error of \(0.000379\), eighty times smaller, and the bias becomes measurable. This is the common-random-numbers principle, and it is the standard device for measuring any small difference between two simulated quantities.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Let \(X\) and \(X'\) be the two halves of a pair, each with variance \(s^{2}\) and correlation \(\rho\). The pair average is \(Y=\tfrac12(X+X')\), so</p>
+<p>\(\operatorname{Var}(Y)=\tfrac14\bigl[\operatorname{Var}(X)+\operatorname{Var}(X')+2\operatorname{Cov}(X,X')\bigr]=\tfrac14\bigl[s^{2}+s^{2}+2\rho s^{2}\bigr]=\dfrac{s^{2}(1+\rho)}{2}\).</p>
+<p><em>(b)</em> With \(m\) pairs, the estimator's variance is \(\operatorname{Var}(Y)/m=\dfrac{s^{2}(1+\rho)}{2m}\). Plain sampling using the same \(2m\) evaluations has variance \(\dfrac{s^{2}}{2m}\). The efficiency is the ratio of the variances,</p>
+<p>\(\dfrac{s^{2}/(2m)}{s^{2}(1+\rho)/(2m)}=\dfrac{1}{1+\rho}\).</p>
+<p>So the method helps exactly when \(\rho<0\), is neutral when \(\rho=0\), and hurts when \(\rho>0\).</p>
+<p><em>(c)</em> Call: \(1/(1-0.496699)=1/0.503301=1.986883\), so pairing is worth almost twice the draws — the measured figure was \(1.993\). Straddle: \(1/(1+0.836661)=1/1.836661=0.544466\), so pairing achieves only 54% of what plain sampling would achieve with the same effort — the measured figure was \(0.545\). In practice the first is a free doubling of throughput and the second means abandoning the technique for that payoff.</p>
+<p><em>(d)</em> A call payoff is monotone increasing in \(Z\): a high draw pays well, its mirror pays little, and averaging the pair cancels much of the noise. A straddle at the forward pays roughly \(|S_T-F|\), which is nearly symmetric in \(Z\), so a draw and its mirror have <em>similar</em> payoffs: the pair average is close to either half, almost no noise cancels, and the two evaluations have delivered barely more information than one. Antithetic pairing exploits monotonicity, and a symmetric payoff has none to exploit.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> The four index levels are four state variables. Monthly path dependence over three years means the coupon depends on the history, so a grid method must carry a running summary as an extra state — at least one more variable, giving five; a payoff depending on more than one summary would need more. At 100 points per dimension, five state variables is \(100^{5}=10^{10}\) nodes, and each node has to be swept at every one of the 36 monthly dates. That is beyond a practical computation, and it would be so even at a coarse 25 points per dimension (\(25^{5}\approx9.8\times10^{6}\) nodes per date, with an accuracy that four correlated diffusions would not justify).</p>
+<p><em>(b)</em> Monte Carlo. Simulating four correlated indices requires a Cholesky factor of the correlation matrix and four normal draws per step, so the cost is linear in the number of indices rather than exponential. Path dependence is free, because a simulation produces a path by construction and the coupon rule can be evaluated on it directly, whatever its form.</p>
+<p><em>(c)</em> Early redemption at two fixed dates is a Bermudan feature: at each date the issuer compares the cost of redeeming with the value of continuing, and the value of continuing is not known to a forward simulation. The standard treatment is least-squares Monte Carlo — regress realised discounted continuation payoffs on functions of the current state at each exercise date, use the fitted values as the continuation estimate, and apply the exercise rule so obtained on a fresh set of paths to avoid the optimistic bias from using the same paths for fitting and valuing. With only two exercise dates the regression is small and the method is reliable, though the price remains a lower bound on the true value when the exercise policy is suboptimal.</p>
+<p><em>(d)</em> Two checks worth running. First, degenerate-case validation: switch off the early redemption and the path dependence and confirm the simulation reproduces the closed-form price of the resulting vanilla structure to within its standard error — a test that catches drift, discounting and correlation errors at once. Second, a convergence study in both directions: halve the time step to confirm the discretisation bias is below the standard error, and double the paths to confirm the interval shrinks by the expected \(1/\sqrt2\). A third, if time allows, is to re-price a two-index cut-down version on a grid and confirm the two methods agree, since they fail in unrelated ways.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-financial-engineering-and-stochastic-calculus" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y3-financial-engineering-and-stochastic-calculus-l05-check",
+  "title": "Confidence check: risk-neutral valuation, measure change and Monte Carlo",
+  "questions": [
+    { "type": "numeric",
+      "q": "A one-period tree has up factor \\(u = 1.15\\), down factor \\(d = 0.88\\) and gross risk-free return \\(R = 1.02\\). Compute the risk-neutral probability of the up move (6 d.p.).",
+      "answer": 0.518519, "tolerance": 0.0005,
+      "pattern": "wrong-limits",
+      "explain": "\\(q = (R-d)/(u-d) = (1.02-0.88)/(1.15-0.88) = 0.14/0.27 = 0.518519\\). Check the no-arbitrage condition first: \\(0.88 < 1.02 < 1.15\\), so \\(q \\in (0,1)\\) and a price exists. Inverting the fraction gives \\(1.928571\\), which is not a probability and is the signal that the numerator and denominator have been swapped. The physical up-probability plays no part: replication fixes the price without it." },
+    { "type": "mc",
+      "q": "What must the Radon–Nikodym derivative \\(\\xi = d\\mathbb{Q}/d\\mathbb{P}\\) satisfy?",
+      "choices": ["\\(\\xi > 0\\) and \\(\\mathbb{E}^{\\mathbb{P}}[\\xi] = 1\\), so that \\(\\mathbb{E}^{\\mathbb{Q}}[X] = \\mathbb{E}^{\\mathbb{P}}[\\xi X]\\) defines a probability measure equivalent to \\(\\mathbb{P}\\)",
+                  "\\(0 \\le \\xi \\le 1\\), since it is a ratio of probabilities",
+                  "\\(\\mathbb{E}^{\\mathbb{Q}}[\\xi] = 1\\), the expectation being taken under the new measure",
+                  "\\(\\xi = e^{-rT}\\), the discount factor"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "notation-misread", "conditions-ignored"],
+      "explain": "Positivity is what makes the two measures equivalent — they agree on which events are impossible — and \\(\\mathbb{E}^{\\mathbb{P}}[\\xi] = 1\\) is what makes the reweighted measure sum to one. \\(\\xi\\) is not bounded by 1: on the tree in this lesson \\(\\xi_d = 1.214286\\). The normalisation is under \\(\\mathbb{P}\\), not \\(\\mathbb{Q}\\); under \\(\\mathbb{Q}\\) it is \\(\\mathbb{E}^{\\mathbb{Q}}[1/\\xi] = 1\\) that holds. And \\(\\xi\\) is a random variable carrying the risk adjustment, whereas the discount factor is deterministic — the stochastic discount factor is the product of the two, \\(m = \\xi/R\\)." },
+    { "type": "numeric",
+      "q": "A Monte Carlo run with 250,000 paths gives a 95% confidence interval of half-width 0.04. How many paths are needed for a half-width of 0.01?",
+      "answer": 4000000, "tolerance": 1000,
+      "pattern": "units-scaling",
+      "explain": "The half-width is proportional to \\(1/\\sqrt N\\), so reducing it by a factor of 4 requires multiplying \\(N\\) by \\(4^{2} = 16\\): \\(250{,}000 \\times 16 = 4{,}000{,}000\\). Answering 1,000,000 scales \\(N\\) linearly with the accuracy and understates the work fourfold. This square-root rate is the central cost fact about simulation — a factor of ten in accuracy costs a hundred times the computation — and it is why variance reduction and low-discrepancy sequences matter in production code." },
+    { "type": "numeric",
+      "q": "A control variate has correlation 0.90 with the discounted payoff and a known mean. By what factor does the optimally weighted control variate reduce the estimator's VARIANCE (2 d.p.)?",
+      "answer": 5.26, "tolerance": 0.05,
+      "pattern": "algebra-slip",
+      "explain": "With \\(b = \\operatorname{Cov}(X,C)/\\operatorname{Var}(C)\\), the residual variance is \\(\\operatorname{Var}(X)(1-\\rho^{2})\\), so the reduction factor is \\(1/(1-\\rho^{2}) = 1/(1-0.81) = 1/0.19 = 5.263158\\). Answering 0.19 reports the remaining fraction rather than the factor; answering 2.29 reports the reduction in the STANDARD ERROR, which is \\(1/\\sqrt{0.19} = 2.294\\). The distinction matters because the saving in paths for a fixed accuracy tracks the variance, not the standard error." },
+    { "type": "mc",
+      "q": "A pricer uses Euler–Maruyama with four steps and ten million paths. The reported standard error is tiny but the price is 0.08 above a lattice benchmark. What is the most likely explanation?",
+      "choices": ["Discretisation bias: the Euler scheme is biased at \\(O(h)\\), and adding paths shrinks the standard error around the biased value rather than moving it towards the truth",
+                  "Sampling error, which will disappear if the run is repeated with a different seed",
+                  "The lattice is wrong, since Monte Carlo with ten million paths is the more accurate method",
+                  "The discount factor has been applied twice"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "conditions-ignored", "algebra-slip"],
+      "explain": "The two errors in a simulation behave differently: statistical error falls like \\(1/\\sqrt N\\) and is reported by the standard error, while discretisation bias is fixed by the step size and is unaffected by the number of paths. A measured Euler bias of \\(+0.084\\) at four steps, against a standard error near \\(0.006\\) at ten million paths, is exactly this pattern. The test is to halve the step and re-run with the same seed: if the answer moves by more than the standard error, the bias is binding. Doubling the paths instead would confirm the standard error is not the problem. Applying the discount twice would move the price down, not up." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Risk-neutral valuation says the price of an attainable claim is the discounted expectation of its payoff under a measure \(\mathbb{Q}\) under which discounted asset prices are martingales. It is not a forecast — it is the cost of replicating the claim, rewritten as an average. On a one-period tree you can see the whole thing: replicate the option with shares and a loan, no probabilities involved, then rearrange the replication cost and out come weights \(q\) and \(1-q\) that behave like probabilities. The ratio \(q/p\) state by state is the Radon–Nikodym derivative — on a tree I worked, \(0.857\) in the up state and \(1.214\) in the down state, averaging to one under \(\mathbb{P}\), so the measure change loads probability onto the bad states. In continuous time Girsanov does the same job with a formula: reweight by \(\exp(-\lambda W_T-\tfrac12\lambda^{2}T)\) with \(\lambda=(\mu-r)/\sigma\), and the drift moves from \(\mu\) to \(r\) while the volatility stays put. Volatility can't move, because it's the quadratic variation of a path, and reweighting how likely each path is doesn't edit the paths. I checked that numerically — reweighting two million physical paths gave \(14.3128\) against \(14.3133\) from direct risk-neutral simulation and \(14.3153\) from the closed form, all inside the standard errors, and the realised volatility agreed to six decimals across the two measures. On the numerical side, a Monte Carlo price is a sample mean, so I always report the standard error: plain sampling on 100,000 paths gave a standard error of \(0.064\), antithetic pairing plus a control variate on the terminal price cut that to \(0.0077\), which is a 35-fold saving in paths. The control-variate gain is \(1/(1-\rho^{2})\), and with \(\rho=0.938\) that predicts \(8.39\) against \(8.39\) measured. Two things I'd flag. Antithetic variates can hurt: on a straddle the within-pair correlation was \(+0.84\) and the efficiency \(0.55\), so it was worse than plain sampling. And there are two errors, not one — sampling error shrinks with paths, discretisation bias doesn't. For geometric Brownian motion I step exactly and the bias is zero; where I have to use Euler, I measure the bias by pairing against a finer scheme on common random numbers, because the bias is far smaller than the sampling noise of either run on its own."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#options-pricing-tool">options-pricing tool</a> project is built directly on this page: the risk-neutral simulator, the variance-reduction options, the standard-error reporting and the closed-form validation are all deliverables it asks for, and the convergence study — halve the step, double the paths — is the test suite. The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> is the same machinery run under the <em>physical</em> measure, which makes it the sharpest available exercise on the distinction: the same simulation code with \(\mu\) in place of \(r\) answers a completely different question, and getting the two straight in one codebase is the point. The <a href="../../../projects.html#strategy-backtest">trading-strategy backtest</a> uses the sampling-error apparatus rather than the pricing one — a backtested Sharpe ratio needs a standard error for the same reason a simulated price does.</p>
+
+<h2>Next action</h2>
+<p>Previous lesson: <a href="lesson-04-ito-lemma-black-scholes-pde.html">Ito processes, Ito's lemma and the Black–Scholes PDE</a>, whose equation this page rewrote as an expectation. This is the final lesson of the module: return to the <a href="../financial-engineering-and-stochastic-calculus.html">module hub</a> for the topic checklist, the formula sheet, the equity-premium case study and both timed problem sets, and sit the cumulative module test now that all five lessons are complete. The natural continuations are <a href="../derivatives-and-structured-products.html">Derivatives and Structured Products</a>, which prices the exotics this machinery was built for, and <a href="../investment-and-portfolio-management.html">Investment and Portfolio Management</a>, which returns to the physical measure and asks what actually happens. Then <a href="../../../plan.html">return to your main plan</a> and log this session against <strong>probability</strong>, <strong>python</strong> and <strong>quant-finance-applications</strong>.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://oyc.yale.edu/economics/econ-251" target="_blank" rel="noopener">Open Yale ECON 251: Financial Theory</a> — state prices, arbitrage and equilibrium built from first principles; the clearest free route into why pricing probabilities are not physical probabilities.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — free lectures with runnable code on simulation, Markov processes and numerical methods, including the sampling and convergence material behind this page.</li>
+<li><a href="https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/" target="_blank" rel="noopener">MIT OCW 18.05, Introduction to Probability and Statistics</a> — sampling distributions, standard errors and confidence intervals, which a Monte Carlo price inherits in full.</li>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401, Finance Theory I</a> — the no-arbitrage and replication background against which risk-neutral valuation should be read.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — the random-number generator and array references used by every block in the lab above.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-financial-engineering-and-stochastic-calculus-l05">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

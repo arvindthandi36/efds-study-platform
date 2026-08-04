@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No-arbitrage, replication and the one-period binomial model — EFDS Companion</title>
+<meta name="description" content="The law of one price and the two forms of arbitrage stated precisely; the one-period binomial market; replication derived by solving the two-by-two payoff system; the price forced by no-arbitrage with the profitable trade written out when it is violated; the risk-neutral probability derived from replication and proved to lie in (0,1) exactly when the market admits no arbitrage; state prices and the stochastic discount factor shown to be the same object in different clothing; and one call priced three ways — replication, risk-neutral expectation and p = E[mx] — agreeing to the penny, with a levered-firm application separating risk-neutral from physical default probabilities.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/financial-engineering-and-stochastic-calculus/lesson-01-no-arbitrage-replication-binomial" data-page-title="No-arbitrage and the binomial model" data-crumbs="EFDS Year 3|year3.html;Financial Engineering and Stochastic Calculus|content/year-3/financial-engineering-and-stochastic-calculus.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>No-arbitrage, replication and the one-period binomial model</h1>
+
+<h2>Learning objective</h2>
+<p>Price a derivative without knowing anybody's beliefs, risk aversion or expected returns. You will state the law of one price and the two forms of arbitrage precisely enough to argue with; set up the one-period binomial market; derive the replicating portfolio by solving a two-equation linear system and show that no-arbitrage forces the derivative's price to equal the cost of that portfolio, writing down the profitable trade explicitly when it does not; derive the risk-neutral probability \(q=(R-d)/(u-d)\) <em>from</em> replication rather than assuming it, and prove that \(q\in(0,1)\) holds exactly when the market admits no arbitrage; recognise the stochastic discount factor \(m\) and the state prices \(\psi\) as the same pricing object in different clothing, so that \(p=\mathbb{E}[mx]\), \(p=\sum_i\psi_i x_i\) and \(p=\mathbb{E}^{\mathbb{Q}}[x]/R\) are three notations for one calculation; and price a single call three ways so that the answers agree to the penny.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="../../year-2/corporate-finance/lesson-01-time-value-of-money.html">Time value of money</a> gives discounting; <a href="../../year-2/corporate-finance/lesson-04-risk-and-return.html">risk and return</a> and <a href="../../year-2/corporate-finance/lesson-06-capm-beta.html">the CAPM</a> give the equilibrium way of pricing risk, in which you estimate an expected cash flow and discount it at a rate that compensates for beta. This lesson does something different in kind. It prices a claim by <em>building a copy of it</em> out of instruments whose prices are already quoted, so no expected return, no risk premium and no utility function ever enters. The module hub prices one call this way in three lines; this page derives every line, proves the equivalence with the stochastic discount factor, and shows what the trade looks like when a quoted price disagrees.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>quant-finance-applications</strong> and applies <strong>probability</strong>, <strong>linear-algebra</strong> and <strong>python</strong>. The two-by-two system solved below is the linear algebra of <a href="../../foundation-companion/linear-algebra.html">span and invertibility</a> wearing a finance costume: replication is possible because two payoff vectors span the plane. The expectation machinery is that of <a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Probability lesson 5</a>. It is the first lesson of this module and the direct prerequisite for <a href="lesson-02-conditional-expectation-martingales.html">lesson 2</a>, which takes the same argument to many dates.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Two questions sit at the centre of financial engineering, and they are not the same question. The first is <em>why does this asset earn the average return it does?</em> — an equilibrium question, answered by portfolio choice, the CAPM, factor models and the stochastic discount factor, and answered with error bars, because it needs beliefs about the future. The second is <em>what must this asset cost, given the prices of these other assets?</em> — a relative question, answered by arbitrage, and answered exactly, because it needs no beliefs at all. The 2025-26 specification for this module lists both arcs: optimal portfolio choice, the CAPM, APT and the cross-section on one side; the stochastic discount factor, martingales, Itô calculus and risk-neutral measures on the other. This lesson is the hinge, because the binomial model is where the second question is answered in full and the two arcs are shown to be one theory.</p>
+<p>The practical stakes are large. A derivatives desk does not price an option by forecasting the underlying; it prices by hedging, and its profit-and-loss is the difference between the premium charged and the cost of running the hedge. That is the argument below, made in a market with two states and one date, where every step can be checked by hand. The same argument with a hundred dates is a binomial tree; with a continuum of dates it is the Black–Scholes partial differential equation. Nothing conceptual is added on the way — the extra work is calculus, not economics — which is why this page is worth more time than its size suggests.</p>
+<p>The lesson also introduces the <strong>stochastic discount factor</strong>, an official topic of the module and the object that unifies the two arcs. In its own arc it is an equilibrium object: the marginal rate of substitution of a representative investor, estimated from consumption data, argued over in the equity-premium literature. Here it appears as pure bookkeeping — a positive number attached to each state, extracted from prices you can see. Meeting it first in the arbitrage setting, where it is a fact rather than a hypothesis, makes the later equilibrium claims easier to assess honestly: the existence of \(m\) is close to a tautology, while any <em>particular</em> \(m\) is a strong economic assertion.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Expectation and variance</a> — expectations over a two-point distribution, and the covariance decomposition \(\mathbb{E}[XY]=\mathbb{E}X\,\mathbb{E}Y+\operatorname{Cov}(X,Y)\) used to split a price into a discounted expectation plus a risk adjustment.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> — solving a two-by-two system, and the meaning of the coefficient matrix being invertible.</li>
+<li><a href="../../year-2/corporate-finance/lesson-01-time-value-of-money.html">Time value of money</a> — gross returns, discount factors and the convention \(R=1+r\) used throughout.</li>
+<li><a href="../../year-2/corporate-finance/lesson-04-risk-and-return.html">Risk and return</a> — what a risk premium is, so that its absence from the pricing formula is startling rather than unnoticed.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-financial-engineering-and-stochastic-calculus-l01"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Imagine a shop that sells fruit baskets. Basket A contains three apples and two pears; basket B contains one apple and four pears. Apples and pears are also sold loose. If you know the loose prices, you know what each basket must cost, because you could assemble it yourself. And the reasoning runs in the other direction too: if you know the prices of the two baskets, and the baskets are different enough that any bundle of apples and pears can be made from them, then the loose prices are pinned down as well. Nobody needs an opinion about whether apples are nutritious, or how many the shop expects to sell.</p>
+<p>Financial markets work this way whenever a payoff can be manufactured. A call option pays something in one future state and nothing in another. If a share and a bank deposit also pay differing amounts across those same states, then some combination of share and deposit reproduces the option's payoff exactly — in every state, not on average. That combination is the <strong>replicating portfolio</strong>. Its cost today is public information, since the share price and the deposit rate are quoted. So the option has a cost too, and any other price for it is an invitation: buy the cheap version, sell the dear one, and pocket the difference with nothing left over to worry about.</p>
+<p>That "nothing left over" is what makes the argument tight. The replicating portfolio does not approximate the option, and it does not match it in expectation. It matches it state by state, so the combined position has zero payoff in <em>every</em> future state and a strictly positive cash flow today. Such a trade is an arbitrage, and the assumption that none exists is the entire content of the pricing theory. It is a weaker assumption than equilibrium — it does not require investors to be rational, or markets to be efficient in any informational sense, or anyone to hold the market portfolio. It requires only that somebody, somewhere, will take a free lunch when one is left on the table.</p>
+<p>Two consequences are worth previewing, because both are counter-intuitive on first meeting. First, <strong>the probability of the up state never appears in the option price</strong>. Two investors who disagree violently about whether the share will rise must nonetheless agree on the option's value, because they agree on the cost of the shares and the deposit that make the copy. Their disagreement shows up in what they think of the trade, not in what it costs. Second, the algebra throws up a number \(q\) that behaves exactly like a probability — it lies strictly between zero and one, and the option price is a discounted expectation with respect to it. It is tempting to call \(q\) "the market's view". Resist that. \(q\) is a change of units, and the lesson closes by showing how badly the forecast reading goes wrong in credit markets.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>The one-period market.</strong> Two dates, \(t=0\) (now) and \(t=1\); two states of the world at date 1, labelled up (\(\omega_u\)) and down (\(\omega_d\)), with physical probabilities \(\pi\) and \(1-\pi\), both strictly positive. Two traded securities:</p>
+<ul>
+<li>a <strong>bond</strong> costing 1 today and paying the gross risk-free return \(R=1+r&gt;0\) in both states;</li>
+<li>a <strong>stock</strong> costing \(S_0&gt;0\) today and paying \(S_1=S_0u\) in the up state and \(S_1=S_0d\) in the down state, with \(d&lt;u\).</li>
+</ul>
+<p>Trading is frictionless: no bid-ask spread, no transaction cost, no tax, arbitrary fractional and negative holdings (short sales and borrowing at the same rate \(R\)), and prices are unaffected by the size of a trade.</p>
+<p><strong>Portfolio and its value.</strong> A portfolio is a pair \((\Delta,B)\): \(\Delta\) units of stock and \(B\) pounds in the bond. Its cost today is \(V_0=\Delta S_0+B\) and its payoff is \(V_1(\omega)=\Delta S_1(\omega)+BR\).</p>
+<p><strong>Arbitrage.</strong> A portfolio \((\Delta,B)\) is an arbitrage if either</p>
+<ul>
+<li><em>type 1:</em> \(V_0&lt;0\) and \(V_1(\omega)\ge0\) in both states — money now, no liability later; or</li>
+<li><em>type 2:</em> \(V_0\le 0\), \(V_1(\omega)\ge0\) in both states, and \(V_1(\omega)&gt;0\) in at least one state — nothing owed now, something gained later.</li>
+</ul>
+<p>The market is <strong>arbitrage-free</strong> if no such portfolio exists.</p>
+<p><strong>Law of one price.</strong> Two portfolios with identical payoffs in every state have identical cost today. (No-arbitrage implies the law of one price; the converse does not hold, since the law of one price alone permits a zero-cost portfolio with a strictly positive payoff.)</p>
+<p><strong>Derivative / contingent claim.</strong> A security whose date-1 payoff is a function of the state: \(X_u\) in the up state, \(X_d\) in the down state. A European call with strike \(K\) has \(X=\max(S_1-K,0)\); a European put has \(X=\max(K-S_1,0)\).</p>
+<p><strong>Replication.</strong> \((\Delta,B)\) replicates \(X\) if \(\Delta S_0u+BR=X_u\) and \(\Delta S_0d+BR=X_d\).</p>
+<p><strong>Risk-neutral probability.</strong> \(\displaystyle q=\frac{R-d}{u-d}\), with \(1-q=\dfrac{u-R}{u-d}\).</p>
+<p><strong>State prices.</strong> \(\psi_u=q/R\) and \(\psi_d=(1-q)/R\): the price today of £1 delivered in one named state and nothing in the other (an Arrow security).</p>
+<p><strong>Stochastic discount factor.</strong> A strictly positive random variable \(m\) with \(p=\mathbb{E}[mx]\) for every traded payoff \(x\). Here \(m_u=\psi_u/\pi\) and \(m_d=\psi_d/(1-\pi)\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for the replication argument when three things are true together. The payoff to be priced is a <em>function of something already traded</em> — a share, an index, a bond, a commodity with a liquid forward. The number of distinguishable future states is no larger than the number of independent traded securities, so the payoff can be manufactured. And you have been given, or can observe, the prices of those securities. When all three hold, the price is a fact about the other prices, and any argument involving expected returns is beside the point.</p>
+<p>The signal that the argument does <em>not</em> apply is a payoff contingent on something untraded: the weather over a specific field, a private company's earnings, an individual's mortality, a legal outcome. Such a market is <strong>incomplete</strong>, replication fails, and pricing needs a preference-based model — which is the arc of the module that begins with portfolio choice and the CAPM. The honest statement is that no-arbitrage then delivers an <em>interval</em> of prices rather than a number, and something else must select a point in it.</p>
+<p>Watch also for the arithmetic condition. With one stock and one bond, exactly two states can be spanned, and the price is unique. With three states and two securities, the payoff system has two equations and three unknowns and generally has no solution; with three securities and two states, the extra security is redundant and its price is determined by the other two — which is a testable restriction rather than a free parameter. Counting states against securities before starting is the habit that prevents an hour of algebra on an unsolvable system.</p>
+
+<h2>Formula / method — the replication routine</h2>
+<div class="box method">
+<ol>
+<li><strong>List the states</strong> and the date-1 payoff of every traded security in each. Write them as a matrix, one row per state.</li>
+<li><strong>Check spanning:</strong> the payoff matrix must be invertible (here, \(u\neq d\)). If it is singular, the claim cannot be replicated and no unique price exists.</li>
+<li><strong>Check for arbitrage among the primitives</strong> by testing \(d&lt;R&lt;u\). If this fails, stop — the quoted prices are already inconsistent, and every derivative price computed from them is meaningless.</li>
+<li><strong>Write the claim's payoff</strong> \(X_u,X_d\) in the same state order. Order errors are the commonest slip; keep up above down everywhere.</li>
+<li><strong>Solve for the replicating portfolio</strong> \(\Delta S_0u+BR=X_u\), \(\Delta S_0d+BR=X_d\). Subtracting gives \(\Delta\); back-substituting gives \(B\).</li>
+<li><strong>Price it:</strong> \(V_0=\Delta S_0+B\). This is the price, by no-arbitrage, not by assumption.</li>
+<li><strong>Cross-check with the risk-neutral formula</strong> \(V_0=[qX_u+(1-q)X_d]/R\) with \(q=(R-d)/(u-d)\). The two must agree to full machine precision; they are the same expression rearranged.</li>
+<li><strong>Cross-check again with the SDF</strong> \(V_0=\mathbb{E}[mX]=\pi m_uX_u+(1-\pi)m_dX_d\), where \(m_u=q/(\pi R)\) and \(m_d=(1-q)/((1-\pi)R)\). Verify \(\mathbb{E}[m]=1/R\) as you go.</li>
+<li><strong>Interpret \(\Delta\)</strong> as the hedge ratio — the number of shares a seller of the claim must hold — and \(B\) as the financing. A negative \(B\) is borrowing.</li>
+<li><strong>If a market price is quoted and differs</strong>, write out the arbitrage: trade against the expensive side, hold the replicating portfolio on the other, and tabulate the cash flow today and the payoff in each state to confirm it is zero.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Deriving the replicating portfolio and the price it forces</h2>
+<p><strong>The system.</strong> A claim pays \(X_u\) in the up state and \(X_d\) in the down state. A portfolio of \(\Delta\) shares and \(B\) in the bank pays \(\Delta S_0u+BR\) and \(\Delta S_0d+BR\). Matching state by state:</p>
+$$\begin{pmatrix}S_0u & R\\ S_0d & R\end{pmatrix}\begin{pmatrix}\Delta\\ B\end{pmatrix}=\begin{pmatrix}X_u\\ X_d\end{pmatrix}.$$
+<p>The determinant is \(S_0uR-S_0dR=S_0R(u-d)\), which is non-zero precisely because \(u\neq d\), \(S_0&gt;0\) and \(R&gt;0\). So the system has exactly one solution, for <em>every</em> pair \((X_u,X_d)\): the market is complete. Subtracting the second equation from the first eliminates \(B\):</p>
+$$\Delta\,S_0(u-d)=X_u-X_d\quad\Longrightarrow\quad \Delta=\frac{X_u-X_d}{S_0(u-d)}=\frac{X_u-X_d}{S_1^u-S_1^d}.$$
+<p>The hedge ratio is a discrete derivative: the change in the claim's payoff per unit change in the stock's payoff. Back-substituting into the down equation,</p>
+$$BR=X_d-\frac{X_u-X_d}{u-d}\,d=\frac{X_d(u-d)-d(X_u-X_d)}{u-d}=\frac{uX_d-dX_u}{u-d},\qquad B=\frac{uX_d-dX_u}{R(u-d)}.$$
+<p><strong>The price.</strong> The cost of the copy is</p>
+$$V_0=\Delta S_0+B=\frac{X_u-X_d}{u-d}+\frac{uX_d-dX_u}{R(u-d)}=\frac{R(X_u-X_d)+uX_d-dX_u}{R(u-d)}=\frac{(R-d)X_u+(u-R)X_d}{R(u-d)},$$
+<p>where the middle step multiplied the first fraction by \(R/R\) and the last step collected the coefficients of \(X_u\) and of \(X_d\). Dividing numerator and denominator by \(u-d\) and naming \(q=(R-d)/(u-d)\),</p>
+$$\boxed{\ V_0=\frac{qX_u+(1-q)X_d}{R}\ }$$
+<p>since \(1-q=1-\dfrac{R-d}{u-d}=\dfrac{u-d-R+d}{u-d}=\dfrac{u-R}{u-d}\). No approximation was made and no probability was used: \(q\) is a ratio of the quoted numbers \(R,u,d\), and \(\pi\) never entered the system.</p>
+<p><strong>Why the price is forced.</strong> Suppose the claim trades at \(P\neq V_0\) and consider the case \(P&gt;V_0\). Sell one claim, receive \(P\), and buy the replicating portfolio at cost \(V_0\). Today's net cash flow is \(P-V_0&gt;0\). At date 1 the portfolio pays \(X_u\) or \(X_d\) — by construction — and the short claim owes exactly \(X_u\) or \(X_d\). The net payoff is \(0\) in both states. This is an arbitrage of type 1: strictly positive cash now, zero liability later. If instead \(P&lt;V_0\), reverse every leg: buy the claim, short the replicating portfolio, bank \(V_0-P&gt;0\) today and owe nothing later. Hence no-arbitrage forces \(P=V_0\). ∎</p>
+<p>Notice what the proof did <em>not</em> use: no assumption about \(\pi\), about investors' risk aversion, about the stock's expected return, or about anyone's information. It used the quoted prices, the ability to trade both ways, and the arithmetic fact that the copy matches state by state. That is why the result is called a relative pricing theorem: it prices the derivative <em>relative to</em> the stock and the bond, and says nothing about whether the stock itself is correctly priced.</p>
+
+<h2>The risk-neutral probability, and when it exists</h2>
+<p>The number \(q\) arrived as an abbreviation. It deserves its name for two reasons, and deserves suspicion for a third.</p>
+<p><strong>It is a probability exactly when the market is arbitrage-free.</strong> The following are equivalent:</p>
+<p>(i) the market of stock and bond admits no arbitrage; (ii) \(d&lt;R&lt;u\); (iii) \(q\in(0,1)\).</p>
+<p><em>(ii) \(\Leftrightarrow\) (iii).</em> Since \(u-d&gt;0\), \(q=(R-d)/(u-d)&gt;0\) iff \(R&gt;d\), and \(1-q=(u-R)/(u-d)&gt;0\) iff \(R&lt;u\).</p>
+<p><em>(ii) fails \(\Rightarrow\) (i) fails.</em> Two cases. If \(R\le d\), borrow \(S_0\) and buy one share: cost today \(S_0-S_0=0\), payoff \(S_0u-S_0R\ge S_0(u-d)&gt;0\) in the up state and \(S_0d-S_0R\ge0\) in the down state. That is an arbitrage of type 2. If \(R\ge u\), short one share and lend the proceeds: cost today \(0\), payoff \(S_0R-S_0u\ge0\) up and \(S_0R-S_0d\ge S_0(u-d)&gt;0\) down. Again type 2. The boundary cases \(R=d\) and \(R=u\) are included, which is why the inequalities in (ii) must be strict.</p>
+<p><em>(ii) holds \(\Rightarrow\) (i) holds.</em> Let \((\Delta,B)\) have \(V_1\ge0\) in both states. Because \(q\in(0,1)\) and the weights are strictly positive,</p>
+$$V_0=\Delta S_0+B=\frac{qV_1^u+(1-q)V_1^d}{R}\ \ge 0,$$
+<p>where the middle equality is the boxed formula applied to the portfolio's own payoff. So no portfolio with a non-negative payoff can cost less than zero, killing type 1; and if in addition \(V_1&gt;0\) in some state, the strictly positive weight on that state makes \(V_0&gt;0\), killing type 2. ∎</p>
+<p>This is the fundamental theorem of asset pricing in its smallest habitat: <em>no arbitrage if and only if an equivalent martingale measure exists</em>. "Equivalent" means \(q\) and \(\pi\) agree on which states are possible — both are strictly inside \((0,1)\) — and "martingale" is the property, verified below, that the discounted stock price has expectation equal to its current value under \(q\). Uniqueness of \(q\) here corresponds to completeness of the market; with three states and two securities there would be a whole family of \(q\)-vectors consistent with no arbitrage, and correspondingly an interval of prices for a claim that cannot be replicated.</p>
+<p><strong>The martingale property, checked.</strong> Under \(q\), the expected gross return on the stock is</p>
+$$\frac{q\,S_0u+(1-q)S_0d}{S_0}=qu+(1-q)d=\frac{(R-d)u+(u-R)d}{u-d}=\frac{Ru-du+ud-Rd}{u-d}=\frac{R(u-d)}{u-d}=R.$$
+<p>Every asset earns the risk-free return under \(\mathbb{Q}\), which is the origin of the name: \(q\) is the probability that a risk-neutral investor would need to hold in order to be content with the observed prices. Equivalently, the discounted price \(S_t/R^t\) satisfies \(\mathbb{E}^{\mathbb{Q}}[S_1/R]=S_0\) — a martingale, the object that <a href="lesson-02-conditional-expectation-martingales.html">lesson 2</a> develops properly.</p>
+<p><strong>The warning.</strong> \(q\) is a pricing device, not a forecast. It is manufactured from \(R\), \(u\) and \(d\); it would be unchanged if every investor in the world became convinced the stock will rise, provided the quoted prices did not move. Under the physical measure the stock earns a risk premium; under \(\mathbb{Q}\) it does not, and the difference between \(\pi\) and \(q\) <em>is</em> that premium, re-expressed as a distortion of probabilities rather than as a bonus in the drift. Reading \(q\) as a belief produces two specific errors that appear in practice: quoting a risk-neutral default probability as an expected default rate (the applied example below shows the gap — 48.9% against 25%), and describing option-implied distributions as the market's forecast when they are the market's forecast multiplied by its aversion to the states in question. State the measure whenever you quote a probability derived from prices.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A stock is at \(S_0=50\) and moves to 60 or 45 in one period; the gross risk-free return is \(R=1.05\). Price a European call with strike \(K=52\). (a) Give \(u\), \(d\) and confirm the market is arbitrage-free. (b) Find the replicating portfolio. (c) Give the price. (d) Confirm with the risk-neutral formula.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(u=60/50=1.2\) and \(d=45/50=0.9\). Since \(0.9&lt;1.05&lt;1.2\), the condition \(d&lt;R&lt;u\) holds and no arbitrage exists among stock and bond.</p>
+<p>(b) Payoffs: \(X_u=\max(60-52,0)=8\), \(X_d=\max(45-52,0)=0\). Hedge ratio \(\Delta=(8-0)/(60-45)=8/15=0.533333\). Bond leg from the down equation: \(0.533333\times45+1.05B=0\), so \(B=-24/1.05=-22.857143\) — borrow £22.857143.</p>
+<p>(c) \(V_0=0.533333\times50-22.857143=26.666667-22.857143=3.809524\).</p>
+<p>(d) \(q=(1.05-0.9)/(1.2-0.9)=0.15/0.30=0.5\), so \(V_0=(0.5\times8+0.5\times0)/1.05=4/1.05=3.809524\) ✓. The two routes agree, as they must, being the same algebra.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — one call, three routes, one answer</h2>
+<p><strong>The market.</strong> A share trades at \(S_0=80\). Over one period it moves up by a factor \(u=1.25\) to \(S_1^u=100\), or down by \(d=0.80\) to \(S_1^d=64\). The gross risk-free return over the period is \(R=1.04\). The physical probability of the up move is \(\pi=0.6\), so the stock's expected gross return is \(0.6\times100+0.4\times64=85.6\) over a cost of 80, that is \(1.07\) — a risk premium of three percentage points over the risk-free 4%. Price a European call with strike \(K=84\).</p>
+<p><em>Step 0 — check the primitives.</em> \(d=0.80&lt;R=1.04&lt;u=1.25\), so no arbitrage exists among stock and bond and everything that follows is well posed.</p>
+<p><em>Step 1 — the claim's payoffs.</em> \(X_u=\max(100-84,0)=16\) and \(X_d=\max(64-84,0)=0\).</p>
+<p><em>Step 2 — route A, replication.</em> Solve</p>
+$$100\Delta+1.04B=16,\qquad 64\Delta+1.04B=0 .$$
+<p>Subtracting the second from the first: \(36\Delta=16\), so \(\Delta=16/36=4/9=0.444444\) shares. Substituting into the second equation: \(1.04B=-0.444444\times64=-28.444444\), so \(B=-28.444444/1.04=-27.350427\) — a loan of £27.350427. The cost of assembling this portfolio today is</p>
+$$V_0=\Delta S_0+B=0.444444\times80-27.350427=35.555556-27.350427=8.205128 .$$
+<p><em>Step 3 — route B, risk-neutral expectation.</em></p>
+$$q=\frac{R-d}{u-d}=\frac{1.04-0.80}{1.25-0.80}=\frac{0.24}{0.45}=0.533333,\qquad 1-q=0.466667,$$
+$$V_0=\frac{qX_u+(1-q)X_d}{R}=\frac{0.533333\times16+0.466667\times0}{1.04}=\frac{8.533333}{1.04}=8.205128 .$$
+<p><em>Step 4 — route C, the stochastic discount factor.</em> Define \(m\) state by state as the risk-neutral weight divided by the physical weight and by \(R\):</p>
+$$m_u=\frac{q}{\pi R}=\frac{0.533333}{0.6\times1.04}=\frac{0.533333}{0.624}=0.854701,\qquad m_d=\frac{1-q}{(1-\pi)R}=\frac{0.466667}{0.4\times1.04}=\frac{0.466667}{0.416}=1.121795 .$$
+<p>Check the risk-free condition first: \(\mathbb{E}[m]=0.6\times0.854701+0.4\times1.121795=0.512821+0.448718=0.961538=1/1.04\) ✓. Then</p>
+$$V_0=\mathbb{E}[mX]=0.6\times0.854701\times16+0.4\times1.121795\times0=8.205128+0=8.205128 .$$
+<p><em>Step 5 — the three answers.</em> £8.205128, £8.205128, £8.205128 — to the penny, £8.21, and to machine precision the routes differ by \(0\). They are one calculation written three ways: \(\psi_u=q/R=0.512821\) and \(\psi_d=(1-q)/R=0.448718\) are the state prices, \(m_i=\psi_i/\pi_i\) is the state price per unit of probability, and \(\mathbb{E}^{\mathbb{Q}}[X]/R=\sum_i\psi_iX_i=\sum_i\pi_im_iX_i\) term by term.</p>
+<p><em>Step 6 — the same \(m\) prices the stock.</em> A pricing kernel is not fitted to one claim; it prices everything at once. \(\mathbb{E}[mS_1]=0.6\times0.854701\times100+0.4\times1.121795\times64=51.282051+28.717949=80.000000=S_0\) ✓. And \(\mathbb{E}[m\cdot 1]=0.961538=1/R\), the bond. One vector \(m\) reproduces every quoted price in the market.</p>
+<p><em>Step 7 — the probability really is irrelevant.</em> Repeat step 4 with \(\pi=0.3\): \(m_u=0.533333/(0.3\times1.04)=1.709402\), \(m_d=0.466667/(0.7\times1.04)=0.641026\), and \(\mathbb{E}[mX]=0.3\times1.709402\times16=8.205128\). With \(\pi=0.9\): \(m_u=0.569801\), \(m_d=4.487179\), and \(\mathbb{E}[mX]=0.9\times0.569801\times16=8.205128\). The SDF absorbs the change in beliefs exactly, leaving the price alone. This is the formal counterpart of the intuitive claim that two investors who disagree about the stock must still agree about the option.</p>
+<p><strong>What the numbers say about the option itself.</strong> The hedge ratio \(\Delta=0.444444\) means a bank that sells this call must hold 0.444444 shares against it; the loan of £27.350427 is how the share purchase is financed. The ratio \(\Delta S_0/V_0=35.555556/8.205128=4.333333\) is the option's elasticity: the call is economically the same as £35.56 of stock financed by £27.35 of debt, a position more than four times levered. That leverage shows up in the expected return. Under the physical measure the call's expected payoff is \(0.6\times16=9.6\), so its expected gross return is \(9.6/8.205128=1.17\) — a 17% expectation against the stock's 7% and the bond's 4%. The excess over the risk-free rate, 13 percentage points, is exactly \(4.333333\times3\) percentage points: the stock's premium multiplied by the leverage. The option is not a different kind of risk; it is the same risk, geared.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>On the checkpoint tree above (\(S_0=50\), \(u=1.2\), \(d=0.9\), \(R=1.05\), call struck at 52), take the physical probability of an up move to be \(\pi=0.65\). (a) Compute \(m_u\) and \(m_d\). (b) Verify \(\mathbb{E}[m]=1/R\). (c) Price the call with \(p=\mathbb{E}[mX]\). (d) Price the stock with the same \(m\).</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(q=0.5\) from the earlier checkpoint. \(m_u=q/(\pi R)=0.5/(0.65\times1.05)=0.5/0.6825=0.732601\); \(m_d=(1-q)/((1-\pi)R)=0.5/(0.35\times1.05)=0.5/0.3675=1.360544\).</p>
+<p>(b) \(\mathbb{E}[m]=0.65\times0.732601+0.35\times1.360544=0.476190+0.476190=0.952381\), and \(1/1.05=0.952381\) ✓. The two products are equal because each is \(q_i/R\) with \(q_u=q_d=0.5\) — an accident of this tree, not a general rule.</p>
+<p>(c) \(\mathbb{E}[mX]=0.65\times0.732601\times8+0.35\times1.360544\times0=3.809524\), matching the replication cost ✓.</p>
+<p>(d) \(\mathbb{E}[mS_1]=0.65\times0.732601\times60+0.35\times1.360544\times45=28.571429+21.428571=50.000000=S_0\) ✓.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Intermediate example — the put, and put–call parity as a replication statement</h2>
+<p>Stay on the central tree: \(S_0=80\), \(S_1\in\{100,64\}\), \(R=1.04\). Price a European put with the same strike \(K=84\).</p>
+<p><em>Payoffs.</em> \(X_u=\max(84-100,0)=0\); \(X_d=\max(84-64,0)=20\).</p>
+<p><em>Replication.</em> \(\Delta=(0-20)/(100-64)=-20/36=-0.555556\) — a <em>short</em> stock position, as a put should require, since the put gains when the stock falls. The bond leg: from the up equation \(-0.555556\times100+1.04B=0\), so \(B=55.555556/1.04=53.418803\), a deposit. Cost: \(V_0=-0.555556\times80+53.418803=-44.444444+53.418803=8.974359\).</p>
+<p><em>Risk-neutral check.</em> \(V_0=(0.533333\times0+0.466667\times20)/1.04=9.333333/1.04=8.974359\) ✓.</p>
+<p><em>Parity.</em> Buying a call and selling a put, both struck at \(K\), gives the payoff \(\max(S_1-K,0)-\max(K-S_1,0)=S_1-K\) in every state — a forward contract. Check on the tree: up, \(16-0=16=100-84\); down, \(0-20=-20=64-84\) ✓. That payoff is replicated by one share and a loan of \(K/R\), so</p>
+$$C-P=S_0-\frac{K}{R}.$$
+<p>Numerically: \(C-P=8.205128-8.974359=-0.769231\) and \(S_0-K/R=80-84/1.04=80-80.769231=-0.769231\) ✓. Parity is not a separate theorem; it is the statement that a particular combination of two claims replicates a third, priced by the same argument. Its practical use is as an audit: a quoted call, put, spot and rate that violate parity by more than transaction costs indicate a data error before they indicate a trading opportunity, and checking parity is the first thing to do with any option data set.</p>
+
+<h2>Difficult example — arbitrary payoffs, Arrow securities and linear pricing</h2>
+<p>Nothing in the derivation used the shape of the payoff. Consider a <strong>digital</strong> (binary) option on the central tree paying £10 if the stock ends at 100 and nothing otherwise.</p>
+<p><em>Replication.</em> \(\Delta=(10-0)/36=0.277778\); from the down equation \(0.277778\times64+1.04B=0\), so \(B=-17.777778/1.04=-17.094017\). Cost \(=0.277778\times80-17.094017=22.222222-17.094017=5.128205\). Risk-neutral check: \((0.533333\times10)/1.04=5.128205\) ✓. And note \(5.128205=10\times\psi_u=10\times0.512821\): a digital paying £1 in the up state <em>is</em> the Arrow security, and its price <em>is</em> the state price.</p>
+<p><em>The two Arrow securities.</em> The up-Arrow pays \((1,0)\): \(\Delta=1/36=0.027778\), \(B=-0.8/(1.04\times0.45)=-1.709402\), cost \(0.027778\times80-1.709402=2.222222-1.709402=0.512821=\psi_u\). The down-Arrow pays \((0,1)\): \(\Delta=-0.027778\), \(B=1.25/(1.04\times0.45)=2.670940\), cost \(-2.222222+2.670940=0.448718=\psi_d\). Their prices sum to \(0.961538=1/R\), because owning both is owning £1 in every state.</p>
+<p><em>Why this reorganises the subject.</em> Once the state prices are known, pricing any claim is a dot product: \(V_0=\psi_uX_u+\psi_dX_d\). No system to solve, no strike to worry about, no distinction between calls, puts, digitals or bespoke structures. Pricing is a <strong>linear functional</strong> on payoffs, and \(\psi\) is the vector that represents it. Three properties follow at once and are worth stating because each is a testable restriction on quoted prices:</p>
+<ul>
+<li><strong>Linearity:</strong> the price of \(aX+bY\) is \(aV_0(X)+bV_0(Y)\). A structured note built from a bond, a call and a short call is worth the sum of its pieces; if the quoted note is dearer, the difference is the arranger's fee, not a valuation.</li>
+<li><strong>Positivity:</strong> \(\psi_u,\psi_d&gt;0\), so a payoff that is non-negative everywhere and positive somewhere has a strictly positive price. This is exactly the no-arbitrage condition again.</li>
+<li><strong>Normalisation:</strong> \(\psi_u+\psi_d=1/R\), which recovers the bond and fixes the level of the whole price system.</li>
+</ul>
+<p><em>Running the argument backwards.</em> Nothing requires the primitives to be "a stock and a bond". Suppose asset A pays \((10,4)\) and costs 6.50, and asset B pays \((2,8)\) and costs 4.90. Solving \(10\psi_u+4\psi_d=6.50\) and \(2\psi_u+8\psi_d=4.90\): multiply the second by 5 to get \(10\psi_u+40\psi_d=24.50\), subtract the first to get \(36\psi_d=18.00\), so \(\psi_d=0.50\) and then \(10\psi_u=6.50-2.00=4.50\), giving \(\psi_u=0.45\). The implied risk-free return is \(R=1/(0.45+0.50)=1/0.95=1.052632\) and the implied risk-neutral probability is \(q=0.45/0.95=0.473684\). A third claim paying \((12,3)\) must cost \(12\times0.45+3\times0.50=5.40+1.50=6.90\); if it is quoted at 7.20, sell it and buy \(1.25\) units of A financed by shorting \(0.25\) units of B (that combination pays \(1.25\times10-0.25\times2=12\) up and \(1.25\times4-0.25\times8=3\) down, at a cost of \(1.25\times6.50-0.25\times4.90=8.125-1.225=6.90\)), banking \(0.30\) per unit with no residual exposure. Interest rates and risk-neutral probabilities are outputs of the price system, not inputs supplied from outside.</p>
+
+<h2>Applied example — the equity of a levered firm is a call option</h2>
+<p>The replication argument is not confined to listed derivatives. Merton's observation is that limited liability makes corporate equity an option on the firm's assets, which turns capital structure into a pricing problem of exactly the shape above. The connection to <a href="../../year-2/corporate-finance/lesson-09-payout-capital-structure.html">capital structure</a> is direct, and it puts real numbers on the credit spread.</p>
+<p><strong>The set-up.</strong> A firm's assets are worth \(V_0=120\) (£m) today. In one year they are worth 150 or 96 — so \(u=1.25\), \(d=0.80\), the same factors as before. The firm has issued zero-coupon debt with face value \(F=110\) maturing in one year, and equity with limited liability. The gross risk-free return is \(R=1.03\). Take the physical probability of the good state to be \(\pi=0.75\).</p>
+<p><em>Step 1 — the two claims' payoffs.</em> Equity is paid after debt and cannot be negative: \(E_1=\max(V_1-F,0)\), giving \(E_1^u=\max(150-110,0)=40\) and \(E_1^d=\max(96-110,0)=0\). Debt receives its face value or the whole firm, whichever is less: \(D_1=\min(V_1,F)\), giving \(D_1^u=110\) and \(D_1^d=96\). By construction \(E_1+D_1=V_1\) in both states.</p>
+<p><em>Step 2 — check no arbitrage and compute \(q\).</em> \(0.80&lt;1.03&lt;1.25\) ✓, and \(q=(1.03-0.80)/(1.25-0.80)=0.23/0.45=0.511111\), so \(1-q=0.488889\).</p>
+<p><em>Step 3 — price the equity.</em> \(E_0=(0.511111\times40+0.488889\times0)/1.03=20.444444/1.03=19.848975\) (£m). By replication: \(\Delta=(40-0)/(150-96)=40/54=0.740741\) of the firm's assets, financed by borrowing \(B=(1.25\times0-0.80\times40)/(1.03\times0.45)=-32/0.4635=-69.039914\); cost \(0.740741\times120-69.039914=88.888889-69.039914=19.848975\). The two routes agree to every printed digit, as they must.</p>
+<p><em>Step 4 — price the debt.</em> \(D_0=(0.511111\times110+0.488889\times96)/1.03=(56.222222+46.933333)/1.03=103.155556/1.03=100.151025\).</p>
+<p><em>Step 5 — the accounting identity.</em> \(E_0+D_0=19.848975+100.151025=120.000000=V_0\) ✓. This is Modigliani–Miller in one line: the claims sum to the assets because their payoffs sum to the assets in every state and pricing is linear. Splitting a firm into securities does not create value in a frictionless market; it redistributes states.</p>
+<p><em>Step 6 — the credit spread.</em> The debt promises 110 and costs 100.151025, so its promised yield is \(110/100.151025-1=9.834\%\) against a risk-free 3%: a credit spread of 683 basis points. That spread is not compensation for expected loss alone. Expected loss under the <em>physical</em> measure is \(0.25\times(110-96)=3.50\), so the physically expected payoff is \(0.75\times110+0.25\times96=106.50\); discounting that at the risk-free rate would give \(106.50/1.03=103.398\), well above the traded 100.151. The difference of 3.247 is the risk premium in the debt — investors are paid for bearing default risk that arrives in the bad state, not merely for its average size.</p>
+<p><em>Step 7 — the two default probabilities, and why the distinction is load-bearing.</em> The physical probability of default is \(1-\pi=25\%\). The risk-neutral probability of default is \(1-q=48.9\%\), nearly double. Both are correct answers to different questions: 25% is what you would use to forecast how many such firms default; 48.9% is what you must use to price the debt, because it already contains the market's aversion to defaults happening in bad states. Credit desks read the second off market spreads and call it the implied default probability; treating it as a forecast overstates expected defaults by a factor near two here, and by larger factors in stressed markets. The recovery rate completes the picture: \(96/110=87.27\%\), a loss given default of \(12.73\%\).</p>
+<p><em>Step 8 — expected returns, for contrast.</em> Under \(\pi=0.75\): the assets expect \((0.75\times150+0.25\times96)/120-1=13.75\%\); the equity expects \((0.75\times40)/19.848975-1=51.14\%\); the debt expects \(106.50/100.151025-1=6.34\%\). Weighting the two by their market values, \(0.165408\times51.14\%+0.834592\times6.34\%=13.75\%\) — the weighted average cost of capital equals the asset return exactly, which is the same Modigliani–Miller statement in return space. Note how far apart the equity's 51.14% expected return and the risk-neutral valuation are: the price came from replication and never used \(\pi\), while the expected return exists only once \(\pi\) is supplied. Prices are facts about the market; expected returns are facts about the market <em>plus</em> a belief.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>On the levered-firm tree (\(V_0=120\), \(V_1\in\{150,96\}\), \(R=1.03\)), suppose the face value of debt is raised to \(F=130\). (a) Give the payoffs of debt and equity in each state. (b) Price both. (c) Verify they sum to 120. (d) Compute the promised yield and the credit spread, and say in one sentence why the spread widened.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(E_1=\max(V_1-130,0)\): \(E_1^u=20\), \(E_1^d=0\). \(D_1=\min(V_1,130)\): \(D_1^u=130\), \(D_1^d=96\).</p>
+<p>(b) With \(q=0.511111\): \(E_0=(0.511111\times20)/1.03=10.222222/1.03=9.924488\); \(D_0=(0.511111\times130+0.488889\times96)/1.03=(66.444444+46.933333)/1.03=113.377778/1.03=110.075512\).</p>
+<p>(c) \(9.924488+110.075512=120.000000\) ✓ — the identity holds for any face value, since the payoffs still sum to \(V_1\) state by state.</p>
+<p>(d) Promised yield \(=130/110.075512-1=18.101\%\); credit spread \(=18.101\%-3\%=15.101\) percentage points, up from 6.834. The spread widened because a larger promise is broken by the same amount of assets in the bad state: the shortfall grows from \(110-96=14\) to \(130-96=34\), so the recovery rate falls from \(87.27\%\) to \(96/130=73.85\%\), and the price of the promise falls further below its face value.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Python lab — three routes, an arbitrage, and the arithmetic of no-arbitrage</h2>
+<p>The blocks below run in the order shown and share their variables: blocks 2 to 4 use the market defined in block 1. Every output shown is the actual printed output of the block above it.</p>
+<p><strong>Block 1 — the central example, priced three ways.</strong> Route A solves the replication system with <code>numpy.linalg.solve</code> rather than the closed form, so that the two are genuinely independent routes to the same number.</p>
+<pre><code>import numpy as np
+
+S0, u, d, R = 80.0, 1.25, 0.80, 1.04      # stock, up/down factors, gross risk-free return
+K, pi_up   = 84.0, 0.60                   # strike; physical probability of the up state
+Su, Sd     = S0 * u, S0 * d
+Cu, Cd     = max(Su - K, 0.0), max(Sd - K, 0.0)
+
+print("BLOCK 1 - one-period binomial call, priced three ways")
+print(f"  S_u = {Su:.4f} -&gt; C_u = {Cu:.4f} ;  S_d = {Sd:.4f} -&gt; C_d = {Cd:.4f}")
+
+# Route A: replication. Solve [[S_u, R], [S_d, R]] @ [Delta, B] = [C_u, C_d]
+A = np.array([[Su, R], [Sd, R]])
+Delta, B = np.linalg.solve(A, np.array([Cu, Cd]))
+price_rep = Delta * S0 + B
+print(f"  A replication : Delta = {Delta:.6f} shares, B = {B:.6f} bond, cost = {price_rep:.6f}")
+
+# Route B: risk-neutral expectation
+q = (R - d) / (u - d)
+price_rn = (q * Cu + (1 - q) * Cd) / R
+print(f"  B risk-neutral: q = {q:.6f}, price = {price_rn:.6f}")
+
+# Route C: stochastic discount factor, m_i = q_i / (pi_i * R)
+m_u = q / (pi_up * R)
+m_d = (1 - q) / ((1 - pi_up) * R)
+price_sdf = pi_up * m_u * Cu + (1 - pi_up) * m_d * Cd
+E_m = pi_up * m_u + (1 - pi_up) * m_d
+print(f"  C SDF         : m_u = {m_u:.6f}, m_d = {m_d:.6f}, E[m] = {E_m:.6f} (1/R = {1/R:.6f})")
+print(f"                  price = {price_sdf:.6f}")
+print(f"  largest disagreement between routes: {max(abs(price_rep-price_rn), abs(price_rn-price_sdf)):.2e}")
+print(f"  the same m prices the stock: {pi_up*m_u*Su + (1-pi_up)*m_d*Sd:.6f}  (S_0 = {S0:.2f})")
+for p2 in (0.30, 0.90):
+    mu2, md2 = q / (p2 * R), (1 - q) / ((1 - p2) * R)
+    print(f"  physical prob {p2:.2f} -&gt; m = ({mu2:.6f}, {md2:.6f}), call price still "
+          f"{p2*mu2*Cu + (1-p2)*md2*Cd:.6f}")</code></pre>
+<pre class="expected-output">BLOCK 1 - one-period binomial call, priced three ways
+  S_u = 100.0000 -&gt; C_u = 16.0000 ;  S_d = 64.0000 -&gt; C_d = 0.0000
+  A replication : Delta = 0.444444 shares, B = -27.350427 bond, cost = 8.205128
+  B risk-neutral: q = 0.533333, price = 8.205128
+  C SDF         : m_u = 0.854701, m_d = 1.121795, E[m] = 0.961538 (1/R = 0.961538)
+                  price = 8.205128
+  largest disagreement between routes: 0.00e+00
+  the same m prices the stock: 80.000000  (S_0 = 80.00)
+  physical prob 0.30 -&gt; m = (1.709402, 0.641026), call price still 8.205128
+  physical prob 0.90 -&gt; m = (0.569801, 4.487179), call price still 8.205128</pre>
+<p>The three routes agree to the last representable digit — the reported disagreement is exactly \(0\), not merely small — and the two re-runs with different beliefs return the identical price while the SDF itself moves a long way, from \((1.709,0.641)\) to \((0.570,4.487)\). That pair of lines is the lesson's central claim in executable form.</p>
+<p><strong>Block 2 — what a mispriced call is worth.</strong> The arbitrage is constructed mechanically from the replicating portfolio, and the residual exposure is printed rather than asserted.</p>
+<pre><code>print()
+print("BLOCK 2 - what a mispriced call is worth to an arbitrageur")
+for mkt in (8.60, 7.90):
+    sign = 1.0 if mkt &gt; price_rep else -1.0        # +1: sell the call and buy the copy
+    today = sign * (mkt - price_rep)
+    up    = sign * (Delta * Su + B * R - Cu)
+    down  = sign * (Delta * Sd + B * R - Cd)
+    side  = "sell call, buy replicating portfolio" if sign &gt; 0 else "buy call, sell replicating portfolio"
+    print(f"  market {mkt:.2f} vs model {price_rep:.6f}: {side}")
+    print(f"    cash today {today:+.6f};  net payoff next period: up {up:+.2e}, down {down:+.2e}")
+print("  the future payoffs are floating-point zeros: the hedge is exact, and the whole")
+print("  profit is the mispricing, banked today with no exposure left over.")</code></pre>
+<pre class="expected-output">BLOCK 2 - what a mispriced call is worth to an arbitrageur
+  market 8.60 vs model 8.205128: sell call, buy replicating portfolio
+    cash today +0.394872;  net payoff next period: up -3.55e-15, down -3.55e-15
+  market 7.90 vs model 8.205128: buy call, sell replicating portfolio
+    cash today +0.305128;  net payoff next period: up +3.55e-15, down +3.55e-15
+  the future payoffs are floating-point zeros: the hedge is exact, and the whole
+  profit is the mispricing, banked today with no exposure left over.</pre>
+<p>The residuals of \(3.55\times10^{-15}\) are the rounding of double-precision arithmetic on numbers of order 30, not a leftover risk: in exact arithmetic both are zero. The profit \(0.394872\) is precisely \(8.60-8.205128\), and \(0.305128\) is precisely \(8.205128-7.90\).</p>
+<p><strong>Block 3 — the arbitrage-free band.</strong> The theorem says \(q\in(0,1)\) iff \(d&lt;R&lt;u\); the block builds the profitable trade whenever the condition fails, including at the boundaries.</p>
+<pre><code>print()
+print("BLOCK 3 - the risk-free return decides whether the market is arbitrage-free")
+print(f"  d = {d:.2f}, u = {u:.2f}; q lies in (0,1) exactly when d &lt; R &lt; u")
+for Rtest in (0.75, 0.80, 1.04, 1.25, 1.30):
+    qt = (Rtest - d) / (u - d)
+    if qt &lt;= 0:
+        upp, dnp = S0 * u - S0 * Rtest, S0 * d - S0 * Rtest      # borrow S0, buy the share
+        verdict = f"borrow and buy: up {upp:+.4f}, down {dnp:+.4f}"
+    elif qt &gt;= 1:
+        upp, dnp = S0 * Rtest - S0 * u, S0 * Rtest - S0 * d      # short the share, lend S0
+        verdict = f"short and lend : up {upp:+.4f}, down {dnp:+.4f}"
+    else:
+        verdict = "no arbitrage"
+    print(f"  R = {Rtest:.2f}: q = {qt:+.6f}  -&gt;  {verdict}")</code></pre>
+<pre class="expected-output">BLOCK 3 - the risk-free return decides whether the market is arbitrage-free
+  d = 0.80, u = 1.25; q lies in (0,1) exactly when d &lt; R &lt; u
+  R = 0.75: q = -0.111111  -&gt;  borrow and buy: up +40.0000, down +4.0000
+  R = 0.80: q = +0.000000  -&gt;  borrow and buy: up +36.0000, down +0.0000
+  R = 1.04: q = +0.533333  -&gt;  no arbitrage
+  R = 1.25: q = +1.000000  -&gt;  short and lend : up +0.0000, down +36.0000
+  R = 1.30: q = +1.111111  -&gt;  short and lend : up +4.0000, down +40.0000</pre>
+<p>The two boundary rows are the reason the theorem's inequalities are strict. At \(R=d=0.80\) the trade costs nothing today, pays \(+36\) in the up state and exactly \(0\) in the down state: no type-1 arbitrage, but a type-2 arbitrage, and \(q=0\) sits on the edge of the open interval. At \(R=u=1.25\) the mirror image holds with \(q=1\).</p>
+<p><strong>Block 4 — state prices extracted from two risky assets.</strong> Nothing in the argument requires one of the primitives to be riskless; the risk-free rate is an output.</p>
+<pre><code>print()
+print("BLOCK 4 - state prices extracted from two risky assets, then used to price a third")
+payoffs = np.array([[10.0, 4.0],      # asset A pays 10 up, 4 down
+                    [ 2.0, 8.0]])     # asset B pays 2 up, 8 down
+prices  = np.array([6.50, 4.90])
+psi = np.linalg.solve(payoffs, prices)
+print(f"  state prices psi = ({psi[0]:.6f}, {psi[1]:.6f}), sum = {psi.sum():.6f}")
+print(f"  implied gross risk-free return R = 1/sum = {1/psi.sum():.6f}")
+print(f"  implied risk-neutral probability q = {psi[0]/psi.sum():.6f}")
+for name, x in (("(12, 3)", np.array([12.0, 3.0])), ("(1, 1) riskless", np.array([1.0, 1.0]))):
+    w = np.linalg.solve(payoffs.T, x)
+    print(f"  claim {name}: price = {x @ psi:.6f}; replicated by {w[0]:+.6f} of A and {w[1]:+.6f} of B "
+          f"costing {w @ prices:.6f}")</code></pre>
+<pre class="expected-output">BLOCK 4 - state prices extracted from two risky assets, then used to price a third
+  state prices psi = (0.450000, 0.500000), sum = 0.950000
+  implied gross risk-free return R = 1/sum = 1.052632
+  implied risk-neutral probability q = 0.473684
+  claim (12, 3): price = 6.900000; replicated by +1.250000 of A and -0.250000 of B costing 6.900000
+  claim (1, 1) riskless: price = 0.950000; replicated by +0.083333 of A and +0.083333 of B costing 0.950000
+</pre>
+<p>Two independent routes again agree: the dot product with the state prices, and the explicit replicating weights costed at the quoted prices. The transpose in <code>np.linalg.solve(payoffs.T, x)</code> is not decoration — the payoff matrix maps <em>portfolios</em> to state payoffs by rows and <em>state prices</em> to asset prices by columns, so the two questions use the matrix in opposite directions. Getting that wrong is the commonest dimensional error in this material; check by confirming that the recovered weights reproduce the target payoff.</p>
+
+<h2>Debugging task — a pricer that believes in probabilities</h2>
+<p>This is a <strong>debugging task</strong>. The code below prices the central example with the physical probability of the up state in place of \(q\). It raises no error and returns a plausible-looking number for every input, which is what makes it dangerous. Run it, compare each output with the replication cost \(8.205128\), and work out both what is wrong and what it would cost a desk that shipped it.</p>
+<pre><code>print()
+print("BLOCK 5 - a pricer that uses the physical probability (deliberately broken)")
+pi_grid = (0.30, 0.50, 0.60, 0.80)
+for p in pi_grid:
+    wrong = (p * Cu + (1 - p) * Cd) / R                       # &lt;-- suspect line
+    print(f"  P(up) = {p:.2f}: 'price' = {wrong:.6f}   replication cost = {price_rep:.6f}"
+          f"   arbitrage profit = {abs(wrong - price_rep):.6f}")
+print(f"  physical expected stock return = {(0.6*Su + 0.4*Sd)/S0 - 1:+.4%}, risk-free = {R - 1:+.4%}")</code></pre>
+<pre class="expected-output">BLOCK 5 - a pricer that uses the physical probability (deliberately broken)
+  P(up) = 0.30: 'price' = 4.615385   replication cost = 8.205128   arbitrage profit = 3.589744
+  P(up) = 0.50: 'price' = 7.692308   replication cost = 8.205128   arbitrage profit = 0.512821
+  P(up) = 0.60: 'price' = 9.230769   replication cost = 8.205128   arbitrage profit = 1.025641
+  P(up) = 0.80: 'price' = 12.307692   replication cost = 8.205128   arbitrage profit = 4.102564</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> The suspect line discounts the <em>physical</em> expected payoff at the risk-free rate. Two separate errors are hiding in one expression. It uses \(\pi\) where the derivation produced \(q\); and it discounts a risky payoff at the riskless rate, which would be wrong even with the right probability, because the call carries risk and a risk-averse investor would not pay its expected value discounted at \(R\). The correction is one edit:</p>
+<pre><code>    wrong = (q * Cu + (1 - q) * Cd) / R</code></pre>
+<p>With \(q=0.533333\) the loop then prints \(8.205128\) on every row, since the physical probability no longer appears anywhere.</p>
+<p><strong>What it costs.</strong> Each row's final column is a realisable arbitrage profit per contract against a desk quoting that number, because the replicating portfolio can be assembled at \(8.205128\) whatever the desk believes. At \(\pi=0.6\) — the "correct" belief in this example — the pricer overstates the call by \(1.025641\), 12.5% of its value, and a market maker quoting it would be hit on every offer and would lose \(1.025641\) per contract with certainty, not on average. The direction is instructive: because \(\pi=0.6&gt;q=0.533333\), the broken pricer is too high; a desk with a bearish view would quote too low and be lifted instead. Either way the loss is deterministic, which is the signature of an arbitrage rather than of an unlucky forecast.</p>
+<p><strong>The diagnostic that catches it in one line.</strong> Price the <em>stock</em> with the same routine. Discounting the stock's physical expected payoff at \(R\) gives \((0.6\times100+0.4\times64)/1.04=85.6/1.04=82.307692\), which is not the quoted \(80\). A pricing rule that cannot reproduce the price of the thing you are pricing off is broken before it is applied to anything else. The correct rule passes: \((0.533333\times100+0.466667\times64)/1.04=83.2/1.04=80.000000\). Make this the first test in any pricing code: <em>reprice the inputs</em>.</p>
+<p><strong>The habit that prevents it.</strong> Keep the physical probability out of the pricing function's arguments altogether. If \(\pi\) is not in scope, it cannot be used by accident. Where a physical measure is genuinely needed — risk management, scenario analysis, expected profit-and-loss — pass it explicitly and name the variable so that the two measures can never be confused in a stack trace.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating \(q\) as a belief, and \(\pi\) as a price.</strong> Four faces of one confusion. (i) Pricing with the physical probability, as the debugging task above does, which produces a deterministic loss rather than a forecasting error. (ii) Reporting a risk-neutral quantity as a real-world one — the levered firm's \(1-q=48.9\%\) is not a 48.9% chance of default, and the physical figure is \(25\%\). (iii) Believing that a higher \(\pi\) should raise the option price: it does not move the price at all, because \(\Delta\) shares and \(B\) of borrowing cost what they cost. (iv) Concluding that beliefs are irrelevant to finance: they determine expected returns, position sizes and whether a trade is attractive — they are absent only from the <em>relative</em> price of a replicable claim. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Convention and sign slips in the replication algebra.</strong> Five specific ones, each of which produces a plausible number. Mixing \(R=1+r\) with \(r\): \(q=(R-d)/(u-d)\) uses the gross return, and substituting \(r=0.04\) for \(R=1.04\) here gives \(q=-1.688889\), outside \((0,1)\), which is the check that catches it. Writing \(d\) as a positive fall rather than a factor \((0.80\), not \(0.20)\). Reversing the state order between the payoff vector and the matrix rows, which silently returns the replicating portfolio of a different claim. Forgetting that \(B\) is a cash amount, not a number of bonds, so it must not be multiplied by any bond price other than 1 at date 0. And dropping the sign on a short position: a put has \(\Delta&lt;0\) and a positive \(B\), and a portfolio reported with both positive is wrong before any arithmetic is checked. Mistake-pattern id: <code>compounding-convention</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>probability-misinterpretation</code> trap persists because \(q\) satisfies every formal property of a probability and is even called one, so the mind supplies the missing interpretation unprompted. The correction is verbal discipline: never write \(\mathbb{E}\) without a superscript in this subject, and read \(\mathbb{E}^{\mathbb{Q}}\) aloud as "the \(\mathbb{Q}\)-weighted sum", which is what it is. The self-check is to ask what would happen to the number if beliefs changed but prices did not. If your quantity would move, it is physical; if it would not, it is risk-neutral, and it cannot be a forecast of anything.</p>
+<p>The <code>compounding-convention</code> trap survives because each slip lands inside the plausible range, so nothing looks wrong on the page. Three habits catch essentially all of them. Compute \(q\) first and confirm it lies in \((0,1)\); most convention errors push it outside. Reprice the primitives — the stock must come back as \(S_0\) and the bond as \(1/R\) — since a pricing rule that fails on its own inputs will fail on everything else. And read the sign of \(\Delta\) against the economics before checking the arithmetic: a claim that gains when the stock rises must have \(\Delta&gt;0\), and one that gains when the stock falls must have \(\Delta&lt;0\).</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>States listed, payoff matrix written with one row per state, and the state order fixed and kept.</li>
+<li>Spanning checked: the payoff matrix is invertible, so the claim is replicable and the price unique.</li>
+<li>No-arbitrage among the primitives checked: \(d&lt;R&lt;u\), equivalently \(q\in(0,1)\), before any derivative is priced.</li>
+<li>Replicating portfolio solved: \(\Delta=(X_u-X_d)/(S_1^u-S_1^d)\), then \(B\) by back-substitution into either equation.</li>
+<li>Price computed as the cost of the copy, \(V_0=\Delta S_0+B\), and cross-checked against \([qX_u+(1-q)X_d]/R\).</li>
+<li>SDF route run as a third check, with \(\mathbb{E}[m]=1/R\) verified before the claim is priced.</li>
+<li>The primitives repriced by the same rule: stock back to \(S_0\), bond back to \(1/R\).</li>
+<li>Sign of \(\Delta\) checked against the economics; \(B&lt;0\) read as borrowing.</li>
+<li>Measure named on every probability and every expectation that is written down.</li>
+<li>If a market quote is available and differs, the arbitrage written out in full — cash today and payoff in each state — rather than asserted.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Portfolio value</td><td>\(V_0=\Delta S_0+B\), \(V_1(\omega)=\Delta S_1(\omega)+BR\)</td><td>\(B\) is cash in the bond; \(B&lt;0\) is borrowing</td></tr>
+<tr><td>Arbitrage</td><td>\(V_0\le0\), \(V_1\ge0\) everywhere, one of the two strict</td><td>type 1 (money now) or type 2 (money later)</td></tr>
+<tr><td>Hedge ratio</td><td>\(\Delta=\dfrac{X_u-X_d}{S_1^u-S_1^d}=\dfrac{X_u-X_d}{S_0(u-d)}\)</td><td>discrete derivative; the delta of later lessons</td></tr>
+<tr><td>Bond leg</td><td>\(B=\dfrac{uX_d-dX_u}{R(u-d)}\)</td><td>from back-substitution</td></tr>
+<tr><td>No-arbitrage price</td><td>\(V_0=\Delta S_0+B=\dfrac{qX_u+(1-q)X_d}{R}\)</td><td>identical expressions, not two models</td></tr>
+<tr><td>Risk-neutral probability</td><td>\(q=\dfrac{R-d}{u-d}\), \(1-q=\dfrac{u-R}{u-d}\)</td><td>\(q\in(0,1)\iff d&lt;R&lt;u\iff\) no arbitrage</td></tr>
+<tr><td>Martingale property</td><td>\(\mathbb{E}^{\mathbb{Q}}[S_1]=RS_0\), i.e. \(\mathbb{E}^{\mathbb{Q}}[S_1/R]=S_0\)</td><td>every asset earns \(R\) under \(\mathbb{Q}\)</td></tr>
+<tr><td>State prices</td><td>\(\psi_u=q/R\), \(\psi_d=(1-q)/R\), \(\psi_u+\psi_d=1/R\)</td><td>price of £1 in one state; \(V_0=\sum_i\psi_iX_i\)</td></tr>
+<tr><td>Stochastic discount factor</td><td>\(p=\mathbb{E}[mx]\), \(m_i=\psi_i/\pi_i=q_i/(\pi_iR)\)</td><td>\(\mathbb{E}[m]=1/R\); \(m&gt;0\iff\) no arbitrage</td></tr>
+<tr><td>Risk-adjustment identity</td><td>\(p=\dfrac{\mathbb{E}[x]}{R}+\operatorname{Cov}(m,x)\)</td><td>from \(\mathbb{E}[mx]=\mathbb{E}m\,\mathbb{E}x+\operatorname{Cov}\)</td></tr>
+<tr><td>Put–call parity</td><td>\(C-P=S_0-K/R\)</td><td>the combination replicates a forward</td></tr>
+<tr><td>Levered equity</td><td>\(E_1=\max(V_1-F,0)\), \(D_1=\min(V_1,F)\), \(E_0+D_0=V_0\)</td><td>equity is a call on assets; MM by linearity</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>What has been established is narrower than it looks, and stronger than it looks, in different directions. It is <em>narrower</em> because every number produced is relative: the call is worth £8.21 <em>given</em> that the stock is worth £80 and the bond pays 4%. Nothing here says the stock is correctly priced, and if it is not, the option inherits the error exactly. It is <em>stronger</em> because the conclusion holds without any assumption about preferences, beliefs or equilibrium — a rare thing in economics, and the reason derivative pricing became a quantitative discipline before asset pricing did.</p>
+<p>Four assumptions carry real weight. <strong>Two states.</strong> With three or more states and only two securities, replication fails and no-arbitrage yields a price interval; the model's escape is to add dates rather than states, which is what <a href="lesson-02-conditional-expectation-martingales.html">lesson 2</a> does, and it is why the binomial tree branches two ways at each node rather than three. <strong>Frictionless trading.</strong> Bid-ask spreads, borrowing at more than the lending rate, short-sale constraints and transaction costs each replace the single price by a band, and the band is wide enough in practice that small mispricings are not trades. <strong>A known and constant \(R\).</strong> Interest-rate risk is priced away here by assumption; when it is not, the bond is itself a risky asset and the model needs another factor. <strong>Prices unaffected by the trade.</strong> The arbitrage in block 2 assumes the arbitrageur can sell at 8.60 in the size they want, and liquidity has a habit of vanishing exactly when a mispricing appears.</p>
+<p>One further limitation is conceptual rather than practical. The existence of a positive \(m\) with \(p=\mathbb{E}[mx]\) is close to being an accounting identity in an arbitrage-free market — it says almost nothing about the economy. The content of the rest of this module lies in the <em>restrictions</em> imposed on \(m\): that it is a marginal rate of substitution, that it is affine in the market return (the CAPM), that it is affine in a few factors (APT), that its volatility is bounded below by the market Sharpe ratio (the Hansen–Jagannathan bound on the <a href="../financial-engineering-and-stochastic-calculus.html">module hub</a>). Those are the falsifiable claims. Keep the tautological part and the empirical part separate; conflating them is how the equity-premium puzzle gets misdescribed as a failure of no-arbitrage rather than as a failure of a particular utility function.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A stock trades at \(S_0=60\) and moves to 78 or 51 in one period. The gross risk-free return is \(R=1.06\), and the physical probability of the up state is \(\pi=0.55\). (a) Give \(u\), \(d\) and check for arbitrage among stock and bond. (b) Find the replicating portfolio for a European call struck at \(K=63\) and price it. (c) Compute \(q\) and reprice the call. (d) Compute \(m_u,m_d\), verify \(\mathbb{E}[m]=1/R\), and reprice the call a third way.</li>
+<li>On the same tree, price a European put struck at 63 by replication, and verify put–call parity against your answer to question 1.</li>
+<li>Prove that the one-period binomial market is arbitrage-free if and only if \(d&lt;R&lt;u\). Give both directions, treat the boundary cases \(R=d\) and \(R=u\) explicitly, and state which type of arbitrage each construction produces.</li>
+<li>A dealer quotes the call of question 1 at £7.00. Construct the arbitrage explicitly: state every leg, the cash flow today, and the net payoff in each state. Then state two frictions that could make the trade unprofitable in practice, with the size each would need to reach.</li>
+<li>A firm's assets are worth 200 today and will be worth 260 or 160 in one year. It has zero-coupon debt of face value 180 maturing then, and \(R=1.04\). (a) Price the debt and the equity. (b) Verify they sum to the asset value. (c) Compute the promised yield and the credit spread. (d) Given a physical probability of 0.7 for the good state, compare the physical and risk-neutral default probabilities and explain the gap.</li>
+<li>Asset A pays \((10,4)\) across two states and costs 6.50; asset B pays \((2,8)\) and costs 4.90. (a) Extract the state prices. (b) Deduce \(R\) and \(q\). (c) Price a claim paying \((12,3)\). (d) A third asset paying \((6,6)\) is quoted at 5.60. Show it is mispriced and construct the arbitrage.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(u=78/60=1.30\) and \(d=51/60=0.85\). Since \(0.85&lt;1.06&lt;1.30\), the condition \(d&lt;R&lt;u\) holds and there is no arbitrage among stock and bond.</p>
+<p><em>(b)</em> Payoffs: \(X_u=\max(78-63,0)=15\), \(X_d=\max(51-63,0)=0\). Hedge ratio: \(\Delta=(15-0)/(78-51)=15/27=0.555556\). Bond leg from the down equation \(0.555556\times51+1.06B=0\): \(B=-28.333333/1.06=-26.729560\). Price: \(V_0=0.555556\times60-26.729560=33.333333-26.729560=6.603774\).</p>
+<p><em>(c)</em> \(q=(1.06-0.85)/(1.30-0.85)=0.21/0.45=0.466667\), so \(1-q=0.533333\). Price: \((0.466667\times15+0.533333\times0)/1.06=7.0/1.06=6.603774\) ✓.</p>
+<p><em>(d)</em> \(m_u=q/(\pi R)=0.466667/(0.55\times1.06)=0.466667/0.583=0.800457\); \(m_d=(1-q)/((1-\pi)R)=0.533333/(0.45\times1.06)=0.533333/0.477=1.118099\). Check: \(\mathbb{E}[m]=0.55\times0.800457+0.45\times1.118099=0.440251+0.503145=0.943396\), and \(1/1.06=0.943396\) ✓. Price: \(\mathbb{E}[mX]=0.55\times0.800457\times15=6.603774\) ✓. Three routes, one number.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p>Put payoffs at \(K=63\): \(X_u=\max(63-78,0)=0\); \(X_d=\max(63-51,0)=12\).</p>
+<p>Hedge ratio: \(\Delta=(0-12)/(78-51)=-12/27=-0.444444\), a short stock position, as a put requires. Bond leg from the up equation \(-0.444444\times78+1.06B=0\): \(B=34.666667/1.06=32.704403\), a deposit. Price: \(V_0=-0.444444\times60+32.704403=-26.666667+32.704403=6.037736\).</p>
+<p>Risk-neutral check: \((0.466667\times0+0.533333\times12)/1.06=6.4/1.06=6.037736\) ✓.</p>
+<p>Parity: \(C-P=6.603774-6.037736=0.566038\). Right-hand side: \(S_0-K/R=60-63/1.06=60-59.433962=0.566038\) ✓. The identity holds because buying the call and selling the put gives \(S_1-K\) in both states — up: \(15-0=15=78-63\); down: \(0-12=-12=51-63\) — and that payoff is replicated by one share and a loan of \(K/R\).</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>Statement.</em> The one-period market of stock \((S_0;S_0u,S_0d)\) with \(d&lt;u\) and bond \((1;R,R)\) is arbitrage-free if and only if \(d&lt;R&lt;u\).</p>
+<p><em>Direction 1: if \(d&lt;R&lt;u\) fails, an arbitrage exists.</em> Suppose \(R\le d\). Take the portfolio \(\Delta=1\), \(B=-S_0\): borrow \(S_0\) and buy one share. Cost today \(S_0\cdot1-S_0=0\). Payoff up: \(S_0u-S_0R\ge S_0u-S_0d=S_0(u-d)&gt;0\). Payoff down: \(S_0d-S_0R\ge0\). So the payoff is non-negative in both states and strictly positive in the up state at zero cost — a type-2 arbitrage. At the boundary \(R=d\) the down payoff is exactly \(0\), so no type-1 arbitrage exists there, but the type-2 arbitrage does; this is why the inequality must be strict. Now suppose \(R\ge u\). Take \(\Delta=-1\), \(B=+S_0\): short one share, lend the proceeds. Cost today \(-S_0+S_0=0\). Payoff up: \(S_0R-S_0u\ge0\); payoff down: \(S_0R-S_0d\ge S_0(u-d)&gt;0\). Again a type-2 arbitrage, with the boundary \(R=u\) giving an exact zero in the up state.</p>
+<p><em>Direction 2: if \(d&lt;R&lt;u\), no arbitrage exists.</em> Set \(q=(R-d)/(u-d)\); then \(q&gt;0\) because \(R&gt;d\), and \(1-q=(u-R)/(u-d)&gt;0\) because \(R&lt;u\), so both weights are strictly positive. For any portfolio \((\Delta,B)\) with payoff \(V_1^u=\Delta S_0u+BR\) and \(V_1^d=\Delta S_0d+BR\), compute</p>
+<p>\(\dfrac{qV_1^u+(1-q)V_1^d}{R}=\dfrac{\Delta S_0[qu+(1-q)d]+BR}{R}=\dfrac{\Delta S_0R+BR}{R}=\Delta S_0+B=V_0\),</p>
+<p>using \(qu+(1-q)d=\dfrac{(R-d)u+(u-R)d}{u-d}=\dfrac{R(u-d)}{u-d}=R\). So \(V_0\) is a strictly positive combination of the two state payoffs divided by \(R&gt;0\). If \(V_1\ge0\) in both states then \(V_0\ge0\), ruling out type 1; and if additionally \(V_1&gt;0\) in one state, the strictly positive weight on that state gives \(V_0&gt;0\), ruling out type 2. ∎</p>
+<p><em>Types produced.</em> Both constructions in direction 1 are type-2 arbitrages (zero cost today, non-negative payoff, strictly positive somewhere). A type-1 arbitrage can be manufactured from either by scaling and adding a small negative-cost adjustment — for instance with \(R&lt;d\) strictly, borrowing \(S_0+\varepsilon\) and buying one share costs \(-\varepsilon&lt;0\) today and still pays \(S_0(d-R)-\varepsilon R\ge0\) for small enough \(\varepsilon\).</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p>The model price from question 1 is \(6.603774\). The dealer quotes \(7.00\), which is \(0.396226\) too high, so trade against the dealer: <strong>sell the call and buy the replicating portfolio</strong>.</p>
+<p><em>The legs, today.</em> Sell one call: \(+7.000000\). Buy \(\Delta=0.555556\) shares at 60: \(-33.333333\). Borrow \(26.729560\) at \(R=1.06\): \(+26.729560\). Net cash today: \(7.000000-33.333333+26.729560=+0.396227\) (the final digit is rounding; carried exactly it is \(0.396226\)).</p>
+<p><em>Up state (\(S_1=78\)).</em> Shares: \(0.555556\times78=+43.333333\). Loan repayment: \(-26.729560\times1.06=-28.333333\). Call obligation: \(-15.000000\). Net: \(43.333333-28.333333-15.000000=0.000000\).</p>
+<p><em>Down state (\(S_1=51\)).</em> Shares: \(0.555556\times51=+28.333333\). Loan repayment: \(-28.333333\). Call obligation: \(0\). Net: \(0.000000\).</p>
+<p>Positive cash today, exactly zero in both states: a type-1 arbitrage of \(0.396226\) per contract.</p>
+<p><em>Two frictions, sized.</em> <strong>Bid–ask spread.</strong> The trade sells the call at the bid, buys stock at the ask and borrows at a lending rate above the deposit rate. A stock spread of 0.72 on a price of 60 (1.2%) costs \(0.555556\times0.72=0.400\), which alone erases the profit; equivalently the option must be sold at a bid above \(6.603774+\text{costs}\), so a quoted 7.00 is not a trade unless the round-trip cost is under about 40 pence per contract. <strong>Financing.</strong> Borrowing at \(R_b=1.08\) rather than 1.06 means the loan that repays \(28.333333\) raises only \(28.333333/1.08=26.234568\) today, cutting the profit to \(7.000000-33.333333+26.234568=-0.098765\) — the arbitrage becomes a loss. The break-even borrowing return solves \(7-33.333333+28.333333/R_b=0\), giving \(R_b=28.333333/26.333333=1.075949\): a borrowing spread of 159 basis points over the 6% lending rate wipes the profit out exactly. Short-sale restrictions, margin requirements and the discreteness of contract sizes each work the same way: they convert the single no-arbitrage price into a band, and the quote must escape the band before the trade exists.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> \(u=260/200=1.30\), \(d=160/200=0.80\), and \(0.80&lt;1.04&lt;1.30\) ✓. Then \(q=(1.04-0.80)/(1.30-0.80)=0.24/0.50=0.480000\), \(1-q=0.520000\).</p>
+<p>Equity payoffs: \(\max(260-180,0)=80\) and \(\max(160-180,0)=0\). \(E_0=(0.48\times80)/1.04=38.4/1.04=36.923077\).</p>
+<p>Debt payoffs: \(\min(260,180)=180\) and \(\min(160,180)=160\). \(D_0=(0.48\times180+0.52\times160)/1.04=(86.4+83.2)/1.04=169.6/1.04=163.076923\).</p>
+<p><em>(b)</em> \(36.923077+163.076923=200.000000=V_0\) ✓, because the payoffs sum to \(V_1\) in each state and pricing is linear.</p>
+<p><em>(c)</em> Promised yield: \(180/163.076923-1=0.103774\), that is \(10.377\%\). Credit spread: \(10.377\%-4\%=6.377\) percentage points, or 638 basis points.</p>
+<p><em>(d)</em> Physical default probability \(=1-\pi=0.30\); risk-neutral default probability \(=1-q=0.52\). The risk-neutral figure is 22 percentage points higher because default happens in the state where the marginal value of money is high, and the pricing measure over-weights exactly those states — formally \(m_d=(1-q)/((1-\pi)R)=0.52/(0.30\times1.04)=1.666667\) against \(m_u=0.48/(0.70\times1.04)=0.659341\), so the bad state carries more than twice the pricing weight per unit of probability. The physical figure answers "how often will firms like this default?"; the risk-neutral figure answers "what must the debt cost?", and only the second can be read off the spread.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> Solve \(10\psi_u+4\psi_d=6.50\) and \(2\psi_u+8\psi_d=4.90\). Multiply the second equation by 5: \(10\psi_u+40\psi_d=24.50\). Subtract the first: \(36\psi_d=18.00\), so \(\psi_d=0.500000\). Substitute back: \(10\psi_u=6.50-4\times0.5=4.50\), so \(\psi_u=0.450000\). Both are strictly positive, so the two quoted prices are mutually arbitrage-free.</p>
+<p><em>(b)</em> \(\psi_u+\psi_d=0.950000\) is the price of £1 in every state, so \(R=1/0.95=1.052632\) (a net 5.263%). And \(q=\psi_u/(\psi_u+\psi_d)=0.45/0.95=0.473684\).</p>
+<p><em>(c)</em> \(V_0=12\times0.45+3\times0.50=5.40+1.50=6.900000\).</p>
+<p><em>(d)</em> A claim paying \((6,6)\) is 6 riskless pounds, worth \(6\times0.95=5.700000\). The quote of 5.60 is 0.10 too low, so <strong>buy the asset and sell its replica</strong>. Replicating \((6,6)\) from A and B: solve \(10w_A+2w_B=6\) and \(4w_A+8w_B=6\). From the first, \(w_B=(6-10w_A)/2=3-5w_A\); substituting, \(4w_A+8(3-5w_A)=6\Rightarrow4w_A+24-40w_A=6\Rightarrow-36w_A=-18\Rightarrow w_A=0.500000\) and \(w_B=3-2.5=0.500000\). Check the payoff: up \(0.5\times10+0.5\times2=6\) ✓; down \(0.5\times4+0.5\times8=6\) ✓. Cost of the replica: \(0.5\times6.50+0.5\times4.90=3.25+2.45=5.700000\).</p>
+<p>The arbitrage: buy the mispriced asset for 5.60, sell half a unit of A (\(+3.25\)) and half a unit of B (\(+2.45\)). Cash today: \(-5.60+3.25+2.45=+0.100000\). Up state: \(+6-0.5\times10-0.5\times2=6-6=0\). Down state: \(+6-0.5\times4-0.5\times8=6-6=0\). Positive cash now, nothing owed later — a type-1 arbitrage of £0.10 per unit.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-financial-engineering-and-stochastic-calculus" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y3-financial-engineering-and-stochastic-calculus-l01-check",
+  "title": "Confidence check: no-arbitrage, replication and risk-neutral pricing",
+  "questions": [
+    {
+      "type": "numeric",
+      "q": "A stock is at 80 and moves to 100 or 64 in one period; the gross risk-free return is 1.04. How many shares are in the portfolio replicating a European call struck at 84?",
+      "answer": 0.4444,
+      "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "The hedge ratio is the change in the claim's payoff divided by the change in the stock's payoff: \\(\\Delta = (C_u - C_d)/(S_u - S_d) = (16-0)/(100-64) = 16/36 = 0.444444\\). Answering 0.16 divides by the stock price rather than the spread of stock payoffs; answering 1 assumes the option behaves like the share itself, which would be right only for a zero strike. The bond leg follows by back-substitution: \\(0.444444 \\times 64 + 1.04B = 0\\) gives \\(B = -27.350427\\), a loan."
+    },
+    {
+      "type": "numeric",
+      "q": "Same market: stock 80 moving to 100 or 64, gross risk-free return 1.04. Compute the risk-neutral probability of the up state.",
+      "answer": 0.5333,
+      "tolerance": 0.001,
+      "pattern": "compounding-convention",
+      "explain": "\\(u = 100/80 = 1.25\\), \\(d = 64/80 = 0.80\\), so \\(q = (R-d)/(u-d) = (1.04-0.80)/(1.25-0.80) = 0.24/0.45 = 0.533333\\). Using the net rate \\(r = 0.04\\) in place of \\(R = 1.04\\) gives \\(-1.688889\\), outside \\((0,1)\\) — which is the check that catches the convention slip. Note \\(q\\) differs from any physical probability: it is built from \\(R, u, d\\) alone."
+    },
+    {
+      "type": "mc",
+      "q": "In the one-period binomial model, the physical probability of the up move rises from 0.6 to 0.8 while the stock price, the up and down factors and the interest rate are unchanged. What happens to the price of a call on the stock?",
+      "choices": [
+        "It rises in proportion to the increase in the expected payoff",
+        "It falls, because the risk premium in the stock increases",
+        "It is unchanged, because the replicating portfolio and its cost are unchanged",
+        "It rises, because the call is more likely to finish in the money"
+      ],
+      "answer": 2,
+      "patterns": [
+        "probability-misinterpretation",
+        "probability-misinterpretation",
+        null,
+        "probability-misinterpretation"
+      ],
+      "explain": "The call is priced by the cost of \\(\\Delta\\) shares and \\(B\\) of borrowing, and neither \\(\\Delta = (C_u-C_d)/(S_u-S_d)\\) nor \\(B\\) contains any probability. The scenario as described is internally strained — a genuine change of beliefs would normally move \\(S_0\\) — but that is exactly the point: the option price responds to the stock price, not to the beliefs behind it. In the lesson's example the same call costs 8.205128 whether the up probability is 0.3, 0.6 or 0.9; what changes is the stochastic discount factor, which moves from (1.709, 0.641) to (0.570, 4.487) so as to leave the price alone."
+    },
+    {
+      "type": "mc",
+      "q": "A binomial market has u = 1.20, d = 0.95 and a gross risk-free return R = 1.25 per period. What should you conclude?",
+      "choices": [
+        "Nothing is wrong: q above 1 indicates a strong risk premium",
+        "The primitives admit arbitrage: short the stock and lend the proceeds for a riskless gain, so no derivative price computed from them is meaningful",
+        "The call is worth its intrinsic value",
+        "The risk-neutral probability is 1.2, which is acceptable because it is only a pricing device"
+      ],
+      "answer": 1,
+      "patterns": [
+        "probability-misinterpretation",
+        null,
+        "conditions-ignored",
+        "probability-misinterpretation"
+      ],
+      "explain": "Here \\(R = 1.25\\) exceeds \\(u = 1.20\\), so the stock earns less than the bank in every state. Short one share for \\(S_0\\), lend it, and next period collect \\(1.25 S_0\\) while buying the share back for at most \\(1.20 S_0\\): a gain of at least \\(0.05 S_0\\) with no capital at risk. Correspondingly \\(q = (1.25-0.95)/(1.20-0.95) = 1.2 > 1\\), and \\(1-q = -0.2 < 0\\). A negative state price is not a harmless artefact — it is the arbitrage in numerical form. Always test \\(d < R < u\\) before pricing anything."
+    },
+    {
+      "type": "numeric",
+      "q": "A firm's assets are worth 120 today and will be worth 150 or 96 in a year; the gross risk-free return is 1.03. It has zero-coupon debt with face value 110. Price the equity, to two decimal places.",
+      "answer": 19.85,
+      "tolerance": 0.02,
+      "pattern": "conditions-ignored",
+      "explain": "Limited liability makes the equity a call on the assets: \\(E_1 = \\max(V_1 - 110, 0)\\), which is 40 in the good state and 0 in the bad one. With \\(u = 1.25\\), \\(d = 0.80\\) and \\(R = 1.03\\), \\(q = (1.03-0.80)/(1.25-0.80) = 0.511111\\), so \\(E_0 = 0.511111 \\times 40/1.03 = 20.444444/1.03 = 19.848975\\). Answering 10 forgets to discount and ignores the risk-neutral weighting; answering 30 prices \\(V_0 - F/R\\), which is a forward rather than an option and ignores limited liability. The debt then prices at 100.151025, and the two sum to 120 exactly."
+    }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"In a one-period binomial market you price an option by building it, not by forecasting it. The stock goes to one of two values and there's a bond, so a portfolio of \(\Delta\) shares and \(B\) in cash gives you two equations in two unknowns — one per state — and it has a unique solution because the payoff matrix is invertible. \(\Delta\) comes out as the change in the option's payoff over the change in the stock's payoff, which is the hedge ratio, and the price has to be the cost of that portfolio: if it isn't, you sell the dear one, buy the cheap one, and you've locked in the difference today with a position that pays exactly zero in both states. Now rearrange the cost algebraically and you get the price as a discounted expectation under weights \(q=(R-d)/(u-d)\) — and \(q\) is in \((0,1)\) precisely when \(d&lt;R&lt;u\), which is precisely when the stock and the bond don't already arbitrage each other. That's the fundamental theorem of asset pricing in its smallest case. Two things I'd flag. \(q\) isn't a belief — the true probability never entered the algebra, and two investors who disagree about the stock still agree about the option. And it's the same object as the stochastic discount factor: \(m_i=q_i/(\pi_i R)\), so \(p=\mathbb{E}[mx]\), \(p=\sum\psi_ix_i\) and \(p=\mathbb{E}^{\mathbb{Q}}[x]/R\) are one calculation in three notations. Where I've seen the distinction matter is credit: in a levered-firm example I worked, the physical default probability was 25% but the risk-neutral one implied by the debt price was 48.9%, so quoting the spread-implied number as a forecast would have roughly doubled expected losses."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#options-pricing-tool">options-pricing tool</a> project starts exactly here: a one-period binomial pricer with a replication check is the first function to write and the one every later component is tested against, because it is the only case where the answer can be verified by hand. The <a href="../../../projects.html#credit-risk">credit-risk scorecard</a> project meets the other half of this page: a scorecard estimates <em>physical</em> default probabilities from firm characteristics, while a bond spread implies a <em>risk-neutral</em> one, and the ratio between them is the credit risk premium — the levered-firm example above is the smallest possible version of that comparison.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-02-conditional-expectation-martingales.html">Conditional expectation, martingales and the multi-period tree</a>, which repeats this argument at every node of a tree and shows that the discounted price process is a martingale under \(\mathbb{Q}\). Then <a href="lesson-03-brownian-motion-quadratic-variation.html">lesson 3</a> takes the tree to its continuous limit, <a href="lesson-04-ito-lemma-black-scholes-pde.html">lesson 4</a> derives the Black–Scholes equation by the same hedging argument, and <a href="lesson-05-risk-neutral-valuation-monte-carlo.html">lesson 5</a> returns to \(\mathbb{Q}\) with the machinery of change of measure. Return to the <a href="../financial-engineering-and-stochastic-calculus.html">module hub</a> for the topic checklist, the formula sheet and the exam-standard problem set, and see <a href="../derivatives-and-structured-products.html">Derivatives and Structured Products</a> for the contract mechanics this page treats abstractly. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>quant-finance-applications</strong> block.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401, Finance Theory I</a> — the no-arbitrage and option-pricing lectures cover this material with the same replication-first logic, including the forward and futures arguments alluded to in put–call parity.</li>
+<li><a href="https://oyc.yale.edu/economics/econ-252" target="_blank" rel="noopener">Yale OYC ECON 252, Financial Markets</a> — Shiller's lectures give the institutional context for options, short selling and the frictions that turn the single price into a band.</li>
+<li><a href="https://pages.stern.nyu.edu/~adamodar/" target="_blank" rel="noopener">Damodaran Online</a> — the option-to-value-equity material applies the levered-firm example above to real balance sheets, and the data pages carry the spreads used to imply default probabilities.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — <code>linalg.solve</code> and the array conventions behind the replication and state-price code above.</li>
+<li><a href="https://www.khanacademy.org/economics-finance-domain/core-finance" target="_blank" rel="noopener">Khan Academy: core finance</a> — short refreshers on gross returns, discounting and put and call payoffs if any of the mechanics felt fast.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-financial-engineering-and-stochastic-calculus-l01">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

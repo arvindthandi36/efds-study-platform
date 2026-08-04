@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ito processes, Ito's lemma and the Black–Scholes PDE — EFDS Companion</title>
+<meta name="description" content="The chain rule for random paths: Ito processes defined, Ito's lemma derived from a second-order Taylor expansion with (dW)^2 = dt made precise by quadratic variation, the logarithm of a geometric Brownian motion and the volatility-drag correction explained through the mean–median gap, further examples on S squared, 1/S and the Ornstein–Uhlenbeck process, the Black–Scholes partial differential equation derived by the delta-hedging argument with every assumption listed, terminal and boundary conditions stated, the reduction to constant coefficients in log price, and a Python lab that measures the hedge error and verifies by finite differences that the closed-form price satisfies the equation.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/financial-engineering-and-stochastic-calculus/lesson-04-ito-lemma-black-scholes-pde" data-page-title="Ito's lemma and the Black–Scholes PDE" data-crumbs="EFDS Year 3|year3.html;Financial Engineering and Stochastic Calculus|content/year-3/financial-engineering-and-stochastic-calculus.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Ito processes, Ito's lemma and the Black–Scholes PDE</h1>
+
+<h2>Learning objective</h2>
+<p>Differentiate a function of a random path, and use the result to price a derivative. You will define an Ito process; derive Ito's lemma from a second-order Taylor expansion, keeping the term that ordinary calculus discards and seeing exactly why quadratic variation forces you to keep it; apply the lemma to \(\ln S\) under geometric Brownian motion and read the \(-\tfrac12\sigma^{2}\) correction economically through the gap between the mean and the median of a lognormal; apply it again to \(S^{2}\), to \(1/S\) and to an Ornstein–Uhlenbeck process, solving the last of these in closed form; derive the Black–Scholes partial differential equation by forming a portfolio that is long one option and short \(\partial V/\partial S\) shares, showing that its return must be riskless, with every assumption written down and located in the argument; state the terminal and boundary conditions that pick out a particular contract; and verify numerically — by finite differences on the closed-form price and by measuring the profit and loss of a discretely rebalanced hedge — that the equation and the formula are the same object.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="lesson-03-brownian-motion-quadratic-variation.html">Lesson 3</a> built Brownian motion as the scaling limit of a random walk and established that its quadratic variation over \([0,T]\) equals \(T\) rather than zero. That single fact is the engine of this page: it is why \((dW)^{2}\) behaves like \(dt\), why the chain rule acquires an extra term, and why a delta-hedged option book has a gamma exposure that has to be paid for. What is new here is the calculus built on that fact and the first pricing equation that comes out of it.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>multivariable-calculus</strong> and <strong>probability</strong> and applies <strong>quant-finance-applications</strong> and <strong>python</strong>. The second-order Taylor expansion it rests on is the one from <a href="../../foundation-companion/differentiation.html">Differentiation</a> and <a href="../../foundation-companion/sequences-series.html">Sequences and series</a>; the partial derivatives \(f_t,f_x,f_{xx}\) are the objects of <a href="../../foundation-companion/multivariable/lesson-02-partial-derivatives-first-principles.html">Multivariable lesson 2</a>, and the mechanism by which a function of a process inherits its randomness is the chain rule of <a href="../../foundation-companion/multivariable/lesson-04-multivariable-chain-rule.html">Multivariable lesson 4</a> with one extra term. The lognormal algebra comes from <a href="../../year-1/probability-and-statistics/lesson-02-continuous-distributions-normal.html">Probability and Statistics lesson 2</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Almost every quantity a derivatives desk cares about is a function of something random rather than the random thing itself. A share price is random; the value of an option on it is a function of that price and of time. A short rate is random; the price of a bond is a function of it. A portfolio's value is a function of many prices at once. In ordinary calculus, differentiating a function of a variable that moves is routine. On a Brownian path it is not, because the path has unbounded variation and infinite length in every interval, however short — and the ordinary chain rule is precisely the statement that second-order effects vanish faster than first-order ones, which on such a path is false.</p>
+<p>The correction is not a small technical adjustment. Under geometric Brownian motion with an expected return of 10% and a volatility of 30%, the ordinary chain rule puts the median price after two years 9.4174% above where it belongs — a strategy that grows at 10% a year in expectation has a typical path growing at 5.5%, and the difference is exactly the term Ito's lemma restores. Confusing the two is a live error in performance reporting, in leverage decisions and in the marketing of volatile products.</p>
+<p>The pricing payoff is larger still. Once you can differentiate along a path, you can ask what happens to a portfolio that holds an option and simultaneously holds \(\partial V/\partial S\) shares against it. Its random component cancels; what remains must earn the risk-free rate, because otherwise it is a money machine. Writing that sentence in symbols produces the Black–Scholes equation, and with it the observation that shook the field: the expected return of the underlying share does not appear. Two investors who disagree completely about whether a stock will rise must nevertheless agree on the price of an option on it. That result underwrites <a href="../derivatives-and-structured-products.html">Derivatives and Structured Products</a>, the Greeks that desks manage day to day, and the risk-neutral machinery of <a href="lesson-05-risk-neutral-valuation-monte-carlo.html">lesson 5</a>. In interviews the request "write down Ito's lemma and apply it to \(\ln S_t\)" is close to a standard opener, and the follow-up is almost always "now derive the Black–Scholes PDE".</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-03-brownian-motion-quadratic-variation.html">Lesson 3: random walks, Brownian motion and quadratic variation</a> — the result \(\sum(\Delta W)^{2}\to T\) is used at the centre of the derivation below.</li>
+<li><a href="lesson-02-conditional-expectation-martingales.html">Lesson 2: conditional expectation and martingales</a> — the vanishing of a \(dW\) term under expectation is the martingale property in differential dress.</li>
+<li><a href="../../foundation-companion/multivariable/lesson-02-partial-derivatives-first-principles.html">Partial derivatives from first principles</a> and <a href="../../foundation-companion/multivariable/lesson-04-multivariable-chain-rule.html">the multivariable chain rule</a> — Ito's lemma is that chain rule with one term added.</li>
+<li><a href="../../foundation-companion/differentiation.html">Differentiation</a> — specifically the second-order Taylor expansion \(f(x+h)=f(x)+f'(x)h+\tfrac12f''(x)h^{2}+o(h^{2})\).</li>
+<li><a href="../../year-1/probability-and-statistics/lesson-02-continuous-distributions-normal.html">Continuous distributions and the normal</a> — the lognormal moment \(\mathbb{E}[e^{X}]=e^{\mu+\sigma^{2}/2}\) for \(X\sim N(\mu,\sigma^{2})\) appears repeatedly.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-financial-engineering-and-stochastic-calculus-l04"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Take a smooth path — a car's position over time, say — and a function of it, such as the square of the distance travelled. To find how the function changes over a short interval, expand it: the change is the derivative times the change in position, plus one half the second derivative times the square of that change, plus smaller terms. On a smooth path the change in position over an interval of length \(\Delta t\) is of order \(\Delta t\), so its square is of order \((\Delta t)^{2}\), which vanishes relative to \(\Delta t\). Divide by \(\Delta t\) and let it shrink: the second-order term disappears and the chain rule survives.</p>
+<p>Now do the same on a Brownian path. Over an interval of length \(\Delta t\), the increment \(\Delta W\) has standard deviation \(\sqrt{\Delta t}\), not \(\Delta t\). Its typical size is therefore <em>much larger</em> than the length of the interval when the interval is short: at \(\Delta t=10^{-6}\), the interval is a millionth but the move is a thousandth. Square that move and you get something of order \(\Delta t\) — the same order as the interval itself. The second-order term has been promoted. It does not vanish in the limit, and any calculus that discards it is answering a different question.</p>
+<p>What makes the promotion exact rather than approximate is that the squares add up predictably even though the increments themselves do not. Individual squared increments are random, but the <em>sum</em> of \(n\) of them over a fixed interval concentrates: its mean is the interval length and its variance shrinks like \(1/n\). So over a fixed horizon, \(\sum(\Delta W)^{2}\) is not merely of order \(T\) — it converges to \(T\) itself, with the randomness washing out. That is the content of "quadratic variation equals elapsed time", and it is why the heuristic \((dW)^{2}=dt\) can be treated as an equation rather than an order-of-magnitude statement. It is a genuinely strange fact: a quantity built entirely out of noise turns out to be deterministic.</p>
+<p>Ito's lemma is then the chain rule with that one surviving term written in. A function of a random path picks up a drift that has nothing to do with the drift of the path — it comes from curvature interacting with wiggle. Where the function is concave, random movement destroys value on average; where it is convex, random movement creates it. For the logarithm, which is concave, the destruction is the volatility drag of \(-\tfrac12\sigma^{2}\). For an option payoff, which is convex, the creation is the reason a hedged option book makes money from movement and pays for the privilege through time decay. Those two sentences are the whole of the lesson stated informally, and the rest is making them precise enough to compute with.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Ito process.</strong> Let \(W_t\) be standard Brownian motion on a filtered probability space \((\Omega,\mathcal{F},(\mathcal{F}_t),\mathbb{P})\). A process \(X_t\) is an <em>Ito process</em> if</p>
+$$X_t=X_0+\int_0^{t}a_s\,ds+\int_0^{t}b_s\,dW_s,\qquad\text{written }\ dX_t=a_t\,dt+b_t\,dW_t,$$
+<p>where \(a_t\) and \(b_t\) are adapted to \((\mathcal{F}_t)\) — their values at time \(t\) use no information from after \(t\) — and satisfy \(\int_0^{T}|a_s|\,ds<\infty\) and \(\mathbb{E}\!\int_0^{T}b_s^{2}\,ds<\infty\). The second integral is an Ito integral: the limit in mean square of \(\sum b_{t_i}(W_{t_{i+1}}-W_{t_i})\), with the integrand evaluated at the <em>left</em> endpoint of each interval.</p>
+<p><strong>Multiplication table.</strong> In the differential bookkeeping,</p>
+$$(dW)^{2}=dt,\qquad dW\,dt=0,\qquad (dt)^{2}=0 .$$
+<p><strong>Ito's lemma (one factor).</strong> If \(dX_t=a_t\,dt+b_t\,dW_t\) and \(f(x,t)\) has continuous derivatives \(f_t\), \(f_x\) and \(f_{xx}\), then \(Y_t=f(X_t,t)\) is an Ito process with</p>
+$$\boxed{\;dY_t=\Bigl(f_t+a_tf_x+\tfrac12b_t^{2}f_{xx}\Bigr)dt+b_tf_x\,dW_t\;}$$
+<p>all derivatives evaluated at \((X_t,t)\). The ordinary chain rule is this expression with \(\tfrac12b_t^{2}f_{xx}\,dt\) deleted.</p>
+<p><strong>Geometric Brownian motion.</strong> \(dS_t=\mu S_t\,dt+\sigma S_t\,dW_t\) with constants \(\mu,\sigma\), solved by</p>
+$$S_T=S_0\exp\Bigl[\bigl(\mu-\tfrac12\sigma^{2}\bigr)T+\sigma W_T\Bigr],\qquad \ln\frac{S_T}{S_0}\sim N\Bigl(\bigl(\mu-\tfrac12\sigma^{2}\bigr)T,\ \sigma^{2}T\Bigr).$$
+<p><strong>Black–Scholes equation.</strong> If \(S\) follows that geometric Brownian motion, the risk-free rate is a constant \(r\), and \(V(S,t)\) is the value of a derivative written on \(S\), then on the region \(S>0\), \(0\le t&lt;T\),</p>
+$$\boxed{\;\frac{\partial V}{\partial t}+\tfrac12\sigma^{2}S^{2}\frac{\partial^{2}V}{\partial S^{2}}+rS\frac{\partial V}{\partial S}-rV=0\;}$$
+<p>with a <em>terminal</em> condition \(V(S,T)=\Phi(S)\) fixed by the contract's payoff. Note what is absent: the expected return \(\mu\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for Ito's lemma whenever you need the dynamics of something that is a function of a diffusion rather than the diffusion itself. Three signals. The question asks for \(d(\cdot)\) of an expression containing a process — \(\ln S\), \(S^{2}\), \(1/S\), \(e^{-rt}S_t\), \(V(S_t,t)\). Or the question asks for a moment or a distribution of a transformed process, in which case the route is to apply the lemma, take expectations to kill the \(dW\) term, and solve the resulting ordinary differential equation for the moment. Or the question asks whether some process is a martingale, in which case applying the lemma and inspecting whether the \(dt\) coefficient is identically zero settles it, since a driftless Ito process with a square-integrable diffusion coefficient is a martingale.</p>
+<p>The signal that Ito is <em>not</em> the tool is that the object in question is a function of time alone, or of a variable of finite variation. A bank account \(dB_t=rB_t\,dt\) has no \(dW\) term, so \(b=0\) and the lemma collapses to the ordinary chain rule; there is no correction to make. The other place to stop and think is when the function is not twice differentiable — an option payoff \(\max(S-K,0)\) has a kink at \(S=K\) and the lemma does not apply to it directly. That is why the argument below applies Ito to the option's <em>value</em> \(V(S,t)\), which is smooth before expiry, rather than to its payoff.</p>
+<p>Finally, check the direction of the correction before computing anything. If \(f\) is concave (\(f_{xx}<0\)), the Ito term is negative and the transformed process drifts below what the chain rule predicts; if \(f\) is convex, above. A sign check of that kind catches most errors before the algebra starts.</p>
+
+<h2>Formula and method — applying Ito's lemma</h2>
+<div class="box method">
+<ol>
+<li><strong>Write the process in standard form</strong> \(dX=a\,dt+b\,dW\) and read off \(a\) and \(b\) explicitly, including whether they depend on \(X\) or on \(t\). For geometric Brownian motion, \(a=\mu S\) and \(b=\sigma S\) — not \(\mu\) and \(\sigma\).</li>
+<li><strong>Name the function</strong> \(f(x,t)\) and compute the three derivatives \(f_t\), \(f_x\), \(f_{xx}\). Write all three down even when one is zero; a missing \(f_t\) is a common source of an incomplete drift.</li>
+<li><strong>Substitute into the lemma</strong>: drift \(=f_t+af_x+\tfrac12b^{2}f_{xx}\), diffusion \(=bf_x\).</li>
+<li><strong>Simplify</strong> and check the units and the sign of the Ito term against the curvature of \(f\).</li>
+<li><strong>If a moment is wanted</strong>, take expectations. The \(dW\) term has zero expectation, so \(\tfrac{d}{dt}\mathbb{E}[Y_t]=\mathbb{E}[\text{drift}]\), which is an ordinary differential equation in the moment.</li>
+<li><strong>If a solution is wanted</strong>, look for an \(f\) whose transformed drift and diffusion are deterministic, so that the process integrates directly. \(f=\ln S\) does this for geometric Brownian motion; \(f=xe^{\theta t}\) does it for mean reversion.</li>
+<li><strong>Verify.</strong> Compare the implied moments against a simulation, or against a closed form obtained by another route. Every claim on this page is checked one of those two ways.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Deriving Ito's lemma from a Taylor expansion</h2>
+<p>The lemma is a second-order Taylor expansion in which one second-order term refuses to vanish. Working through it once, with the orders of magnitude tracked explicitly, is what turns the formula from something remembered into something reconstructible.</p>
+<p><strong>Step 1 — the expansion.</strong> Partition \([0,T]\) into \(n\) intervals of length \(\Delta t=T/n\) with endpoints \(t_i\), and write \(\Delta X_i=X_{t_{i+1}}-X_{t_i}\). For \(f(x,t)\) with continuous \(f_t,f_x,f_{xx}\), Taylor's theorem in two variables gives</p>
+$$\Delta f_i=f_t\,\Delta t+f_x\,\Delta X_i+\tfrac12f_{xx}(\Delta X_i)^{2}+\tfrac12 f_{tt}(\Delta t)^{2}+f_{tx}\,\Delta t\,\Delta X_i+R_i,$$
+<p>with derivatives evaluated at \((X_{t_i},t_i)\) and \(R_i\) collecting the third-order remainder.</p>
+<p><strong>Step 2 — the sizes of the pieces.</strong> With \(\Delta X_i=a\,\Delta t+b\,\Delta W_i\) and \(\Delta W_i\sim N(0,\Delta t)\):</p>
+<ul>
+<li>\(\Delta t\) is of order \(\Delta t\) — this term survives.</li>
+<li>\(\Delta X_i\) is of order \(\sqrt{\Delta t}\), dominated by its \(b\,\Delta W_i\) part — this term survives, and is the source of the \(dW\) in the answer.</li>
+<li>\((\Delta X_i)^{2}=a^{2}(\Delta t)^{2}+2ab\,\Delta t\,\Delta W_i+b^{2}(\Delta W_i)^{2}\). The first piece is order \((\Delta t)^{2}\) and the second has standard deviation of order \((\Delta t)^{3/2}\); both vanish relative to \(\Delta t\) when summed over \(n=T/\Delta t\) intervals. The third is order \(\Delta t\) — <strong>this is the term that survives</strong>.</li>
+<li>\((\Delta t)^{2}\) and \(\Delta t\,\Delta X_i\) are of order \((\Delta t)^{2}\) and \((\Delta t)^{3/2}\); summed, they vanish.</li>
+<li>The remainder involves third powers of \(\Delta X_i\), of order \((\Delta t)^{3/2}\); summed, it vanishes.</li>
+</ul>
+<p><strong>Step 3 — why \(\sum b^{2}(\Delta W_i)^{2}\) converges to \(\int b^{2}\,ds\).</strong> Take \(b\) constant for the argument. The sum \(Q_n=\sum_{i=0}^{n-1}(\Delta W_i)^{2}\) has</p>
+$$\mathbb{E}[Q_n]=\sum_{i}\mathbb{E}[(\Delta W_i)^{2}]=\sum_i\Delta t=T,$$
+$$\operatorname{Var}(Q_n)=\sum_i\operatorname{Var}\bigl[(\Delta W_i)^{2}\bigr]=\sum_i2(\Delta t)^{2}=2n\Bigl(\frac{T}{n}\Bigr)^{2}=\frac{2T^{2}}{n}\;\longrightarrow\;0,$$
+<p>using independence of the increments and the fact that for \(Z\sim N(0,v)\), \(\operatorname{Var}(Z^{2})=2v^{2}\). So \(Q_n\to T\) in mean square: the sum of squared increments is asymptotically <em>deterministic</em>, which is what licenses writing \((dW)^{2}=dt\) rather than merely "\((dW)^{2}\) is of order \(dt\)". Contrast the first-order sum \(\sum\Delta W_i=W_T\), which is random and stays random however fine the partition.</p>
+<p><strong>Step 4 — assemble.</strong> Summing the expansion over \(i\), discarding everything shown to vanish, and passing to the limit:</p>
+$$f(X_T,T)-f(X_0,0)=\int_0^{T}\Bigl(f_t+a_sf_x+\tfrac12b_s^{2}f_{xx}\Bigr)ds+\int_0^{T}b_sf_x\,dW_s,$$
+<p>which is Ito's lemma in integral form; the differential form in the definition box is shorthand for it. The integral form is the honest one, because the differential notation has no independent meaning: \(dW\) is not a well-defined increment of a differentiable function.</p>
+<p><strong>What the sketch omits.</strong> Two things, both worth naming. The interchange of limit and summation needs the derivatives to be bounded on the relevant region, which is why the lemma is stated for \(f\in C^{2,1}\) and why localisation arguments appear in a full proof. And the definition of \(\int b\,dW\) itself is not a Riemann–Stieltjes integral — the path has unbounded variation, so no such integral exists. It is constructed as a mean-square limit for simple adapted integrands and extended by the <strong>Ito isometry</strong></p>
+$$\mathbb{E}\Bigl[\Bigl(\int_0^{T}H_s\,dW_s\Bigr)^{2}\Bigr]=\mathbb{E}\Bigl[\int_0^{T}H_s^{2}\,ds\Bigr],$$
+<p>which is the tool that converts questions about stochastic integrals into questions about ordinary ones. The isometry is itself a consequence of quadratic variation: the cross terms have zero expectation because the integrand at \(t_i\) is independent of the increment after \(t_i\), and the diagonal terms contribute \(\mathbb{E}[H^{2}]\Delta t\) each.</p>
+<p><strong>Why the left endpoint matters.</strong> Evaluating \(H\) at the left endpoint of each interval — <em>before</em> the increment is observed — is what makes the Ito integral a martingale and what makes it a legitimate model of a trading gain: you choose your position, and then the market moves. Evaluating at the midpoint instead gives the Stratonovich integral, which obeys the ordinary chain rule with no correction term, and is the natural choice in physics. The two are related by \(\int H\circ dW=\int H\,dW+\tfrac12\langle H,W\rangle\), so no information is lost, but the finance interpretation belongs to Ito. A trading rule that used the right endpoint would be using tomorrow's price to size today's position, which is look-ahead by construction.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Let \(dX_t=dW_t\) — that is, \(a=0\), \(b=1\) — and let \(f(x,t)=x^{2}-t\). (a) Compute \(f_t\), \(f_x\), \(f_{xx}\). (b) Apply Ito's lemma and simplify. (c) What does the answer say about \(W_t^{2}-t\)? (d) Use it to compute \(\mathbb{E}[W_t^{2}]\), and check that answer independently.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(f_t=-1\); \(f_x=2x\); \(f_{xx}=2\).</p>
+<p>(b) Drift \(=f_t+af_x+\tfrac12b^{2}f_{xx}=-1+0+\tfrac12(1)(2)=-1+1=0\). Diffusion \(=bf_x=2W_t\). So \(d(W_t^{2}-t)=2W_t\,dW_t\).</p>
+<p>(c) The drift is identically zero, so \(W_t^{2}-t\) is a driftless Ito process; since \(\mathbb{E}\!\int_0^{T}4W_s^{2}\,ds=\int_0^{T}4s\,ds=2T^{2}<\infty\), the stochastic integral is a genuine martingale. Hence \(W_t^{2}-t\) is a martingale, a result you met by direct conditional expectation in <a href="lesson-02-conditional-expectation-martingales.html">lesson 2</a>; here it drops out of one line of Ito. Note that \(W_t^{2}\) on its own is <em>not</em> a martingale — it is a submartingale, because \(x^{2}\) is convex and the Ito term adds a positive drift of \(1\,dt\).</p>
+<p>(d) The martingale property gives \(\mathbb{E}[W_t^{2}-t]=W_0^{2}-0=0\), so \(\mathbb{E}[W_t^{2}]=t\). Independent check: \(W_t\sim N(0,t)\) by definition, so \(\mathbb{E}[W_t^{2}]=\operatorname{Var}(W_t)+(\mathbb{E}W_t)^{2}=t+0=t\) ✓.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — the logarithm of a GBM and the volatility drag</h2>
+<p><strong>The problem.</strong> A share follows \(dS_t=\mu S_t\,dt+\sigma S_t\,dW_t\) with \(S_0=50\), \(\mu=0.10\) and \(\sigma=0.30\). Find the process followed by \(\ln S_t\), solve for \(S_T\), and report the mean, the median and the standard deviation of \(S_T\) at \(T=2\).</p>
+<p><em>Step 1 — put the process in standard form.</em> Comparing with \(dX=a\,dt+b\,dW\) gives \(a=\mu S\) and \(b=\sigma S\). Both depend on the level of \(S\); that is what "geometric" means, and it is why the answer will involve proportional rather than absolute changes.</p>
+<p><em>Step 2 — the derivatives of \(f(S)=\ln S\).</em> \(f_t=0\) (no explicit time), \(f_S=1/S\), \(f_{SS}=-1/S^{2}\). The function is concave, so the Ito term will be negative — the sign check promised by the recognition rule.</p>
+<p><em>Step 3 — substitute into the lemma.</em></p>
+$$d(\ln S)=\Bigl(\underbrace{0}_{f_t}+\underbrace{\mu S\cdot\frac1S}_{af_S}+\underbrace{\tfrac12\sigma^{2}S^{2}\cdot\Bigl(-\frac{1}{S^{2}}\Bigr)}_{\frac12b^{2}f_{SS}}\Bigr)dt+\underbrace{\sigma S\cdot\frac1S}_{bf_S}\,dW=\Bigl(\mu-\tfrac12\sigma^{2}\Bigr)dt+\sigma\,dW .$$
+<p>Every \(S\) has cancelled. The logarithm of a geometric Brownian motion is a Brownian motion with constant drift and constant volatility — which is the reason the transformation is worth making.</p>
+<p><em>Step 4 — integrate.</em> Both coefficients are constants, so integrating from \(0\) to \(T\) is arithmetic rather than stochastic:</p>
+$$\ln S_T-\ln S_0=\Bigl(\mu-\tfrac12\sigma^{2}\Bigr)T+\sigma W_T\quad\Longrightarrow\quad S_T=S_0\exp\Bigl[\Bigl(\mu-\tfrac12\sigma^{2}\Bigr)T+\sigma W_T\Bigr].$$
+<p>Since \(W_T\sim N(0,T)\), \(\ln(S_T/S_0)\) is normal with mean \((\mu-\tfrac12\sigma^{2})T\) and variance \(\sigma^{2}T\), so \(S_T\) is lognormal.</p>
+<p><em>Step 5 — the numbers.</em> With \(\mu=0.10\) and \(\sigma=0.30\), the log drift is \(0.10-\tfrac12(0.09)=0.055\) per year, so over \(T=2\) the log grows by \(0.11\) and the log standard deviation is \(0.30\sqrt2=0.424264\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Quantity</th><th>Formula</th><th>Value</th><th>Simulated (400,000 paths)</th></tr></thead>
+<tbody>
+<tr><td>Drift of \(\ln S\)</td><td>\(\mu-\tfrac12\sigma^{2}\)</td><td>0.055000</td><td>—</td></tr>
+<tr><td>\(\mathbb{E}[\ln(S_T/S_0)]\)</td><td>\((\mu-\tfrac12\sigma^{2})T\)</td><td>0.110000</td><td>0.109557</td></tr>
+<tr><td>\(\operatorname{sd}[\ln(S_T/S_0)]\)</td><td>\(\sigma\sqrt{T}\)</td><td>0.424264</td><td>0.424794</td></tr>
+<tr><td>Median \(S_T\)</td><td>\(S_0e^{(\mu-\sigma^{2}/2)T}\)</td><td>55.813904</td><td>55.773209</td></tr>
+<tr><td>Mean \(\mathbb{E}[S_T]\)</td><td>\(S_0e^{\mu T}\)</td><td>61.070138</td><td>61.058199</td></tr>
+<tr><td>\(\operatorname{sd}[S_T]\)</td><td>\(S_0e^{\mu T}\sqrt{e^{\sigma^{2}T}-1}\)</td><td>27.120736</td><td>27.168676</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 6 — where the mean comes from.</em> The mean is not read off the exponent. Using \(\mathbb{E}[e^{X}]=e^{m+v/2}\) for \(X\sim N(m,v)\) with \(m=(\mu-\tfrac12\sigma^{2})T\) and \(v=\sigma^{2}T\),</p>
+$$\mathbb{E}[S_T]=S_0\exp\Bigl[\Bigl(\mu-\tfrac12\sigma^{2}\Bigr)T+\tfrac12\sigma^{2}T\Bigr]=S_0e^{\mu T}=50e^{0.20}=61.070138 .$$
+<p>The \(-\tfrac12\sigma^{2}\) that Ito inserted and the \(+\tfrac12\sigma^{2}\) that the lognormal expectation supplies cancel exactly, restoring the interpretation of \(\mu\) as the expected growth rate of the <em>price</em>. Both terms are needed and they are not the same term twice.</p>
+<p><em>Step 7 — read it economically.</em> The mean exceeds the median by a factor \(e^{\sigma^{2}T/2}=e^{0.09}=1.094174\), that is 9.4174%. The mean is pulled up by a shrinking minority of very large outcomes, while the typical path grows at \(\mu-\tfrac12\sigma^{2}=5.5\%\) rather than 10%. The gap widens with volatility and with horizon: at \(\sigma=\sqrt{2\mu}=\sqrt{0.20}=0.447214\) the median stops growing at all, and above it the median path <em>declines</em> while the expected price still rises. Two statements that sound identical — "this fund earns 10% a year on average" and "this fund typically makes 10% a year" — are therefore different claims, and the difference is a term in a Taylor expansion. The practical readings are that a levered or high-volatility product can have an attractive expected value and a poor median outcome; that compounded growth is governed by the log drift, which is why geometric and arithmetic average returns differ; and that reporting only the arithmetic mean of a volatile strategy overstates what an investor is likely to experience.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A share follows geometric Brownian motion with \(S_0=80\), \(\mu=0.14\) and \(\sigma=0.40\), and \(T=3\) years. (a) Compute the drift of \(\ln S\). (b) Compute the median and the mean of \(S_T\). (c) Compute \(\mathbb{P}(S_T>S_0)\). (d) State by what percentage the mean exceeds the median and where that factor comes from.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\mu-\tfrac12\sigma^{2}=0.14-\tfrac12(0.16)=0.14-0.08=0.06\) per year, so \(0.18\) over three years.</p>
+<p>(b) Median \(=80e^{0.18}=95.777389\). Mean \(=80e^{0.14\times3}=80e^{0.42}=121.756924\).</p>
+<p>(c) \(\ln(S_T/S_0)\sim N(0.18,\ 0.16\times3)\), so the standard deviation is \(0.40\sqrt3=0.692820\) and \(\mathbb{P}(S_T>S_0)=\mathbb{P}\bigl(Z>-0.18/0.692820\bigr)=\Phi(0.259808)=0.602494\).</p>
+<p>(d) \(121.756924/95.777389=1.271249\), so the mean exceeds the median by 27.1249%. The factor is \(e^{\sigma^{2}T/2}=e^{0.16\times3/2}=e^{0.24}=1.271249\) — the two agree to eight decimal places, as they must. Raising volatility from 30% to 40% and the horizon from two to three years has widened the mean–median gap from 9.4% to 27.1%.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Three more applications of the lemma</h2>
+<p><strong>(i) \(f(S)=S^{2}\), and a second moment without integration.</strong> With \(f_S=2S\), \(f_{SS}=2\), \(f_t=0\) and the same geometric Brownian motion,</p>
+$$d(S^{2})=\bigl(\mu S\cdot 2S+\tfrac12\sigma^{2}S^{2}\cdot2\bigr)dt+\sigma S\cdot2S\,dW=(2\mu+\sigma^{2})S^{2}\,dt+2\sigma S^{2}\,dW .$$
+<p>Taking expectations kills the stochastic integral, so \(g(t)=\mathbb{E}[S_t^{2}]\) obeys \(g'(t)=(2\mu+\sigma^{2})g(t)\), whence \(\mathbb{E}[S_T^{2}]=S_0^{2}e^{(2\mu+\sigma^{2})T}\). At \(S_0=50\), \(\mu=0.10\), \(\sigma=0.30\), \(T=2\): \(2\mu+\sigma^{2}=0.29\) and \(\mathbb{E}[S_T^{2}]=2500e^{0.58}=4465.096077\), against a simulated \(4466.238781\). Then \(\operatorname{Var}(S_T)=4465.096077-61.070138^{2}=4465.096077-3729.561755=735.534322\), a standard deviation of \(27.120736\), against the lognormal formula \(S_0^{2}e^{2\mu T}(e^{\sigma^{2}T}-1)=735.534333\) — the gap of \(1.1\times10^{-5}\) is the rounding of the quoted mean, not a disagreement of method. Notice the convexity reading: \(x^{2}\) is convex, so the Ito term <em>adds</em> \(\sigma^{2}\) to the drift, and the second moment grows faster than the square of the first.</p>
+<p><strong>(ii) \(f(S)=1/S\), a concave-and-convex case worth care.</strong> \(f_S=-1/S^{2}\), \(f_{SS}=2/S^{3}\), so</p>
+$$d\Bigl(\frac1S\Bigr)=\Bigl(\mu S\cdot\Bigl(-\frac{1}{S^{2}}\Bigr)+\tfrac12\sigma^{2}S^{2}\cdot\frac{2}{S^{3}}\Bigr)dt+\sigma S\Bigl(-\frac{1}{S^{2}}\Bigr)dW=(\sigma^{2}-\mu)\frac1S\,dt-\sigma\frac1S\,dW .$$
+<p>So \(1/S\) is itself a geometric Brownian motion, with drift \(\sigma^{2}-\mu\) and volatility \(-\sigma\) (the sign of the volatility is a labelling convention; \(-W\) is also a Brownian motion). At \(\mu=0.10\) and \(\sigma=0.30\) the drift is \(0.09-0.10=-0.01\), so \(\mathbb{E}[1/S_T]=(1/S_0)e^{-0.01T}\); at \(S_0=50\), \(T=2\), that is \(0.02e^{-0.02}=0.019604\), and the independent lognormal route \((1/S_0)e^{-(\mu-\sigma^{2}/2)T+\sigma^{2}T/2}\) returns \(0.019604\) as well. The economics here is the reason an exchange rate cannot have the same expected growth quoted in both directions: if sterling per dollar has drift \(\mu\), dollars per sterling has drift \(\sigma^{2}-\mu\), and the mismatch \(\sigma^{2}\) is the Ito term. It has a name — Siegel's paradox — and it is not a paradox once the convexity of \(1/x\) is noticed.</p>
+<p><strong>(iii) An Ornstein–Uhlenbeck (Vasicek) process, solved.</strong> Let</p>
+$$dX_t=\theta(\bar m-X_t)\,dt+\xi\,dW_t,$$
+<p>a process pulled back towards \(\bar m\) at speed \(\theta>0\) with constant volatility \(\xi\) — the standard model for a short interest rate, a credit spread or a mean-reverting spread trade. It cannot be integrated directly because the drift contains \(X\). The trick is to find a function whose Ito differential removes it. Take \(f(x,t)=xe^{\theta t}\), so \(f_t=\theta xe^{\theta t}\), \(f_x=e^{\theta t}\), \(f_{xx}=0\). Since \(f_{xx}=0\), there is no Ito correction here at all, and</p>
+$$d\bigl(X_te^{\theta t}\bigr)=\Bigl(\theta X_te^{\theta t}+\theta(\bar m-X_t)e^{\theta t}\Bigr)dt+\xi e^{\theta t}\,dW_t=\theta\bar me^{\theta t}\,dt+\xi e^{\theta t}\,dW_t .$$
+<p>The \(X\) terms cancel, leaving a right-hand side free of \(X\). Integrating from 0 to \(t\) and multiplying through by \(e^{-\theta t}\),</p>
+$$X_t=\bar m+(X_0-\bar m)e^{-\theta t}+\xi\int_0^{t}e^{-\theta(t-s)}\,dW_s .$$
+<p>The stochastic integral has a deterministic integrand, so it is normal with zero mean, and by the Ito isometry its variance is \(\xi^{2}\int_0^{t}e^{-2\theta(t-s)}ds=\xi^{2}(1-e^{-2\theta t})/(2\theta)\). Hence \(X_t\) is normal with</p>
+$$\mathbb{E}[X_t]=\bar m+(X_0-\bar m)e^{-\theta t},\qquad \operatorname{Var}(X_t)=\frac{\xi^{2}}{2\theta}\bigl(1-e^{-2\theta t}\bigr).$$
+<p>With \(\theta=2\), \(\bar m=0.05\), \(\xi=0.03\) and \(X_0=0.08\), after one year the mean is \(0.05+0.03e^{-2}=0.054060\) and the standard deviation is \(\sqrt{0.0009(1-e^{-4})/4}=0.014862\); an Euler simulation with 2,000 steps and 200,000 paths returns \(0.054076\) and \(0.014884\). The stationary standard deviation is \(\xi/\sqrt{2\theta}=0.015\), so 99.08% of it is reached within a year — a half-life of \(\ln2/\theta=0.3466\) years. Two features distinguish this from geometric Brownian motion: the variance does not grow without bound, and the process can go negative, which is a modelling defect when \(X\) is a nominal interest rate and the reason later short-rate models replace \(\xi\) by \(\xi\sqrt{X}\).</p>
+<p><strong>The product rule.</strong> For two Ito processes driven by the same Brownian motion, the same expansion in two variables gives \(d(XY)=X\,dY+Y\,dX+dX\,dY\), where the last term is evaluated with the multiplication table and equals \(b_Xb_Y\,dt\). The extra term is the Ito correction for products, and it is what makes \(d(e^{-rt}S_t)\) work out to \((\mu-r)e^{-rt}S_t\,dt+\sigma e^{-rt}S_t\,dW_t\) — the discounted price has drift equal to the excess return, which is the calculation <a href="lesson-05-risk-neutral-valuation-monte-carlo.html">lesson 5</a> starts from.</p>
+</div>
+
+<h2>The Black–Scholes equation: what it says and what it assumes</h2>
+<p>Write \(V(S,t)\) for the value at time \(t\) of a derivative on a share worth \(S\). Build a portfolio that is long one unit of the derivative and short \(\Delta=\partial V/\partial S\) shares. Ito's lemma says the derivative's random component is \(\sigma SV_S\,dW\); the shares' random component is \(\sigma S\,dW\) each. Holding \(V_S\) of them cancels the randomness exactly, and a portfolio with no randomness must earn the risk-free rate or an arbitrage exists. Writing that sentence out gives</p>
+$$\frac{\partial V}{\partial t}+\tfrac12\sigma^{2}S^{2}\frac{\partial^{2}V}{\partial S^{2}}+rS\frac{\partial V}{\partial S}-rV=0 .$$
+<p>Three readings of the equation itself, before any solution. First, \(\mu\) is absent: the expected return of the share cancelled when the hedge was formed, so two investors who disagree about \(\mu\) still agree about \(V\). Volatility remains, because the hedge removes direction but not movement. Second, the equation is a statement about the <em>relation</em> between an option and its underlying, not about either separately — it says nothing about whether the share is fairly priced. Third, it balances three effects on a hedged book: time decay \(V_t\), the gain from curvature \(\tfrac12\sigma^{2}S^{2}V_{SS}\), and the financing cost \(rSV_S-rV\) of the hedge. A long-gamma position earns from movement and pays for it in decay, and the equation says the two exactly offset at the fair price.</p>
+<div class="box def">
+<p><strong>Assumptions, with the place each one enters.</strong></p>
+<ol>
+<li><strong>The share follows \(dS=\mu S\,dt+\sigma S\,dW\) with constant \(\sigma\)</strong> — used when Ito's lemma is applied; a wrong \(\sigma\), a stochastic \(\sigma\) or a jump breaks the argument at that step.</li>
+<li><strong>Paths are continuous</strong> — no gaps. A jump makes the hedge fail over the jump, since \(\Delta\) was chosen for infinitesimal moves.</li>
+<li><strong>The risk-free rate \(r\) is constant and known, and borrowing equals lending</strong> — used when the riskless portfolio is required to grow at \(r\).</li>
+<li><strong>No arbitrage</strong> — the reason a riskless portfolio must earn exactly \(r\), and the only economic assumption in the list.</li>
+<li><strong>Continuous, costless trading with no bid–ask spread and no market impact</strong> — used because \(\Delta\) must be updated as \(S\) moves, in the limit continuously.</li>
+<li><strong>Assets are infinitely divisible and short selling is unrestricted</strong> — a hedge of \(0.476\) shares must be executable, and it must be possible to be short.</li>
+<li><strong>No dividends over the life of the contract</strong> — otherwise a short share position owes the dividend; the extension is below.</li>
+<li><strong>The portfolio is self-financing</strong> — no cash is added or withdrawn, so all value changes come from price movements. This is the assumption behind writing \(d\Pi=dV-\Delta\,dS\).</li>
+<li><strong>\(V\) is twice differentiable in \(S\) and once in \(t\)</strong> — required for Ito's lemma. It holds for standard contracts before expiry and fails at expiry at the strike, which is why the payoff enters as a boundary condition rather than through the lemma.</li>
+</ol>
+<p><strong>Terminal and boundary conditions.</strong> The equation holds for every derivative on \(S\); a particular contract is selected by conditions on the edge of the domain \(\{S>0,\ 0\le t\le T\}\). For a European call with strike \(K\),</p>
+$$V(S,T)=\max(S-K,0),\qquad V(0,t)=0,\qquad V(S,t)\sim S-Ke^{-r(T-t)}\ \text{ as }S\to\infty .$$
+<p>For a European put, \(V(S,T)=\max(K-S,0)\), \(V(0,t)=Ke^{-r(T-t)}\) and \(V(S,t)\to0\) as \(S\to\infty\). The condition at \(S=0\) uses that the origin is absorbing for geometric Brownian motion: if the price reaches zero it stays there, so a call is worthless from then on while a put is a certain claim to \(K\) at \(T\).</p>
+<p><strong>Direction of solution.</strong> The data are given at \(t=T\) and the unknown is wanted at \(t&lt;T\), so the equation is solved <em>backwards</em> in time. Substituting \(\tau=T-t\) turns it into a forward parabolic equation, which is well posed; run the other way it is ill posed, which is the analytic counterpart of the statement that you can price an option from its payoff but cannot infer a payoff from a price.</p>
+</div>
+
+<h2>Numerical verification</h2>
+<p>The closed-form European call price is \(V=S\Phi(d_1)-Ke^{-r(T-t)}\Phi(d_2)\) with \(d_1=\bigl[\ln(S/K)+(r+\tfrac12\sigma^{2})(T-t)\bigr]/(\sigma\sqrt{T-t})\) and \(d_2=d_1-\sigma\sqrt{T-t}\). Whether it satisfies the equation is a question that can be settled numerically without differentiating anything by hand: evaluate the formula at nearby points and form difference quotients. At \(S=95\), \(t=0.4\) with \(K=100\), \(r=0.05\), \(\sigma=0.20\), \(T=1\) the price is \(4.9621415613\), and central differences with a step of \(h=0.01\) in \(S\) give \(V_S=0.47608261\) and \(V_{SS}=0.02705823\), against the analytic delta \(\Phi(d_1)=0.47608261\) and gamma \(\phi(d_1)/(S\sigma\sqrt{T-t})=0.02705823\). Substituting into the four terms of the equation:</p>
+$$\underbrace{-6.897296}_{V_t}+\underbrace{4.884011}_{\frac12\sigma^{2}S^{2}V_{SS}}+\underbrace{2.261392}_{rSV_S}\underbrace{-0.248107}_{-rV}=5.3\times10^{-16},$$
+<p>zero to machine precision using the analytic Greeks. The finite-difference residual behaves as a numerical analyst would predict: \(-1.973\times10^{-3}\) at \(h=1\), \(-1.974\times10^{-5}\) at \(h=0.1\) and \(-1.865\times10^{-7}\) at \(h=0.01\) — a factor of 100 per factor of 10 in \(h\), which is the second-order accuracy of a central difference — before rounding error takes over at \(h=0.001\), where the residual worsens to \(-8.6\times10^{-7}\). That non-monotonicity is a feature of finite differencing rather than an error in the formula, and the lab below shows it happening. The last digits of these residuals depend on the machine's floating-point library and are not reproducible to the digit across platforms.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>At \(S=110\), \(t=0.25\), with \(K=100\), \(r=0.05\), \(\sigma=0.20\), \(T=1\), the analytic Greeks of a European call are \(\Delta=0.803276\), \(\Gamma=0.01454845\) and \(\Theta=-7.141392\). (a) Compute the two middle terms of the Black–Scholes equation. (b) Recover \(V\) from the equation without using the pricing formula. (c) Compare with the closed form, which gives \(15.947067\).</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\tfrac12\sigma^{2}S^{2}\Gamma=\tfrac12(0.04)(12100)(0.01454845)=242\times0.01454845=3.520725\). And \(rS\Delta=0.05\times110\times0.803276=5.5\times0.803276=4.418018\).</p>
+<p>(b) The equation reads \(\Theta+\tfrac12\sigma^{2}S^{2}\Gamma+rS\Delta=rV\), so</p>
+<p>\(rV=-7.141392+3.520725+4.418018=0.797351\), giving \(V=0.797351/0.05=15.947018\).</p>
+<p>(c) The closed form gives \(15.947067\); the gap of \(4.9\times10^{-5}\) is the rounding of the quoted Greeks, not a discrepancy. The exercise is worth doing because it shows the equation is a genuine constraint linking the Greeks: any three of \(\Theta,\Gamma,\Delta,V\) determine the fourth, which is how a desk sanity-checks a risk report.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Deriving the equation, line by line</h2>
+<p><strong>Step 1 — the option's dynamics.</strong> Let \(V(S,t)\) be twice differentiable in \(S\) and once in \(t\). With \(dS=\mu S\,dt+\sigma S\,dW\), Ito's lemma with \(a=\mu S\), \(b=\sigma S\) gives</p>
+$$dV=\Bigl(V_t+\mu SV_S+\tfrac12\sigma^{2}S^{2}V_{SS}\Bigr)dt+\sigma SV_S\,dW .$$
+<p><strong>Step 2 — form the hedged portfolio.</strong> Hold one unit of the derivative and short \(\Delta\) shares:</p>
+$$\Pi=V-\Delta S .$$
+<p>Over \([t,t+dt]\) the holding \(\Delta\) is held fixed — this is the self-financing condition, and it is the step that most treatments pass over. The change in value is then</p>
+$$d\Pi=dV-\Delta\,dS=\Bigl(V_t+\mu SV_S+\tfrac12\sigma^{2}S^{2}V_{SS}-\Delta\mu S\Bigr)dt+\sigma S\bigl(V_S-\Delta\bigr)dW .$$
+<p><strong>Step 3 — choose the hedge.</strong> Set \(\Delta=V_S\). Both the \(dW\) coefficient and the \(\mu\) terms vanish together:</p>
+$$d\Pi=\Bigl(V_t+\tfrac12\sigma^{2}S^{2}V_{SS}\Bigr)dt .$$
+<p>The right-hand side contains no \(dW\) and no \(\mu\). Over the next instant the portfolio's change is known today: it is riskless.</p>
+<p><strong>Step 4 — price it by no arbitrage.</strong> A riskless portfolio must earn the risk-free rate; if it earned more, borrow at \(r\), buy it, and take a certain profit, and if it earned less, do the reverse. So \(d\Pi=r\Pi\,dt\), that is</p>
+$$\Bigl(V_t+\tfrac12\sigma^{2}S^{2}V_{SS}\Bigr)dt=r\bigl(V-SV_S\bigr)dt .$$
+<p><strong>Step 5 — collect.</strong> Cancelling \(dt\) and moving everything to one side,</p>
+$$V_t+\tfrac12\sigma^{2}S^{2}V_{SS}+rSV_S-rV=0 . \qquad\blacksquare$$
+<p><strong>Where each assumption was used.</strong> Step 1 used the geometric Brownian motion model, the constancy of \(\sigma\), the continuity of paths and the smoothness of \(V\). Step 2 used self-financing and the absence of dividends and transaction costs. Step 3 used divisibility and the ability to short. Step 4 used no arbitrage, a constant \(r\) and equal borrowing and lending rates. Nothing else was used — in particular, no assumption about investor preferences, about risk aversion, or about the probability of an up move. That absence is the reason the argument was a departure from what came before it: earlier attempts priced options by discounting an expected payoff at a risk-adjusted rate that nobody could pin down.</p>
+<p><strong>The self-financing subtlety.</strong> Writing \(d\Pi=dV-\Delta\,dS\) treats \(\Delta\) as a constant over the interval, even though \(\Delta=V_S\) changes as \(S\) changes. Doing this properly requires the portfolio to be self-financing: \(d\Pi=dV-\Delta\,dS\) holds because any rebalancing is funded by selling or buying at the prevailing price, so the trade itself has zero net value at the instant it is made. If instead you differentiated \(\Pi=V-\Delta S\) naively as a product you would generate spurious \(S\,d\Delta\) and \(d\Delta\,dS\) terms. Those terms are exactly what the self-financing condition sets to zero, and it is not a sleight of hand: it is a modelling assumption about how the hedge is funded, and a real desk facing transaction costs violates it.</p>
+<p><strong>Two other routes to the same equation.</strong> The first replicates rather than hedges: construct a self-financing portfolio of shares and cash whose value matches the option's payoff at \(T\); equating its dynamics with the option's produces the same equation, with \(V_S\) shares held. The second runs through the risk-neutral measure: under the equivalent martingale measure \(\mathbb{Q}\) the discounted price is a martingale, and the Feynman–Kac theorem states that</p>
+$$V(S,t)=e^{-r(T-t)}\mathbb{E}^{\mathbb{Q}}\bigl[\Phi(S_T)\mid S_t=S\bigr]$$
+<p>solves exactly this equation with terminal condition \(\Phi\), where under \(\mathbb{Q}\) the share obeys \(dS=rS\,dt+\sigma S\,d\widetilde W\). The PDE route and the expectation route are the same statement in two languages, and moving between them is the subject of <a href="lesson-05-risk-neutral-valuation-monte-carlo.html">lesson 5</a>. The reason both exist is worth stating: the PDE is efficient in one or two state variables and hopeless in ten, while the expectation is estimable by simulation in ten and wasteful in one.</p>
+
+<h2>Reducing the equation to constant coefficients</h2>
+<p>The equation has coefficients that vary with \(S\), which makes it look harder than it is. One substitution removes that. Put \(x=\ln S\) and treat \(V\) as a function of \(x\) and \(t\). Then \(\partial x/\partial S=1/S\), so by the chain rule</p>
+$$V_S=\frac{1}{S}V_x,\qquad V_{SS}=\frac{\partial}{\partial S}\Bigl(\frac{V_x}{S}\Bigr)=\frac{1}{S}\cdot\frac{V_{xx}}{S}-\frac{V_x}{S^{2}}=\frac{1}{S^{2}}\bigl(V_{xx}-V_x\bigr).$$
+<p>Substituting, the two \(S\)-dependent coefficients collapse:</p>
+$$\tfrac12\sigma^{2}S^{2}V_{SS}=\tfrac12\sigma^{2}\bigl(V_{xx}-V_x\bigr),\qquad rSV_S=rV_x,$$
+$$\Longrightarrow\quad V_t+\tfrac12\sigma^{2}V_{xx}+\Bigl(r-\tfrac12\sigma^{2}\Bigr)V_x-rV=0 .$$
+<p>Every coefficient is now constant. The first-order coefficient is \(r-\tfrac12\sigma^{2}\), which is precisely the Ito drift of \(\ln S\) when the share's drift is \(r\) — the same correction as in the central example, now appearing inside the pricing equation. A further exponential substitution \(V=e^{\alpha x+\beta\tau}u(x,\tau)\) with \(\tau=T-t\) and constants \(\alpha,\beta\) chosen to remove the remaining \(V_x\) and \(V\) terms turns this into the heat equation \(u_\tau=u_{xx}\), whose solution by the Gaussian kernel produces the \(\Phi(d_1)\) and \(\Phi(d_2)\) of the closed form. That last step is standard and is not reproduced here; what matters for this page is the first substitution, which is checkable in three lines and explains why the equation is a heat equation in disguise — and therefore why option values smooth out kinks in the payoff as time to expiry grows, in the same way that heat diffuses a sharp temperature profile.</p>
+
+<h2>Extension: a continuous dividend yield</h2>
+<p>Suppose the share pays a continuous dividend yield \(q\), so a holding of \(\Delta\) shares receives \(q\Delta S\,dt\) in cash. A <em>short</em> position of \(\Delta\) shares must pay it. The hedged portfolio's change becomes</p>
+$$d\Pi=dV-\Delta\,dS-q\Delta S\,dt,$$
+<p>and repeating steps 3 to 5 with \(\Delta=V_S\) gives</p>
+$$V_t+\tfrac12\sigma^{2}S^{2}V_{SS}+(r-q)SV_S-rV=0 .$$
+<p>Only the first-order coefficient changes, from \(r\) to \(r-q\); the discounting term stays at \(r\), because the option itself pays no dividend. The call price becomes \(V=Se^{-q(T-t)}\Phi(d_1)-Ke^{-r(T-t)}\Phi(d_2)\) with \(d_1=\bigl[\ln(S/K)+(r-q+\tfrac12\sigma^{2})(T-t)\bigr]/(\sigma\sqrt{T-t})\). At \(S=K=100\), \(r=0.05\), \(q=0.03\), \(\sigma=0.20\), \(T=1\), this gives \(d_1=0.200000\), \(d_2=0\) and a price of \(8.652529\), against \(10.450584\) with no dividend — the yield costs \(1.798055\), because the hedger's long share position now throws off cash that the call holder does not receive. Substituting the corresponding Greeks \(\Theta=-4.486510\), \(\Gamma=0.018974\) and \(\Delta=0.562140\) into the modified equation returns a residual of \(2.2\times10^{-16}\), which is the arithmetic check that the modification is the right one.</p>
+
+<h2>Python lab</h2>
+<p>The blocks run in the order shown and share their variables. Block 1 verifies the central example against simulation; block 2 does the same for the Ornstein–Uhlenbeck solution; block 3 measures what a discretely rebalanced delta hedge actually delivers, which is the derivation's assumption of continuous trading put under stress; block 4 tests the closed form against the equation by finite differences. Every output shown is the printed output of the block above it, produced with fixed seeds.</p>
+<p><strong>Block 1 — Ito's lemma against a simulation.</strong></p>
+<pre><code>import numpy as np
+from math import log, exp, sqrt
+from scipy.stats import norm
+
+print("BLOCK 1 - Ito's lemma for ln S, checked against simulated GBM")
+S0, mu, sigma, T = 50.0, 0.10, 0.30, 2.0
+rng = np.random.default_rng(20260804)
+Z = rng.standard_normal(400_000)
+logS = np.log(S0) + (mu - 0.5 * sigma**2) * T + sigma * sqrt(T) * Z
+S_T = np.exp(logS)
+
+print(f"  Ito drift of ln S       : mu - sigma^2/2 = {mu - 0.5*sigma**2:.6f}")
+print(f"  theory  E[ln(S_T/S_0)]  = {(mu - 0.5*sigma**2)*T:.6f}"
+      f"   simulated {np.mean(logS - log(S0)):.6f}")
+print(f"  theory  sd[ln(S_T/S_0)] = {sigma*sqrt(T):.6f}"
+      f"   simulated {np.std(logS, ddof=1):.6f}")
+print(f"  theory  median S_T      = {S0*exp((mu-0.5*sigma**2)*T):.6f}"
+      f"   simulated {np.median(S_T):.6f}")
+print(f"  theory  E[S_T]          = {S0*exp(mu*T):.6f}"
+      f"   simulated {np.mean(S_T):.6f}")
+print(f"  theory  sd[S_T]         = {sqrt(S0**2*exp(2*mu*T)*(exp(sigma**2*T)-1)):.6f}"
+      f"   simulated {np.std(S_T, ddof=1):.6f}")
+print(f"  theory  E[S_T^2]        = {S0**2*exp((2*mu+sigma**2)*T):.6f}"
+      f"   simulated {np.mean(S_T**2):.6f}")
+print(f"  the chain rule would put the median at {S0*exp(mu*T):.6f};"
+      f" Ito puts it at {S0*exp((mu-0.5*sigma**2)*T):.6f}"
+      f" - an overstatement of {100*(exp(0.5*sigma**2*T)-1):.4f}%")</code></pre>
+<pre class="expected-output">BLOCK 1 - Ito's lemma for ln S, checked against simulated GBM
+  Ito drift of ln S       : mu - sigma^2/2 = 0.055000
+  theory  E[ln(S_T/S_0)]  = 0.110000   simulated 0.109557
+  theory  sd[ln(S_T/S_0)] = 0.424264   simulated 0.424794
+  theory  median S_T      = 55.813904   simulated 55.773209
+  theory  E[S_T]          = 61.070138   simulated 61.058199
+  theory  sd[S_T]         = 27.120736   simulated 27.168676
+  theory  E[S_T^2]        = 4465.096077   simulated 4466.238781
+  the chain rule would put the median at 61.070138; Ito puts it at 55.813904 - an overstatement of 9.4174%</pre>
+<p>Six independent quantities agree to sampling error. Note that the mean and the median disagree by 9.4174% and that both are matched by the simulation, which is the numerical form of the argument that the mean–median gap is a property of the model rather than an artefact of any estimator.</p>
+<p><strong>Block 2 — the Ornstein–Uhlenbeck solution.</strong> The simulation steps the stochastic differential equation directly and never uses the closed form, so the agreement is evidence for the algebra rather than a restatement of it.</p>
+<pre><code>print()
+print("BLOCK 2 - Ito on an Ornstein-Uhlenbeck process, solved and simulated")
+theta, m_bar, xi, X0, t_end = 2.0, 0.05, 0.03, 0.08, 1.0
+steps, paths = 2000, 200_000
+dt = t_end / steps
+X = np.full(paths, X0)
+for _ in range(steps):
+    X += theta * (m_bar - X) * dt + xi * sqrt(dt) * rng.standard_normal(paths)
+mean_th = m_bar + (X0 - m_bar) * exp(-theta * t_end)
+sd_th = sqrt(xi**2 * (1 - exp(-2 * theta * t_end)) / (2 * theta))
+print(f"  theory  E[X_1]  = {mean_th:.6f}   simulated {np.mean(X):.6f}")
+print(f"  theory  sd[X_1] = {sd_th:.6f}   simulated {np.std(X, ddof=1):.6f}")
+print(f"  stationary sd = xi/sqrt(2*theta) = {xi/sqrt(2*theta):.6f}"
+      f"   ({100*sd_th/(xi/sqrt(2*theta)):.2f}% of it reached after one year)")</code></pre>
+<pre class="expected-output">BLOCK 2 - Ito on an Ornstein-Uhlenbeck process, solved and simulated
+  theory  E[X_1]  = 0.054060   simulated 0.054076
+  theory  sd[X_1] = 0.014862   simulated 0.014884
+  stationary sd = xi/sqrt(2*theta) = 0.015000   (99.08% of it reached after one year)</pre>
+<p><strong>Block 3 — the delta hedge under discrete rebalancing.</strong> The code takes the dealer's side: sell the call for its Black–Scholes value, hold \(\Delta\) shares, roll the cash balance at \(r\), rebalance \(n\) times a year, and settle the payoff at expiry. If the derivation's logic holds, the profit and loss should be zero — and it is, on average, with a dispersion that shrinks as rebalancing gets finer.</p>
+<pre><code>print()
+print("BLOCK 3 - the delta hedge: does the hedged book really earn r?")
+K, r, sig, Tc, mu_real = 100.0, 0.05, 0.20, 1.0, 0.10
+
+def bs_call(S, K, r, sig, tau):
+    S = np.asarray(S, dtype=float)
+    d1 = (np.log(S / K) + (r + 0.5 * sig * sig) * tau) / (sig * sqrt(tau))
+    return S * norm.cdf(d1) - K * exp(-r * tau) * norm.cdf(d1 - sig * sqrt(tau))
+
+def bs_delta(S, K, r, sig, tau):
+    S = np.asarray(S, dtype=float)
+    if tau &lt;= 0:
+        return (S &gt; K).astype(float)
+    return norm.cdf((np.log(S / K) + (r + 0.5 * sig * sig) * tau) / (sig * sqrt(tau)))
+
+C0 = float(bs_call(100.0, K, r, sig, Tc))
+print(f"  Black-Scholes call, S=100, K=100, r=0.05, sigma=0.20, T=1: {C0:.6f}")
+print("  sell one call, hold delta shares, roll the cash at r, rebalance n times a year")
+for n_reb in (4, 12, 52, 252, 2520):
+    g = np.random.default_rng(7)
+    npath, h = 20_000, Tc / n_reb
+    S = np.full(npath, 100.0)
+    delta = bs_delta(S, K, r, sig, Tc)
+    cash = C0 - delta * S
+    for i in range(n_reb):
+        tau_next = Tc - (i + 1) * h
+        S = S * np.exp((mu_real - 0.5 * sig**2) * h + sig * sqrt(h) * g.standard_normal(npath))
+        cash *= exp(r * h)
+        new_delta = bs_delta(S, K, r, sig, tau_next)
+        cash -= (new_delta - delta) * S
+        delta = new_delta
+    pnl = cash + delta * S - np.maximum(S - K, 0.0)
+    print(f"  {n_reb:&gt;5} rebalances: hedge P&amp;L mean {np.mean(pnl):+.6f}"
+          f"   sd {np.std(pnl, ddof=1):.6f}   sd/price {np.std(pnl, ddof=1)/C0:7.4f}")</code></pre>
+<pre class="expected-output">BLOCK 3 - the delta hedge: does the hedged book really earn r?
+  Black-Scholes call, S=100, K=100, r=0.05, sigma=0.20, T=1: 10.450584
+  sell one call, hold delta shares, roll the cash at r, rebalance n times a year
+      4 rebalances: hedge P&L mean -0.040052   sd 3.179058   sd/price  0.3042
+     12 rebalances: hedge P&L mean -0.010623   sd 1.887772   sd/price  0.1806
+     52 rebalances: hedge P&L mean -0.002527   sd 0.933818   sd/price  0.0894
+    252 rebalances: hedge P&L mean +0.002268   sd 0.427569   sd/price  0.0409
+   2520 rebalances: hedge P&L mean +0.001068   sd 0.137047   sd/price  0.0131</pre>
+<p>Three readings, and they matter more than the mean. The average profit and loss is near zero at every frequency, which is the derivation's conclusion confirmed: the hedged book earns the risk-free rate and no more, whatever the share's realised drift. The <em>dispersion</em> is not zero, and it is what continuous trading was assumed away to remove — with quarterly rebalancing the hedge error has a standard deviation of 3.18, over 30% of the option's price. And the dispersion falls roughly as \(1/\sqrt{n}\): from 52 to 252 rebalances the standard deviation falls by a factor \(0.4579\) against the predicted \(1/\sqrt{252/52}=0.4543\), and from 252 to 2520 by \(0.3205\) against \(1/\sqrt{10}=0.3162\). Halving the hedge error therefore costs four times the trading, which is the tension every desk manages: transaction costs, ignored in the derivation, rise linearly in the number of trades while the error falls as the square root.</p>
+<p><strong>Block 4 — the closed form against the equation.</strong></p>
+<pre><code>print()
+print("BLOCK 4 - does the closed form satisfy the PDE? finite differences say yes")
+V = lambda s, tt: float(bs_call(s, K, r, sig, Tc - tt))
+S_pt, t_pt = 95.0, 0.4
+print(f"  test point S={S_pt}, t={t_pt} (tau={Tc-t_pt}), V = {V(S_pt, t_pt):.10f}")
+print("        h        V_S           V_SS           V_t        PDE residual")
+for h in (1.0, 0.1, 0.01, 0.001):
+    k = h * 1e-3
+    Vs = (V(S_pt + h, t_pt) - V(S_pt - h, t_pt)) / (2 * h)
+    Vss = (V(S_pt + h, t_pt) - 2 * V(S_pt, t_pt) + V(S_pt - h, t_pt)) / h**2
+    Vt = (V(S_pt, t_pt + k) - V(S_pt, t_pt - k)) / (2 * k)
+    res = Vt + 0.5 * sig**2 * S_pt**2 * Vss + r * S_pt * Vs - r * V(S_pt, t_pt)
+    print(f"  {h:&gt;7} {Vs:12.8f} {Vss:14.8f} {Vt:13.8f}   {res:+.3e}")
+tau = Tc - t_pt
+d1 = (log(S_pt / K) + (r + 0.5 * sig**2) * tau) / (sig * sqrt(tau))
+d2 = d1 - sig * sqrt(tau)
+print(f"  analytic: delta {norm.cdf(d1):.8f}   gamma {norm.pdf(d1)/(S_pt*sig*sqrt(tau)):.8f}"
+      f"   theta {-S_pt*norm.pdf(d1)*sig/(2*sqrt(tau)) - r*K*exp(-r*tau)*norm.cdf(d2):.8f}")
+print("  residual at four further points, h = 0.01:")
+for (s_, t_) in ((80.0, 0.10), (100.0, 0.50), (120.0, 0.90), (100.0, 0.99)):
+    h, k = 0.01, 1e-5
+    Vs = (V(s_ + h, t_) - V(s_ - h, t_)) / (2 * h)
+    Vss = (V(s_ + h, t_) - 2 * V(s_, t_) + V(s_ - h, t_)) / h**2
+    Vt = (V(s_, t_ + k) - V(s_, t_ - k)) / (2 * k)
+    res = Vt + 0.5 * sig**2 * s_**2 * Vss + r * s_ * Vs - r * V(s_, t_)
+    print(f"    S={s_:&gt;6.1f} t={t_:4.2f}  V={V(s_,t_):10.6f}  residual {res:+.3e}")</code></pre>
+<pre class="expected-output">BLOCK 4 - does the closed form satisfy the PDE? finite differences say yes
+  test point S=95.0, t=0.4 (tau=0.6), V = 4.9621415613
+        h        V_S           V_SS           V_t        PDE residual
+      1.0   0.47605358     0.02704807   -6.89729745   -1.973e-03
+      0.1   0.47608232     0.02705813   -6.89729630   -1.974e-05
+     0.01   0.47608261     0.02705823   -6.89729629   -1.865e-07
+    0.001   0.47608261     0.02705823   -6.89729629   -8.618e-07
+  analytic: delta 0.47608261   gamma 0.02705823   theta -6.89729629
+  residual at four further points, h = 0.01:
+    S=  80.0 t=0.10  V=  1.546620  residual +9.607e-09
+    S= 100.0 t=0.50  V=  6.888729  residual -2.354e-07
+    S= 120.0 t=0.90  V= 20.501771  residual +1.372e-07
+    S= 100.0 t=0.99  V=  0.822915  residual -8.813e-05</pre>
+<p>The residual falls by a factor of about 100 for each factor of 10 in \(h\), as second-order accuracy requires, and then deteriorates at \(h=0.001\) because subtracting two nearly equal numbers and dividing by \(h^{2}=10^{-6}\) amplifies rounding error — the classic finite-difference trade-off between truncation and cancellation, with an optimum near \(h\approx0.01\) here. The four extra points confirm the equation across moneyness and maturity; the largest residual, at \(S=100\) and \(t=0.99\), is where the option has one hundredth of a year left and gamma is enormous, so the same step size resolves the curvature much less well. Residual digits at the \(10^{-7}\) level are the arithmetic floor of the differencing and are machine-dependent.</p>
+
+<h2>Debugging task — the missing Ito correction</h2>
+<p>This is a <strong>debugging task</strong>. The block below simulates the same geometric Brownian motion as block 1, but the line that builds the terminal price has had the Ito correction removed. The code raises no error and produces prices that look entirely reasonable; only a comparison against theory exposes it. Run it, work out which line is wrong and what the numerical signature of the error is, then check your answer.</p>
+<pre><code>print()
+print("BROKEN BLOCK - a GBM simulator with the Ito correction left out")
+S_bad = S0 * np.exp(mu * T + sigma * sqrt(T) * Z)          # &lt;-- suspect line
+print(f"  simulated mean   {np.mean(S_bad):.6f}   theory S0*exp(mu*T)        ="
+      f" {S0*exp(mu*T):.6f}")
+print(f"  simulated median {np.median(S_bad):.6f}   theory S0*exp((mu-s^2/2)T) ="
+      f" {S0*exp((mu-0.5*sigma**2)*T):.6f}")
+print(f"  simulated mean / theoretical mean = {np.mean(S_bad)/(S0*exp(mu*T)):.6f}")
+print(f"  exp(sigma^2*T/2) = {exp(0.5*sigma**2*T):.6f}")</code></pre>
+<pre class="expected-output">BROKEN BLOCK - a GBM simulator with the Ito correction left out
+  simulated mean   66.808311   theory S0*exp(mu*T)        = 61.070138
+  simulated median 61.025611   theory S0*exp((mu-s^2/2)T) = 55.813904
+  simulated mean / theoretical mean = 1.093960
+  exp(sigma^2*T/2) = 1.094174</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> The exact solution of \(dS=\mu S\,dt+\sigma S\,dW\) is \(S_T=S_0\exp[(\mu-\tfrac12\sigma^{2})T+\sigma W_T]\). The code exponentiates \(\mu T\) rather than \((\mu-\tfrac12\sigma^{2})T\), which is what the ordinary chain rule would produce. The correction is one edit:</p>
+<pre><code>S_bad = S0 * np.exp((mu - 0.5 * sigma**2) * T + sigma * sqrt(T) * Z)</code></pre>
+<p><strong>The numerical signature.</strong> Every level is inflated by exactly the factor \(e^{\sigma^{2}T/2}\). The simulated mean is \(66.808311\) against a theoretical \(61.070138\), a ratio of \(1.093960\) against the predicted \(e^{0.09}=1.094174\) — agreement to four decimal places, with the residual gap being sampling error on 400,000 paths. The simulated median, \(61.025611\), sits on top of the <em>mean</em> the model should have had, \(61.070138\), which is the tell-tale: a lognormal whose median equals the intended mean has had its drift raised by half the variance.</p>
+<p><strong>Why it survives casual inspection.</strong> The output has the right shape — a right-skewed distribution of positive prices with plausible dispersion — and the error is proportional rather than structural, so nothing looks broken. In a two-year, 30% volatility example the inflation is 9.4%; over ten years at 40% volatility it would be \(e^{0.8}=2.23\) times, and a valuation model with that bug would report an option as more than twice its value.</p>
+<p><strong>The habit that prevents it.</strong> Whenever a simulator of a price process is written, check the sample mean against \(S_0e^{\mu T}\) and the sample median against \(S_0e^{(\mu-\sigma^{2}/2)T}\) before using it for anything. Two lines of assertion at the top of a pricing library catch this permanently, and the same check catches sign errors in the drift and mis-scaled time steps.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Dropping or misplacing the Ito term.</strong> Four faces. (i) Applying the ordinary chain rule to \(\ln S\) and obtaining drift \(\mu\) instead of \(\mu-\tfrac12\sigma^{2}\); if a derivation of \(d\ln S\) contains no \(\sigma^{2}\), it is wrong. (ii) Writing \(a=\mu\) and \(b=\sigma\) for geometric Brownian motion instead of \(a=\mu S\) and \(b=\sigma S\), which produces \(\tfrac12\sigma^{2}f_{SS}\) rather than \(\tfrac12\sigma^{2}S^{2}f_{SS}\) and gets the wrong answer for every non-linear \(f\). (iii) Forgetting \(f_t\) when the function depends on time explicitly, as \(e^{-rt}S_t\) does. (iv) Getting the sign backwards by not checking curvature: concave functions lose drift, convex ones gain it. Mistake-pattern id: <code>missing-chain-factor</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Confusing the mean, the median and the drift; and confusing the two measures of what is being modelled.</strong> Three specific slips. (i) Reporting \(\mathbb{E}[S_T]=S_0e^{(\mu-\sigma^{2}/2)T}\), which mixes the median formula with the mean's name; the mean is \(S_0e^{\mu T}\) and the two differ by \(e^{\sigma^{2}T/2}\), 9.4% in the central example above. (ii) Treating "expected return 10%" as "typically grows 10%" when volatility is high, which overstates the median outcome and is the arithmetic behind many misleading performance claims. (iii) Believing that the Ito correction and the lognormal-expectation term \(+\tfrac12\sigma^{2}T\) are the same object and cancelling one of them out of a derivation; they arise at different steps and both are needed. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Using the Black–Scholes equation outside its assumptions, or forgetting which quantities it contains.</strong> Three faces. (i) Putting \(\mu\) into the equation, or expecting a view on the share's direction to change the option's value — the hedge cancelled \(\mu\), and a model that reintroduces it has broken the replication argument. (ii) Applying the equation to a payoff with a kink or a jump at the point where it is not twice differentiable, rather than treating that payoff as a terminal condition. (iii) Quoting the equation without its terminal and boundary conditions, which is quoting a family rather than a price: the same equation is satisfied by the call, the put, the forward and \(V=S\) itself. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>missing-chain-factor</code> trap persists because ordinary calculus is automatic by the time this material is met — the hand writes the chain rule before the mind asks whether it applies. Two habits displace it. Write the process in the standard form \(dX=a\,dt+b\,dW\) and box the values of \(a\) and \(b\) before touching the function, which forestalls the \(a=\mu\) error; then write all three derivatives \(f_t,f_x,f_{xx}\) on the page even when one is zero, which forestalls the missing-\(f_t\) error. The self-check afterwards is the sign test: compute whether \(f\) is concave or convex at the relevant point and confirm that the Ito term moved the drift in the direction curvature predicts. If the transformed drift moved the wrong way, the arithmetic is wrong regardless of how tidy it looks.</p>
+<p>The <code>probability-misinterpretation</code> trap survives because the mean and the median of a lognormal are both legitimate summaries and English does not distinguish them. The correction is mechanical: whenever a growth rate is quoted, write next to it whether it applies to the level or to the log, since \(\mu\) governs the level and \(\mu-\tfrac12\sigma^{2}\) governs the log, and the gap is \(\tfrac12\sigma^{2}\) per unit time. A useful reflex is to compute the ratio \(e^{\sigma^{2}T/2}\) for the case in hand; if it is close to 1 the distinction is immaterial and if it is 1.27, as in the checkpoint above, no summary is honest without saying which one it is.</p>
+<p>The <code>conditions-ignored</code> trap is diagnosed by asking what would change in the answer if the assumption were false, one assumption at a time. If \(\sigma\) is not constant, the hedge is still delta-neutral but no longer riskless, and the price acquires a volatility-risk premium. If trading is discrete, the hedge error has the dispersion measured in block 3, which is around 4% of the option price even at daily rebalancing. If there are transaction costs, the optimal rebalancing frequency is finite and the effective volatility rises. Naming the specific failure rather than the general caveat is what makes the limitation usable.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Process written as \(dX=a\,dt+b\,dW\), with \(a\) and \(b\) read off explicitly — for geometric Brownian motion, \(a=\mu S\) and \(b=\sigma S\).</li>
+<li>All three derivatives \(f_t\), \(f_x\), \(f_{xx}\) computed and written down, including any that are zero.</li>
+<li>Drift assembled as \(f_t+af_x+\tfrac12b^{2}f_{xx}\); diffusion as \(bf_x\).</li>
+<li>Sign of the Ito term checked against the curvature of \(f\): negative where concave, positive where convex.</li>
+<li>For a moment: expectations taken, the \(dW\) term dropped, and the resulting ordinary differential equation solved.</li>
+<li>For a martingale claim: the \(dt\) coefficient shown to be identically zero, and square-integrability of the diffusion coefficient noted.</li>
+<li>Mean and median distinguished explicitly, with the factor \(e^{\sigma^{2}T/2}\) quoted when both are in play.</li>
+<li>For the pricing equation: hedge \(\Delta=V_S\) stated, the \(dW\) term shown to cancel, the riskless portfolio equated to \(r\Pi\,dt\).</li>
+<li>Assumptions listed and each one located in the derivation; the absence of \(\mu\) from the final equation noted.</li>
+<li>Terminal condition and both boundary conditions written down — the equation alone does not name the contract.</li>
+<li>Answer verified: against a simulation, against a second analytic route, or by substituting into the equation and checking the residual.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Ito process</td><td>\(dX_t=a_t\,dt+b_t\,dW_t\)</td><td>\(a,b\) adapted; integral form is the definition</td></tr>
+<tr><td>Multiplication table</td><td>\((dW)^{2}=dt\), \(dW\,dt=0\), \((dt)^{2}=0\)</td><td>from quadratic variation \(\sum(\Delta W)^{2}\to T\)</td></tr>
+<tr><td>Ito's lemma</td><td>\(df=(f_t+af_x+\tfrac12b^{2}f_{xx})dt+bf_x\,dW\)</td><td>chain rule plus \(\tfrac12b^{2}f_{xx}\,dt\)</td></tr>
+<tr><td>Ito isometry</td><td>\(\mathbb{E}\bigl[(\int_0^{T}H\,dW)^{2}\bigr]=\mathbb{E}\bigl[\int_0^{T}H^{2}\,ds\bigr]\)</td><td>converts stochastic integrals into ordinary ones</td></tr>
+<tr><td>Product rule</td><td>\(d(XY)=X\,dY+Y\,dX+dX\,dY\)</td><td>last term \(=b_Xb_Y\,dt\)</td></tr>
+<tr><td>GBM solution</td><td>\(S_T=S_0e^{(\mu-\sigma^{2}/2)T+\sigma W_T}\)</td><td>\(\ln(S_T/S_0)\sim N((\mu-\tfrac12\sigma^{2})T,\sigma^{2}T)\)</td></tr>
+<tr><td>GBM moments</td><td>\(\mathbb{E}[S_T]=S_0e^{\mu T}\); median \(=S_0e^{(\mu-\sigma^{2}/2)T}\)</td><td>ratio \(e^{\sigma^{2}T/2}\); \(\mathbb{E}[S_T^{2}]=S_0^{2}e^{(2\mu+\sigma^{2})T}\)</td></tr>
+<tr><td>\(d(S^{2})\)</td><td>\((2\mu+\sigma^{2})S^{2}\,dt+2\sigma S^{2}\,dW\)</td><td>convex, so the drift gains \(\sigma^{2}\)</td></tr>
+<tr><td>\(d(1/S)\)</td><td>\((\sigma^{2}-\mu)(1/S)\,dt-\sigma(1/S)\,dW\)</td><td>Siegel's paradox for inverted exchange rates</td></tr>
+<tr><td>Ornstein–Uhlenbeck</td><td>\(X_t=\bar m+(X_0-\bar m)e^{-\theta t}+\xi\!\int_0^{t}\!e^{-\theta(t-s)}dW_s\)</td><td>\(\operatorname{Var}=\tfrac{\xi^{2}}{2\theta}(1-e^{-2\theta t})\); half-life \(\ln2/\theta\)</td></tr>
+<tr><td>Black–Scholes PDE</td><td>\(V_t+\tfrac12\sigma^{2}S^{2}V_{SS}+rSV_S-rV=0\)</td><td>\(\mu\) absent; solved backwards from \(t=T\)</td></tr>
+<tr><td>With dividend yield \(q\)</td><td>\(V_t+\tfrac12\sigma^{2}S^{2}V_{SS}+(r-q)SV_S-rV=0\)</td><td>only the first-order coefficient changes</td></tr>
+<tr><td>Log-price form</td><td>\(V_t+\tfrac12\sigma^{2}V_{xx}+(r-\tfrac12\sigma^{2})V_x-rV=0\)</td><td>\(x=\ln S\); constant coefficients; a heat equation in disguise</td></tr>
+<tr><td>Call conditions</td><td>\(V(S,T)=\max(S-K,0)\), \(V(0,t)=0\), \(V\sim S-Ke^{-r(T-t)}\)</td><td>put: \(\max(K-S,0)\), \(Ke^{-r(T-t)}\), \(\to0\)</td></tr>
+<tr><td>Feynman–Kac</td><td>\(V=e^{-r(T-t)}\mathbb{E}^{\mathbb{Q}}[\Phi(S_T)\mid S_t]\)</td><td>PDE and risk-neutral expectation are the same statement</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Ito's lemma is a theorem and holds wherever its hypotheses hold; the Black–Scholes equation is a model and holds where its assumptions are close enough to true. The distinction is worth keeping sharp, because the two are often criticised together. The lemma's requirements are mathematical — an Ito process, a \(C^{2,1}\) function — and a violation is a mis-application rather than a modelling judgement. The equation's requirements are empirical, and every one of them is false in some respect on a real market.</p>
+<p>Four limitations to state whenever the equation is used. <strong>Volatility is not constant</strong>: it varies over time, clusters, and differs across strikes, which is why implied volatilities plotted against strike form a smile rather than a horizontal line — a direct measurement of the model being wrong, and the reason stochastic-volatility and local-volatility models exist. <strong>Prices jump</strong>: an announcement moves a share discontinuously, and over a jump a delta hedge fails by an amount proportional to the square of the jump, which no rebalancing frequency repairs. <strong>Trading is discrete and costly</strong>: block 3 measured the resulting hedge error at 4.09% of the option price with daily rebalancing and 30.42% with quarterly, and adding transaction costs makes very frequent rebalancing self-defeating, so the achievable hedge is bounded away from perfection. <strong>Rates are neither constant nor equal for borrowing and lending</strong>, which matters most for long-dated contracts and for anyone who is not a large bank.</p>
+<p>What survives all four is the structure rather than the number. The idea that a derivative's value is pinned by the cost of replicating it, that the hedge ratio is a derivative of the value function, and that a hedged book's return is a balance between decay and curvature — these hold far beyond the specific model, and they are what practitioners use when they replace the assumptions. The usual professional posture is to treat Black–Scholes as a quoting convention: the formula is a bijection between price and implied volatility, so quoting a volatility is quoting a price, and the model's failures are then visible as the shape of the volatility surface rather than hidden inside a single number.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A share follows geometric Brownian motion with \(S_0=80\), \(\mu=0.14\), \(\sigma=0.40\), over \(T=3\) years. (a) State the process followed by \(\ln S\) and the distribution of \(\ln(S_T/S_0)\). (b) Compute the median and the mean of \(S_T\) to six decimal places. (c) Compute \(\mathbb{P}(S_T>S_0)\) and \(\mathbb{P}(S_T>100)\) to six decimal places. (d) Compute \(\operatorname{Var}(S_T)\) two ways: from \(\mathbb{E}[S_T^{2}]=S_0^{2}e^{(2\mu+\sigma^{2})T}\) and from the lognormal variance formula. (e) State in one sentence what the mean–median gap means for an investor.</li>
+<li>Apply Ito's lemma to \(f(S)=1/S\) where \(dS=\mu S\,dt+\sigma S\,dW\). (a) Give \(f_S\) and \(f_{SS}\). (b) Derive the stochastic differential equation for \(1/S\) and identify what kind of process it is. (c) With \(S_0=50\), \(\mu=0.10\), \(\sigma=0.30\) and \(T=2\), compute \(\mathbb{E}[1/S_T]\) and verify it by a second route using the lognormal moment formula. (d) Explain what this implies about quoting an exchange rate in the two possible directions.</li>
+<li>Let \(M_t=\exp(\sigma W_t-\tfrac12\sigma^{2}t)\) for a constant \(\sigma\). (a) Compute \(f_t\), \(f_w\) and \(f_{ww}\) for \(f(w,t)=\exp(\sigma w-\tfrac12\sigma^{2}t)\). (b) Apply Ito's lemma and simplify. (c) State what the result implies about \(M_t\), naming the condition needed. (d) Verify \(\mathbb{E}[M_t]=1\) directly for \(\sigma=0.4\), \(t=2\) using the normal moment generating function.</li>
+<li>Derive the Black–Scholes equation by the delta-hedging argument. Show every step from \(dV\) through the choice of \(\Delta\) to the final equation, state at least six assumptions, and say exactly where in the derivation each one is used. Then explain in two sentences why \(\mu\) does not appear in the result and what would have to be true for it to reappear.</li>
+<li>At \(S=110\), \(t=0.25\), with \(K=100\), \(r=0.05\), \(\sigma=0.20\) and \(T=1\), a European call has \(\Delta=0.803276\), \(\Gamma=0.01454845\) and \(\Theta=-7.141392\). (a) Evaluate each of the four terms of the Black–Scholes equation, taking \(V=15.947067\). (b) Confirm that they sum to zero within the rounding of the quoted figures. (c) Suppose a risk system reports \(\Gamma=0.0145\) but \(\Theta=-5.20\) for the same position. Use the equation to show that one of the two is wrong, and say which is more likely to be at fault and why.</li>
+<li>A share pays a continuous dividend yield \(q\). (a) Explain what changes in the hedged portfolio's cash flows and rewrite \(d\Pi\). (b) Derive the modified pricing equation. (c) With \(S=K=100\), \(r=0.05\), \(q=0.03\), \(\sigma=0.20\) and \(T=1\), the call is worth \(8.652529\) against \(10.450584\) with no dividend. Explain the direction of that change from the hedging argument. (d) State what happens to a hedger's realised profit and loss if the dividend is paid but the model ignores it.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> With \(a=\mu S\), \(b=\sigma S\) and \(f=\ln S\) so that \(f_S=1/S\), \(f_{SS}=-1/S^{2}\), \(f_t=0\), Ito's lemma gives \(d\ln S=(\mu-\tfrac12\sigma^{2})dt+\sigma\,dW\). Hence \(\ln(S_T/S_0)\sim N\bigl((\mu-\tfrac12\sigma^{2})T,\ \sigma^{2}T\bigr)\). Here \(\mu-\tfrac12\sigma^{2}=0.14-0.08=0.06\), so the distribution is \(N(0.18,\ 0.48)\), with standard deviation \(0.40\sqrt3=0.692820\).</p>
+<p><em>(b)</em> Median \(=S_0e^{(\mu-\sigma^{2}/2)T}=80e^{0.18}=95.777389\). Mean \(=S_0e^{\mu T}=80e^{0.42}=121.756924\).</p>
+<p><em>(c)</em> \(\mathbb{P}(S_T>S_0)=\mathbb{P}\bigl(\ln(S_T/S_0)>0\bigr)=\Phi\bigl(0.18/0.692820\bigr)=\Phi(0.259808)=0.602494\). For the second, \(\ln(100/80)=\ln1.25=0.223144\), so \(\mathbb{P}(S_T>100)=\Phi\bigl((0.18-0.223144)/0.692820\bigr)=\Phi(-0.062273)=0.475173\).</p>
+<p><em>(d)</em> Route one: \(2\mu+\sigma^{2}=0.28+0.16=0.44\), so \(\mathbb{E}[S_T^{2}]=6400e^{1.32}=23957.896814\); then \(\operatorname{Var}=23957.896814-121.756924^{2}=23957.896814-14824.748651=9133.148163\), a standard deviation of \(95.567506\). Route two: \(S_0^{2}e^{2\mu T}(e^{\sigma^{2}T}-1)=6400e^{0.84}(e^{0.48}-1)=9133.148163\) ✓. The two agree to six decimal places, which is the check worth running whenever a lognormal moment is quoted.</p>
+<p><em>(e)</em> The mean exceeds the median by \(121.756924/95.777389=1.271249\), that is 27.1%: an investor's expected terminal wealth is well above what a typical outcome delivers, because the average is pulled up by a small number of very large results, so a plan built on the expected value alone will disappoint more often than not.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(f(S)=S^{-1}\), so \(f_S=-S^{-2}\) and \(f_{SS}=2S^{-3}\); \(f_t=0\).</p>
+<p><em>(b)</em> With \(a=\mu S\) and \(b=\sigma S\), the drift is</p>
+<p>\(af_S+\tfrac12b^{2}f_{SS}=\mu S\bigl(-S^{-2}\bigr)+\tfrac12\sigma^{2}S^{2}\bigl(2S^{-3}\bigr)=-\mu S^{-1}+\sigma^{2}S^{-1}=(\sigma^{2}-\mu)\dfrac1S\),</p>
+<p>and the diffusion is \(bf_S=\sigma S(-S^{-2})=-\sigma\dfrac1S\). So</p>
+<p>$$d\Bigl(\frac1S\Bigr)=(\sigma^{2}-\mu)\frac1S\,dt-\sigma\frac1S\,dW .$$</p>
+<p>Both coefficients are proportional to \(1/S\) itself, so \(1/S\) is again a geometric Brownian motion, with drift \(\sigma^{2}-\mu\) and volatility \(\sigma\) (the minus sign attaches to the driving Brownian motion, and \(-W\) is itself a standard Brownian motion).</p>
+<p><em>(c)</em> Using the geometric Brownian motion mean with drift \(\sigma^{2}-\mu\): \(\mathbb{E}[1/S_T]=(1/S_0)e^{(\sigma^{2}-\mu)T}=0.02e^{(0.09-0.10)\times2}=0.02e^{-0.02}=0.019604\). Second route: \(1/S_T=(1/S_0)\exp\bigl[-(\mu-\tfrac12\sigma^{2})T-\sigma W_T\bigr]\), and \(-\sigma W_T\sim N(0,\sigma^{2}T)\), so \(\mathbb{E}[1/S_T]=(1/S_0)e^{-(\mu-\sigma^{2}/2)T+\sigma^{2}T/2}=0.02e^{-0.11+0.09}=0.02e^{-0.02}=0.019604\) ✓. The two agree to six decimal places (both \(0.019604\), full precision \(0.019603973\)).</p>
+<p><em>(d)</em> If sterling per dollar has expected growth \(\mu\), then dollars per sterling has expected growth \(\sigma^{2}-\mu\), not \(-\mu\). Both cannot be zero at once unless \(\sigma=0\), so an exchange rate cannot be a martingale in both directions simultaneously. The discrepancy \(\sigma^{2}\) is the Ito term generated by the convexity of \(x\mapsto1/x\), and it is the content of Siegel's paradox: the appearance of a free lunch in currency expectations comes from applying linear reasoning to a non-linear transformation.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> With \(f(w,t)=\exp(\sigma w-\tfrac12\sigma^{2}t)\): \(f_t=-\tfrac12\sigma^{2}f\); \(f_w=\sigma f\); \(f_{ww}=\sigma^{2}f\).</p>
+<p><em>(b)</em> The driving process is \(dX=dW\), so \(a=0\) and \(b=1\). Ito's lemma gives</p>
+<p>\(dM=\bigl(f_t+0\cdot f_w+\tfrac12(1)^{2}f_{ww}\bigr)dt+1\cdot f_w\,dW=\bigl(-\tfrac12\sigma^{2}f+\tfrac12\sigma^{2}f\bigr)dt+\sigma f\,dW=\sigma M_t\,dW_t\).</p>
+<p>The two \(\tfrac12\sigma^{2}\) terms cancel exactly — which is why the \(-\tfrac12\sigma^{2}t\) sits in the exponent in the first place.</p>
+<p><em>(c)</em> The drift is identically zero, so \(M_t\) is a local martingale; it is a true martingale provided \(\mathbb{E}\!\int_0^{T}\sigma^{2}M_s^{2}\,ds<\infty\), which holds here because \(\mathbb{E}[M_s^{2}]=e^{\sigma^{2}s}\) is bounded on \([0,T]\). This process is the exponential martingale, and it is exactly the Radon–Nikodym density that Girsanov's theorem uses to change measure — the object <a href="lesson-05-risk-neutral-valuation-monte-carlo.html">lesson 5</a> is built on.</p>
+<p><em>(d)</em> \(\mathbb{E}[M_t]=e^{-\sigma^{2}t/2}\mathbb{E}[e^{\sigma W_t}]\). Since \(W_t\sim N(0,t)\), the moment generating function gives \(\mathbb{E}[e^{\sigma W_t}]=e^{\sigma^{2}t/2}\). With \(\sigma=0.4\) and \(t=2\): \(\sigma^{2}t/2=0.16\), so \(\mathbb{E}[e^{0.4W_2}]=e^{0.16}=1.173511\) and \(\mathbb{E}[M_2]=e^{-0.16}\times1.173511=1.000000=M_0\) ✓.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>The derivation.</em> Let \(V(S,t)\) be the derivative's value, with \(dS=\mu S\,dt+\sigma S\,dW\).</p>
+<p><em>Step 1.</em> Ito's lemma with \(a=\mu S\), \(b=\sigma S\):</p>
+<p>$$dV=\Bigl(V_t+\mu SV_S+\tfrac12\sigma^{2}S^{2}V_{SS}\Bigr)dt+\sigma SV_S\,dW .$$</p>
+<p><em>Step 2.</em> Form \(\Pi=V-\Delta S\), holding \(\Delta\) fixed over the interval (self-financing). Then</p>
+<p>$$d\Pi=dV-\Delta\,dS=\Bigl(V_t+\mu SV_S+\tfrac12\sigma^{2}S^{2}V_{SS}-\Delta\mu S\Bigr)dt+\sigma S\bigl(V_S-\Delta\bigr)dW .$$</p>
+<p><em>Step 3.</em> Choose \(\Delta=V_S\). The \(dW\) coefficient becomes \(\sigma S(V_S-V_S)=0\), and the two \(\mu\) terms cancel because \(\mu SV_S-\Delta\mu S=\mu SV_S-\mu SV_S=0\). What remains is</p>
+<p>$$d\Pi=\Bigl(V_t+\tfrac12\sigma^{2}S^{2}V_{SS}\Bigr)dt,$$</p>
+<p>which is known at the start of the interval: the portfolio is riskless over \([t,t+dt]\).</p>
+<p><em>Step 4.</em> No arbitrage requires a riskless portfolio to grow at \(r\): \(d\Pi=r\Pi\,dt=r(V-SV_S)dt\). Equating the two expressions for \(d\Pi\) and cancelling \(dt\):</p>
+<p>$$V_t+\tfrac12\sigma^{2}S^{2}V_{SS}=rV-rSV_S\quad\Longrightarrow\quad V_t+\tfrac12\sigma^{2}S^{2}V_{SS}+rSV_S-rV=0 .$$</p>
+<p><em>Assumptions and where each is used.</em> (1) \(S\) follows geometric Brownian motion with constant \(\sigma\) — Step 1, in applying the lemma. (2) Paths are continuous, with no jumps — Step 1, since Ito's lemma requires it, and Step 3, since the hedge is chosen for infinitesimal moves. (3) \(V\in C^{2,1}\) — Step 1. (4) The portfolio is self-financing, so \(d\Pi=dV-\Delta\,dS\) with no extra terms — Step 2. (5) No dividends and no transaction costs — Step 2, since either would add a cash-flow term to \(d\Pi\). (6) Assets are divisible and short selling is unrestricted — Step 3, since \(\Delta=V_S\) is generally fractional and often requires a short position. (7) No arbitrage — Step 4. (8) A constant risk-free rate with borrowing equal to lending — Step 4.</p>
+<p><em>Why \(\mu\) vanishes, and what would bring it back.</em> The share's drift enters the option's dynamics through \(\mu SV_S\) and enters the hedge's dynamics through \(\Delta\mu S\); choosing \(\Delta=V_S\) makes those two terms identical, so they cancel, and with them any dependence on the expected return. For \(\mu\) to reappear, the cancellation would have to fail — which happens exactly when the option's risk cannot be removed by trading the underlying: a stochastic volatility that is not itself traded, a jump component, an untradeable underlying such as temperature, or a market where short selling is restricted. In each of those cases the risk that survives must be priced, and pricing it requires a preference parameter, which is what \(\mu\) was standing in for.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Term by term, with \(S=110\), \(\sigma=0.20\), \(r=0.05\):</p>
+<p>\(\Theta=-7.141392\).</p>
+<p>\(\tfrac12\sigma^{2}S^{2}\Gamma=\tfrac12(0.04)(110^{2})(0.01454845)=0.02\times12100\times0.01454845=242\times0.01454845=3.520725\).</p>
+<p>\(rS\Delta=0.05\times110\times0.803276=5.5\times0.803276=4.418018\).</p>
+<p>\(-rV=-0.05\times15.947067=-0.797353\).</p>
+<p><em>(b)</em> Sum: \(-7.141392+3.520725=-3.620667\); \(-3.620667+4.418018=0.797351\); \(0.797351-0.797353=-0.000002\). Zero to the six decimal places of the quoted inputs; with unrounded Greeks the residual is \(4\times10^{-16}\).</p>
+<p><em>(c)</em> Substituting the reported pair into the equation with the same \(\Delta\) and \(V\): \(-5.20+\tfrac12(0.04)(12100)(0.0145)+4.418018-0.797353=-5.20+3.509+4.418018-0.797353=1.929665\). The equation demands zero, so the reported figures are mutually inconsistent by \(1.93\) — an amount of the same order as the terms themselves, so this is not a rounding issue. Solving the equation for theta with the reported gamma gives \(\Theta=-(3.509+4.418018-0.797353)=-7.129665\), close to the correct \(-7.141392\), whereas solving for gamma with the reported theta gives \(\Gamma=(5.20-4.418018+0.797353)/242=0.006526\), which is less than half the correct value. Theta is the more likely culprit on those grounds, and on practical grounds too: theta is quoted with several conventions — per year, per calendar day, per trading day — and \(-5.20\) is not any simple rescaling of \(-7.141392\), but a units or convention error in theta is far more common than a genuine gamma error, since gamma has one natural definition. The lesson is that the equation is a free consistency check on any risk report.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> A holder of \(\Delta\) shares receives \(q\Delta S\,dt\) in dividends over the interval. The hedge is <em>short</em> \(\Delta\) shares, so the portfolio pays that amount out. The change in the portfolio's value is therefore</p>
+<p>$$d\Pi=dV-\Delta\,dS-q\Delta S\,dt .$$</p>
+<p><em>(b)</em> With \(\Delta=V_S\), the \(dW\) and \(\mu\) terms cancel as before, leaving</p>
+<p>$$d\Pi=\Bigl(V_t+\tfrac12\sigma^{2}S^{2}V_{SS}-qSV_S\Bigr)dt .$$</p>
+<p>Setting this equal to \(r\Pi\,dt=r(V-SV_S)dt\) and rearranging:</p>
+<p>$$V_t+\tfrac12\sigma^{2}S^{2}V_{SS}-qSV_S+rSV_S-rV=0\quad\Longrightarrow\quad V_t+\tfrac12\sigma^{2}S^{2}V_{SS}+(r-q)SV_S-rV=0 .$$</p>
+<p>Only the first-order coefficient changed, from \(r\) to \(r-q\). The final \(-rV\) is untouched, because the option itself pays no cash flow.</p>
+<p><em>(c)</em> The call falls from \(10.450584\) to \(8.652529\), a drop of \(1.798055\). From the hedging argument: replicating a call requires holding shares, and those shares now throw off a dividend stream that the option holder does not receive, so the replicating portfolio is cheaper to carry and the option is worth less. Equivalently, the share's forward price is \(Se^{(r-q)T}\) rather than \(Se^{rT}\), and a lower forward makes a call less valuable. Substituting the modified Greeks \(\Theta=-4.486510\), \(\Gamma=0.018974\), \(\Delta=0.562140\) into the modified equation gives a residual of \(2.2\times10^{-16}\), confirming the algebra.</p>
+<p><em>(d)</em> A hedger who is short the shares and ignores the dividend will pay it without having accounted for it, so the realised profit and loss is short by approximately \(q\) times the average share position times the elapsed time — a systematic loss, not a random one, and one that grows with the size of the hedge. It shows up as a persistent negative drift in the hedge profit and loss that no amount of extra rebalancing removes, which is the signature that distinguishes a missing cash flow from a discretisation error: discretisation error has mean near zero and dispersion that shrinks with frequency, while a missing dividend has a mean that does not.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-financial-engineering-and-stochastic-calculus" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y3-financial-engineering-and-stochastic-calculus-l04-check",
+  "title": "Confidence check: Ito's lemma and the Black–Scholes PDE",
+  "questions": [
+    { "type": "numeric",
+      "q": "A share follows geometric Brownian motion with \\(\\mu = 0.07\\) and \\(\\sigma = 0.24\\). Compute the drift of \\(\\ln S_t\\) (decimal, 4 d.p.).",
+      "answer": 0.0412, "tolerance": 0.0005,
+      "pattern": "missing-chain-factor",
+      "explain": "Ito's lemma applied to \\(f(S)=\\ln S\\) with \\(a=\\mu S\\) and \\(b=\\sigma S\\) gives drift \\(\\mu - \\tfrac12\\sigma^{2}\\). Here \\(\\tfrac12\\sigma^{2} = \\tfrac12(0.0576) = 0.0288\\), so the drift is \\(0.07 - 0.0288 = 0.0412\\). Answering \\(0.07\\) applies the ordinary chain rule and drops the second-order term; answering \\(0.0288\\) reports the correction rather than the drift. The economic content is that the median price grows at \\(4.12\\%\\) a year while the mean grows at \\(7\\%\\)." },
+    { "type": "mc",
+      "q": "Why does the second-order term survive in Ito's lemma when it vanishes in the ordinary chain rule?",
+      "choices": ["Because \\(\\Delta W\\) has typical size \\(\\sqrt{\\Delta t}\\), so \\((\\Delta W)^{2}\\) is of order \\(\\Delta t\\) — the same order as the interval — and the sum of squared increments converges to the elapsed time rather than to zero",
+                  "Because Brownian paths are continuous, and continuity forces second derivatives to matter",
+                  "Because the expectation of \\(\\Delta W\\) is zero, so the first-order term drops out and the second takes its place",
+                  "Because the function being differentiated is non-linear, which is not required for the ordinary chain rule"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "notation-misread"],
+      "explain": "The scaling \\(\\operatorname{sd}(\\Delta W)=\\sqrt{\\Delta t}\\) is the whole story: squaring gives order \\(\\Delta t\\), and summing \\(n = T/\\Delta t\\) such squares gives a total with mean \\(T\\) and variance \\(2T^{2}/n \\to 0\\), so quadratic variation is deterministic and equal to \\(T\\). Continuity alone is not enough — a differentiable continuous path has zero quadratic variation and obeys the ordinary chain rule. The first-order term does not drop out: \\(bf_x\\,dW\\) is present in the answer. Non-linearity is needed for the term to be non-zero but is not why it survives the limit." },
+    { "type": "numeric",
+      "q": "At \\(S = 110\\) a European call has \\(\\Delta = 0.803276\\), \\(\\Gamma = 0.01454845\\) and \\(\\Theta = -7.141392\\), with \\(r = 0.05\\) and \\(\\sigma = 0.20\\). Using the Black–Scholes equation alone, compute the option's value \\(V\\) (2 d.p.).",
+      "answer": 15.95, "tolerance": 0.02,
+      "pattern": "algebra-slip",
+      "explain": "The equation \\(\\Theta + \\tfrac12\\sigma^{2}S^{2}\\Gamma + rS\\Delta - rV = 0\\) rearranges to \\(V = (\\Theta + \\tfrac12\\sigma^{2}S^{2}\\Gamma + rS\\Delta)/r\\). Here \\(\\tfrac12\\sigma^{2}S^{2}\\Gamma = 242 \\times 0.01454845 = 3.520725\\) and \\(rS\\Delta = 5.5 \\times 0.803276 = 4.418018\\), so the numerator is \\(-7.141392 + 3.520725 + 4.418018 = 0.797351\\) and \\(V = 0.797351/0.05 = 15.947\\). The closed form gives \\(15.947067\\). Any three of the four quantities determine the fourth, which makes the equation a free consistency check on a risk report." },
+    { "type": "mc",
+      "q": "Which quantity does NOT appear in the Black–Scholes partial differential equation?",
+      "choices": ["The volatility \\(\\sigma\\)", "The risk-free rate \\(r\\)", "The expected return \\(\\mu\\) of the underlying share", "The share price \\(S\\)"],
+      "answer": 2,
+      "patterns": ["conditions-ignored", "conditions-ignored", null, "notation-misread"],
+      "explain": "Forming the hedged portfolio \\(\\Pi = V - V_S S\\) makes the \\(\\mu S V_S\\) term in \\(dV\\) cancel against \\(\\Delta\\mu S\\) exactly, so the expected return disappears while \\(\\sigma\\) survives in the second-order term. Two investors with opposite views on the share's direction still agree on the option's value, because either could hedge and lock in the same replication cost. \\(\\mu\\) reappears only where the hedge fails — untraded stochastic volatility, jumps, or restrictions on short selling." },
+    { "type": "mc",
+      "q": "In a simulation, a delta hedge rebalanced 52 times a year had a profit-and-loss standard deviation of 0.9338; at 252 times a year it was 0.4276. What does this pattern show?",
+      "choices": ["The hedge error shrinks roughly as \\(1/\\sqrt{n}\\), so eliminating it requires continuous trading — the assumption the derivation makes and reality does not grant",
+                  "The hedge is biased, since the error is non-zero at both frequencies",
+                  "The Black–Scholes price is wrong by about 4% of its value",
+                  "Volatility must have been mis-specified, since a correct \\(\\sigma\\) gives an exact hedge at any frequency"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "notation-misread", "conditions-ignored"],
+      "explain": "The ratio \\(0.4276/0.9338 = 0.4579\\) is close to \\(1/\\sqrt{252/52} = 0.4543\\), the square-root law. The mean profit and loss was near zero at every frequency, so there is no bias — the derivation's conclusion holds on average, and what discrete rebalancing costs is dispersion, not expectation. A correct \\(\\sigma\\) does not give an exact hedge at finite frequency, because the hedge ratio is only instantaneously right. Halving the error requires quadrupling the trading, which is why transaction costs, absent from the model, bound how well a real book can be hedged." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Ito's lemma is the chain rule for a function of a diffusion, and it has one extra term. Take the second-order Taylor expansion of \(f\): the first-order piece gives you the usual chain rule, and the second-order piece would normally vanish, because on a smooth path the change over \(\Delta t\) is order \(\Delta t\) and its square is order \(\Delta t\) squared. On a Brownian path the increment is order root-\(\Delta t\), so its square is order \(\Delta t\) — the same order as the interval — and it survives. What makes that exact rather than approximate is quadratic variation: the sum of squared increments over \([0,T]\) has mean \(T\) and variance \(2T^{2}/n\), so it converges to \(T\) deterministically. That is the content of \((dW)^{2}=dt\). So for \(dX=a\,dt+b\,dW\), \(df=(f_t+af_x+\tfrac12b^{2}f_{xx})dt+bf_x\,dW\). Apply it to \(\ln S\) under geometric Brownian motion: \(f_S=1/S\), \(f_{SS}=-1/S^{2}\), and everything in \(S\) cancels to give \(d\ln S=(\mu-\tfrac12\sigma^{2})dt+\sigma\,dW\). The \(-\tfrac12\sigma^{2}\) is volatility drag: log is concave, so movement destroys value on average. Economically it means the mean price grows at \(\mu\) and the median at \(\mu-\tfrac12\sigma^{2}\), a gap of \(e^{\sigma^{2}T/2}\) — about 9% for 30% volatility over two years — which is why 'expected return' and 'typical outcome' are different claims. Then Black–Scholes: hold one option, short \(V_S\) shares. The \(dW\) terms cancel, and so does \(\mu\). The portfolio is riskless, so it must earn \(r\), and equating the two gives \(V_t+\tfrac12\sigma^{2}S^{2}V_{SS}+rSV_S-rV=0\). The striking part is that \(\mu\) is gone: two people who disagree about the stock agree about the option, because either can replicate it. Two caveats I'd flag. Continuous rebalancing is an assumption — in a simulation I ran, quarterly rebalancing left a hedge error of about 30% of the option's price and daily rebalancing about 4%, shrinking as one over root-\(n\), so with transaction costs the achievable hedge is bounded away from perfect. And the equation alone is not a price: it holds for the call, the put and the forward alike, so the terminal and boundary conditions are what name the contract."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#options-pricing-tool">options-pricing tool</a> project is the direct implementation of this page: the closed-form pricer, the Greeks used as its finite-difference check, and the delta-hedging simulation of block 3 are all components the project asks for, and the residual test of block 4 is the unit test worth writing first, because it verifies the pricer against the theory rather than against another implementation. The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> uses the same lognormal machinery from the risk side: a one-day 99% Value at Risk on an equity position is a quantile of the distribution derived in the central example, and the mean–median distinction here is what stops a naive scaling of horizons from understating tail loss.</p>
+
+<h2>Next action</h2>
+<p>Previous lesson: <a href="lesson-03-brownian-motion-quadratic-variation.html">From random walks to Brownian motion and quadratic variation</a>, whose central result is the engine of this page. Next: <a href="lesson-05-risk-neutral-valuation-monte-carlo.html">Risk-neutral valuation, change of measure and Monte Carlo</a>, which takes the Feynman–Kac bridge mentioned above and turns the pricing equation into an expectation that can be simulated. Return to the <a href="../financial-engineering-and-stochastic-calculus.html">module hub</a> for the topic checklist, the formula sheet and the timed problem sets. The applied counterpart is <a href="../derivatives-and-structured-products.html">Derivatives and Structured Products</a>, where the Greeks derived here become the daily language of a hedging desk. Then <a href="../../../plan.html">return to your main plan</a> and log this session against <strong>multivariable-calculus</strong> and <strong>quant-finance-applications</strong>.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://oyc.yale.edu/economics/econ-251" target="_blank" rel="noopener">Open Yale ECON 251: Financial Theory</a> — arbitrage and state pricing from first principles; the discrete-time foundation the hedging argument generalises.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — free lectures with runnable code on stochastic processes, simulation and numerical methods, including the linear state-space and diffusion material behind this page.</li>
+<li><a href="https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/" target="_blank" rel="noopener">MIT OCW 18.02SC, Multivariable Calculus</a> — the partial derivatives and second-order Taylor expansion that Ito's lemma extends.</li>
+<li><a href="https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/" target="_blank" rel="noopener">MIT OCW 18.05, Introduction to Probability and Statistics</a> — the normal and lognormal distributions and the moment generating function used throughout.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — the array and random-number references behind every block in the lab above.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-financial-engineering-and-stochastic-calculus-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

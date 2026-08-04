@@ -114,3 +114,26 @@ At the 22:40 limit reset (auto-triggered): relaunch expansion workflow → re-ru
 - CHECKER DEFECT FOUND AND FIXED (not a weakening): run_code_examples.py treated any "..." as a placeholder marker, so a block whose DOCSTRING contained an ellipsis was skipped, starving later blocks of its definitions and producing 3 false NameError failures. Now only a bare "..." statement line counts. This makes MORE blocks execute, not fewer.
 - Module depth: econometrics-2 6 lessons/61 bank questions; machine-learning 6/60; operations-research 6/61.
 - Stage A progress: 61 of ~87 lessons. Zero open defects. A5 NOT launched.
+
+## Stage 12 · Depth upgrade — batch A5 (COMPLETE, Opus 5)
+- Scope as approved: y3-financial-engineering-and-stochastic-calculus, y3-derivatives-and-structured-products, y3-investment-and-portfolio-management. 15 lessons, 5 per module, plus 3 registries, 3 qbanks (+55 each), 3 timed sets, 3 cumulative module tests, 3 additive hub rosters.
+  * FE: no-arbitrage/replication/one-period binomial/SDF; conditional expectation, martingales, multi-period trees, optimal stopping; random walks -> Brownian motion, quadratic variation; Ito processes, Ito's lemma, Black-Scholes PDE derived by delta-hedging and verified numerically; risk-neutral valuation, change of measure (Girsanov intuition), Monte Carlo with antithetic/control variates and discretisation error.
+  * Derivatives: forwards/futures/payoff-profit diagrams/put-call parity with a worked arbitrage; CRR binomial incl. American exercise, dividends and convergence to Black-Scholes; implied volatility by Newton-Raphson, smile and surface; Greeks derived, delta-hedging simulated across rebalancing frequencies; spreads, digital/barrier/Asian exotics, structured notes decomposed with participation rate and issuer margin, scenario/stress, counterparty and model risk.
+  * IPM: matrix portfolio mathematics; frontier, GMV and tangency in closed form with realistic constraints and the explicit warning that unconstrained Markowitz is not investable; CAPM/CCAPM, factor models, alpha vs beta, event studies; estimation error, shrinkage, turnover and transaction costs; duration/convexity, VaR by three routes, expected shortfall with a subadditivity violation, stress testing, Sharpe/Sortino/information ratios.
+- PRE-FLIGHT: cwd confirmed; RESUME_STATE.md updated with full A1-A4 state, inventory, A4 gate results, checkpoint hashes, manifests, A5 scope, agent split and recovery instructions; fresh ID baseline; SHA-256 manifest of 281 A1-A4 files; local git checkpoint ee05a83 (zero remotes).
+- ALL SEVENTEEN GATES PASS:
+  1 build.py OK · 2 check.py QC clean · 3 tests.html 19/19 · 4 runtime validation 0
+  5 id-preservation: nothing lost (142->157 files, 138->153 lesson ids, 145->160 quiz ids, 76->79 PS; 53 module keys and 466 slugs unchanged)
+  6 A1-A4 SHA-256: of 281 files exactly 5 changed, all expected (3 A5 hub roster inserts + 2 build outputs)
+  7/12 rosters and internal links clean (21 multi-lesson modules, 104 lesson pages)
+  8/9/10 mathematics: all 44 A5 numeric quiz answers independently recomputed (replication deltas, risk-neutral weights, binomial/American prices, BM probabilities, quadratic variation, Ito drift, BS PDE residual, MC path counts and variance reduction, forward prices, put-call parity, CRR factors, d1, implied vol, vega/gamma P&L/break-even, portfolio variance and vol, GMV and tangency weights, CAL, alpha, event-study t, duration+convexity repricing, VaR, ES) — 44/44 correct
+  11 code execution: 74/74 new A5 blocks run clean
+  13 duplicates: zero within-module duplicates platform-wide
+  14 KaTeX: verified in-browser (883 renders, 0 literal delimiters after fix)
+  15 crosswalk written and verified against the stored official sources: docs/EFDS_2024_COHORT_CROSSWALK.md
+  16/17 docs updated
+- DEFECT FOUND AND FIXED (A5, in scope): 11 raw "<" characters inside KaTeX expressions across 3 A5 lessons (e.g. \(0\le t<T\)) where "<" was immediately followed by a letter — the HTML parser treated them as tag starts and swallowed the rest of the expression, so the maths rendered as literal text. Replaced with &lt; at exactly those 11 positions (the other 54 raw "<" occurrences are followed by digits, backslashes or spaces and render correctly, so were left alone). Verified in-browser: 883 KaTeX renders, 0 literal delimiters.
+- Auditor error noted for honesty: 3 of my initial 44 maths checks flagged wrongly because I worked from truncated question text (variance-vs-standard-error reduction factor; a question asking for q not delta; wrong weights and sigma_23). All authored answers were correct.
+- Artefact disclosed: an agent created .claude/launch.json inside the project (a local preview config). Harmless, inside the project folder, affects no gate; left in place rather than deleted.
+- Module depth: FE 59,493 words / 6 pages; Derivatives 70,781 / 6; IPM 67,507 / 6.
+- Stage A progress: 76 of ~87 lessons. Zero open defects. A6, A7 and Stage B NOT launched.

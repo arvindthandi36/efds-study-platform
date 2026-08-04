@@ -211,7 +211,7 @@ a docstring) skipped a code block — now only a bare "..." line counts.
 - ID baseline: `docs/id-baseline.json` (refreshed at A5 pre-flight).
 - A1–A4 hashes: `docs/a1-a4-hashes.txt` (281 files) + `docs/a1-a4-manifest.txt`.
 - Earlier: `docs/a1-a2-hashes.txt`, `docs/a1-a3-hashes.txt`.
-- Local git: pre-A4 checkpoint `b3bd85d`; pre-A5 checkpoint recorded below.
+- Local git: pre-A4 checkpoint `b3bd85d`; pre-A5 checkpoint `ee05a83`.
   **Local only — zero remotes; nothing pushed, published or deployed.**
 
 ## A5 scope (this batch only)
@@ -244,3 +244,18 @@ module data layer (additive hub roster, `module-<id>.lessons.js`,
    `shasum -a 256 -c docs/a1-a4-hashes.txt | grep -v ': OK$'` — only the three
    A5 hub files and the two build outputs (data/generated.js,
    data/assessments.js) may differ.
+
+## A5 COMPLETE (4 August 2026)
+15 lessons delivered (FE 5, Derivatives 5, IPM 5) + 3 registries, 3 qbanks
+(+55 each), 3 timed sets, 3 cumulative module tests. Platform now 157 pages,
+1,120,852 words, 53 modules, 153 registered lessons, 160 quizzes, 79 problem
+sets, 18 timed exams. All 17 A5 gates pass; 44/44 maths verified; 74/74 new
+code blocks execute; A1-A4 integrity confirmed (only 3 A5 hubs + 2 build
+outputs changed); zero duplicates; zero open defects. One A5 defect found and
+fixed: 11 raw "<" inside KaTeX breaking rendering. Crosswalk written:
+docs/EFDS_2024_COHORT_CROSSWALK.md (records 4 honest gaps: volatility/entropy
+bounds, intertemporal CAPM, ESG investing, developed behavioural/liquidity
+lessons; and the deliberate substitution of self-study assessment for the
+official oral/report/participation formats). Pre-A5 checkpoint ee05a83.
+Stage A progress: 76 of ~87 lessons. STOPPED after A5 as instructed — A6, A7
+and Stage B NOT launched. Still local-only: no deployment, upload or push.

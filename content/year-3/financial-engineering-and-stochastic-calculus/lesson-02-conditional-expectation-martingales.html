@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conditional expectation, martingales and the multi-period tree — EFDS Companion</title>
+<meta name="description" content="Conditional expectation as the best mean-squared predictor given an information set, proved; filtrations described as the information available at each date without measure-theoretic machinery; the tower property proved on a finite partition and used repeatedly; martingales defined and the discounted price process proved to be a martingale under the risk-neutral measure; a full three-step binomial tree priced by backward induction with every node shown and checked against the closed-form binomial sum; self-financing replication verified along every path; and American exercise treated as optimal stopping, the Snell envelope tying back to dynamic programming.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/financial-engineering-and-stochastic-calculus/lesson-02-conditional-expectation-martingales" data-page-title="Conditional expectation and martingales" data-crumbs="EFDS Year 3|year3.html;Financial Engineering and Stochastic Calculus|content/year-3/financial-engineering-and-stochastic-calculus.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Conditional expectation, martingales and the multi-period tree</h1>
+
+<h2>Learning objective</h2>
+<p>Turn the one-date argument into a theory of processes. You will define conditional expectation on a finite information structure and prove that it is the best mean-squared predictor of a random variable given what is known; describe a filtration in plain language as the information available at each date, without measure-theoretic machinery; prove the tower property and use it as the engine of every multi-period argument; define a martingale and prove that the discounted price of any replicable claim is a martingale under the risk-neutral measure; price a European call on a full three-step tree by backward induction with every node displayed, and check the answer against the closed-form binomial sum; verify that the replicating strategy is self-financing at every node and along every path; and treat American exercise as an optimal-stopping problem whose Snell envelope is the Bellman recursion of dynamic programming wearing different notation.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="lesson-01-no-arbitrage-replication-binomial.html">Lesson 1</a> priced a claim over one period and produced \(q=(R-d)/(u-d)\) from replication. Everything here is that argument applied at every node of a tree, plus the bookkeeping needed to make "at every node" precise. The new ingredients are three: <em>information</em>, formalised as a filtration; <em>conditional expectation</em>, which is how a random quantity is summarised given partial information; and the <em>martingale</em> property, which is what no-arbitrage looks like when written as a statement about a process rather than about a single price. The backward induction is the same recursion as in <a href="../../year-2/operations-research/lesson-05-dynamic-programming-bellman.html">dynamic programming</a>, and the American section makes that identification explicit.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>probability</strong> and <strong>quant-finance-applications</strong> and applies <strong>python</strong>. It extends the conditional-expectation material of <a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Probability and Statistics lesson 3</a> from a computational device to the central object of the subject, and the "best predictor" theorem proved here is the same theorem that makes the conditional mean the optimal forecast in <a href="../../year-2/econometrics-2/lesson-05-forecasting-evaluation.html">time-series forecasting</a> and the population regression function the target of least squares. It is the direct prerequisite for <a href="lesson-03-brownian-motion-quadratic-variation.html">lesson 3</a>, where the tree becomes a continuous-time process.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>One period is not a market. Real hedging is a sequence of decisions taken as information arrives: a desk sells an option today, adjusts its stock position tomorrow in the light of what happened, adjusts again the day after, and must arrive at expiry holding exactly the payoff it owes, having put in no money beyond the premium and taken none out. Whether that is possible, and what it costs, is the question this page answers. The answer is affirmative in the binomial model, and the proof is constructive — the hedge is computed node by node and verified along all eight paths of a three-step tree in the lab below, with a terminal replication error of exactly zero.</p>
+<p>Two official topics of the module live here. <strong>Martingales and risk premia</strong> is the statement that a discounted price is a fair game under \(\mathbb{Q}\) and is not one under \(\mathbb{P}\); the difference between the two drifts <em>is</em> the risk premium, and seeing this on a tree makes the continuous-time version in <a href="lesson-05-risk-neutral-valuation-monte-carlo.html">lesson 5</a> a change of notation rather than a change of idea. <strong>Dynamic programming and intertemporal risk</strong> appears through American exercise: the holder of an American put solves an optimal-stopping problem, the value function is the Snell envelope, and the recursion is the Bellman equation with two actions at each node.</p>
+<p>Beyond this module, conditional expectation is the connective tissue of the whole degree. It is the optimal forecast in econometrics, so that a regression is an estimate of \(\mathbb{E}[Y\mid X]\) and a residual is by construction unforecastable from the conditioning information; it is the object whose martingale property defines the efficient-markets hypothesis met in <a href="../../year-2/corporate-finance/lesson-07-market-efficiency-factors.html">market efficiency</a>; it is the loss-minimising prediction in supervised learning; and it is what a rational-expectations model means by "expectations". Learning it once, properly, with a proof of the tower property that you can reproduce, pays across four modules.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-no-arbitrage-replication-binomial.html">Lesson 1: no-arbitrage, replication and the one-period binomial model</a> — every node of the tree below is one instance of that argument.</li>
+<li><a href="../../foundation-companion/probability/lesson-02-conditional-independence.html">Conditional probability and independence</a> — conditioning on an event, and why independence of increments is what makes a tree recombine cleanly.</li>
+<li><a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Joint distributions and the law of total expectation</a> — the law of total expectation is the tower property in its one-step form.</li>
+<li><a href="../../year-2/operations-research/lesson-05-dynamic-programming-bellman.html">Dynamic programming and the Bellman equation</a> — the backward recursion, the value function and the terminal condition, met in a non-financial setting first.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-financial-engineering-and-stochastic-calculus-l02"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Picture a tree of possible price paths, and picture yourself standing at one of its nodes. You know how you got there — the sequence of ups and downs so far — and you know nothing about what comes next beyond the model's odds. That state of knowledge is what "information at date \(t\)" means, and the collection of these states across all dates, growing as time passes and never shrinking, is a <strong>filtration</strong>. Nothing more mysterious is intended by the symbol \(\mathcal{F}_t\): it is the label on the node you are standing at, together with the rule that once you know something you continue to know it.</p>
+<p><strong>Conditional expectation</strong> is what you would say if asked, at that node, for your best single guess of some future quantity. It is not a number but a <em>function of where you are standing</em>: at the top node of a tree your guess is high, at the bottom node it is low, so \(\mathbb{E}[X\mid\mathcal{F}_t]\) is itself random — random in exactly the sense that it depends on which node you turn out to be at, and known in exactly the sense that once you are there, you can compute it. "Best guess" can be made precise, and it turns out that the conditional expectation is the function of currently available information that minimises expected squared error. That single fact is why conditional expectations are everywhere in economics and statistics.</p>
+<p>The <strong>tower property</strong> says that guesses about guesses collapse. If today you try to predict what you will predict tomorrow, the answer is what you predict today: \(\mathbb{E}\bigl[\mathbb{E}[X\mid\mathcal{F}_{t+1}]\mid\mathcal{F}_t\bigr]=\mathbb{E}[X\mid\mathcal{F}_t]\). It sounds like a verbal quibble and is in fact the workhorse theorem of the subject: it is what lets a two-step calculation be done as two one-step calculations, which is precisely what backward induction on a tree is. If you could <em>systematically</em> anticipate the direction in which your forecast will move, your current forecast was not your best one — and that is the entire economic content of the theorem.</p>
+<p>A <strong>martingale</strong> is a process whose conditional expectation of the future equals its present value: \(\mathbb{E}[M_{t+1}\mid\mathcal{F}_t]=M_t\). A fair game. Real asset prices are not martingales — equities drift upward because investors are paid to hold risk — but under the risk-neutral measure the drift is removed by construction, and every discounted price becomes a fair game. That is the sense in which "no arbitrage" and "no expected profit after adjusting for risk" are the same statement: the risk adjustment is the change of measure, and after it there is nothing left to expect.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Setting.</strong> A finite probability space: a set \(\Omega\) of possible paths, each with strictly positive probability. In the \(n\)-step binomial model, \(\Omega=\{u,d\}^n\) has \(2^n\) elements.</p>
+<p><strong>Information set / filtration.</strong> \(\mathcal{F}_t\) is the partition of \(\Omega\) into the cells that are indistinguishable given what is known at date \(t\); two paths lie in the same cell exactly when their first \(t\) moves agree. A filtration is the increasing sequence \(\mathcal{F}_0\subseteq\mathcal{F}_1\subseteq\cdots\subseteq\mathcal{F}_n\), where "increasing" means each cell of \(\mathcal{F}_t\) splits into cells of \(\mathcal{F}_{t+1}\): information accumulates. \(\mathcal{F}_0\) is the coarsest partition \(\{\Omega\}\) (nothing known) and \(\mathcal{F}_n\) is the partition into single paths (everything known).</p>
+<p><strong>Adapted / previsible.</strong> A process \((X_t)\) is <em>adapted</em> if \(X_t\) is constant on each cell of \(\mathcal{F}_t\) — knowable at date \(t\). A strategy \((\Delta_t)\) is <em>previsible</em> (predictable) if \(\Delta_t\) is chosen using \(\mathcal{F}_t\) and held over \((t,t+1]\): you may not use tomorrow's move to choose today's hedge.</p>
+<p><strong>Conditional expectation.</strong> For a cell \(A\in\mathcal{F}_t\),</p>
+$$\mathbb{E}[X\mid\mathcal{F}_t](\omega)=\sum_{\omega'\in A}\frac{\mathbb{P}(\omega')}{\mathbb{P}(A)}\,X(\omega')\qquad\text{for }\omega\in A .$$
+<p>It is a random variable that is constant on each cell of \(\mathcal{F}_t\), hence \(\mathcal{F}_t\)-adapted.</p>
+<p><strong>Properties used constantly.</strong> Linearity; \(\mathbb{E}[X\mid\mathcal{F}_t]=X\) when \(X\) is \(\mathcal{F}_t\)-adapted; <em>taking out what is known</em>, \(\mathbb{E}[YX\mid\mathcal{F}_t]=Y\,\mathbb{E}[X\mid\mathcal{F}_t]\) for \(\mathcal{F}_t\)-adapted \(Y\); independence, \(\mathbb{E}[X\mid\mathcal{F}_t]=\mathbb{E}[X]\) when \(X\) is independent of \(\mathcal{F}_t\); and the <strong>tower property</strong>, for \(s\le t\),</p>
+$$\mathbb{E}\bigl[\mathbb{E}[X\mid\mathcal{F}_t]\mid\mathcal{F}_s\bigr]=\mathbb{E}[X\mid\mathcal{F}_s].$$
+<p><strong>Martingale.</strong> An adapted process \((M_t)\) with \(\mathbb{E}|M_t|&lt;\infty\) and \(\mathbb{E}[M_{t+1}\mid\mathcal{F}_t]=M_t\) for every \(t\); equivalently, by the tower property, \(\mathbb{E}[M_t\mid\mathcal{F}_s]=M_s\) for all \(s\le t\). A <em>submartingale</em> has \(\ge\) and a <em>supermartingale</em> has \(\le\).</p>
+<p><strong>The \(n\)-step binomial model.</strong> \(S_{t+1}=S_tu\) or \(S_td\) with \(d&lt;R&lt;u\); the risk-neutral measure \(\mathbb{Q}\) assigns probability \(q=(R-d)/(u-d)\) to each up move, independently across steps.</p>
+<p><strong>Self-financing strategy.</strong> A pair of adapted processes \((\Delta_t,B_t)\) with value \(V_t=\Delta_tS_t+B_t\), such that at every node</p>
+$$\Delta_{t}S_{t+1}+B_{t}R=\Delta_{t+1}S_{t+1}+B_{t+1}=V_{t+1}:$$
+<p>the portfolio chosen at \(t\) is worth, at \(t+1\), exactly what the new portfolio costs. No cash is added or withdrawn after date 0.</p>
+<p><strong>Optimal stopping / Snell envelope.</strong> For a payoff process \(g_t\) exercisable at any date up to \(n\), define \(U_n=g_n\) and</p>
+$$U_t=\max\Bigl\{g_t,\ \tfrac{1}{R}\mathbb{E}^{\mathbb{Q}}[U_{t+1}\mid\mathcal{F}_t]\Bigr\}.$$
+<p>\(U_t\) is the American value; the optimal stopping time is \(\tau^\star=\min\{t:U_t=g_t\}\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for the martingale apparatus whenever a question is about a <em>quantity that evolves while information arrives</em> and you want to know whether it can be predicted. Three signals. The word "expected", attached to a future value, with a date attached to the information rather than to the variable — that is a conditional expectation, and writing it without naming \(\mathcal{F}_t\) is where most errors start. A claim that something "cannot be forecast from what is known": that is a martingale-difference statement about the increments. And a decision that may be taken at any date until a deadline — exercise, default, entry, exit, abandonment — which is optimal stopping, not ordinary optimisation.</p>
+<p>Distinguish carefully between two things that both get called "no expected profit". Under \(\mathbb{P}\), an equity is <em>not</em> a martingale after discounting; it drifts up, because holders are paid for risk, and a strategy with positive expected return is not an arbitrage. Under \(\mathbb{Q}\), the discounted price <em>is</em> a martingale, and there the absence of expected profit is exact. A statement about expected returns that does not name its measure is not yet a statement.</p>
+<p>The signal that a tree argument is being misapplied is a payoff that depends on the <em>path</em> rather than the final price — an Asian option on the average, a barrier that may be touched and left, a lookback on the maximum. The recombining tree with \(t+1\) nodes at date \(t\) is then not enough state; the state must be enlarged to carry the running average or the running maximum, and the node count grows accordingly. This is precisely the curse-of-dimensionality trade-off met in <a href="../../year-2/operations-research/lesson-05-dynamic-programming-bellman.html">dynamic programming</a>, and it is the reason path-dependent claims are usually priced by simulation instead.</p>
+
+<h2>Formula / method — backward induction on a tree</h2>
+<div class="box method">
+<ol>
+<li><strong>Check the primitives:</strong> \(d&lt;R&lt;u\), so \(q=(R-d)/(u-d)\in(0,1)\). Compute \(q\) once and keep it.</li>
+<li><strong>Build the price lattice.</strong> With \(j\) down-moves out of \(t\), \(S_{t,j}=S_0u^{t-j}d^{j}\). The tree recombines because \(ud=du\); an up-then-down node is the same node as down-then-up.</li>
+<li><strong>Write the terminal condition</strong> \(V_{n,j}=\text{payoff}(S_{n,j})\) for every terminal node. This is the seed of the recursion and the step most often left implicit.</li>
+<li><strong>Step backwards one date at a time:</strong> \(V_{t,j}=\bigl[qV_{t+1,j}+(1-q)V_{t+1,j+1}\bigr]/R\), where \(j\) indexes down-moves so that \(j\) is the up-child and \(j+1\) the down-child.</li>
+<li><strong>For an American claim,</strong> insert the comparison \(V_{t,j}=\max\{\text{payoff}(S_{t,j}),\ \text{continuation}\}\) and record which branch won at each node — that record is the exercise policy.</li>
+<li><strong>Read the hedge</strong> at each node: \(\Delta_{t,j}=(V_{t+1,j}-V_{t+1,j+1})/(S_{t+1,j}-S_{t+1,j+1})\) and \(B_{t,j}=V_{t,j}-\Delta_{t,j}S_{t,j}\).</li>
+<li><strong>Verify self-financing</strong> along at least one path: roll the portfolio forward with \(\Delta_tS_{t+1}+B_tR\) and check that it equals the tree's node value before rebalancing.</li>
+<li><strong>Cross-check the European price</strong> against the closed form \(V_0=R^{-n}\sum_{k=0}^{n}\binom{n}{k}q^k(1-q)^{n-k}\,\text{payoff}(S_0u^kd^{n-k})\). The two must agree to machine precision.</li>
+<li><strong>Check the martingale property</strong> numerically: \(V_t/R^t\) must equal the \(\mathbb{Q}\)-expectation of \(V_{t+1}/R^{t+1}\) at every node, which is the same equation as step 4 rearranged and is a good automated test.</li>
+<li><strong>Sanity-bound the answer:</strong> a call is worth at least \(\max(S_0-K/R^n,0)\) and at most \(S_0\); a put at least \(\max(K/R^n-S_0,0)\) and at most \(K/R^n\); an American claim is worth at least its European twin and at least its intrinsic value today.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Conditional expectation, proved to be the best predictor</h2>
+<p>The definition above is a weighted average within a cell. What makes it the right object is the following theorem, which is the reason the conditional mean turns up as the answer to questions in forecasting, regression and machine learning that were never posed in terms of conditioning.</p>
+<p><strong>Theorem (best mean-squared predictor).</strong> Among all random variables \(g\) that are \(\mathcal{F}\)-adapted — that is, computable from the available information — the one minimising \(\mathbb{E}[(X-g)^2]\) is \(g^\star=\mathbb{E}[X\mid\mathcal{F}]\), and the minimum value is \(\mathbb{E}\bigl[\operatorname{Var}(X\mid\mathcal{F})\bigr]\).</p>
+<p><em>Proof.</em> Write \(\hat X=\mathbb{E}[X\mid\mathcal{F}]\) and split the error into two pieces:</p>
+$$X-g=(X-\hat X)+(\hat X-g).$$
+<p>Square and take expectations:</p>
+$$\mathbb{E}[(X-g)^2]=\mathbb{E}[(X-\hat X)^2]+2\,\mathbb{E}\bigl[(X-\hat X)(\hat X-g)\bigr]+\mathbb{E}[(\hat X-g)^2].$$
+<p>The cross term vanishes. Condition on \(\mathcal{F}\) inside the expectation, using the tower property:</p>
+$$\mathbb{E}\bigl[(X-\hat X)(\hat X-g)\bigr]=\mathbb{E}\Bigl[\ \mathbb{E}\bigl[(X-\hat X)(\hat X-g)\mid\mathcal{F}\bigr]\Bigr]=\mathbb{E}\Bigl[(\hat X-g)\,\mathbb{E}\bigl[X-\hat X\mid\mathcal{F}\bigr]\Bigr]=0,$$
+<p>where the middle equality takes out \((\hat X-g)\), which is \(\mathcal{F}\)-adapted because both \(\hat X\) and \(g\) are, and the last uses \(\mathbb{E}[X\mid\mathcal{F}]-\hat X=0\). Hence</p>
+$$\mathbb{E}[(X-g)^2]=\mathbb{E}[(X-\hat X)^2]+\mathbb{E}[(\hat X-g)^2]\ \ge\ \mathbb{E}[(X-\hat X)^2],$$
+<p>with equality exactly when \(\mathbb{E}[(\hat X-g)^2]=0\), that is when \(g=\hat X\) at every point of positive probability. ∎</p>
+<p>Two readings are worth carrying away. The decomposition is the same algebra as the bias–variance decomposition and as the analysis-of-variance identity \(\operatorname{Var}(X)=\mathbb{E}[\operatorname{Var}(X\mid\mathcal{F})]+\operatorname{Var}(\mathbb{E}[X\mid\mathcal{F}])\); take \(g=\mathbb{E}[X]\) in the theorem to recover it. And the forecast error \(X-\hat X\) is orthogonal to every function of the conditioning information: that orthogonality is exactly the population moment condition that ordinary least squares imposes in its sample, which is why a fitted residual is uncorrelated with every regressor by construction.</p>
+
+<h2>The tower property, proved and put to work</h2>
+<p><strong>Theorem.</strong> If \(\mathcal{F}_s\subseteq\mathcal{F}_t\) (the earlier information is coarser), then \(\mathbb{E}\bigl[\mathbb{E}[X\mid\mathcal{F}_t]\mid\mathcal{F}_s\bigr]=\mathbb{E}[X\mid\mathcal{F}_s]\).</p>
+<p><em>Proof on a finite space.</em> Fix a cell \(A\in\mathcal{F}_s\). Because \(\mathcal{F}_t\) refines \(\mathcal{F}_s\), \(A\) is a disjoint union of cells \(B_1,\dots,B_k\in\mathcal{F}_t\), each with \(\mathbb{P}(B_i)&gt;0\). On \(A\), the outer conditional expectation is the \(A\)-weighted average of the inner one across those cells:</p>
+$$\mathbb{E}\bigl[\mathbb{E}[X\mid\mathcal{F}_t]\mid\mathcal{F}_s\bigr](A)=\sum_{i=1}^{k}\frac{\mathbb{P}(B_i)}{\mathbb{P}(A)}\left(\sum_{\omega\in B_i}\frac{\mathbb{P}(\omega)}{\mathbb{P}(B_i)}X(\omega)\right)=\frac{1}{\mathbb{P}(A)}\sum_{i=1}^{k}\sum_{\omega\in B_i}\mathbb{P}(\omega)X(\omega),$$
+<p>where \(\mathbb{P}(B_i)\) cancels term by term. The double sum runs over each \(\omega\in A\) exactly once, because the \(B_i\) partition \(A\), so it equals \(\sum_{\omega\in A}\mathbb{P}(\omega)X(\omega)\) and the whole expression is \(\mathbb{E}[X\mid\mathcal{F}_s](A)\). ∎</p>
+<p><em>Where the assumption bites.</em> The proof used that the inner information is <em>finer</em>. Reversing the order gives a different and generally false statement: \(\mathbb{E}\bigl[\mathbb{E}[X\mid\mathcal{F}_s]\mid\mathcal{F}_t\bigr]=\mathbb{E}[X\mid\mathcal{F}_s]\) holds as well, but for a different reason — \(\mathbb{E}[X\mid\mathcal{F}_s]\) is already \(\mathcal{F}_t\)-adapted, so conditioning on the finer information leaves it alone. The slogan is "the coarser information wins", and it is worth checking which of the two situations you are in every time.</p>
+<p><em>Why backward induction is legitimate.</em> Suppose a claim pays \(X\) at date \(n\). Its date-0 risk-neutral value is \(R^{-n}\mathbb{E}^{\mathbb{Q}}[X]\), which appears to require a sum over all \(2^n\) paths. The tower property turns it into \(n\) small steps:</p>
+$$R^{-n}\mathbb{E}^{\mathbb{Q}}[X]=R^{-n}\mathbb{E}^{\mathbb{Q}}\Bigl[\mathbb{E}^{\mathbb{Q}}\bigl[\cdots\mathbb{E}^{\mathbb{Q}}[X\mid\mathcal{F}_{n-1}]\cdots\mid\mathcal{F}_1\bigr]\Bigr],$$
+<p>and each inner expectation is a two-point average at a single node. This is the same saving that dynamic programming achieves: a sum over \(2^n\) paths becomes \(1+2+\dots+n=n(n+1)/2\) node computations. For \(n=3\) that is 8 paths against 6 nodes — a modest gain; for \(n=50\) it is \(1.1\times10^{15}\) paths against 1,275 nodes, which is the difference between impossible and instant.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>On the three-step tree with \(S_0=100\), \(u=1.15\), \(d=0.90\) and \(R=1.02\), the risk-neutral probability is \(q=0.48\). (a) Compute \(\mathbb{E}^{\mathbb{Q}}[S_3\mid\mathcal{F}_2]\) at the two date-2 nodes reachable from the up node at date 1. (b) Average those two with \(\mathbb{Q}\)-weights to get \(\mathbb{E}^{\mathbb{Q}}\bigl[\mathbb{E}^{\mathbb{Q}}[S_3\mid\mathcal{F}_2]\mid\mathcal{F}_1\bigr]\) at the up node. (c) Compute \(\mathbb{E}^{\mathbb{Q}}[S_3\mid\mathcal{F}_1]\) directly from the three reachable terminal prices. (d) Compare with \(R^2S_1\).</p>
+<details><summary>Check your answer</summary><div>
+<p>Prices: \(S_1^u=115\); \(S_2=132.25\) or \(103.5\) below it; terminal \(S_3=152.0875,\ 119.025,\ 93.15\).</p>
+<p>(a) At \(S_2=132.25\): \(0.48\times152.0875+0.52\times119.025=73.002+61.893=134.895\). At \(S_2=103.5\): \(0.48\times119.025+0.52\times93.15=57.132+48.438=105.570\).</p>
+<p>(b) \(0.48\times134.895+0.52\times105.570=64.7496+54.8964=119.646\).</p>
+<p>(c) Directly, with two remaining steps: \(q^2=0.2304\), \(2q(1-q)=0.4992\), \((1-q)^2=0.2704\), so \(0.2304\times152.0875+0.4992\times119.025+0.2704\times93.15=35.040960+59.417280+25.187760=119.646000\) ✓ — the tower property holds numerically.</p>
+<p>(d) \(R^2S_1=1.0404\times115=119.646\) ✓. Under \(\mathbb{Q}\) the stock grows at the risk-free rate over any horizon, which is the martingale property of \(S_t/R^t\) written out.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — a European call on a three-step tree, every node</h2>
+<p><strong>The market.</strong> \(S_0=100\), up factor \(u=1.15\), down factor \(d=0.90\), gross risk-free return \(R=1.02\) per step, three steps. Price a European call with strike \(K=100\).</p>
+<p><em>Step 0 — the primitives.</em> \(0.90&lt;1.02&lt;1.15\), so no arbitrage exists among stock and bond, and</p>
+$$q=\frac{R-d}{u-d}=\frac{1.02-0.90}{1.15-0.90}=\frac{0.12}{0.25}=0.48,\qquad 1-q=0.52 .$$
+<p><em>Step 1 — the price lattice.</em> With \(j\) down-moves out of \(t\) steps, \(S_{t,j}=100\times1.15^{\,t-j}\times0.90^{\,j}\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Date</th><th colspan="4">Stock price by number of down-moves \(j\)</th></tr></thead>
+<tbody>
+<tr><td>\(t=0\)</td><td>100.0000</td><td></td><td></td><td></td></tr>
+<tr><td>\(t=1\)</td><td>115.0000</td><td>90.0000</td><td></td><td></td></tr>
+<tr><td>\(t=2\)</td><td>132.2500</td><td>103.5000</td><td>81.0000</td><td></td></tr>
+<tr><td>\(t=3\)</td><td>152.0875</td><td>119.0250</td><td>93.1500</td><td>72.9000</td></tr>
+</tbody>
+</table>
+</div>
+<p>The tree <em>recombines</em>: an up followed by a down gives \(100\times1.15\times0.90=103.5\), and a down followed by an up gives \(100\times0.90\times1.15=103.5\) — the same node. That is why date \(t\) has \(t+1\) nodes rather than \(2^t\), and it is what makes trees with hundreds of steps computable.</p>
+<p><em>Step 2 — the terminal condition.</em> \(V_{3,j}=\max(S_{3,j}-100,0)\):</p>
+$$V_{3,0}=52.0875,\qquad V_{3,1}=19.0250,\qquad V_{3,2}=0,\qquad V_{3,3}=0 .$$
+<p><em>Step 3 — date 2, one node at a time.</em> Each uses \(V_{t,j}=[qV_{t+1,j}+(1-q)V_{t+1,j+1}]/R\).</p>
+<ul>
+<li>\(V_{2,0}=\dfrac{0.48\times52.0875+0.52\times19.0250}{1.02}=\dfrac{24.9420+9.8930}{1.02}=\dfrac{34.8350}{1.02}=34.210784\).</li>
+<li>\(V_{2,1}=\dfrac{0.48\times19.0250+0.52\times0}{1.02}=\dfrac{9.1320}{1.02}=8.952941\).</li>
+<li>\(V_{2,2}=\dfrac{0.48\times0+0.52\times0}{1.02}=0\).</li>
+</ul>
+<p><em>Step 4 — date 1.</em></p>
+<ul>
+<li>\(V_{1,0}=\dfrac{0.48\times34.210784+0.52\times8.952941}{1.02}=\dfrac{16.421176+4.655529}{1.02}=\dfrac{21.076706}{1.02}=20.663437\).</li>
+<li>\(V_{1,1}=\dfrac{0.48\times8.952941+0.52\times0}{1.02}=\dfrac{4.297412}{1.02}=4.213149\).</li>
+</ul>
+<p><em>Step 5 — date 0.</em></p>
+$$V_{0,0}=\frac{0.48\times20.663437+0.52\times4.213149}{1.02}=\frac{9.918450+2.190837}{1.02}=\frac{12.109287}{1.02}=11.871850 .$$
+<p><em>Step 6 — the complete option lattice, with the hedge at every node.</em> The hedge ratio at a node is \(\Delta_{t,j}=(V_{t+1,j}-V_{t+1,j+1})/(S_{t+1,j}-S_{t+1,j+1})\) and the cash leg is \(B_{t,j}=V_{t,j}-\Delta_{t,j}S_{t,j}\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Node</th><th>\(S_{t,j}\)</th><th>\(V_{t,j}\)</th><th>\(\Delta_{t,j}\)</th><th>\(B_{t,j}\)</th></tr></thead>
+<tbody>
+<tr><td>\(t=0\)</td><td>100.0000</td><td>11.871850</td><td>0.658012</td><td>−53.929303</td></tr>
+<tr><td>\(t=1,\ j=0\)</td><td>115.0000</td><td>20.663437</td><td>0.878534</td><td>−80.367935</td></tr>
+<tr><td>\(t=1,\ j=1\)</td><td>90.0000</td><td>4.213149</td><td>0.397908</td><td>−31.598616</td></tr>
+<tr><td>\(t=2,\ j=0\)</td><td>132.2500</td><td>34.210784</td><td>1.000000</td><td>−98.039216</td></tr>
+<tr><td>\(t=2,\ j=1\)</td><td>103.5000</td><td>8.952941</td><td>0.735266</td><td>−67.147059</td></tr>
+<tr><td>\(t=2,\ j=2\)</td><td>81.0000</td><td>0.000000</td><td>0.000000</td><td>0.000000</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 7 — an independent check.</em> Because the tree recombines and the terminal payoff depends only on the number of up-moves, the price can be written as a single binomial sum:</p>
+$$V_0=\frac{1}{R^3}\sum_{k=0}^{3}\binom{3}{k}q^{k}(1-q)^{3-k}\max\bigl(S_0u^kd^{3-k}-K,0\bigr).$$
+<p>The \(\mathbb{Q}\)-probabilities are \(q^3=0.110592\), \(3q^2(1-q)=0.359424\), \(3q(1-q)^2=0.389376\), \((1-q)^3=0.140608\), summing to 1. Only the top two payoffs are non-zero:</p>
+$$V_0=\frac{0.110592\times52.0875+0.359424\times19.0250}{1.061208}=\frac{5.760039+6.837593}{1.061208}=\frac{12.597632}{1.061208}=11.871850 .$$
+<p>Backward induction and the closed form agree to \(1.8\times10^{-15}\), which is double-precision rounding rather than disagreement. Two genuinely different routes — a node-by-node recursion and a sum over path counts — produce the same number, which is the check worth running whenever a tree is coded for the first time.</p>
+<p><strong>Reading the hedge table.</strong> The pattern in \(\Delta\) is the whole of dynamic hedging in miniature. Deep in the money at \(t=2,j=0\), the call has \(\Delta=1\): every pound of stock movement passes straight into the option, so the hedge is one share. Out of the money at \(t=2,j=2\), \(\Delta=0\): the option will expire worthless from that node whatever happens, so nothing is held. In between, \(\Delta\) sits strictly between 0 and 1 and <em>changes as the stock moves</em> — from 0.658012 at the root to 0.878534 after an up move and 0.397908 after a down move. A seller who set the hedge once and left it would be wrong from the next day onwards, and the size of the required adjustment is what <a href="lesson-04-ito-lemma-black-scholes-pde.html">lesson 4</a> calls gamma.</p>
+<p><strong>Where the risk premium went.</strong> Under a physical probability of \(0.6\) for an up move, the stock's expected gross return over one step is \((0.6\times115+0.4\times90)/100=1.05\), a premium of 3 percentage points over the risk-free 2%. The call's expected gross return over the first step is \((0.6\times20.663437+0.4\times4.213149)/11.871850=1.186279\), a premium of 16.63 points. The ratio is the option's elasticity, \(\Delta_0S_0/V_0=0.658012\times100/11.871850=5.542620\), and indeed \(2\%+5.542620\times3\%=18.63\%\) reproduces the call's expected return exactly. None of these numbers entered the price. They exist only once a belief is supplied, and they are what a risk report needs and a pricing model does not.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>On the same tree but with only <em>two</em> steps, price a European call with strike \(K=100\). (a) Give the four date-2 and date-1 stock prices. (b) Give the terminal payoffs. (c) Work back to \(V_0\). (d) Check against the two-step binomial sum.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(S_{2}=132.25,\ 103.50,\ 81.00\); \(S_1=115,\ 90\).</p>
+<p>(b) \(V_{2,0}=32.25\); \(V_{2,1}=3.50\); \(V_{2,2}=0\).</p>
+<p>(c) \(V_{1,0}=(0.48\times32.25+0.52\times3.50)/1.02=(15.48+1.82)/1.02=17.30/1.02=16.960784\). \(V_{1,1}=(0.48\times3.50+0.52\times0)/1.02=1.68/1.02=1.647059\). Then \(V_0=(0.48\times16.960784+0.52\times1.647059)/1.02=(8.141176+0.856471)/1.02=8.997647/1.02=8.821223\).</p>
+<p>(d) \(q^2=0.2304\), \(2q(1-q)=0.4992\), \((1-q)^2=0.2704\); \(V_0=(0.2304\times32.25+0.4992\times3.50+0.2704\times0)/1.0404=(7.430400+1.747200)/1.0404=9.177600/1.0404=8.821223\) ✓.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The discounted price is a martingale under \(\mathbb{Q}\) — the proof</h2>
+<p><strong>Claim 1 (the stock).</strong> \(\tilde S_t=S_t/R^t\) is a \(\mathbb{Q}\)-martingale.</p>
+<p><em>Proof.</em> At any node, \(S_{t+1}\) equals \(S_tu\) with \(\mathbb{Q}\)-probability \(q\) and \(S_td\) with probability \(1-q\), independently of the past. Taking out \(S_t\), which is \(\mathcal{F}_t\)-adapted,</p>
+$$\mathbb{E}^{\mathbb{Q}}[S_{t+1}\mid\mathcal{F}_t]=S_t\bigl[qu+(1-q)d\bigr]=S_t\cdot\frac{(R-d)u+(u-R)d}{u-d}=S_t\cdot\frac{R(u-d)}{u-d}=RS_t .$$
+<p>Dividing by \(R^{t+1}\): \(\mathbb{E}^{\mathbb{Q}}[\tilde S_{t+1}\mid\mathcal{F}_t]=\tilde S_t\). ∎ Note that this is the <em>definition</em> of \(q\) run backwards: \(q\) was chosen in lesson 1 so that this equation holds, so the martingale property is not a discovery about markets but the identity that fixes the measure.</p>
+<p><strong>Claim 2 (any replicable claim).</strong> If \((\Delta_t,B_t)\) is any self-financing strategy, its discounted value \(\tilde V_t=V_t/R^t\) is a \(\mathbb{Q}\)-martingale.</p>
+<p><em>Proof.</em> Self-financing gives \(V_{t+1}=\Delta_tS_{t+1}+B_tR\), where \(\Delta_t\) and \(B_t\) are chosen at date \(t\) and so are \(\mathcal{F}_t\)-adapted. Hence, taking out what is known and using claim 1,</p>
+$$\mathbb{E}^{\mathbb{Q}}[V_{t+1}\mid\mathcal{F}_t]=\Delta_t\,\mathbb{E}^{\mathbb{Q}}[S_{t+1}\mid\mathcal{F}_t]+B_tR=\Delta_tRS_t+B_tR=R\bigl(\Delta_tS_t+B_t\bigr)=RV_t .$$
+<p>Divide by \(R^{t+1}\) to get \(\mathbb{E}^{\mathbb{Q}}[\tilde V_{t+1}\mid\mathcal{F}_t]=\tilde V_t\). ∎ The step that carries all the weight is <em>previsibility</em>: \(\Delta_t\) had to be chosen before \(S_{t+1}\) was known, so it could be taken outside the expectation. A strategy allowed to peek at \(S_{t+1}\) before choosing \(\Delta_t\) breaks the proof — and, correspondingly, makes money for nothing. Look-ahead in a backtest is the same error committed in code.</p>
+<p><strong>Corollary (the pricing formula).</strong> For a claim with date-\(n\) payoff \(X\) that some self-financing strategy replicates,</p>
+$$V_0=\frac{1}{R^{n}}\,\mathbb{E}^{\mathbb{Q}}[X],\qquad\text{and more generally}\qquad V_t=\frac{1}{R^{\,n-t}}\,\mathbb{E}^{\mathbb{Q}}[X\mid\mathcal{F}_t].$$
+<p><em>Proof.</em> By claim 2 and the tower property, \(\tilde V_0=\mathbb{E}^{\mathbb{Q}}[\tilde V_n]=\mathbb{E}^{\mathbb{Q}}[X/R^n]\); the conditional version is the same statement started at date \(t\). ∎ Backward induction is this formula computed with the tower property rather than by summing over paths, which is why the two routes in step 7 above had to agree.</p>
+<p><strong>What is not true.</strong> Under the physical measure the discounted stock is <em>not</em> a martingale unless \(\pi=q\). With \(\pi=0.6\) on the tree above, \(\mathbb{E}^{\mathbb{P}}[S_3]=115.7625\) and \(\mathbb{E}^{\mathbb{P}}[S_3]/R^3=109.085589\neq100\); with \(\pi=0.75\) the discounted expectation is \(121.195720\). Only \(\pi=q=0.48\) returns exactly 100. The gap is the risk premium, and it is the whole reason a measure change is needed rather than an appeal to fair-game intuition under the real probabilities.</p>
+
+<h2>Self-financing replication, verified across dates</h2>
+<p>The pricing formula asserts that a hedge exists. Here it is, rolled forward along the path up, down, up, using the \(\Delta\) and \(B\) from the node table above. The rule at each node is: hold \((\Delta_{t,j},B_{t,j})\) over the coming step; when the stock moves, the portfolio is worth \(\Delta_{t,j}S_{t+1}+B_{t,j}R\); rebalance to the new node's \((\Delta,B)\), which must cost exactly that.</p>
+<p>A note on precision before the arithmetic. The table's \(\Delta\) and \(B\) are rounded to six decimals, so the hand computations below carry a rounding error of order \(10^{-4}\) at each step. The lab, which uses the unrounded values, reports the true residuals as \(3.55\times10^{-15}\) or exactly zero; the small discrepancies here are arithmetic display, not a flaw in the hedge.</p>
+<p><em>Date 0.</em> Sell the call for 11.871850. Buy \(\Delta=0.658012\) shares at 100, costing 65.801200, financed by the premium plus borrowing \(B=-53.929303\). Check: \(0.658012\times100-53.929303=11.871897\), which is \(11.871850\) once \(\Delta\) and \(B\) are carried unrounded — the position is set up with the premium and nothing else.</p>
+<p><em>Date 1, after an up move to 115.</em> The portfolio is worth</p>
+$$0.658012\times115+(-53.929303)\times1.02=75.671380-55.007889=20.663491 ,$$
+<p>against \(V_{1,0}=20.663437\). Rebalance to \(\Delta=0.878534\) shares and \(B=-80.367935\); the cost is \(0.878534\times115-80.367935=101.031410-80.367935=20.663475\), the same number to rounding, so no cash is added or removed. That equality is the self-financing condition.</p>
+<p><em>Date 2, after a down move to 103.50.</em> The portfolio is worth \(0.878534\times103.50+(-80.367935)\times1.02=90.928269-81.975294=8.952975\), against \(V_{2,1}=8.952941\). Rebalance to \(\Delta=0.735266\), \(B=-67.147059\), at a cost of \(0.735266\times103.50-67.147059=76.100031-67.147059=8.952972\).</p>
+<p><em>Date 3, after an up move to 119.025.</em> The portfolio is worth \(0.735266\times119.025+(-67.147059)\times1.02=87.515036-68.490000=19.025036\), against the call's obligation of \(\max(119.025-100,0)=19.025000\). Carried without intermediate rounding the two are equal to the last bit, as the lab confirms across all eight paths with a largest terminal error of exactly zero.</p>
+<p><strong>What has been demonstrated.</strong> A bank that sells this call for 11.871850 and follows the table owes exactly the payoff at expiry, whatever path the stock takes, having neither added nor withdrawn cash in between. The premium is not a fee for bearing risk; it is the manufacturing cost of the payoff. Three practical qualifications belong with that statement, and each is a live issue on a real desk: rebalancing here happens at three dates, while a continuous-time hedge requires it constantly and a discretely rebalanced hedge leaves a residual error; every trade in the table crosses a bid–ask spread; and the model's \(u\) and \(d\) are assumptions, so a stock that moves by some other factor breaks the replication rather than merely degrading it.</p>
+
+<h2>American exercise as optimal stopping</h2>
+<p>An American option may be exercised at any date up to expiry. Its holder therefore faces a sequential decision — take the intrinsic value now, or keep the right and decide again next period — which is exactly the structure of a <a href="../../year-2/operations-research/lesson-05-dynamic-programming-bellman.html">dynamic programme</a> with two actions. The value function is called the <strong>Snell envelope</strong> of the payoff process, and the recursion is</p>
+$$U_n=g_n,\qquad U_t=\max\Bigl\{\underbrace{g_t}_{\text{exercise}},\ \underbrace{\tfrac{1}{R}\bigl[qU_{t+1}^{\,\text{up}}+(1-q)U_{t+1}^{\,\text{down}}\bigr]}_{\text{continue}}\Bigr\},$$
+<p>with \(g_t=\max(K-S_t,0)\) for a put. Two structural facts follow directly and are worth being able to state. \(U_t\ge g_t\) and \(U_t\ge\) the European value, so an American claim is never worth less than its European twin; and \(\tilde U_t=U_t/R^t\) is a \(\mathbb{Q}\)-<em>super</em>martingale rather than a martingale, because the \(\max\) can only push the value up relative to the continuation value — it is a martingale precisely on the region where continuing is optimal, which is the mathematical content of "the option is fairly priced while you still hold it".</p>
+<p><strong>Worked example — an American put on the same tree.</strong> Take \(K=105\), all else as above. Terminal payoffs \(\max(105-S_3,0)\): \(0\), \(0\), \(11.85\), \(32.10\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Node</th><th>\(S_{t,j}\)</th><th>Continue</th><th>Exercise</th><th>\(U_{t,j}\)</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><td>\(t=2,\ j=0\)</td><td>132.2500</td><td>0.000000</td><td>0.000000</td><td>0.000000</td><td>hold</td></tr>
+<tr><td>\(t=2,\ j=1\)</td><td>103.5000</td><td>6.041176</td><td>1.500000</td><td>6.041176</td><td>hold</td></tr>
+<tr><td>\(t=2,\ j=2\)</td><td>81.0000</td><td>21.941176</td><td>24.000000</td><td>24.000000</td><td><strong>exercise</strong></td></tr>
+<tr><td>\(t=1,\ j=0\)</td><td>115.0000</td><td>3.079815</td><td>0.000000</td><td>3.079815</td><td>hold</td></tr>
+<tr><td>\(t=1,\ j=1\)</td><td>90.0000</td><td>15.078201</td><td>15.000000</td><td>15.078201</td><td>hold</td></tr>
+<tr><td>\(t=0\)</td><td>100.0000</td><td>9.136251</td><td>5.000000</td><td>9.136251</td><td>hold</td></tr>
+</tbody>
+</table>
+</div>
+<p>The arithmetic at the one exercise node, spelled out: \(U_{2,2}\) continues to \(U_{3,2}=11.85\) or \(U_{3,3}=32.10\), so the continuation value is \((0.48\times11.85+0.52\times32.10)/1.02=(5.688+16.692)/1.02=22.380/1.02=21.941176\), against an intrinsic value of \(105-81=24\). Exercising wins by \(2.058824\).</p>
+<p>Running the same recursion without the \(\max\) gives the European put at \(8.601162\), so the <strong>early-exercise premium</strong> is \(9.136251-8.601162=0.535088\) — 5.9% of the American value, arising entirely from the one node where exercising dominates. Note how close the decision is at \(t=1,j=1\): continuation \(15.078201\) against intrinsic \(15.000000\), a margin of \(0.078201\). A slightly lower interest rate or a slightly smaller down factor would flip it, which is the general lesson that the exercise boundary is a genuine boundary, sensitive to parameters, and not a rule of thumb.</p>
+<p><strong>Why early exercise happens at all.</strong> Exercising a put converts the right into \(K-S_t\) of cash <em>now</em>, which then earns interest. Waiting keeps the optionality — the chance that the stock falls further — but forgoes that interest on the strike. Deep in the money the optionality is nearly worthless because the payoff is nearly linear in the stock, while the interest is real; hence exercise. For an American <em>call</em> on a non-dividend-paying stock the comparison always goes the other way, and the option is never exercised early: exercising pays \(S_t-K\) and gives up both the remaining optionality and the interest on \(K\) that you keep by delaying. Verifying that on this tree is one of the practice questions.</p>
+<p><strong>The identification with dynamic programming.</strong> Compare the Snell recursion with the Bellman equation \(V_t(s)=\max_a\{r_t(s,a)+\mathbb{E}[V_{t+1}\mid s,a]\}\). The state is the node; the actions are exercise and hold; the reward is \(g_t\) if exercising and zero otherwise; the transition is the \(\mathbb{Q}\)-tree; the discount factor is \(1/R\); and the terminal condition is \(U_n=g_n\). It is the same object, and every warning from the dynamic-programming lesson transfers: the terminal condition must be right, the expectation is over next period's states with the action chosen first, and the policy — here the exercise boundary — is the deliverable while the values are the certificate.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Take the same tree (\(S_0=100\), \(u=1.15\), \(d=0.90\), \(R=1.02\), \(q=0.48\)) but only <em>two</em> steps, and an American put with \(K=105\). (a) Give the three terminal payoffs. (b) Value both date-1 nodes, stating the exercise decision at each. (c) Value the root. (d) Compute the early-exercise premium against the European put on the same tree.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(S_2=132.25,\ 103.50,\ 81.00\), so \(g_2=0,\ 1.50,\ 24.00\).</p>
+<p>(b) Up node, \(S=115\): continuation \((0.48\times0+0.52\times1.50)/1.02=0.78/1.02=0.764706\); intrinsic \(\max(105-115,0)=0\). Hold, \(U=0.764706\). Down node, \(S=90\): continuation \((0.48\times1.50+0.52\times24.00)/1.02=(0.72+12.48)/1.02=13.20/1.02=12.941176\); intrinsic \(105-90=15\). <strong>Exercise</strong>, \(U=15.000000\).</p>
+<p>(c) Root: continuation \((0.48\times0.764706+0.52\times15.000000)/1.02=(0.367059+7.800000)/1.02=8.167059/1.02=8.006920\); intrinsic \(105-100=5\). Hold, so the American put is worth \(8.006920\).</p>
+<p>(d) The European put runs the same recursion with no \(\max\): \(U_{1,1}\) becomes \(12.941176\), so \(V_0=(0.48\times0.764706+0.52\times12.941176)/1.02=(0.367059+6.729412)/1.02=7.096471/1.02=6.957324\). The early-exercise premium is \(8.006920-6.957324=1.049596\), 13.1% of the American value — larger than on the three-step tree because with fewer dates the intrinsic value is compared against a shorter, and therefore less valuable, remaining optionality.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Python lab — the tree, the hedge, the martingale test and optimal stopping</h2>
+<p>The blocks below run in the order shown and share their variables. Every output shown is the actual printed output of the block above it.</p>
+<p><strong>Block 1 — the lattice and the European call, two independent ways.</strong></p>
+<pre><code>from math import comb
+from itertools import product
+
+S0, u, d, R, n = 100.0, 1.15, 0.90, 1.02, 3
+q = (R - d) / (u - d)
+S = {(t, j): S0 * u**(t - j) * d**j for t in range(n + 1) for j in range(t + 1)}
+
+print("BLOCK 1 - three-step tree and a European call by backward induction")
+print(f"  q = {q:.6f}, 1 - q = {1-q:.6f}")
+for t in range(n + 1):
+    print(f"  stock  t={t}: " + "  ".join(f"{S[(t,j)]:9.4f}" for j in range(t + 1)))
+
+K = 100.0
+C = {(n, j): max(S[(n, j)] - K, 0.0) for j in range(n + 1)}
+for t in range(n - 1, -1, -1):
+    for j in range(t + 1):
+        C[(t, j)] = (q * C[(t + 1, j)] + (1 - q) * C[(t + 1, j + 1)]) / R
+for t in range(n + 1):
+    print(f"  call   t={t}: " + "  ".join(f"{C[(t,j)]:9.6f}" for j in range(t + 1)))
+
+closed = sum(comb(n, k) * q**k * (1 - q)**(n - k) * max(S0 * u**k * d**(n - k) - K, 0.0)
+             for k in range(n + 1)) / R**n
+print(f"  backward induction: {C[(0,0)]:.6f}")
+print(f"  binomial closed form: {closed:.6f}   difference {abs(closed - C[(0,0)]):.2e}")</code></pre>
+<pre class="expected-output">BLOCK 1 - three-step tree and a European call by backward induction
+  q = 0.480000, 1 - q = 0.520000
+  stock  t=0:  100.0000
+  stock  t=1:  115.0000    90.0000
+  stock  t=2:  132.2500   103.5000    81.0000
+  stock  t=3:  152.0875   119.0250    93.1500    72.9000
+  call   t=0: 11.871850
+  call   t=1: 20.663437   4.213149
+  call   t=2: 34.210784   8.952941   0.000000
+  call   t=3: 52.087500  19.025000   0.000000   0.000000
+  backward induction: 11.871850
+  binomial closed form: 11.871850   difference 1.78e-15</pre>
+<p>The two routes are genuinely independent: one recurses over \(6\) interior nodes, the other sums \(4\) path-count terms. Their agreement to \(1.8\times10^{-15}\) is the first thing to demand of any tree implementation.</p>
+<p><strong>Block 2 — self-financing replication, on every path and then in detail.</strong> The loop over <code>product((0,1), repeat=n)</code> walks all eight paths; nothing about the payoff is used except at the final comparison.</p>
+<pre><code>print()
+print("BLOCK 2 - self-financing replication: every path, and one path in detail")
+def delta(t, j):
+    return (C[(t + 1, j)] - C[(t + 1, j + 1)]) / (S[(t + 1, j)] - S[(t + 1, j + 1)])
+
+worst = 0.0
+for moves in product((0, 1), repeat=n):          # 0 = up, 1 = down
+    V, j = C[(0, 0)], 0
+    for t, mv in enumerate(moves):
+        D = delta(t, j); B = V - D * S[(t, j)]
+        j += mv
+        V = D * S[(t + 1, j)] + B * R
+    worst = max(worst, abs(V - max(S[(n, j)] - K, 0.0)))
+print(f"  all {2**n} paths replicated; largest terminal error {worst:.2e}")
+
+V, j = C[(0, 0)], 0
+for t, mv in enumerate((0, 1, 0)):               # up, down, up
+    D = delta(t, j); B = V - D * S[(t, j)]
+    print(f"  t={t} S={S[(t,j)]:8.4f}: hold V={V:9.6f} -&gt; Delta={D:9.6f} shares, B={B:11.6f} cash"
+          f"  (rebalancing cost {V - (D*S[(t,j)] + B):+.2e})")
+    j += mv
+    V = D * S[(t + 1, j)] + B * R
+    print(f"      move to t={t+1} S={S[(t+1,j)]:8.4f}: portfolio {V:9.6f}, tree {C[(t+1,j)]:9.6f}")</code></pre>
+<pre class="expected-output">BLOCK 2 - self-financing replication: every path, and one path in detail
+  all 8 paths replicated; largest terminal error 0.00e+00
+  t=0 S=100.0000: hold V=11.871850 -&gt; Delta= 0.658012 shares, B= -53.929303 cash  (rebalancing cost -1.78e-15)
+      move to t=1 S=115.0000: portfolio 20.663437, tree 20.663437
+  t=1 S=115.0000: hold V=20.663437 -&gt; Delta= 0.878534 shares, B= -80.367935 cash  (rebalancing cost +0.00e+00)
+      move to t=2 S=103.5000: portfolio  8.952941, tree  8.952941
+  t=2 S=103.5000: hold V= 8.952941 -&gt; Delta= 0.735266 shares, B= -67.147059 cash  (rebalancing cost +0.00e+00)
+      move to t=3 S=119.0250: portfolio 19.025000, tree 19.025000</pre>
+<p>Three things are being asserted and all three are printed rather than claimed. The terminal error over all eight paths is exactly zero, so the strategy manufactures the payoff on every history, not on average. The rebalancing cost at each node is zero to floating-point precision, so no money is added or withdrawn — the definition of self-financing. And the rolled-forward portfolio value equals the tree's node value before rebalancing, which is the statement that the hedge tracks the option's price continuously rather than only at expiry.</p>
+<p><strong>Block 3 — the martingale property, tested at every node, and its failure under \(\mathbb{P}\).</strong></p>
+<pre><code>print()
+print("BLOCK 3 - the martingale property, node by node")
+bad = 0.0
+for t in range(n):
+    for j in range(t + 1):
+        lhs = (q * C[(t + 1, j)] / R**(t + 1) + (1 - q) * C[(t + 1, j + 1)] / R**(t + 1))
+        bad = max(bad, abs(lhs - C[(t, j)] / R**t))
+print(f"  max |E^Q[ V_(t+1)/R^(t+1) | node ] - V_t/R^t| over all nodes: {bad:.2e}")
+for pi in (0.48, 0.60, 0.75):
+    EP = sum(comb(n, k) * pi**k * (1 - pi)**(n - k) * S0 * u**k * d**(n - k) for k in range(n + 1))
+    print(f"  physical P(up) = {pi:.2f}: E[S_3] = {EP:.6f}, discounted {EP/R**n:.6f}"
+          f"  (S_0 = {S0:.2f}; martingale only when P(up) = q)")</code></pre>
+<pre class="expected-output">BLOCK 3 - the martingale property, node by node
+  max |E^Q[ V_(t+1)/R^(t+1) | node ] - V_t/R^t| over all nodes: 7.11e-15
+  physical P(up) = 0.48: E[S_3] = 106.120800, discounted 100.000000  (S_0 = 100.00; martingale only when P(up) = q)
+  physical P(up) = 0.60: E[S_3] = 115.762500, discounted 109.085589  (S_0 = 100.00; martingale only when P(up) = q)
+  physical P(up) = 0.75: E[S_3] = 128.613867, discounted 121.195720  (S_0 = 100.00; martingale only when P(up) = q)</pre>
+<p>Reading the two columns across the three rows is the point: the discounted expectation equals \(S_0=100\) exactly when the physical probability coincides with \(q=0.48\), and departs from it by \(9.09\) and \(21.20\) as beliefs become more bullish. That gap is the accumulated risk premium over three steps, and removing it is precisely what changing measure does.</p>
+<p><strong>Block 4 — the American put as optimal stopping.</strong> The European twin is priced in the same loop so that the early-exercise premium is a difference of two numbers computed under identical conditions.</p>
+<pre><code>print()
+print("BLOCK 4 - an American put as optimal stopping")
+KP = 105.0
+A = {(n, j): max(KP - S[(n, j)], 0.0) for j in range(n + 1)}
+E = dict(A)
+for t in range(n - 1, -1, -1):
+    for j in range(t + 1):
+        contA = (q * A[(t + 1, j)] + (1 - q) * A[(t + 1, j + 1)]) / R
+        contE = (q * E[(t + 1, j)] + (1 - q) * E[(t + 1, j + 1)]) / R
+        exer  = max(KP - S[(t, j)], 0.0)
+        A[(t, j)] = max(contA, exer)
+        E[(t, j)] = contE
+        print(f"  t={t} j={j}: S={S[(t,j)]:8.4f}  continue {contA:9.6f}  exercise {exer:9.6f}"
+              f"  -&gt; {A[(t,j)]:9.6f}  {'EXERCISE' if exer &gt; contA else 'hold'}")
+print(f"  American put {A[(0,0)]:.6f}   European put {E[(0,0)]:.6f}"
+      f"   early-exercise premium {A[(0,0)] - E[(0,0)]:.6f}")</code></pre>
+<pre class="expected-output">BLOCK 4 - an American put as optimal stopping
+  t=2 j=0: S=132.2500  continue  0.000000  exercise  0.000000  -&gt;  0.000000  hold
+  t=2 j=1: S=103.5000  continue  6.041176  exercise  1.500000  -&gt;  6.041176  hold
+  t=2 j=2: S= 81.0000  continue 21.941176  exercise 24.000000  -&gt; 24.000000  EXERCISE
+  t=1 j=0: S=115.0000  continue  3.079815  exercise  0.000000  -&gt;  3.079815  hold
+  t=1 j=1: S= 90.0000  continue 15.078201  exercise 15.000000  -&gt; 15.078201  hold
+  t=0 j=0: S=100.0000  continue  9.136251  exercise  5.000000  -&gt;  9.136251  hold
+  American put 9.136251   European put 8.601162   early-exercise premium 0.535088</pre>
+<p>Every number in the Snell-envelope table above is reproduced, including the near-tie at \(t=1,j=1\) where continuing beats exercising by \(0.078201\).</p>
+
+<h2>Debugging task — a pricer that mixes present values with intrinsic values</h2>
+<p>This is a <strong>debugging task</strong>. The code below carries every value in <em>time-0 money</em> — a legitimate and often convenient convention — but compares the discounted continuation value with an <em>undiscounted</em> intrinsic value. It raises no error and returns a number that passes every crude sanity check: above the European price, below the strike, above today's intrinsic value. Run it, compare with the correct \(9.136251\), and identify both the wrong line and the diagnostic that exposes it.</p>
+<pre><code>print()
+print("BLOCK 5 - an American pricer that mixes present values with intrinsic values (deliberately broken)")
+W = {(n, j): max(KP - S[(n, j)], 0.0) / R**n for j in range(n + 1)}   # values carried at time-0 money
+for t in range(n - 1, -1, -1):
+    for j in range(t + 1):
+        cont = q * W[(t + 1, j)] + (1 - q) * W[(t + 1, j + 1)]
+        exer = max(KP - S[(t, j)], 0.0)                                # &lt;-- suspect line
+        W[(t, j)] = max(cont, exer)
+        print(f"  t={t} j={j}: S={S[(t,j)]:8.4f}  continue {cont:9.6f}  'exercise' {exer:9.6f}"
+              f"  -&gt; {W[(t,j)]:9.6f}  {'EXERCISE' if exer &gt; cont else 'hold'}")
+print(f"  reported American put {W[(0,0)]:.6f}   (correct value 9.136251, European 8.601162)")
+print(f"  upper bound for an American put: the strike, {KP:.4f}; lower bound: intrinsic today, "
+      f"{max(KP - S0, 0.0):.4f}")</code></pre>
+<pre class="expected-output">BLOCK 5 - an American pricer that mixes present values with intrinsic values (deliberately broken)
+  t=2 j=0: S=132.2500  continue  0.000000  'exercise'  0.000000  -&gt;  0.000000  hold
+  t=2 j=1: S=103.5000  continue  5.806590  'exercise'  1.500000  -&gt;  5.806590  hold
+  t=2 j=2: S= 81.0000  continue 21.089174  'exercise' 24.000000  -&gt; 24.000000  EXERCISE
+  t=1 j=0: S=115.0000  continue  3.019427  'exercise'  0.000000  -&gt;  3.019427  hold
+  t=1 j=1: S= 90.0000  continue 15.267163  'exercise' 15.000000  -&gt; 15.267163  hold
+  t=0 j=0: S=100.0000  continue  9.388250  'exercise'  5.000000  -&gt;  9.388250  hold
+  reported American put 9.388250   (correct value 9.136251, European 8.601162)
+  upper bound for an American put: the strike, 105.0000; lower bound: intrinsic today, 5.0000</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> Every value in <code>W</code> is expressed in date-0 money: the terminal payoffs were divided by \(R^n\), and the recursion never discounts again because the discounting has been done once at the end. The intrinsic value, however, is a payoff received at date \(t\) and so must be converted to the same units before the comparison. The correction is one edit:</p>
+<pre><code>        exer = max(KP - S[(t, j)], 0.0) / R**t</code></pre>
+<p>With that division in place the loop reports \(9.136251\), matching block 4 to six decimal places.</p>
+<p><strong>What the bug does, mechanically.</strong> At the node \(t=2,\ j=2\) the code credits \(24.000000\) of date-0 money for a payoff actually received at date 2, which is worth \(24/1.02^2=23.068051\) today. It has invented \(0.931949\) at that node, and \(\mathbb{Q}\)-weighting it back two steps — the node is reached with probability \((1-q)^2=0.2704\) — contributes \(0.2704\times0.931949=0.252039\), which is the whole of the reported overpricing of \(9.388250-9.136251=0.251999\) up to the rounding of the printed figures. Comparing quantities carried in different units is the underlying fault, and it is the same error as adding a nominal cash flow to a real one.</p>
+<p><strong>Why the obvious checks miss it.</strong> The reported price is above the European value, below the strike, above the intrinsic value and increasing in volatility — every bound an American put must satisfy. Bounds are weak tests. The strong tests are two. <em>Reprice a claim with a known answer:</em> set \(KP\) so low that exercise never occurs (say \(KP=50\)), and the American price must equal the European one exactly; the broken code passes this, which narrows the fault to the exercise branch. <em>Check unit consistency at one node by hand:</em> print the continuation and intrinsic values at the exercising node and ask which date's money each is measured in. That question, asked once, finds this class of bug immediately.</p>
+<p><strong>The habit that prevents it.</strong> Choose one convention — either carry values at their own date and discount by \(R\) at every step, or carry everything at date 0 and discount nothing — and apply it to <em>every</em> quantity in the recursion, payoffs included. Name variables accordingly (<code>pv_cont</code>, <code>pv_exer</code>) so that a mismatch is visible in the line that compares them.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Conditional expectations handled as if they were numbers.</strong> Four faces. (i) Writing \(\mathbb{E}[X]\) where \(\mathbb{E}[X\mid\mathcal{F}_t]\) is meant: the first is a number, the second is a random variable that varies across nodes, and confusing them destroys every multi-period argument. (ii) Applying the tower property in the wrong direction — the rule is that the coarser information wins, so \(\mathbb{E}[\mathbb{E}[X\mid\mathcal{F}_2]\mid\mathcal{F}_1]=\mathbb{E}[X\mid\mathcal{F}_1]\) and never \(\mathbb{E}[X\mid\mathcal{F}_2]\). (iii) Taking out of the conditional expectation something that is not yet known: \(\Delta_t\) may come out of \(\mathbb{E}[\cdot\mid\mathcal{F}_t]\), and \(S_{t+1}\) may not. In code this is look-ahead bias, and it manufactures profits that do not exist. (iv) Omitting the measure: \(\mathbb{E}\) and \(\mathbb{E}^{\mathbb{Q}}\) give different answers here by 9 to 21 index points over three steps, so an unlabelled expectation is an unfinished statement. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Recursion mechanics on the tree.</strong> Five specific slips, each of which produces a plausible number. Discounting once at the end while comparing against undiscounted intrinsic values, as the debugging task shows, which overprices the American put by \(0.252\) here. Taking the maximum with intrinsic value at every node of a <em>European</em> claim, which prices an American one instead. Reversing the child indices so that \(q\) multiplies the down node — on this tree that turns the call from \(11.871850\) into a different and undetectably wrong number, since the result is still positive and still between the bounds. Building a recombining tree for a payoff that depends on the path, such as an average or a barrier, where the node is not a sufficient state. And computing \(\Delta\) from the option values at the <em>current</em> date rather than from the two children at the next date. Mistake-pattern id: <code>compounding-convention</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>notation-misread</code> trap persists because the notation is compressed: one symbol \(\mathbb{E}\) carries the measure, the conditioning information and the date, and any of the three can be dropped without the sentence looking incomplete. The correction is mechanical. Write every expectation with both a superscript for the measure and a conditioning set, even when they seem obvious, and read the result aloud — "the \(\mathbb{Q}\)-expectation of the date-3 payoff given what is known at date 1" is a sentence that can be checked against the tree. The self-test for look-ahead is to ask, for every quantity inside a conditional expectation, whether it could be computed by someone standing at that node with no knowledge of the next move.</p>
+<p>The <code>compounding-convention</code> trap survives because a tree produces one number and there is nothing to compare it with. Build the comparison in. Price every European claim twice, once by backward induction and once by the closed-form binomial sum, and require agreement to \(10^{-12}\). Reprice the stock itself with the same recursion and require \(S_0\) back. Set the strike so that exercise never happens and require the American price to equal the European one exactly. And test the martingale property numerically at every node, as block 3 does — it is the same equation as the recursion, so a mismatch means an indexing error rather than a modelling one.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>\(q\) computed once from \(d&lt;R&lt;u\) and checked to lie in \((0,1)\) before anything else.</li>
+<li>Lattice built with a fixed index convention (\(j\) = number of down-moves) and the recombination \(ud=du\) confirmed.</li>
+<li>Terminal condition written explicitly for every terminal node; European and American variants kept in separate arrays.</li>
+<li>Backward step \(V_{t,j}=[qV_{t+1,j}+(1-q)V_{t+1,j+1}]/R\), with the up-child and down-child indices checked at one node by hand.</li>
+<li>American claims: \(\max\) inserted against intrinsic value <em>in the same units</em> as the continuation value; the exercise decision recorded at every node.</li>
+<li>Hedge read as \(\Delta_{t,j}=(V_{t+1,j}-V_{t+1,j+1})/(S_{t+1,j}-S_{t+1,j+1})\), from the children, never from the current date.</li>
+<li>Self-financing verified along at least one path: roll forward, compare with the node value, confirm the rebalancing cost is zero.</li>
+<li>European price cross-checked against the closed-form binomial sum.</li>
+<li>Martingale property tested numerically at every node, and its failure under \(\mathbb{P}\) noted rather than treated as an error.</li>
+<li>Every expectation written with its measure and its conditioning set; no quantity taken outside a conditional expectation unless it is known at that date.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Conditional expectation (finite)</td><td>\(\mathbb{E}[X\mid\mathcal{F}_t](\omega)=\sum_{\omega'\in A}\frac{\mathbb{P}(\omega')}{\mathbb{P}(A)}X(\omega')\)</td><td>\(A\) is the cell containing \(\omega\); the result is a random variable</td></tr>
+<tr><td>Best predictor</td><td>\(\arg\min_g\mathbb{E}[(X-g)^2]=\mathbb{E}[X\mid\mathcal{F}]\)</td><td>minimum \(=\mathbb{E}[\operatorname{Var}(X\mid\mathcal{F})]\); errors orthogonal to information</td></tr>
+<tr><td>Taking out what is known</td><td>\(\mathbb{E}[YX\mid\mathcal{F}_t]=Y\mathbb{E}[X\mid\mathcal{F}_t]\)</td><td>needs \(Y\) adapted to \(\mathcal{F}_t\)</td></tr>
+<tr><td>Tower property</td><td>\(\mathbb{E}[\mathbb{E}[X\mid\mathcal{F}_t]\mid\mathcal{F}_s]=\mathbb{E}[X\mid\mathcal{F}_s]\), \(s\le t\)</td><td>the coarser information wins; engine of backward induction</td></tr>
+<tr><td>Martingale</td><td>\(\mathbb{E}[M_{t+1}\mid\mathcal{F}_t]=M_t\)</td><td>equivalently \(\mathbb{E}[M_t\mid\mathcal{F}_s]=M_s\) by the tower property</td></tr>
+<tr><td>Risk-neutral measure</td><td>\(q=\dfrac{R-d}{u-d}\) per step, independent across steps</td><td>chosen so that \(\mathbb{E}^{\mathbb{Q}}[S_{t+1}\mid\mathcal{F}_t]=RS_t\)</td></tr>
+<tr><td>Discounted price martingale</td><td>\(\mathbb{E}^{\mathbb{Q}}[S_{t+1}/R^{t+1}\mid\mathcal{F}_t]=S_t/R^{t}\)</td><td>holds for any self-financing portfolio value too</td></tr>
+<tr><td>Risk-neutral pricing</td><td>\(V_t=R^{-(n-t)}\,\mathbb{E}^{\mathbb{Q}}[X\mid\mathcal{F}_t]\)</td><td>backward induction is this computed by the tower property</td></tr>
+<tr><td>Backward step</td><td>\(V_{t,j}=\bigl[qV_{t+1,j}+(1-q)V_{t+1,j+1}\bigr]/R\)</td><td>\(j\) = down-moves; \(j\) is the up-child</td></tr>
+<tr><td>Closed form (European)</td><td>\(V_0=R^{-n}\sum_k\binom{n}{k}q^k(1-q)^{n-k}\,\text{payoff}(S_0u^kd^{n-k})\)</td><td>independent check on the recursion</td></tr>
+<tr><td>Node hedge</td><td>\(\Delta_{t,j}=\dfrac{V_{t+1,j}-V_{t+1,j+1}}{S_{t+1,j}-S_{t+1,j+1}}\), \(B_{t,j}=V_{t,j}-\Delta_{t,j}S_{t,j}\)</td><td>previsible: chosen before the next move</td></tr>
+<tr><td>Self-financing</td><td>\(\Delta_tS_{t+1}+B_tR=\Delta_{t+1}S_{t+1}+B_{t+1}\)</td><td>no cash added or withdrawn after date 0</td></tr>
+<tr><td>Snell envelope (American)</td><td>\(U_t=\max\{g_t,\ R^{-1}\mathbb{E}^{\mathbb{Q}}[U_{t+1}\mid\mathcal{F}_t]\}\)</td><td>\(\tau^\star=\min\{t:U_t=g_t\}\); \(\tilde U_t\) a \(\mathbb{Q}\)-supermartingale</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>The interpretive claim of this page is that "no arbitrage" and "no expected profit after adjusting for risk" are the same statement, and it is worth being precise about the sense in which that is true. Under \(\mathbb{P}\), holding the stock has positive expected excess return; that is not an arbitrage and never was, because the payoff is negative in some states. The adjustment for risk is performed by changing the measure to \(\mathbb{Q}\), which re-weights states by their price per unit of probability — the stochastic discount factor of <a href="lesson-01-no-arbitrage-replication-binomial.html">lesson 1</a>. After that re-weighting every discounted traded price is a martingale, so no self-financing strategy has positive expected discounted profit, so none can have a non-negative payoff and a positive one somewhere. The martingale property is the mathematical form of the economic statement, not a metaphor for it.</p>
+<p>Four limitations deserve naming. <strong>Discrete rebalancing.</strong> The hedge here is exact because the stock is assumed to take exactly two values per step; a stock that can land anywhere leaves a hedging error, which shrinks as rebalancing becomes more frequent but never vanishes, and which is a leading source of profit-and-loss variance on real desks. <strong>Recombination and path dependence.</strong> The efficiency of the tree relies on the node being a sufficient state; averages, barriers and lookbacks require a larger state and are usually simulated instead. <strong>Constant parameters.</strong> \(u\), \(d\) and \(R\) are fixed throughout, so the model has one volatility and one interest rate; the observed volatility smile is direct evidence against that, and it is the reason implied-volatility surfaces exist. <strong>The measure is a device.</strong> Nothing in this page estimates the physical probability, and nothing needs to; but a risk report, a value-at-risk calculation or a capital requirement needs \(\mathbb{P}\), and taking \(\mathbb{Q}\)-probabilities into those calculations overstates the frequency of bad outcomes — the same error diagnosed for credit spreads in lesson 1.</p>
+<p>A methodological point closes the argument. Backward induction is exact here because the model is finite and the recursion visits every node. It is also the template for methods that are <em>not</em> exact: least-squares Monte Carlo for American options replaces the conditional expectation at each node with a regression estimate, and reinforcement learning replaces it with a function approximator fitted from samples. Both inherit the structure proved on this page and add estimation error on top. Knowing which parts are theorems and which are approximations is what makes it possible to debug them.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>On the tree \(S_0=100\), \(u=1.15\), \(d=0.90\), \(R=1.02\) with two steps, price a European call struck at \(K=110\). (a) Give the lattice and the terminal payoffs. (b) Work back to \(V_0\), showing each node. (c) Check against the closed-form binomial sum. (d) Give \(\Delta_0\) and interpret it.</li>
+<li>State and prove the tower property on a finite probability space. Then verify it numerically for \(\mathbb{E}^{\mathbb{Q}}[S_3\mid\mathcal{F}_1]\) at the up node of the three-step tree, both by the two-stage route and directly.</li>
+<li>Prove that the discounted value of a self-financing portfolio is a martingale under \(\mathbb{Q}\) in the binomial model. State exactly where previsibility is used, and give a one-sentence account of what goes wrong without it.</li>
+<li>On the three-step tree, a bank sells the call struck at 100 for \(11.871850\) and hedges by the table in the central example. Follow the path down, up, up. (a) Give the portfolio at each date. (b) Give its value after each move. (c) Confirm the terminal value equals the payoff owed. (d) State the two conditions the strategy satisfies at every node.</li>
+<li>On the same three-step tree, consider an American <em>call</em> struck at 100 on a stock paying no dividends. (a) Show that the exercise value never exceeds the continuation value at any node. (b) Deduce the American call price. (c) Explain the result in terms of interest on the strike and remaining optionality. (d) Say what changes if the stock pays a large dividend before expiry.</li>
+<li>Let \(X\) be the date-3 stock price on the three-step tree and let the physical probability of an up move be \(0.6\). (a) Compute \(\mathbb{E}^{\mathbb{P}}[X\mid\mathcal{F}_1]\) at both date-1 nodes. (b) Verify the tower property by computing \(\mathbb{E}^{\mathbb{P}}[X]\) two ways. (c) Compute \(\mathbb{E}^{\mathbb{P}}[(X-c)^2\mid\mathcal{F}_1]\) at the up node for \(c=115\), \(c=120\) and \(c=\mathbb{E}^{\mathbb{P}}[X\mid\mathcal{F}_1]\), and confirm the theorem.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(q=(1.02-0.90)/(1.15-0.90)=0.48\). Lattice: \(S_1=115,\ 90\); \(S_2=132.25,\ 103.50,\ 81.00\). Terminal payoffs \(\max(S_2-110,0)\): \(V_{2,0}=22.25\); \(V_{2,1}=0\); \(V_{2,2}=0\).</p>
+<p><em>(b)</em> \(V_{1,0}=(0.48\times22.25+0.52\times0)/1.02=10.68/1.02=10.470588\). \(V_{1,1}=(0.48\times0+0.52\times0)/1.02=0\). Then \(V_0=(0.48\times10.470588+0.52\times0)/1.02=5.025882/1.02=4.927336\).</p>
+<p><em>(c)</em> Closed form: \(q^2=0.2304\), \(2q(1-q)=0.4992\), \((1-q)^2=0.2704\); \(V_0=(0.2304\times22.25+0.4992\times0+0.2704\times0)/1.0404=5.126400/1.0404=4.927336\) ✓.</p>
+<p><em>(d)</em> \(\Delta_0=(V_{1,0}-V_{1,1})/(S_{1,0}-S_{1,1})=(10.470588-0)/(115-90)=10.470588/25=0.418824\). A seller of one call holds 0.418824 shares against it. The value is below the \(0.658012\) of the strike-100 call because a higher strike is further out of the money, so a given move in the stock changes the option's value by less.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>Statement.</em> If \(\mathcal{F}_s\subseteq\mathcal{F}_t\) then \(\mathbb{E}[\mathbb{E}[X\mid\mathcal{F}_t]\mid\mathcal{F}_s]=\mathbb{E}[X\mid\mathcal{F}_s]\).</p>
+<p><em>Proof.</em> Fix a cell \(A\in\mathcal{F}_s\). Since \(\mathcal{F}_t\) refines \(\mathcal{F}_s\), write \(A=B_1\cup\cdots\cup B_k\) as a disjoint union of cells of \(\mathcal{F}_t\), each of strictly positive probability. On \(A\) the left-hand side is the conditional average over \(A\) of the function that takes the value \(\mathbb{E}[X\mid\mathcal{F}_t](B_i)\) on \(B_i\):</p>
+<p>\(\displaystyle\sum_{i=1}^{k}\frac{\mathbb{P}(B_i)}{\mathbb{P}(A)}\left(\sum_{\omega\in B_i}\frac{\mathbb{P}(\omega)}{\mathbb{P}(B_i)}X(\omega)\right)=\frac{1}{\mathbb{P}(A)}\sum_{i=1}^{k}\sum_{\omega\in B_i}\mathbb{P}(\omega)X(\omega)=\frac{1}{\mathbb{P}(A)}\sum_{\omega\in A}\mathbb{P}(\omega)X(\omega),\)</p>
+<p>where \(\mathbb{P}(B_i)\) cancels and the last equality holds because the \(B_i\) partition \(A\), so each \(\omega\in A\) is counted exactly once. The final expression is \(\mathbb{E}[X\mid\mathcal{F}_s](A)\). ∎</p>
+<p><em>Numerical verification.</em> Two-stage route: at \(S_2=132.25\), \(\mathbb{E}^{\mathbb{Q}}[S_3\mid\mathcal{F}_2]=0.48\times152.0875+0.52\times119.025=73.002+61.893=134.895\); at \(S_2=103.5\), \(=0.48\times119.025+0.52\times93.15=57.132+48.438=105.570\). Averaging at the date-1 up node: \(0.48\times134.895+0.52\times105.570=64.7496+54.8964=119.646\).</p>
+<p>Direct route: from \(S_1=115\) there are two steps left, so \(\mathbb{E}^{\mathbb{Q}}[S_3\mid\mathcal{F}_1]=0.2304\times152.0875+0.4992\times119.025+0.2704\times93.15=35.040960+59.417280+25.187760=119.646000\) ✓. Both equal \(R^2S_1=1.0404\times115=119.646\), as the martingale property requires.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p>Let \((\Delta_t,B_t)\) be self-financing with value \(V_t=\Delta_tS_t+B_t\), so that \(V_{t+1}=\Delta_tS_{t+1}+B_tR\).</p>
+<p><em>Step 1 — the stock.</em> Under \(\mathbb{Q}\), \(S_{t+1}=S_tu\) with probability \(q\) and \(S_td\) with probability \(1-q\), independently of \(\mathcal{F}_t\). Since \(S_t\) is \(\mathcal{F}_t\)-adapted it comes out of the conditional expectation:</p>
+<p>\(\mathbb{E}^{\mathbb{Q}}[S_{t+1}\mid\mathcal{F}_t]=S_t[qu+(1-q)d]\). Now \(qu+(1-q)d=\dfrac{(R-d)u+(u-R)d}{u-d}=\dfrac{Ru-du+ud-Rd}{u-d}=\dfrac{R(u-d)}{u-d}=R\), so \(\mathbb{E}^{\mathbb{Q}}[S_{t+1}\mid\mathcal{F}_t]=RS_t\).</p>
+<p><em>Step 2 — the portfolio.</em> \(\Delta_t\) and \(B_t\) are chosen at date \(t\), hence \(\mathcal{F}_t\)-adapted, so by linearity and taking out what is known,</p>
+<p>\(\mathbb{E}^{\mathbb{Q}}[V_{t+1}\mid\mathcal{F}_t]=\Delta_t\mathbb{E}^{\mathbb{Q}}[S_{t+1}\mid\mathcal{F}_t]+B_tR=\Delta_tRS_t+B_tR=R(\Delta_tS_t+B_t)=RV_t\).</p>
+<p><em>Step 3 — discount.</em> Dividing by \(R^{t+1}\): \(\mathbb{E}^{\mathbb{Q}}[V_{t+1}/R^{t+1}\mid\mathcal{F}_t]=V_t/R^t\), which is the martingale property of \(\tilde V_t=V_t/R^t\). By the tower property it extends to \(\mathbb{E}^{\mathbb{Q}}[\tilde V_t\mid\mathcal{F}_s]=\tilde V_s\) for any \(s\le t\). ∎</p>
+<p><em>Where previsibility is used.</em> In step 2, at the point where \(\Delta_t\) is taken outside \(\mathbb{E}^{\mathbb{Q}}[\cdot\mid\mathcal{F}_t]\). That step requires \(\Delta_t\) to be known at date \(t\), that is, chosen before the move to \(t+1\) is observed.</p>
+<p><em>What goes wrong without it.</em> If \(\Delta_t\) may depend on \(S_{t+1}\), it cannot be taken out, the martingale property fails, and the strategy "buy when the next move is up, sell when it is down" earns a strictly positive payoff at zero cost — an arbitrage created by information rather than by prices. In an empirical setting this is look-ahead bias: a backtest that uses a same-day closing price to form a same-day position reports profits that no tradeable strategy could have earned.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p>Path down, up, up: the node indices are \(j=0\) at \(t=0\), then \(j=1\) at \(t=1\) (\(S=90\)), then \(j=1\) at \(t=2\) (\(S=103.50\)), then \(j=1\) at \(t=3\) (\(S=119.025\)).</p>
+<p><em>(a) and (b), date by date.</em></p>
+<p>As above, \(\Delta\) and \(B\) are quoted to six decimals, so each line carries a rounding error of order \(10^{-4}\); the unrounded computation in the lab gives exact agreement.</p>
+<p>Date 0: hold \(\Delta_{0}=0.658012\), \(B_0=-53.929303\); the set-up cost is \(0.658012\times100-53.929303=11.871897\), the premium \(11.871850\) up to that rounding.</p>
+<p>After the down move to \(S_1=90\): portfolio value \(0.658012\times90+(-53.929303)\times1.02=59.221080-55.007889=4.213191\), against \(V_{1,1}=4.213149\) ✓. Rebalance to \(\Delta_{1,1}=0.397908\), \(B_{1,1}=-31.598616\); cost \(0.397908\times90-31.598616=35.811720-31.598616=4.213104\), the same value to rounding, so no cash moves.</p>
+<p>After the up move to \(S_2=103.50\): portfolio value \(0.397908\times103.50+(-31.598616)\times1.02=41.183478-32.230588=8.952890\), matching \(V_{2,1}=8.952941\) to rounding of the six-decimal inputs. Rebalance to \(\Delta_{2,1}=0.735266\), \(B_{2,1}=-67.147059\).</p>
+<p><em>(c)</em> After the final up move to \(S_3=119.025\): portfolio value \(0.735266\times119.025+(-67.147059)\times1.02=87.515036-68.490000=19.025036\), against the payoff owed \(\max(119.025-100,0)=19.025000\). Carried at full precision the two agree exactly; the lab's all-paths check reports a largest terminal error of \(0\).</p>
+<p><em>(d)</em> Two conditions hold at every node. <strong>Replication:</strong> the portfolio's value after the move equals the option's value at the node reached, so the hedge tracks the liability continuously rather than only at expiry. <strong>Self-financing:</strong> the cost of the new portfolio equals the value of the old one, so no cash is injected or withdrawn between date 0 and expiry. Together they say the premium alone finances the entire hedge.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> At any node, the continuation value of a European call satisfies \(V_t\ge S_t-K/R^{\,n-t}\). To see this, note that \(V_t=R^{-(n-t)}\mathbb{E}^{\mathbb{Q}}[\max(S_n-K,0)\mid\mathcal{F}_t]\ge R^{-(n-t)}\mathbb{E}^{\mathbb{Q}}[S_n-K\mid\mathcal{F}_t]=R^{-(n-t)}\bigl(R^{\,n-t}S_t-K\bigr)=S_t-K/R^{\,n-t}\), using the martingale property in the last step. Since \(R&gt;1\), \(K/R^{\,n-t}&lt;K\), so \(V_t\ge S_t-K/R^{\,n-t}&gt;S_t-K\), and also \(V_t\ge0\); hence \(V_t&gt;\max(S_t-K,0)\) whenever \(S_t&gt;K\), and \(V_t\ge0=\max(S_t-K,0)\) otherwise. Exercising is never strictly better.</p>
+<p>Numerically on the tree with \(K=100\): at \(t=2,\ j=0\), continuation \(34.210784\) against intrinsic \(132.25-100=32.25\); at \(t=2,\ j=1\), \(8.952941\) against \(3.50\); at \(t=1,\ j=0\), \(20.663437\) against \(15\); at \(t=1,\ j=1\), \(4.213149\) against \(0\); at the root, \(11.871850\) against \(0\). Continuation wins everywhere.</p>
+<p><em>(b)</em> The \(\max\) is therefore never binding and the American call price equals the European one: \(11.871850\).</p>
+<p><em>(c)</em> Exercising early pays \(S_t-K\) and requires handing over \(K\) now rather than at expiry, forfeiting the interest on \(K\) over the remaining life — worth \(K(1-R^{-(n-t)})\), which at \(t=0\) is \(100\times(1-1.02^{-3})=5.768\). It also destroys the remaining optionality, which has value whenever the stock might fall below the strike. Both effects point the same way, so an American call on a non-dividend-paying stock is never exercised early, and the two prices coincide.</p>
+<p><em>(d)</em> A large dividend breaks the argument, because the stock price drops on the ex-dividend date and the call holder does not receive the dividend. Exercising immediately before the drop captures it, and the comparison can then favour exercise. This is why American calls on dividend-paying stocks are exercised early in practice, and why an exercise decision must be checked at each ex-dividend date rather than assumed away.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> With \(\pi=0.6\) the one-step expected growth factor is \(\pi u+(1-\pi)d=0.6\times1.15+0.4\times0.90=0.69+0.36=1.05\), so over two remaining steps \(\mathbb{E}^{\mathbb{P}}[S_3\mid\mathcal{F}_1]=S_1\times1.05^2=1.1025\,S_1\). At the up node: \(115\times1.1025=126.787500\). At the down node: \(90\times1.1025=99.225000\).</p>
+<p>Direct check at the up node from the three reachable terminal prices, with probabilities \(0.36,\ 0.48,\ 0.16\): \(0.36\times152.0875+0.48\times119.025+0.16\times93.15=54.751500+57.132000+14.904000=126.787500\) ✓.</p>
+<p><em>(b)</em> Route 1, by the tower property: \(\mathbb{E}^{\mathbb{P}}[X]=0.6\times126.787500+0.4\times99.225000=76.072500+39.690000=115.762500\). Route 2, directly over the four terminal nodes with probabilities \(0.216,\ 0.432,\ 0.288,\ 0.064\): \(0.216\times152.0875+0.432\times119.025+0.288\times93.15+0.064\times72.9=32.850900+51.418800+26.827200+4.665600=115.762500\) ✓.</p>
+<p><em>(c)</em> At the up node, with \(\hat X=126.787500\):</p>
+<p>\(c=115\): \(0.36(152.0875-115)^2+0.48(119.025-115)^2+0.16(93.15-115)^2=0.36\times1375.4832+0.48\times16.2006+0.16\times477.4225=495.173953+7.776300+76.387600=579.337656\).</p>
+<p>\(c=120\): \(0.36\times1030.5306+0.48\times0.9506+0.16\times718.2225=370.991025+0.456300+114.915600=486.462656\).</p>
+<p>\(c=\hat X=126.787500\): \(0.36\times640.0490+0.48\times60.2129+0.16\times1128.1626=230.417640+28.902180+180.506025=440.392500\).</p>
+<p>The conditional mean gives the smallest of the three, and its value \(440.392500\) is precisely the conditional variance \(\operatorname{Var}^{\mathbb{P}}(S_3\mid\mathcal{F}_1)\) at that node, as the theorem states. Trying \(c=125\) gives \(443.587656\) and \(c=110\) gives \(722.212656\), both larger — the quadratic in \(c\) is minimised at the conditional mean, which is what "best predictor" means.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-financial-engineering-and-stochastic-calculus" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y3-financial-engineering-and-stochastic-calculus-l02-check",
+  "title": "Confidence check: conditional expectation, martingales and trees",
+  "questions": [
+    {
+      "type": "mc",
+      "q": "Which statement is the tower property, correctly stated for \\(s \\le t\\)?",
+      "choices": [
+        "\\(\\mathbb{E}[X \\mid \\mathcal{F}_t] = \\mathbb{E}[X]\\) for every \\(t\\)",
+        "\\(\\mathbb{E}[X \\mid \\mathcal{F}_s] \\le \\mathbb{E}[X \\mid \\mathcal{F}_t]\\)",
+        "\\(\\mathbb{E}[\\mathbb{E}[X \\mid \\mathcal{F}_t] \\mid \\mathcal{F}_s] = \\mathbb{E}[X \\mid \\mathcal{F}_s]\\)",
+        "\\(\\mathbb{E}[\\mathbb{E}[X \\mid \\mathcal{F}_t] \\mid \\mathcal{F}_s] = \\mathbb{E}[X \\mid \\mathcal{F}_t]\\)"
+      ],
+      "answer": 2,
+      "patterns": [
+        "conditions-ignored",
+        "inequality-direction",
+        null,
+        "notation-misread"
+      ],
+      "explain": "The coarser information wins: conditioning a forecast made at the later date on the earlier date's information returns the earlier forecast. The choice ending in \\(\\mathbb{E}[X \\mid \\mathcal{F}_t]\\) reverses that and is false in general — on the three-step tree, \\(\\mathbb{E}^{\\mathbb{Q}}[S_3 \\mid \\mathcal{F}_1]\\) is 119.646 at the up node and 93.636 at the down node, and conditioning down from \\(\\mathcal{F}_2\\) to \\(\\mathcal{F}_1\\) must return exactly those values, not the date-2 ones. The choice \\(\\mathbb{E}[X \\mid \\mathcal{F}_t] = \\mathbb{E}[X]\\) asserts that conditioning never helps, which holds only under independence. The inequality between the two conditional expectations is not a property of conditional expectations at all."
+    },
+    {
+      "type": "numeric",
+      "q": "On the tree \\(S_0 = 100\\), \\(u = 1.15\\), \\(d = 0.90\\), \\(R = 1.02\\) with two steps, price a European call struck at 100. Give the answer to four decimal places.",
+      "answer": 8.8212,
+      "tolerance": 0.002,
+      "pattern": "compounding-convention",
+      "explain": "\\(q = (1.02-0.90)/(1.15-0.90) = 0.48\\). Terminal payoffs at \\(S_2 = 132.25, 103.50, 81.00\\) are 32.25, 3.50, 0. Then \\(V_{1,0} = (0.48 \\times 32.25 + 0.52 \\times 3.50)/1.02 = 17.30/1.02 = 16.960784\\) and \\(V_{1,1} = 1.68/1.02 = 1.647059\\), so \\(V_0 = (0.48 \\times 16.960784 + 0.52 \\times 1.647059)/1.02 = 8.997647/1.02 = 8.821223\\). Discounting only once at the end, as \\(9.177600/1.02\\), gives 8.997647, and using the physical probability gives a different number again — both are caught by cross-checking against the binomial sum \\(9.177600/1.0404\\)."
+    },
+    {
+      "type": "mc",
+      "q": "Why must the hedge ratio \\(\\Delta_t\\) be chosen using only information available at date \\(t\\)?",
+      "choices": [
+        "Because otherwise the tree would not recombine",
+        "Because \\(\\Delta_t\\) must lie between 0 and 1",
+        "Because the risk-neutral probability changes over time",
+        "Because the martingale proof takes \\(\\Delta_t\\) outside the conditional expectation, which requires it to be known at \\(t\\); a strategy allowed to see \\(S_{t+1}\\) first is an arbitrage rather than a hedge"
+      ],
+      "answer": 3,
+      "patterns": [
+        "notation-misread",
+        "conditions-ignored",
+        "probability-misinterpretation",
+        null
+      ],
+      "explain": "Previsibility is the load-bearing assumption in the proof that a self-financing portfolio's discounted value is a \\(\\mathbb{Q}\\)-martingale: the step \\(\\mathbb{E}^{\\mathbb{Q}}[\\Delta_t S_{t+1} \\mid \\mathcal{F}_t] = \\Delta_t \\mathbb{E}^{\\mathbb{Q}}[S_{t+1} \\mid \\mathcal{F}_t]\\) needs \\(\\Delta_t\\) adapted to \\(\\mathcal{F}_t\\). Drop it and 'buy before every up move' becomes admissible, which pays something for nothing. In empirical work the same error is look-ahead bias. Recombination is a separate convenience; \\(\\Delta\\) between 0 and 1 is a fact about calls, not a requirement; and \\(q\\) is constant here."
+    },
+    {
+      "type": "numeric",
+      "q": "On the three-step tree (\\(S_0 = 100\\), \\(u = 1.15\\), \\(d = 0.90\\), \\(R = 1.02\\), \\(q = 0.48\\)), an American put struck at 105 reaches the node \\(S = 81\\) at date 2, from which the payoffs at date 3 are 11.85 and 32.10. Compute the continuation value at that node.",
+      "answer": 21.9412,
+      "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "Continuation \\(= (0.48 \\times 11.85 + 0.52 \\times 32.10)/1.02 = (5.688 + 16.692)/1.02 = 22.380/1.02 = 21.941176\\). Since the intrinsic value \\(105 - 81 = 24\\) exceeds it by 2.058824, the option is exercised at this node — the only such node on the tree, and the entire source of the early-exercise premium of 0.535088 over the European put's 8.601162. Weighting the up and down children the other way round gives \\((0.48 \\times 32.10 + 0.52 \\times 11.85)/1.02 = 21.147059\\), which is why the child indices deserve one hand-check."
+    },
+    {
+      "type": "mc",
+      "q": "A discounted stock price is a martingale under \\(\\mathbb{Q}\\) but not under \\(\\mathbb{P}\\). What is the difference between the two drifts?",
+      "choices": [
+        "The difference in volatility between the two measures",
+        "The risk premium — the compensation investors require for bearing the stock's risk, which the change of measure removes by re-weighting states rather than by altering any payoff",
+        "The dividend yield",
+        "A rounding artefact of discrete time that disappears in the continuous limit"
+      ],
+      "answer": 1,
+      "patterns": [
+        "probability-misinterpretation",
+        null,
+        "conditions-ignored",
+        "notation-misread"
+      ],
+      "explain": "On the three-step tree, \\(\\mathbb{E}^{\\mathbb{P}}[S_3]/R^3\\) is 100.000000 when the physical up probability equals \\(q = 0.48\\), 109.085589 at 0.60 and 121.195720 at 0.75, while \\(S_0 = 100\\). The gap is the accumulated risk premium. The measure change re-weights states — it moves probability towards the expensive states — and leaves every payoff untouched. Volatility is not what changes: in continuous time the quadratic variation of a path is invariant under an equivalent change of measure, which is the point Girsanov's theorem makes precise."
+    }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Once there's more than one date, you need two extra ideas: information and conditional expectation. A filtration is the information available at each date — on a binomial tree it's the node you're standing at. A conditional expectation is your best guess of something given that information, and 'best' is precise: it's the minimiser of expected squared error among functions of what you know, which you prove by splitting the error into the part you can't forecast and the part you can, and killing the cross term with the tower property. The tower property itself says a forecast of your future forecast is your current forecast, and that's what makes backward induction legal — a sum over \(2^n\) paths becomes \(n(n+1)/2\) two-point averages at nodes. A martingale is a process whose conditional expectation of tomorrow equals today. The key theorem is that under the risk-neutral measure the discounted value of any self-financing portfolio is a martingale, and the proof is two lines: \(\mathbb{E}^{\mathbb{Q}}[S_{t+1}\mid\mathcal{F}_t]=RS_t\) by construction of \(q\), then take the previsible \(\Delta_t\) out of the expectation. Previsibility is where all the weight sits — a strategy that gets to see tomorrow's move before choosing today's position isn't a hedge, it's look-ahead bias. On a three-step tree I priced a call at 11.87 by backward induction and got the same number from the closed-form binomial sum, and the hedge replicated the payoff on all eight paths with zero terminal error. American options add one line: take the max of exercising and continuing at each node, which is the Snell envelope and is exactly a Bellman equation with two actions — on that tree the American put was 9.136 against a European 8.601, and the whole 0.535 premium came from a single deep-in-the-money node."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#options-pricing-tool">options-pricing tool</a> project takes this page as its core: a multi-step tree with an American switch, a self-financing check and a closed-form cross-test are the three components worth building before anything else, because each catches a different class of bug. The <a href="../../../projects.html#strategy-backtest">trading-strategy backtest</a> project meets the other half: the previsibility condition proved here is exactly the discipline a backtest must respect, and the difference between a signal computed from data up to \(t\) and one that peeks at \(t+1\) is the difference between a strategy and an artefact.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-03-brownian-motion-quadratic-variation.html">From random walks to Brownian motion and quadratic variation</a>, which shrinks the tree's time step towards zero and asks what survives the limit. Previous lesson: <a href="lesson-01-no-arbitrage-replication-binomial.html">No-arbitrage, replication and the one-period binomial model</a>, whose single-node argument is repeated at every node here. Then <a href="lesson-04-ito-lemma-black-scholes-pde.html">lesson 4</a> derives the Black–Scholes equation and <a href="lesson-05-risk-neutral-valuation-monte-carlo.html">lesson 5</a> returns to the martingale method in continuous time. Return to the <a href="../financial-engineering-and-stochastic-calculus.html">module hub</a> for the topic checklist, the formula sheet and the exam-standard problem set, and revisit <a href="../../year-2/operations-research/lesson-05-dynamic-programming-bellman.html">dynamic programming</a> if the optimal-stopping section moved quickly. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>probability</strong> block.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/" target="_blank" rel="noopener">MIT OCW 18.05, Introduction to Probability and Statistics</a> — conditional probability and expectation from first principles, with the finite-space picture used throughout this page.</li>
+<li><a href="http://probabilitybook.net" target="_blank" rel="noopener">Introduction to Probability (Grinstead and Snell)</a> — a free textbook with a careful chapter on martingales and fair games, at the right level to read alongside this lesson.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — optimal stopping, the Bellman recursion and finite Markov chains in Python, including the job-search model that is structurally identical to the American-exercise problem.</li>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401, Finance Theory I</a> — multi-period binomial pricing and dynamic hedging, with the institutional context for the replication table above.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — array layouts for lattices, useful when the dictionary-based tree above is rewritten for speed.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-financial-engineering-and-stochastic-calculus-l02">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

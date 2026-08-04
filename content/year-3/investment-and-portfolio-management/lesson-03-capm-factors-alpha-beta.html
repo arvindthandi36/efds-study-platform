@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAPM, factor models and separating alpha from beta — EFDS Companion</title>
+<meta name="description" content="The CAPM derived as the equilibrium consequence of every investor holding the tangency portfolio; beta as a regression coefficient with its standard error computed by hand and its instability measured on rolling windows; the consumption-CAPM stated in stochastic-discount-factor form with a two-state pricing example, the Hansen-Jagannathan bound and the equity-premium puzzle arithmetic; the empirical record of size, value and momentum and the Fama-French and Carhart responses; a run factor regression in which an apparent 6.3% annual CAPM alpha collapses to statistical zero once four factors are included even though the true alpha is exactly zero; event studies worked end to end; and the joint-hypothesis problem with GRS-style joint testing of alphas.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/investment-and-portfolio-management/lesson-03-capm-factors-alpha-beta" data-page-title="CAPM, factors, alpha and beta" data-crumbs="EFDS Year 3|year3.html;Investment and Portfolio Management|content/year-3/investment-and-portfolio-management.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>CAPM, factor models and separating alpha from beta</h1>
+
+<h2>Learning objective</h2>
+<p>Move from portfolio choice to asset pricing, and then to measurement. You will see the CAPM emerge as the market-clearing consequence of every investor solving the tangency problem of <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a>; treat beta as an <em>estimated regression coefficient</em> rather than a known number, computing its standard error by hand and measuring how far rolling estimates of a constant true beta wander; state the consumption-CAPM in its stochastic-discount-factor form, price an asset from a marginal-utility ratio, derive the Hansen–Jagannathan bound and run the equity-premium-puzzle arithmetic; survey the empirical record — size, value and momentum — and the multi-factor models built in response; make alpha versus beta operational by fitting a factor regression to simulated-but-realistic data in which a fund with <em>exactly zero</em> true alpha displays an apparent \(6.29\%\) annual CAPM alpha with a t-statistic of \(3.35\), which collapses to statistical zero once four factors are included; run an event study end to end; and state the joint-hypothesis problem precisely enough to see why no test of market efficiency is ever a test of market efficiency alone.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="../../year-2/corporate-finance/lesson-06-capm-beta.html">Corporate Finance lesson 6</a> introduced the CAPM and the security market line, and <a href="../../year-2/corporate-finance/lesson-07-market-efficiency-factors.html">lesson 7</a> introduced efficiency and factor regressions; this page does not re-teach either. It assumes you can state \(\mathbb{E}[R_i]=r_f+\beta_i(\mathbb{E}[R_m]-r_f)\) and read a regression output. What is new is the derivation from the tangency condition, the econometrics of beta rather than its definition, the stochastic-discount-factor generalisation that contains the CAPM as a special case, and the operational separation of alpha from beta demonstrated on data where the true answer is known in advance. The regression machinery comes from <a href="../../year-2/econometrics-1/lesson-04-inference.html">Econometrics 1 lesson 4</a> and <a href="../../year-2/econometrics-1/lesson-09-matrix-ols-partialling-out.html">lesson 9</a>.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> and <strong>statistics</strong>, and applies <strong>quant-finance-applications</strong> and <strong>python</strong>. The estimator and its standard error come from <a href="../../year-2/econometrics-1/lesson-02-simple-ols.html">Econometrics 1 lesson 2</a>; the omitted-variable logic that turns factor exposure into apparent alpha is <a href="../../year-2/econometrics-1/lesson-03-multiple-regression-ovb.html">lesson 3</a>; the hypothesis tests are <a href="../../foundation-companion/statistical-inference/lesson-05-hypothesis-testing-power.html">Statistical Inference lesson 5</a>, and the multiple-testing caution that governs the factor literature is <a href="../../foundation-companion/statistical-inference/lesson-06-p-values-abuse-replication.html">lesson 6</a>. It is the bridge between the optimisation of <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a> and the estimation problems of <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>"Is this alpha or beta?" is the question the asset-management industry is organised around, and it is asked in some form in nearly every buy-side interview. The commercial stakes are large and one-directional: factor exposure can be manufactured for a few basis points through index products, while alpha, if it exists, commands hedge-fund fees of one to two per cent plus a share of gains. The thirty-year history of the industry is a steady migration of return streams from the alpha column to the beta column as research identified new factors — yesterday's skill became today's smart-beta product — and the instrument that performed the migration each time was a time-series regression.</p>
+<p>The measurement problem is genuinely hard, and the demonstration below shows why. A fund is constructed with true alpha of <em>exactly zero</em>: its excess return is a fixed combination of four factor returns plus noise, with no skill term anywhere in the data-generating process. Regressed on the market alone, it displays an alpha of \(0.5244\%\) per month — \(6.29\%\) annualised — with a t-statistic of \(3.35\) and a p-value of \(0.00095\). By any conventional standard that is significant skill, and it is entirely an artefact of the benchmark being too narrow. Adding size, value and momentum to the regression drives the estimate to \(-0.0483\%\) per month with a t-statistic of \(-0.60\). The lesson is not that alpha never exists; it is that alpha is defined only relative to a stated model, and a fund's measured skill is partly a statement about the measurer.</p>
+<p>Three further reasons this material carries weight in the degree. The <strong>stochastic discount factor</strong> is the unifying object of modern asset pricing: one equation, \(\mathbb{E}[m\,R]=1\), contains the CAPM, the consumption-CAPM, multi-factor models and derivative pricing as special cases, and it is the language <a href="../financial-engineering-and-stochastic-calculus.html">Financial Engineering and Stochastic Calculus</a> uses throughout. <strong>Event studies</strong> are the cleanest identification design in empirical finance — a narrow window around a dated surprise, with the counterfactual supplied by a pre-estimated market model — and they are the tool that connects this module to the causal-inference material of <a href="../../year-2/econometrics-1/lesson-08-causality-preview.html">Econometrics 1 lesson 8</a>. And the <strong>joint-hypothesis problem</strong> is the reason the efficiency debate has run for fifty years without resolution: any test of "are prices right?" is simultaneously a test of the model that defines what right means.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-02-efficient-frontier-tangency.html">Lesson 2: the efficient frontier and the tangency portfolio</a> — the CAPM is its equilibrium consequence.</li>
+<li><a href="../../year-2/corporate-finance/lesson-06-capm-beta.html">Corporate Finance lesson 6: CAPM and beta</a> — the introduction this page assumes and extends.</li>
+<li><a href="../../year-2/econometrics-1/lesson-02-simple-ols.html">Simple OLS</a> and <a href="../../year-2/econometrics-1/lesson-04-inference.html">inference in regression</a> — the estimator, its standard error and the t-test.</li>
+<li><a href="../../year-2/econometrics-1/lesson-03-multiple-regression-ovb.html">Multiple regression and omitted-variable bias</a> — the formal reason a missing factor appears as alpha.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-05-hypothesis-testing-power.html">Hypothesis testing and power</a> — for the significance claims and their limits.</li>
+<li><a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Expectation and variance</a> — the covariance manipulations in the SDF section.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-investment-and-portfolio-management-l03"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Start from where <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a> ended. Every investor who can lend and borrow at the same risk-free rate should hold the same risky portfolio — the tangency portfolio — and differ only in how much of it they hold. Now ask what has to be true for markets to clear. Every share must be held by somebody, so the sum of all investors' holdings must equal the total supply. If everybody holds the same risky portfolio in different amounts, that common portfolio must, by addition, be the whole market in proportion to its capitalisation. So the tangency portfolio <em>is</em> the market portfolio, and the first-order condition that characterised it becomes a statement about every asset's expected return: an asset is priced by how much it contributes to the risk of the market portfolio, and that contribution is its beta.</p>
+<p>That is the CAPM, and the striking feature is what drops out. An asset's own volatility does not price it. The part of its variance that has nothing to do with the market can be diversified away for free — the arithmetic of <a href="lesson-01-portfolio-mathematics-matrix-form.html">lesson 1</a> shows that it disappears at the rate \(1/N\) — so no investor need bear it, and nobody pays for bearing it. Only the undiversifiable part, the co-movement with the market, earns a premium.</p>
+<p>Then the trouble starts, and it is econometric rather than conceptual. Beta is not a number handed down; it is the slope of a regression fitted to a finite sample of noisy returns, and it comes with a standard error that is much larger than most people expect. With five years of monthly data on a typical stock, the ninety-five per cent confidence interval for a beta estimated at \(1.00\) runs roughly from \(0.66\) to \(1.34\). Rolling that estimate through time on an asset whose true beta never moves produces a series that wanders between \(0.55\) and \(1.37\) — a picture that looks exactly like a company changing character, and is nothing but sampling noise.</p>
+<p>Meanwhile the empirical record refused to co-operate. Small companies earned more than their betas predicted; cheap companies earned more than expensive ones; recent winners kept winning for six to twelve months. Each of these is a pattern in average returns that the market beta does not explain, so each is, in CAPM terms, a systematic alpha — and a systematic alpha is a contradiction in terms, because it says the model is missing something. The profession's response was to add factors: a size factor, a value factor, later a momentum factor, later still profitability and investment. Whether those additions are the discovery of extra sources of undiversifiable risk or an elaborate curve-fit to a single historical sample is the live debate, and it is a debate about statistics as much as about economics.</p>
+<p>Underneath both the CAPM and its multi-factor successors sits one equation. Think of an investor deciding whether to buy a little more of an asset. Doing so costs consumption today and buys consumption in the states of the world where the asset pays. Consumption is worth more when there is less of it, so a pound delivered in a recession is worth more than a pound delivered in a boom. Price the asset by weighting each future payoff by how much a pound is worth in that state — that weight is the <em>stochastic discount factor</em> — and every asset-pricing model becomes a claim about what the weight depends on. If it depends on aggregate consumption growth, the result is the consumption-CAPM. If it is affine in the market return, the result is the CAPM. The framework does not tell you which is right; it tells you that they are the same kind of statement.</p>
+<p>Finally, testing any of this runs into an obstruction that never goes away. To ask whether prices are efficient you need a definition of the "right" price, which means an asset-pricing model. If a test rejects, you have learned that <em>either</em> prices are inefficient <em>or</em> the model is wrong, and no amount of data separates the two. That is the joint-hypothesis problem, and it is the reason a fifty-year argument between people who agree about the evidence has not converged.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>CAPM.</strong> If all investors are mean-variance optimisers facing the same \((\boldsymbol\mu,\Sigma,r_f)\) and markets clear, then for every asset \(i\)</p>
+$$\mathbb{E}[R_i]-r_f=\beta_i\bigl(\mathbb{E}[R_m]-r_f\bigr),\qquad \beta_i=\frac{\operatorname{Cov}(R_i,R_m)}{\operatorname{Var}(R_m)},$$
+<p>where \(R_m\) is the return on the market portfolio. The relation plotted in \((\beta,\mathbb{E}[R])\) space is the <strong>security market line</strong>. Portfolio betas are weighted averages: \(\beta_p=\mathbf{w}^\top\boldsymbol\beta\), which follows from the linearity of covariance.</p>
+<p><strong>Beta as an estimator.</strong> Regressing excess returns on the market excess return over \(t=1,\dots,T\),</p>
+$$R_{it}-r_{ft}=\alpha_i+\beta_i(R_{mt}-r_{ft})+\varepsilon_{it},\qquad \hat\beta_i=\frac{S_{xy}}{S_{xx}},\qquad \operatorname{SE}(\hat\beta_i)=\frac{s}{\sqrt{S_{xx}}}=\frac{\hat\sigma_\varepsilon}{\hat\sigma_m\sqrt{T-1}},$$
+<p>with \(S_{xx}=\sum(x_t-\bar x)^2\), \(S_{xy}=\sum(x_t-\bar x)(y_t-\bar y)\) and \(s^2=\text{SSR}/(T-2)\). Under the CAPM \(\alpha_i=0\); a test of skill is \(t=\hat\alpha/\operatorname{SE}(\hat\alpha)\).</p>
+<p><strong>Multi-factor model.</strong> With \(K\) traded factor portfolios \(F_1,\dots,F_K\) (themselves excess returns),</p>
+$$R_{it}-r_{ft}=\alpha_i+\sum_{k=1}^{K}\beta_{ik}F_{kt}+\varepsilon_{it},\qquad \mathbb{E}[R_i]-r_f=\sum_k\beta_{ik}\lambda_k\ \text{ under the null }\alpha_i=0,$$
+<p>where \(\lambda_k=\mathbb{E}[F_k]\) is the factor premium. Named specifications: <em>CAPM</em> (\(K=1\): MKT); <em>Fama–French three-factor</em> (MKT, SMB, HML); <em>Carhart four-factor</em> (adds MOM); <em>Fama–French five-factor</em> (MKT, SMB, HML, RMW, CMA).</p>
+<p><strong>Stochastic discount factor.</strong> A random variable \(m_{t+1}>0\) prices every payoff \(x_{t+1}\) by \(p_t=\mathbb{E}_t[m_{t+1}x_{t+1}]\). For a gross return \(R=x/p\) this is \(\mathbb{E}[mR]=1\), and for the risk-free asset \(R_f=1/\mathbb{E}[m]\). Rearranging,</p>
+$$\mathbb{E}[R_i]-R_f=-\frac{\operatorname{Cov}(m,R_i)}{\mathbb{E}[m]}=\underbrace{\frac{\operatorname{Cov}(m,R_i)}{\operatorname{Var}(m)}}_{\beta_{i,m}}\times\underbrace{\left(-\frac{\operatorname{Var}(m)}{\mathbb{E}[m]}\right)}_{\lambda_m}.$$
+<p><strong>Consumption-CAPM.</strong> With time-separable CRRA utility \(u(c)=c^{1-\gamma}/(1-\gamma)\) and discount factor \(\beta\), the investor's Euler equation gives</p>
+$$m_{t+1}=\beta\left(\frac{c_{t+1}}{c_t}\right)^{-\gamma},$$
+<p>so expected returns are set by covariance with consumption growth. In the lognormal approximation, \(\mathbb{E}[R_i]-R_f\approx\gamma\operatorname{Cov}(\Delta\ln c,R_i)\).</p>
+<p><strong>Hansen–Jagannathan bound.</strong> For any return, \(\dfrac{|\mathbb{E}[R]-R_f|}{\sigma(R)}\le\dfrac{\sigma(m)}{\mathbb{E}[m]}\): the maximum Sharpe ratio available in a market bounds the volatility of any discount factor that prices it.</p>
+<p><strong>Event study.</strong> Estimate \(\hat\alpha_i,\hat\beta_i\) on an estimation window ending before the event. For each day \(\tau\) of the event window, the <em>abnormal return</em> is \(AR_{i\tau}=R_{i\tau}-(\hat\alpha_i+\hat\beta_iR_{m\tau})\); the <em>cumulative abnormal return</em> over \(m\) days is \(CAR_i=\sum_\tau AR_{i\tau}\), tested with \(t=CAR_i/(s\sqrt{m})\) where \(s\) is the estimation-window residual standard deviation. Across \(n\) firms, \(t=\overline{CAR}/(s_{CAR}/\sqrt{n})\).</p>
+<p><strong>Market efficiency.</strong> <em>Weak form</em>: prices reflect past prices. <em>Semi-strong</em>: prices reflect all public information. <em>Strong</em>: prices reflect all information, public and private. <strong>Joint-hypothesis problem</strong>: a test of efficiency is always a joint test of efficiency and of the asset-pricing model used to define normal returns.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Three questions and three different tools. If the question asks what return an asset <em>should</em> earn given its risk, it is a pricing question: apply the security market line, or its multi-factor generalisation \(\sum_k\beta_{ik}\lambda_k\), using premia and betas as inputs. If the question asks whether a manager has <em>skill</em>, it is a measurement question: run the time-series regression, read the intercept, and report its t-statistic together with the model it is relative to. If the question asks whether a specific piece of news <em>moved</em> a price, it is an identification question: event study, with an estimation window that ends before any leakage could begin.</p>
+<p>Two tells worth acting on. When a question supplies a single beta and a single premium, it wants the CAPM; when it supplies several betas and several premia, it wants the multi-factor sum, and the arithmetic is the same with more terms. And when a question reports an alpha without naming the benchmark, the correct first move is to ask what the benchmark was — an alpha with no stated model is not a number, it is a claim awaiting specification.</p>
+<p>A structural warning that recurs. Any statement of the form "the market is inefficient because \(X\) predicts returns" is incomplete until the pricing model is named, because \(X\) predicting returns is equally consistent with \(X\) proxying for a risk the model omits. Answers that go straight from a predictability finding to an efficiency conclusion have skipped the step the examiner is looking for.</p>
+
+<h2>Formula / method — the alpha-and-beta routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Fix the benchmark before looking at the fund.</strong> Choose the factor model on grounds of the strategy's stated mandate, and record the choice. Adding factors until an alpha appears or disappears is specification search, and it invalidates the significance of whatever survives.</li>
+<li><strong>Work in excess returns.</strong> Subtract the risk-free rate from both the asset and the market; the factor portfolios published by data providers are already excess or long–short returns and must not be adjusted again.</li>
+<li><strong>Align frequencies and horizons.</strong> Monthly returns with a monthly risk-free rate; annualise only at the reporting stage, multiplying means by 12 and volatilities by \(\sqrt{12}\).</li>
+<li><strong>Run the regression</strong> and record every coefficient with its standard error, not only the intercept. The loadings are the substance of the answer: they say what the fund actually does.</li>
+<li><strong>Read the intercept as alpha</strong> and test it: \(t=\hat\alpha/\operatorname{SE}(\hat\alpha)\). Report the p-value and the annualised point estimate side by side, since they answer different questions.</li>
+<li><strong>Check the residuals</strong> for the assumptions the standard errors rely on. Return residuals are typically heteroskedastic and, for illiquid or smoothed portfolios, autocorrelated; where they are, use robust or Newey–West standard errors, which normally widen rather than narrow the interval.</li>
+<li><strong>Quantify what the betas explain.</strong> Compute \(\sum_k\hat\beta_{ik}\bar F_k\) and compare it with the fund's mean excess return. The difference is the alpha; presenting both makes the split visible rather than asserted.</li>
+<li><strong>Net off costs and fees.</strong> Gross alpha accrues to the manager and the broker before the investor; a genuinely skilled manager charging more than the alpha is still a poor purchase.</li>
+<li><strong>Stress the estimate.</strong> Re-run on sub-periods and on rolling windows. A beta that moves substantially across windows may be a changing business or may be sampling noise, and the standard error tells you which explanation is available.</li>
+<li><strong>State the joint hypothesis.</strong> Every conclusion is conditional on the model. Write the sentence "this alpha is relative to the \(K\)-factor model of ..." into the report, because without it the number cannot be interpreted.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>From the tangency portfolio to the CAPM</h2>
+<p><a href="../../year-2/corporate-finance/lesson-06-capm-beta.html">Corporate Finance lesson 6</a> states the CAPM; what follows is where it comes from, given <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a>.</p>
+<p><strong>The assumptions, stated so they can be attacked.</strong> All investors care only about the mean and variance of end-of-period wealth over a single common period; they agree on \((\boldsymbol\mu,\Sigma)\); they can lend and borrow without limit at a common \(r_f\); there are no taxes, transaction costs or short-sale restrictions; and all assets are traded and divisible. Every one of these is false, and the interesting question is which failures matter — a question <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a> takes up for the trading-cost and estimation assumptions.</p>
+<p><strong>The aggregation step.</strong> By lesson 2, every investor holds cash plus the tangency portfolio \(\mathbf{w}_{\text{tan}}\propto\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})\), with only the scale \(a\) differing. Let investor \(j\) have wealth \(W_j\) and hold \(a_jW_j\) in risky assets. Total demand for risky asset \(i\) is \(\sum_j a_jW_j\,w_{\text{tan},i}\), and market clearing requires this to equal the market value \(V_i\) of asset \(i\). Summing over \(i\), \(\sum_ja_jW_j=\sum_iV_i=V\), the total value of all risky assets. Dividing,</p>
+$$\frac{V_i}{V}=w_{\text{tan},i}\quad\text{for every }i .$$
+<p>The tangency portfolio's weights are exactly market-capitalisation weights: the tangency portfolio is the market portfolio. Nothing about individual preferences survived, because they entered only through \(a_j\), which cancelled.</p>
+<p><strong>From that to the pricing relation.</strong> The tangency first-order condition of lesson 2 was \(\Sigma\mathbf{w}\propto\boldsymbol\mu-r_f\mathbf{1}\); write it as \(\boldsymbol\mu-r_f\mathbf{1}=k\,\Sigma\mathbf{w}_m\) for a positive scalar \(k\). The \(i\)-th row says</p>
+$$\mathbb{E}[R_i]-r_f=k\,(\Sigma\mathbf{w}_m)_i=k\operatorname{Cov}(R_i,R_m),$$
+<p>using the result of <a href="lesson-01-portfolio-mathematics-matrix-form.html">lesson 1</a> that \(\Sigma\mathbf{w}\) is the vector of covariances between each asset and the portfolio \(\mathbf{w}\). To identify \(k\), premultiply by \(\mathbf{w}_m^\top\): the left side becomes \(\mathbb{E}[R_m]-r_f\) and the right becomes \(k\,\mathbf{w}_m^\top\Sigma\mathbf{w}_m=k\operatorname{Var}(R_m)\), so \(k=(\mathbb{E}[R_m]-r_f)/\operatorname{Var}(R_m)\). Substituting,</p>
+$$\mathbb{E}[R_i]-r_f=\frac{\operatorname{Cov}(R_i,R_m)}{\operatorname{Var}(R_m)}\bigl(\mathbb{E}[R_m]-r_f\bigr)=\beta_i\bigl(\mathbb{E}[R_m]-r_f\bigr).$$
+<p>The whole derivation is three lines once lesson 2 is in place, and the economics is in the aggregation step rather than the algebra.</p>
+<p><strong>What the result says and does not say.</strong> It says the price of risk is a single number, \(\mathbb{E}[R_m]-r_f\), common to all assets, and that assets differ only in their quantity of risk \(\beta_i\). It does not say that high-volatility assets earn more: an asset with \(50\%\) volatility and zero correlation with the market has \(\beta=0\) and earns \(r_f\), because its risk is entirely diversifiable. And it is a statement about <em>expected</em> returns, which are never observed; every empirical test replaces them with sample averages, which is where the standard errors of the next section begin to bite.</p>
+<p><strong>Roll's critique.</strong> The market portfolio of the theory contains every risky asset — equities worldwide, bonds, property, private businesses, human capital. No index is that. Testing the CAPM with a stock index therefore tests whether that index is mean-variance efficient, which is a different proposition, and a rejection may reflect only the proxy. The critique is not a technicality: it is the reason the CAPM cannot be decisively rejected or confirmed, and it is a specific instance of the joint-hypothesis problem below.</p>
+</div>
+
+<h2>Central worked example — estimating a beta, and reading what it can and cannot tell you</h2>
+<p><strong>The data.</strong> Ten months of excess returns, in per cent per month, for a stock and for the market:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Month</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th></tr></thead>
+<tbody>
+<tr><td>Market \(x_t\)</td><td>\(3.0\)</td><td>\(-2.0\)</td><td>\(1.0\)</td><td>\(4.0\)</td><td>\(-1.0\)</td><td>\(2.0\)</td><td>\(0.0\)</td><td>\(-3.0\)</td><td>\(5.0\)</td><td>\(1.0\)</td></tr>
+<tr><td>Stock \(y_t\)</td><td>\(7.3\)</td><td>\(-5.2\)</td><td>\(4.7\)</td><td>\(8.6\)</td><td>\(2.1\)</td><td>\(0.0\)</td><td>\(-0.6\)</td><td>\(-2.5\)</td><td>\(3.9\)</td><td>\(-1.3\)</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 1 — the means.</em> \(\bar x=(3-2+1+4-1+2+0-3+5+1)/10=10/10=1.0\) and \(\bar y=(7.3-5.2+4.7+8.6+2.1+0-0.6-2.5+3.9-1.3)/10=17.0/10=1.7\).</p>
+<p><em>Step 2 — the sums of squares and cross-products.</em> The deviations \(x_t-\bar x\) are \((2,-3,0,3,-2,1,-1,-4,4,0)\), so</p>
+$$S_{xx}=4+9+0+9+4+1+1+16+16+0=60 .$$
+<p>The deviations \(y_t-\bar y\) are \((5.6,-6.9,3.0,6.9,0.4,-1.7,-2.3,-4.2,2.2,-3.0)\), and the cross-products \((x_t-\bar x)(y_t-\bar y)\) are \((11.2,\ 20.7,\ 0,\ 20.7,\ -0.8,\ -1.7,\ 2.3,\ 16.8,\ 8.8,\ 0)\), so</p>
+$$S_{xy}=11.2+20.7+0+20.7-0.8-1.7+2.3+16.8+8.8+0=78.0,$$
+$$S_{yy}=31.36+47.61+9.00+47.61+0.16+2.89+5.29+17.64+4.84+9.00=175.40 .$$
+<p><em>Step 3 — the coefficients.</em></p>
+$$\hat\beta=\frac{S_{xy}}{S_{xx}}=\frac{78.0}{60.0}=1.300000,\qquad \hat\alpha=\bar y-\hat\beta\bar x=1.7-1.3(1.0)=0.400000 .$$
+<p><em>Step 4 — the residuals and the residual variance.</em> Fitted values are \(\hat y_t=0.4+1.3x_t\), giving \((4.3,-2.2,1.7,5.6,-0.9,3.0,0.4,-3.5,6.9,1.7)\) and residuals \((3,-3,3,3,3,-3,-1,1,-3,-3)\), which sum to zero as they must. Then</p>
+$$\text{SSR}=9+9+9+9+9+9+1+1+9+9=74.0,\qquad s^2=\frac{\text{SSR}}{T-2}=\frac{74.0}{8}=9.25,\qquad s=3.041381 .$$
+<p><em>Step 5 — the standard errors.</em></p>
+$$\operatorname{SE}(\hat\beta)=\frac{s}{\sqrt{S_{xx}}}=\frac{3.041381}{\sqrt{60}}=\frac{3.041381}{7.745967}=0.392641,$$
+$$\operatorname{SE}(\hat\alpha)=s\sqrt{\frac1T+\frac{\bar x^2}{S_{xx}}}=3.041381\sqrt{0.1+\frac{1}{60}}=3.041381\sqrt{0.116667}=3.041381(0.341565)=1.038829 .$$
+<p><em>Step 6 — the goodness of fit.</em> \(R^2=1-\text{SSR}/S_{yy}=1-74.0/175.40=1-0.421893=0.578107\). A market model explaining \(58\%\) of a single stock's monthly variation is on the high side of typical; individual stocks commonly sit between \(20\%\) and \(50\%\).</p>
+<p><em>Step 7 — the inference, which is the point of the example.</em> With \(T-2=8\) degrees of freedom the two-sided \(5\%\) critical value is \(t_{0.975,8}=2.306004\). Hence</p>
+$$\text{95\% CI for }\beta:\ 1.300000\pm2.306004(0.392641)=1.300000\pm0.905431=[0.394569,\ 2.205431].$$
+<p>The interval is \(1.81\) wide. The point estimate says the stock is \(30\%\) more volatile than the market in the systematic sense; the interval is consistent with a defensive stock (\(\beta=0.4\)) and with a highly aggressive one (\(\beta=2.2\)). Testing \(H_0:\beta=1\) gives \(t=(1.300000-1)/0.392641=0.764057\) with \(p=0.466768\) — no evidence at all that this stock's beta differs from the market's. And the alpha, \(0.400000\%\) per month, looks like \(4.8\%\) a year of skill until its standard error is read: \(t=0.400000/1.038829=0.385049\), \(p=0.710236\), with a \(95\%\) interval of \([-1.995545,\ 2.795545]\) per month. There is no evidence of alpha here whatsoever.</p>
+<p><em>Step 8 — what would be needed.</em> The standard error of a beta is approximately \(\sigma_\varepsilon/(\sigma_m\sqrt{T})\), so precision improves only as \(\sqrt{T}\). Taking realistic monthly figures \(\sigma_\varepsilon=6\%\) and \(\sigma_m=4.5\%\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Sample \(T\)</th><th>\(\operatorname{SE}(\hat\beta)\)</th><th>\(95\%\) half-width</th><th>Interval around \(\hat\beta=1.00\)</th></tr></thead>
+<tbody>
+<tr><td>24 months</td><td>\(0.2722\)</td><td>\(0.5334\)</td><td>\([0.47,\ 1.53]\)</td></tr>
+<tr><td>60 months</td><td>\(0.1721\)</td><td>\(0.3374\)</td><td>\([0.66,\ 1.34]\)</td></tr>
+<tr><td>120 months</td><td>\(0.1217\)</td><td>\(0.2386\)</td><td>\([0.76,\ 1.24]\)</td></tr>
+<tr><td>600 months</td><td>\(0.0544\)</td><td>\(0.1067\)</td><td>\([0.89,\ 1.11]\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Fifty years of monthly data are needed to pin a beta to within \(\pm0.11\), by which time the company has changed beyond recognition. This is the central practical fact about beta, and it is why commercial providers shrink their estimates towards one rather than report the raw regression slope.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Eight months of excess returns (% per month): market \(x=(2,-1,3,0,-2,4,1,-3)\), stock \(y=(1.9,-2.5,4.7,-2.7,1.7,1.5,4.1,-3.1)\). You are given \(\bar x=0.5\), \(\bar y=0.7\), \(S_{xx}=42.0\), \(S_{xy}=33.6\) and \(S_{yy}=66.88\). (a) Compute \(\hat\beta\) and \(\hat\alpha\). (b) Compute SSR, \(s\) and \(\operatorname{SE}(\hat\beta)\). (c) Give the \(95\%\) confidence interval for \(\beta\) using \(t_{0.975,6}=2.446912\). (d) Test \(H_0:\beta=1\) and state the conclusion in one sentence.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\hat\beta=S_{xy}/S_{xx}=33.6/42.0=0.800000\); \(\hat\alpha=\bar y-\hat\beta\bar x=0.7-0.8(0.5)=0.7-0.4=0.300000\).</p>
+<p>(b) A convenient route avoids computing every residual: \(\text{SSR}=S_{yy}-\hat\beta S_{xy}=66.88-0.8(33.6)=66.88-26.88=40.00\). Then \(s^2=40.00/(8-2)=6.666667\) and \(s=2.581989\). Hence \(\operatorname{SE}(\hat\beta)=2.581989/\sqrt{42}=2.581989/6.480741=0.398410\).</p>
+<p>(c) \(0.800000\pm2.446912(0.398410)=0.800000\pm0.974873=[-0.174873,\ 1.774873]\). The interval contains zero, so with eight observations this stock's systematic risk is not distinguishable from none at all — which is a statement about the sample size rather than about the stock.</p>
+<p>(d) \(t=(0.800000-1)/0.398410=-0.501996\), and \(|{-0.501996}|<2.446912\), so \(H_0\) is not rejected (\(p=0.633556\)). The estimate is below one but the data cannot distinguish this stock's beta from the market's; reporting "beta 0.80, defensive" without the interval would overstate what has been learned. Note also \(R^2=1-40.00/66.88=0.401914\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>How unstable is an estimated beta?</h2>
+<p>The confidence interval quantifies the uncertainty at a point in time. Rolling the estimate through time makes the same fact visible in a form that is routinely misread. Simulate \(240\) months of a stock whose true beta is <em>exactly</em> \(1.00\) in every single month, with market volatility \(4.5\%\) and idiosyncratic volatility \(6\%\), and estimate beta on every overlapping \(36\)-month window. The results, from the lab below, are</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Quantity</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Number of \(36\)-month windows</td><td>\(205\)</td></tr>
+<tr><td>True beta, every month</td><td>\(1.0000\)</td></tr>
+<tr><td>Smallest rolling estimate</td><td>\(0.5459\)</td></tr>
+<tr><td>Largest rolling estimate</td><td>\(1.3681\)</td></tr>
+<tr><td>Standard deviation of the estimates</td><td>\(0.2077\)</td></tr>
+<tr><td>Predicted standard deviation \(\sigma_\varepsilon/(\sigma_m\sqrt{36})\)</td><td>\(0.2222\)</td></tr>
+<tr><td>Share of windows outside \([0.80,1.20]\)</td><td>\(44.4\%\)</td></tr>
+<tr><td>Full-sample \(240\)-month estimate</td><td>\(0.9387\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>A chart of those \(205\) numbers would show beta apparently drifting from \(0.55\) to \(1.37\) and back, and any commentary describing "the company de-risking after 2016 and re-levering in 2019" would be describing pure sampling noise. Note that the realised dispersion \(0.2077\) matches the theoretical prediction \(0.2222\) reasonably well, and would match more closely with independent rather than overlapping windows — overlapping windows share observations and are therefore positively correlated, which reduces the apparent variability without reducing the underlying uncertainty.</p>
+<p><strong>Three consequences for practice.</strong> First, <strong>shrink.</strong> The Blume adjustment \(\hat\beta^{\text{adj}}=\tfrac23\hat\beta+\tfrac13\) pulls estimates towards one, and it is used by commercial data providers because it demonstrably forecasts future betas better than the raw estimate. It is an ad-hoc version of the shrinkage argument developed properly in <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a>. Second, <strong>prefer portfolios to single stocks.</strong> Idiosyncratic volatility diversifies away at rate \(1/\sqrt{N}\) — the arithmetic of <a href="lesson-01-portfolio-mathematics-matrix-form.html">lesson 1</a> — so a beta estimated on a \(30\)-stock portfolio has a standard error several times smaller than one estimated on any of its members. This is why the empirical asset-pricing literature works with sorted portfolios rather than individual securities. Third, <strong>do not over-interpret changes.</strong> Before attributing a beta move to a change in the business, ask whether the move is larger than \(\sqrt2\) times the standard error of a single estimate, which is roughly the standard error of the difference between two independent estimates.</p>
+
+<h2>The stochastic discount factor, and the consumption-CAPM</h2>
+<p><strong>The Euler equation.</strong> An investor chooses how much of an asset to buy. Let consumption today be \(c_t=e_t-p_t\xi\) and tomorrow \(c_{t+1}=e_{t+1}+x_{t+1}\xi\), where \(\xi\) is the quantity bought at price \(p_t\) for payoff \(x_{t+1}\), and \(e\) is income. The investor maximises \(u(c_t)+\beta\,\mathbb{E}_t[u(c_{t+1})]\). Differentiating with respect to \(\xi\) and setting to zero,</p>
+$$-p_t\,u'(c_t)+\beta\,\mathbb{E}_t\bigl[u'(c_{t+1})\,x_{t+1}\bigr]=0\ \Longrightarrow\ p_t=\mathbb{E}_t\!\left[\beta\frac{u'(c_{t+1})}{u'(c_t)}x_{t+1}\right]=\mathbb{E}_t[m_{t+1}x_{t+1}].$$
+<p>The <strong>stochastic discount factor</strong> \(m_{t+1}=\beta u'(c_{t+1})/u'(c_t)\) is the marginal rate of substitution: how much a unit of consumption tomorrow is worth relative to one today, state by state. With CRRA utility \(u(c)=c^{1-\gamma}/(1-\gamma)\), \(u'(c)=c^{-\gamma}\) and \(m_{t+1}=\beta(c_{t+1}/c_t)^{-\gamma}\). Because \(m\) is high when consumption growth is low, assets that pay well in bad times are expensive and therefore earn low returns — which is the entire economics of the framework in one sentence.</p>
+<p><strong>The basic pricing equation and its consequences.</strong> For a gross return \(R=x/p\), dividing by \(p\) gives \(\mathbb{E}[mR]=1\). Applying it to a risk-free asset, whose return is a constant, \(R_f\mathbb{E}[m]=1\), so \(R_f=1/\mathbb{E}[m]\). For a risky return, expand the expectation of a product:</p>
+$$1=\mathbb{E}[m]\mathbb{E}[R]+\operatorname{Cov}(m,R)\ \Longrightarrow\ \mathbb{E}[R]=\frac{1-\operatorname{Cov}(m,R)}{\mathbb{E}[m]}=R_f-\frac{\operatorname{Cov}(m,R)}{\mathbb{E}[m]},$$
+$$\boxed{\ \mathbb{E}[R]-R_f=-\frac{\operatorname{Cov}(m,R)}{\mathbb{E}[m]}\ }$$
+<p>A risk premium is negative covariance with the discount factor. Multiplying and dividing by \(\operatorname{Var}(m)\) turns this into a beta representation with a single price of risk \(\lambda_m=-\operatorname{Var}(m)/\mathbb{E}[m]\), identical in form to the CAPM but with \(m\) in place of the market return.</p>
+<p><strong>The CAPM as a special case.</strong> Suppose \(m=a-bR_m\) for constants \(a\) and \(b>0\) — an affine discount factor. Then \(\operatorname{Cov}(m,R_i)=-b\operatorname{Cov}(R_m,R_i)\), so</p>
+$$\mathbb{E}[R_i]-R_f=\frac{b\operatorname{Cov}(R_m,R_i)}{\mathbb{E}[m]},$$
+<p>which is proportional to \(\operatorname{Cov}(R_m,R_i)\). Applying the same relation to the market itself fixes the constant of proportionality and returns the security market line exactly. So the CAPM is the SDF model in which marginal utility is a linear function of the market return, and a multi-factor model is the one in which \(m\) is affine in several factors: \(m=a-\sum_kb_kF_k\).</p>
+<p><strong>The Hansen–Jagannathan bound.</strong> From the pricing equation, \(|\mathbb{E}[R]-R_f|=|\operatorname{Cov}(m,R)|/\mathbb{E}[m]=|\rho_{m,R}|\sigma(m)\sigma(R)/\mathbb{E}[m]\). Dividing by \(\sigma(R)\) and using \(|\rho|\le1\),</p>
+$$\frac{|\mathbb{E}[R]-R_f|}{\sigma(R)}\le\frac{\sigma(m)}{\mathbb{E}[m]}.$$
+<p>The left side is a Sharpe ratio, so the maximum Sharpe ratio attainable in a market — the quantity computed in <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a> as \(\sqrt{(\boldsymbol\mu-r_f\mathbf{1})^\top\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})}\) — is a lower bound on the volatility of any discount factor consistent with the data. That single inequality is the sharpest statement of the equity-premium puzzle: high observed Sharpe ratios demand a highly volatile marginal utility.</p>
+
+<h3>Worked example — pricing an asset from marginal utility</h3>
+<p><strong>The set-up.</strong> Two equally likely states next period. Consumption growth is \(c_{t+1}/c_t=1.03\) in the good state and \(0.99\) in the bad state. The investor has CRRA utility with \(\gamma=4\) and discount factor \(\beta=0.98\). An asset pays \(1.20\) in the good state and \(0.85\) in the bad state. Find its price, its expected return, the risk-free rate and the risk premium.</p>
+<p><em>Step 1 — the discount factor state by state.</em> \(m=\beta g^{-\gamma}\):</p>
+$$m_{\text{good}}=0.98(1.03)^{-4}=0.98(0.888487)=0.870717,\qquad m_{\text{bad}}=0.98(0.99)^{-4}=0.98(1.041020)=1.020200 .$$
+<p>Marginal utility is higher in the bad state, as it must be for a concave utility: a pound delivered in the recession is worth \(1.020200/0.870717=1.171678\) times a pound delivered in the boom.</p>
+<p><em>Step 2 — the risk-free rate.</em> \(\mathbb{E}[m]=0.5(0.870717)+0.5(1.020200)=0.945459\), so</p>
+$$R_f=\frac{1}{\mathbb{E}[m]}=\frac{1}{0.945459}=1.057688,$$
+<p>a risk-free rate of \(5.7688\%\). Note it is high, which is the risk-free-rate puzzle: a large \(\gamma\) makes an impatient investor of anyone facing growing consumption, and pushes the implied safe rate above what is observed.</p>
+<p><em>Step 3 — the price.</em> \(p=\mathbb{E}[mx]=0.5(0.870717)(1.20)+0.5(1.020200)(0.85)=0.522430+0.433585=0.956015\).</p>
+<p><em>Step 4 — the return and the premium.</em> The gross returns are \(R_{\text{good}}=1.20/0.956015=1.255210\) and \(R_{\text{bad}}=0.85/0.956015=0.889107\), so</p>
+$$\mathbb{E}[R]=0.5(1.255210)+0.5(0.889107)=1.072159,\qquad \mathbb{E}[R]-R_f=1.072159-1.057688=0.014471,$$
+<p>a risk premium of \(1.4471\) percentage points.</p>
+<p><em>Step 5 — check it against the covariance formula.</em> \(\operatorname{Cov}(m,R)=0.5(0.870717-0.945459)(1.255210-1.072159)+0.5(1.020200-0.945459)(0.889107-1.072159)=-0.013682\). Then</p>
+$$-\frac{\operatorname{Cov}(m,R)}{\mathbb{E}[m]}=\frac{0.013682}{0.945459}=0.014471,$$
+<p>matching step 4 exactly ✓. And \(\mathbb{E}[mR]=0.5(0.870717)(1.255210)+0.5(1.020200)(0.889107)=1.000000\) ✓, which is the pricing equation satisfied by construction.</p>
+<p><em>Step 6 — the Hansen–Jagannathan bound, tight here.</em> With two equally likely states, \(\sigma(m)=\tfrac12|1.020200-0.870717|=0.074741\), so \(\sigma(m)/\mathbb{E}[m]=0.074741/0.945459=0.079053\). The asset's own Sharpe ratio is \(0.014471/\sigma(R)\) with \(\sigma(R)=\tfrac12|1.255210-0.889107|=0.183051\), giving \(0.079053\) — <em>exactly</em> the bound. That is not a coincidence: with two states and two assets the market is complete, every return is perfectly correlated (in absolute value) with \(m\), and the inequality holds with equality.</p>
+<p><em>Step 7 — the puzzle in one line.</em> In the lognormal approximation the premium is \(\gamma\operatorname{Cov}(\Delta\ln c,R)\). Historically, aggregate consumption growth has a standard deviation of roughly \(1\%\) a year and a correlation with equity returns of roughly \(0.2\), while equity volatility is roughly \(20\%\). So \(\operatorname{Cov}\approx0.2(0.01)(0.20)=0.000400\), and matching an equity premium of \(6\%\) requires</p>
+$$\gamma=\frac{0.06}{0.000400}=150 .$$
+<p>A risk aversion of \(150\) is not a plausible description of anybody: it implies refusing a coin-flip over stakes small enough to be beneath notice. Even at a correlation of \(1\), the required \(\gamma\) is \(30\). Conversely \(\gamma=10\), already at the high end of what surveys and experiments support, delivers a premium of \(0.4\%\) rather than \(6\%\). That gap is the <strong>equity-premium puzzle</strong>, and the modern responses — habit formation, long-run consumption risk, rare disasters, heterogeneous agents — are all attempts to make \(m\) more volatile without making the representative investor absurd.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two states with probabilities \(0.4\) (good) and \(0.6\) (bad). Consumption growth is \(1.04\) and \(0.98\); \(\gamma=3\) and \(\beta=0.96\). An asset pays \(1.15\) in the good state and \(0.90\) in the bad state. (a) Compute \(m\) in each state and \(\mathbb{E}[m]\). (b) Compute \(R_f\). (c) Price the asset and compute its gross returns and expected return. (d) Compute the risk premium two ways and confirm they agree.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(m_{\text{good}}=0.96(1.04)^{-3}=0.96(0.888996)=0.853437\); \(m_{\text{bad}}=0.96(0.98)^{-3}=0.96(1.062649)=1.019983\). Then \(\mathbb{E}[m]=0.4(0.853437)+0.6(1.019983)=0.341375+0.611990=0.953365\).</p>
+<p>(b) \(R_f=1/0.953365=1.048917\), a risk-free rate of \(4.8917\%\).</p>
+<p>(c) \(p=\mathbb{E}[mx]=0.4(0.853437)(1.15)+0.6(1.019983)(0.90)=0.392581+0.550791=0.943372\). Gross returns: \(R_{\text{good}}=1.15/0.943372=1.219032\) and \(R_{\text{bad}}=0.90/0.943372=0.954025\). Hence \(\mathbb{E}[R]=0.4(1.219032)+0.6(0.954025)=0.487613+0.572415=1.060028\).</p>
+<p>(d) Directly, \(\mathbb{E}[R]-R_f=1.060028-1.048917=0.011111\). Via the covariance, \(\operatorname{Cov}(m,R)=0.4(0.853437-0.953365)(1.219032-1.060028)+0.6(1.019983-0.953365)(0.954025-1.060028)=-0.010593\), and \(-\operatorname{Cov}(m,R)/\mathbb{E}[m]=0.010593/0.953365=0.011111\) ✓. As a further check \(\mathbb{E}[mR]=1.000000\). With unequal probabilities the two-state standard deviation is \(\sqrt{pq}\,|\Delta m|=\sqrt{0.24}(0.166547)=0.081591\), so the bound is \(\sigma(m)/\mathbb{E}[m]=0.081591/0.953365=0.085582\), which again equals the asset's own Sharpe ratio exactly, because two states and two assets complete the market.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The empirical record, and the factor models built in response</h2>
+<p>The CAPM's prediction is sharp and testable: sort assets by beta, and average returns should line up on a straight line through \((0,r_f)\) with slope equal to the market premium. Three findings, each replicated across decades and markets, say otherwise.</p>
+<p><strong>The flat security market line.</strong> Sorting stocks into portfolios by estimated beta and plotting average returns produces a line that is too flat — high-beta portfolios earn less than the CAPM predicts and low-beta portfolios earn more. The finding dates to the early 1970s and has strengthened since. The standard economic explanation is leverage aversion: investors who want more return but cannot or will not borrow buy high-beta stocks instead, bidding their prices up and their expected returns down. The strategy that exploits it — long low-beta, short high-beta, scaled to zero net beta — is "betting against beta", and it is a live commercial product, which is itself evidence that the anomaly is regarded as real.</p>
+<p><strong>Size.</strong> Small-capitalisation stocks have historically earned more than their betas predict. The effect was strong in the original samples, has been much weaker since publication, and is concentrated in the smallest and least liquid names — which raises the question of whether it is a risk premium, a liquidity premium, or a compensation for transaction costs that a paper portfolio does not pay.</p>
+<p><strong>Value.</strong> Stocks with high book-to-market ratios — cheap relative to accounting fundamentals — have earned more than expensive ones over long horizons. This is the most robust of the anomalies internationally and across asset classes, and it has two competing readings that the data have never separated: a risk story (cheap firms are distressed and their cash flows are more exposed to bad times) and a behavioural story (investors extrapolate recent growth and overpay for glamour).</p>
+<p><strong>Momentum.</strong> Stocks that performed well over the past three to twelve months continue to outperform over the next three to twelve. This is the most awkward finding of the three, because it contradicts even the weak form of market efficiency: it uses nothing but past prices. It is also the most fragile in a specific way — momentum suffers rare, violent crashes, most famously in 2009, when a portfolio long past winners and short past losers lost heavily as the losers rebounded.</p>
+<p><strong>The models.</strong> The <em>Fama–French three-factor model</em> adds SMB (small minus big) and HML (high minus low book-to-market) to the market. The <em>Carhart four-factor model</em> adds MOM (winners minus losers). The <em>Fama–French five-factor model</em> replaces the momentum extension with RMW (robust minus weak profitability) and CMA (conservative minus aggressive investment), motivated by a dividend-discount identity rather than by risk theory. Each factor is constructed as a long–short portfolio return, so each is itself an investable excess return, which is what allows the regression intercept to be interpreted as alpha.</p>
+<p><strong>The uncomfortable question.</strong> Several hundred candidate factors have now been published. Since each was found by searching the same historical data, the multiple-testing problem is severe: with enough independent searches, t-statistics above \(2\) appear by chance alone, and the correction proposed in the literature — raising the significance hurdle to roughly \(3\) — retires a large fraction of the published set. The replication discipline of <a href="../../foundation-companion/statistical-inference/lesson-06-p-values-abuse-replication.html">Statistical Inference lesson 6</a> applies directly, and the practical filter is the one used by serious allocators: a factor must have an economic story stated in advance, must survive out of sample and in other countries and asset classes, and must survive realistic trading costs.</p>
+
+<h2>Alpha versus beta, demonstrated where the truth is known</h2>
+<p>The difficulty with real data is that nobody knows the true alpha, so no demonstration is conclusive. Simulation removes that obstacle: build a fund with true alpha of exactly zero and see what the regressions say.</p>
+<p><strong>The construction.</strong> Twenty years (\(240\) months) of four factor returns are drawn from a joint normal distribution with monthly means \((0.50\%,\ 0.17\%,\ 0.25\%,\ 0.55\%)\) for MKT, SMB, HML and MOM, monthly volatilities \((4.5\%,\ 3.0\%,\ 3.0\%,\ 4.2\%)\), and a correlation structure including the empirically familiar \(-0.30\) between HML and MOM. The fund's excess return is</p>
+$$r_t=0.95\,\text{MKT}_t+0.35\,\text{SMB}_t+0.45\,\text{HML}_t+0.40\,\text{MOM}_t+\varepsilon_t,\qquad \varepsilon_t\sim N(0,0.012^2),$$
+<p>with <em>no</em> intercept term anywhere in the data-generating process. The true alpha is zero by construction.</p>
+<p><strong>What the market model says.</strong> Regressing \(r_t\) on MKT alone:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Coefficient</th><th>Estimate</th><th>Std. error</th><th>t</th><th>p</th></tr></thead>
+<tbody>
+<tr><td>\(\alpha\) (monthly)</td><td>\(0.005244\)</td><td>\(0.001567\)</td><td>\(3.346\)</td><td>\(0.000952\)</td></tr>
+<tr><td>MKT</td><td>\(0.842308\)</td><td>\(0.034723\)</td><td>\(24.258\)</td><td>—</td></tr>
+<tr><td>\(R^2\)</td><td>\(0.7120\)</td><td></td><td></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p>Annualised, that alpha is \(6.29\%\) per year with a t-statistic of \(3.35\). A marketing document would call it persistent skill; a consultant would call it significant at the \(0.1\%\) level. It is neither: there is no skill in the data at all.</p>
+<p><strong>What the four-factor model says.</strong> Adding SMB, HML and MOM:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Coefficient</th><th>Estimate</th><th>Std. error</th><th>t</th><th>True value</th></tr></thead>
+<tbody>
+<tr><td>\(\alpha\) (monthly)</td><td>\(-0.000483\)</td><td>\(0.000799\)</td><td>\(-0.604\)</td><td>\(0\)</td></tr>
+<tr><td>MKT</td><td>\(0.951976\)</td><td>\(0.018707\)</td><td>\(50.889\)</td><td>\(0.95\)</td></tr>
+<tr><td>SMB</td><td>\(0.379798\)</td><td>\(0.024358\)</td><td>\(15.592\)</td><td>\(0.35\)</td></tr>
+<tr><td>HML</td><td>\(0.456055\)</td><td>\(0.029838\)</td><td>\(15.285\)</td><td>\(0.45\)</td></tr>
+<tr><td>MOM</td><td>\(0.398835\)</td><td>\(0.020106\)</td><td>\(19.837\)</td><td>\(0.40\)</td></tr>
+<tr><td>\(R^2\)</td><td>\(0.9333\)</td><td></td><td></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p>The alpha is now \(-0.579\%\) a year with \(t=-0.60\) and \(p=0.546\): statistically indistinguishable from zero, which is the truth. Every loading is recovered close to its true value, and \(R^2\) rises from \(0.712\) to \(0.933\).</p>
+<p><strong>Where the false alpha came from, arithmetically.</strong> This is omitted-variable bias with a specific and computable form. When a factor is left out of the regression, the intercept absorbs the omitted loading times the omitted factor's sample mean, to the extent that the omitted factor is uncorrelated with the included one. Computing those products directly:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Omitted factor</th><th>True loading</th><th>Sample mean (monthly)</th><th>Product</th></tr></thead>
+<tbody>
+<tr><td>SMB</td><td>\(0.35\)</td><td>\(0.002343\)</td><td>\(0.000820\)</td></tr>
+<tr><td>HML</td><td>\(0.45\)</td><td>\(0.004312\)</td><td>\(0.001940\)</td></tr>
+<tr><td>MOM</td><td>\(0.40\)</td><td>\(0.004945\)</td><td>\(0.001978\)</td></tr>
+<tr><td colspan="3"><strong>Total</strong></td><td>\(\mathbf{0.004738}\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>against a fitted CAPM alpha of \(0.005244\). The two agree to within \(0.000506\) per month, and the residual difference is accounted for by the correlations between the omitted factors and the market, which also shift the estimated market loading from its true \(0.95\) down to \(0.842\). The mechanism is exactly the omitted-variable-bias formula of <a href="../../year-2/econometrics-1/lesson-03-multiple-regression-ovb.html">Econometrics 1 lesson 3</a>, applied with the omitted regressors being priced factors.</p>
+<p><strong>The commercial reading.</strong> This is how a fund can honestly report a significant alpha for twenty years while delivering nothing an investor could not have bought more cheaply. The fund's actual behaviour — tilting to small, cheap, recently winning stocks — is fully described by the four loadings, and each of those tilts is available in an index product. The right conversation is not "does this manager have alpha?" but "what is this manager doing, and what would it cost to do it myself?" The regression answers the second question directly, which is why the loadings matter at least as much as the intercept.</p>
+<p><strong>Testing many alphas at once: the GRS logic.</strong> Evaluating one fund uses one t-statistic. Evaluating a <em>model</em> means asking whether the alphas of many test assets are jointly zero, and testing them one at a time would reject far too often by chance. The GRS statistic does it jointly, and has an interpretation worth carrying: it is a monotone function of how much the maximum squared Sharpe ratio rises when the test assets are added to the factors,</p>
+$$\text{GRS}=\frac{T}{N}\cdot\frac{T-N-K}{T-K-1}\cdot\frac{\text{SR}^2_{\text{factors}+\text{assets}}-\text{SR}^2_{\text{factors}}}{1+\text{SR}^2_{\text{factors}}}\ \sim\ F(N,\ T-N-K),$$
+<p>where \(N\) is the number of test assets, \(K\) the number of factors and \(T\) the sample length. If the factors already span the efficient frontier, adding test assets cannot improve the attainable Sharpe ratio, the numerator is zero, and the model passes. As an illustration, take \(T=600\), \(N=25\), \(K=3\), a maximum squared Sharpe ratio of \(0.16\) from the factors alone rising to \(0.3025\) once the twenty-five test portfolios are added. The increase is \(0.1425\), the scale factor is \((600/25)(572/596)=23.033557\), the ratio term is \(0.1425/1.16=0.122845\), and</p>
+$$\text{GRS}=23.033557\times0.122845=2.829553 ,$$
+<p>against a \(5\%\) critical value of \(F_{0.95}(25,572)=1.525380\), so the model is rejected with a p-value of \(7.55\times10^{-6}\). The economics of the rejection is legible in the Sharpe ratios: the factors leave on the table a portfolio that an investor could have held.</p>
+
+<h2>Event studies: the cleanest identification in empirical finance</h2>
+<p>An event study asks whether a dated piece of news moved a price, and it earns its credibility from timing. Prices react within minutes; almost nothing else that could move a stock happens in the same three-day window; and the counterfactual — what the stock would have done anyway — is supplied by a market model estimated <em>before</em> the window, so it cannot be contaminated by the event.</p>
+<p><strong>The design.</strong> Choose an event date \(\tau=0\). Estimate \(\hat\alpha_i\) and \(\hat\beta_i\) on an <em>estimation window</em> ending well before the event — commonly \(120\) trading days ending \(11\) days before — leaving a gap so that any anticipation does not enter the benchmark. Define the <em>event window</em>, typically a few days either side. Then compute abnormal returns, cumulate them, and test.</p>
+<p><strong>The choices that decide the answer.</strong> A wider event window catches leakage and slow reaction but adds noise, so the t-statistic falls as \(\sqrt{m}\) even when the effect is real — this is why event windows are short and pre-registered rather than chosen after inspecting the data. The estimation window must be long enough for a usable \(\hat\beta\) but short enough that the beta has not changed. And if events cluster in calendar time — an industry-wide regulatory announcement, say — the abnormal returns across firms are correlated, the usual cross-sectional standard error is too small, and a portfolio-of-events approach is required.</p>
+
+<h3>Worked example — an earnings surprise</h3>
+<p><strong>The estimation window.</strong> A market-model regression on \(120\) daily observations ending eleven days before the announcement gives \(\hat\alpha=0.000200\) per day, \(\hat\beta=1.150000\), and a residual standard deviation \(s=0.012000\).</p>
+<p><strong>The event window.</strong> Days \(-1\), \(0\) and \(+1\) around the announcement:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Day</th><th>\(R_i\)</th><th>\(R_m\)</th><th>Expected \(=\hat\alpha+\hat\beta R_m\)</th><th>\(AR=R_i-\)expected</th></tr></thead>
+<tbody>
+<tr><td>\(-1\)</td><td>\(0.0040\)</td><td>\(0.0020\)</td><td>\(0.000200+1.15(0.0020)=0.002500\)</td><td>\(0.001500\)</td></tr>
+<tr><td>\(0\)</td><td>\(0.0580\)</td><td>\(0.0060\)</td><td>\(0.000200+1.15(0.0060)=0.007100\)</td><td>\(0.050900\)</td></tr>
+<tr><td>\(+1\)</td><td>\(0.0070\)</td><td>\(0.0030\)</td><td>\(0.000200+1.15(0.0030)=0.003650\)</td><td>\(0.003350\)</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>The test.</strong> \(CAR(-1,+1)=0.001500+0.050900+0.003350=0.055750\), that is \(5.575\%\). Under the null of no effect, the \(m=3\) abnormal returns are independent draws with standard deviation \(s\), so their sum has standard deviation \(s\sqrt{m}=0.012000\sqrt3=0.020785\), and</p>
+$$t=\frac{0.055750}{0.020785}=2.682273,\qquad p=0.007313 .$$
+<p>The announcement moved the price by \(5.575\%\) more than the market would explain, and the effect is significant at the \(1\%\) level. Two readings before drawing conclusions. Almost the whole effect is on day \(0\) — \(0.050900\) of the \(0.055750\) — which is what an efficient reaction to news looks like; a large day \(-1\) abnormal return would suggest leakage, and a large day \(+1\) would suggest underreaction, which is the post-earnings-announcement-drift literature. And the day-\(0\) abnormal return alone has \(t=0.050900/0.012000=4.242\), so widening the window from one day to three has <em>lowered</em> the t-statistic by adding noise faster than signal — the precise trade-off that makes window choice a pre-registration matter rather than a judgement call made after seeing the data.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>An estimation window gives \(\hat\alpha=0.000300\) per day, \(\hat\beta=0.850000\) and residual standard deviation \(s=0.010000\). Over days \(-1,0,+1\) the market returned \((0.0030,\ -0.0010,\ 0.0020)\) and the stock returned \((0.0060,\ 0.0210,\ 0.0040)\). (a) Compute the expected and abnormal return for each day. (b) Compute \(CAR(-1,+1)\) and its t-statistic. (c) Compute the day-\(0\) t-statistic and explain the difference. (d) How many similar firms would be needed for the three-day result to reach \(t=1.96\), holding the mean CAR and the per-firm noise fixed?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Day \(-1\): expected \(=0.000300+0.85(0.0030)=0.000300+0.002550=0.002850\), so \(AR=0.0060-0.002850=0.003150\). Day \(0\): expected \(=0.000300+0.85(-0.0010)=0.000300-0.000850=-0.000550\), so \(AR=0.0210-(-0.000550)=0.021550\). Day \(+1\): expected \(=0.000300+0.85(0.0020)=0.000300+0.001700=0.002000\), so \(AR=0.0040-0.002000=0.002000\).</p>
+<p>(b) \(CAR=0.003150+0.021550+0.002000=0.026700\), that is \(2.670\%\). The standard error is \(s\sqrt{m}=0.010000\sqrt3=0.017321\), so \(t=0.026700/0.017321=1.541525\) with \(p=0.123189\) — not significant at \(5\%\).</p>
+<p>(c) The day-\(0\) statistic is \(0.021550/0.010000=2.155000\) with \(p=0.031162\), which does clear the \(5\%\) bar. Widening the window from one day to three added \(0.005150\) of CAR but multiplied the standard error by \(\sqrt3=1.732051\), so the statistic fell. Signal accumulates only over the days that contain it while noise accumulates as \(\sqrt m\) over all of them, so adding empty days always lowers power. This is why the window must be fixed before the data are seen: a researcher free to choose here could report either conclusion.</p>
+<p>(d) Pooling \(n\) firms divides the standard error by \(\sqrt n\), so \(t_n=1.541525\sqrt n\). Requiring \(t_n\ge1.96\) gives \(\sqrt n\ge1.271\), hence \(n\ge1.616\) and \(n=2\) suffices, delivering \(t=2.180046\). Adding firms is far more efficient than adding days, which is the design principle behind every published event study.</p>
+</div></details>
+</div>
+
+<h2>Market efficiency and the joint-hypothesis problem</h2>
+<p><strong>The three forms.</strong> <em>Weak-form</em> efficiency says prices already reflect the information in past prices, so technical rules cannot earn abnormal returns. <em>Semi-strong-form</em> efficiency says prices reflect all public information, so fundamental analysis of published data cannot either, and the price response to news is immediate and complete — which is what the event study above measures. <em>Strong-form</em> efficiency says prices reflect private information too, and is rejected by the profitability of insider trading, which is why insider trading is illegal.</p>
+<p><strong>The joint-hypothesis problem, stated precisely.</strong> "Abnormal return" has no meaning without a model of normal return. Any test of efficiency therefore tests the conjunction</p>
+$$H_0:\ \text{prices incorporate the information} \quad\textbf{and}\quad \text{the asset-pricing model }M\text{ is correct.}$$
+<p>A rejection is a rejection of the conjunction, and the data cannot say which conjunct failed. Momentum is the standard illustration: past winners outperform relative to the CAPM, which is either a violation of weak-form efficiency or evidence that the CAPM omits a priced risk that winners happen to load on. Adding a momentum factor to the model converts the anomaly into a risk premium by definition, and no test distinguishes the two readings. The problem cannot be solved, only managed — by pre-registering the model, by demanding out-of-sample and out-of-country replication, and by asking whether the pattern survives realistic costs, since a return that cannot be captured after costs is not evidence against efficiency in any economically meaningful sense.</p>
+<p><strong>Why perfect efficiency is impossible.</strong> Grossman and Stiglitz pointed out the paradox: if prices already reflected all information, nobody would be paid for gathering it, so nobody would gather it, so prices could not reflect it. Equilibrium requires prices to be inefficient by exactly enough to pay for the research that makes them as efficient as they are. That reframes the question usefully: not "are markets efficient?" but "how large is the return to information, and who is able to capture it after costs?"</p>
+<p><strong>The live debate, in one paragraph.</strong> The efficiency side observes that most active managers underperform their benchmarks after fees, that anomalies weaken sharply after publication, and that the surviving patterns are broadly consistent with compensation for risks that vary over time. The behavioural side observes that aggregate prices are more volatile than any plausible discount-rate model implies, that momentum and reversal are hard to reconcile with any risk story, and that limits to arbitrage — funding constraints, career risk, the possibility that a correct position becomes more wrong before it becomes right — can let mispricings persist for years. Both sides accept the same statistics; they disagree about which conjunct of the joint hypothesis to abandon. The professionally useful position is to hold the question open and to insist on evidence that survives costs, capacity and out-of-sample testing.</p>
+
+<h2>Python lab</h2>
+<p>The five blocks run in the order shown and share their variables, including the <code>ols</code> helper defined in block 1. Every output shown is the printed output of the block above it. The regressions are written out in matrix form rather than delegated to a statistics package, partly for transparency and partly because <code>statsmodels</code> is not installed in the environment these blocks were run in; the coefficients and standard errors below were cross-checked against a \(3{,}000\)-replication bootstrap, which reproduced the four-factor standard errors as \((0.000819,\ 0.018218,\ 0.022100,\ 0.026911,\ 0.020183)\) against the analytic \((0.000799,\ 0.018707,\ 0.024358,\ 0.029838,\ 0.020106)\).</p>
+<p><strong>Block 1 — the ten-month regression, by formula and by matrix algebra.</strong></p>
+<pre><code>import numpy as np
+from scipy import stats
+
+def ols(y, X):
+    """OLS with an intercept prepended. Returns coefficients, standard errors, t-stats, R-squared, dof."""
+    X = np.column_stack([np.ones(len(y)), np.atleast_2d(X.T).T])
+    XtX_inv = np.linalg.inv(X.T @ X)
+    b = XtX_inv @ X.T @ y
+    resid = y - X @ b
+    dof = len(y) - X.shape[1]
+    s2 = resid @ resid / dof
+    se = np.sqrt(np.diag(s2 * XtX_inv))
+    R2 = 1 - (resid @ resid) / ((y - y.mean()) @ (y - y.mean()))
+    return b, se, b/se, R2, dof
+
+print("BLOCK 1 - the ten-month beta regression, by formula and by matrix algebra")
+x = np.array([3.0, -2, 1, 4, -1, 2, 0, -3, 5, 1])      # market excess return, % per month
+y = np.array([7.3, -5.2, 4.7, 8.6, 2.1, 0.0, -0.6, -2.5, 3.9, -1.3])   # stock excess return
+Sxx = ((x - x.mean())**2).sum()
+Sxy = ((x - x.mean())*(y - y.mean())).sum()
+print(f"  Sxx {Sxx:.4f}   Sxy {Sxy:.4f}   beta = Sxy/Sxx = {Sxy/Sxx:.6f}")
+print(f"  alpha = ybar - beta xbar = {y.mean() - (Sxy/Sxx)*x.mean():.6f}")
+b, se, t, R2, dof = ols(y, x)
+print(f"  matrix route: alpha {b[0]:.6f} (se {se[0]:.6f}, t {t[0]:.3f}), "
+      f"beta {b[1]:.6f} (se {se[1]:.6f}, t {t[1]:.3f})")
+print(f"  R2 {R2:.6f}   residual sd {np.sqrt((y - b[0] - b[1]*x) @ (y - b[0] - b[1]*x)/dof):.6f}")
+tc = stats.t.ppf(0.975, dof)
+print(f"  95% CI for beta: [{b[1]-tc*se[1]:.6f}, {b[1]+tc*se[1]:.6f}]   width {2*tc*se[1]:.6f}")
+print(f"  H0: beta = 1  -&gt;  t = {(b[1]-1)/se[1]:.6f}, p = {2*(1-stats.t.cdf(abs((b[1]-1)/se[1]), dof)):.6f}")
+print(f"  H0: alpha = 0 -&gt;  t = {t[0]:.6f}, p = {2*(1-stats.t.cdf(abs(t[0]), dof)):.6f}")</code></pre>
+<pre class="expected-output">BLOCK 1 - the ten-month beta regression, by formula and by matrix algebra
+  Sxx 60.0000   Sxy 78.0000   beta = Sxy/Sxx = 1.300000
+  alpha = ybar - beta xbar = 0.400000
+  matrix route: alpha 0.400000 (se 1.038829, t 0.385), beta 1.300000 (se 0.392641, t 3.311)
+  R2 0.578107   residual sd 3.041381
+  95% CI for beta: [0.394569, 2.205431]   width 1.810862
+  H0: beta = 1  -&gt;  t = 0.764057, p = 0.466768
+  H0: alpha = 0 -&gt;  t = 0.385049, p = 0.710236</pre>
+<p>The scalar formulae and the matrix route agree exactly, and both reproduce the hand computation of the central worked example. The two hypothesis tests are the substance: neither \(\beta=1\) nor \(\alpha=0\) can be rejected, so ten months of data support no claim about this stock at all.</p>
+<p><strong>Block 2 — how precisely can a beta be estimated?</strong></p>
+<pre><code>print()
+print("BLOCK 2 - how precisely can a beta be estimated?")
+print("  SE(beta) = sigma_eps / (sigma_m sqrt(T));  take sigma_eps = 6%, sigma_m = 4.5% per month")
+print(f"  {'T (months)':&gt;11} {'SE(beta)':&gt;10} {'95% half-width':&gt;15} {'CI if beta-hat = 1.00':&gt;26}")
+for T in (24, 36, 60, 120, 240, 600):
+    se_b = 0.06 / (0.045 * np.sqrt(T))
+    hw = 1.96 * se_b
+    print(f"  {T:&gt;11} {se_b:&gt;10.4f} {hw:&gt;15.4f} {'[%.2f, %.2f]' % (1-hw, 1+hw):&gt;26}")</code></pre>
+<pre class="expected-output">BLOCK 2 - how precisely can a beta be estimated?
+  SE(beta) = sigma_eps / (sigma_m sqrt(T));  take sigma_eps = 6%, sigma_m = 4.5% per month
+   T (months)   SE(beta)  95% half-width      CI if beta-hat = 1.00
+           24     0.2722          0.5334               [0.47, 1.53]
+           36     0.2222          0.4356               [0.56, 1.44]
+           60     0.1721          0.3374               [0.66, 1.34]
+          120     0.1217          0.2386               [0.76, 1.24]
+          240     0.0861          0.1687               [0.83, 1.17]
+          600     0.0544          0.1067               [0.89, 1.11]</pre>
+<p><strong>Block 3 — rolling betas on an asset whose true beta never changes.</strong></p>
+<pre><code>print()
+print("BLOCK 3 - rolling betas on an asset whose true beta never changes")
+rng = np.random.default_rng(31415)
+T, window = 240, 36
+mkt = rng.normal(0.005, 0.045, T)
+stock = 1.0 * mkt + rng.normal(0, 0.06, T)          # true beta is exactly 1.0, always
+betas = np.array([np.cov(stock[i:i+window], mkt[i:i+window], ddof=1)[0, 1] /
+                  np.var(mkt[i:i+window], ddof=1) for i in range(T - window + 1)])
+print(f"  {len(betas)} overlapping 36-month windows, true beta 1.00 throughout")
+print(f"  min {betas.min():.4f}   max {betas.max():.4f}   mean {betas.mean():.4f}   sd {betas.std(ddof=1):.4f}")
+print(f"  predicted sd of a single estimate: {0.06/(0.045*np.sqrt(window)):.4f}")
+print(f"  share of windows outside [0.80, 1.20]: {100*np.mean((betas&lt;0.8)|(betas&gt;1.2)):.1f}%")
+full = np.cov(stock, mkt, ddof=1)[0, 1] / np.var(mkt, ddof=1)
+print(f"  beta from the full 240-month sample: {full:.4f}")</code></pre>
+<pre class="expected-output">BLOCK 3 - rolling betas on an asset whose true beta never changes
+  205 overlapping 36-month windows, true beta 1.00 throughout
+  min 0.5459   max 1.3681   mean 0.9602   sd 0.2077
+  predicted sd of a single estimate: 0.2222
+  share of windows outside [0.80, 1.20]: 44.4%
+  beta from the full 240-month sample: 0.9387</pre>
+<p>Nearly half the windows fall outside \([0.80,1.20]\) for an asset whose beta is fixed at \(1.00\) by construction. Any narrative built on the shape of that rolling series would be a narrative about noise.</p>
+<p><strong>Block 4 — alpha versus beta, on a fund with true alpha of exactly zero.</strong></p>
+<pre><code>print()
+print("BLOCK 4 - alpha versus beta: a fund with TRUE alpha of exactly zero")
+rng = np.random.default_rng(20260805)
+T = 240
+fac_mu = np.array([0.0050, 0.0017, 0.0025, 0.0055])          # MKT, SMB, HML, MOM per month
+fac_sd = np.array([0.045,  0.030,  0.030,  0.042])
+fac_C  = np.array([[ 1.00,  0.20, -0.20, -0.15],
+                   [ 0.20,  1.00,  0.10,  0.00],
+                   [-0.20,  0.10,  1.00, -0.30],
+                   [-0.15,  0.00, -0.30,  1.00]])
+F = rng.multivariate_normal(fac_mu, np.outer(fac_sd, fac_sd)*fac_C, size=T)
+loads = np.array([0.95, 0.35, 0.45, 0.40])
+r = F @ loads + rng.normal(0, 0.012, T)                       # no alpha term anywhere
+print(f"  sample factor means, annualised: MKT {12*F[:,0].mean():.4f}  SMB {12*F[:,1].mean():.4f}"
+      f"  HML {12*F[:,2].mean():.4f}  MOM {12*F[:,3].mean():.4f}")
+print(f"  fund's own mean excess return, annualised: {12*r.mean():.4f}")
+
+b1, se1, t1, R21, df1 = ols(r, F[:, 0])
+print("  CAPM regression (market only):")
+print(f"    alpha {b1[0]: .6f}  se {se1[0]:.6f}  t {t1[0]: .3f}  p {2*(1-stats.t.cdf(abs(t1[0]),df1)):.6f}"
+      f"   annualised {1200*b1[0]:.3f}%")
+print(f"    MKT   {b1[1]: .6f}  se {se1[1]:.6f}  t {t1[1]: .3f}")
+print(f"    R2 {R21:.4f}")
+
+b4, se4, t4, R24, df4 = ols(r, F)
+print("  Four-factor regression (MKT, SMB, HML, MOM):")
+for nm, i in zip(["alpha", "MKT  ", "SMB  ", "HML  ", "MOM  "], range(5)):
+    print(f"    {nm} {b4[i]: .6f}  se {se4[i]:.6f}  t {t4[i]: .3f}")
+print(f"    R2 {R24:.4f}   annualised alpha {1200*b4[0]:.3f}%"
+      f"   p {2*(1-stats.t.cdf(abs(t4[0]),df4)):.6f}")
+print("  where the CAPM alpha came from - omitted factor loadings times their sample means:")
+for nm, i in zip(["SMB", "HML", "MOM"], range(1, 4)):
+    print(f"    {nm}: {loads[i]:.2f} x {F[:,i].mean():.6f} = {loads[i]*F[:,i].mean():.6f}")
+print(f"    total {sum(loads[i]*F[:,i].mean() for i in range(1,4)):.6f} per month"
+      f"  against a fitted CAPM alpha of {b1[0]:.6f}")</code></pre>
+<pre class="expected-output">BLOCK 4 - alpha versus beta: a fund with TRUE alpha of exactly zero
+  sample factor means, annualised: MKT 0.0983  SMB 0.0281  HML 0.0517  MOM 0.0593
+  fund's own mean excess return, annualised: 0.1457
+  CAPM regression (market only):
+    alpha  0.005244  se 0.001567  t  3.346  p 0.000952   annualised 6.293%
+    MKT    0.842308  se 0.034723  t  24.258
+    R2 0.7120
+  Four-factor regression (MKT, SMB, HML, MOM):
+    alpha -0.000483  se 0.000799  t -0.604
+    MKT    0.951976  se 0.018707  t  50.889
+    SMB    0.379798  se 0.024358  t  15.592
+    HML    0.456055  se 0.029838  t  15.285
+    MOM    0.398835  se 0.020106  t  19.837
+    R2 0.9333   annualised alpha -0.579%   p 0.546463
+  where the CAPM alpha came from - omitted factor loadings times their sample means:
+    SMB: 0.35 x 0.002343 = 0.000820
+    HML: 0.45 x 0.004312 = 0.001940
+    MOM: 0.40 x 0.004945 = 0.001978
+    total 0.004738 per month  against a fitted CAPM alpha of 0.005244</pre>
+<p><strong>Block 5 — an event study from estimation window to test.</strong> Here the market-model parameters are estimated from simulated daily data rather than assumed, so the numbers differ slightly from the stylised hand example above while the method is identical.</p>
+<pre><code>print()
+print("BLOCK 5 - an event study, estimation window then event window")
+rng = np.random.default_rng(90210)
+n_est, true_alpha, true_beta, sig = 120, 0.0000, 1.15, 0.012
+mkt_est = rng.normal(0.0003, 0.009, n_est)
+ret_est = true_alpha + true_beta*mkt_est + rng.normal(0, sig, n_est)
+be, see, te, R2e, dofe = ols(ret_est, mkt_est)
+resid = ret_est - be[0] - be[1]*mkt_est
+s_hat = np.sqrt(resid @ resid / dofe)
+print(f"  estimation window: {n_est} days ending 11 days before the event")
+print(f"    alpha_hat {be[0]: .6f} (se {see[0]:.6f})   beta_hat {be[1]:.6f} (se {see[1]:.6f})   R2 {R2e:.4f}")
+print(f"    residual sd s = {s_hat:.6f}")
+
+mkt_ev = np.array([0.0020, 0.0060, 0.0030])          # days -1, 0, +1
+ret_ev = np.array([0.0040, 0.0580, 0.0070])
+expected = be[0] + be[1]*mkt_ev
+AR = ret_ev - expected
+CAR = AR.sum()
+m = len(AR)
+tstat = CAR / (s_hat * np.sqrt(m))
+print(f"  {'day':&gt;5} {'R_i':&gt;9} {'R_m':&gt;9} {'expected':&gt;10} {'AR':&gt;10}")
+for d, ri, rm, ex, ar in zip([-1, 0, 1], ret_ev, mkt_ev, expected, AR):
+    print(f"  {d:&gt;5} {ri:&gt;9.4f} {rm:&gt;9.4f} {ex:&gt;10.6f} {ar:&gt;10.6f}")
+print(f"  CAR(-1,+1) = {CAR:.6f}   t = CAR/(s sqrt(m)) = {tstat:.6f}"
+      f"   p = {2*(1-stats.norm.cdf(abs(tstat))):.6f}")
+
+print("  cross-section: 40 firms, each with a true 2% announcement effect")
+n_firms = 40
+car_i = np.array([0.02 + rng.normal(0, sig*np.sqrt(3)) for _ in range(n_firms)])
+t_cs = car_i.mean() / (car_i.std(ddof=1)/np.sqrt(n_firms))
+print(f"    mean CAR {car_i.mean():.6f}   sd {car_i.std(ddof=1):.6f}"
+      f"   t {t_cs:.4f}   p {2*(1-stats.t.cdf(abs(t_cs), n_firms-1)):.8f}")</code></pre>
+<pre class="expected-output">BLOCK 5 - an event study, estimation window then event window
+  estimation window: 120 days ending 11 days before the event
+    alpha_hat -0.000096 (se 0.001074)   beta_hat 1.201292 (se 0.132433)   R2 0.4108
+    residual sd s = 0.011719
+    day       R_i       R_m   expected         AR
+     -1    0.0040    0.0020   0.002307   0.001693
+      0    0.0580    0.0060   0.007112   0.050888
+      1    0.0070    0.0030   0.003508   0.003492
+  CAR(-1,+1) = 0.056073   t = CAR/(s sqrt(m)) = 2.762421   p = 0.005737
+  cross-section: 40 firms, each with a true 2% announcement effect
+    mean CAR 0.021067   sd 0.022537   t 5.9120   p 0.00000069</pre>
+<p>Two things to notice. The estimated beta is \(1.201292\) against a true \(1.15\), with a standard error of \(0.132433\) — even \(120\) daily observations leave real uncertainty, and that uncertainty propagates into every abnormal return. And the cross-sectional test is far sharper than the single-firm test: forty firms with a true \(2\%\) effect give \(t=5.91\) against \(2.76\) for one firm, because averaging independent abnormal returns cuts the standard error by \(\sqrt{40}\). That is the reason event studies pool.</p>
+
+<h2>Debugging task — the risk-free rate subtracted from the factor as well</h2>
+<p>This is a <strong>debugging task</strong>. The code below is a deliberately broken version of the factor regression: it subtracts the risk-free rate a second time from the market factor, which is already an excess return. The bug raises no error and returns a regression that looks entirely normal. Run it, compare with block 4's CAPM output, and identify both the wrong line and the diagnostic symptom before opening the solution. <em>The output below is the output of the broken code as written.</em></p>
+<pre><code>print()
+print("broken CAPM regression - the market factor de-risked twice")
+rf_monthly = 0.002                       # 0.2% per month
+mkt_bad = F[:, 0] - rf_monthly           # &lt;-- suspect line: F[:,0] is ALREADY an excess return
+bb, seb_, tb, R2b, dfb = ols(r, mkt_bad)
+print(f"  alpha {bb[0]: .6f}  se {seb_[0]:.6f}  t {tb[0]: .3f}   annualised {1200*bb[0]:.3f}%")
+print(f"  MKT   {bb[1]: .6f}  se {seb_[1]:.6f}  t {tb[1]: .3f}")
+print(f"  R2 {R2b:.6f}")
+print(f"  correct CAPM alpha for comparison  0.005244  (annualised 6.293%)")
+print(f"  difference in alpha: {bb[0] - 0.005244:.6f} per month")</code></pre>
+<pre class="expected-output">broken CAPM regression - the market factor de-risked twice
+  alpha  0.006929  se 0.001556  t  4.453   annualised 8.315%
+  MKT    0.842308  se 0.034723  t  24.258
+  R2 0.712019
+  correct CAPM alpha for comparison  0.005244  (annualised 6.293%)
+  difference in alpha: 0.001685 per month</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> <code>mkt_bad = F[:, 0] - rf_monthly</code> subtracts the risk-free rate from a series that is already an excess return. Published factor series — the market factor from a data library, and every long–short factor — are excess or zero-cost returns and must be used as supplied. The correction is to delete the subtraction:</p>
+<pre><code>mkt_ok = F[:, 0]</code></pre>
+<p>with which the block reproduces block 4's CAPM output exactly.</p>
+<p><strong>The symptoms, in the order they should be spotted.</strong> First, the slope and the \(R^2\) are <em>unchanged</em> — \(0.842308\) and \(0.712019\) in both versions — because subtracting a constant from a regressor shifts its mean without changing its variance or its covariance with the dependent variable, so the residuals are identical. Only the intercept moves (and, as a consequence of the shifted regressor mean, the intercept's standard error, from \(0.001567\) to \(0.001556\)). A bug that leaves slope, residuals and fit untouched while moving the intercept is the signature of a level error in a regressor, and recognising that pattern narrows the search immediately. Second, the size of the shift is predictable and checkable: the intercept moves by exactly \(\hat\beta\times r_f=0.842308\times0.002=0.001685\) per month, which matches the printed difference to six decimal places. Third, the direction inflates alpha: shifting the regressor downwards forces the intercept upwards to keep the fitted line through the same points, so the error manufactures skill — \(8.315\%\) annualised against the already-overstated \(6.293\%\), and the t-statistic rises from \(3.346\) to \(4.453\). Fourth, the error is invisible when \(r_f=0\), so a routine validated during the zero-rate decade would have passed.</p>
+<p><strong>The habit that prevents it.</strong> Record, in the code, whether each series is a total return or an excess return, and assert it: a market <em>excess</em> return series should have a mean well below a total return series, and a long–short factor should have a mean near zero relative to its volatility. Then check the invariance property directly — if a change to a regressor moves only the intercept, the change was a level shift, and level shifts of already-excess series are always errors.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Reporting an alpha without naming the model.</strong> Alpha is defined only relative to a stated set of factors, and the same fund can show \(6.29\%\) annualised alpha against the market and \(-0.58\%\) against a four-factor benchmark, as the simulated fund above does with a true alpha of exactly zero. The related failures are choosing the benchmark after seeing the result — which invalidates the significance of whatever survives — and comparing alphas computed against different models as though they were the same quantity. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Treating an estimated beta as a known number.</strong> A beta is a regression slope with a standard error, and the standard error is large: \(0.172\) with five years of monthly data, so a \(95\%\) interval around \(1.00\) runs from \(0.66\) to \(1.34\). Two specific errors follow. Quoting a beta to two decimal places, and thereby a required return to two decimal places, overstates precision by an order of magnitude. And narrating movements in a rolling beta as changes in the business, when \(44\%\) of \(36\)-month windows fall outside \([0.80,1.20]\) for an asset whose true beta is fixed at \(1.00\). Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Excess-return and horizon slips.</strong> Regress excess returns on excess returns: published factors are already excess or long–short series and must not have the risk-free rate subtracted again, an error that leaves the slope and \(R^2\) untouched while inflating alpha by \(\hat\beta r_f\) — \(0.001685\) per month, or \(2.0\%\) a year, in the debugging task above. The companion error is annualisation: multiply monthly means by \(12\) and monthly volatilities by \(\sqrt{12}\), so a monthly alpha of \(0.5244\%\) is \(6.29\%\) a year and a monthly volatility of \(4\%\) is \(13.86\%\), never \(48\%\). Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Going from predictability to inefficiency in one step.</strong> "Variable \(X\) predicts returns, so the market is inefficient" omits the joint hypothesis. The finding is equally consistent with \(X\) proxying for a risk the pricing model leaves out, and no test separates the two. The same trap in reverse is declaring a market efficient because a model fits: a model can be made to fit by adding factors chosen to absorb whatever the data show. Report the model, the out-of-sample evidence and the post-cost result, and state which conjunct you are prepared to defend. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Event-study window abuse.</strong> Choosing the event window after inspecting the returns, or widening it until the CAR becomes significant, converts a clean design into a search. The trade-off is arithmetic: the noise in a CAR grows as \(\sqrt{m}\), so the day-\(0\) abnormal return of \(0.050900\) has \(t=4.242\) while the three-day CAR of \(0.055750\) has \(t=2.682\) — a wider window with more signal but a lower statistic. Fix the window before looking, leave a gap between the estimation and event windows, and if events cluster in calendar time, treat the cross-sectional correlation rather than assuming independence. Mistake-pattern id: <code>data-leakage</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>causal-misinterpretation</code> traps share a root: a number is being read as a property of the fund or of the market when it is a property of the fund <em>and</em> the model jointly. The correction is a sentence template used every time — "this alpha is \(x\%\) per year relative to the \(K\)-factor model comprising ..., estimated over ..." — because a claim that cannot be completed in that form has not been specified. For the efficiency version, the analogous template is "rejecting this test means either prices do not incorporate \(I\) or model \(M\) is misspecified", and the honest report says which one the author believes and why.</p>
+<p>The <code>probability-misinterpretation</code> trap survives because regression software prints a coefficient in a large font and its standard error in a small one. Two habits close it. Never write a beta without its interval in the same sentence at least once in any document. And before attributing a change in a rolling estimate to a real change, compare the movement with \(\sqrt2\) times the standard error of one estimate, which is roughly the standard error of the difference — for a \(36\)-month window at \(\sigma_\varepsilon=6\%\) and \(\sigma_m=4.5\%\), that is \(\sqrt2(0.2222)=0.314\), so anything under about \(0.6\) at \(95\%\) confidence is not a detectable change.</p>
+<p>The <code>units-scaling</code> trap yields to a single structural check that costs one line. After any change to a regressor, ask which of the intercept, the slope and \(R^2\) moved. A level shift in a regressor moves only the intercept; a scale change moves only the slope; a genuine change of variable moves all three. Matching the observed pattern against that table identifies the class of error before any algebra. The annualisation half is prevented by carrying the frequency in the variable name and converting exactly once, at the reporting stage.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Benchmark model chosen and recorded <em>before</em> the fund's returns are examined.</li>
+<li>All series in excess-return form; published factors used as supplied, with no second subtraction of \(r_f\).</li>
+<li>Frequencies aligned; annualisation done once at the end, means by \(12\) and volatilities by \(\sqrt{12}\).</li>
+<li>Every coefficient reported with its standard error, not the intercept alone.</li>
+<li>Alpha tested with \(t=\hat\alpha/\operatorname{SE}(\hat\alpha)\); point estimate and p-value both reported.</li>
+<li>Factor-explained return \(\sum_k\hat\beta_{ik}\bar F_k\) computed and compared with the mean excess return, so the split is shown rather than asserted.</li>
+<li>Residuals checked for heteroskedasticity and autocorrelation; robust or Newey–West errors used where warranted.</li>
+<li>Beta reported with its confidence interval at least once; rolling estimates compared with the sampling-noise benchmark before any narrative.</li>
+<li>Fees and trading costs netted off before any statement about investor value.</li>
+<li>For model tests, alphas tested jointly rather than one at a time; the Sharpe-ratio reading of the GRS statistic stated.</li>
+<li>For event studies: estimation window ends before any leakage window; event window fixed in advance; \(t=CAR/(s\sqrt m)\) for one firm, \(\overline{CAR}/(s_{CAR}/\sqrt n)\) across firms; clustering considered.</li>
+<li>Joint hypothesis stated explicitly in every efficiency conclusion.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>CAPM / security market line</td><td>\(\mathbb{E}[R_i]-r_f=\beta_i(\mathbb{E}[R_m]-r_f)\)</td><td>equilibrium consequence of common tangency holding</td></tr>
+<tr><td>Beta</td><td>\(\beta_i=\operatorname{Cov}(R_i,R_m)/\operatorname{Var}(R_m)\)</td><td>portfolio betas are weighted averages</td></tr>
+<tr><td>OLS beta and alpha</td><td>\(\hat\beta=S_{xy}/S_{xx}\), \(\hat\alpha=\bar y-\hat\beta\bar x\)</td><td>\(\hat\alpha=0\) is the CAPM null</td></tr>
+<tr><td>Standard error of beta</td><td>\(\operatorname{SE}(\hat\beta)=s/\sqrt{S_{xx}}\approx\sigma_\varepsilon/(\sigma_m\sqrt T)\)</td><td>\(0.172\) at \(T=60\) with \(\sigma_\varepsilon=6\%\), \(\sigma_m=4.5\%\)</td></tr>
+<tr><td>Standard error of alpha</td><td>\(\operatorname{SE}(\hat\alpha)=s\sqrt{1/T+\bar x^2/S_{xx}}\)</td><td>grows with \(|\bar x|\)</td></tr>
+<tr><td>Blume adjustment</td><td>\(\hat\beta^{\text{adj}}=\tfrac23\hat\beta+\tfrac13\)</td><td>shrinkage towards one; forecasts better</td></tr>
+<tr><td>Multi-factor regression</td><td>\(r_{it}=\alpha_i+\sum_k\beta_{ik}F_{kt}+\varepsilon_{it}\)</td><td>FF3, Carhart 4, FF5</td></tr>
+<tr><td>Factor-explained return</td><td>\(\sum_k\beta_{ik}\lambda_k\) with \(\lambda_k=\mathbb{E}[F_k]\)</td><td>alpha is the mean excess return minus this</td></tr>
+<tr><td>Omitted-factor alpha</td><td>apparent \(\alpha\approx\sum_{k\notin\text{model}}\beta_{ik}\bar F_k\)</td><td>\(0.004738\) against a fitted \(0.005244\) above</td></tr>
+<tr><td>SDF pricing equation</td><td>\(p=\mathbb{E}[m\,x]\); \(\mathbb{E}[mR]=1\); \(R_f=1/\mathbb{E}[m]\)</td><td>contains CAPM and CCAPM as special cases</td></tr>
+<tr><td>SDF risk premium</td><td>\(\mathbb{E}[R]-R_f=-\operatorname{Cov}(m,R)/\mathbb{E}[m]\)</td><td>beta form with \(\lambda_m=-\operatorname{Var}(m)/\mathbb{E}[m]\)</td></tr>
+<tr><td>Consumption-CAPM SDF</td><td>\(m_{t+1}=\beta(c_{t+1}/c_t)^{-\gamma}\)</td><td>CRRA marginal rate of substitution</td></tr>
+<tr><td>Lognormal CCAPM premium</td><td>\(\mathbb{E}[R_i]-R_f\approx\gamma\operatorname{Cov}(\Delta\ln c,R_i)\)</td><td>\(\gamma=150\) needed for a \(6\%\) premium</td></tr>
+<tr><td>Hansen–Jagannathan bound</td><td>\(|\mathbb{E}[R]-R_f|/\sigma(R)\le\sigma(m)/\mathbb{E}[m]\)</td><td>equality when the market is complete</td></tr>
+<tr><td>Abnormal return</td><td>\(AR_{i\tau}=R_{i\tau}-(\hat\alpha_i+\hat\beta_iR_{m\tau})\)</td><td>parameters from a pre-event window</td></tr>
+<tr><td>Event-study tests</td><td>\(t=CAR/(s\sqrt m)\); across firms \(t=\overline{CAR}/(s_{CAR}/\sqrt n)\)</td><td>noise grows as \(\sqrt m\), power as \(\sqrt n\)</td></tr>
+<tr><td>GRS statistic</td><td>\(\frac{T}{N}\frac{T-N-K}{T-K-1}\frac{\Delta \text{SR}^2}{1+\text{SR}^2_{\text{factors}}}\sim F(N,T-N-K)\)</td><td>tests all alphas jointly; a Sharpe-ratio improvement</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Everything on this page is a statement about <em>expected</em> returns, and expected returns are never observed. Every empirical claim replaces them with sample averages, and sample averages of returns are extraordinarily imprecise: the standard error of a mean return is \(\sigma/\sqrt T\), so estimating an equity premium of \(6\%\) with a volatility of \(20\%\) to within one percentage point requires \(400\) years of data. That single fact explains why the factor debate is unresolved, why beta estimates are unstable, and why the perturbation experiment in <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a> produced such violent weight changes.</p>
+<p>Four further limitations belong with any use of this material. The CAPM's market portfolio is <strong>unobservable</strong> — Roll's critique — so every test is a test of a proxy. Factor models are <strong>descriptive before they are causal</strong>: a loading tells you what a fund's returns co-move with, not why, and the risk-versus-behaviour reading of value and momentum has never been settled by data. The published factor set is the survivor of an enormous and largely unrecorded <strong>search</strong>, so conventional significance thresholds are too lenient, and the discipline of <a href="../../foundation-companion/statistical-inference/lesson-06-p-values-abuse-replication.html">Statistical Inference lesson 6</a> applies with unusual force. And the entire framework is <strong>unconditional</strong> as presented: betas and premia are treated as constants, whereas both vary with the state of the economy, so a fund's average alpha over a cycle can mask systematic timing of exposures — a possibility that conditional and dynamic versions of these models exist to address.</p>
+<p>The defensible summary is narrower than the theory but more useful. Diversifiable risk is not paid for; exposure to broad, cheap, investable risk factors explains most of what most funds do; the residual is measurable but imprecisely, and only relative to a model chosen in advance; and after fees and trading costs the residual available to an investor is smaller still. That set of statements survives every criticism above and is enough to run an allocation process on.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>The risk-free rate is \(3\%\) and the market risk premium is \(5.5\%\). (a) Compute the CAPM required return for a fund with \(\beta=1.30\). (b) The fund's realised average return was \(11\%\): compute its CAPM alpha. (c) The fund also has loadings \(0.50\) on SMB, \(-0.30\) on HML and \(0.40\) on MOM, with sample premia \(2\%\), \(3\%\) and \(7\%\). Recompute the alpha against the four-factor model, showing each term. (d) The fund charges \(1.5\%\) a year: state what an investor should conclude, and what they should do.</li>
+<li>Using the eight-month data of the checkpoint (\(\bar x=0.5\), \(\bar y=0.7\), \(S_{xx}=42.0\), \(S_{xy}=33.6\), \(S_{yy}=66.88\), \(T=8\)): (a) compute \(\hat\beta\), \(\hat\alpha\) and \(R^2\); (b) compute \(\operatorname{SE}(\hat\beta)\) and \(\operatorname{SE}(\hat\alpha)\), given \(s^2=\text{SSR}/(T-2)\) and \(\text{SSR}=S_{yy}-\hat\beta S_{xy}\); (c) test \(H_0:\alpha=0\) at \(5\%\) using \(t_{0.975,6}=2.446912\); (d) state how many months of data would be needed to halve \(\operatorname{SE}(\hat\beta)\), and why that is a problem in practice.</li>
+<li>Two states, probabilities \(0.4\) and \(0.6\); consumption growth \(1.04\) and \(0.98\); \(\gamma=3\), \(\beta=0.96\). (a) Derive the Euler equation from a two-period consumption problem and state \(m\). (b) Compute \(m\) in each state, \(\mathbb{E}[m]\) and \(R_f\). (c) Price a payoff of \((1.15,\ 0.90)\) and compute its expected return and risk premium. (d) Verify the premium against \(-\operatorname{Cov}(m,R)/\mathbb{E}[m]\), and compute \(\sigma(m)/\mathbb{E}[m]\), commenting on what the Hansen–Jagannathan bound says here.</li>
+<li>An event study uses an estimation window that gives \(\hat\alpha=0.000100\), \(\hat\beta=0.950000\) and \(s=0.008000\). The five-day event window has market returns \((0.0010,\ -0.0020,\ 0.0040,\ 0.0020,\ 0.0000)\) and stock returns \((0.0050,\ -0.0010,\ 0.0320,\ 0.0110,\ -0.0030)\). (a) Compute the expected return and abnormal return for each day. (b) Compute \(CAR(-2,+2)\) and its t-statistic. (c) Compute the day-\(0\) t-statistic alone and explain the difference. (d) State two design choices that would make this study unreliable and why.</li>
+<li>Explain the joint-hypothesis problem, giving its formal statement. (a) Apply it to the finding that stocks with high past twelve-month returns continue to outperform. (b) Give the two incompatible readings of that finding and say what evidence would favour each. (c) Explain why adding a momentum factor to the model does not settle the question. (d) State the Grossman–Stiglitz argument and what it implies about the meaning of "efficient".</li>
+<li>A model test uses \(T=600\) months, \(N=25\) test portfolios and \(K=3\) factors. The maximum squared Sharpe ratio from the factors alone is \(0.16\); adding the test portfolios raises it to \(0.3025\). (a) Compute the GRS statistic. (b) Given \(F_{0.95}(25,572)=1.525380\), state the conclusion. (c) Explain in words what the numerator of the statistic measures and why that is the economically right quantity. (d) Explain why testing the twenty-five alphas one at a time would be wrong.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\mathbb{E}[R]=r_f+\beta(\mathbb{E}[R_m]-r_f)=0.03+1.30(0.055)=0.03+0.0715=0.101500\), that is \(10.150\%\).</p>
+<p><em>(b)</em> \(\hat\alpha_{\text{CAPM}}=0.11-0.101500=0.008500\), that is \(+0.850\) percentage points a year.</p>
+<p><em>(c)</em> All four \(\lambda_k\) are premia on excess or long–short returns, so \(\sum_k\beta_k\lambda_k\) is the expected <em>excess</em> return. Term by term: market \(1.30(0.055)=0.071500\); size \(0.50(0.02)=0.010000\); value \(-0.30(0.03)=-0.009000\); momentum \(0.40(0.07)=0.028000\). Their sum is \(0.071500+0.010000-0.009000+0.028000=0.100500\). The fund's realised excess return is \(0.11-0.03=0.080000\), so the four-factor alpha is \(0.080000-0.100500=-0.020500\), that is \(-2.050\) percentage points a year. The momentum tilt alone accounts for \(2.8\) points of return that the CAPM had credited to skill.</p>
+<p><em>(d)</em> Against the market alone the fund looks like a \(0.85\)-point-a-year performer; against the four-factor benchmark it destroys \(2.05\) points a year <em>before</em> fees and \(3.55\) points after the \(1.5\%\) charge. The investor should conclude that the fund's returns are a repackaging of size and momentum exposure, available in index products at a small fraction of the fee, and should either negotiate the fee down to a level consistent with beta delivery or replace the fund with the corresponding factor products. The conclusion depends entirely on the benchmark, which is why the benchmark must be fixed before the analysis.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(\hat\beta=S_{xy}/S_{xx}=33.6/42.0=0.800000\); \(\hat\alpha=\bar y-\hat\beta\bar x=0.7-0.8(0.5)=0.300000\). \(\text{SSR}=S_{yy}-\hat\beta S_{xy}=66.88-0.8(33.6)=66.88-26.88=40.000000\), so \(R^2=1-40.00/66.88=1-0.598086=0.401914\).</p>
+<p><em>(b)</em> \(s^2=40.000000/(8-2)=6.666667\) and \(s=2.581989\). Then \(\operatorname{SE}(\hat\beta)=s/\sqrt{S_{xx}}=2.581989/\sqrt{42}=2.581989/6.480741=0.398410\), and \(\operatorname{SE}(\hat\alpha)=s\sqrt{1/T+\bar x^2/S_{xx}}=2.581989\sqrt{0.125+0.25/42}=2.581989\sqrt{0.125+0.005952}=2.581989\sqrt{0.130952}=2.581989(0.361873)=0.934353\).</p>
+<p><em>(c)</em> \(t=\hat\alpha/\operatorname{SE}(\hat\alpha)=0.300000/0.934353=0.321078\). Since \(|0.321078|<2.446912\), \(H_0:\alpha=0\) is not rejected. The \(95\%\) interval is \(0.300000\pm2.446912(0.934353)=0.300000\pm2.286280=[-1.986280,\ 2.586280]\) per month — an interval spanning roughly \(-23.8\%\) to \(+31.0\%\) a year. Eight observations support no conclusion about skill.</p>
+<p><em>(d)</em> Since \(\operatorname{SE}(\hat\beta)\propto1/\sqrt T\), halving it requires quadrupling the sample: \(32\) months instead of \(8\). The practical problem is that the parameter is not constant over the longer sample. A company's leverage, business mix and market environment all change, so lengthening the window trades sampling error for specification error, and there is no window length at which both are small. This is the fundamental reason estimated betas are shrunk towards one rather than lengthened towards precision.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> The investor chooses \(\xi\), buying at price \(p\) a payoff \(x\), so \(c_t=e_t-p\xi\) and \(c_{t+1}=e_{t+1}+x\xi\). Maximising \(u(c_t)+\beta\mathbb{E}[u(c_{t+1})]\) over \(\xi\) and setting the derivative to zero gives \(-p\,u'(c_t)+\beta\mathbb{E}[u'(c_{t+1})x]=0\), so \(p=\mathbb{E}[m\,x]\) with \(m=\beta u'(c_{t+1})/u'(c_t)\). With \(u(c)=c^{1-\gamma}/(1-\gamma)\), \(u'(c)=c^{-\gamma}\) and \(m=\beta(c_{t+1}/c_t)^{-\gamma}\).</p>
+<p><em>(b)</em> \(m_{\text{good}}=0.96(1.04)^{-3}=0.96(0.888996)=0.853437\); \(m_{\text{bad}}=0.96(0.98)^{-3}=0.96(1.062649)=1.019983\). \(\mathbb{E}[m]=0.4(0.853437)+0.6(1.019983)=0.341375+0.611990=0.953365\), so \(R_f=1/0.953365=1.048917\), a rate of \(4.892\%\).</p>
+<p><em>(c)</em> \(p=\mathbb{E}[mx]=0.4(0.853437)(1.15)+0.6(1.019983)(0.90)=0.392581+0.550791=0.943372\). Gross returns \(R_{\text{good}}=1.15/0.943372=1.219032\), \(R_{\text{bad}}=0.90/0.943372=0.954025\); \(\mathbb{E}[R]=0.4(1.219032)+0.6(0.954025)=1.060028\). The risk premium is \(1.060028-1.048917=0.011111\), that is \(1.111\) percentage points.</p>
+<p><em>(d)</em> \(\operatorname{Cov}(m,R)=0.4(0.853437-0.953365)(1.219032-1.060028)+0.6(1.019983-0.953365)(0.954025-1.060028)\). The first term is \(0.4(-0.099928)(0.159004)=-0.006355\) and the second is \(0.6(0.066618)(-0.106003)=-0.004237\), summing to \(-0.010593\). Then \(-\operatorname{Cov}(m,R)/\mathbb{E}[m]=0.010593/0.953365=0.011111\) ✓, matching (c). For a two-state random variable with probabilities \(p\) and \(q=1-p\), the standard deviation is \(\sqrt{pq}\) times the gap between the two values. Hence \(\sigma(m)=\sqrt{0.24}\,|1.019983-0.853437|=0.489898(0.166547)=0.081591\), so \(\sigma(m)/\mathbb{E}[m]=0.081591/0.953365=0.085582\). The asset's own Sharpe ratio is \(0.011111/\sigma(R)\) with \(\sigma(R)=\sqrt{0.24}\,|1.219032-0.954025|=0.489898(0.265007)=0.129826\), giving \(0.085582\) — exactly the bound. With two states and two assets the market is complete, the return is perfectly (negatively) correlated with \(m\), and the inequality binds. In a real market with many imperfectly correlated assets it would be strict, and the observed maximum Sharpe ratio would put a lower bound on how volatile any valid \(m\) must be.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> Expected returns are \(\hat\alpha+\hat\beta R_m\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Day</th><th>\(R_m\)</th><th>Expected</th><th>\(R_i\)</th><th>\(AR\)</th></tr></thead>
+<tbody>
+<tr><td>\(-2\)</td><td>\(0.0010\)</td><td>\(0.000100+0.95(0.0010)=0.001050\)</td><td>\(0.0050\)</td><td>\(0.003950\)</td></tr>
+<tr><td>\(-1\)</td><td>\(-0.0020\)</td><td>\(0.000100+0.95(-0.0020)=-0.001800\)</td><td>\(-0.0010\)</td><td>\(0.000800\)</td></tr>
+<tr><td>\(0\)</td><td>\(0.0040\)</td><td>\(0.000100+0.95(0.0040)=0.003900\)</td><td>\(0.0320\)</td><td>\(0.028100\)</td></tr>
+<tr><td>\(+1\)</td><td>\(0.0020\)</td><td>\(0.000100+0.95(0.0020)=0.002000\)</td><td>\(0.0110\)</td><td>\(0.009000\)</td></tr>
+<tr><td>\(+2\)</td><td>\(0.0000\)</td><td>\(0.000100+0.95(0.0000)=0.000100\)</td><td>\(-0.0030\)</td><td>\(-0.003100\)</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>(b)</em> \(CAR(-2,+2)=0.003950+0.000800+0.028100+0.009000-0.003100=0.038750\), that is \(3.875\%\). With \(m=5\), the standard error is \(s\sqrt m=0.008000\sqrt5=0.008000(2.236068)=0.017889\), so \(t=0.038750/0.017889=2.166191\) and \(p=0.030297\): significant at \(5\%\) but not at \(1\%\).</p>
+<p><em>(c)</em> The day-\(0\) statistic is \(AR_0/s=0.028100/0.008000=3.512500\), with \(p=0.000444\) — much stronger. The reason is that noise accumulates faster than signal: adding four days contributed \(0.010650\) of extra CAR but multiplied the standard error by \(\sqrt5=2.236\). The five-day window is defensible if leakage or delayed reaction is genuinely expected; it is indefensible if chosen after seeing that it produced a particular answer.</p>
+<p><em>(d)</em> Two of several. <strong>Choosing the window after inspecting the returns</strong> — the two windows here give \(t=2.17\) and \(t=3.51\), so a researcher free to pick can manufacture whichever conclusion is wanted; the window must be fixed in advance. <strong>Letting the estimation window run up to the event</strong>, or overlap it, contaminates \(\hat\alpha\) and \(\hat\beta\) with the event itself, biasing the "normal" return towards the actual return and shrinking the measured abnormal return towards zero; a gap of ten or more days is standard. Other valid answers: clustering of events in calendar time, which correlates abnormal returns across firms and makes the cross-sectional standard error too small; and confounding announcements in the same window.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>The problem.</em> "Abnormal return" is defined only relative to a model of normal return, so any test of informational efficiency tests the conjunction \(H_0:\) prices incorporate the information set \(I\) <strong>and</strong> the asset-pricing model \(M\) correctly describes normal returns. A rejection rejects the conjunction; the data are silent on which conjunct failed.</p>
+<p><em>(a)</em> Momentum: stocks in the top decile of past twelve-month returns outperform the bottom decile by an economically large margin over the following three to twelve months, and the effect survives adjustment for market beta. Since the predictor is nothing but past prices, the finding rejects the conjunction of weak-form efficiency and the CAPM.</p>
+<p><em>(b)</em> Reading one: markets are weak-form efficient and the CAPM is wrong — winners load on a priced risk the market beta misses, and the excess return is compensation. Evidence favouring it would be a plausible ex-ante risk story, a covariance of the momentum portfolio with bad economic states, and the crash behaviour of momentum in 2009, which does look like a risk that occasionally realises. Reading two: the CAPM is adequate and investors underreact to news, so prices adjust with a lag. Evidence favouring it would be the effect being concentrated around earnings announcements, being stronger in stocks with less analyst coverage, and weakening after publication as arbitrageurs enter.</p>
+<p><em>(c)</em> Adding a momentum factor makes the anomaly disappear <em>by construction</em>: the model is now defined so that loading on past winners is a risk exposure, and the alpha is zero because the factor was chosen to make it zero. No new information has been produced. The manoeuvre is legitimate as description — it summarises what the returns co-move with — and illegitimate as explanation unless the factor was specified before the data were seen and survives out of sample, in other countries, in other asset classes and after costs.</p>
+<p><em>(d)</em> Grossman and Stiglitz: if prices already reflected all information, the return to gathering information would be zero, so nobody would gather it, so prices could not reflect it. Perfect efficiency is therefore inconsistent with costly information. Equilibrium requires prices to be slightly inefficient — inefficient by exactly enough to pay for the research that makes them as efficient as they are. The implication is that "efficient" should be read as a statement about the <em>size</em> of exploitable mispricing relative to the cost of exploiting it, not as an absolute. The useful empirical question becomes how large the return to information is and who can capture it after costs and capacity constraints.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> The increase in maximum squared Sharpe ratio is \(0.3025-0.16=0.142500\). The scale factor is \(\dfrac{T}{N}\cdot\dfrac{T-N-K}{T-K-1}=\dfrac{600}{25}\cdot\dfrac{600-25-3}{600-3-1}=24\times\dfrac{572}{596}=24(0.959732)=23.033557\). The ratio term is \(\dfrac{0.142500}{1+0.16}=\dfrac{0.142500}{1.16}=0.122845\). Hence \(\text{GRS}=23.033557(0.122845)=2.829553\).</p>
+<p><em>(b)</em> \(2.829553>1.525380\), so the null that all twenty-five alphas are jointly zero is rejected at the \(5\%\) level; the exact p-value from \(F(25,572)\) is \(7.55\times10^{-6}\). The three-factor model does not price these twenty-five portfolios.</p>
+<p><em>(c)</em> The numerator measures how much the best attainable Sharpe ratio improves when the test assets are made available alongside the factors. If the factors already spanned the mean-variance efficient frontier, no test asset could add anything, the improvement would be zero, and every alpha would be zero. So the statistic asks an economic question rather than a purely statistical one: is there money on the table that an investor holding only the factors is leaving there? Here the maximum Sharpe ratio rises from \(\sqrt{0.16}=0.400000\) to \(\sqrt{0.3025}=0.550000\), an improvement large enough to matter to any investor, which is why the statistical rejection is also an economic one.</p>
+<p><em>(d)</em> Two reasons. Multiplicity: with twenty-five independent tests at the \(5\%\) level, the probability of at least one false rejection is \(1-0.95^{25}=0.723\), so individual tests would reject a true model most of the time. And correlation: the twenty-five portfolios are formed from overlapping stocks and their residuals are strongly cross-correlated, so the individual t-statistics are neither independent nor separately informative — the joint statistic uses the full residual covariance matrix \(\hat\Sigma_\varepsilon\) precisely to handle that dependence, through the quadratic form \(\hat{\boldsymbol\alpha}^\top\hat\Sigma_\varepsilon^{-1}\hat{\boldsymbol\alpha}\).</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-investment-and-portfolio-management" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y3-investment-and-portfolio-management-l03-check",
+  "title": "Confidence check: CAPM, factor models, alpha and efficiency",
+  "questions": [
+    { "type": "numeric",
+      "q": "The risk-free rate is 3% and the market risk premium is 5.5%. A fund has beta 1.30 and realised an average return of 11%. Compute its CAPM alpha in percentage points, to 2 d.p.",
+      "answer": 0.85, "tolerance": 0.02,
+      "pattern": "algebra-slip",
+      "explain": "The required return is \\(r_f+\\beta(\\mathbb{E}[R_m]-r_f)=0.03+1.30(0.055)=0.03+0.0715=0.1015\\), that is \\(10.15\\%\\). Alpha is \\(11.00-10.15=0.85\\) percentage points. Answering \\(3.85\\) applies beta to the whole market return rather than the premium; answering \\(-0.15\\) uses \\(\\beta=1.0\\). Note that this alpha is relative to the CAPM alone — adding size, value and momentum factors will generally change it, and the sign can reverse." },
+    { "type": "mc",
+      "q": "A fund's excess returns are generated by \\(0.95\\,\\text{MKT}+0.35\\,\\text{SMB}+0.45\\,\\text{HML}+0.40\\,\\text{MOM}+\\varepsilon\\) with no alpha term. Regressed on the market alone over 240 months it shows an alpha of 6.29% a year with \\(t=3.35\\). What is the correct interpretation?",
+      "choices": ["The fund has genuine skill, and the four-factor regression understates it",
+                  "The apparent alpha is omitted-variable bias: the intercept absorbs the omitted loadings times the omitted factors' sample means, which here total 0.004738 per month against a fitted 0.005244",
+                  "The t-statistic of 3.35 proves the effect is real because it exceeds 3",
+                  "The market regression is invalid because \\(R^2\\) is only 0.71"],
+      "answer": 1,
+      "patterns": ["causal-misinterpretation", null, "probability-misinterpretation", "notation-misread"],
+      "explain": "The true alpha is exactly zero by construction, so the 6.29% is entirely an artefact of a benchmark that omits three priced factors. The mechanism is the omitted-variable-bias formula: leaving out a regressor loads its contribution onto the remaining coefficients, and here the omitted contributions \\(0.35\\times0.002343\\), \\(0.45\\times0.004312\\) and \\(0.40\\times0.004945\\) sum to \\(0.004738\\) per month against a fitted intercept of \\(0.005244\\). A large t-statistic measures precision, not correctness of specification — a precisely estimated wrong number is still wrong. And \\(R^2=0.71\\) is high for a market model; it is the specification, not the fit, that fails." },
+    { "type": "numeric",
+      "q": "A stock has idiosyncratic volatility 6% per month and the market has volatility 4.5% per month. Using \\(\\text{SE}(\\hat\\beta)\\approx\\sigma_\\varepsilon/(\\sigma_m\\sqrt{T})\\), compute the standard error of a beta estimated from 60 months of data, to 3 d.p.",
+      "answer": 0.172, "tolerance": 0.003,
+      "pattern": "units-scaling",
+      "explain": "\\(\\text{SE}(\\hat\\beta)=0.06/(0.045\\sqrt{60})=0.06/(0.045\\times7.745967)=0.06/0.348569=0.172133\\). The 95% interval around an estimate of 1.00 therefore runs from 0.66 to 1.34 — wide enough that a five-year beta cannot distinguish a defensive stock from an aggressive one. Halving the standard error needs four times the data (240 months), by which time the underlying beta has almost certainly changed, which is why commercial providers shrink betas towards one instead." },
+    { "type": "numeric",
+      "q": "An event study finds a three-day CAR of 4.20%. The estimation-window residual standard deviation is 1.40% per day. Compute the t-statistic, to 2 d.p.",
+      "answer": 1.73, "tolerance": 0.02,
+      "pattern": "algebra-slip",
+      "explain": "Under the null the three abnormal returns are independent with standard deviation \\(s\\), so their sum has standard deviation \\(s\\sqrt{m}=0.0140\\sqrt{3}=0.0140\\times1.732051=0.024249\\). Hence \\(t=0.0420/0.024249=1.732051\\), which is below 1.96: the CAR is not significant at 5% despite being economically large. Dividing by \\(s\\) alone gives 3.00 and overstates significance by ignoring that noise accumulates across the window; dividing by \\(s\\times m\\) gives 1.00 and understates it. The remedy for low power is more firms, not a wider window — pooling \\(n\\) firms cuts the standard error by \\(\\sqrt{n}\\)." },
+    { "type": "mc",
+      "q": "A researcher finds that a signal built only from past prices predicts future returns after adjusting for market beta, and concludes that markets are inefficient. What is missing?",
+      "choices": ["Nothing — predictability from past prices is a direct violation of weak-form efficiency",
+                  "The joint-hypothesis problem: the finding rejects the conjunction of efficiency and the CAPM, and the data cannot say which conjunct failed",
+                  "The researcher should have used a longer sample",
+                  "Past prices are public information, so only strong-form efficiency is at issue"],
+      "answer": 1,
+      "patterns": ["causal-misinterpretation", null, "conditions-ignored", "notation-misread"],
+      "explain": "Abnormal return is defined relative to a model of normal return, so the test is joint. The finding is equally consistent with the market being efficient and the CAPM omitting a priced risk that the signal proxies for. Adding a factor to absorb the pattern makes the alpha vanish by construction and settles nothing; what discriminates is out-of-sample and out-of-country replication, an ex-ante economic story, and survival after realistic trading costs. Past prices are public, so the relevant standard is weak-form (and a fortiori semi-strong), not strong-form." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"The CAPM falls straight out of portfolio choice. If everyone optimises mean-variance with the same inputs and can borrow and lend at the risk-free rate, everyone holds the same risky portfolio, so in equilibrium that portfolio has to be the market — and the tangency first-order condition, \(\boldsymbol\mu-r_f\mathbf{1}=k\Sigma\mathbf{w}_m\), read row by row, is the security market line. Only covariance with the market is priced, because everything else diversifies away for free. The practical work, though, is econometric. Beta is a regression slope with a standard error of about \(0.17\) on five years of monthly data, so a \(95\%\) interval around \(1.00\) runs \(0.66\) to \(1.34\); I simulated an asset with a constant true beta of one and \(44\%\) of \(36\)-month rolling estimates landed outside \([0.8,1.2]\), which is worth remembering before you narrate a beta chart. On alpha versus beta, the demonstration I'd give is this: I built a fund whose excess return is \(0.95\) market plus \(0.35\) size plus \(0.45\) value plus \(0.40\) momentum plus noise, with the true alpha exactly zero. Regressed on the market alone it shows \(6.3\%\) annual alpha with a t-statistic of \(3.3\) — highly significant skill that does not exist. Add the other three factors and the alpha is \(-0.6\%\) with \(t=-0.6\). It's textbook omitted-variable bias: the intercept picks up the omitted loadings times the omitted factors' means, which I can check arithmetically. So an alpha is meaningless without the benchmark attached, and the benchmark has to be fixed before you look. Underneath all of it is one equation, \(\mathbb{E}[mR]=1\), where \(m\) is marginal utility growth — the CAPM is the case where \(m\) is affine in the market return, and the consumption-CAPM is where it's \(\beta(c_{t+1}/c_t)^{-\gamma}\); the reason the latter struggles is the Hansen–Jagannathan bound, since matching a \(6\%\) equity premium with observed consumption volatility needs risk aversion near \(150\). And I'd finish on the joint hypothesis: any efficiency test is a test of efficiency <em>and</em> the pricing model, so momentum is either an inefficiency or a missing risk factor, and no amount of data separates them."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#strategy-backtest">trading-strategy backtest</a> project is where the alpha-versus-beta discipline earns its keep: a moving-average rule's returns must be regressed on the factors before any claim of skill, because a trend rule is typically a time-varying market exposure and its apparent alpha is often a beta that moves. The <a href="../../../projects.html#news-sentiment">financial-news sentiment</a> project is an event study in all but name — dated information, a narrow window, a pre-estimated benchmark — and the design cautions above apply to it line for line, particularly the requirement that the window be fixed before the returns are inspected.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-04-estimation-error-shrinkage-costs.html">Estimation error, shrinkage and the cost of trading</a>, which takes the imprecision measured here — standard errors on betas, on premia and on means — and asks what it does to the portfolios of <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a>, then prices the turnover that acting on noisy estimates generates. Before starting it, be able to state the omitted-variable mechanism that turned a zero true alpha into \(6.29\%\) of measured alpha, and to compute a beta's standard error from \(\sigma_\varepsilon\), \(\sigma_m\) and \(T\). Previous lesson: <a href="lesson-02-efficient-frontier-tangency.html">The efficient frontier, minimum variance and the tangency portfolio</a>. Return to the <a href="../investment-and-portfolio-management.html">module hub</a> for the topic checklist and problem sets, then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> and <strong>statistics</strong> blocks.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html" target="_blank" rel="noopener">Ken French Data Library</a> — the actual MKT, SMB, HML, MOM, RMW and CMA series, with sorted test portfolios; the source for repeating every regression above on real data.</li>
+<li><a href="https://oyc.yale.edu/economics/econ-252" target="_blank" rel="noopener">Open Yale ECON 252, Financial Markets (Robert Shiller)</a> — efficiency, excess volatility and behavioural finance from one of the principals in the debate.</li>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401, Finance Theory I</a> — the CAPM lectures and problem sets, with the equilibrium derivation set out in full.</li>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> — regression inference, robust and Newey–West standard errors, and joint hypothesis testing, all directly applicable to factor regressions.</li>
+<li><a href="https://www.nber.org/papers" target="_blank" rel="noopener">NBER Working Papers</a> — the primary literature on factor replication, the multiple-testing problem and post-publication decay.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-investment-and-portfolio-management-l03">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portfolio mathematics in matrix form — EFDS Companion</title>
+<meta name="description" content="Portfolio expected return and variance built from scratch: the two-asset variance formula derived and rewritten so the correlation term is isolated, the perfect-hedge and perfect-correlation limits computed, the matrix forms w-transpose-mu and w-transpose-Sigma-w derived from the double sum, the N-asset average-variance-plus-average-covariance decomposition derived and tabulated to expose the systematic floor, positive semi-definiteness and what a negative computed variance means, and a three-asset example worked by hand and in NumPy with a two-million-path Monte Carlo cross-check.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/investment-and-portfolio-management/lesson-01-portfolio-mathematics-matrix-form" data-page-title="Portfolio mathematics in matrix form" data-crumbs="EFDS Year 3|year3.html;Investment and Portfolio Management|content/year-3/investment-and-portfolio-management.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Portfolio mathematics in matrix form</h1>
+
+<h2>Learning objective</h2>
+<p>Compute the expected return and the risk of any portfolio of any number of assets, and know exactly where the risk reduction comes from. You will derive the two-asset variance formula from the definition of variance and then rewrite it twice — once to isolate the correlation term as a subtraction from the naive weighted-average risk, and once to expose the perfect-hedge limit; write both moments in matrix form as \(\mathbf{w}^\top\boldsymbol\mu\) and \(\mathbf{w}^\top\Sigma\mathbf{w}\), derived from the double sum rather than asserted; derive the average-variance-plus-average-covariance decomposition for \(N\) equally weighted assets and read off the systematic floor that diversification cannot cross; state what positive semi-definiteness of \(\Sigma\) means, what a negative computed variance is telling you, and how to detect the problem before it reaches an optimiser; and work a three-asset portfolio by hand, in NumPy and by Monte Carlo simulation, with the three routes agreeing.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="../../year-2/corporate-finance/lesson-05-portfolio-theory.html">Corporate Finance lesson 5</a> introduced the two-asset frontier and stated the matrix forms; <a href="../../year-2/corporate-finance/lesson-04-risk-and-return.html">lesson 4</a> introduced return moments and <a href="../../year-2/corporate-finance/lesson-08-python-portfolio-analytics.html">lesson 8</a> computed a minimum-variance portfolio by elimination. This page does not repeat that introduction. What is new is that every formula is derived rather than quoted, that the algebra is done in matrix notation from the start because that is the only form that survives past three assets, that the \(N\)-asset limit of diversification is computed rather than described, and that the covariance matrix is treated as an object with properties of its own — properties that decide whether an optimiser will return an answer or nonsense.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>linear-algebra</strong> and <strong>probability</strong>, and applies <strong>quant-finance-applications</strong> and <strong>python</strong>. The quadratic form \(\mathbf{w}^\top\Sigma\mathbf{w}\) and the definiteness question are the applied face of <a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> and of <a href="../../year-1/mathematical-foundations/lesson-05-eigenvalues-quadratic-forms.html">Mathematical Foundations lesson 5</a>; the variance and covariance rules come from <a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Probability lesson 5</a> and <a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Probability and Statistics lesson 3</a>. It is the foundation for every later page of this module and the direct prerequisite for <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a>, which optimises the objects built here.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Almost every quantitative statement made about an investment portfolio is a statement about two numbers: what it is expected to return, and how much it moves. The first is a weighted average and takes one line. The second is not a weighted average, and the gap between those two facts is the entire economic content of diversification. A portfolio of two 20%-volatility assets does not have 20% volatility unless the assets move together perfectly; it has less, and precisely how much less is set by their correlation. Getting this arithmetic right is the difference between a risk report that means something and one that flatters the fund.</p>
+<p>Three destinations in this degree run on the material below. <strong>Portfolio construction</strong>, developed in <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a>, minimises \(\mathbf{w}^\top\Sigma\mathbf{w}\) subject to constraints — an optimisation problem whose objective is written here and whose well-posedness depends on the definiteness property established here. <strong>Factor models</strong>, in <a href="lesson-03-capm-factors-alpha-beta.html">lesson 3</a>, are a way of writing \(\Sigma\) with far fewer numbers, and the reason they are needed is the parameter count computed below: a hundred assets carry \(5{,}050\) distinct entries in their covariance matrix. <strong>Risk measurement</strong> — Value-at-Risk, tracking error, risk contributions — is \(\mathbf{w}^\top\Sigma\mathbf{w}\) with different labels, so an error here propagates into every risk number the desk produces.</p>
+<p>The commercial reading matters too. The decomposition derived below says that as the number of holdings grows, portfolio variance falls towards the <em>average covariance</em> and stops. With an average pairwise correlation of \(0.3\) among 20%-volatility stocks, the floor is a portfolio volatility of \(10.954\%\): a hundred-stock portfolio sits at \(11.082\%\), within \(1.16\%\) of that floor, and a thousand stocks would buy almost nothing more. That single fact explains why index funds exist, why "add more names" stops working, and why the only remaining route to lower risk is to hold something whose covariance with the rest is genuinely different — which is the commercial argument for bonds, for hedge funds and for infrastructure, stated as arithmetic.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Expectation and variance, with proofs</a> — linearity of expectation and the variance of a sum are the two results the whole lesson is built from.</li>
+<li><a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Joint behaviour: covariance and correlation</a> — the definition of covariance, its bilinearity, and the correlation bound \(|\rho|\le1\).</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> — matrix–vector products, symmetric matrices, quadratic forms and eigenvalues.</li>
+<li><a href="../../year-2/corporate-finance/lesson-05-portfolio-theory.html">Corporate Finance lesson 5: portfolio theory</a> — the two-asset frontier at first pass, which this page re-derives at greater depth.</li>
+<li><a href="../../foundation-companion/python/lesson-01-numpy-vectorised-finance.html">NumPy arrays and vectorised finance</a> — for the code sections.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-investment-and-portfolio-management-l01"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Start with the part that behaves well. If you put 60% of your money in one asset and 40% in another, your expected return is 60% of the first expectation plus 40% of the second. Expectation is linear, so mixing expectations is mixing numbers, and nothing surprising happens.</p>
+<p>Risk refuses to behave that way, and the reason is worth stating carefully. Volatility is not a quantity you own a share of; it is a description of how a random quantity moves. When two assets are combined, what matters is whether their movements arrive at the same time. If they always move together, a bad month for one is a bad month for the other, the losses stack, and the portfolio is as volatile as the weighted average of its parts. If they move independently, bad months for one land in good months for the other about half the time, the losses partly cancel, and the portfolio is calmer than either weighted average would suggest. If they move in exact opposition, the cancellation can be made total: there is a mix whose value never varies at all.</p>
+<p>So a portfolio's risk has two ingredients — the individual volatilities, which are given, and the <em>co-movement</em>, which is the only thing an investor can act upon by choosing weights. Everything in portfolio theory follows from taking the second ingredient seriously. The formula below makes the point exactly: the portfolio variance equals the square of the weighted-average volatility <em>minus</em> a term that is positive whenever the correlation is below one. Diversification is that subtraction, and it is worth exactly \(2w_Aw_B\sigma_A\sigma_B(1-\rho)\) — no more, no less.</p>
+<p>With many assets the same arithmetic runs, but the bookkeeping explodes. Ten assets have ten variances and forty-five distinct covariances; a hundred assets have a hundred variances and \(4{,}950\) covariances. Writing that out term by term is not a method. The matrix form exists to keep the algebra readable: the weights become a column vector \(\mathbf{w}\), the covariances become a square symmetric matrix \(\Sigma\), and the entire double sum collapses into the single expression \(\mathbf{w}^\top\Sigma\mathbf{w}\). Nothing new is being said — it is the same sum — but it can now be differentiated, optimised and coded in one line each.</p>
+<p>Two structural facts complete the picture. First, because \(\mathbf{w}^\top\Sigma\mathbf{w}\) is a variance, it can never be negative for any weights whatsoever. A matrix with that property is called positive semi-definite, and a covariance matrix estimated from real data always has it. A covariance matrix assembled by hand from separately guessed correlations often does not, and the symptom is a portfolio the arithmetic says has negative risk. Second, when many assets are held in small amounts, the individual variances are multiplied by tiny squared weights and fade away, while the covariances — of which there are vastly more — do not. What survives is the average covariance, and that is the floor.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Returns and weights.</strong> Let \(R_1,\dots,R_N\) be the returns on \(N\) assets over one period, treated as random variables with finite second moments. A portfolio is a vector of weights \(\mathbf{w}=(w_1,\dots,w_N)^\top\) with \(\mathbf{1}^\top\mathbf{w}=\sum_i w_i=1\), where \(w_i\) is the fraction of portfolio value in asset \(i\). A negative \(w_i\) is a short position; a weight above one is financed by shorting something else. The portfolio return is \(R_p=\sum_i w_iR_i=\mathbf{w}^\top\mathbf{R}\).</p>
+<p><strong>Moments.</strong> Write \(\mu_i=\mathbb{E}[R_i]\), \(\sigma_i^2=\operatorname{Var}(R_i)\), \(\sigma_{ij}=\operatorname{Cov}(R_i,R_j)\) and \(\rho_{ij}=\sigma_{ij}/(\sigma_i\sigma_j)\). Collect them as the mean vector \(\boldsymbol\mu=(\mu_1,\dots,\mu_N)^\top\) and the <strong>covariance matrix</strong> \(\Sigma=[\sigma_{ij}]\), which is \(N\times N\) and symmetric with the variances on its diagonal, since \(\sigma_{ii}=\sigma_i^2\).</p>
+<p><strong>The two central identities.</strong></p>
+$$\mu_p=\mathbb{E}[R_p]=\mathbf{w}^\top\boldsymbol\mu,\qquad \sigma_p^2=\operatorname{Var}(R_p)=\mathbf{w}^\top\Sigma\,\mathbf{w}=\sum_{i=1}^{N}\sum_{j=1}^{N}w_iw_j\sigma_{ij}.$$
+<p><strong>Two assets.</strong> With \(w_A=w\) and \(w_B=1-w\),</p>
+$$\sigma_p^2=w^2\sigma_A^2+(1-w)^2\sigma_B^2+2w(1-w)\rho\,\sigma_A\sigma_B .$$
+<p><strong>Covariance of two portfolios.</strong> For weight vectors \(\mathbf{a}\) and \(\mathbf{b}\), \(\operatorname{Cov}(\mathbf{a}^\top\mathbf{R},\mathbf{b}^\top\mathbf{R})=\mathbf{a}^\top\Sigma\,\mathbf{b}\). Setting \(\mathbf{b}=\mathbf{e}_i\), the covariance of asset \(i\) with portfolio \(\mathbf{a}\) is the \(i\)-th entry of \(\Sigma\mathbf{a}\).</p>
+<p><strong>Positive semi-definiteness.</strong> \(\Sigma\) is positive semi-definite: \(\mathbf{x}^\top\Sigma\mathbf{x}\ge0\) for every \(\mathbf{x}\in\mathbb{R}^N\), because that quadratic form is the variance of \(\mathbf{x}^\top\mathbf{R}\). Equivalently, every eigenvalue of \(\Sigma\) is non-negative. \(\Sigma\) is positive <em>definite</em> — strictly positive eigenvalues, hence invertible — when no portfolio of the assets is riskless.</p>
+<p><strong>Equally weighted decomposition.</strong> With \(w_i=1/N\) for all \(i\),</p>
+$$\sigma_p^2=\frac{1}{N}\,\overline{\sigma^2}+\Bigl(1-\frac{1}{N}\Bigr)\overline{\sigma_{ij}},\qquad \overline{\sigma^2}=\frac1N\sum_i\sigma_i^2,\quad \overline{\sigma_{ij}}=\frac{1}{N(N-1)}\sum_{i\neq j}\sigma_{ij},$$
+<p>so \(\sigma_p^2\to\overline{\sigma_{ij}}\) as \(N\to\infty\): the average covariance is the irreducible floor.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for this machinery whenever a question supplies more than one risky holding and asks anything about the combination — its expected return, its volatility, its risk relative to a benchmark, how much a new holding would change it, or how the risk splits between holdings. The structural tell is a set of weights summing to one together with a table of volatilities and correlations, or a covariance matrix supplied directly.</p>
+<p>Decide first which of two questions is being asked, because they use the same formula in opposite directions. If the weights are given and a number is wanted, the task is evaluation: assemble \(\Sigma\), form \(\mathbf{w}^\top\Sigma\mathbf{w}\), take the square root. If the weights are unknown and a property is wanted — least risk, best risk-adjusted return, a target return at least cost — the task is optimisation, and it belongs to <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a>. The evaluation problem always has an answer; the optimisation problem has one only when \(\Sigma\) is invertible, which is why the definiteness section below is a prerequisite for the next lesson rather than a curiosity.</p>
+<p>Two further signals. If the question gives correlations rather than covariances, the conversion \(\sigma_{ij}=\rho_{ij}\sigma_i\sigma_j\) is the first line of the answer, and forgetting it is the commonest single error in this material. If the question involves a large number of similar assets and asks what happens "as the portfolio grows", it is the \(N\)-asset decomposition that is wanted, and the answer is a limit rather than a number.</p>
+
+<h2>Formula / method — the portfolio-moments routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Fix the units and the horizon.</strong> Decide whether returns are decimals or percentages, and whether they are monthly or annual, and use the same convention throughout. Variances scale with the horizon; volatilities scale with its square root. Mixing a monthly covariance matrix with annual expected returns is a units error that survives every subsequent step undetected.</li>
+<li><strong>Write the weights as a vector</strong> and check that they sum to one. If they do not, either a cash position is missing or the problem is not a portfolio in the sense used here.</li>
+<li><strong>Build \(\Sigma\) explicitly.</strong> From volatilities and correlations, \(\Sigma=D\,C\,D\) with \(D=\operatorname{diag}(\sigma_1,\dots,\sigma_N)\) and \(C\) the correlation matrix. Confirm the diagonal reads \(\sigma_i^2\) and that the matrix is symmetric.</li>
+<li><strong>Check that \(\Sigma\) is admissible</strong> before using it: all eigenvalues \(\ge0\), or equivalently a successful Cholesky factorisation. A matrix built from separately quoted correlations frequently fails this test.</li>
+<li><strong>Compute the mean</strong> as \(\mathbf{w}^\top\boldsymbol\mu\).</li>
+<li><strong>Compute the variance</strong> as \(\mathbf{w}^\top\Sigma\mathbf{w}\). By hand, take the \(N\) diagonal terms \(w_i^2\sigma_i^2\) and the \(N(N-1)/2\) off-diagonal pairs \(2w_iw_j\sigma_{ij}\), and count them before summing: there should be \(N(N+1)/2\) terms in total.</li>
+<li><strong>Take the square root last</strong> to obtain \(\sigma_p\), and never average volatilities directly.</li>
+<li><strong>Sanity-check against the bound.</strong> \(\sigma_p\le\sum_i|w_i|\sigma_i\), with equality only under perfect positive correlation among long positions. If a computed \(\sigma_p\) exceeds that bound, the arithmetic is wrong; if it equals it, check whether a correlation of one has been assumed by accident.</li>
+<li><strong>Report the diversification benefit</strong> explicitly — the gap between the weighted-average volatility and the achieved \(\sigma_p\) — because that gap is what the analysis contributed.</li>
+<li><strong>Verify by a second route</strong> wherever possible: recompute the double sum term by term, or simulate returns from \((\boldsymbol\mu,\Sigma)\) and take the sample variance of the portfolio series. Two routes agreeing to within Monte Carlo error is the standard of proof used throughout this module.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Deriving the two-asset variance formula, and reading the correlation term</h2>
+<p><strong>The derivation.</strong> Let \(R_p=wR_A+(1-w)R_B\). Variance is defined as \(\operatorname{Var}(X)=\mathbb{E}[(X-\mathbb{E}X)^2]\). Write \(\mu_p=w\mu_A+(1-w)\mu_B\), which follows from linearity of expectation. Then</p>
+$$R_p-\mu_p=w(R_A-\mu_A)+(1-w)(R_B-\mu_B),$$
+<p>and squaring the right-hand side using \((x+y)^2=x^2+2xy+y^2\),</p>
+$$(R_p-\mu_p)^2=w^2(R_A-\mu_A)^2+(1-w)^2(R_B-\mu_B)^2+2w(1-w)(R_A-\mu_A)(R_B-\mu_B).$$
+<p>Taking expectations and using linearity once more, together with the definitions \(\sigma_A^2=\mathbb{E}[(R_A-\mu_A)^2]\), \(\sigma_B^2=\mathbb{E}[(R_B-\mu_B)^2]\) and \(\sigma_{AB}=\mathbb{E}[(R_A-\mu_A)(R_B-\mu_B)]\),</p>
+$$\sigma_p^2=w^2\sigma_A^2+(1-w)^2\sigma_B^2+2w(1-w)\sigma_{AB}=w^2\sigma_A^2+(1-w)^2\sigma_B^2+2w(1-w)\rho\,\sigma_A\sigma_B .$$
+<p>Every step used one of two rules — linearity of expectation, or the definition of a second moment — and no distributional assumption was made anywhere. The formula holds for any pair of random returns with finite variances, normal or not.</p>
+<p><strong>First rewriting: diversification as a subtraction.</strong> Add and subtract \(2w(1-w)\sigma_A\sigma_B\):</p>
+$$\sigma_p^2=\underbrace{\bigl[w\sigma_A+(1-w)\sigma_B\bigr]^2}_{\text{naive weighted-average risk, squared}}-\underbrace{2w(1-w)\sigma_A\sigma_B(1-\rho)}_{\text{the diversification benefit}} .$$
+<p>The identity is exact, and it is the single most useful way to hold the two-asset formula in mind. The first term is what an investor would get if risk were a quantity you owned a share of. The second term is what co-movement below one gives back. Three readings follow immediately. The benefit is <em>zero</em> when \(\rho=1\), so perfectly correlated assets diversify nothing. The benefit grows linearly in \((1-\rho)\), so moving a correlation from \(0.9\) to \(0.8\) buys exactly as much as moving it from \(0.2\) to \(0.1\). And the benefit carries the factor \(w(1-w)\), which is maximised at \(w=\tfrac12\) and vanishes at the corners: a 99%/1% split diversifies almost nothing, however low the correlation.</p>
+<p><strong>Second rewriting: the perfect hedge.</strong> Add and subtract \(2w(1-w)\sigma_A\sigma_B\) with the opposite sign:</p>
+$$\sigma_p^2=\bigl[w\sigma_A-(1-w)\sigma_B\bigr]^2+2w(1-w)\sigma_A\sigma_B(1+\rho).$$
+<p>At \(\rho=-1\) the second term vanishes and \(\sigma_p=\bigl|w\sigma_A-(1-w)\sigma_B\bigr|\), which is zero at</p>
+$$w^{\star}=\frac{\sigma_B}{\sigma_A+\sigma_B}.$$
+<p>So perfectly negatively correlated assets admit a riskless combination, and its weights are inversely proportional to the volatilities: the more volatile asset gets the smaller weight, because a smaller stake in it produces the same swing. With \(\sigma_A=16\%\) and \(\sigma_B=20\%\) that is \(w^{\star}=0.20/0.36=0.555556\), and the resulting riskless portfolio has expected return \(0.555556(8\%)+0.444444(10\%)=8.888889\%\). In a market where such a pair existed and the risk-free rate were anything other than \(8.888889\%\), an arbitrage would follow — which is the first appearance in this module of the reasoning that <a href="../derivatives-and-structured-products.html">Derivatives and Structured Products</a> makes into a pricing method.</p>
+<p><strong>The numbers behind the three limits.</strong> Take \(\sigma_A=16\%\), \(\sigma_B=20\%\) and \(w=0.6\). The weighted-average volatility is \(0.6(0.16)+0.4(0.20)=0.176\), so the first term of the first rewriting is \(0.176^2=0.030976\) whatever the correlation. Then:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(\rho\)</th><th>Diversification benefit \(2w(1-w)\sigma_A\sigma_B(1-\rho)\)</th><th>\(\sigma_p^2\)</th><th>\(\sigma_p\)</th></tr></thead>
+<tbody>
+<tr><td>\(+1.0\)</td><td>\(0.000000\)</td><td>\(0.030976\)</td><td>\(17.600\%\)</td></tr>
+<tr><td>\(+0.7\)</td><td>\(0.004608\)</td><td>\(0.026368\)</td><td>\(16.238\%\)</td></tr>
+<tr><td>\(0.0\)</td><td>\(0.015360\)</td><td>\(0.015616\)</td><td>\(12.496\%\)</td></tr>
+<tr><td>\(-1.0\)</td><td>\(0.030720\)</td><td>\(0.000256\)</td><td>\(1.600\%\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>The last row deserves a second look: at \(\rho=-1\) the portfolio volatility is \(1.6\%\) rather than zero, because \(w=0.6\) is not the hedge weight \(0.555556\). The riskless mix exists but this is not it, and the residual \(|0.6(0.16)-0.4(0.20)|=|0.096-0.080|=0.016\) is exactly what the second rewriting predicts.</p>
+<p><strong>When does adding a second asset help at all?</strong> Differentiate \(\sigma_p^2(w)\) at \(w=0\), the point of holding only \(B\):</p>
+$$\frac{d\sigma_p^2}{dw}\Big|_{w=0}=2\bigl(\sigma_{AB}-\sigma_B^2\bigr).$$
+<p>A small holding in \(A\) reduces portfolio risk precisely when \(\sigma_{AB}<\sigma_B^2\), that is when \(\rho\sigma_A<\sigma_B\). With \(\sigma_A=16\%\) and \(\sigma_B=20\%\) the threshold is \(\rho<0.8\): at any correlation below \(0.8\), a first slice of the <em>more</em> volatile-looking asset lowers total risk even though its own volatility is lower than \(B\)'s only by a margin the correlation can undo. Volatility on its own never decides whether an asset belongs in a portfolio; its covariance with what is already held does. That criterion, generalised below to \(N\) assets, is the seed of the CAPM in <a href="lesson-03-capm-factors-alpha-beta.html">lesson 3</a>.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two assets have volatilities \(\sigma_A=25\%\) and \(\sigma_B=15\%\) with correlation \(\rho=0.2\). A portfolio holds \(w=0.40\) in \(A\). (a) Compute the covariance. (b) Compute \(\sigma_p^2\) term by term and then \(\sigma_p\). (c) Compare with the weighted-average volatility and state the diversification benefit in variance terms. (d) At what correlation would the portfolio's volatility equal \(B\)'s own \(15\%\)?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\sigma_{AB}=\rho\sigma_A\sigma_B=0.2(0.25)(0.15)=0.0075\).</p>
+<p>(b) The three terms are \(w^2\sigma_A^2=0.16(0.0625)=0.010000\); \((1-w)^2\sigma_B^2=0.36(0.0225)=0.008100\); and \(2w(1-w)\sigma_{AB}=2(0.40)(0.60)(0.0075)=0.48(0.0075)=0.003600\). Summing, \(\sigma_p^2=0.010000+0.008100+0.003600=0.021700\) and \(\sigma_p=\sqrt{0.0217}=0.147309\), that is \(14.731\%\).</p>
+<p>(c) The weighted-average volatility is \(0.40(0.25)+0.60(0.15)=0.100+0.090=0.190\), whose square is \(0.036100\). The benefit is \(0.036100-0.021700=0.014400\), which the formula predicts as \(2w(1-w)\sigma_A\sigma_B(1-\rho)=0.48(0.0375)(0.8)=0.014400\) ✓. In volatility terms the portfolio sits at \(14.731\%\) against a naive \(19.0\%\), a reduction of \(22.5\%\) of the naive figure.</p>
+<p>(d) Require \(\sigma_p^2=0.0225\). Then \(0.010000+0.008100+0.48\rho(0.0375)=0.0225\), so \(0.018\rho=0.0225-0.018100=0.004400\) and \(\rho=0.004400/0.018=0.244444\). Above that correlation, holding 40% of the more volatile asset makes the portfolio riskier than holding \(B\) alone; below it, the mix wins despite containing a 25%-volatility asset. Note the qualitative point: the threshold is a correlation, not a volatility comparison.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — three assets, by hand and in matrix form</h2>
+<p><strong>The set-up.</strong> A charity endowment holds three assets: \(A\), UK equity; \(B\), US equity; \(C\), index-linked gilts. Annual expected returns and volatilities are</p>
+$$\boldsymbol\mu=\begin{pmatrix}0.08\\0.10\\0.03\end{pmatrix},\qquad \boldsymbol\sigma=\begin{pmatrix}0.16\\0.20\\0.06\end{pmatrix},$$
+<p>and the correlation matrix is</p>
+$$C=\begin{pmatrix}1.0&0.7&-0.2\\0.7&1.0&-0.1\\-0.2&-0.1&1.0\end{pmatrix}.$$
+<p>The current allocation is \(\mathbf{w}=(0.50,\ 0.30,\ 0.20)^\top\). Find the portfolio's expected return and volatility.</p>
+<p><em>Step 1 — build the covariance matrix.</em> Use \(\sigma_{ij}=\rho_{ij}\sigma_i\sigma_j\), which for the diagonal reduces to \(\sigma_{ii}=\sigma_i^2\):</p>
+<ul>
+<li>\(\sigma_{11}=0.16^2=0.025600\); \(\sigma_{22}=0.20^2=0.040000\); \(\sigma_{33}=0.06^2=0.003600\).</li>
+<li>\(\sigma_{12}=0.7(0.16)(0.20)=0.7(0.032)=0.022400\).</li>
+<li>\(\sigma_{13}=-0.2(0.16)(0.06)=-0.2(0.0096)=-0.001920\).</li>
+<li>\(\sigma_{23}=-0.1(0.20)(0.06)=-0.1(0.012)=-0.001200\).</li>
+</ul>
+$$\Sigma=\begin{pmatrix}0.025600&0.022400&-0.001920\\0.022400&0.040000&-0.001200\\-0.001920&-0.001200&0.003600\end{pmatrix}.$$
+<p>The matrix is symmetric by construction, and each entry carries units of squared annual return.</p>
+<p><em>Step 2 — the expected return.</em> This is the half that behaves:</p>
+$$\mu_p=\mathbf{w}^\top\boldsymbol\mu=0.50(0.08)+0.30(0.10)+0.20(0.03)=0.040000+0.030000+0.006000=0.076000,$$
+<p>that is \(7.600\%\) per year.</p>
+<p><em>Step 3 — the variance, term by term.</em> With \(N=3\) there are \(N(N+1)/2=6\) distinct terms: three squared-weight variance terms and three doubled cross terms.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Term</th><th>Expression</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>\((1,1)\)</td><td>\(w_1^2\sigma_{11}=0.25(0.025600)\)</td><td>\(0.006400\)</td></tr>
+<tr><td>\((2,2)\)</td><td>\(w_2^2\sigma_{22}=0.09(0.040000)\)</td><td>\(0.003600\)</td></tr>
+<tr><td>\((3,3)\)</td><td>\(w_3^2\sigma_{33}=0.04(0.003600)\)</td><td>\(0.000144\)</td></tr>
+<tr><td>\((1,2)\)</td><td>\(2w_1w_2\sigma_{12}=2(0.50)(0.30)(0.022400)\)</td><td>\(0.006720\)</td></tr>
+<tr><td>\((1,3)\)</td><td>\(2w_1w_3\sigma_{13}=2(0.50)(0.20)(-0.001920)\)</td><td>\(-0.000384\)</td></tr>
+<tr><td>\((2,3)\)</td><td>\(2w_2w_3\sigma_{23}=2(0.30)(0.20)(-0.001200)\)</td><td>\(-0.000144\)</td></tr>
+<tr><td><strong>Total</strong></td><td>\(\mathbf{w}^\top\Sigma\mathbf{w}\)</td><td>\(\mathbf{0.016336}\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Summing the positive entries gives \(0.006400+0.003600+0.000144+0.006720=0.016864\), and the two negative cross terms remove \(0.000384+0.000144=0.000528\), leaving \(0.016336\).</p>
+<p><em>Step 4 — the volatility.</em> \(\sigma_p=\sqrt{0.016336}=0.127812\), that is \(12.781\%\) per year.</p>
+<p><em>Step 5 — the check that costs one line and catches most errors.</em> The weighted-average volatility is \(0.50(0.16)+0.30(0.20)+0.20(0.06)=0.080+0.060+0.012=0.152\), or \(15.2\%\). The computed \(12.781\%\) is below it, as it must be whenever no correlation equals one, and the gap of \(2.419\) percentage points is the diversification the allocation achieved. Had the arithmetic produced anything above \(15.2\%\), a sign or a factor of two would be wrong.</p>
+<p><em>Step 6 — reading the table.</em> The single largest contribution is not a variance but the UK–US covariance term at \(0.006720\), which is 41% of the total. That is the practical content of the matrix: with a heavy allocation to two highly correlated equity markets, the portfolio's risk is dominated by their co-movement rather than by either market's own volatility. The gilt allocation contributes almost nothing on its own diagonal (\(0.000144\)) and removes \(0.000528\) through its two negative cross terms, so a fifth of the portfolio is delivering a <em>net negative</em> contribution to variance of \(-0.000384\) while adding \(0.6\) percentage points to expected return. That is what a diversifying asset looks like in arithmetic, and it is the argument for holding one stated without adjectives.</p>
+<p><em>Step 7 — the same thing in matrix form.</em> In NumPy the whole computation is</p>
+<pre><code>Sigma = np.outer(sd, sd) * C
+mu_p  = w @ mu
+var_p = w @ Sigma @ w</code></pre>
+<p>and the code block below returns \(\mu_p=0.076000\) and \(\sigma_p^2=0.016336\), matching the hand table to every digit shown. A separate Monte Carlo route — two million draws from a joint distribution with mean \(\boldsymbol\mu\) and covariance \(\Sigma\) — returns a sample variance of \(0.016340\), which is \(0.027\%\) away from the closed form and well inside the simulation's own standard error of \(0.0000163\). Three routes, one answer.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Using the same \(\boldsymbol\mu\), \(\boldsymbol\sigma\) and \(C\) as the worked example, the trustees propose a defensive allocation \(\mathbf{w}=(0.20,\ 0.20,\ 0.60)^\top\). (a) Compute \(\mu_p\). (b) Compute \(\sigma_p^2\) term by term and then \(\sigma_p\). (c) Compare both numbers with the original allocation and state the trade-off in one sentence.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\mu_p=0.20(0.08)+0.20(0.10)+0.60(0.03)=0.016000+0.020000+0.018000=0.054000\), that is \(5.400\%\).</p>
+<p>(b) The six terms: \((1,1)=0.04(0.025600)=0.001024\); \((2,2)=0.04(0.040000)=0.001600\); \((3,3)=0.36(0.003600)=0.001296\); \((1,2)=2(0.20)(0.20)(0.022400)=0.08(0.022400)=0.001792\); \((1,3)=2(0.20)(0.60)(-0.001920)=0.24(-0.001920)=-0.000461\) (exactly \(-0.0004608\)); \((2,3)=2(0.20)(0.60)(-0.001200)=0.24(-0.001200)=-0.000288\). Total \(=0.001024+0.001600+0.001296+0.001792-0.000461-0.000288=0.004963\) (exactly \(0.0049632\)). Hence \(\sigma_p=\sqrt{0.0049632}=0.070450\), that is \(7.045\%\).</p>
+<p>(c) Expected return falls from \(7.600\%\) to \(5.400\%\) — a loss of \(2.2\) percentage points — while volatility falls from \(12.781\%\) to \(7.045\%\), a reduction of \(5.736\) points. Whether that is a good trade depends on the trustees' risk tolerance, and it is exactly the trade-off that <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a> turns into an optimisation problem rather than a debate.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The matrix form derived, and why it is the only sane notation</h2>
+<p><strong>The mean.</strong> \(R_p=\sum_iw_iR_i\). Expectation is linear, so \(\mathbb{E}[R_p]=\sum_iw_i\mathbb{E}[R_i]=\sum_iw_i\mu_i\). The sum \(\sum_iw_i\mu_i\) is by definition the inner product of \(\mathbf{w}\) and \(\boldsymbol\mu\), written \(\mathbf{w}^\top\boldsymbol\mu\). Nothing beyond linearity is used.</p>
+<p><strong>The variance.</strong> Covariance is bilinear: \(\operatorname{Cov}(aX+bY,Z)=a\operatorname{Cov}(X,Z)+b\operatorname{Cov}(Y,Z)\), which follows from linearity of expectation applied to the definition. Applying it in both arguments,</p>
+$$\operatorname{Var}\Bigl(\sum_iw_iR_i\Bigr)=\operatorname{Cov}\Bigl(\sum_iw_iR_i,\ \sum_jw_jR_j\Bigr)=\sum_i\sum_jw_iw_j\operatorname{Cov}(R_i,R_j)=\sum_i\sum_jw_iw_j\sigma_{ij}.$$
+<p>Now read the double sum as a matrix product. The inner sum \(\sum_j\sigma_{ij}w_j\) is the \(i\)-th entry of the vector \(\Sigma\mathbf{w}\); multiplying by \(w_i\) and summing over \(i\) is the inner product of \(\mathbf{w}\) with \(\Sigma\mathbf{w}\). Hence \(\sigma_p^2=\mathbf{w}^\top\Sigma\mathbf{w}\). The expression is a <em>quadratic form</em> in \(\mathbf{w}\), and it is the same object studied in <a href="../../year-1/mathematical-foundations/lesson-05-eigenvalues-quadratic-forms.html">Mathematical Foundations lesson 5</a>.</p>
+<p><strong>Splitting the sum.</strong> Separating the \(i=j\) terms from the rest,</p>
+$$\sigma_p^2=\sum_{i}w_i^2\sigma_i^2+\sum_{i\neq j}w_iw_j\sigma_{ij}=\sum_iw_i^2\sigma_i^2+2\sum_{i&lt;j}w_iw_j\sigma_{ij},$$
+<p>where the factor of two appears because \(\sigma_{ij}=\sigma_{ji}\) and each unordered pair is counted twice in the unrestricted sum. This is the form used for hand computation, and the term count \(N+N(N-1)/2=N(N+1)/2\) is the arithmetic audit: three assets give six terms, five assets fifteen, ten assets fifty-five.</p>
+<p><strong>Why the notation earns its place.</strong> Four reasons, each of which becomes load-bearing later. It is <em>size-independent</em>: the expression \(\mathbf{w}^\top\Sigma\mathbf{w}\) reads the same for three assets and three thousand. It is <em>differentiable in closed form</em>: \(\nabla_{\mathbf{w}}(\mathbf{w}^\top\Sigma\mathbf{w})=2\Sigma\mathbf{w}\) for symmetric \(\Sigma\), which is the gradient that <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a> sets to a multiple of \(\boldsymbol\mu\) to derive the frontier. It <em>carries structure</em>: the vector \(\Sigma\mathbf{w}\) is not an intermediate quantity but the list of covariances between each asset and the portfolio, which is the raw material of risk attribution and of beta. And it is <em>directly executable</em>: <code>w @ Sigma @ w</code> is one line, with no loop to get wrong.</p>
+<p><strong>The parameter count, which is the reason factor models exist.</strong> A covariance matrix for \(N\) assets has \(N\) variances and \(N(N-1)/2\) distinct covariances, so \(N(N+1)/2\) free numbers in total. For \(N=3\) that is 6; for \(N=50\), \(1{,}275\); for \(N=100\), \(5{,}050\); for \(N=500\), \(125{,}250\). Estimating \(5{,}050\) numbers from, say, sixty months of data on a hundred stocks means fitting more parameters than there are observations in total, and the resulting matrix is singular by construction — a fact with direct consequences for optimisation, taken up in <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a>. A \(K\)-factor model replaces those \(N(N+1)/2\) numbers with \(NK\) loadings, \(K(K+1)/2\) factor covariances and \(N\) residual variances, which for \(N=100\) and \(K=3\) is \(300+6+100=406\) rather than \(5{,}050\). That compression, and not any deeper economics, is the first reason factor models are used in production risk systems.</p>
+
+<h2>N-asset diversification: average variance plus average covariance</h2>
+<p>Take \(N\) assets held in equal amounts, \(w_i=1/N\). Substituting into the split sum,</p>
+$$\sigma_p^2=\sum_{i}\frac{1}{N^2}\sigma_i^2+\sum_{i\neq j}\frac{1}{N^2}\sigma_{ij}=\frac{1}{N^2}\sum_i\sigma_i^2+\frac{1}{N^2}\sum_{i\neq j}\sigma_{ij}.$$
+<p>There are \(N\) terms in the first sum and \(N(N-1)\) ordered pairs in the second. Introduce the averages \(\overline{\sigma^2}=\frac1N\sum_i\sigma_i^2\) and \(\overline{\sigma_{ij}}=\frac{1}{N(N-1)}\sum_{i\neq j}\sigma_{ij}\), so that \(\sum_i\sigma_i^2=N\overline{\sigma^2}\) and \(\sum_{i\neq j}\sigma_{ij}=N(N-1)\overline{\sigma_{ij}}\). Then</p>
+$$\sigma_p^2=\frac{N\overline{\sigma^2}}{N^2}+\frac{N(N-1)\overline{\sigma_{ij}}}{N^2}=\frac{1}{N}\overline{\sigma^2}+\Bigl(1-\frac1N\Bigr)\overline{\sigma_{ij}} .$$
+<p>The result is exact for any \(N\) and any covariance matrix — no assumption of equal variances or equal correlations is used, because the averages absorb whatever heterogeneity exists. Read it as a weighted average of two numbers, with weight \(1/N\) on the typical <em>own</em> risk and weight \(1-1/N\) on the typical <em>shared</em> risk. As \(N\) grows the first weight goes to zero and</p>
+$$\lim_{N\to\infty}\sigma_p^2=\overline{\sigma_{ij}} .$$
+<p><strong>The two regimes.</strong> If the assets were uncorrelated, \(\overline{\sigma_{ij}}=0\) and the variance would fall as \(1/N\) without limit — the familiar statistical result that averaging independent noise kills it. Real assets are not uncorrelated: they share exposure to the economy, so \(\overline{\sigma_{ij}}>0\) and the fall stops. The part of an individual asset's variance that can be removed by holding many others is called <em>idiosyncratic</em> or diversifiable; the part that cannot is <em>systematic</em>. With average variance \(\overline{\sigma^2}\) and average correlation \(\bar\rho\) among assets of similar volatility, \(\overline{\sigma_{ij}}\approx\bar\rho\,\overline{\sigma^2}\), so the systematic share of a single asset's variance is approximately \(\bar\rho\) itself.</p>
+<p><strong>The numbers.</strong> Take stocks with volatility \(20\%\) (so \(\overline{\sigma^2}=0.04\)) and average pairwise correlation \(\bar\rho=0.30\), giving \(\overline{\sigma_{ij}}=0.012\) and a floor volatility of \(\sqrt{0.012}=10.954\%\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(N\)</th><th>\(\sigma_p^2\)</th><th>\(\sigma_p\)</th><th>Share of a single stock's variance</th><th>Excess of \(\sigma_p\) over the floor</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>\(0.040000\)</td><td>\(20.000\%\)</td><td>\(100.00\%\)</td><td>\(82.574\%\)</td></tr>
+<tr><td>2</td><td>\(0.026000\)</td><td>\(16.125\%\)</td><td>\(65.00\%\)</td><td>\(47.196\%\)</td></tr>
+<tr><td>5</td><td>\(0.017600\)</td><td>\(13.266\%\)</td><td>\(44.00\%\)</td><td>\(21.106\%\)</td></tr>
+<tr><td>10</td><td>\(0.014800\)</td><td>\(12.166\%\)</td><td>\(37.00\%\)</td><td>\(11.056\%\)</td></tr>
+<tr><td>20</td><td>\(0.013400\)</td><td>\(11.576\%\)</td><td>\(33.50\%\)</td><td>\(5.672\%\)</td></tr>
+<tr><td>50</td><td>\(0.012560\)</td><td>\(11.207\%\)</td><td>\(31.40\%\)</td><td>\(2.307\%\)</td></tr>
+<tr><td>100</td><td>\(0.012280\)</td><td>\(11.082\%\)</td><td>\(30.70\%\)</td><td>\(1.160\%\)</td></tr>
+<tr><td>\(\infty\)</td><td>\(0.012000\)</td><td>\(10.954\%\)</td><td>\(30.00\%\)</td><td>\(0\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Three things to take from the table. The returns to adding names are steeply diminishing: the first ten holdings remove \(63\%\) of a single stock's variance, the next ninety remove a further \(6.3\%\), and everything after that is rounding. Twenty-three equally weighted names bring the portfolio volatility within \(5\%\) of the floor and 117 within \(1\%\), which is the arithmetic behind the textbook claim that "twenty or thirty stocks is most of the benefit". And the floor is not low: \(10.954\%\) volatility is a serious quantity of risk, and no amount of stock-picking within this universe removes it. Lowering it requires assets whose covariance with the universe is different in kind — bonds, or a short position — which is the point the three-asset example made with its negative cross terms.</p>
+<p><strong>A caution about the average correlation.</strong> \(\bar\rho\) is not a constant of nature. Equity correlations rise sharply in market stress; a diversified portfolio that behaves as though \(\bar\rho=0.3\) in calm periods can behave as though \(\bar\rho=0.7\) in a crisis, which moves the floor from \(10.954\%\) to \(\sqrt{0.7\times0.04}=16.733\%\). Diversification is at its weakest exactly when it is most wanted, and the decomposition shows why in one line: the floor is proportional to \(\bar\rho\), and \(\bar\rho\) is state-dependent.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A universe of similar stocks has average volatility \(30\%\) and average pairwise correlation \(0.20\). (a) Compute \(\overline{\sigma^2}\) and \(\overline{\sigma_{ij}}\). (b) Compute the equally weighted portfolio variance and volatility for \(N=5\) and \(N=20\). (c) Give the irreducible floor volatility. (d) State the diversifiable share of a single stock's variance.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\overline{\sigma^2}=0.30^2=0.090000\) and \(\overline{\sigma_{ij}}=0.20(0.090000)=0.018000\).</p>
+<p>(b) \(N=5\): \(\sigma_p^2=\tfrac15(0.090000)+\tfrac45(0.018000)=0.018000+0.014400=0.032400\), so \(\sigma_p=\sqrt{0.0324}=0.180000\), that is exactly \(18.0\%\). \(N=20\): \(\sigma_p^2=\tfrac1{20}(0.090000)+\tfrac{19}{20}(0.018000)=0.004500+0.017100=0.021600\), so \(\sigma_p=\sqrt{0.0216}=0.146969\), that is \(14.697\%\).</p>
+<p>(c) The floor is \(\sqrt{\overline{\sigma_{ij}}}=\sqrt{0.018000}=0.134164\), that is \(13.416\%\).</p>
+<p>(d) The systematic share is \(\overline{\sigma_{ij}}/\overline{\sigma^2}=0.018/0.090=0.20=\bar\rho\), so \(80\%\) of a single stock's variance is diversifiable and \(20\%\) is not. Note that even twenty names leave the portfolio at \(14.697\%\) against a floor of \(13.416\%\), still \(9.5\%\) above it — a lower average correlation makes the floor lower but also makes convergence to it slower, because there is more idiosyncratic variance to average away.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Positive semi-definiteness, and what a negative computed variance means</h2>
+<p><strong>The property, and its proof.</strong> For any vector \(\mathbf{x}\in\mathbb{R}^N\) — not necessarily summing to one — the quantity \(\mathbf{x}^\top\Sigma\mathbf{x}\) equals \(\operatorname{Var}(\mathbf{x}^\top\mathbf{R})\) by the derivation above. A variance is an expectation of a square and is therefore non-negative. Hence</p>
+$$\mathbf{x}^\top\Sigma\mathbf{x}\ge0\quad\text{for all }\mathbf{x},$$
+<p>which is the definition of a positive semi-definite matrix. The proof is one line and it is worth noticing that it uses nothing about markets: any matrix that is genuinely a covariance matrix of some random vector has this property automatically, and any matrix that lacks it cannot be the covariance matrix of anything.</p>
+<p><strong>Three equivalent tests.</strong> For a symmetric \(\Sigma\), the following are equivalent and any one of them can be used: (i) \(\mathbf{x}^\top\Sigma\mathbf{x}\ge0\) for all \(\mathbf{x}\); (ii) every eigenvalue of \(\Sigma\) is \(\ge0\); (iii) \(\Sigma=LL^\top\) for some matrix \(L\), which is what a Cholesky factorisation produces when it succeeds. In practice test (ii) is the informative one because the eigenvalues say <em>how badly</em> the property fails, and test (iii) is the fastest because the factorisation raises an error the moment it fails.</p>
+<p>Strict positive definiteness — all eigenvalues strictly positive — is the condition for \(\Sigma\) to be invertible, and it holds unless some portfolio of the assets has zero variance. A zero eigenvalue means there is a non-zero weight vector \(\mathbf{x}\) with \(\mathbf{x}^\top\Sigma\mathbf{x}=0\): a combination of the assets that never moves. That happens when one asset is an exact linear combination of others — the same asset listed twice, a total-return and a price index of the same thing, or a currency-hedged and unhedged share class — and also, mechanically, whenever the number of assets exceeds the number of return observations used to estimate \(\Sigma\). In every one of those cases \(\Sigma^{-1}\) does not exist, and the closed-form portfolio weights of <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a> cannot be computed.</p>
+<p><strong>The failure mode, with numbers.</strong> Suppose an analyst assembles a correlation matrix from three separately sourced pairwise estimates: \(\rho_{AB}=0.9\), \(\rho_{AC}=-0.9\) and \(\rho_{BC}=0.9\). Each is individually a legitimate correlation. Together they are impossible, and the reason is a transitivity constraint: given \(\rho_{AB}\) and \(\rho_{AC}\), the third correlation is confined to</p>
+$$\rho_{BC}\in\Bigl[\rho_{AB}\rho_{AC}-\sqrt{(1-\rho_{AB}^2)(1-\rho_{AC}^2)},\ \ \rho_{AB}\rho_{AC}+\sqrt{(1-\rho_{AB}^2)(1-\rho_{AC}^2)}\Bigr].$$
+<p>With \(\rho_{AB}=0.9\) and \(\rho_{AC}=-0.9\) the product is \(-0.81\) and the square root is \(\sqrt{(0.19)(0.19)}=0.19\), so \(\rho_{BC}\) must lie in \([-1.00,\,-0.62]\). The claimed \(+0.9\) is far outside. In words: if \(B\) moves almost exactly with \(A\), and \(C\) moves almost exactly against \(A\), then \(B\) and \(C\) cannot also move together.</p>
+<p>The consequence is visible in the eigenvalues, which are \(-0.8\), \(1.9\) and \(1.9\) — they sum to \(3\), the trace of any correlation matrix of size three, and the negative one is the alarm. Keeping the volatilities \((16\%,20\%,6\%)\) from the worked example and taking weights \(\mathbf{w}=(1,-1,1)^\top\), which sum to one and describe a long–short position, the covariance entries become \(\sigma_{12}=0.9(0.16)(0.20)=0.028800\), \(\sigma_{13}=-0.9(0.16)(0.06)=-0.008640\) and \(\sigma_{23}=0.9(0.20)(0.06)=0.010800\), so</p>
+$$\mathbf{w}^\top\Sigma\mathbf{w}=0.025600+0.040000+0.003600-2(0.028800)-2(0.008640)-2(0.010800)$$
+$$=0.069200-0.057600-0.017280-0.021600=-0.027280 .$$
+<p>A portfolio with variance \(-0.027280\) and therefore an imaginary volatility. Nothing in the arithmetic is wrong; the inputs described a world that cannot exist.</p>
+<p><strong>Why this matters more than it sounds.</strong> An optimiser handed such a matrix does not stop. It finds the direction of "negative variance", loads into it without limit, and reports a portfolio with enormous expected return and no risk — the numerical signature of an inconsistent input rather than of a discovery. The same failure arrives more quietly through three routine practices: estimating pairwise covariances from different overlapping samples so that no single joint dataset underlies them; "adjusting" a few correlations by hand for judgement reasons after estimating the rest; and shrinking or filtering a matrix without checking the result. The defence is the same in all three cases — compute the eigenvalues, and if the smallest is negative, repair the matrix (by projecting onto the nearest positive semi-definite matrix, or by shrinking towards a diagonal or constant-correlation target as in <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a>) before any optimisation runs.</p>
+
+<h2>Further worked example — should a new asset be added?</h2>
+<p><strong>The problem.</strong> A pension scheme holds a portfolio \(P\) with volatility \(12\%\). It is offered an infrastructure fund \(K\) with volatility \(18\%\) and a correlation of \(0.15\) with \(P\). The trustees object that the new fund is more volatile than the portfolio and would therefore raise risk. Assess the claim, and if a holding is warranted, find the size that minimises volatility.</p>
+<p><em>Step 1 — the marginal condition.</em> Consider allocating a fraction \(a\) to \(K\) and \(1-a\) to \(P\). Then</p>
+$$f(a)=\operatorname{Var}\bigl((1-a)R_P+aR_K\bigr)=(1-a)^2\sigma_P^2+a^2\sigma_K^2+2a(1-a)\sigma_{KP},$$
+$$f'(a)=-2(1-a)\sigma_P^2+2a\sigma_K^2+2(1-2a)\sigma_{KP},\qquad f'(0)=2\bigl(\sigma_{KP}-\sigma_P^2\bigr).$$
+<p>A small allocation lowers risk precisely when \(\sigma_{KP}<\sigma_P^2\), equivalently when the beta of \(K\) on \(P\), namely \(\beta_{KP}=\sigma_{KP}/\sigma_P^2\), is below one. The new asset's own volatility does not appear in the condition at all.</p>
+<p><em>Step 2 — apply it.</em> \(\sigma_{KP}=0.15(0.18)(0.12)=0.15(0.0216)=0.003240\), while \(\sigma_P^2=0.12^2=0.014400\). Since \(0.003240<0.014400\), a first slice of the infrastructure fund <em>reduces</em> portfolio volatility despite being half again as volatile as the portfolio. The beta is \(0.003240/0.014400=0.225\).</p>
+<p><em>Step 3 — the optimal size.</em> Set \(f'(a)=0\):</p>
+$$-\sigma_P^2+a\sigma_P^2+a\sigma_K^2+\sigma_{KP}-2a\sigma_{KP}=0\ \Longrightarrow\ a^{\star}=\frac{\sigma_P^2-\sigma_{KP}}{\sigma_P^2+\sigma_K^2-2\sigma_{KP}} .$$
+<p>Substituting, the numerator is \(0.014400-0.003240=0.011160\) and the denominator is \(0.014400+0.032400-2(0.003240)=0.046800-0.006480=0.040320\), so \(a^{\star}=0.011160/0.040320=0.276786\). The second derivative is \(f''(a)=2(\sigma_P^2+\sigma_K^2-2\sigma_{KP})=2(0.040320)>0\), so this is a minimum.</p>
+<p><em>Step 4 — the numbers along the way.</em></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Allocation \(a\) to \(K\)</th><th>\(\sigma_p^2\)</th><th>\(\sigma_p\)</th></tr></thead>
+<tbody>
+<tr><td>\(0.00\)</td><td>\(0.014400\)</td><td>\(12.000\%\)</td></tr>
+<tr><td>\(0.05\)</td><td>\(0.013385\)</td><td>\(11.569\%\)</td></tr>
+<tr><td>\(0.10\)</td><td>\(0.012571\)</td><td>\(11.212\%\)</td></tr>
+<tr><td>\(0.20\)</td><td>\(0.011549\)</td><td>\(10.746\%\)</td></tr>
+<tr><td>\(0.276786\)</td><td>\(0.011311\)</td><td>\(10.635\%\)</td></tr>
+<tr><td>\(0.30\)</td><td>\(0.011333\)</td><td>\(10.646\%\)</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 5 — interpretation.</em> Allocating \(27.68\%\) to an asset one-and-a-half times as volatile as the portfolio lowers portfolio volatility from \(12.000\%\) to \(10.635\%\), a reduction of \(11.4\%\). The trustees' objection confuses standalone risk with contributed risk. The curve is also flat near the optimum — \(20\%\) and \(30\%\) allocations both deliver about \(10.7\%\) — which is worth saying to a committee: the exact number is not the point, the direction is, and a mandate written at \(25\%\) forfeits almost nothing. That flatness recurs throughout mean-variance analysis and is the redeeming feature of a method whose inputs are badly estimated.</p>
+
+<h2>Further worked example — the covariance between two portfolios, and portfolio beta</h2>
+<p><strong>The problem.</strong> Using the three-asset universe of the worked example, a fund holds \(\mathbf{a}=(0.50,\ 0.30,\ 0.20)^\top\) while its benchmark is \(\mathbf{b}=(0.00,\ 0.50,\ 0.50)^\top\). Compute the covariance and correlation between fund and benchmark, the fund's beta against the benchmark, and the covariance of each individual asset with the fund.</p>
+<p><em>Step 1 — the bilinear form.</em> \(\operatorname{Cov}(\mathbf{a}^\top\mathbf{R},\mathbf{b}^\top\mathbf{R})=\mathbf{a}^\top\Sigma\mathbf{b}\), by the same bilinearity argument used for the variance. Computing \(\Sigma\mathbf{b}\) first:</p>
+$$\Sigma\mathbf{b}=\begin{pmatrix}0.5(0.022400)+0.5(-0.001920)\\0.5(0.040000)+0.5(-0.001200)\\0.5(-0.001200)+0.5(0.003600)\end{pmatrix}=\begin{pmatrix}0.010240\\0.019400\\0.001200\end{pmatrix},$$
+<p>and then \(\mathbf{a}^\top(\Sigma\mathbf{b})=0.50(0.010240)+0.30(0.019400)+0.20(0.001200)=0.005120+0.005820+0.000240=0.011180\).</p>
+<p><em>Step 2 — the two variances.</em> \(\mathbf{a}^\top\Sigma\mathbf{a}=0.016336\) from the worked example. For the benchmark, \(\mathbf{b}^\top\Sigma\mathbf{b}=0.25(0.040000)+0.25(0.003600)+2(0.25)(-0.001200)=0.010000+0.000900-0.000600=0.010300\), so \(\sigma_b=\sqrt{0.010300}=0.101489\), that is \(10.149\%\).</p>
+<p><em>Step 3 — correlation and beta.</em></p>
+$$\rho_{ab}=\frac{0.011180}{\sqrt{0.016336}\sqrt{0.010300}}=\frac{0.011180}{(0.127812)(0.101489)}=0.861887,$$
+$$\beta_{a|b}=\frac{\operatorname{Cov}(a,b)}{\operatorname{Var}(b)}=\frac{0.011180}{0.010300}=1.085437 .$$
+<p><em>Step 4 — asset-level covariances with the fund.</em> The vector \(\Sigma\mathbf{a}\) gives them directly: \(\Sigma\mathbf{a}=(0.019136,\ 0.022960,\ -0.000600)^\top\). Dividing by \(\sigma_a^2=0.016336\) gives each asset's beta against the fund itself: \((1.171401,\ 1.405485,\ -0.036729)\). Two checks. The weighted average of those betas is \(0.50(1.171401)+0.30(1.405485)+0.20(-0.036729)=1.000000\), which must hold because \(\mathbf{w}^\top\Sigma\mathbf{w}/\sigma_p^2=1\) by construction. And the gilt's negative beta against the portfolio confirms the earlier reading: it is a risk reducer, not merely a low-risk holding.</p>
+<p><em>Step 5 — why this is the whole of risk attribution.</em> The contribution of asset \(i\) to portfolio variance is \(w_i(\Sigma\mathbf{w})_i\), and these contributions sum exactly to \(\sigma_p^2\) — here \(0.50(0.019136)+0.30(0.022960)+0.20(-0.000600)=0.009568+0.006888-0.000120=0.016336\) ✓. Dividing by \(\sigma_p^2\) turns them into percentages: UK equity \(58.57\%\), US equity \(42.16\%\), gilts \(-0.73\%\). Half the portfolio carries \(59\%\) of the risk; a fifth of it carries slightly less than none. Every commercial risk report is a table of exactly these numbers, and every one of them comes from the single vector \(\Sigma\mathbf{w}\).</p>
+
+<h2>Python lab</h2>
+<p>The four blocks run in the order shown and share their variables. Every output shown is the printed output of the block above it.</p>
+<p><strong>Block 1 — the three-asset portfolio, matrix form against the written-out double sum.</strong></p>
+<pre><code>import numpy as np
+
+mu = np.array([0.08, 0.10, 0.03])                 # annual expected returns
+sd = np.array([0.16, 0.20, 0.06])                 # annual volatilities
+C  = np.array([[ 1.0,  0.7, -0.2],                # correlation matrix
+               [ 0.7,  1.0, -0.1],
+               [-0.2, -0.1,  1.0]])
+Sigma = np.outer(sd, sd) * C                      # D C D with D = diag(sd)
+w = np.array([0.5, 0.3, 0.2])
+
+print("BLOCK 1 - three-asset moments in matrix form")
+print("  Sigma =")
+for row in Sigma:
+    print("   ", "  ".join(f"{x: .6f}" for x in row))
+print(f"  weights sum to {w.sum():.6f}")
+print(f"  w'mu      = {w @ mu:.6f}")
+print(f"  w'Sigma w = {w @ Sigma @ w:.6f}")
+print(f"  sigma_p   = {np.sqrt(w @ Sigma @ w):.6f}")
+
+double_sum = sum(w[i] * w[j] * Sigma[i, j] for i in range(3) for j in range(3))
+print(f"  double sum written out    = {double_sum:.6f}")
+print(f"  agreement with w'Sigma w  = {abs(double_sum - w @ Sigma @ w):.2e}")
+print(f"  weighted-average of the three volatilities = {w @ sd:.6f}  (an upper bound)")</code></pre>
+<pre class="expected-output">BLOCK 1 - three-asset moments in matrix form
+  Sigma =
+     0.025600   0.022400  -0.001920
+     0.022400   0.040000  -0.001200
+    -0.001920  -0.001200   0.003600
+  weights sum to 1.000000
+  w'mu      = 0.076000
+  w'Sigma w = 0.016336
+  sigma_p   = 0.127812
+  double sum written out    = 0.016336
+  agreement with w'Sigma w  = 3.47e-18
+  weighted-average of the three volatilities = 0.152000  (an upper bound)</pre>
+<p>The matrix expression and the explicit double loop agree to \(3.5\times10^{-18}\), which is floating-point noise rather than a discrepancy, and both match the hand table's \(0.016336\). The volatility \(12.7812\%\) sits below the weighted average \(15.2\%\), as the bound requires.</p>
+<p><strong>Block 2 — the same variance obtained by simulation.</strong> This is the independent route: rather than using \(\Sigma\) in a formula, draw two million joint return vectors from a distribution with that covariance and take the sample variance of the resulting portfolio return series.</p>
+<pre><code>print()
+print("BLOCK 2 - the closed form checked against simulation")
+rng = np.random.default_rng(20260804)
+T = 2_000_000
+draws = rng.multivariate_normal(mu, Sigma, size=T)      # T x 3 matrix of joint returns
+port   = draws @ w                                      # T-vector of portfolio returns
+print(f"  analytic   mean {w @ mu:.6f}   variance {w @ Sigma @ w:.6f}")
+print(f"  simulated  mean {port.mean():.6f}   variance {port.var(ddof=1):.6f}")
+print(f"  relative error in variance: {abs(port.var(ddof=1)/(w @ Sigma @ w) - 1)*100:.4f}%")
+se = np.sqrt(2.0/(T-1)) * (w @ Sigma @ w)
+print(f"  Monte Carlo standard error of the variance estimate: {se:.8f}")</code></pre>
+<pre class="expected-output">BLOCK 2 - the closed form checked against simulation
+  analytic   mean 0.076000   variance 0.016336
+  simulated  mean 0.076123   variance 0.016340
+  relative error in variance: 0.0266%
+  Monte Carlo standard error of the variance estimate: 0.00001634</pre>
+<p>The simulated variance \(0.016340\) differs from the closed form \(0.016336\) by \(0.0000043\), a quarter of the Monte Carlo standard error \(0.0000163\) — consistent with sampling noise and inconsistent with an algebra error. Note that the simulation used the multivariate normal only as a convenient generator: the variance formula itself assumes nothing about the shape of the distribution, and repeating the block with heavy-tailed draws of the same covariance would return the same answer.</p>
+<p><strong>Block 3 — the \(N\)-asset decomposition, formula against a constructed matrix.</strong></p>
+<pre><code>print()
+print("BLOCK 3 - the N-asset decomposition, formula against a built matrix")
+avg_var, avg_corr = 0.04, 0.30
+avg_cov = avg_corr * avg_var
+print(f"  average variance {avg_var:.4f}, average covariance {avg_cov:.4f},"
+      f" irreducible sd {np.sqrt(avg_cov):.6f}")
+print(f"  {'N':&gt;4} {'formula var':&gt;13} {'built var':&gt;13} {'sigma_p':&gt;10} {'excess over floor':&gt;18}")
+for N in (1, 2, 5, 10, 20, 50, 100):
+    S = np.full((N, N), avg_cov); np.fill_diagonal(S, avg_var)   # equicovariance matrix
+    wN = np.full(N, 1.0/N)
+    formula = avg_var/N + (1 - 1/N)*avg_cov
+    built   = wN @ S @ wN
+    print(f"  {N:&gt;4} {formula:&gt;13.8f} {built:&gt;13.8f} {np.sqrt(built):&gt;10.6f}"
+          f" {100*(np.sqrt(built)/np.sqrt(avg_cov) - 1):&gt;17.3f}%")</code></pre>
+<pre class="expected-output">BLOCK 3 - the N-asset decomposition, formula against a built matrix
+  average variance 0.0400, average covariance 0.0120, irreducible sd 0.109545
+     N   formula var     built var    sigma_p  excess over floor
+     1    0.04000000    0.04000000   0.200000            82.574%
+     2    0.02600000    0.02600000   0.161245            47.196%
+     5    0.01760000    0.01760000   0.132665            21.106%
+    10    0.01480000    0.01480000   0.121655            11.056%
+    20    0.01340000    0.01340000   0.115758             5.672%
+    50    0.01256000    0.01256000   0.112071             2.307%
+   100    0.01228000    0.01228000   0.110815             1.160%</pre>
+<p>The algebraic decomposition and the brute-force quadratic form agree to all eight printed digits at every size, which is the check that the derivation's bookkeeping — \(N\) diagonal terms and \(N(N-1)\) off-diagonal ones — was done correctly.</p>
+<p><strong>Block 4 — definiteness, and a negative variance produced on purpose.</strong></p>
+<pre><code>print()
+print("BLOCK 4 - positive semi-definiteness, and what a negative variance means")
+print(f"  eigenvalues of Sigma: {np.round(np.linalg.eigvalsh(Sigma), 8)}")
+print(f"  smallest eigenvalue {np.linalg.eigvalsh(Sigma).min():.8f} &gt; 0, so Sigma is positive definite")
+try:
+    np.linalg.cholesky(Sigma); print("  Cholesky factorisation succeeded")
+except np.linalg.LinAlgError:
+    print("  Cholesky failed")
+
+C_bad = np.array([[ 1.0,  0.9, -0.9],
+                  [ 0.9,  1.0,  0.9],
+                  [-0.9,  0.9,  1.0]])
+Sigma_bad = np.outer(sd, sd) * C_bad
+print(f"  eigenvalues of the invented correlation matrix: {np.round(np.linalg.eigvalsh(C_bad), 8)}")
+w_bad = np.array([1.0, -1.0, 1.0])
+print(f"  weights {w_bad} sum to {w_bad.sum():.1f}")
+print(f"  w'Sigma_bad w = {w_bad @ Sigma_bad @ w_bad:.8f}   &lt;- a negative variance")
+try:
+    np.linalg.cholesky(Sigma_bad); print("  Cholesky succeeded")
+except np.linalg.LinAlgError as e:
+    print(f"  Cholesky raises LinAlgError: {e}")
+lo = 0.9*(-0.9) - np.sqrt((1-0.9**2)*(1-0.9**2))
+hi = 0.9*(-0.9) + np.sqrt((1-0.9**2)*(1-0.9**2))
+print(f"  admissible range for rho_23 given rho_12=0.9, rho_13=-0.9: [{lo:.6f}, {hi:.6f}]")</code></pre>
+<pre class="expected-output">BLOCK 4 - positive semi-definiteness, and what a negative variance means
+  eigenvalues of Sigma: [0.00339522 0.00939249 0.05641229]
+  smallest eigenvalue 0.00339522 > 0, so Sigma is positive definite
+  Cholesky factorisation succeeded
+  eigenvalues of the invented correlation matrix: [-0.8  1.9  1.9]
+  weights [ 1. -1.  1.] sum to 1.0
+  w'Sigma_bad w = -0.02728000   &lt;- a negative variance
+  Cholesky raises LinAlgError: Matrix is not positive definite
+  admissible range for rho_23 given rho_12=0.9, rho_13=-0.9: [-1.000000, -0.620000]</pre>
+<p>Three readings. The genuine matrix passes both tests, with a smallest eigenvalue of \(0.003395\) that is comfortably positive. The invented one has an eigenvalue of \(-0.8\), and the Cholesky routine refuses it with an explicit error — which is why running <code>np.linalg.cholesky</code> on any hand-assembled covariance matrix is a cheap and complete admissibility check. And the printed admissible range confirms the algebra: with \(\rho_{12}=0.9\) and \(\rho_{13}=-0.9\), the third correlation is confined to \([-1,-0.62]\), so \(+0.9\) was never available.</p>
+
+<h2>Debugging task — the correlation matrix used as a covariance matrix</h2>
+<p>This is a <strong>debugging task</strong>. The code below is a deliberately broken version of block 1: it omits the conversion from correlations to covariances and feeds the correlation matrix straight into the quadratic form. The bug raises no error and returns a plausible-looking number, which is what makes it worth meeting. Run it, compare its output with block 1, and identify both the wrong line and the arithmetic symptom before opening the solution. <em>The output below is the output of the broken code as written.</em></p>
+<pre><code>import numpy as np
+mu = np.array([0.08, 0.10, 0.03])
+sd = np.array([0.16, 0.20, 0.06])
+C  = np.array([[1.0, 0.7, -0.2],
+               [0.7, 1.0, -0.1],
+               [-0.2, -0.1, 1.0]])
+w = np.array([0.5, 0.3, 0.2])
+
+var_p = w @ C @ w                      # &lt;-- suspect line
+print("broken portfolio statistics")
+print(f"  mean       {w @ mu:.6f}")
+print(f"  'variance' {var_p:.6f}")
+print(f"  'sigma_p'  {np.sqrt(var_p):.6f}")
+print(f"  weighted-average volatility {w @ sd:.6f}")
+print(f"  correct variance for comparison 0.016336")</code></pre>
+<pre class="expected-output">broken portfolio statistics
+  mean       0.076000
+  'variance' 0.538000
+  'sigma_p'  0.733485
+  weighted-average volatility 0.152000
+  correct variance for comparison 0.016336</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> <code>w @ C @ w</code> uses the correlation matrix where the covariance matrix belongs. Correlations are dimensionless; covariances carry units of squared return. The conversion \(\Sigma=DCD\) with \(D=\operatorname{diag}(\boldsymbol\sigma)\) is missing. The correction is one edit:</p>
+<pre><code>var_p = w @ (np.outer(sd, sd) * C) @ w</code></pre>
+<p>With that line restored the block returns \(0.016336\) and \(\sigma_p=0.127812\), matching block 1.</p>
+<p><strong>The symptoms, in the order they should be spotted.</strong> First, the reported volatility of \(73.35\%\) exceeds the weighted-average volatility of \(15.2\%\) by a factor of \(4.83\), which is impossible: step 8 of the method box states \(\sigma_p\le\sum_i|w_i|\sigma_i\), and any violation of that bound is proof of an error without further investigation. Second, the magnitude is diagnostic of the specific bug. A correlation matrix has ones on its diagonal, so the quadratic form is \(\sum_iw_i^2+\text{cross terms}=0.25+0.09+0.04+0.21-0.04-0.012=0.538\) — a number of order one rather than of order \(\sigma^2\approx0.02\), and seeing a "variance" of \(0.538\) when annual equity variances are near \(0.04\) is the signature of missing volatility scaling. Third, the ratio itself is informative: \(0.538000/0.016336=32.93\), and there is no clean single factor to divide out, because the correct scaling multiplies each \((i,j)\) entry by a different product \(\sigma_i\sigma_j\). A bug that cannot be repaired by dividing by one constant is a bug in the construction of the matrix rather than in the units of the answer.</p>
+<p><strong>The habit that prevents it.</strong> Name variables for what they are — <code>corr</code> and <code>cov</code>, never <code>C</code> for both — and assert the diagonal before use: <code>assert np.allclose(np.diag(Sigma), sd**2)</code> is one line and catches this bug, the transposed-input version of it, and the case where volatilities were supplied as percentages while returns were decimals.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating risk as something you own a share of.</strong> Four faces. (i) Averaging volatilities — computing \(\sum_iw_i\sigma_i\) and calling it the portfolio volatility, which is correct only when every correlation equals one and otherwise always overstates risk; in the worked example it gives \(15.2\%\) against the true \(12.781\%\). (ii) Averaging variances, \(\sum_iw_i\sigma_i^2\), which is not equal to anything. (iii) Dropping the factor of two on the cross terms — counting each unordered pair once rather than twice — which understates variance whenever the net covariance contribution is positive: in the worked example it returns \(0.013240\) instead of \(0.016336\), a volatility of \(11.507\%\) instead of \(12.781\%\), understating risk by \(9.97\%\) while looking entirely respectable to three decimal places. (iv) Adding the square roots at the end rather than taking the square root of the total. Mistake-pattern id: <code>algebra-slip</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Correlations, covariances and units confused.</strong> Three specific slips. (i) Feeding a correlation matrix into \(\mathbf{w}^\top\Sigma\mathbf{w}\) without the conversion \(\sigma_{ij}=\rho_{ij}\sigma_i\sigma_j\) — the debugging task above, which produced a "volatility" of \(83.8\%\). (ii) Mixing horizons: a monthly covariance matrix with annual expected returns, or annualising variance by \(\sqrt{12}\) rather than by \(12\). Variances scale with time, volatilities with its square root, so a monthly volatility of \(4\%\) is an annual \(4\sqrt{12}=13.856\%\) and never \(48\%\). (iii) Mixing percentages and decimals inside one matrix, which multiplies affected entries by \(10^4\) and is invisible in the final print because the answer is still a number. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Judging an asset by its own volatility.</strong> An asset belongs in a portfolio according to its covariance with what is already held, not its standalone risk. The pension example shows an \(18\%\)-volatility fund reducing a \(12\%\)-volatility portfolio to \(10.635\%\), because its beta against the portfolio is \(0.225\). The converse trap is equally common: a low-volatility asset that is almost perfectly correlated with the existing holdings adds risk per unit of expected return. The formal criterion is \(\sigma_{kP}<\sigma_P^2\), and it is the marginal condition that becomes the CAPM in <a href="lesson-03-capm-factors-alpha-beta.html">lesson 3</a>. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Using a covariance matrix that no world could produce.</strong> Correlations assembled from separate sources, or adjusted by hand after estimation, routinely violate positive semi-definiteness. The symptom is a negative computed variance — \(-0.027280\) in the example above — or, more dangerously, an optimiser that returns a spectacular portfolio because it has found the direction of negative variance and loaded into it. Test the eigenvalues or attempt a Cholesky factorisation <em>before</em> optimising, never after being surprised by the answer. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>algebra-slip</code> trap persists because the weighted-average formula is right for the mean and feels as though it ought to be right for the risk. The correction is structural rather than mnemonic: write the variance as a table of \(N(N+1)/2\) terms and count them before summing. Three assets must produce six rows; if the table has three, the cross terms are missing, and if it has nine, the pairs have been double-counted without the compensating factor being removed. The one-line self-check is the bound \(\sigma_p\le\sum_i|w_i|\sigma_i\): compute the right-hand side first, and treat any answer above it as a failed calculation rather than a surprising result.</p>
+<p>The <code>units-scaling</code> trap survives because the wrong answer is still a plausible number and the code still runs. Two habits close it. Assert the diagonal of any covariance matrix against the squared volatilities immediately after building it, which catches correlation-for-covariance, transposition and percentage-versus-decimal errors in a single line. And carry the horizon in the variable name — <code>Sigma_monthly</code>, <code>mu_annual</code> — so that a mismatch is visible at the point of use rather than in the final number.</p>
+<p>The <code>conditions-ignored</code> trap has two distinct causes. Judging assets by standalone volatility is an intuition failure, and the repair is to compute \(\beta_{kP}=\sigma_{kP}/\sigma_P^2\) as a matter of routine before forming any opinion about whether a holding is "risky". Using an inadmissible matrix is a process failure, and the repair is procedural: no covariance matrix enters an optimiser until <code>np.linalg.cholesky</code> has accepted it. Both repairs cost one line and both prevent errors that are otherwise found only by someone else, later, with money involved.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Horizon and units fixed and stated; variances scale with time, volatilities with its square root.</li>
+<li>Weights written as a vector and confirmed to sum to one.</li>
+<li>\(\Sigma\) built as \(DCD\); diagonal asserted equal to \(\boldsymbol\sigma^2\); symmetry confirmed.</li>
+<li>Admissibility tested — smallest eigenvalue \(\ge0\), or a successful Cholesky factorisation — before any optimisation.</li>
+<li>Mean computed as \(\mathbf{w}^\top\boldsymbol\mu\).</li>
+<li>Variance computed as \(\mathbf{w}^\top\Sigma\mathbf{w}\); by hand, \(N(N+1)/2\) terms counted, with the factor of two on every off-diagonal pair.</li>
+<li>Square root taken once, at the end.</li>
+<li>Bound checked: \(\sigma_p\le\sum_i|w_i|\sigma_i\), with equality only under perfect positive correlation.</li>
+<li>Diversification benefit reported as the gap between the weighted-average volatility and \(\sigma_p\).</li>
+<li>For a proposed new holding, the criterion applied is \(\sigma_{kP}<\sigma_P^2\), equivalently \(\beta_{kP}<1\), not the new asset's own volatility.</li>
+<li>Risk attribution computed from \(\Sigma\mathbf{w}\), with contributions \(w_i(\Sigma\mathbf{w})_i\) checked to sum to \(\sigma_p^2\).</li>
+<li>A second route used to verify: term-by-term expansion, or simulation from \((\boldsymbol\mu,\Sigma)\) compared against the closed form.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Portfolio mean</td><td>\(\mu_p=\mathbf{w}^\top\boldsymbol\mu\)</td><td>linearity of expectation; a genuine weighted average</td></tr>
+<tr><td>Portfolio variance</td><td>\(\sigma_p^2=\mathbf{w}^\top\Sigma\mathbf{w}=\sum_i\sum_jw_iw_j\sigma_{ij}\)</td><td>a quadratic form, not an average</td></tr>
+<tr><td>Two-asset variance</td><td>\(w^2\sigma_A^2+(1-w)^2\sigma_B^2+2w(1-w)\rho\sigma_A\sigma_B\)</td><td>six-term rule with \(N=2\)</td></tr>
+<tr><td>Diversification identity</td><td>\(\sigma_p^2=[w\sigma_A+(1-w)\sigma_B]^2-2w(1-w)\sigma_A\sigma_B(1-\rho)\)</td><td>benefit is linear in \((1-\rho)\), maximal at \(w=\tfrac12\)</td></tr>
+<tr><td>Perfect-hedge identity</td><td>\(\sigma_p^2=[w\sigma_A-(1-w)\sigma_B]^2+2w(1-w)\sigma_A\sigma_B(1+\rho)\)</td><td>at \(\rho=-1\), zero risk at \(w^\star=\sigma_B/(\sigma_A+\sigma_B)\)</td></tr>
+<tr><td>Correlation to covariance</td><td>\(\sigma_{ij}=\rho_{ij}\sigma_i\sigma_j\); \(\Sigma=DCD\)</td><td>\(D=\operatorname{diag}(\sigma_1,\dots,\sigma_N)\)</td></tr>
+<tr><td>Covariance of two portfolios</td><td>\(\operatorname{Cov}(\mathbf{a}^\top\mathbf{R},\mathbf{b}^\top\mathbf{R})=\mathbf{a}^\top\Sigma\mathbf{b}\)</td><td>bilinearity of covariance</td></tr>
+<tr><td>Asset-to-portfolio covariances</td><td>\(\Sigma\mathbf{w}\); betas \(\Sigma\mathbf{w}/(\mathbf{w}^\top\Sigma\mathbf{w})\)</td><td>weighted average of those betas is exactly 1</td></tr>
+<tr><td>Risk contribution</td><td>\(w_i(\Sigma\mathbf{w})_i\), summing to \(\sigma_p^2\)</td><td>the whole of a commercial risk report</td></tr>
+<tr><td>Marginal-inclusion condition</td><td>add \(k\) if \(\sigma_{kP}<\sigma_P^2\), i.e. \(\beta_{kP}<1\)</td><td>own volatility does not appear</td></tr>
+<tr><td>Minimum-variance blend of two</td><td>\(a^\star=\dfrac{\sigma_P^2-\sigma_{KP}}{\sigma_P^2+\sigma_K^2-2\sigma_{KP}}\)</td><td>second derivative \(2(\sigma_P^2+\sigma_K^2-2\sigma_{KP})>0\)</td></tr>
+<tr><td>Equal-weight decomposition</td><td>\(\sigma_p^2=\frac1N\overline{\sigma^2}+(1-\frac1N)\overline{\sigma_{ij}}\)</td><td>exact for any \(\Sigma\); floor \(\overline{\sigma_{ij}}\)</td></tr>
+<tr><td>Parameter count of \(\Sigma\)</td><td>\(N(N+1)/2\) free numbers</td><td>5,050 for \(N=100\); the case for factor models</td></tr>
+<tr><td>Admissibility</td><td>\(\mathbf{x}^\top\Sigma\mathbf{x}\ge0\ \forall\mathbf{x}\iff\) all eigenvalues \(\ge0\)</td><td>Cholesky succeeds iff positive definite</td></tr>
+<tr><td>Correlation transitivity bound</td><td>\(\rho_{BC}\in\rho_{AB}\rho_{AC}\pm\sqrt{(1-\rho_{AB}^2)(1-\rho_{AC}^2)}\)</td><td>violating it produces negative variances</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Every number on this page is conditional on \((\boldsymbol\mu,\Sigma)\) being known. They never are. Expected returns and covariances are estimated from finite samples of a process that is not stationary, and the estimation error in \(\boldsymbol\mu\) is severe enough that a portfolio built from estimated means can underperform an equally weighted one — a result developed in <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a>. The arithmetic here is exact; the inputs are not, and a report that quotes \(\sigma_p=12.781\%\) without stating the sample it came from and the horizon it applies to is quoting six digits of a quantity known to perhaps one.</p>
+<p>Three further limitations should travel with any use of this material. <strong>Variance is not risk.</strong> It is a symmetric measure that treats a \(+10\%\) month exactly like a \(-10\%\) month, and it is a complete description of a distribution's spread only for the normal family. Asset returns have fatter tails and negative skew, so two portfolios with identical \(\sigma_p\) can carry very different chances of a catastrophic month; the asymmetric measures — Value-at-Risk and expected shortfall — are taken up in <a href="lesson-05-fixed-income-risk-var-attribution.html">lesson 5</a>. <strong>Correlations are not constants.</strong> The equal-weight floor is proportional to \(\bar\rho\), and \(\bar\rho\) rises in stress, so the diversification measured in a calm sample is an overstatement of the diversification available in a crisis. <strong>Weights are not free.</strong> This page treats \(\mathbf{w}\) as choosable at no cost; short positions require borrowing and can be recalled, illiquid holdings cannot be rebalanced at the quoted price, and turnover costs money — constraints that <a href="lesson-02-efficient-frontier-tangency.html">lesson 2</a> begins to impose and <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a> prices.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Two assets have volatilities \(\sigma_A=22\%\) and \(\sigma_B=12\%\) with correlation \(\rho=-0.35\). A portfolio holds \(w=0.45\) in \(A\). (a) Compute the covariance. (b) Compute \(\sigma_p^2\) term by term and then \(\sigma_p\). (c) Compare with the weighted-average volatility and express the reduction as a percentage of it. (d) If the correlation were \(-1\) instead, what weight would make the portfolio riskless, and what would its volatility be at \(w=0.45\)?</li>
+<li>Three assets have \(\boldsymbol\mu=(0.09,\ 0.05,\ 0.12)^\top\), \(\boldsymbol\sigma=(0.18,\ 0.07,\ 0.25)^\top\) and correlations \(\rho_{12}=0.25\), \(\rho_{13}=0.60\), \(\rho_{23}=0.10\). The portfolio is \(\mathbf{w}=(0.40,\ 0.35,\ 0.25)^\top\). (a) Build \(\Sigma\). (b) Compute \(\mu_p\). (c) Compute \(\sigma_p^2\) as a table of six terms, then \(\sigma_p\). (d) Compute \(\Sigma\mathbf{w}\), each asset's beta against the portfolio, and each asset's percentage contribution to variance, checking that the contributions sum to \(\sigma_p^2\).</li>
+<li>Derive the equal-weight decomposition \(\sigma_p^2=\frac1N\overline{\sigma^2}+(1-\frac1N)\overline{\sigma_{ij}}\) from the double sum, stating the term count at each stage. Then, for a universe with average volatility \(24\%\) and average pairwise correlation \(0.25\): (a) give \(\overline{\sigma^2}\) and \(\overline{\sigma_{ij}}\); (b) compute \(\sigma_p\) at \(N=10\) and \(N=30\); (c) give the floor; (d) find the smallest \(N\) for which \(\sigma_p\) is within \(10\%\) of the floor.</li>
+<li>An analyst quotes \(\rho_{AB}=0.8\) and \(\rho_{AC}=0.8\), and separately estimates \(\rho_{BC}=-0.5\). All three assets have volatility \(20\%\). (a) Compute the admissible range for \(\rho_{BC}\) given the other two and state whether \(-0.5\) is inside it. (b) Build \(\Sigma\) from the quoted numbers and compute \(\mathbf{w}^\top\Sigma\mathbf{w}\) for \(\mathbf{w}=(-1,\ 1,\ 1)^\top\). (c) Explain what the result means and what the analyst should do. (d) Name two routine practices that produce this problem.</li>
+<li>A pension portfolio \(P\) has volatility \(12\%\). A private-credit fund \(K\) has volatility \(18\%\) and correlation \(0.15\) with \(P\). (a) State and derive the condition under which a small allocation to \(K\) reduces portfolio volatility, and check it here. (b) Compute the variance-minimising allocation \(a^\star\) and the resulting volatility. (c) Compute the volatility at \(a=0.20\) and \(a=0.30\) and comment on the shape of the curve. (d) State one reason a trustee board might choose a smaller allocation than \(a^\star\) even accepting the arithmetic.</li>
+<li>Using the covariance matrix from question 2, a fund holds \(\mathbf{a}=(0.40,\ 0.35,\ 0.25)^\top\) against a benchmark \(\mathbf{b}=(0.50,\ 0.20,\ 0.30)^\top\). (a) Compute \(\operatorname{Cov}(\mathbf{a},\mathbf{b})\). (b) Compute both volatilities and the correlation between fund and benchmark. (c) Compute the fund's beta against the benchmark. (d) Compute the variance of the active position \(\mathbf{a}-\mathbf{b}\) and its square root, the tracking error, and say why it is small relative to either volatility.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\sigma_{AB}=\rho\sigma_A\sigma_B=-0.35(0.22)(0.12)=-0.35(0.0264)=-0.009240\).</p>
+<p><em>(b)</em> The three terms are \(w^2\sigma_A^2=0.2025(0.0484)=0.009801\); \((1-w)^2\sigma_B^2=0.3025(0.0144)=0.004356\); \(2w(1-w)\sigma_{AB}=2(0.45)(0.55)(-0.009240)=0.495(-0.009240)=-0.004574\) (exactly \(-0.0045738\)). Summing, \(\sigma_p^2=0.009801+0.004356-0.0045738=0.0095832\), so \(\sigma_p=\sqrt{0.0095832}=0.097894\), that is \(9.789\%\).</p>
+<p><em>(c)</em> Weighted-average volatility \(=0.45(0.22)+0.55(0.12)=0.099+0.066=0.165\), or \(16.5\%\). The reduction is \(16.5-9.789=6.711\) percentage points, which is \(6.711/16.5=40.670\%\) of the naive figure. Cross-check with the diversification identity: \(0.165^2-2(0.45)(0.55)(0.22)(0.12)(1-(-0.35))=0.027225-0.495(0.0264)(1.35)=0.027225-0.0176418=0.0095832\) ✓, identical to the term-by-term route.</p>
+<p><em>(d)</em> At \(\rho=-1\), \(\sigma_p=|w\sigma_A-(1-w)\sigma_B|\), which vanishes at \(w^{\star}=\sigma_B/(\sigma_A+\sigma_B)=0.12/0.34=0.352941\). At \(w=0.45\) instead, \(\sigma_p=|0.45(0.22)-0.55(0.12)|=|0.099-0.066|=0.033\), that is \(3.300\%\). So even at perfect negative correlation the wrong weight leaves risk on the table; the hedge is a specific portfolio, not a property of the pair.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> Using \(\sigma_{ij}=\rho_{ij}\sigma_i\sigma_j\): \(\sigma_{11}=0.18^2=0.032400\); \(\sigma_{22}=0.07^2=0.004900\); \(\sigma_{33}=0.25^2=0.062500\); \(\sigma_{12}=0.25(0.18)(0.07)=0.25(0.0126)=0.003150\); \(\sigma_{13}=0.60(0.18)(0.25)=0.60(0.045)=0.027000\); \(\sigma_{23}=0.10(0.07)(0.25)=0.10(0.0175)=0.001750\). Hence</p>
+$$\Sigma=\begin{pmatrix}0.032400&0.003150&0.027000\\0.003150&0.004900&0.001750\\0.027000&0.001750&0.062500\end{pmatrix}.$$
+<p><em>(b)</em> \(\mu_p=0.40(0.09)+0.35(0.05)+0.25(0.12)=0.036000+0.017500+0.030000=0.083500\), that is \(8.350\%\).</p>
+<p><em>(c)</em> The six terms:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Term</th><th>Expression</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>\((1,1)\)</td><td>\(0.16(0.032400)\)</td><td>\(0.005184\)</td></tr>
+<tr><td>\((2,2)\)</td><td>\(0.1225(0.004900)\)</td><td>\(0.000600\) (exactly \(0.00060025\))</td></tr>
+<tr><td>\((3,3)\)</td><td>\(0.0625(0.062500)\)</td><td>\(0.003906\) (exactly \(0.00390625\))</td></tr>
+<tr><td>\((1,2)\)</td><td>\(2(0.40)(0.35)(0.003150)=0.28(0.003150)\)</td><td>\(0.000882\)</td></tr>
+<tr><td>\((1,3)\)</td><td>\(2(0.40)(0.25)(0.027000)=0.20(0.027000)\)</td><td>\(0.005400\)</td></tr>
+<tr><td>\((2,3)\)</td><td>\(2(0.35)(0.25)(0.001750)=0.175(0.001750)\)</td><td>\(0.000306\) (exactly \(0.00030625\))</td></tr>
+<tr><td><strong>Total</strong></td><td></td><td>\(\mathbf{0.01627875}\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>So \(\sigma_p=\sqrt{0.01627875}=0.127588\), that is \(12.759\%\). The weighted-average volatility is \(0.40(0.18)+0.35(0.07)+0.25(0.25)=0.072+0.0245+0.0625=0.159\), comfortably above it ✓.</p>
+<p><em>(d)</em> \(\Sigma\mathbf{w}\) entry by entry: row 1 gives \(0.40(0.032400)+0.35(0.003150)+0.25(0.027000)=0.012960+0.001103+0.006750=0.020813\) (exactly \(0.0208125\)); row 2 gives \(0.40(0.003150)+0.35(0.004900)+0.25(0.001750)=0.001260+0.001715+0.000438=0.003413\) (exactly \(0.0034125\)); row 3 gives \(0.40(0.027000)+0.35(0.001750)+0.25(0.062500)=0.010800+0.000613+0.015625=0.027038\) (exactly \(0.0270375\)). Betas against the portfolio: \(0.0208125/0.01627875=1.278507\); \(0.0034125/0.01627875=0.209629\); \(0.0270375/0.01627875=1.660908\). Contributions \(w_i(\Sigma\mathbf{w})_i\): \(0.40(0.0208125)=0.008325\); \(0.35(0.0034125)=0.001194\) (exactly \(0.00119438\)); \(0.25(0.0270375)=0.006759\) (exactly \(0.00675938\)). Sum \(=0.008325+0.00119438+0.00675938=0.01627875=\sigma_p^2\) ✓. As percentages: \(51.14\%\), \(7.34\%\) and \(41.52\%\). The third asset holds a quarter of the money and carries \(41.5\%\) of the risk; the second holds \(35\%\) and carries \(7.3\%\).</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>The derivation.</em> Start from \(\sigma_p^2=\sum_i\sum_jw_iw_j\sigma_{ij}\) and set \(w_i=1/N\) for every \(i\), so every product \(w_iw_j\) equals \(1/N^2\):</p>
+$$\sigma_p^2=\frac{1}{N^2}\sum_i\sum_j\sigma_{ij}=\frac{1}{N^2}\Bigl[\underbrace{\sum_i\sigma_{ii}}_{N\ \text{terms}}+\underbrace{\sum_{i\neq j}\sigma_{ij}}_{N(N-1)\ \text{terms}}\Bigr].$$
+<p>By the definitions of the two averages, \(\sum_i\sigma_{ii}=N\overline{\sigma^2}\) and \(\sum_{i\neq j}\sigma_{ij}=N(N-1)\overline{\sigma_{ij}}\). Substituting,</p>
+$$\sigma_p^2=\frac{N\overline{\sigma^2}}{N^2}+\frac{N(N-1)\overline{\sigma_{ij}}}{N^2}=\frac1N\overline{\sigma^2}+\Bigl(1-\frac1N\Bigr)\overline{\sigma_{ij}}.$$
+<p>No assumption of equal variances or equal correlations was used; the averages absorb any heterogeneity.</p>
+<p><em>(a)</em> \(\overline{\sigma^2}=0.24^2=0.057600\); \(\overline{\sigma_{ij}}=0.25(0.057600)=0.014400\).</p>
+<p><em>(b)</em> \(N=10\): \(\sigma_p^2=0.1(0.057600)+0.9(0.014400)=0.005760+0.012960=0.018720\), so \(\sigma_p=\sqrt{0.01872}=0.136821\), that is \(13.682\%\). \(N=30\): \(\sigma_p^2=(1/30)(0.057600)+(29/30)(0.014400)=0.001920+0.013920=0.015840\), so \(\sigma_p=\sqrt{0.01584}=0.125857\), that is \(12.586\%\).</p>
+<p><em>(c)</em> The floor is \(\sqrt{0.014400}=0.120000\), exactly \(12.0\%\).</p>
+<p><em>(d)</em> Require \(\sigma_p\le1.10(0.12)=0.132000\), that is \(\sigma_p^2\le0.017424\). Solving \(\frac{0.0576}{N}+\bigl(1-\frac1N\bigr)0.0144\le0.017424\) gives \(0.0144+\frac{0.0432}{N}\le0.017424\), so \(\frac{0.0432}{N}\le0.003024\) and \(N\ge0.0432/0.003024=14.286\). The smallest integer is \(N=15\), at which \(\sigma_p^2=0.0144+0.0432/15=0.0144+0.00288=0.01728\) and \(\sigma_p=0.131453\), which is \(9.54\%\) above the floor ✓; at \(N=14\), \(\sigma_p^2=0.0144+0.003086=0.017486\) and \(\sigma_p=0.132234\), \(10.19\%\) above, so 14 is not enough.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> With \(\rho_{AB}=\rho_{AC}=0.8\), the product is \(0.64\) and \(\sqrt{(1-0.64)(1-0.64)}=\sqrt{0.36\times0.36}=0.36\). The admissible range for \(\rho_{BC}\) is \([0.64-0.36,\ 0.64+0.36]=[0.28,\ 1.00]\). The quoted \(-0.5\) is outside it, and far outside: if \(B\) and \(C\) each move closely with \(A\), they must move closely with each other.</p>
+<p><em>(b)</em> With all volatilities \(20\%\), \(\Sigma=0.04\,C\), so \(\sigma_{11}=\sigma_{22}=\sigma_{33}=0.040000\), \(\sigma_{12}=\sigma_{13}=0.8(0.04)=0.032000\) and \(\sigma_{23}=-0.5(0.04)=-0.020000\). For \(\mathbf{w}=(-1,1,1)^\top\), which sums to one:</p>
+$$\mathbf{w}^\top\Sigma\mathbf{w}=(1)(0.040000)+(1)(0.040000)+(1)(0.040000)+2(-1)(1)(0.032000)+2(-1)(1)(0.032000)+2(1)(1)(-0.020000)$$
+$$=0.120000-0.064000-0.064000-0.040000=0.120000-0.168000=-0.048000 .$$
+<p>The eigenvalues of the correlation matrix are \(-0.408663\), \(1.500000\) and \(1.908663\), summing to \(3\) as the trace requires, and the negative one confirms the failure independently.</p>
+<p><em>(c)</em> A variance of \(-0.048000\) means the inputs describe no possible joint distribution: no random vector has that covariance matrix. The analyst should not proceed. The repair is either to re-estimate all three correlations from a single joint sample of overlapping observations, so that the resulting matrix is positive semi-definite by construction, or to project the quoted matrix onto the nearest admissible one and report how far it had to move — a distance which is itself a useful measure of how inconsistent the inputs were.</p>
+<p><em>(d)</em> Two routine practices. Estimating pairwise correlations from different samples — for instance a long history for two liquid assets and a short one for an illiquid third — so no single dataset underlies the matrix. And overriding selected entries with judgement after estimation, for example raising a stress correlation to a "prudent" value, which is a defensible instinct that becomes an inadmissible matrix unless the whole matrix is repaired afterwards.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Write \(f(a)=(1-a)^2\sigma_P^2+a^2\sigma_K^2+2a(1-a)\sigma_{KP}\). Differentiating, \(f'(a)=-2(1-a)\sigma_P^2+2a\sigma_K^2+2(1-2a)\sigma_{KP}\), so \(f'(0)=-2\sigma_P^2+2\sigma_{KP}=2(\sigma_{KP}-\sigma_P^2)\). Since \(f\) is differentiable, a small increase in \(a\) from zero lowers variance exactly when \(f'(0)<0\), that is when \(\sigma_{KP}<\sigma_P^2\). Here \(\sigma_{KP}=0.15(0.18)(0.12)=0.003240\) and \(\sigma_P^2=0.014400\), so the condition holds; equivalently \(\beta_{KP}=0.003240/0.014400=0.225<1\).</p>
+<p><em>(b)</em> Setting \(f'(a)=0\) and collecting the terms in \(a\): \(a(\sigma_P^2+\sigma_K^2-2\sigma_{KP})=\sigma_P^2-\sigma_{KP}\), so \(a^{\star}=(0.014400-0.003240)/(0.014400+0.032400-0.006480)=0.011160/0.040320=0.276786\). At that allocation, \(f(a^{\star})=(0.723214)^2(0.014400)+(0.276786)^2(0.032400)+2(0.276786)(0.723214)(0.003240)=0.007532+0.002482+0.001297=0.011311\), so \(\sigma_p=\sqrt{0.011311}=0.106354\), that is \(10.635\%\) against \(12.000\%\) before — a reduction of \(11.37\%\). The second derivative is \(2(0.040320)>0\), confirming a minimum.</p>
+<p><em>(c)</em> At \(a=0.20\): \(f=0.64(0.014400)+0.04(0.032400)+2(0.20)(0.80)(0.003240)=0.009216+0.001296+0.001037=0.011549\), so \(\sigma_p=0.107465\), that is \(10.746\%\). At \(a=0.30\): \(f=0.49(0.014400)+0.09(0.032400)+2(0.30)(0.70)(0.003240)=0.007056+0.002916+0.001361=0.011333\), so \(\sigma_p=0.106456\), that is \(10.646\%\). The curve is remarkably flat: moving from \(20\%\) to the optimum \(27.68\%\) buys \(0.111\) of a percentage point of volatility. That flatness is the reason mandates written at round numbers lose almost nothing, and it recurs across mean-variance optimisation.</p>
+<p><em>(d)</em> Several reasons; one suffices. The correlation of \(0.15\) is estimated from appraisal-based valuations of an illiquid asset, which are smoothed and therefore understate true co-movement; the honest correlation is likely higher, which lowers \(a^{\star}\). Alternative valid answers: liquidity and the need to pay pensions from realisable assets; governance and fee budgets; or the estimation error in \(\sigma_{KP}\) itself, which the flatness of the curve makes tolerable in one direction but not in the other.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> Compute \(\Sigma\mathbf{b}\) first with \(\mathbf{b}=(0.50,0.20,0.30)^\top\): row 1 is \(0.50(0.032400)+0.20(0.003150)+0.30(0.027000)=0.016200+0.000630+0.008100=0.024930\); row 2 is \(0.50(0.003150)+0.20(0.004900)+0.30(0.001750)=0.001575+0.000980+0.000525=0.003080\); row 3 is \(0.50(0.027000)+0.20(0.001750)+0.30(0.062500)=0.013500+0.000350+0.018750=0.032600\). Then \(\mathbf{a}^\top(\Sigma\mathbf{b})=0.40(0.024930)+0.35(0.003080)+0.25(0.032600)=0.009972+0.001078+0.008150=0.019200\).</p>
+<p><em>(b)</em> \(\sigma_a=0.127588\) from question 2. For the benchmark, \(\mathbf{b}^\top\Sigma\mathbf{b}=0.50(0.024930)+0.20(0.003080)+0.30(0.032600)=0.012465+0.000616+0.009780=0.022861\), so \(\sigma_b=\sqrt{0.022861}=0.151199\), that is \(15.120\%\). The correlation is \(0.019200/[(0.127588)(0.151199)]=0.019200/0.019291=0.995275\).</p>
+<p><em>(c)</em> \(\beta_{a|b}=\operatorname{Cov}(a,b)/\operatorname{Var}(b)=0.019200/0.022861=0.839858\). The fund is a damped version of its benchmark: it carries \(84\%\) of the benchmark's systematic exposure, which alone would explain a lower volatility.</p>
+<p><em>(d)</em> The active position is \(\mathbf{d}=\mathbf{a}-\mathbf{b}=(-0.10,\ 0.15,\ -0.05)^\top\), whose entries sum to zero as any active position must. Its variance is \(\mathbf{d}^\top\Sigma\mathbf{d}=\sigma_a^2-2\operatorname{Cov}(a,b)+\sigma_b^2=0.016279-2(0.019200)+0.022861=0.000740\) (exactly \(0.00073975\)), so the tracking error is \(\sqrt{0.00073975}=0.027198\), that is \(2.720\%\). It is small relative to either portfolio's \(12.8\%\) and \(15.1\%\) because the two share almost all of their exposure — the correlation is \(0.995\) — so the differences cancel in the subtraction. This is the general reason active risk is an order of magnitude smaller than total risk, and the reason it is measured separately: a \(2.7\%\) tracking error is a large active bet even though it is a small number beside the portfolio's own volatility.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-investment-and-portfolio-management" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y3-investment-and-portfolio-management-l01-check",
+  "title": "Confidence check: portfolio moments, diversification and the covariance matrix",
+  "questions": [
+    { "type": "numeric",
+      "q": "Two assets have volatilities 30% and 20% with correlation 0.4. An equally weighted portfolio holds both. Compute the portfolio volatility in per cent, to 2 d.p.",
+      "answer": 21.10, "tolerance": 0.02,
+      "pattern": "algebra-slip",
+      "explain": "The covariance is \\(0.4(0.30)(0.20)=0.024\\). The three terms are \\(0.25(0.09)=0.0225\\), \\(0.25(0.04)=0.01\\) and \\(2(0.5)(0.5)(0.024)=0.012\\), summing to \\(\\sigma_p^2=0.0445\\), so \\(\\sigma_p=\\sqrt{0.0445}=0.210950\\), that is \\(21.10\\%\\). Answering \\(25\\%\\) averages the volatilities, which is the answer only when the correlation is 1; answering \\(18.03\\%\\) drops the factor of two on the cross term. Sanity check: \\(21.10\\%\\) lies below the weighted average \\(25\\%\\), as it must whenever the correlation is under one." },
+    { "type": "mc",
+      "q": "A portfolio holds assets A and B with weight \\(w\\) on A. Which statement about the identity \\(\\sigma_p^2 = [w\\sigma_A+(1-w)\\sigma_B]^2 - 2w(1-w)\\sigma_A\\sigma_B(1-\\rho)\\) is correct?",
+      "choices": ["The diversification benefit is proportional to \\((1-\\rho)\\) and to \\(w(1-w)\\), so it vanishes at \\(\\rho=1\\) and at either corner of the weight range",
+                  "The diversification benefit depends only on the correlation, so a 99%/1% split with \\(\\rho=0\\) diversifies as effectively as a 50%/50% split",
+                  "The benefit is largest when the two volatilities are most different",
+                  "The identity holds only if returns are normally distributed"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "conditions-ignored"],
+      "explain": "The subtracted term is \\(2w(1-w)\\sigma_A\\sigma_B(1-\\rho)\\), so it carries both factors: it is zero at \\(\\rho=1\\), and zero at \\(w=0\\) or \\(w=1\\) because \\(w(1-w)=0\\) there, with a maximum at \\(w=\\tfrac12\\). A 99/1 split therefore diversifies almost nothing however low the correlation. The volatilities enter through the product \\(\\sigma_A\\sigma_B\\), which for a fixed sum is largest when they are equal, not most different. And the identity is pure algebra applied to the definition of variance — no distributional assumption enters anywhere." },
+    { "type": "numeric",
+      "q": "A covariance matrix has diagonal entries 0.0400, 0.0225, 0.0100 and off-diagonal entries \\(\\sigma_{12}=0.0120\\), \\(\\sigma_{13}=0\\), \\(\\sigma_{23}=0.0030\\). For weights (0.5, 0.3, 0.2), compute \\(\\mathbf{w}^\\top\\Sigma\\mathbf{w}\\) to 6 d.p.",
+      "answer": 0.016385, "tolerance": 0.000005,
+      "pattern": "algebra-slip",
+      "explain": "Six terms. Diagonal: \\(0.25(0.0400)=0.010000\\); \\(0.09(0.0225)=0.002025\\); \\(0.04(0.0100)=0.000400\\). Off-diagonal, each doubled: \\(2(0.5)(0.3)(0.0120)=0.30(0.0120)=0.003600\\); \\(2(0.5)(0.2)(0)=0\\); \\(2(0.3)(0.2)(0.0030)=0.12(0.0030)=0.000360\\). Total \\(0.010000+0.002025+0.000400+0.003600+0+0.000360=0.016385\\). Omitting the doubling gives \\(0.014405\\); summing only the diagonal gives \\(0.012425\\). The corresponding volatility is \\(\\sqrt{0.016385}=0.128004\\), against a weighted-average volatility of \\(0.5(0.2)+0.3(0.15)+0.2(0.1)=0.165\\) — below it, as required." },
+    { "type": "mc",
+      "q": "An optimiser is handed a covariance matrix assembled from separately quoted correlations and reports a portfolio with expected return 40% and variance \\(-0.019\\). What has happened?",
+      "choices": ["A rounding error in the optimiser; increasing the tolerance will fix it",
+                  "The matrix is not positive semi-definite, so it is not the covariance matrix of any random vector; the inputs are mutually inconsistent and must be repaired before optimising",
+                  "The portfolio contains short positions, and short positions can produce negative variance",
+                  "The expected returns are too high relative to the volatilities"],
+      "answer": 1,
+      "patterns": ["code-syntax", null, "notation-misread", "notation-misread"],
+      "explain": "A variance is an expectation of a square, so \\(\\mathbf{x}^\\top\\Sigma\\mathbf{x}\\ge0\\) for every \\(\\mathbf{x}\\) whenever \\(\\Sigma\\) is a genuine covariance matrix — short positions included, since the property holds for all real vectors and not only for non-negative ones. A negative value proves the matrix has a negative eigenvalue and therefore describes no possible joint distribution. The optimiser is behaving correctly on impossible data: it has found the direction of 'negative variance' and loaded into it. Test with \\(\\texttt{np.linalg.eigvalsh}\\) or \\(\\texttt{np.linalg.cholesky}\\) before optimising, and repair the matrix if the test fails." },
+    { "type": "numeric",
+      "q": "A universe of stocks has average volatility 25% and average pairwise correlation 0.16. As the number of equally weighted holdings grows without limit, what portfolio volatility does the portfolio approach? Give the answer in per cent to 2 d.p.",
+      "answer": 10.00, "tolerance": 0.02,
+      "pattern": "units-scaling",
+      "explain": "The decomposition is \\(\\sigma_p^2=\\frac1N\\overline{\\sigma^2}+(1-\\frac1N)\\overline{\\sigma_{ij}}\\), whose limit is the average covariance \\(\\overline{\\sigma_{ij}}=\\bar\\rho\\,\\overline{\\sigma^2}=0.16(0.0625)=0.01\\). The floor volatility is \\(\\sqrt{0.01}=0.10\\), that is \\(10.00\\%\\). Answering \\(4.00\\%\\) reports \\(\\bar\\rho\\times\\) the volatility rather than working in variance; answering \\(1.00\\%\\) reports the variance itself as if it were a volatility. Note that 100 holdings already sit at \\(10.26\\%\\), within \\(2.6\\%\\) of the limit, which is why adding names beyond a hundred buys nothing." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Portfolio expected return is a weighted average of the asset means, and that's the end of it, because expectation is linear. Risk isn't. Portfolio variance is a quadratic form, \(\mathbf{w}^\top\Sigma\mathbf{w}\), which for two assets expands to the familiar three terms — and the cleanest way to see what's going on is to rewrite it as the squared weighted-average volatility minus \(2w_Aw_B\sigma_A\sigma_B(1-\rho)\). That second term is diversification, and writing it that way tells you three things at once: it's zero at correlation one, it's linear in \(1-\rho\), and it dies at the corners because of the \(w(1-w)\) factor, so a 99/1 split diversifies nothing however low the correlation. For \(N\) assets held equally, the variance is \(\frac1N\) times the average variance plus \((1-\frac1N)\) times the average covariance, so it converges to the average covariance and stops — with 20%-vol stocks at 0.3 average correlation, that floor is about 11% volatility, and you're within 1% of it by a hundred names. That's why index funds work and why 'add more stocks' stops working. The practical consequence I'd emphasise is that an asset's own volatility never decides whether it belongs: the marginal condition is that its covariance with the portfolio is below the portfolio variance, so an 18%-vol fund can lower a 12%-vol portfolio if its beta is under one. And one operational point — always check the covariance matrix is positive semi-definite before optimising. Correlations assembled from separate sources routinely aren't, and then the optimiser finds the direction of negative variance and reports a portfolio with huge returns and no risk. Eigenvalues or a Cholesky attempt, one line, before anything else."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> project is this lesson applied end to end: the parametric VaR of a multi-asset book is a scalar multiple of \(\sqrt{\mathbf{w}^\top\Sigma\mathbf{w}}\), and the project's estimation stage is where positive semi-definiteness stops being an abstraction — a matrix estimated from more assets than observations is singular, and the engine will not run. The <a href="../../../projects.html#strategy-backtest">trading-strategy backtest</a> uses the same machinery on the evaluation side: the risk of a strategy that mixes several signals is a quadratic form in the signal weights, and the correlations between signals decide whether combining them adds anything.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-02-efficient-frontier-tangency.html">The efficient frontier, minimum variance and the tangency portfolio</a>, which takes the objects built here — \(\mathbf{w}^\top\boldsymbol\mu\), \(\mathbf{w}^\top\Sigma\mathbf{w}\), and the requirement that \(\Sigma\) be invertible — and optimises over the weights instead of evaluating them. Before starting it, be able to reproduce the six-term table of the central worked example from the correlation matrix alone. For the Year 2 foundations this page assumes, see <a href="../../year-2/corporate-finance/lesson-05-portfolio-theory.html">Corporate Finance lesson 5</a>. Return to the <a href="../investment-and-portfolio-management.html">module hub</a> for the topic checklist and problem sets, then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>linear-algebra</strong> and <strong>probability</strong> blocks.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401, Finance Theory I</a> — the portfolio-mathematics lectures cover exactly this material with problem sets and solutions.</li>
+<li><a href="https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/" target="_blank" rel="noopener">MIT OCW 18.06, Linear Algebra</a> — for quadratic forms, symmetric matrices, eigenvalues and the positive-definiteness tests used above.</li>
+<li><a href="https://www.3blue1brown.com/topics/linear-algebra" target="_blank" rel="noopener">3Blue1Brown, Essence of Linear Algebra</a> — the geometric reading of a matrix as a transformation, which makes \(\mathbf{w}^\top\Sigma\mathbf{w}\) intuitive rather than symbolic.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — the linear-algebra reference for <code>eigvalsh</code>, <code>cholesky</code> and the matrix-product conventions used in the lab.</li>
+<li><a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html" target="_blank" rel="noopener">Ken French Data Library</a> — real return series for estimating your own \(\Sigma\) and checking how far the equal-weight decomposition's assumptions hold in practice.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-investment-and-portfolio-management-l01">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

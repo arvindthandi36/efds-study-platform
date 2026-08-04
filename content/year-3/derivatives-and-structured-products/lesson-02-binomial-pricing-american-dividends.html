@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binomial pricing: replication, risk-neutral valuation, American exercise and dividends — EFDS Companion</title>
+<meta name="description" content="The binomial model built from the replicating portfolio a desk would actually hold: the hedge ratio and bond position solved from two equations, the risk-neutral formula derived from them rather than assumed, the no-arbitrage condition d &lt; R &lt; u proved equivalent to a probability in (0,1), the Cox-Ross-Rubinstein parameterisation justified by matching the mean and variance of the log return, a four-step tree tabulated in full for a European call and put, an American put valued by backward induction with the exercise decision shown at every node and the early-exercise premium quantified, dividends handled as a continuous yield and as a discrete cash amount with an early-exercised American call, and convergence to Black-Scholes run numerically with its oscillation and the averaging that tames it.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/derivatives-and-structured-products/lesson-02-binomial-pricing-american-dividends" data-page-title="Binomial pricing and American exercise" data-crumbs="EFDS Year 3|year3.html;Derivatives and Structured Products|content/year-3/derivatives-and-structured-products.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Binomial pricing: replication, risk-neutral valuation, American exercise and dividends</h1>
+
+<h2>Learning objective</h2>
+<p>Price an option by building the portfolio that reproduces it, and understand why that construction turns into a discounted expectation under a probability nobody believes. You will solve the two-equation replication problem for the hedge ratio and the bond position, price a call and a put from the replica's cost, and then derive the risk-neutral formula by substitution rather than accepting it as a definition; prove that the model is free of arbitrage exactly when \(d&lt;R&lt;u\), which is exactly when the risk-neutral weight lies strictly between 0 and 1; state the Cox–Ross–Rubinstein parameterisation \(u=e^{\sigma\sqrt{\Delta t}}\), \(d=1/u\) and show numerically that it matches the mean and variance of the log return demanded by the lognormal limit; price a European call and put on a fully tabulated four-step tree and verify the answer by a second, independent route; value an American put by backward induction with the exercise decision displayed at every node, and quantify the early-exercise premium; handle dividends both as a continuous yield inside the risk-neutral weight and as a discrete cash amount through an escrowed-dividend tree, obtaining an American call that is genuinely exercised early; and run the convergence to Black–Scholes as the number of steps grows, reporting the sequence, explaining its oscillation and showing how averaging adjacent step counts removes most of the error.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="lesson-01-forwards-futures-payoffs-parity.html">Lesson 1</a> priced everything that a portfolio held unchanged could reproduce, and could only <em>bound</em> the American exercise decision. This page introduces the one new ingredient — a model of how the underlying moves — and with it the rebalanced replica, the risk-neutral measure, and a recursion that answers the early-exercise question numerically instead of bounding it. The <a href="../derivatives-and-structured-products.html">module hub</a> carries a compact one-period example with \(u=1.2\), \(d=0.8\) and \(R=1.02\); the tree work, the CRR parameterisation, American exercise, dividends and the convergence study are all new here.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>probability</strong> and <strong>quant-finance-applications</strong> and applies <strong>python</strong>. It needs the expectation machinery of <a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Expectation and variance with proofs</a> and the binomial distribution from <a href="../../foundation-companion/probability/lesson-04-discrete-random-variables.html">Discrete random variables</a>. The backward recursion is the same object as the Bellman recursion of <a href="../../year-2/operations-research/lesson-05-dynamic-programming-bellman.html">Operations Research lesson 5</a>, met there as optimal stopping. It is the direct prerequisite for <a href="lesson-03-black-scholes-implied-vol-surface.html">lesson 3</a>, which takes the limit this page approaches numerically.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Four of the module's official topics live on this page: binomial option pricing, replication arguments, the no-arbitrage principle applied to a kinked payoff, and risk-neutral valuation. They arrive in that order for a reason. Replication is the economics; risk-neutral valuation is an algebraic rearrangement of it. Learning them the other way round — memorising \(C_0=R^{-1}[qC_u+(1-q)C_d]\) and then wondering what \(q\) means — produces the single most common misunderstanding in the subject, which is that \(q\) is a forecast of the up-move.</p>
+<p>Three reasons the tree survives the arrival of closed-form models. It is the only elementary construction that prices <em>American</em> options, and every listed equity option on a US exchange is American; the closed form of <a href="lesson-03-black-scholes-implied-vol-surface.html">lesson 3</a> cannot value one. It makes the hedge visible: the replica's share position at each node is the delta a desk would hold, so the tree teaches hedging and pricing in the same picture. And it degrades gracefully — discrete dividends, changing rates, changing volatility, barriers and early exercise all slot into the recursion, whereas each of them requires a special argument in a closed-form world.</p>
+<p>Beyond this module, the same recursion is the finite-difference and lattice machinery of <a href="../financial-engineering-and-stochastic-calculus.html">Financial Engineering and Stochastic Calculus</a>, and structurally identical to the dynamic programming of Operations Research and to the value-iteration algorithms behind reinforcement learning. In an interview, "price a two-step American put and tell me where it is exercised" is a standard question, and the expected answer is a table of nodes with a decision at each, not a number.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-forwards-futures-payoffs-parity.html">Lesson 1: forwards, futures, payoffs and put–call parity</a> — the law of one price, payoff tables, and the early-exercise bounds this page makes precise.</li>
+<li><a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Expectation and variance</a> — the risk-neutral price is an expectation, and the CRR argument matches two moments.</li>
+<li><a href="../../foundation-companion/probability/lesson-04-discrete-random-variables.html">Discrete random variables and the binomial family</a> — the closed-form binomial pricing sum is a binomial expectation.</li>
+<li><a href="../../year-2/corporate-finance/lesson-01-time-value-of-money.html">Time value of money</a> — discounting one step at a time, and the compounding conventions.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> — the replication problem is a \(2\times2\) linear system, and it is solvable exactly when the two states are distinguishable.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-derivatives-and-structured-products-l02"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A forward could be manufactured by buying the asset once and waiting. An option cannot, because its payoff bends: above the strike a call moves one-for-one with the share, below it the call does not move at all. No fixed number of shares tracks both regions.</p>
+<p>The binomial model makes the smallest concession that rescues the argument. Suppose that over the next short interval the share can do exactly two things — go up by a factor \(u\) or down by a factor \(d\). Then there are two future states, and there are two instruments to trade: the share and the bank account. Two unknowns, two equations. Choose a number of shares \(\Delta\) and a bank balance \(B\) so that the portfolio is worth exactly what the option is worth in the up state, and exactly what it is worth in the down state. Such a portfolio exists whenever \(u\ne d\), and its cost today has to be the option's price, because it delivers the option's payoff whatever happens.</p>
+<p>Now the part that surprises everyone the first time. Write out the cost of that replica and collect the terms. What appears is a weighted average of the two payoffs, discounted one period — and the weight is not the real probability of an up-move. It is \(q=(R-d)/(u-d)\), a number manufactured out of the three prices \(u\), \(d\) and \(R\), containing no belief about the future at all. It is the weight that would make the share's expected return equal the risk-free rate, so it is called the <em>risk-neutral probability</em>. Two traders who violently disagree about where the share is going must still agree on the option's price, because each of them can build the identical replica at the identical cost, and whoever quotes differently is handing the other a riskless profit.</p>
+<p>The rest of the lesson is repetition and bookkeeping. Chain the one-period argument across many short intervals and you get a tree; work backwards from the payoffs at the end and you get a price, and at every node you also get the number of shares to hold, which is the hedge. If the option is American, insert one extra comparison at each node — take whichever is larger, the value of continuing or the value of exercising now — and the recursion answers the early-exercise question it was never told to consider. If there are dividends, either bleed them out of the risk-neutral weight (a yield) or strip their present value out of the share and add it back (a cash amount). And if the intervals are chosen so that the tree's log return has the right mean and variance, then as the intervals shrink the tree's answer approaches the Black–Scholes number — which the closing section of this page watches happen, step count by step count.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>One-period binomial model.</strong> A share worth \(S_0\) today is worth \(uS_0\) or \(dS_0\) after one period, with \(u&gt;d&gt;0\). One unit of cash grows by the gross return \(R\ge1\). A derivative pays \(f_u\) in the up state and \(f_d\) in the down state.</p>
+<p><strong>Replication.</strong> Choose \(\Delta\) shares and cash \(B\) so that \(\Delta uS_0+BR=f_u\) and \(\Delta dS_0+BR=f_d\). Subtracting,</p>
+$$\Delta=\frac{f_u-f_d}{S_0(u-d)}=\frac{f_u-f_d}{S_u-S_d},\qquad B=\frac{f_d-\Delta dS_0}{R},$$
+<p>and the derivative's price is the replica's cost, \(f_0=\Delta S_0+B\).</p>
+<p><strong>Risk-neutral valuation.</strong> Substituting and collecting terms,</p>
+$$f_0=\frac{1}{R}\bigl[q\,f_u+(1-q)f_d\bigr],\qquad q=\frac{R-d}{u-d}.$$
+<p>\(q\) is the <em>risk-neutral probability</em>: the unique weight under which \(\mathbb{E}^{Q}[S_1]=RS_0\). It is a pricing weight computed from \(u\), \(d\) and \(R\), never a forecast.</p>
+<p><strong>No-arbitrage condition.</strong> The model admits no arbitrage if and only if \(d&lt;R&lt;u\), which holds if and only if \(q\in(0,1)\).</p>
+<p><strong>Multi-step recombining tree.</strong> With \(n\) steps of length \(\Delta t=T/n\), the node after \(i\) steps with \(j\) down-moves has share price \(S_{i,j}=S_0u^{i-j}d^{j}\). The value recursion is</p>
+$$V_{i,j}=\frac{1}{R}\bigl[q\,V_{i+1,j}+(1-q)V_{i+1,j+1}\bigr],\qquad V_{n,j}=\text{payoff}(S_{n,j}),$$
+<p>with \(R=e^{r\Delta t}\). Equivalently, for a European claim,</p>
+$$V_0=R^{-n}\sum_{k=0}^{n}\binom{n}{k}q^{k}(1-q)^{n-k}\,\text{payoff}\bigl(S_0u^{k}d^{n-k}\bigr).$$
+<p><strong>American options.</strong> Insert an exercise comparison at every node:</p>
+$$V_{i,j}=\max\Bigl\{\text{exercise}(S_{i,j}),\ \tfrac{1}{R}\bigl[qV_{i+1,j}+(1-q)V_{i+1,j+1}\bigr]\Bigr\}.$$
+<p>The <strong>early-exercise premium</strong> is the American price minus the European price computed on the same tree.</p>
+<p><strong>Cox–Ross–Rubinstein parameterisation.</strong> \(u=e^{\sigma\sqrt{\Delta t}}\), \(d=1/u=e^{-\sigma\sqrt{\Delta t}}\), \(R=e^{r\Delta t}\), so \(q=\dfrac{e^{r\Delta t}-d}{u-d}\).</p>
+<p><strong>Dividends.</strong> With a continuous yield \(\delta\), replace the numerator of \(q\) by \(e^{(r-\delta)\Delta t}-d\) while still discounting at \(R=e^{r\Delta t}\). With a known cash dividend \(D\) at \(t_1\), build the tree on the <em>escrowed</em> price \(S^{*}_0=S_0-De^{-rt_1}\), and read the actual share price as \(S_{i,j}=S^{*}_{i,j}+De^{-r(t_1-t)}\) for \(t&lt;t_1\) and \(S^{*}_{i,j}\) thereafter.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for a tree when the payoff is not reproducible by a fixed portfolio and at least one of three complications is present: the holder has a decision to make (American exercise, a callable feature, an optimal-stopping question); the underlying pays something at known dates (a discrete cash dividend, a coupon); or a parameter changes over the life of the contract (a term structure of rates or volatilities). Each of these breaks a closed form and none of them breaks the recursion.</p>
+<p>Reach for the closed form of <a href="lesson-03-black-scholes-implied-vol-surface.html">lesson 3</a> instead when the contract is European, the underlying pays at most a constant yield, and speed matters — a tree with enough steps to be accurate is thousands of times slower than evaluating two normal CDFs, which matters when the same option is repriced on every tick.</p>
+<p>The signal that the tree has been mis-set-up rather than mis-solved is \(q\) outside \((0,1)\). That is not a numerical inconvenience; it means the parameters describe a market with an arbitrage in it, and every price the tree produces afterwards is meaningless. Check \(d&lt;R&lt;u\) before the first backward step, always. The second signal is a tree that does not recombine — if \(ud\ne du\), an \(n\)-step tree has \(2^{n}\) terminal nodes instead of \(n+1\), which is the difference between a second and a lifetime at \(n=50\).</p>
+
+<h2>Formula / method — the backward-induction routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Fix the step.</strong> Choose \(n\), set \(\Delta t=T/n\), and compute \(u=e^{\sigma\sqrt{\Delta t}}\), \(d=1/u\), \(R=e^{r\Delta t}\). Where a dividend date must sit on a node, choose \(n\) so that it does.</li>
+<li><strong>Check \(d&lt;R&lt;u\)</strong> and compute \(q=(R-d)/(u-d)\), verifying \(0&lt;q&lt;1\). Stop here if it fails.</li>
+<li><strong>Build the share tree</strong> \(S_{i,j}=S_0u^{i-j}d^{j}\) and confirm it recombines: with \(d=1/u\), the middle node of an even-numbered layer returns to \(S_0\).</li>
+<li><strong>Write the terminal payoffs</strong> at every one of the \(n+1\) end nodes.</li>
+<li><strong>Step backwards.</strong> At each node take the discounted risk-neutral average of the two children. For an American option, compare with the exercise value and take the larger, <em>recording which won</em>.</li>
+<li><strong>Read off the hedge.</strong> At each node, \(\Delta_{i,j}=\dfrac{V_{i+1,j}-V_{i+1,j+1}}{S_{i+1,j}-S_{i+1,j+1}}\) is the share position the replica holds over the next step.</li>
+<li><strong>Verify by a second route.</strong> For a European claim, check the backward induction against the binomial sum. Check that \(\mathbb{E}^{Q}[S_T]=S_0e^{rT}\). Check put–call parity on the tree. For an American option, check that its price is at least the European price and at least the immediate exercise value.</li>
+<li><strong>Report the exercise region</strong>, not only the price: the set of nodes at which exercise won, and the early-exercise premium against the European value on the same tree.</li>
+<li><strong>Study convergence.</strong> Reprice at several \(n\), plot or tabulate the sequence, and quote the averaged value of adjacent step counts rather than a single \(n\) when accuracy matters.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Why the replication works, and why \(d&lt;R&lt;u\) is exactly the no-arbitrage condition</h2>
+<p><strong>Solving the system.</strong> The replication requirement is two linear equations in two unknowns:</p>
+$$\Delta S_u+BR=f_u,\qquad \Delta S_d+BR=f_d,\qquad S_u=uS_0,\ S_d=dS_0 .$$
+<p>Subtracting the second from the first eliminates \(B\): \(\Delta(S_u-S_d)=f_u-f_d\), so \(\Delta=(f_u-f_d)/(S_u-S_d)\). The system is solvable exactly when \(S_u\ne S_d\), that is \(u\ne d\); a share that does the same thing in both states carries no information and cannot hedge anything. Back-substituting, \(B=(f_d-\Delta S_d)/R\). The matrix of the system is \(\begin{pmatrix}S_u&amp;R\\S_d&amp;R\end{pmatrix}\) with determinant \(R(S_u-S_d)\ne0\), which is the linear-algebra statement of the same condition and the reason the model is called <em>complete</em>: every payoff on two states is attainable.</p>
+<p><strong>From the replica to the risk-neutral formula.</strong> Substitute both solutions into \(f_0=\Delta S_0+B\):</p>
+$$f_0=\frac{f_u-f_d}{S_0(u-d)}S_0+\frac{1}{R}\Bigl(f_d-\frac{f_u-f_d}{S_0(u-d)}dS_0\Bigr)
+=\frac{f_u-f_d}{u-d}+\frac{1}{R}\Bigl(f_d-\frac{d(f_u-f_d)}{u-d}\Bigr).$$
+<p>Put everything over \(R(u-d)\):</p>
+$$f_0=\frac{R(f_u-f_d)+f_d(u-d)-d(f_u-f_d)}{R(u-d)}
+=\frac{f_u(R-d)+f_d(u-R)}{R(u-d)}
+=\frac{1}{R}\Bigl[\frac{R-d}{u-d}f_u+\frac{u-R}{u-d}f_d\Bigr].$$
+<p>Writing \(q=(R-d)/(u-d)\), the second weight is \((u-R)/(u-d)=1-q\), and the formula is \(f_0=R^{-1}[qf_u+(1-q)f_d]\). Nothing was assumed about probabilities; \(q\) emerged from the algebra. This is why the sentence to say aloud is "the price is the cost of the hedge, and the risk-neutral expectation is a way of writing that cost down".</p>
+<p><strong>Why \(q\) is called risk-neutral.</strong> Apply the formula to the share itself, with \(f_u=uS_0\) and \(f_d=dS_0\):</p>
+$$\mathbb{E}^{Q}[S_1]=quS_0+(1-q)dS_0=S_0\frac{(R-d)u+(u-R)d}{u-d}=S_0\frac{R(u-d)}{u-d}=RS_0 .$$
+<p>Under \(Q\) the share earns the risk-free rate. That is a property of the weights, not a claim about the world: real shares earn a risk premium, and \(q\) is not the probability that anyone should use to forecast anything.</p>
+<p><strong>The no-arbitrage equivalence.</strong> Three statements are equivalent: (i) the model admits no arbitrage; (ii) \(d&lt;R&lt;u\); (iii) \(q\in(0,1)\).</p>
+<p><em>(ii) ⟺ (iii).</em> Since \(u&gt;d\), the denominator \(u-d\) is positive. Then \(q&gt;0\) requires \(R-d&gt;0\), that is \(R&gt;d\); and \(q&lt;1\) requires \(R-d&lt;u-d\), that is \(R&lt;u\). Both directions follow from the same two inequalities.</p>
+<p><em>Not (ii) ⟹ arbitrage.</em> Suppose \(R\le d\). Borrow \(S_0\) and buy the share. Today's cost is zero. Next period the share is worth \(uS_0\) or \(dS_0\), both at least \(dS_0\ge RS_0\), which is the debt; and since \(u&gt;d\ge R\), the up state leaves a strictly positive surplus \((u-R)S_0&gt;0\). That is a zero-cost strategy that never loses and sometimes wins — an arbitrage. Now suppose \(R\ge u\). Short the share and lend the proceeds. Today's cost is zero. Next period the deposit is \(RS_0\) and the share must be repurchased for at most \(uS_0\le RS_0\), and in the down state strictly less, leaving \((R-d)S_0&gt;0\). Arbitrage again.</p>
+<p><em>(ii) ⟹ no arbitrage.</em> Suppose \(d&lt;R&lt;u\), so \(q\in(0,1)\). Any portfolio \((\Delta,B)\) has today's value \(\Delta S_0+B\) and next-period values \(f_u,f_d\) satisfying \(\Delta S_0+B=R^{-1}[qf_u+(1-q)f_d]\) by the identity derived above. If a strategy has zero cost today then \(qf_u+(1-q)f_d=0\); with both weights strictly positive, \(f_u\) and \(f_d\) cannot both be non-negative unless both are zero. So no zero-cost strategy is non-negative in both states and strictly positive in one. ∎</p>
+<p>The equivalence is the elementary case of the fundamental theorem of asset pricing: absence of arbitrage is equivalent to the existence of a probability measure under which discounted prices are martingales, and in a two-state one-period model that measure is the single number \(q\).</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A share at \(S_0=60\) moves to \(u=1.25\) or \(d=0.95\) over one period; the gross risk-free return is \(R=1.03\). (a) Verify the no-arbitrage condition and compute \(q\). (b) Price a one-period call struck at \(K=62\) by explicit replication, giving \(\Delta\) and \(B\). (c) Confirm the replica pays the right amount in both states. (d) Suppose instead \(R=1.30\). What goes wrong, and what trade exploits it?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(d=0.95&lt;R=1.03&lt;u=1.25\) ✓. \(q=\dfrac{1.03-0.95}{1.25-0.95}=\dfrac{0.08}{0.30}=0.266667\), which lies in \((0,1)\).</p>
+<p>(b) \(S_u=60(1.25)=75\), \(S_d=60(0.95)=57\). Payoffs: \(f_u=\max(75-62,0)=13\), \(f_d=\max(57-62,0)=0\). Then \(\Delta=\dfrac{13-0}{75-57}=\dfrac{13}{18}=0.722222\) and \(B=\dfrac{0-0.722222(57)}{1.03}=\dfrac{-41.166667}{1.03}=-39.967638\), that is borrow 39.967638. Price \(=0.722222(60)-39.967638=43.333333-39.967638=3.365696\). The risk-neutral route agrees: \(\dfrac{0.266667(13)+0.733333(0)}{1.03}=\dfrac{3.466667}{1.03}=3.365696\) ✓.</p>
+<p>(c) Up: \(0.722222(75)-39.967638(1.03)=54.166667-41.166667=13.000000\) ✓. Down: \(0.722222(57)-41.166667=41.166667-41.166667=0.000000\) ✓.</p>
+<p>(d) With \(R=1.30&gt;u=1.25\) the condition fails and \(q=(1.30-0.95)/0.30=1.166667&gt;1\), so the "price" ceases to be a weighted average. The arbitrage: short one share for 60 and lend the proceeds. Next period the deposit is \(60(1.30)=78\), while buying the share back costs 75 or 57. The profit is 3 in the up state and 21 in the down state — never a loss, from a position that cost nothing. Cash dominating the share in every state is the failure the condition rules out.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — one period on a desk, both routes, both options</h2>
+<p>This is the example to be able to reproduce on a whiteboard. A share trades at \(S_0=80\). Over the next three months it will be worth either \(uS_0=1.15\times80=92\) or \(dS_0=0.85\times80=68\). The three-month gross risk-free return is \(R=1.01\). Value the European call and the European put struck at \(K=82\).</p>
+<p><em>Step 1 — check the model.</em> \(d=0.85&lt;R=1.01&lt;u=1.15\), so the model contains no arbitrage and the risk-neutral weight is a genuine probability:</p>
+$$q=\frac{R-d}{u-d}=\frac{1.01-0.85}{1.15-0.85}=\frac{0.16}{0.30}=0.533333,\qquad 1-q=0.466667 .$$
+<p><em>Step 2 — the call, by replication.</em> The payoffs are \(f_u=\max(92-82,0)=10\) and \(f_d=\max(68-82,0)=0\). The hedge ratio is</p>
+$$\Delta=\frac{f_u-f_d}{S_u-S_d}=\frac{10-0}{92-68}=\frac{10}{24}=0.416667,$$
+<p>so the replica holds 0.416667 of a share. The bank position is</p>
+$$B=\frac{f_d-\Delta S_d}{R}=\frac{0-0.416667(68)}{1.01}=\frac{-28.333333}{1.01}=-28.052805,$$
+<p>a borrowing of 28.052805. The replica costs</p>
+$$c=\Delta S_0+B=0.416667(80)-28.052805=33.333333-28.052805=5.280528 .$$
+<p><em>Step 3 — check the replica state by state.</em> Up: \(0.416667(92)-28.052805(1.01)=38.333333-28.333333=10.000000\) ✓. Down: \(0.416667(68)-28.333333=28.333333-28.333333=0.000000\) ✓. The portfolio does not approximate the call; it equals it.</p>
+<p><em>Step 4 — the call, by risk-neutral valuation.</em></p>
+$$c=\frac{qf_u+(1-q)f_d}{R}=\frac{0.533333(10)+0.466667(0)}{1.01}=\frac{5.333333}{1.01}=5.280528,$$
+<p>identical to the replication answer, as the algebra of the previous section requires. The two routes are the same calculation written twice.</p>
+<p><em>Step 5 — the put, both routes.</em> Payoffs \(f_u=\max(82-92,0)=0\), \(f_d=\max(82-68,0)=14\). Then</p>
+$$\Delta=\frac{0-14}{92-68}=-\frac{14}{24}=-0.583333,\qquad B=\frac{14-(-0.583333)(68)}{1.01}=\frac{14+39.666667}{1.01}=\frac{53.666667}{1.01}=53.135314,$$
+<p>so the put's replica is <em>short</em> 0.583333 shares and lends 53.135314, costing \(p=-0.583333(80)+53.135314=-46.666667+53.135314=6.468647\). The risk-neutral route gives \(\dfrac{0.533333(0)+0.466667(14)}{1.01}=\dfrac{6.533333}{1.01}=6.468647\) ✓. Checking the replica: up, \(-0.583333(92)+53.135314(1.01)=-53.666667+53.666667=0\) ✓; down, \(-0.583333(68)+53.666667=-39.666667+53.666667=14.000000\) ✓.</p>
+<p><em>Step 6 — the third check: parity.</em> The model-free relation of <a href="lesson-01-forwards-futures-payoffs-parity.html">lesson 1</a> must hold on any arbitrage-free model, and it does:</p>
+$$c-p=5.280528-6.468647=-1.188119,\qquad S_0-\frac{K}{R}=80-\frac{82}{1.01}=80-81.188119=-1.188119 .$$
+<p>Three independent routes agreeing is the standard of proof to hold yourself to before believing a derivatives calculation.</p>
+<p><em>Step 7 — read the trade, not only the number.</em> A desk that has written this call is short 10 in the up state and nothing in the down state; to be flat it buys 0.416667 shares per option written and borrows 28.052805 per option to pay for them. That is the delta hedge of <a href="lesson-04-greeks-delta-hedging.html">lesson 4</a>, appearing here as a by-product of pricing rather than as a separate idea. Note also what the number 0.533333 is not: no probability of an up-move was supplied anywhere in this example, and none was needed. A trader convinced the share will rise, and a trader convinced it will fall, both build this replica for 5.280528 and both quote that price, because whoever quotes differently is transacting against a portfolio that cannot lose.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>On the same one-period model (\(S_0=80\), \(u=1.15\), \(d=0.85\), \(R=1.01\)) value a contract paying \(\max(S_1-82,0)^{}\) doubled — that is, two calls — and then a contract paying \(S_1^{2}/100\). (a) Price both by replication. (b) State the hedge ratio of each. (c) For the second contract, check the price against the risk-neutral formula and comment on why a non-linear payoff causes no difficulty here.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Two calls: payoffs 20 and 0. \(\Delta=20/24=0.833333\), \(B=(0-0.833333\times68)/1.01=-56.666667/1.01=-56.105611\), price \(=0.833333(80)-56.105611=66.666667-56.105611=10.561056\), which is exactly twice 5.280528 — pricing is linear in the payoff, as replication requires.</p>
+<p>(b) The two-call hedge ratio is 0.833333, twice the single call's 0.416667. For the squared contract, payoffs are \(92^{2}/100=84.64\) and \(68^{2}/100=46.24\); \(\Delta=(84.64-46.24)/24=38.40/24=1.600000\).</p>
+<p>(c) \(B=(46.24-1.6\times68)/1.01=(46.24-108.80)/1.01=-62.56/1.01=-61.940594\), so the price is \(1.6(80)-61.940594=128-61.940594=66.059406\). Risk-neutral: \(\dfrac{0.533333(84.64)+0.466667(46.24)}{1.01}=\dfrac{45.141333+21.578667}{1.01}=\dfrac{66.720000}{1.01}=66.059406\) ✓. Non-linearity causes no difficulty because with only two states <em>every</em> payoff is a linear combination of the share and the bond — the model is complete. Non-linearity starts to bite only when the number of states exceeds the number of tradable instruments, which is why the multi-step tree keeps exactly two branches per node.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The CRR parameterisation and why it matches the lognormal limit</h2>
+<p>The one-period example used \(u=1.15\) and \(d=0.85\) because they are readable. To make a tree approximate a real share, \(u\) and \(d\) must be tied to the share's volatility. Cox, Ross and Rubinstein's choice is</p>
+$$u=e^{\sigma\sqrt{\Delta t}},\qquad d=e^{-\sigma\sqrt{\Delta t}}=\frac1u,\qquad R=e^{r\Delta t},\qquad q=\frac{e^{r\Delta t}-d}{u-d}.$$
+<p>Two features earn their place. Because \(d=1/u\), an up-move followed by a down-move returns to the starting price, so the tree <em>recombines</em>: after \(n\) steps there are \(n+1\) distinct prices rather than \(2^{n}\) paths, and the middle of every even layer is \(S_0\) exactly. And the log price moves by \(\pm\sigma\sqrt{\Delta t}\) at every step, which is what makes the limit lognormal with the right variance.</p>
+<p><strong>The moment-matching argument.</strong> Write \(X=\ln(S_{t+\Delta t}/S_t)\), which under \(Q\) takes the value \(+\sigma\sqrt{\Delta t}\) with probability \(q\) and \(-\sigma\sqrt{\Delta t}\) with probability \(1-q\). Then</p>
+$$\mathbb{E}^{Q}[X]=\sigma\sqrt{\Delta t}\,(2q-1),\qquad \operatorname{Var}^{Q}(X)=\sigma^{2}\Delta t\bigl[1-(2q-1)^{2}\bigr]=4q(1-q)\sigma^{2}\Delta t .$$
+<p>What the lognormal limit requires, over an interval \(\Delta t\), is \(\mathbb{E}^{Q}[X]=(r-\tfrac12\sigma^{2})\Delta t\) and \(\operatorname{Var}^{Q}(X)=\sigma^{2}\Delta t\). Expand \(q\) for small \(\Delta t\). Writing \(h=\sigma\sqrt{\Delta t}\) and using \(e^{x}=1+x+\tfrac12x^{2}+O(x^{3})\),</p>
+$$q=\frac{e^{r\Delta t}-e^{-h}}{e^{h}-e^{-h}}
+=\frac{\bigl(1+r\Delta t\bigr)-\bigl(1-h+\tfrac12h^{2}\bigr)+O(\Delta t^{3/2})}{2h+O(h^{3})}
+=\frac{h+r\Delta t-\tfrac12\sigma^{2}\Delta t+O(\Delta t^{3/2})}{2h}
+=\frac12+\frac{r-\tfrac12\sigma^{2}}{2\sigma}\sqrt{\Delta t}+O(\Delta t).$$
+<p>Hence \(2q-1=\dfrac{r-\frac12\sigma^{2}}{\sigma}\sqrt{\Delta t}+O(\Delta t)\), so</p>
+$$\mathbb{E}^{Q}[X]=\sigma\sqrt{\Delta t}\cdot\frac{r-\frac12\sigma^{2}}{\sigma}\sqrt{\Delta t}+O(\Delta t^{3/2})=\Bigl(r-\tfrac12\sigma^{2}\Bigr)\Delta t+O(\Delta t^{3/2}),$$
+<p>and since \(2q-1=O(\sqrt{\Delta t})\), the bracket \(1-(2q-1)^{2}=1+O(\Delta t)\), giving \(\operatorname{Var}^{Q}(X)=\sigma^{2}\Delta t\bigl(1+O(\Delta t)\bigr)\). Both targets are matched to leading order, which is what the central limit theorem needs: the sum of \(n\) such steps has mean \((r-\frac12\sigma^{2})T\) and variance \(\sigma^{2}T\), and converges in distribution to the normal, so \(S_T\) converges to a lognormal with those parameters — precisely the distribution behind Black–Scholes.</p>
+<p><strong>The expansion checked numerically.</strong> With \(r=4\%\), \(\sigma=30\%\) and \(T=1\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Steps \(n\)</th><th>\(\Delta t\)</th><th>\(q\)</th><th>\(\mathbb{E}^{Q}[X]\)</th><th>target \((r-\sigma^{2}/2)\Delta t\)</th><th>\(\operatorname{Var}^{Q}(X)\)</th><th>target \(\sigma^{2}\Delta t\)</th></tr></thead>
+<tbody>
+<tr><td>4</td><td>0.250000</td><td>0.49594541</td><td>−0.0012163759</td><td>−0.0012500000</td><td>0.0224985204</td><td>0.0225000000</td></tr>
+<tr><td>12</td><td>0.083333</td><td>0.49761593</td><td>−0.0004129329</td><td>−0.0004166667</td><td>0.0074998295</td><td>0.0075000000</td></tr>
+<tr><td>52</td><td>0.019231</td><td>0.49884676</td><td>−0.0000959551</td><td>−0.0000961538</td><td>0.0017307600</td><td>0.0017307692</td></tr>
+<tr><td>252</td><td>0.003968</td><td>0.49947527</td><td>−0.0000198328</td><td>−0.0000198413</td><td>0.0003571425</td><td>0.0003571429</td></tr>
+<tr><td>2520</td><td>0.000397</td><td>0.49983400</td><td>−0.0000019840</td><td>−0.0000019841</td><td>0.0000357143</td><td>0.0000357143</td></tr>
+</tbody>
+</table>
+</div>
+<p>Two readings. The match improves rapidly: at 252 steps the mean agrees to five significant figures and the variance to six. And \(q\to\tfrac12\) as the step shrinks, which is worth noticing because it makes the mistake of reading \(q\) as a forecast look even less defensible — a fine tree assigns almost exactly one half to each branch regardless of the share, the rate or the strike.</p>
+
+<h2>A four-step tree, tabulated</h2>
+<p>Take \(S_0=80\), \(K=82\), \(T=1\) year, \(r=4\%\) continuously compounded and \(\sigma=30\%\), with \(n=4\) quarterly steps. Then \(\Delta t=0.25\), \(\sigma\sqrt{\Delta t}=0.15\), and</p>
+$$u=e^{0.15}=1.161834,\quad d=e^{-0.15}=0.860708,\quad R=e^{0.01}=1.010050,\quad q=\frac{1.010050-0.860708}{1.161834-0.860708}=\frac{0.149342}{0.301126}=0.495945 .$$
+<p>The share tree, with \(j\) counting down-moves:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Step</th><th>\(j=0\)</th><th>\(j=1\)</th><th>\(j=2\)</th><th>\(j=3\)</th><th>\(j=4\)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>80.0000</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>1</td><td>92.9467</td><td>68.8566</td><td></td><td></td><td></td></tr>
+<tr><td>2</td><td>107.9887</td><td>80.0000</td><td>59.2655</td><td></td><td></td></tr>
+<tr><td>3</td><td>125.4650</td><td>92.9467</td><td>68.8566</td><td>51.0103</td><td></td></tr>
+<tr><td>4</td><td>145.7695</td><td>107.9887</td><td>80.0000</td><td>59.2655</td><td>43.9049</td></tr>
+</tbody>
+</table>
+</div>
+<p>The recombination is visible: 80.0000 reappears at steps 2 and 4, and 92.9467 at steps 1 and 3.</p>
+<p><strong>The European call.</strong> Terminal payoffs \(\max(S-82,0)\) are 63.769504, 25.988705, 0, 0, 0. Working backwards with \(V=\bigl[qV_{\text{up}}+(1-q)V_{\text{down}}\bigr]/R\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Step</th><th>\(j=0\)</th><th>\(j=1\)</th><th>\(j=2\)</th><th>\(j=3\)</th><th>\(j=4\)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>9.847792</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>1</td><td>16.929360</td><td>3.076504</td><td></td><td></td><td></td></tr>
+<tr><td>2</td><td>28.110494</td><td>6.265655</td><td>0.000000</td><td></td><td></td></tr>
+<tr><td>3</td><td>44.280888</td><td>12.760731</td><td>0.000000</td><td>0.000000</td><td></td></tr>
+<tr><td>4</td><td>63.769504</td><td>25.988705</td><td>0.000000</td><td>0.000000</td><td>0.000000</td></tr>
+</tbody>
+</table>
+</div>
+<p>One node in full, so that the recursion is not a black box. At step 3, \(j=1\): the children are 25.988705 and 0.000000, so \(V=\bigl[0.495945(25.988705)+0.504055(0)\bigr]/1.010050=12.888979/1.010050=12.760731\).</p>
+<p><strong>Three verifications.</strong> First, the closed-form binomial sum reproduces the root exactly:</p>
+$$V_0=R^{-4}\sum_{k=0}^{4}\binom{4}{k}q^{k}(1-q)^{4-k}\max\bigl(80u^{k}d^{4-k}-82,0\bigr)=9.847792,$$
+<p>agreeing with the backward induction to the last printed digit. Second, \(\mathbb{E}^{Q}[S_T]=83.264862\) against \(S_0e^{rT}=80e^{0.04}=83.264862\), agreeing to \(2.8\times10^{-14}\) — the martingale property of the discounted share, which is the tree's internal consistency check. Third, the same tree gives a European put of 8.632526, and</p>
+$$c-p=9.847792-8.632526=1.215266,\qquad S_0-Ke^{-rT}=80-82e^{-0.04}=1.215266,$$
+<p>so put–call parity holds on the tree even though the tree price (9.847792) is not yet the Black–Scholes price (10.086240). That is the correct lesson: parity is model-free and holds in any arbitrage-free model, while the level of the price depends on the model's resolution.</p>
+<p><strong>The replica rolled forward.</strong> The claim that the tree price is the cost of a self-financing hedge can be checked rather than asserted. Start with 9.847792, hold \(\Delta_{0}=(16.929360-3.076504)/(92.9467-68.8566)=0.575043\) shares financed by borrowing \(9.847792-0.575043(80)=-36.155688\), and rebalance at each node along the path up, up, down, up:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Step</th><th>\(S\)</th><th>Portfolio value</th><th>\(\Delta\)</th><th>Bond</th><th>Next \(S\)</th><th>Portfolio after</th><th>Tree value</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>80.0000</td><td>9.847792</td><td>0.575043</td><td>−36.155688</td><td>92.9467</td><td>16.929360</td><td>16.929360</td></tr>
+<tr><td>1</td><td>92.9467</td><td>16.929360</td><td>0.780488</td><td>−55.614422</td><td>107.9887</td><td>28.110494</td><td>28.110494</td></tr>
+<tr><td>2</td><td>107.9887</td><td>28.110494</td><td>0.969307</td><td>−76.563727</td><td>92.9467</td><td>12.760731</td><td>12.760731</td></tr>
+<tr><td>3</td><td>92.9467</td><td>12.760731</td><td>0.928543</td><td>−73.544276</td><td>107.9887</td><td>25.988705</td><td>25.988705</td></tr>
+</tbody>
+</table>
+</div>
+<p>The final share price is 107.9887, the option payoff is \(107.9887-82=25.988705\), and the portfolio is worth 25.988705 — agreement to \(10^{-14}\) at every step, with no cash injected or withdrawn after the first day. Note how the hedge ratio climbs from 0.575 to 0.969 as the option goes deep in the money and falls back to 0.929 when the share retreats: that movement is gamma, and paying for it is the subject of <a href="lesson-04-greeks-delta-hedging.html">lesson 4</a>.</p>
+
+<h2>American exercise: the decision at every node</h2>
+<p>The American recursion inserts one comparison. On the same four-step tree, value an American put struck at \(K=82\). Terminal payoffs \(\max(82-S,0)\) are 0, 0, 2.000000, 22.734542, 38.095069. Every node's arithmetic, with the winner in bold:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Step</th><th>\(j\)</th><th>\(S\)</th><th>Continue</th><th>Exercise</th><th>Value</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><td>3</td><td>0</td><td>125.4650</td><td>0.000000</td><td>0.000000</td><td>0.000000</td><td>hold</td></tr>
+<tr><td>3</td><td>1</td><td>92.9467</td><td>0.998078</td><td>0.000000</td><td>0.998078</td><td>hold</td></tr>
+<tr><td>3</td><td>2</td><td>68.8566</td><td>12.327448</td><td><strong>13.143362</strong></td><td>13.143362</td><td><strong>exercise</strong></td></tr>
+<tr><td>3</td><td>3</td><td>51.0103</td><td>30.173834</td><td><strong>30.989748</strong></td><td>30.989748</td><td><strong>exercise</strong></td></tr>
+<tr><td>2</td><td>0</td><td>107.9887</td><td>0.498080</td><td>0.000000</td><td>0.498080</td><td>hold</td></tr>
+<tr><td>2</td><td>1</td><td>80.0000</td><td>7.049119</td><td>2.000000</td><td>7.049119</td><td>hold</td></tr>
+<tr><td>2</td><td>2</td><td>59.2655</td><td>21.918629</td><td><strong>22.734542</strong></td><td>22.734542</td><td><strong>exercise</strong></td></tr>
+<tr><td>1</td><td>0</td><td>92.9467</td><td>3.762349</td><td>0.000000</td><td>3.762349</td><td>hold</td></tr>
+<tr><td>1</td><td>1</td><td>68.8566</td><td>14.806620</td><td>13.143362</td><td>14.806620</td><td>hold</td></tr>
+<tr><td>0</td><td>0</td><td>80.0000</td><td>9.236437</td><td>2.000000</td><td>9.236437</td><td>hold</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Reading the table.</strong> The American put is worth 9.236437 against a European put of 8.632526 on the same tree, so the early-exercise premium is \(0.603911\), which is 7.00% of the European price. The premium arises entirely at the three nodes where exercise won, and it propagates backwards: the step-2 continuation value 21.918629 at \(j=2\) already contains the step-3 exercise decisions, which is why it exceeds the European value 21.110834 at the same node.</p>
+<p><strong>The exercise boundary.</strong> The nodes where exercise wins are the low ones: 68.8566 and 51.0103 at step 3, 59.2655 at step 2. At step 1 the low node 68.8566 is <em>held</em>, though the identical price is exercised at step 3. That is the general shape — the exercise boundary rises towards the strike as expiry approaches, because the insurance value of waiting shrinks with the time left. A finer tree traces the boundary more smoothly; four steps show its existence, not its shape.</p>
+<p><strong>Why puts and not calls.</strong> Exercising a put receives \(K\) early and earns interest on it; exercising a call pays \(K\) early and forfeits interest on it. That asymmetry is what <a href="lesson-01-forwards-futures-payoffs-parity.html">lesson 1</a> proved as a bound, and here the recursion confirms it constructively: rerun the same tree with a call payoff and the exercise column never wins, so the American and European calls coincide at 9.847792. Two further checks worth making on any American answer: it must be at least the European price on the same tree, and at least the immediate exercise value — \(9.236437\ge8.632526\) and \(9.236437\ge2\) ✓.</p>
+
+<h2>Dividends, two ways</h2>
+<p><strong>A continuous yield.</strong> If the share pays a continuous dividend yield \(\delta\), the replicating argument changes in one place: holding the share now earns \(\delta\) as well as capital gains, so the risk-neutral drift of the price itself is \(r-\delta\) rather than \(r\). The weight becomes</p>
+$$q=\frac{e^{(r-\delta)\Delta t}-d}{u-d},$$
+<p>while discounting is still at \(R=e^{r\Delta t}\), because money still costs \(r\). Nothing else in the recursion moves. With the running parameters and \(\delta=2.5\%\), the four-step weight falls from 0.495945 to 0.475047, and the tree call price falls from 9.847792 to 8.741089. Refining the tree confirms the target: 9.002919 at 50 steps, 8.971513 at 500 and 8.973327 at 5,000, against the Black–Scholes value with a dividend yield of 8.973494. The direction is the one <a href="lesson-01-forwards-futures-payoffs-parity.html">lesson 1</a>'s cost-of-carry argument predicts — income lowers the forward price, and a call on a lower forward is worth less.</p>
+<p><strong>A discrete cash dividend.</strong> A yield is a convenient fiction for an index and a poor description of a single share, which pays a known amount on a known date and drops by roughly that amount when it goes ex-dividend. The standard treatment splits the share into a certain part and an uncertain part. Let the dividend be \(D\) at date \(t_1\). Define the <em>escrowed</em> price</p>
+$$S^{*}_0=S_0-De^{-rt_1},$$
+<p>build the CRR tree on \(S^{*}\), and reconstruct the actual share price at each node as \(S=S^{*}+De^{-r(t_1-t)}\) before the dividend date and \(S=S^{*}\) after it. The uncertain part alone is given the volatility, which is the assumption being made and is worth naming: it treats the dividend as riskless and the rest of the share as lognormal.</p>
+<p><strong>Worked, with an American call that is genuinely exercised early.</strong> Take \(S_0=90\), \(K=82\), \(T=1\), \(r=4\%\), \(\sigma=30\%\), a cash dividend \(D=3.00\) at \(t_1=0.75\), and \(n=4\) steps so that the dividend date falls exactly on step 3. Then \(De^{-rt_1}=3e^{-0.03}=2.911337\) and \(S^{*}_0=87.088663\); \(u\), \(d\), \(R\) and \(q=0.495945\) are unchanged. The reconstructed share tree is</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Step</th><th>\(j=0\)</th><th>\(j=1\)</th><th>\(j=2\)</th><th>\(j=3\)</th><th>\(j=4\)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>90.0000</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>1</td><td>104.1232</td><td>77.8985</td><td></td><td></td><td></td></tr>
+<tr><td>2</td><td>120.5275</td><td>90.0588</td><td>67.4870</td><td></td><td></td></tr>
+<tr><td>3 (ex-div)</td><td>136.5822</td><td>101.1826</td><td>74.9579</td><td>55.5302</td><td></td></tr>
+<tr><td>4</td><td>158.6859</td><td>117.5574</td><td>87.0887</td><td>64.5169</td><td>47.7953</td></tr>
+</tbody>
+</table>
+</div>
+<p>At step 3 the exercise test uses the <em>cum-dividend</em> price, \(S^{*}+D\), because a holder who exercises immediately before the share goes ex-dividend receives the share and then the dividend. At \(j=0\) that is \(136.5822+3=139.5822\), so exercising is worth \(139.5822-82=57.582212\) against a continuation value of 55.398126 — <strong>exercise</strong>. At \(j=1\) it is \(104.1826-82=22.182591\) against 19.998505 — <strong>exercise</strong>. At the two lower nodes the call is out of the money and is held.</p>
+<p>The results: the European call is worth 14.692844, the American call 15.739722, and the early-exercise premium is 1.046878, which is 7.1% of the European price. This is the case <a href="lesson-01-forwards-futures-payoffs-parity.html">lesson 1</a> flagged with the model-free test \(D&gt;K\bigl(1-e^{-r(T-t_1)}\bigr)\): here \(3.00\) against \(82(1-e^{-0.01})=0.815914\), so the test is passed by a wide margin and the tree confirms that exercise actually occurs. Had the dividend been 0.50, the test would have failed and the recursion would have held at every node.</p>
+
+<h2>Convergence to Black–Scholes, and the oscillation</h2>
+<p>Return to the dividend-free parameters \(S_0=80\), \(K=82\), \(T=1\), \(r=4\%\), \(\sigma=30\%\), for which the Black–Scholes European call value is 10.086240. Repricing the same option on trees of increasing size gives the sequence below; the last two columns average the tree price at \(n\) with the tree price at \(n+1\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Steps \(n\)</th><th>Tree price</th><th>Error</th><th>Average of \(n\) and \(n+1\)</th><th>Error of the average</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>12.299206</td><td>+2.212966</td><td>10.879569</td><td>+0.793329</td></tr>
+<tr><td>2</td><td>9.459932</td><td>−0.626308</td><td>10.139219</td><td>+0.052978</td></tr>
+<tr><td>3</td><td>10.818505</td><td>+0.732265</td><td>10.333148</td><td>+0.246908</td></tr>
+<tr><td>4</td><td>9.847792</td><td>−0.238448</td><td>10.179332</td><td>+0.093092</td></tr>
+<tr><td>5</td><td>10.510872</td><td>+0.424631</td><td>10.240883</td><td>+0.154643</td></tr>
+<tr><td>6</td><td>9.970895</td><td>−0.115346</td><td>10.175135</td><td>+0.088895</td></tr>
+<tr><td>8</td><td>10.027306</td><td>−0.058934</td><td>10.166954</td><td>+0.080714</td></tr>
+<tr><td>10</td><td>10.058102</td><td>−0.028139</td><td>10.159269</td><td>+0.073028</td></tr>
+<tr><td>12</td><td>10.076720</td><td>−0.009520</td><td>10.152635</td><td>+0.066395</td></tr>
+<tr><td>20</td><td>10.106539</td><td>+0.020298</td><td>10.134258</td><td>+0.048018</td></tr>
+<tr><td>40</td><td>10.116173</td><td>+0.029932</td><td>10.112818</td><td>+0.026577</td></tr>
+<tr><td>80</td><td>10.110547</td><td>+0.024307</td><td>10.096439</td><td>+0.010199</td></tr>
+<tr><td>160</td><td>10.100348</td><td>+0.014108</td><td>10.087027</td><td>+0.000787</td></tr>
+<tr><td>320</td><td>10.090034</td><td>+0.003794</td><td>10.089653</td><td>+0.003412</td></tr>
+<tr><td>640</td><td>10.083605</td><td>−0.002635</td><td>10.086663</td><td>+0.000423</td></tr>
+<tr><td>1280</td><td>10.087998</td><td>+0.001758</td><td>10.086364</td><td>+0.000124</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>The convergence is real but not monotone.</strong> The error does shrink — from 2.21 at one step to 0.0018 at 1,280 — but it does not shrink at every step, and for small \(n\) it alternates in sign with striking regularity: \(+2.21\), \(-0.63\), \(+0.73\), \(-0.24\), \(+0.42\), \(-0.12\). A student who prices at \(n=11\) (error \(+0.174\)) and then at \(n=12\) (error \(-0.010\)) and concludes that the tree is converging seventeen times faster than it is has been misled by exactly this behaviour.</p>
+<p><strong>Where the oscillation comes from.</strong> The tree's terminal prices are a lattice, and the strike falls somewhere between two lattice points. How much of the payoff's kink is captured depends on where the strike sits relative to the nearest node, and that position jumps around as \(n\) changes — adding one step moves every terminal node. The consequence is an error with two parts: a smooth part of order \(1/n\), and an oscillating part that also decays like \(1/n\) but changes sign as the strike's position within the lattice shifts. Odd and even \(n\) place the nodes differently (with \(d=1/u\), even \(n\) puts a node at exactly \(S_0\), odd \(n\) does not), which is why the alternation is so clean at small \(n\).</p>
+<p><strong>The cheap fix.</strong> Averaging the prices from \(n\) and \(n+1\) steps cancels much of the oscillating part while leaving the smooth part alone. The gain is visible in the last column: at \(n=160\) the single-tree error is \(+0.014108\) and the averaged error is \(+0.000787\), an improvement of about eighteen times for twice the work — a far better return than doubling \(n\), which at these sizes buys a factor of roughly two. At \(n=1280\) the averaged error is \(+0.000124\) against \(+0.001758\), fourteen times better. Two caveats stated honestly: averaging is a heuristic, not a theorem, and it does not always help — at \(n=320\) the single tree happens to be sitting near a zero-crossing of the oscillation and is already better than the average. And it does nothing for an American option's own convergence issues, for which the standard practice is to price the American and European options on the same tree and add the tree's early-exercise premium to the exact Black–Scholes European value, a control-variate correction that removes most of the lattice error from both.</p>
+
+<h2>Python lab — trees, American exercise, dividends and convergence</h2>
+<p>The blocks below run in the order shown and share their variables: the helper functions defined in block 1 are used by every later block. Every output shown is the actual printed output of the block above it.</p>
+<p><strong>Block 1 — the tree, priced two ways, with the martingale check.</strong></p>
+<pre><code>import math
+
+S0, K, r, sigma, T = 80.0, 82.0, 0.04, 0.30, 1.0
+
+def crr_params(n, div=0.0):
+    """CRR step parameters: u, d, gross one-step return R, risk-neutral probability q."""
+    dt = T / n
+    u  = math.exp(sigma * math.sqrt(dt))
+    d  = 1.0 / u
+    R  = math.exp(r * dt)
+    q  = (math.exp((r - div) * dt) - d) / (u - d)
+    return dt, u, d, R, q
+
+def stock_tree(n, div=0.0):
+    _, u, d, _, _ = crr_params(n, div)
+    return [[S0 * u**(i-j) * d**j for j in range(i+1)] for i in range(n+1)]
+
+def european(n, kind="call", div=0.0):
+    _, u, d, R, q = crr_params(n, div)
+    S = stock_tree(n, div)
+    pay = (lambda s: max(s-K, 0.0)) if kind == "call" else (lambda s: max(K-s, 0.0))
+    V = [pay(s) for s in S[n]]
+    grid = [V[:]]
+    for i in range(n-1, -1, -1):
+        V = [(q*V[j] + (1-q)*V[j+1]) / R for j in range(i+1)]
+        grid.insert(0, V[:])
+    return grid
+
+print("BLOCK 1 - a four-step CRR tree, priced two ways")
+n = 4
+dt, u, d, R, q = crr_params(n)
+print(f"  dt={dt}  sigma*sqrt(dt)={sigma*math.sqrt(dt):.6f}  u={u:.6f}  d={d:.6f}  R={R:.6f}  q={q:.6f}")
+S = stock_tree(n)
+for i, row in enumerate(S):
+    print(f"  share  t={i}: " + "  ".join(f"{x:9.4f}" for x in row))
+grid = european(n, "call")
+for i, row in enumerate(grid):
+    print(f"  call   t={i}: " + "  ".join(f"{x:9.6f}" for x in row))
+direct = sum(math.comb(n, k) * q**k * (1-q)**(n-k) * max(S0*u**k*d**(n-k) - K, 0.0)
+             for k in range(n+1)) / R**n
+EQ = sum(math.comb(n, k) * q**k * (1-q)**(n-k) * S0*u**k*d**(n-k) for k in range(n+1))
+print(f"  backward induction {grid[0][0]:.6f};  binomial sum {direct:.6f};  gap {abs(direct-grid[0][0]):.2e}")
+print(f"  E^Q[S_T] = {EQ:.6f} must equal S0 e^rT = {S0*math.exp(r*T):.6f}  (gap {abs(EQ-S0*math.exp(r*T)):.2e})")</code></pre>
+<pre class="expected-output">BLOCK 1 - a four-step CRR tree, priced two ways
+  dt=0.25  sigma*sqrt(dt)=0.150000  u=1.161834  d=0.860708  R=1.010050  q=0.495945
+  share  t=0:   80.0000
+  share  t=1:   92.9467    68.8566
+  share  t=2:  107.9887    80.0000    59.2655
+  share  t=3:  125.4650    92.9467    68.8566    51.0103
+  share  t=4:  145.7695   107.9887    80.0000    59.2655    43.9049
+  call   t=0:  9.847792
+  call   t=1: 16.929360   3.076504
+  call   t=2: 28.110494   6.265655   0.000000
+  call   t=3: 44.280888  12.760731   0.000000   0.000000
+  call   t=4: 63.769504  25.988705   0.000000   0.000000   0.000000
+  backward induction 9.847792;  binomial sum 9.847792;  gap 0.00e+00
+  E^Q[S_T] = 83.264862 must equal S0 e^rT = 83.264862  (gap 2.84e-14)</pre>
+<p>The two pricing routes agree exactly because they are the same sum evaluated in a different order, and the martingale check confirms that \(q\) was built correctly rather than merely plausibly.</p>
+
+<p><strong>Block 2 — the American put, with the decision printed at every node.</strong> The point of printing both columns is that the price alone hides the answer to the question actually being asked, which is <em>where</em> to exercise.</p>
+<pre><code>print()
+print("BLOCK 2 - the American put, with the exercise decision shown at every node")
+def american(n, kind="put", div=0.0):
+    _, u, d, R, q = crr_params(n, div)
+    S = stock_tree(n, div)
+    pay = (lambda s: max(s-K, 0.0)) if kind == "call" else (lambda s: max(K-s, 0.0))
+    V = [pay(s) for s in S[n]]
+    grid, marks = [V[:]], []
+    for i in range(n-1, -1, -1):
+        new, row = [], []
+        for j in range(i+1):
+            cont = (q*V[j] + (1-q)*V[j+1]) / R
+            exer = pay(S[i][j])
+            new.append(max(cont, exer))
+            row.append((S[i][j], cont, exer, exer &gt; cont))
+        V = new
+        grid.insert(0, V[:]); marks.insert(0, row)
+    return grid, marks
+
+euroP = european(4, "put")
+amerP, marks = american(4, "put")
+for i, row in enumerate(marks):
+    for j, (s, cont, exer, ex) in enumerate(row):
+        print(f"  t={i} j={j}: S={s:8.4f}  continue={cont:9.6f}  exercise={exer:9.6f}"
+              f"  -&gt; V={max(cont,exer):9.6f}  {'EXERCISE' if ex else 'hold'}")
+print(f"  European put {euroP[0][0]:.6f}   American put {amerP[0][0]:.6f}"
+      f"   early-exercise premium {amerP[0][0]-euroP[0][0]:.6f}"
+      f"  ({100*(amerP[0][0]-euroP[0][0])/euroP[0][0]:.2f}% of the European price)")</code></pre>
+<pre class="expected-output">
+BLOCK 2 - the American put, with the exercise decision shown at every node
+  t=0 j=0: S= 80.0000  continue= 9.236437  exercise= 2.000000  -&gt; V= 9.236437  hold
+  t=1 j=0: S= 92.9467  continue= 3.762349  exercise= 0.000000  -&gt; V= 3.762349  hold
+  t=1 j=1: S= 68.8566  continue=14.806620  exercise=13.143362  -&gt; V=14.806620  hold
+  t=2 j=0: S=107.9887  continue= 0.498080  exercise= 0.000000  -&gt; V= 0.498080  hold
+  t=2 j=1: S= 80.0000  continue= 7.049119  exercise= 2.000000  -&gt; V= 7.049119  hold
+  t=2 j=2: S= 59.2655  continue=21.918629  exercise=22.734542  -&gt; V=22.734542  EXERCISE
+  t=3 j=0: S=125.4650  continue= 0.000000  exercise= 0.000000  -&gt; V= 0.000000  hold
+  t=3 j=1: S= 92.9467  continue= 0.998078  exercise= 0.000000  -&gt; V= 0.998078  hold
+  t=3 j=2: S= 68.8566  continue=12.327448  exercise=13.143362  -&gt; V=13.143362  EXERCISE
+  t=3 j=3: S= 51.0103  continue=30.173834  exercise=30.989748  -&gt; V=30.989748  EXERCISE
+  European put 8.632526   American put 9.236437   early-exercise premium 0.603911  (7.00% of the European price)</pre>
+
+<p><strong>Block 3 — the convergence study.</strong> The averaged column is the practical output; the single-tree column is the one that misleads.</p>
+<pre><code>print()
+print("BLOCK 3 - convergence to Black-Scholes, the oscillation, and the fix")
+from math import erf
+def Nphi(x): return 0.5 * (1.0 + erf(x / math.sqrt(2.0)))
+def bs_call(S, K, r, s, T, div=0.0):
+    d1 = (math.log(S/K) + (r - div + s*s/2)*T) / (s*math.sqrt(T))
+    d2 = d1 - s*math.sqrt(T)
+    return S*math.exp(-div*T)*Nphi(d1) - K*math.exp(-r*T)*Nphi(d2)
+bs = bs_call(S0, K, r, sigma, T)
+print(f"  Black-Scholes benchmark: {bs:.6f}")
+print("      n      tree price      error     average of n and n+1    error")
+for n in [1,2,3,4,5,6,7,8,9,10,11,12,20,40,80,160,320,640,1280]:
+    a = european(n, "call")[0][0]
+    b = european(n+1, "call")[0][0]
+    print(f"  {n:5d}   {a:11.6f}  {a-bs:+10.6f}          {(a+b)/2:11.6f}  {(a+b)/2-bs:+10.6f}")</code></pre>
+<pre class="expected-output">
+BLOCK 3 - convergence to Black-Scholes, the oscillation, and the fix
+  Black-Scholes benchmark: 10.086240
+      n      tree price      error     average of n and n+1    error
+      1     12.299206   +2.212966            10.879569   +0.793329
+      2      9.459932   -0.626308            10.139219   +0.052978
+      3     10.818505   +0.732265            10.333148   +0.246908
+      4      9.847792   -0.238448            10.179332   +0.093092
+      5     10.510872   +0.424631            10.240883   +0.154643
+      6      9.970895   -0.115346            10.175135   +0.088895
+      7     10.379376   +0.293136            10.203341   +0.117101
+      8     10.027306   -0.058934            10.166954   +0.080714
+      9     10.306603   +0.220362            10.182352   +0.096112
+     10     10.058102   -0.028139            10.159269   +0.073028
+     11     10.260436   +0.174195            10.168578   +0.082338
+     12     10.076720   -0.009520            10.152635   +0.066395
+     20     10.106539   +0.020298            10.134258   +0.048018
+     40     10.116173   +0.029932            10.112818   +0.026577
+     80     10.110547   +0.024307            10.096439   +0.010199
+    160     10.100348   +0.014108            10.087027   +0.000787
+    320     10.090034   +0.003794            10.089653   +0.003412
+    640     10.083605   -0.002635            10.086663   +0.000423
+   1280     10.087998   +0.001758            10.086364   +0.000124</pre>
+
+<p><strong>Block 4 — dividends both ways.</strong> The discrete-dividend section prints the exercise decisions it finds rather than assuming them.</p>
+<pre><code>print()
+print("BLOCK 4 - dividends, two ways")
+print("  (i) continuous dividend yield 2.5%")
+for n in (4, 50, 500, 5000):
+    _, _, _, _, qy = crr_params(n, div=0.025)
+    print(f"      n={n:5d}  q={qy:.6f}  tree call {european(n, 'call', div=0.025)[0][0]:.6f}")
+print(f"      Black-Scholes with q=2.5%: {bs_call(S0, K, r, sigma, T, div=0.025):.6f}")
+
+print("  (ii) a cash dividend of 3.00 paid at t=0.75, share at 90, escrowed-dividend tree")
+S0d, D, t1, nd = 90.0, 3.00, 0.75, 4
+dtd = T / nd
+ud = math.exp(sigma*math.sqrt(dtd)); dd = 1/ud; Rd = math.exp(r*dtd); qd = (Rd-dd)/(ud-dd)
+star0 = S0d - D*math.exp(-r*t1)
+star  = lambda i, j: star0 * ud**(i-j) * dd**j
+full  = lambda i, j: star(i, j) + (D*math.exp(-r*(t1-i*dtd)) if i*dtd &lt; t1 - 1e-12 else 0.0)
+cum   = lambda i, j: star(i, j) + (D if abs(i*dtd - t1) &lt; 1e-12 else 0.0)
+print(f"      PV(D)={D*math.exp(-r*t1):.6f}  S*_0={star0:.6f}  q={qd:.6f}")
+for i in range(nd+1):
+    print(f"      t={i}  S = " + "  ".join(f"{full(i,j):9.4f}" for j in range(i+1)))
+Ve = [max(full(nd, j) - K, 0.0) for j in range(nd+1)]
+Va = Ve[:]
+for i in range(nd-1, -1, -1):
+    Ve = [(qd*Ve[j] + (1-qd)*Ve[j+1]) / Rd for j in range(i+1)]
+    new = []
+    for j in range(i+1):
+        cont = (qd*Va[j] + (1-qd)*Va[j+1]) / Rd
+        exer = max(cum(i, j) - K, 0.0)
+        if exer &gt; cont:
+            print(f"      EXERCISE at t={i} j={j}: cum-dividend S={cum(i,j):.4f}, exercise {exer:.6f} beats continue {cont:.6f}")
+        new.append(max(cont, exer))
+    Va = new
+print(f"      European call {Ve[0]:.6f}   American call {Va[0]:.6f}   early-exercise premium {Va[0]-Ve[0]:.6f}")
+print(f"      threshold test: D={D:.2f} against K(1-e^-r(T-t1)) = {K*(1-math.exp(-r*(T-t1))):.6f}")</code></pre>
+<pre class="expected-output">
+BLOCK 4 - dividends, two ways
+  (i) continuous dividend yield 2.5%
+      n=    4  q=0.475047  tree call 8.741089
+      n=   50  q=0.492930  tree call 9.002919
+      n=  500  q=0.497764  tree call 8.971513
+      n= 5000  q=0.499293  tree call 8.973327
+      Black-Scholes with q=2.5%: 8.973494
+  (ii) a cash dividend of 3.00 paid at t=0.75, share at 90, escrowed-dividend tree
+      PV(D)=2.911337  S*_0=87.088663  q=0.495945
+      t=0  S =   90.0000
+      t=1  S =  104.1232    77.8985
+      t=2  S =  120.5275    90.0588    67.4870
+      t=3  S =  136.5822   101.1826    74.9579    55.5302
+      t=4  S =  158.6859   117.5574    87.0887    64.5169    47.7953
+      EXERCISE at t=3 j=0: cum-dividend S=139.5822, exercise 57.582212 beats continue 55.398126
+      EXERCISE at t=3 j=1: cum-dividend S=104.1826, exercise 22.182591 beats continue 19.998505
+      European call 14.692844   American call 15.739722   early-exercise premium 1.046878
+      threshold test: D=3.00 against K(1-e^-r(T-t1)) = 0.815914</pre>
+
+<p><strong>Block 5 — the replica rolled forward.</strong> This is the block that turns "the price is the cost of the hedge" from a slogan into a verified statement.</p>
+<pre><code>print()
+print("BLOCK 5 - the replicating portfolio rolled forward along one path")
+n = 4
+dt, u, d, R, q = crr_params(n)
+S = stock_tree(n); grid = european(n, "call")
+j, value = 0, grid[0][0]
+for step, move in enumerate([0, 0, 1, 0]):          # up, up, down, up
+    Delta = (grid[step+1][j] - grid[step+1][j+1]) / (S[step+1][j] - S[step+1][j+1])
+    bond  = value - Delta * S[step][j]
+    j2    = j + move
+    rolled = Delta * S[step+1][j2] + bond * R
+    print(f"  t={step}: S={S[step][j]:9.4f}  V={value:9.6f}  Delta={Delta:8.6f}  bond={bond:11.6f}"
+          f"   -&gt; S'={S[step+1][j2]:9.4f}  portfolio={rolled:9.6f}  tree={grid[step+1][j2]:9.6f}"
+          f"  gap={abs(rolled-grid[step+1][j2]):.1e}")
+    value, j = rolled, j2
+print(f"  terminal share {S[4][j]:.4f}, option payoff {max(S[4][j]-K,0):.6f}, replica {value:.6f}")</code></pre>
+<pre class="expected-output">
+BLOCK 5 - the replicating portfolio rolled forward along one path
+  t=0: S=  80.0000  V= 9.847792  Delta=0.575043  bond= -36.155688   -&gt; S'=  92.9467  portfolio=16.929360  tree=16.929360  gap=7.1e-15
+  t=1: S=  92.9467  V=16.929360  Delta=0.780488  bond= -55.614422   -&gt; S'= 107.9887  portfolio=28.110494  tree=28.110494  gap=3.6e-15
+  t=2: S= 107.9887  V=28.110494  Delta=0.969307  bond= -76.563727   -&gt; S'=  92.9467  portfolio=12.760731  tree=12.760731  gap=0.0e+00
+  t=3: S=  92.9467  V=12.760731  Delta=0.928543  bond= -73.544276   -&gt; S'= 107.9887  portfolio=25.988705  tree=25.988705  gap=0.0e+00
+  terminal share 107.9887, option payoff 25.988705, replica 25.988705</pre>
+
+<h2>Debugging task — an American pricer that never exercises</h2>
+<p>This is a <strong>debugging task</strong>. The code below prices the American put by computing the whole European grid first and then taking, at each node, the larger of the European value and the immediate exercise value. The resulting array looks entirely reasonable — it even shows exercise winning at the low nodes — yet the price it reports is wrong. Run it, compare the reported price with the European price and with the correct American price, and identify the structural error before opening the solution. <em>The output below is the output of the broken code as written.</em></p>
+<pre><code>print()
+print("BLOCK 6 - an American pricer that never exercises (debugging task)")
+euro = european(4, "put")
+Sg   = stock_tree(4)
+broken = [[max(euro[i][j], K - Sg[i][j]) for j in range(i+1)] for i in range(5)]
+for i, row in enumerate(broken):
+    print(f"  t={i}: " + "  ".join(f"{x:9.6f}" for x in row))
+print(f"  reported American put {broken[0][0]:.6f}")
+print(f"  European put          {euro[0][0]:.6f}")
+print(f"  correct American put  {amerP[0][0]:.6f}   premium lost {amerP[0][0]-broken[0][0]:.6f}")</code></pre>
+<pre class="expected-output">
+BLOCK 6 - an American pricer that never exercises (debugging task)
+  t=0:  8.632526
+  t=1:  3.559154  13.796399
+  t=2:  0.498080   6.641947  22.734542
+  t=3:  0.000000   0.998078  13.143362  30.989748
+  t=4:  0.000000   0.000000   2.000000  22.734542  38.095069
+  reported American put 8.632526
+  European put          8.632526
+  correct American put  9.236437   premium lost 0.603911</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The structural error.</strong> The exercise comparison is applied <em>after</em> the recursion has finished, so its result never travels backwards. The correct algorithm takes the maximum inside the loop, so that a node's value — including any exercise that won there — becomes the child value used by its parent one step earlier. Written as a fix, the whole of the correction is that the exercise test must sit between the discounting step and the next iteration:</p>
+<pre><code>V = [max(K - Sg[n][j], 0.0) for j in range(n+1)]
+for i in range(n-1, -1, -1):
+    V = [(q*V[j] + (1-q)*V[j+1]) / R for j in range(i+1)]      # continuation
+    V = [max(V[j], K - Sg[i][j]) for j in range(i+1)]          # exercise, fed back in
+</code></pre>
+<p>With that structure the price becomes 9.236437, matching block 2.</p>
+<p><strong>Why the output looks plausible.</strong> The broken array is not nonsense: at \(t=2,\ j=2\) it correctly reports \(\max(21.110834,\ 22.734542)=22.734542\), and at \(t=3\) it correctly reports the two exercised values. What it fails to do is let those values change anything upstream. Compare the two arrays node by node and the tell appears at \(t=1,\ j=1\): the broken array has 13.796399 (the European continuation), whereas the correct American recursion has 14.806620, because the correct one's continuation already embeds the step-2 and step-3 exercises. The error compounds backwards, and at the root the reported price equals the European price to every digit — 8.632526 in both cases — because the root's own exercise value, \(82-80=2\), is far below it.</p>
+<p><strong>The diagnostic that catches it in one line.</strong> Any correct American pricer satisfies two inequalities: its price is at least the European price on the same tree, and strictly greater whenever the exercise test wins at any reachable node. Printing "American \(-\) European" and seeing exactly 0.000000 while the node table shows three exercises is a contradiction, and it localises the bug to the propagation rather than to the comparison. A second, cheaper check: price an American call on a non-dividend share with the same code. Both the correct and the broken versions return the European call value there, so agreement on the call and disagreement on the put confirms that the comparison logic is fine and the feedback is missing.</p>
+<p><strong>Why it matters beyond the exercise.</strong> This is the same error as evaluating a dynamic programme by computing values under a fixed policy and then taking a maximum at the end, rather than maximising inside the recursion. The general statement — that the maximum must be taken inside the backward pass, because today's decision changes what tomorrow's value is worth — is the content of the principle of optimality in <a href="../../year-2/operations-research/lesson-05-dynamic-programming-bellman.html">Operations Research lesson 5</a>.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating \(q\) as a forecast.</strong> The risk-neutral weight is manufactured from \(u\), \(d\) and \(R\) alone; no belief about the share enters the replication, so no belief can enter the price. Three symptoms: adjusting \(q\) upward because the share "looks strong"; claiming a call is cheap because the real probability of an up-move exceeds \(q\); and expecting \(q\) to equal the historical frequency of up-days. The refutation is the replica — with \(S_0=80\), \(u=1.15\), \(d=0.85\), \(R=1.01\), anyone who quotes the call away from 5.280528 is transacting against a portfolio that pays exactly 10 and 0 in the two states and cost exactly 5.280528 to build. Note also that under CRR \(q\to\tfrac12\) as the step shrinks, whatever the share does. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Building a tree that is not arbitrage-free, or not recombining.</strong> Two faces. (i) Parameters with \(R\ge u\) or \(R\le d\) give \(q\) outside \((0,1)\) and every subsequent number is meaningless; the check costs one line and must precede the first backward step. (ii) Choosing \(u\) and \(d\) independently so that \(ud\ne1\) is permissible but must be deliberate: the tree still recombines as long as \(u\) and \(d\) are constant, whereas letting them vary node by node without care produces \(2^{n}\) terminal nodes and an intractable computation. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Getting the American recursion or the dividend convention wrong.</strong> Four faces. (i) Applying the exercise test after the backward pass instead of inside it, which discards the entire early-exercise premium — 0.603911 out of 9.236437 in the debugging task. (ii) Comparing the exercise value against the <em>European</em> continuation rather than the American one. (iii) Using the ex-dividend price in the exercise test at the dividend date, when a holder exercising immediately before the share goes ex receives the cum-dividend share: at step 3 of the worked tree the correct exercise value is \(139.5822-82=57.582212\), not \(136.5822-82=54.582212\). (iv) Putting the dividend yield into the discount factor as well as into \(q\): the drift becomes \(r-\delta\) but money still costs \(r\), so discounting stays at \(e^{r\Delta t}\). Mistake-pattern id: <code>compounding-convention</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>probability-misinterpretation</code> trap persists because \(q\) is written where a probability normally sits and behaves like one arithmetically. The reliable correction is procedural: derive the price by replication first and read \(q\) off the result, at least once, and thereafter say "risk-neutral weight" rather than "probability" out loud. A self-test that settles it in ten seconds is to change the real-world outlook in a question — "suppose the share is now certain to rise 80% of the time" — and confirm that neither \(\Delta\), nor \(B\), nor the replica's cost changes.</p>
+<p>The <code>conditions-ignored</code> trap is caught by making the check part of the routine rather than of the reasoning: any tree function should compute \(q\) and refuse to proceed if it is not strictly inside \((0,1)\). When it does fail, resist adjusting \(q\) — the failure is in \(u\), \(d\) or \(R\), and the usual cause is a rate expressed per year used as though it were per step, or a volatility not scaled by \(\sqrt{\Delta t}\).</p>
+<p>The <code>compounding-convention</code> trap around American exercise survives because the broken version produces a plausible-looking array. Three habits close it. Print the continuation and exercise columns side by side at every node, never the value alone. Assert that the American price is at least the European price on the same tree, and be suspicious when the difference is exactly zero while the node table shows exercises. And whenever a dividend enters, write down explicitly which price — cum or ex — each of the two columns is using, because that single sentence resolves the entire class of error.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>\(\Delta t=T/n\) computed, and \(n\) chosen so that any dividend or decision date lands on a node.</li>
+<li>\(u=e^{\sigma\sqrt{\Delta t}}\), \(d=1/u\), \(R=e^{r\Delta t}\) — volatility scaled by \(\sqrt{\Delta t}\), rate by \(\Delta t\).</li>
+<li>\(d&lt;R&lt;u\) verified and \(q\in(0,1)\) confirmed before any backward step.</li>
+<li>Share tree built and recombination confirmed at a middle node.</li>
+<li>Terminal payoffs written at all \(n+1\) end nodes.</li>
+<li>Backward pass discounting at \(R\) per step; for American options the exercise test inside the loop, with the decision recorded.</li>
+<li>Exercise test at a dividend date using the cum-dividend price.</li>
+<li>Dividend yield entering \(q\) only; discounting unchanged at \(e^{r\Delta t}\).</li>
+<li>Discrete dividend handled by an escrowed tree on \(S_0-De^{-rt_1}\), with the dividend added back before \(t_1\).</li>
+<li>Verified by a second route: binomial sum, \(\mathbb{E}^{Q}[S_T]=S_0e^{rT}\), put–call parity on the tree, American \(\ge\) European \(\ge\) intrinsic.</li>
+<li>Hedge ratios read off the tree and sanity-checked (between 0 and 1 for a call, between \(-1\) and 0 for a put).</li>
+<li>Convergence studied at several \(n\), with the averaged value of adjacent step counts quoted where accuracy matters.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Hedge ratio</td><td>\(\Delta=\dfrac{f_u-f_d}{S_u-S_d}\)</td><td>shares in the replica; the delta</td></tr>
+<tr><td>Bond position</td><td>\(B=\dfrac{f_d-\Delta S_d}{R}\)</td><td>negative means borrowing</td></tr>
+<tr><td>Price by replication</td><td>\(f_0=\Delta S_0+B\)</td><td>the cost of the hedge</td></tr>
+<tr><td>Risk-neutral weight</td><td>\(q=\dfrac{R-d}{u-d}\)</td><td>from prices, never from beliefs</td></tr>
+<tr><td>Risk-neutral price</td><td>\(f_0=\dfrac{qf_u+(1-q)f_d}{R}\)</td><td>algebraically identical to the replica's cost</td></tr>
+<tr><td>No arbitrage</td><td>\(d&lt;R&lt;u\iff q\in(0,1)\)</td><td>check before pricing</td></tr>
+<tr><td>Martingale property</td><td>\(\mathbb{E}^{Q}[S_T]=S_0e^{rT}\)</td><td>the tree's internal audit</td></tr>
+<tr><td>Node price</td><td>\(S_{i,j}=S_0u^{i-j}d^{j}\)</td><td>\(j\) counts down-moves</td></tr>
+<tr><td>Backward step</td><td>\(V_{i,j}=R^{-1}[qV_{i+1,j}+(1-q)V_{i+1,j+1}]\)</td><td>European</td></tr>
+<tr><td>American step</td><td>\(V_{i,j}=\max\{\text{exercise},\ \text{continuation}\}\)</td><td>inside the loop, never after it</td></tr>
+<tr><td>Binomial sum</td><td>\(V_0=R^{-n}\sum_k\binom nk q^{k}(1-q)^{n-k}\,\text{payoff}\)</td><td>European only</td></tr>
+<tr><td>CRR parameters</td><td>\(u=e^{\sigma\sqrt{\Delta t}}\), \(d=1/u\), \(R=e^{r\Delta t}\)</td><td>recombining; matches the lognormal limit</td></tr>
+<tr><td>CRR weight expansion</td><td>\(q=\tfrac12+\dfrac{r-\sigma^{2}/2}{2\sigma}\sqrt{\Delta t}+O(\Delta t)\)</td><td>\(q\to\frac12\) as \(\Delta t\to0\)</td></tr>
+<tr><td>Continuous yield</td><td>\(q=\dfrac{e^{(r-\delta)\Delta t}-d}{u-d}\)</td><td>discounting stays at \(e^{r\Delta t}\)</td></tr>
+<tr><td>Escrowed dividend</td><td>\(S^{*}_0=S_0-De^{-rt_1}\)</td><td>add \(De^{-r(t_1-t)}\) back before \(t_1\)</td></tr>
+<tr><td>Early-exercise premium</td><td>American \(-\) European on the same tree</td><td>0.603911 for the worked put</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>A tree price is a statement about a model, not about the world. The number 9.236437 is what an American put is worth <em>if</em> the share moves by exactly \(\pm15\%\) in log terms each quarter, <em>if</em> money costs 4% continuously, and <em>if</em> the replica can be rebalanced at every node without cost. Change the volatility input and the price moves proportionately more than most people expect; change the step count and it moves by amounts of the same order as a bid–ask spread. The honest report of a tree valuation names \(n\), \(\sigma\) and the parameterisation alongside the number.</p>
+<p>Four limitations to state whenever a lattice result is used. The two-state assumption is false at every horizon — real shares gap, and a gap larger than \(u\) or smaller than \(d\) destroys the replica, which is the discrete-time face of the smile studied in <a href="lesson-03-black-scholes-implied-vol-surface.html">lesson 3</a>. Continuous rebalancing is assumed free; with transaction costs the replica is strictly more expensive than the tree says, so the tree price is a lower bound on what hedging actually costs. Convergence is slow and oscillatory, so a single \(n\) is never a reliable answer for a European claim when a closed form exists; the tree earns its place on the American and path-dependent problems where no closed form does. And the constant-volatility input is the weakest assumption of all: a tree calibrated to one \(\sigma\) will misprice options at other strikes in a way that no amount of extra steps repairs, because the defect is in the model rather than in the discretisation.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A share at \(S_0=50\) will be worth either \(uS_0\) with \(u=1.20\) or \(dS_0\) with \(d=0.90\) after one period; the gross risk-free return is \(R=1.02\). (a) Verify the no-arbitrage condition and compute \(q\). (b) Price a European call struck at \(K=52\) by explicit replication, giving \(\Delta\) and \(B\), and check the replica in both states. (c) Price the matching put by replication, and (d) check both prices against put–call parity.</li>
+<li>Prove that the one-period binomial model admits no arbitrage if and only if \(d&lt;R&lt;u\). Give the explicit arbitrage strategy in each of the two failing cases, and state its profit in each state when \(S_0=60\), \(u=1.25\), \(d=0.95\) and \(R=1.30\).</li>
+<li>Using CRR parameters with \(S_0=100\), \(K=100\), \(T=0.5\), \(r=3\%\), \(\sigma=25\%\) and \(n=2\): (a) compute \(\Delta t\), \(u\), \(d\), \(R\) and \(q\); (b) tabulate the share tree; (c) price the European call by backward induction, showing each node; (d) price the European put on the same tree and verify put–call parity; (e) compare the call price with the Black–Scholes value of 7.760257 and say why they differ.</li>
+<li>With \(S_0=100\), \(K=105\), \(T=0.75\), \(r=5\%\), \(\sigma=35\%\) and \(n=3\) CRR steps: (a) compute the parameters; (b) tabulate the share tree; (c) value the European put by backward induction; (d) value the American put, giving the continuation and exercise values at every node and marking the decisions; (e) state the early-exercise premium and identify the exercise region.</li>
+<li>Derive the risk-neutral formula \(f_0=R^{-1}[qf_u+(1-q)f_d]\) from the replicating portfolio, showing every algebraic step, and then show that \(\mathbb{E}^{Q}[S_1]=RS_0\). Explain in three sentences what \(q\) is and what it is not.</li>
+<li>(a) Show that under the CRR parameterisation \(q=\tfrac12+\dfrac{r-\sigma^{2}/2}{2\sigma}\sqrt{\Delta t}+O(\Delta t)\), and hence that the risk-neutral mean and variance of the one-step log return match \((r-\sigma^{2}/2)\Delta t\) and \(\sigma^{2}\Delta t\) to leading order. (b) For \(r=4\%\), \(\sigma=30\%\) and \(n=4\) over one year, compute \(q\) exactly and compare it with the approximation. (c) Say what \(q\to\frac12\) implies for the claim that \(q\) is a forecast.</li>
+<li>A share at \(S_0=90\) pays a cash dividend of \(D=3.00\) at \(t_1=0.75\); options struck at \(K=82\) expire at \(T=1\), with \(r=4\%\) and \(\sigma=30\%\). (a) Compute the escrowed price \(S^{*}_0\). (b) State which price the exercise test uses at the dividend date and why. (c) Apply the model-free threshold test for early exercise of the American call. (d) Given a European call value of 14.692844 and an American call value of 15.739722 on a four-step tree, state the early-exercise premium in absolute and percentage terms, and say what would happen to it if the dividend were 0.50.</li>
+<li>The tree call prices for \(S_0=80\), \(K=82\), \(T=1\), \(r=4\%\), \(\sigma=30\%\) are 10.106539 at \(n=20\), 10.116173 at \(n=40\), 10.110547 at \(n=80\) and 10.100348 at \(n=160\); the Black–Scholes value is 10.086240. (a) Compute the four errors. (b) Explain why the errors are not monotone in \(n\). (c) Given that \(n=161\) gives 10.073706, compute the average of \(n=160\) and \(n=161\) and its error, and compare with the single-tree error at \(n=160\). (d) State one situation in which none of this matters and one in which it does.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(d=0.90&lt;R=1.02&lt;u=1.20\) ✓, so no arbitrage. \(q=\dfrac{R-d}{u-d}=\dfrac{1.02-0.90}{1.20-0.90}=\dfrac{0.12}{0.30}=0.400000\), and \(1-q=0.600000\).</p>
+<p><em>(b)</em> \(S_u=50(1.20)=60\), \(S_d=50(0.90)=45\). Call payoffs: \(f_u=\max(60-52,0)=8\), \(f_d=\max(45-52,0)=0\). Then</p>
+<p>\(\Delta=\dfrac{8-0}{60-45}=\dfrac{8}{15}=0.533333\), and \(B=\dfrac{0-0.533333(45)}{1.02}=\dfrac{-24}{1.02}=-23.529412\).</p>
+<p>Price \(c=0.533333(50)-23.529412=26.666667-23.529412=3.137255\). Check the replica — up: \(0.533333(60)-23.529412(1.02)=32-24=8.000000\) ✓; down: \(0.533333(45)-24=24-24=0.000000\) ✓. Risk-neutral route: \(\dfrac{0.4(8)+0.6(0)}{1.02}=\dfrac{3.2}{1.02}=3.137255\) ✓.</p>
+<p><em>(c)</em> Put payoffs: \(f_u=0\), \(f_d=\max(52-45,0)=7\). \(\Delta=\dfrac{0-7}{15}=-0.466667\); \(B=\dfrac{7-(-0.466667)(45)}{1.02}=\dfrac{7+21}{1.02}=\dfrac{28}{1.02}=27.450980\). Price \(p=-0.466667(50)+27.450980=-23.333333+27.450980=4.117647\). Check — up: \(-0.466667(60)+27.450980(1.02)=-28+28=0\) ✓; down: \(-0.466667(45)+28=-21+28=7.000000\) ✓.</p>
+<p><em>(d)</em> \(c-p=3.137255-4.117647=-0.980392\); parity requires \(S_0-K/R=50-52/1.02=50-50.980392=-0.980392\) ✓. Note that the put's replica is short shares and long cash — the mirror of the call's — and that \(\Delta_{\text{call}}-\Delta_{\text{put}}=0.533333-(-0.466667)=1\), which is the parity relation differentiated.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>The claim.</em> The one-period model admits no arbitrage \(\iff d&lt;R&lt;u\).</p>
+<p><em>Failure 1: \(R\le d\).</em> Cash is dominated by the share. Strategy: borrow \(S_0\) and buy one share, for zero net cost today. At the end the share is worth \(uS_0\) or \(dS_0\) and the debt is \(RS_0\). Since \(d\ge R\), the down state gives \((d-R)S_0\ge0\); since \(u&gt;d\ge R\), the up state gives \((u-R)S_0&gt;0\). Zero cost, never a loss, sometimes a gain — an arbitrage.</p>
+<p><em>Failure 2: \(R\ge u\).</em> The share is dominated by cash. Strategy: short one share and lend \(S_0\), for zero net cost today. At the end the deposit is \(RS_0\) and repurchasing the share costs \(uS_0\) or \(dS_0\). The up state gives \((R-u)S_0\ge0\) and the down state \((R-d)S_0&gt;0\). Arbitrage again.</p>
+<p><em>The converse.</em> Suppose \(d&lt;R&lt;u\), so \(q=(R-d)/(u-d)\) satisfies \(0&lt;q&lt;1\). Every portfolio \((\Delta,B)\) has \(\Delta S_0+B=R^{-1}[qf_u+(1-q)f_d]\), where \(f_u,f_d\) are its two end-values (this identity is the derivation in the theory section applied to the portfolio itself). A candidate arbitrage has zero cost, so \(qf_u+(1-q)f_d=0\); since both weights are strictly positive, this forces \(f_u\) and \(f_d\) to have opposite signs unless both vanish. Hence no zero-cost portfolio can be non-negative in both states and strictly positive in one. ∎</p>
+<p><em>The numbers.</em> With \(S_0=60\), \(u=1.25\), \(d=0.95\), \(R=1.30\), we have \(R&gt;u\), the second failure. The strategy is: short one share for 60 and lend the 60. At the end the deposit is \(60(1.30)=78\); the share costs \(60(1.25)=75\) in the up state or \(60(0.95)=57\) in the down state. Profit: \(78-75=3\) in the up state and \(78-57=21\) in the down state. Both are strictly positive from a position that cost nothing. Confirming with the formula, \(q=(1.30-0.95)/0.30=1.166667\), outside \((0,1)\).</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> \(\Delta t=T/n=0.5/2=0.25\); \(\sigma\sqrt{\Delta t}=0.25\times0.5=0.125\); \(u=e^{0.125}=1.133148\); \(d=1/u=0.882497\); \(R=e^{0.03\times0.25}=e^{0.0075}=1.007528\). Then</p>
+<p>\(q=\dfrac{1.007528-0.882497}{1.133148-0.882497}=\dfrac{0.125031}{0.250651}=0.498825\), and \(1-q=0.501175\). Since \(0.882497&lt;1.007528&lt;1.133148\), the model is arbitrage-free.</p>
+<p><em>(b)</em> Share tree: \(t=0\): 100.000000. \(t=1\): \(113.314845\) and \(88.249690\). \(t=2\): \(128.402542\), \(100.000000\) (the recombining middle node), \(77.880078\).</p>
+<p><em>(c)</em> Terminal call payoffs with \(K=100\): \(28.402542\), \(0.000000\), \(0.000000\).</p>
+<p>At \(t=1\), up node: \(\dfrac{0.498825(28.402542)+0.501175(0)}{1.007528}=\dfrac{14.167902}{1.007528}=14.062040\). Down node: both children are zero, so \(0.000000\).</p>
+<p>At \(t=0\): \(\dfrac{0.498825(14.062040)+0.501175(0)}{1.007528}=\dfrac{7.014499}{1.007528}=6.962087\).</p>
+<p><em>(d)</em> Terminal put payoffs: \(0.000000\), \(0.000000\), \(22.119922\). At \(t=1\), up node: \(\dfrac{0.498825(0)+0.501175(0)}{1.007528}=0\); down node: \(\dfrac{0.498825(0)+0.501175(22.119922)}{1.007528}=\dfrac{11.085949}{1.007528}=11.003115\). At \(t=0\): \(\dfrac{0.498825(0)+0.501175(11.003115)}{1.007528}=\dfrac{5.514485}{1.007528}=5.473281\). Parity check: \(c-p=6.962087-5.473281=1.488806\), and \(S_0-Ke^{-rT}=100-100e^{-0.015}=100-98.511194=1.488806\) ✓.</p>
+<p><em>(e)</em> The tree gives 6.962087 against Black–Scholes 7.760257, a shortfall of 0.798170 — 10.3% of the Black–Scholes value. The reason is resolution, not error: a two-step tree allows only three terminal prices, so the whole of the option's value comes from a single node at 128.402542, and the finer structure of the lognormal distribution near the strike is invisible. Refining the tree removes the gap, and the convergence table in this lesson shows how (non-monotonically) it does so.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> \(\Delta t=0.75/3=0.25\); \(\sigma\sqrt{\Delta t}=0.35\times0.5=0.175\); \(u=e^{0.175}=1.191246\); \(d=0.839457\); \(R=e^{0.05\times0.25}=e^{0.0125}=1.012578\); \(q=\dfrac{1.012578-0.839457}{1.191246-0.839457}=\dfrac{0.173121}{0.351789}=0.492117\), so \(1-q=0.507883\). Arbitrage-free ✓.</p>
+<p><em>(b)</em> Share tree: \(t=0\): 100.0000. \(t=1\): 119.1246, 83.9457. \(t=2\): 141.9068, 100.0000, 70.4688. \(t=3\): 169.0459, 119.1246, 83.9457, 59.1555.</p>
+<p><em>(c)</em> Terminal put payoffs with \(K=105\): 0.000000, 0.000000, 21.054298, 45.844464.</p>
+<p>European, \(t=2\): \(j=0\): 0; \(j=1\): \(\dfrac{0.492117(0)+0.507883(21.054298)}{1.012578}=10.560289\); \(j=2\): \(\dfrac{0.492117(21.054298)+0.507883(45.844464)}{1.012578}=33.226860\).</p>
+<p>European, \(t=1\): \(j=0\): \(\dfrac{0.492117(0)+0.507883(10.560289)}{1.012578}=5.296766\); \(j=1\): \(\dfrac{0.492117(10.560289)+0.507883(33.226860)}{1.012578}=21.798070\).</p>
+<p>European, \(t=0\): \(\dfrac{0.492117(5.296766)+0.507883(21.798070)}{1.012578}=13.507594\).</p>
+<p><em>(d)</em> American, working backwards with the exercise test inside the loop:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Step</th><th>\(j\)</th><th>\(S\)</th><th>Continue</th><th>Exercise</th><th>Value</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><td>2</td><td>0</td><td>141.9068</td><td>0.000000</td><td>0.000000</td><td>0.000000</td><td>hold</td></tr>
+<tr><td>2</td><td>1</td><td>100.0000</td><td>10.560289</td><td>5.000000</td><td>10.560289</td><td>hold</td></tr>
+<tr><td>2</td><td>2</td><td>70.4688</td><td>33.226860</td><td>34.531191</td><td>34.531191</td><td><strong>exercise</strong></td></tr>
+<tr><td>1</td><td>0</td><td>119.1246</td><td>5.296766</td><td>0.000000</td><td>5.296766</td><td>hold</td></tr>
+<tr><td>1</td><td>1</td><td>83.9457</td><td>22.452288</td><td>21.054298</td><td>22.452288</td><td>hold</td></tr>
+<tr><td>0</td><td>0</td><td>100.0000</td><td>13.835733</td><td>5.000000</td><td>13.835733</td><td>hold</td></tr>
+</tbody>
+</table>
+</div>
+<p>Note the step-1 down node: its American continuation is 22.452288, larger than the European 21.798070, because it already contains the step-2 exercise decision — which is exactly what the debugging task in this lesson shows a broken implementation losing.</p>
+<p><em>(e)</em> American 13.835733 against European 13.507594, so the early-exercise premium is \(0.328139\), which is 2.43% of the European price. The exercise region is the single node \(t=2\), \(j=2\), at a share price of 70.4688 — that is, exercise when the put is deep in the money and close to expiry, the lower-left corner of the tree. With only three steps the boundary is a single point; a finer tree traces a curve rising towards the strike as expiry approaches.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>The derivation.</em> The replicating portfolio satisfies \(\Delta S_u+BR=f_u\) and \(\Delta S_d+BR=f_d\) with \(S_u=uS_0\), \(S_d=dS_0\). Subtracting gives \(\Delta S_0(u-d)=f_u-f_d\), so \(\Delta=\dfrac{f_u-f_d}{S_0(u-d)}\). Back-substituting into the second equation, \(BR=f_d-\Delta dS_0=f_d-\dfrac{d(f_u-f_d)}{u-d}\), so \(B=\dfrac{1}{R}\Bigl(f_d-\dfrac{d(f_u-f_d)}{u-d}\Bigr)\).</p>
+<p>The price is the replica's cost:</p>
+<p>\(f_0=\Delta S_0+B=\dfrac{f_u-f_d}{u-d}+\dfrac{1}{R}\Bigl(f_d-\dfrac{d(f_u-f_d)}{u-d}\Bigr)\).</p>
+<p>Putting everything over the common denominator \(R(u-d)\):</p>
+<p>\(f_0=\dfrac{R(f_u-f_d)+f_d(u-d)-d(f_u-f_d)}{R(u-d)}\).</p>
+<p>Expanding the numerator: \(Rf_u-Rf_d+uf_d-df_d-df_u+df_d=f_u(R-d)+f_d(u-R)\). Hence</p>
+<p>\(f_0=\dfrac{f_u(R-d)+f_d(u-R)}{R(u-d)}=\dfrac{1}{R}\Bigl[\dfrac{R-d}{u-d}f_u+\dfrac{u-R}{u-d}f_d\Bigr]=\dfrac{1}{R}\bigl[qf_u+(1-q)f_d\bigr]\),</p>
+<p>where \(q=(R-d)/(u-d)\) and \(1-q=1-\dfrac{R-d}{u-d}=\dfrac{u-d-R+d}{u-d}=\dfrac{u-R}{u-d}\) ✓.</p>
+<p><em>The martingale property.</em> Apply the formula to the share, whose end-values are \(uS_0\) and \(dS_0\):</p>
+<p>\(\mathbb{E}^{Q}[S_1]=quS_0+(1-q)dS_0=S_0\dfrac{(R-d)u+(u-R)d}{u-d}=S_0\dfrac{Ru-du+ud-Rd}{u-d}=S_0\dfrac{R(u-d)}{u-d}=RS_0\).</p>
+<p>Equivalently \(\mathbb{E}^{Q}[S_1/R]=S_0\): the discounted share price is a martingale under \(Q\).</p>
+<p><em>What \(q\) is and is not.</em> It is the unique weight, computed from the three observable numbers \(u\), \(d\) and \(R\), under which the share's expected gross return equals the risk-free return, and it exists in \((0,1)\) exactly when the model is arbitrage-free. It is a device for writing the cost of a hedge as an expectation, which is convenient because expectations chain across many periods whereas hedge ratios do not. It is not a forecast of anything: no real-world probability entered the replication, changing one's view of the share changes neither \(\Delta\), nor \(B\), nor the price, and under CRR \(q\) tends to one half as the time step shrinks regardless of the share's actual behaviour.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> Write \(h=\sigma\sqrt{\Delta t}\), so \(u=e^{h}\) and \(d=e^{-h}\). Then</p>
+<p>\(q=\dfrac{e^{r\Delta t}-e^{-h}}{e^{h}-e^{-h}}\).</p>
+<p>Expand each exponential. \(e^{r\Delta t}=1+r\Delta t+O(\Delta t^{2})\); \(e^{-h}=1-h+\tfrac12h^{2}+O(h^{3})\) with \(h^{2}=\sigma^{2}\Delta t\); and \(e^{h}-e^{-h}=2h+O(h^{3})\). The numerator is therefore</p>
+<p>\(\bigl(1+r\Delta t\bigr)-\bigl(1-h+\tfrac12\sigma^{2}\Delta t\bigr)+O(\Delta t^{3/2})=h+\bigl(r-\tfrac12\sigma^{2}\bigr)\Delta t+O(\Delta t^{3/2})\),</p>
+<p>so \(q=\dfrac{h+(r-\frac12\sigma^{2})\Delta t}{2h}+O(\Delta t)=\dfrac12+\dfrac{r-\frac12\sigma^{2}}{2\sigma}\sqrt{\Delta t}+O(\Delta t)\), using \(h=\sigma\sqrt{\Delta t}\) ✓.</p>
+<p>Now the moments. The one-step log return \(X\) takes \(+h\) with probability \(q\) and \(-h\) with probability \(1-q\), so \(\mathbb{E}^{Q}[X]=h(2q-1)\). From the expansion, \(2q-1=\dfrac{r-\frac12\sigma^{2}}{\sigma}\sqrt{\Delta t}+O(\Delta t)\), hence</p>
+<p>\(\mathbb{E}^{Q}[X]=\sigma\sqrt{\Delta t}\cdot\dfrac{r-\frac12\sigma^{2}}{\sigma}\sqrt{\Delta t}+O(\Delta t^{3/2})=\bigl(r-\tfrac12\sigma^{2}\bigr)\Delta t+O(\Delta t^{3/2})\) ✓.</p>
+<p>For the variance, \(\operatorname{Var}^{Q}(X)=\mathbb{E}[X^{2}]-\mathbb{E}[X]^{2}=h^{2}-h^{2}(2q-1)^{2}=\sigma^{2}\Delta t\bigl[1-(2q-1)^{2}\bigr]\). Since \(2q-1=O(\sqrt{\Delta t})\), its square is \(O(\Delta t)\), so \(\operatorname{Var}^{Q}(X)=\sigma^{2}\Delta t\bigl(1+O(\Delta t)\bigr)\) ✓. Summing \(n=T/\Delta t\) independent steps gives mean \((r-\frac12\sigma^{2})T\) and variance \(\sigma^{2}T\), and the central limit theorem makes the sum asymptotically normal, so \(S_T\) is asymptotically lognormal with those parameters.</p>
+<p><em>(b)</em> With \(r=0.04\), \(\sigma=0.30\), \(n=4\), \(\Delta t=0.25\): \(h=0.15\), \(u=e^{0.15}=1.161834\), \(d=0.860708\), \(e^{r\Delta t}=e^{0.01}=1.010050\). Exactly, \(q=\dfrac{1.010050-0.860708}{1.161834-0.860708}=\dfrac{0.149342}{0.301126}=0.495945\). The approximation gives \(\dfrac12+\dfrac{0.04-0.045}{0.60}\sqrt{0.25}=0.5+\dfrac{-0.005}{0.60}(0.5)=0.5-0.004167=0.495833\). The two agree to \(1.1\times10^{-4}\), which is the \(O(\Delta t)\) term at \(\Delta t=0.25\).</p>
+<p><em>(c)</em> As \(\Delta t\to0\) the correction term vanishes and \(q\to\frac12\), whatever the share, the rate or the volatility. A number that converges to one half for every asset in every market cannot be a forecast of that asset's direction. It is a pricing weight whose whole content, in the limit, sits in the \(O(\sqrt{\Delta t})\) correction that makes the discounted price a martingale.</p>
+</details>
+
+<details class="solution"><summary>Solution 7</summary>
+<p><em>(a)</em> \(S^{*}_0=S_0-De^{-rt_1}=90-3e^{-0.04\times0.75}=90-3e^{-0.03}=90-3(0.970446)=90-2.911337=87.088663\).</p>
+<p><em>(b)</em> The exercise test at the dividend date uses the <strong>cum-dividend</strong> price, \(S^{*}+D\). A holder who exercises immediately before the share goes ex-dividend pays \(K\), receives the share while it still carries the entitlement, and therefore also receives \(D\). Using the ex-dividend price would understate the exercise value by exactly \(D\) and would suppress the early exercise the dividend exists to cause. On the four-step tree, at step 3 the ex-dividend price at \(j=0\) is 136.5822 while the cum-dividend price is 139.5822, so the exercise value is \(57.582212\) rather than \(54.582212\).</p>
+<p><em>(c)</em> The model-free test from lesson 1 is \(D&gt;K\bigl(1-e^{-r(T-t_1)}\bigr)\). Here \(T-t_1=0.25\), \(r(T-t_1)=0.01\), \(e^{-0.01}=0.990050\), so the threshold is \(82(1-0.990050)=82(0.009950)=0.815914\). Since \(3.00&gt;0.815914\), early exercise is a live candidate — the dividend captured comfortably exceeds the interest forgone on the strike — and the tree confirms it occurs at the two upper nodes of step 3.</p>
+<p><em>(d)</em> The early-exercise premium is \(15.739722-14.692844=1.046878\), which is \(100\times1.046878/14.692844=7.13\%\) of the European price. With \(D=0.50\) the threshold test would fail, since \(0.50&lt;0.815914\): the dividend would no longer compensate for paying the strike early, no node would exercise, the American and European values would coincide, and the premium would be exactly zero. Note also that the European price itself would rise, because a smaller dividend leaves more value in the share for the call to sit on.</p>
+</details>
+
+<details class="solution"><summary>Solution 8</summary>
+<p><em>(a)</em> Errors against 10.086240: at \(n=20\), \(10.106539-10.086240=+0.020298\); at \(n=40\), \(+0.029932\); at \(n=80\), \(+0.024307\); at \(n=160\), \(+0.014108\).</p>
+<p><em>(b)</em> The error is not monotone because it has two parts. A smooth part decays like \(1/n\). An oscillating part, also of order \(1/n\), depends on where the strike sits relative to the terminal lattice points \(S_0u^{k}d^{n-k}\); adding a step moves every one of those points, so the strike's relative position jumps around and the oscillating part changes sign. Between \(n=20\) and \(n=40\) the oscillating part happened to grow faster than the smooth part shrank, which is why the error rose from \(+0.020\) to \(+0.030\) despite doubling the work. The alternation is cleanest at small \(n\) — the errors run \(+2.21,\ -0.63,\ +0.73,\ -0.24\) for \(n=1,2,3,4\) — because with \(d=1/u\) an even \(n\) places a node at exactly \(S_0\) and an odd \(n\) does not.</p>
+<p><em>(c)</em> The average is \(\dfrac{10.100348+10.073706}{2}=\dfrac{20.174054}{2}=10.087027\), with an error of \(10.087027-10.086240=+0.000787\). The single-tree error at \(n=160\) was \(+0.014108\), so averaging is better by a factor of \(14108/787=17.9\) — roughly eighteen times more accurate for twice the computation, against a factor of about two from doubling \(n\).</p>
+<p><em>(d)</em> It does not matter when the tree is being used to teach or to sanity-check a magnitude, or when a closed form exists and can be used instead — a European call on a non-dividend share should be priced by Black–Scholes, not by a lattice. It matters a great deal when the tree is the only available method and the output feeds a hedge: an error of \(+0.03\) on a price of 10.09 is 30 basis points of the option's value, larger than many bid–ask spreads, and the corresponding error in the delta read off the same tree will misstate the hedge. In that setting the standard practice is either to average adjacent step counts or to use the tree's European price as a control variate, subtracting the tree's own European error from the American answer.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-derivatives-and-structured-products" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y3-derivatives-and-structured-products-l02-check",
+  "title": "Confidence check: replication, risk-neutral weights, trees and early exercise",
+  "questions": [
+    { "type": "numeric",
+      "q": "A share at \\(S_0=50\\) moves to \\(u=1.20\\) or \\(d=0.90\\) times its value over one period; the gross risk-free return is \\(R=1.02\\). Compute the risk-neutral weight \\(q\\) to 4 d.p.",
+      "answer": 0.4, "tolerance": 0.005,
+      "pattern": "probability-misinterpretation",
+      "explain": "\\(q=\\dfrac{R-d}{u-d}=\\dfrac{1.02-0.90}{1.20-0.90}=\\dfrac{0.12}{0.30}=0.4000\\). No real-world probability was supplied and none is needed: \\(q\\) is built from the three prices \\(u\\), \\(d\\) and \\(R\\) alone. Since \\(0.90<1.02<1.20\\), the weight lies in \\((0,1)\\) and the model is arbitrage-free." },
+    { "type": "numeric",
+      "q": "On that same model, price a one-period European call struck at \\(K=52\\), to 4 d.p.",
+      "answer": 3.1373, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "Terminal share prices are 60 and 45, so the payoffs are 8 and 0. Risk-neutral: \\(c=\\dfrac{0.4(8)+0.6(0)}{1.02}=\\dfrac{3.2}{1.02}=3.1373\\). By replication: \\(\\Delta=\\dfrac{8-0}{60-45}=0.5333\\) shares, \\(B=\\dfrac{0-0.5333(45)}{1.02}=-23.5294\\), and the replica costs \\(0.5333(50)-23.5294=3.1373\\) — the same number, because the risk-neutral formula is the replica's cost rearranged. Forgetting to discount gives 3.2000." },
+    { "type": "mc",
+      "q": "A colleague argues that the real probability of the up-move is 0.9, so the call in the previous question must be worth more than 3.1373. Where exactly does the argument fail?",
+      "choices": ["The price is the cost of the replicating portfolio, and neither the hedge ratio nor the bond position contains any real-world probability; anyone quoting above 3.1373 can be sold the option and hedged risklessly", "The real probability is irrelevant because option prices are set by supply and demand rather than by valuation", "The argument is correct: a higher probability of the up-move does raise the call's arbitrage-free price", "The colleague should use 0.9 in place of \\(q\\) but discount at a higher rate to compensate"],
+      "answer": 0,
+      "patterns": [null, "causal-misinterpretation", "probability-misinterpretation", "probability-misinterpretation"],
+      "explain": "The replica holds \\(\\Delta=(f_u-f_d)/(S_u-S_d)\\) shares and \\(B=(f_d-\\Delta S_d)/R\\) in the bank; neither formula contains a probability. If the option traded at 3.50, one could write it, build the replica for 3.1373 and lock in 0.3627 whatever the share does — and the optimistic colleague's view would not help them. Real-world probabilities do determine the option's expected return and whether buying it is a good speculation; they do not determine its arbitrage-free price. Choice 4 is the standard wrong repair: no discount rate makes the real-probability expectation equal the replica's cost in general." },
+    { "type": "numeric",
+      "q": "Under the Cox-Ross-Rubinstein parameterisation with \\(\\sigma=30\\%\\) per year and quarterly steps (\\(\\Delta t=0.25\\)), compute the up factor \\(u\\) to 6 d.p.",
+      "answer": 1.161834, "tolerance": 0.0005,
+      "pattern": "units-scaling",
+      "explain": "\\(u=e^{\\sigma\\sqrt{\\Delta t}}=e^{0.30\\times0.5}=e^{0.15}=1.161834\\), and \\(d=1/u=0.860708\\). The scaling is the point: volatility enters through \\(\\sqrt{\\Delta t}\\) while the interest rate enters through \\(\\Delta t\\). Using \\(e^{\\sigma\\Delta t}=e^{0.075}=1.077884\\) scales the volatility as though it were a rate and understates every subsequent option price." },
+    { "type": "mc",
+      "q": "On a four-step tree an American put is worth 9.236437 and the European put on the same tree is worth 8.632526. A second implementation reports the American put as 8.632526 while its node table shows exercise winning at three nodes. What has gone wrong?",
+      "choices": ["The exercise test is applied after the backward pass rather than inside it, so exercised values never become the continuation values of earlier nodes and the 0.603911 premium is discarded", "The tree has too few steps for the American price to differ from the European one", "The risk-neutral weight has been computed with the wrong sign, which cancels the premium", "Nothing is wrong: an American put on a non-dividend share is never exercised early, so the two prices should agree"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "sign-error", "conditions-ignored"],
+      "explain": "The recursion must take \\(\\max\\{\\text{exercise},\\ \\text{continuation}\\}\\) at each node before that value is used by its parent. Applying the maximum afterwards produces an array that shows exercises but propagates none of them, so the root equals the European value exactly. The tell is the contradiction between a premium of exactly 0.000000 and a node table containing exercises. Choice 4 states a true theorem about American calls on non-dividend shares and misapplies it to puts, where exercising receives the strike early rather than paying it early." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"The binomial model is the smallest setting in which an option can be manufactured. Let the share do one of two things next period. You have two instruments, the share and the bank, and two states, so you solve two equations for the number of shares and the cash position that reproduce the option exactly in both states. The option's price is what that portfolio costs — with a share at 80 going to 92 or 68, a gross rate of 1.01 and a strike of 82, the hedge is 10 over 24, that is 0.4167 shares, financed by borrowing 28.05, so the call is 5.2805. Then, if you collect the terms, the cost comes out as a discounted weighted average of the two payoffs with weight \(q=(R-d)/(u-d)\) — here 0.5333 — which is the risk-neutral probability. The crucial point is that it dropped out of the algebra; no view about the share entered anywhere, which is why two traders who disagree completely must still quote the same price. The model is arbitrage-free exactly when \(d&lt;R&lt;u\), which is exactly when \(q\) is between zero and one, and if it isn't, either the share dominates cash or cash dominates the share and you can write down the free lunch. To make it realistic you use Cox–Ross–Rubinstein: \(u=e^{\sigma\sqrt{\Delta t}}\) and \(d=1/u\), which recombines and matches the mean and variance of the log return, so the tree converges to Black–Scholes. Two things the tree gives you that a closed form doesn't. American exercise: at every node you take the larger of exercising and continuing, and the decision has to be inside the recursion, because if you take the maximum after the backward pass you throw the whole early-exercise premium away — in a four-step put I priced, 0.60 on a European value of 8.63. And discrete dividends: you strip the present value of the dividend out of the share, build the tree on the remainder and add it back, and the exercise test at the dividend date has to use the cum-dividend price, which is what makes an American call on a dividend payer exercise early. The one caveat I'd volunteer is that convergence to Black–Scholes oscillates — the error alternated in sign for small step counts and wasn't monotone even at a hundred steps — so I average the prices from \(n\) and \(n+1\) steps, which was about eighteen times more accurate than a single tree at 160 steps."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#options-pricing-tool">options pricing tool</a> project should implement the tree before the closed form, because the tree is where the checks live: the martingale test \(\mathbb{E}^{Q}[S_T]=S_0e^{rT}\), parity on the tree, the binomial sum against backward induction, and American \(\ge\) European \(\ge\) intrinsic. Build the convergence study into the test suite rather than running it once, since it is the fastest way to detect a mis-scaled volatility. The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> uses the same lattice to revalue an option book under stressed scenarios, where the American feature cannot be approximated away. The <a href="../../../projects.html#volatility-forecasting">volatility forecasting</a> project supplies the \(\sigma\) this page treats as given, and reading its output alongside the convergence table above makes the point that parameter error usually dwarfs discretisation error.</p>
+
+<h2>Next action</h2>
+<p>Previous lesson: <a href="lesson-01-forwards-futures-payoffs-parity.html">Forwards, futures, payoffs and put–call parity</a>, whose bounds on early exercise this page has now made numerical. Next: <a href="lesson-03-black-scholes-implied-vol-surface.html">Black–Scholes in practice: implied volatility, smile and surface</a>, which takes the limit the convergence table above approaches, interprets each term of the resulting formula, and then inverts it to find the volatility the market is actually quoting. The <a href="../derivatives-and-structured-products.html">module hub</a> carries the topic checklist, formula sheet and assessments. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>probability</strong> and <strong>quant-finance-applications</strong> blocks.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401 Finance Theory I (Andrew Lo)</a> — the option-pricing lectures build the binomial model from replication in the same order used here.</li>
+<li><a href="https://oyc.yale.edu/economics/econ-251" target="_blank" rel="noopener">Open Yale ECON 251: Financial Theory (John Geanakoplos)</a> — state prices, complete markets and the equivalence between no arbitrage and the existence of a pricing measure, at the level this lesson's proof section assumes.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — dynamic programming and backward induction in Python; the optimal-stopping material is the American-exercise problem in another vocabulary.</li>
+<li><a href="https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/" target="_blank" rel="noopener">MIT OCW 18.05 Introduction to Probability and Statistics</a> — the binomial distribution and the central limit theorem behind the lognormal limit.</li>
+<li><a href="https://pages.stern.nyu.edu/~adamodar/" target="_blank" rel="noopener">Damodaran Online</a> — binomial and Black–Scholes spreadsheets to check an implementation against an independent one.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — the array machinery for vectorising a lattice once the step count runs into the thousands.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-derivatives-and-structured-products-l02">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

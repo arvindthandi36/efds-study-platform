@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The efficient frontier, minimum variance and the tangency portfolio — EFDS Companion</title>
+<meta name="description" content="Mean-variance choice as constrained optimisation: the global minimum-variance portfolio derived by Lagrange as Sigma-inverse-one over one-transpose-Sigma-inverse-one and solved by hand with Gaussian elimination, the whole frontier traced from a two-constraint Lagrangian with the A-B-C-D scalars and the variance hyperbola derived, two-fund separation proved and checked numerically, the capital allocation line and the tangency portfolio derived by maximising the Sharpe ratio, and a realistic six-asset universe optimised with and without short-selling and position limits in scipy to show why an unconstrained Markowitz solution is generally not investable.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-3/investment-and-portfolio-management/lesson-02-efficient-frontier-tangency" data-page-title="Efficient frontier and tangency" data-crumbs="EFDS Year 3|year3.html;Investment and Portfolio Management|content/year-3/investment-and-portfolio-management.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>The efficient frontier, minimum variance and the tangency portfolio</h1>
+
+<h2>Learning objective</h2>
+<p>Turn the portfolio moments of <a href="lesson-01-portfolio-mathematics-matrix-form.html">lesson 1</a> into a decision. You will pose mean-variance choice as a constrained optimisation problem and solve it with Lagrange multipliers; derive the global minimum-variance portfolio \(\mathbf{w}_{\text{GMV}}=\Sigma^{-1}\mathbf{1}/(\mathbf{1}^\top\Sigma^{-1}\mathbf{1})\) and compute it by hand with Gaussian elimination, checking it against a numerical optimiser; add a target-return constraint, obtain the four scalars \(A,B,C,D\) and derive the frontier as an exact hyperbola \(\sigma^2(m)=(Am^2-2Bm+C)/D\); state and prove two-fund separation and verify it numerically; introduce a risk-free asset, derive the capital allocation line and the tangency portfolio \(\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})\) by maximising the Sharpe ratio; and finally impose the constraints a real mandate carries — no short selling, position limits — solve the constrained problem with <code>scipy</code>, and see for yourself why an unconstrained Markowitz solution is generally not something anyone can hold.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> <a href="lesson-01-portfolio-mathematics-matrix-form.html">Lesson 1</a> built \(\mathbf{w}^\top\boldsymbol\mu\) and \(\mathbf{w}^\top\Sigma\mathbf{w}\) and established when \(\Sigma\) is invertible; every formula below needs that invertibility, so the definiteness section of lesson 1 is a genuine prerequisite rather than a courtesy. <a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">Optimisation lesson 5</a> supplies the multiplier method and <a href="../../year-2/operations-research/lesson-04-lagrange-kkt.html">Operations Research lesson 4</a> the KKT conditions used when weights are bounded. <a href="../../year-2/corporate-finance/lesson-05-portfolio-theory.html">Corporate Finance lesson 5</a> introduced the two-asset frontier and quoted the GMV formula; here it is derived, generalised to \(N\) assets, verified numerically, and then broken on purpose by imposing the constraints that make it investable.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>constrained-optimisation</strong> and <strong>linear-algebra</strong>, and applies <strong>python</strong> and <strong>quant-finance-applications</strong>. The Lagrangian technique is the one built in <a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">Optimisation lesson 5</a>; the convexity argument that makes the stationary point a global minimum is <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a>; the numerical work uses the <code>scipy</code> routines of <a href="../../foundation-companion/optimisation/lesson-06-numerical-optimisation-python.html">Optimisation lesson 6</a>. It feeds directly into <a href="lesson-03-capm-factors-alpha-beta.html">lesson 3</a>, where the tangency portfolio becomes the market portfolio in equilibrium, and into <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a>, which asks what happens when the inputs are estimated rather than known.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Mean-variance optimisation is the piece of finance theory that most directly became an industry. Every strategic asset allocation review at a pension scheme, every risk-parity or minimum-variance product, and every multi-asset fund's policy portfolio is a version of the problem solved on this page, and the vocabulary — efficient frontier, minimum variance, tangency, Sharpe ratio — is the working vocabulary of the business rather than a textbook convenience.</p>
+<p>Three specific reasons to know the derivations and not only the formulae. First, <strong>the closed forms tell you what drives the answer.</strong> The GMV weights are proportional to \(\Sigma^{-1}\mathbf{1}\), which contains no expected returns at all: the least-risky portfolio can be built by someone with no view on returns whatsoever, which is why minimum-variance strategies exist as products and why they behave so differently from the rest of the frontier. The tangency weights are proportional to \(\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})\), so expected returns enter only through the inverse covariance matrix — the operation most sensitive to estimation error, which is the whole subject of <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a>.</p>
+<p>Second, <strong>the tangency portfolio is the bridge to asset pricing.</strong> If every investor faces the same \((\boldsymbol\mu,\Sigma)\) and the same risk-free rate, every one of them holds cash plus the same tangency portfolio in some proportion. Markets clear only if that common portfolio is the market portfolio, and the first-order condition that produced it becomes the Capital Asset Pricing Model. <a href="lesson-03-capm-factors-alpha-beta.html">Lesson 3</a> takes that step; this page supplies the optimisation it rests on.</p>
+<p>Third, <strong>the honest version of the result is a warning.</strong> On the six-asset universe below, the unconstrained tangency portfolio is \(147\%\) short UK equity, \(87\%\) short investment-grade credit and \(147\%\) long gilts, with gross exposure of \(345\%\) — a portfolio no mandate permits, no risk committee approves and no prime broker finances at the assumed cost. Raising one expected return by half a percentage point swings the UK weight by \(27.5\) percentage points. Imposing a long-only constraint costs \(0.048\) of Sharpe ratio on paper and removes the entire problem in practice. Learning where the theory stops being usable is as much of this lesson as learning the theory.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-portfolio-mathematics-matrix-form.html">Lesson 1: portfolio mathematics in matrix form</a> — \(\mathbf{w}^\top\boldsymbol\mu\), \(\mathbf{w}^\top\Sigma\mathbf{w}\), and the invertibility of \(\Sigma\).</li>
+<li><a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">Lagrange multipliers</a> — the method used for both constrained problems below.</li>
+<li><a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Convexity and global optima</a> — why a stationary point of a convex quadratic on an affine set is the global minimum.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> — solving \(\Sigma\mathbf{z}=\mathbf{1}\) by elimination, and why that is preferable to forming \(\Sigma^{-1}\).</li>
+<li><a href="../../year-2/operations-research/lesson-04-lagrange-kkt.html">Lagrange, KKT and convex duality</a> — for the inequality constraints in the final section.</li>
+<li><a href="../../foundation-companion/optimisation/lesson-06-numerical-optimisation-python.html">Numerical optimisation in Python</a> — the <code>scipy.optimize.minimize</code> interface used in the lab.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y3-investment-and-portfolio-management-l02"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Picture every possible portfolio of a group of risky assets as a point on a chart with volatility across the bottom and expected return up the side. Varying the weights sweeps out a region. What matters about that region is its left-hand edge: for any expected return you might want, there is a portfolio achieving it with the least possible volatility, and every portfolio to the right of that edge is dominated — same return, more risk, no compensation. The edge is the <em>frontier</em>, and the part of it above the leftmost point is the <em>efficient frontier</em>, because below that point you could have more return for the same risk.</p>
+<p>The leftmost point is the <strong>global minimum-variance portfolio</strong>. It is the answer to "what is the calmest thing I can hold?", and the striking feature of its formula is that expected returns do not appear. That makes sense on reflection: the question never mentioned returns, so nothing about returns should enter the answer. It also has a practical consequence, because expected returns are the hardest quantity in finance to estimate and covariances are among the easiest, so the GMV portfolio is the one point on the frontier that can be computed from data anyone actually has.</p>
+<p>Move up the frontier by demanding more return. Each demand is a constraint, and each constraint has a price — the Lagrange multiplier — which here is the extra variance you must accept per unit of extra return. Working the algebra through produces something better than a list of points: the whole frontier turns out to be a hyperbola, an exact quadratic relation between target return and minimum variance, with all of the data compressed into four numbers. And the weights turn out to be an <em>affine</em> function of the target return, which is the algebraic content of <strong>two-fund separation</strong>: hold two frontier portfolios, mix them, and you can reach any point on the frontier without ever solving the problem again.</p>
+<p>Now add a risk-free asset — cash, or a short-dated government bill. Any mix of cash and a risky portfolio traces a straight line on the chart, starting at the risk-free rate and passing through that portfolio. Steeper lines are better, since they deliver more expected return per unit of risk, and the slope of the line is precisely the Sharpe ratio. The best available line is the one that touches the frontier at exactly one point: the <strong>capital allocation line</strong>, and the portfolio at the point of tangency is the <strong>tangency portfolio</strong>. Every investor who can borrow and lend at \(r_f\) should hold that same risky portfolio; only the split between it and cash depends on how much risk they want. That is a remarkably strong conclusion, and it is the reason the next lesson can talk about "the market portfolio" as a single object.</p>
+<p>Then reality intervenes. The mathematics assumes weights can be any real numbers, so the optimiser is free to short an asset by 90% of the fund's value to buy more of another. Real mandates forbid that, prime brokers charge for it, and the resulting positions are so sensitive to the estimated inputs that they change violently when an expected return moves by a fraction of a percentage point. Adding \(0\le w_i\le1\) removes the closed form and forces a numerical solution, and the answer becomes something a trustee board can sign. The gap in theoretical Sharpe ratio between the two is usually small; the gap in usefulness is total.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>The problem.</strong> Given \(\boldsymbol\mu\in\mathbb{R}^N\) and a positive-definite \(\Sigma\in\mathbb{R}^{N\times N}\), the <em>minimum-variance problem at target return \(m\)</em> is</p>
+$$\min_{\mathbf{w}}\ \tfrac12\,\mathbf{w}^\top\Sigma\mathbf{w}\quad\text{subject to}\quad \mathbf{1}^\top\mathbf{w}=1,\qquad \boldsymbol\mu^\top\mathbf{w}=m .$$
+<p>The factor \(\tfrac12\) is cosmetic and removes a factor of two from the first-order condition. Dropping the second constraint gives the <em>global minimum-variance</em> problem.</p>
+<p><strong>Global minimum-variance portfolio.</strong></p>
+$$\mathbf{w}_{\text{GMV}}=\frac{\Sigma^{-1}\mathbf{1}}{\mathbf{1}^\top\Sigma^{-1}\mathbf{1}},\qquad \sigma^2_{\text{GMV}}=\frac{1}{\mathbf{1}^\top\Sigma^{-1}\mathbf{1}},\qquad \mu_{\text{GMV}}=\frac{\mathbf{1}^\top\Sigma^{-1}\boldsymbol\mu}{\mathbf{1}^\top\Sigma^{-1}\mathbf{1}}.$$
+<p><strong>The four frontier scalars.</strong></p>
+$$A=\mathbf{1}^\top\Sigma^{-1}\mathbf{1},\quad B=\mathbf{1}^\top\Sigma^{-1}\boldsymbol\mu,\quad C=\boldsymbol\mu^\top\Sigma^{-1}\boldsymbol\mu,\quad D=AC-B^2 .$$
+<p>With \(\Sigma\) positive definite and \(\boldsymbol\mu\) not proportional to \(\mathbf{1}\), \(A>0\), \(C>0\) and \(D>0\).</p>
+<p><strong>Frontier weights and the variance hyperbola.</strong> For a target \(m\),</p>
+$$\mathbf{w}(m)=\frac{C-Bm}{D}\,\Sigma^{-1}\mathbf{1}+\frac{Am-B}{D}\,\Sigma^{-1}\boldsymbol\mu,\qquad \sigma^2(m)=\frac{Am^2-2Bm+C}{D}.$$
+<p>The minimum of \(\sigma^2(m)\) over \(m\) is at \(m=B/A=\mu_{\text{GMV}}\), where \(\sigma^2=1/A\). The <em>efficient frontier</em> is the branch with \(m\ge B/A\).</p>
+<p><strong>Two-fund separation.</strong> \(\mathbf{w}(m)\) is affine in \(m\), so for any two distinct frontier portfolios \(\mathbf{w}(m_1)\) and \(\mathbf{w}(m_2)\) and any target \(m\),</p>
+$$\mathbf{w}(m)=(1-\theta)\,\mathbf{w}(m_1)+\theta\,\mathbf{w}(m_2),\qquad \theta=\frac{m-m_1}{m_2-m_1}.$$
+<p><strong>Capital allocation line.</strong> With a risk-free rate \(r_f\) and a risky portfolio \(\mathbf{w}\), holding a fraction \(a\) in \(\mathbf{w}\) and \(1-a\) in cash gives \(\mu=r_f+a(\mu_p-r_f)\) and \(\sigma=|a|\sigma_p\), so</p>
+$$\mu=r_f+\underbrace{\frac{\mu_p-r_f}{\sigma_p}}_{\text{Sharpe ratio}}\ \sigma .$$
+<p><strong>Tangency portfolio.</strong> The risky portfolio maximising the Sharpe ratio subject to \(\mathbf{1}^\top\mathbf{w}=1\) is</p>
+$$\mathbf{w}_{\text{tan}}=\frac{\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})}{\mathbf{1}^\top\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})},\qquad \text{SR}_{\max}=\sqrt{(\boldsymbol\mu-r_f\mathbf{1})^\top\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})}=\sqrt{C-2r_fB+r_f^2A}.$$
+<p>Its mean and variance are \(\mu_{\text{tan}}=(C-r_fB)/(B-r_fA)\) and \(\sigma^2_{\text{tan}}=(C-2r_fB+r_f^2A)/(B-r_fA)^2\), valid when \(B-r_fA>0\), that is when \(r_f<\mu_{\text{GMV}}\).</p>
+<p><strong>Two assets.</strong> \(w^{\star}_{\text{GMV}}=\dfrac{\sigma_B^2-\sigma_{AB}}{\sigma_A^2+\sigma_B^2-2\sigma_{AB}}\) and \(w^{\star}_{\text{tan}}=\dfrac{(\mu_A-r_f)\sigma_B^2-(\mu_B-r_f)\sigma_{AB}}{(\mu_A-r_f)\sigma_B^2+(\mu_B-r_f)\sigma_A^2-(\mu_A+\mu_B-2r_f)\sigma_{AB}}\).</p>
+<p><strong>Constrained problem.</strong> Adding \(\mathbf{l}\le\mathbf{w}\le\mathbf{u}\) (for example \(\mathbf{l}=\mathbf{0}\) for long-only) leaves a convex quadratic programme with no closed form; it is solved numerically, and its solution satisfies KKT conditions with a multiplier for each binding bound.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Three questions separate the three problems on this page. If the question asks for the <em>least risky</em> portfolio and says nothing about the return wanted, it is the GMV problem and expected returns are irrelevant to the answer — do not go looking for them. If the question specifies a <em>target return</em> or a <em>target volatility</em> and asks for the best portfolio subject to it, it is the frontier problem with two constraints. If the question mentions a <em>risk-free asset</em>, cash, borrowing, or asks which portfolio has the best risk-adjusted return, it is the tangency problem, and the answer is a single risky portfolio plus a cash position rather than a different mix of risky assets.</p>
+<p>Two further tells. If the question imposes a bound — "no short selling", "no more than 20% in any one holding", "at least 30% in fixed income" — the closed forms are no longer valid and a numerical solution is required; quoting \(\Sigma^{-1}\mathbf{1}/(\mathbf{1}^\top\Sigma^{-1}\mathbf{1})\) and then truncating negative weights to zero is not the constrained solution and is a common and serious error. And if the question supplies a covariance matrix that is singular or near-singular — more assets than observations, or a duplicated asset — no version of the closed form exists, and the honest answer names the problem rather than reporting a number.</p>
+<p>A quick diagnostic on any answer: the GMV portfolio must have the lowest volatility of anything you compute from the same universe, the tangency portfolio must have the highest Sharpe ratio, and both must have weights summing to one. Any candidate answer failing one of those three is wrong before it is interpreted.</p>
+
+<h2>Formula / method — the mean-variance routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Assemble and validate the inputs.</strong> Build \(\Sigma\) as \(DCD\), confirm symmetry, and test positive definiteness with a Cholesky factorisation. If the test fails, stop: an optimiser on an inadmissible matrix produces nonsense, as <a href="lesson-01-portfolio-mathematics-matrix-form.html">lesson 1</a> showed.</li>
+<li><strong>Solve rather than invert.</strong> Compute \(\mathbf{z}=\Sigma^{-1}\mathbf{1}\) by solving \(\Sigma\mathbf{z}=\mathbf{1}\), not by forming \(\Sigma^{-1}\) and multiplying. Solving is faster, is numerically better conditioned, and by hand is Gaussian elimination on one right-hand side rather than three.</li>
+<li><strong>Normalise for the GMV portfolio:</strong> \(\mathbf{w}_{\text{GMV}}=\mathbf{z}/(\mathbf{1}^\top\mathbf{z})\). Check the weights sum to one and record \(\sigma^2_{\text{GMV}}=1/(\mathbf{1}^\top\mathbf{z})\).</li>
+<li><strong>For the whole frontier</strong>, also solve \(\Sigma\mathbf{v}=\boldsymbol\mu\), then form \(A=\mathbf{1}^\top\mathbf{z}\), \(B=\mathbf{1}^\top\mathbf{v}\), \(C=\boldsymbol\mu^\top\mathbf{v}\) and \(D=AC-B^2\). Confirm \(D>0\); a non-positive \(D\) means \(\boldsymbol\mu\) is proportional to \(\mathbf{1}\), so every portfolio has the same expected return and the frontier degenerates to a point.</li>
+<li><strong>For a target return</strong> \(m\), compute the two multipliers \(\lambda=(C-Bm)/D\) and \(\gamma=(Am-B)/D\), set \(\mathbf{w}=\lambda\mathbf{z}+\gamma\mathbf{v}\), and verify both constraints numerically: weights summing to one and \(\boldsymbol\mu^\top\mathbf{w}=m\).</li>
+<li><strong>Cross-check the variance two ways:</strong> \(\mathbf{w}^\top\Sigma\mathbf{w}\) directly, and \((Am^2-2Bm+C)/D\) from the scalars. Agreement confirms both the algebra and the arithmetic.</li>
+<li><strong>With a risk-free asset</strong>, solve \(\Sigma\mathbf{h}=\boldsymbol\mu-r_f\mathbf{1}\), set \(\mathbf{w}_{\text{tan}}=\mathbf{h}/(\mathbf{1}^\top\mathbf{h})\), and check the maximised Sharpe ratio against \(\sqrt{C-2r_fB+r_f^2A}\).</li>
+<li><strong>Place the investor on the line.</strong> For a volatility target \(\sigma^\star\), hold \(a=\sigma^\star/\sigma_{\text{tan}}\) in the tangency portfolio and \(1-a\) in cash; \(a>1\) means borrowing. For a return target \(m^\star\), \(a=(m^\star-r_f)/(\mu_{\text{tan}}-r_f)\).</li>
+<li><strong>Impose the real constraints</strong> and re-solve numerically with a quadratic-programming or SLSQP routine. Report the constrained weights, the constrained Sharpe ratio, and the shortfall against the unconstrained one — that shortfall is the price of investability and is a number the client is entitled to see.</li>
+<li><strong>Stress the inputs.</strong> Perturb each expected return by a plausible estimation error (half a percentage point is generous, not conservative) and re-solve. If the weights move by tens of percentage points, report that instability alongside the optimum; it is the most important property of the answer.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Deriving the global minimum-variance portfolio</h2>
+<p><strong>The problem.</strong> Minimise \(\tfrac12\mathbf{w}^\top\Sigma\mathbf{w}\) subject to \(\mathbf{1}^\top\mathbf{w}=1\), with \(\Sigma\) symmetric positive definite.</p>
+<p><strong>The Lagrangian.</strong> Attach a multiplier \(\lambda\) to the budget constraint:</p>
+$$\mathcal{L}(\mathbf{w},\lambda)=\tfrac12\,\mathbf{w}^\top\Sigma\mathbf{w}-\lambda\bigl(\mathbf{1}^\top\mathbf{w}-1\bigr).$$
+<p><strong>The first-order condition.</strong> Using \(\nabla_{\mathbf{w}}(\mathbf{w}^\top\Sigma\mathbf{w})=2\Sigma\mathbf{w}\) for symmetric \(\Sigma\), and \(\nabla_{\mathbf{w}}(\mathbf{1}^\top\mathbf{w})=\mathbf{1}\),</p>
+$$\nabla_{\mathbf{w}}\mathcal{L}=\Sigma\mathbf{w}-\lambda\mathbf{1}=\mathbf{0}\ \Longrightarrow\ \mathbf{w}=\lambda\,\Sigma^{-1}\mathbf{1},$$
+<p>where \(\Sigma^{-1}\) exists because \(\Sigma\) is positive definite. So the answer is <em>proportional</em> to \(\Sigma^{-1}\mathbf{1}\), and the constraint fixes the constant of proportionality:</p>
+$$\mathbf{1}^\top\mathbf{w}=\lambda\,\mathbf{1}^\top\Sigma^{-1}\mathbf{1}=1\ \Longrightarrow\ \lambda=\frac{1}{\mathbf{1}^\top\Sigma^{-1}\mathbf{1}}=\frac1A,$$
+$$\boxed{\ \mathbf{w}_{\text{GMV}}=\frac{\Sigma^{-1}\mathbf{1}}{\mathbf{1}^\top\Sigma^{-1}\mathbf{1}}\ }$$
+<p><strong>Why it is a minimum and not merely a stationary point.</strong> The objective \(\tfrac12\mathbf{w}^\top\Sigma\mathbf{w}\) has Hessian \(\Sigma\), which is positive definite, so the objective is strictly convex on \(\mathbb{R}^N\). The feasible set \(\{\mathbf{w}:\mathbf{1}^\top\mathbf{w}=1\}\) is an affine subspace and therefore convex. A strictly convex function on a convex set has at most one minimiser, and any stationary point of the Lagrangian is that minimiser. There is no need to examine a bordered Hessian: convexity settles it, which is the argument of <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a>.</p>
+<p><strong>The variance, and what the multiplier means.</strong> Substituting back,</p>
+$$\sigma^2_{\text{GMV}}=\mathbf{w}^\top\Sigma\mathbf{w}=\lambda^2\,\mathbf{1}^\top\Sigma^{-1}\Sigma\,\Sigma^{-1}\mathbf{1}=\lambda^2\,\mathbf{1}^\top\Sigma^{-1}\mathbf{1}=\lambda^2A=\frac{1}{A},$$
+<p>using \(\Sigma^{-1}\Sigma=I\) and \(\lambda=1/A\). The multiplier \(\lambda\) is therefore exactly the minimised variance, and by the envelope theorem it is the rate at which that variance would change if the budget were relaxed from \(1\) to \(1+\varepsilon\).</p>
+<p><strong>Three readings of the formula.</strong> First, \(\boldsymbol\mu\) does not appear: the GMV portfolio requires no return forecasts, which is the single most important practical fact about it. Second, \(\Sigma^{-1}\mathbf{1}\) is the solution of \(\Sigma\mathbf{z}=\mathbf{1}\), so each \(z_i\) answers "how much of asset \(i\) is needed so that its total covariance with the whole portfolio equals one unit?" — an asset that covaries heavily with the others needs less of it. Third, at the optimum \(\Sigma\mathbf{w}=\lambda\mathbf{1}\), which says the covariance of <em>every</em> asset with the GMV portfolio is the same number \(\lambda=\sigma^2_{\text{GMV}}\). Equivalently every asset has a beta of exactly one against the GMV portfolio. That is a useful equilibrium-flavoured check: compute \(\Sigma\mathbf{w}_{\text{GMV}}\) and confirm the entries are equal.</p>
+<p><strong>The two-asset case as a special case.</strong> With \(N=2\), \(\Sigma=\begin{pmatrix}\sigma_A^2&\sigma_{AB}\\\sigma_{AB}&\sigma_B^2\end{pmatrix}\) and \(\Sigma^{-1}=\frac{1}{\sigma_A^2\sigma_B^2-\sigma_{AB}^2}\begin{pmatrix}\sigma_B^2&-\sigma_{AB}\\-\sigma_{AB}&\sigma_A^2\end{pmatrix}\), so</p>
+$$\Sigma^{-1}\mathbf{1}\propto\begin{pmatrix}\sigma_B^2-\sigma_{AB}\\\sigma_A^2-\sigma_{AB}\end{pmatrix},\qquad w^{\star}_A=\frac{\sigma_B^2-\sigma_{AB}}{\sigma_A^2+\sigma_B^2-2\sigma_{AB}},$$
+<p>the determinant cancelling in the normalisation. That recovers the formula quoted in <a href="../../year-2/corporate-finance/lesson-05-portfolio-theory.html">Corporate Finance lesson 5</a> and used in this module's problem set, now as a corollary rather than an assertion. Note the sign structure: \(w^{\star}_A>0\) requires \(\sigma_{AB}<\sigma_B^2\), so the GMV portfolio shorts an asset whose covariance with the other exceeds the other's own variance — the same marginal condition met in lesson 1.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two assets have \(\sigma_A=30\%\), \(\sigma_B=15\%\) and \(\rho=0.25\). (a) Compute \(\sigma_{AB}\). (b) Compute the GMV weight on \(A\) from the two-asset formula. (c) Compute the GMV volatility. (d) Verify that \(\Sigma\mathbf{w}_{\text{GMV}}\) has equal entries, and say what that equality means.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\sigma_{AB}=0.25(0.30)(0.15)=0.25(0.045)=0.011250\).</p>
+<p>(b) \(w^{\star}_A=\dfrac{\sigma_B^2-\sigma_{AB}}{\sigma_A^2+\sigma_B^2-2\sigma_{AB}}=\dfrac{0.022500-0.011250}{0.090000+0.022500-0.022500}=\dfrac{0.011250}{0.090000}=0.125000\). So \(12.5\%\) in \(A\) and \(87.5\%\) in \(B\).</p>
+<p>(c) \(\sigma_p^2=(0.125)^2(0.09)+(0.875)^2(0.0225)+2(0.125)(0.875)(0.011250)=0.001406+0.017227+0.002461=0.021094\) (exactly \(0.02109375\)), so \(\sigma_p=\sqrt{0.02109375}=0.145237\), that is \(14.524\%\) — below \(B\)'s own \(15\%\), which is the point of the exercise.</p>
+<p>(d) \((\Sigma\mathbf{w})_1=0.125(0.090000)+0.875(0.011250)=0.011250+0.009844=0.021094\); \((\Sigma\mathbf{w})_2=0.125(0.011250)+0.875(0.022500)=0.001406+0.019688=0.021094\). Equal, and equal to \(\sigma^2_{\text{GMV}}\) itself. The equality is the first-order condition \(\Sigma\mathbf{w}=\lambda\mathbf{1}\) in numbers: at the minimum, no asset can have a lower covariance with the portfolio than any other, because if it did, buying more of it and less of another would lower total variance.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — a three-asset frontier from end to end</h2>
+<p><strong>The universe.</strong> A multi-asset fund can hold three building blocks: \(1\) global equity, \(2\) high-yield credit, \(3\) index-linked gilts. Annual expected returns, volatilities and correlations are</p>
+$$\boldsymbol\mu=\begin{pmatrix}0.09\\0.07\\0.04\end{pmatrix},\qquad \boldsymbol\sigma=\begin{pmatrix}0.20\\0.15\\0.10\end{pmatrix},\qquad C=\begin{pmatrix}1.0&0.4&0.2\\0.4&1.0&0.5\\0.2&0.5&1.0\end{pmatrix},$$
+<p>and the risk-free rate is \(r_f=2\%\). Find the global minimum-variance portfolio, the frontier portfolio delivering \(7\%\), and the tangency portfolio.</p>
+<p><em>Step 1 — the covariance matrix.</em> Using \(\sigma_{ij}=\rho_{ij}\sigma_i\sigma_j\): \(\sigma_{11}=0.040000\), \(\sigma_{22}=0.022500\), \(\sigma_{33}=0.010000\), \(\sigma_{12}=0.4(0.20)(0.15)=0.012000\), \(\sigma_{13}=0.2(0.20)(0.10)=0.004000\), \(\sigma_{23}=0.5(0.15)(0.10)=0.007500\):</p>
+$$\Sigma=\begin{pmatrix}0.040000&0.012000&0.004000\\0.012000&0.022500&0.007500\\0.004000&0.007500&0.010000\end{pmatrix}.$$
+<p>Multiplying by \(10^4\) gives the integer matrix \(M=10^4\Sigma=\begin{pmatrix}400&120&40\\120&225&75\\40&75&100\end{pmatrix}\), which is what the hand arithmetic below uses. Scaling is harmless: solving \(M\mathbf{y}=\mathbf{1}\) gives \(\mathbf{y}=\Sigma^{-1}\mathbf{1}/10^4\), and the normalisation \(\mathbf{y}/(\mathbf{1}^\top\mathbf{y})\) removes the factor entirely.</p>
+<p><em>Step 2 — solve \(M\mathbf{y}=\mathbf{1}\) by Gaussian elimination.</em> The system is</p>
+$$\begin{aligned}400y_1+120y_2+40y_3&=1\\120y_1+225y_2+75y_3&=1\\40y_1+75y_2+100y_3&=1\end{aligned}$$
+<p>Eliminate \(y_1\). Row 2 minus \(\tfrac{120}{400}=0.3\) times row 1: the \(y_2\) coefficient becomes \(225-0.3(120)=225-36=189\), the \(y_3\) coefficient \(75-0.3(40)=75-12=63\), and the right-hand side \(1-0.3=0.7\). Row 3 minus \(\tfrac{40}{400}=0.1\) times row 1: \(75-0.1(120)=75-12=63\), \(100-0.1(40)=100-4=96\), and \(1-0.1=0.9\). So</p>
+$$189y_2+63y_3=0.7,\qquad 63y_2+96y_3=0.9 .$$
+<p>Eliminate \(y_2\). The second of these minus \(\tfrac{63}{189}=\tfrac13\) times the first: \(96-\tfrac13(63)=96-21=75\) and \(0.9-\tfrac13(0.7)=0.9-0.233333=0.666667\). Hence</p>
+$$75y_3=0.666667\ \Longrightarrow\ y_3=0.00888889\ \ \bigl(=\tfrac{2}{225}\bigr).$$
+<p>Back-substitute into \(189y_2+63y_3=0.7\): \(63(0.00888889)=0.560000\), so \(189y_2=0.140000\) and \(y_2=0.00074074\ (=\tfrac{1}{1350})\). Back-substitute into row 1: \(120(0.00074074)=0.088889\) and \(40(0.00888889)=0.355556\), so \(400y_1=1-0.088889-0.355556=0.555556\) and \(y_1=0.00138889\ (=\tfrac{1}{720})\).</p>
+<p><em>Step 3 — normalise for the GMV portfolio.</em> \(\mathbf{1}^\top\mathbf{y}=0.00138889+0.00074074+0.00888889=0.01101852\), so</p>
+$$\mathbf{w}_{\text{GMV}}=\frac{\mathbf{y}}{\mathbf{1}^\top\mathbf{y}}=\begin{pmatrix}0.126050\\0.067227\\0.806723\end{pmatrix},$$
+<p>which in exact fractions is \((15/119,\ 8/119,\ 96/119)\) and sums to one. Its moments are</p>
+$$\mu_{\text{GMV}}=0.126050(0.09)+0.067227(0.07)+0.806723(0.04)=0.011345+0.004706+0.032269=0.048319,$$
+$$\sigma^2_{\text{GMV}}=\frac{1}{A}=\frac{1}{10^4(0.01101852)}=\frac{1}{110.185185}=0.00907563,\qquad \sigma_{\text{GMV}}=0.095266 .$$
+<p>So the calmest available portfolio returns \(4.832\%\) with volatility \(9.527\%\) — and it is over \(80\%\) in gilts, which is what "minimum variance" means when one asset is much less volatile than the others and only moderately correlated with them.</p>
+<p><em>Step 4 — the frontier scalars.</em> Solving \(\Sigma\mathbf{v}=\boldsymbol\mu\) in the same way gives \(\mathbf{v}=\Sigma^{-1}\boldsymbol\mu=(1.567460,\ 1.534392,\ 2.222222)^\top\). Then</p>
+$$A=\mathbf{1}^\top\Sigma^{-1}\mathbf{1}=110.185185,\quad B=\mathbf{1}^\top\Sigma^{-1}\boldsymbol\mu=5.324074,$$
+$$C=\boldsymbol\mu^\top\Sigma^{-1}\boldsymbol\mu=0.337368,\quad D=AC-B^2=37.172840-28.345666=8.827160 .$$
+<p>Two immediate checks: \(B/A=5.324074/110.185185=0.048319=\mu_{\text{GMV}}\) ✓ and \(\sqrt{1/A}=0.095266=\sigma_{\text{GMV}}\) ✓. Those two identities catch almost any arithmetic slip in \(A\) and \(B\).</p>
+<p><em>Step 5 — the frontier portfolio at \(m=7\%\).</em> The multipliers are</p>
+$$\lambda=\frac{C-Bm}{D}=\frac{0.337368-5.324074(0.07)}{8.827160}=\frac{0.337368-0.372685}{8.827160}=\frac{-0.035317}{8.827160}=-0.004001,$$
+$$\gamma=\frac{Am-B}{D}=\frac{110.185185(0.07)-5.324074}{8.827160}=\frac{7.712963-5.324074}{8.827160}=\frac{2.388889}{8.827160}=0.270629 .$$
+<p>Then \(\mathbf{w}=\lambda\,\Sigma^{-1}\mathbf{1}+\gamma\,\Sigma^{-1}\boldsymbol\mu\), with \(\Sigma^{-1}\mathbf{1}=10^4\mathbf{y}=(13.888889,\ 7.407407,\ 88.888889)^\top\):</p>
+$$w_1=-0.004001(13.888889)+0.270629(1.567460)=-0.055569+0.424200=0.368631,$$
+$$w_2=-0.004001(7.407407)+0.270629(1.534392)=-0.029637+0.415251=0.385614,$$
+$$w_3=-0.004001(88.888889)+0.270629(2.222222)=-0.355645+0.601399=0.245754 .$$
+<p>The weights sum to \(0.368631+0.385614+0.245754=1.000000\) ✓ and the mean is \(0.368631(0.09)+0.385614(0.07)+0.245754(0.04)=0.033177+0.026993+0.009830=0.070000\) ✓. The variance is</p>
+$$\sigma^2(0.07)=\frac{A(0.07)^2-2B(0.07)+C}{D}=\frac{110.185185(0.0049)-0.745370+0.337368}{8.827160}=\frac{0.539907-0.745370+0.337368}{8.827160}=\frac{0.131905}{8.827160}=0.014943,$$
+<p>so \(\sigma(0.07)=0.122242\), that is \(12.224\%\). Evaluating \(\mathbf{w}^\top\Sigma\mathbf{w}\) directly returns \(0.01494306\), matching the hyperbola formula to eight decimal places — the cross-check step 6 of the method box asks for.</p>
+<p><em>Step 6 — the tangency portfolio.</em> With \(r_f=0.02\), the excess-return vector is \(\boldsymbol\mu-r_f\mathbf{1}=(0.07,\ 0.05,\ 0.02)^\top\). Solving \(\Sigma\mathbf{h}=\boldsymbol\mu-r_f\mathbf{1}\) gives \(\mathbf{h}=(1.289683,\ 1.386243,\ 0.444444)^\top\), whose entries sum to \(3.120370\). Hence</p>
+$$\mathbf{w}_{\text{tan}}=\frac{\mathbf{h}}{\mathbf{1}^\top\mathbf{h}}=\begin{pmatrix}1.289683/3.120370\\1.386243/3.120370\\0.444444/3.120370\end{pmatrix}=\begin{pmatrix}0.413311\\0.444256\\0.142433\end{pmatrix},$$
+<p>summing to one. Its moments are \(\mu_{\text{tan}}=0.413311(0.09)+0.444256(0.07)+0.142433(0.04)=0.037198+0.031098+0.005697=0.073993\) and \(\sigma_{\text{tan}}=0.131543\), giving a Sharpe ratio of</p>
+$$\text{SR}=\frac{0.073993-0.020000}{0.131543}=\frac{0.053993}{0.131543}=0.410462 .$$
+<p>The closed form confirms it: \(\sqrt{C-2r_fB+r_f^2A}=\sqrt{0.337368-2(0.02)(5.324074)+0.0004(110.185185)}=\sqrt{0.337368-0.212963+0.044074}=\sqrt{0.168479}=0.410462\) ✓. For comparison the three assets alone have Sharpe ratios \((0.09-0.02)/0.20=0.350\), \((0.07-0.02)/0.15=0.333\) and \((0.04-0.02)/0.10=0.200\), so the combination beats every component, which is what diversification buys in Sharpe terms.</p>
+<p><em>Step 7 — put an investor on the line.</em> A charity wants \(5\%\) expected return. Two routes are available. Staying in risky assets alone, the frontier portfolio at \(m=0.05\) has volatility \(9.545\%\). Using cash and the tangency portfolio instead, hold</p>
+$$a=\frac{m-r_f}{\mu_{\text{tan}}-r_f}=\frac{0.05-0.02}{0.053993}=0.555625$$
+<p>in the tangency portfolio and \(0.444375\) in cash, for a volatility of \(0.555625(0.131543)=0.073088\), that is \(7.309\%\). Same expected return, \(2.236\) percentage points less volatility. That gap is the value of having a risk-free asset available, and it is why the capital allocation line, not the risky-asset frontier, is the relevant efficient set once cash exists.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Using the same universe and scalars \(A=110.185185\), \(B=5.324074\), \(C=0.337368\), \(D=8.827160\): (a) compute the frontier variance and volatility at \(m=0.06\) from the hyperbola. (b) Compute \(\lambda\) and \(\gamma\) and hence the weights at \(m=0.06\). (c) Verify the weights sum to one and deliver the target mean. (d) Compare the volatility with the tangency-plus-cash route for the same expected return.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\sigma^2(0.06)=\dfrac{110.185185(0.0036)-2(5.324074)(0.06)+0.337368}{8.827160}=\dfrac{0.396667-0.638889+0.337368}{8.827160}=\dfrac{0.095146}{8.827160}=0.010779\), so \(\sigma=\sqrt{0.01077872}=0.103821\), that is \(10.382\%\).</p>
+<p>(b) \(\lambda=\dfrac{0.337368-5.324074(0.06)}{8.827160}=\dfrac{0.337368-0.319444}{8.827160}=\dfrac{0.017924}{8.827160}=0.002031\); \(\gamma=\dfrac{110.185185(0.06)-5.324074}{8.827160}=\dfrac{6.611111-5.324074}{8.827160}=\dfrac{1.287037}{8.827160}=0.145804\). Then \(w_1=0.002031(13.888889)+0.145804(1.567460)=0.028204+0.228539=0.256743\); \(w_2=0.002031(7.407407)+0.145804(1.534392)=0.015042+0.223719=0.238761\); \(w_3=0.002031(88.888889)+0.145804(2.222222)=0.180500+0.323996=0.504496\).</p>
+<p>(c) Sum \(=0.256743+0.238761+0.504496=1.000000\) ✓. Mean \(=0.256743(0.09)+0.238761(0.07)+0.504496(0.04)=0.023107+0.016713+0.020180=0.060000\) ✓.</p>
+<p>(d) On the capital allocation line, \(a=(0.06-0.02)/0.053993=0.740834\), giving volatility \(0.740834(0.131543)=0.097451\), that is \(9.745\%\) against the risky-only \(10.382\%\) — a saving of \(0.637\) percentage points. The saving is smaller here than at \(m=0.05\) because \(m=0.06\) sits closer to the tangency portfolio's own return of \(7.399\%\), where the two routes coincide exactly.</p>
+</div></details>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two assets: \(\mu_A=10\%\), \(\sigma_A=25\%\); \(\mu_B=5\%\), \(\sigma_B=12\%\); correlation \(0.3\); \(r_f=2.5\%\). (a) Compute \(\sigma_{AB}\) and the two excess returns. (b) Compute the tangency weights. (c) Compute the tangency portfolio's mean, volatility and Sharpe ratio, and compare with each asset alone. (d) An investor targets \(10\%\) volatility: give the split between the tangency portfolio and cash, and the resulting expected return.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\sigma_{AB}=0.3(0.25)(0.12)=0.3(0.03)=0.009000\). Excess returns are \(\mu_A-r_f=0.075\) and \(\mu_B-r_f=0.025\).</p>
+<p>(b) Unnormalised, \(n_A=(\mu_A-r_f)\sigma_B^2-(\mu_B-r_f)\sigma_{AB}=0.075(0.014400)-0.025(0.009000)=0.001080-0.000225=0.000855\) and \(n_B=(\mu_B-r_f)\sigma_A^2-(\mu_A-r_f)\sigma_{AB}=0.025(0.062500)-0.075(0.009000)=0.001563-0.000675=0.000888\) (exactly \(0.00088750\)). Their sum is \(0.00174250\), so \(w_A=0.000855/0.00174250=0.490674\) and \(w_B=0.509326\). Solving \(\Sigma\mathbf{h}=\boldsymbol\mu-r_f\mathbf{1}\) numerically and normalising returns the same pair to eight decimal places.</p>
+<p>(c) \(\mu_{\text{tan}}=0.490674(0.10)+0.509326(0.05)=0.049067+0.025466=0.074534\). The variance is \((0.490674)^2(0.062500)+(0.509326)^2(0.014400)+2(0.490674)(0.509326)(0.009000)=0.015048+0.003736+0.004498=0.023282\) (exactly \(0.02328156\)), so \(\sigma_{\text{tan}}=0.152583\). The Sharpe ratio is \((0.074534-0.025000)/0.152583=0.049534/0.152583=0.324635\), against \(0.075/0.25=0.300000\) for \(A\) alone and \(0.025/0.12=0.208333\) for \(B\) alone — higher than both, as it must be, since each single asset is feasible in the maximisation.</p>
+<p>(d) \(a=\sigma^\star/\sigma_{\text{tan}}=0.10/0.152583=0.655381\), with \(0.344619\) in cash. The expected return is \(r_f+a(\mu_{\text{tan}}-r_f)=0.025+0.655381(0.049534)=0.025+0.032463=0.057463\), that is \(5.746\%\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The whole frontier: two constraints, four scalars and a hyperbola</h2>
+<p><strong>The problem and its Lagrangian.</strong> Minimise \(\tfrac12\mathbf{w}^\top\Sigma\mathbf{w}\) subject to \(\mathbf{1}^\top\mathbf{w}=1\) and \(\boldsymbol\mu^\top\mathbf{w}=m\). With multipliers \(\lambda\) and \(\gamma\),</p>
+$$\mathcal{L}=\tfrac12\mathbf{w}^\top\Sigma\mathbf{w}-\lambda(\mathbf{1}^\top\mathbf{w}-1)-\gamma(\boldsymbol\mu^\top\mathbf{w}-m),$$
+$$\nabla_{\mathbf{w}}\mathcal{L}=\Sigma\mathbf{w}-\lambda\mathbf{1}-\gamma\boldsymbol\mu=\mathbf{0}\ \Longrightarrow\ \mathbf{w}=\lambda\,\Sigma^{-1}\mathbf{1}+\gamma\,\Sigma^{-1}\boldsymbol\mu .$$
+<p>Every frontier portfolio is therefore a combination of the same two fixed vectors, \(\Sigma^{-1}\mathbf{1}\) and \(\Sigma^{-1}\boldsymbol\mu\), with the target return entering only through the two scalars.</p>
+<p><strong>Solving for the multipliers.</strong> Impose the constraints on that expression. Writing \(A=\mathbf{1}^\top\Sigma^{-1}\mathbf{1}\), \(B=\mathbf{1}^\top\Sigma^{-1}\boldsymbol\mu=\boldsymbol\mu^\top\Sigma^{-1}\mathbf{1}\) (equal because \(\Sigma^{-1}\) is symmetric) and \(C=\boldsymbol\mu^\top\Sigma^{-1}\boldsymbol\mu\):</p>
+$$\mathbf{1}^\top\mathbf{w}=\lambda A+\gamma B=1,\qquad \boldsymbol\mu^\top\mathbf{w}=\lambda B+\gamma C=m .$$
+<p>This is a \(2\times2\) linear system with determinant \(AC-B^2=D\). By Cramer's rule,</p>
+$$\lambda=\frac{\begin{vmatrix}1&B\\m&C\end{vmatrix}}{D}=\frac{C-Bm}{D},\qquad \gamma=\frac{\begin{vmatrix}A&1\\B&m\end{vmatrix}}{D}=\frac{Am-B}{D}.$$
+<p><strong>Why \(D>0\).</strong> Consider \(\mathbf{x}=C\mathbf{1}-B\boldsymbol\mu\). Then \(\mathbf{x}^\top\Sigma^{-1}\mathbf{x}=C^2A-2CB\cdot B+B^2C=C(AC-B^2)=CD\). Since \(\Sigma^{-1}\) is positive definite the left side is strictly positive unless \(\mathbf{x}=\mathbf{0}\), and \(C=\boldsymbol\mu^\top\Sigma^{-1}\boldsymbol\mu>0\) unless \(\boldsymbol\mu=\mathbf{0}\); hence \(D>0\) unless \(C\mathbf{1}=B\boldsymbol\mu\), that is unless \(\boldsymbol\mu\) is a multiple of \(\mathbf{1}\). Economically: if every asset has the same expected return, the return constraint is either vacuous or infeasible, and there is no frontier to trace.</p>
+<p><strong>The variance, obtained without touching the weights.</strong> This is the elegant step. At the optimum \(\Sigma\mathbf{w}=\lambda\mathbf{1}+\gamma\boldsymbol\mu\), so</p>
+$$\sigma^2=\mathbf{w}^\top\Sigma\mathbf{w}=\mathbf{w}^\top(\lambda\mathbf{1}+\gamma\boldsymbol\mu)=\lambda(\mathbf{1}^\top\mathbf{w})+\gamma(\boldsymbol\mu^\top\mathbf{w})=\lambda+\gamma m,$$
+<p>using the two constraints. Substituting the multipliers,</p>
+$$\sigma^2(m)=\frac{C-Bm}{D}+m\,\frac{Am-B}{D}=\frac{Am^2-2Bm+C}{D}.$$
+<p>The variance is an exact quadratic in the target return, so the frontier in \((\sigma,\mu)\) space is a hyperbola: \(\dfrac{\sigma^2}{1/A}-\dfrac{(m-B/A)^2}{D/A^2}=1\), obtained by completing the square in the numerator. Two consequences follow at once. Differentiating, \(d\sigma^2/dm=(2Am-2B)/D=0\) at \(m=B/A\), and the second derivative \(2A/D>0\) confirms a minimum, with \(\sigma^2=(A(B/A)^2-2B^2/A+C)/D=(C-B^2/A)/D=(AC-B^2)/(AD)=1/A\). So the vertex of the hyperbola <em>is</em> the GMV portfolio, recovered from the two-constraint problem as a special case. And \(\gamma=(Am-B)/D\) is positive above the vertex and negative below it: the multiplier on the return constraint changes sign at the GMV portfolio, because below it the return constraint is pushing you towards <em>more</em> risk rather than less.</p>
+<p><strong>The frontier for this universe.</strong> Tracing \(\mathbf{w}(m)\) across a range of targets:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Target \(m\)</th><th>\(w_1\) equity</th><th>\(w_2\) credit</th><th>\(w_3\) gilts</th><th>\(\sigma(m)\)</th><th>Efficient?</th></tr></thead>
+<tbody>
+<tr><td>\(4.0\%\)</td><td>\(0.032967\)</td><td>\(-0.054945\)</td><td>\(1.021978\)</td><td>\(9.970\%\)</td><td>no — below the vertex</td></tr>
+<tr><td>\(4.832\%\)</td><td>\(0.126050\)</td><td>\(0.067227\)</td><td>\(0.806723\)</td><td>\(9.527\%\)</td><td>vertex (GMV)</td></tr>
+<tr><td>\(5.0\%\)</td><td>\(0.144855\)</td><td>\(0.091908\)</td><td>\(0.763237\)</td><td>\(9.545\%\)</td><td>yes</td></tr>
+<tr><td>\(6.0\%\)</td><td>\(0.256743\)</td><td>\(0.238761\)</td><td>\(0.504496\)</td><td>\(10.382\%\)</td><td>yes</td></tr>
+<tr><td>\(7.0\%\)</td><td>\(0.368631\)</td><td>\(0.385614\)</td><td>\(0.245754\)</td><td>\(12.224\%\)</td><td>yes</td></tr>
+<tr><td>\(8.0\%\)</td><td>\(0.480519\)</td><td>\(0.532468\)</td><td>\(-0.012987\)</td><td>\(14.698\%\)</td><td>yes, but shorts gilts</td></tr>
+<tr><td>\(9.0\%\)</td><td>\(0.592408\)</td><td>\(0.679321\)</td><td>\(-0.271728\)</td><td>\(17.539\%\)</td><td>yes, but shorts gilts heavily</td></tr>
+</tbody>
+</table>
+</div>
+<p>Read the columns rather than the rows. Each weight is a straight line in \(m\) — \(w_1\) rises by exactly \(0.111888\) for every extra percentage point of target return, and \(w_3\) falls by \(0.258741\) — which is two-fund separation visible as a pattern in a table. And the frontier stops being investable well before it stops being defined: at a \(9\%\) target the fund is short \(27\%\) of its value in gilts to hold \(127\%\) in equity and credit. The mathematics is indifferent; a trustee board is not.</p>
+
+<h2>Two-fund separation</h2>
+<p><strong>The claim.</strong> Fix any two frontier portfolios \(\mathbf{w}(m_1)\) and \(\mathbf{w}(m_2)\) with \(m_1\neq m_2\). Then every frontier portfolio is a combination of those two, with weights summing to one.</p>
+<p><strong>The proof.</strong> From the derivation, \(\mathbf{w}(m)=\lambda(m)\Sigma^{-1}\mathbf{1}+\gamma(m)\Sigma^{-1}\boldsymbol\mu\) where \(\lambda(m)=(C-Bm)/D\) and \(\gamma(m)=(Am-B)/D\) are both affine functions of \(m\). An affine function of \(m\) satisfies \(f\bigl((1-\theta)m_1+\theta m_2\bigr)=(1-\theta)f(m_1)+\theta f(m_2)\) for every \(\theta\). Choose \(\theta=(m-m_1)/(m_2-m_1)\), so that \((1-\theta)m_1+\theta m_2=m\). Then</p>
+$$(1-\theta)\mathbf{w}(m_1)+\theta\mathbf{w}(m_2)=\bigl[(1-\theta)\lambda(m_1)+\theta\lambda(m_2)\bigr]\Sigma^{-1}\mathbf{1}+\bigl[(1-\theta)\gamma(m_1)+\theta\gamma(m_2)\bigr]\Sigma^{-1}\boldsymbol\mu=\lambda(m)\Sigma^{-1}\mathbf{1}+\gamma(m)\Sigma^{-1}\boldsymbol\mu=\mathbf{w}(m).$$
+<p>The combining weights \((1-\theta,\theta)\) sum to one, so the result is a genuine portfolio of the two funds. ∎</p>
+<p><strong>A numerical check.</strong> Take \(\mathbf{w}(m_1)=\mathbf{w}_{\text{GMV}}\) with \(m_1=0.048319\) and \(\mathbf{w}(m_2)=\mathbf{w}(0.09)=(0.592408,\ 0.679321,\ -0.271728)^\top\), and target \(m=0.07\). Then</p>
+$$\theta=\frac{0.07-0.048319}{0.09-0.048319}=\frac{0.021681}{0.041681}=0.520161,$$
+$$(1-\theta)\mathbf{w}_{\text{GMV}}+\theta\,\mathbf{w}(0.09)=0.479839\begin{pmatrix}0.126050\\0.067227\\0.806723\end{pmatrix}+0.520161\begin{pmatrix}0.592408\\0.679321\\-0.271728\end{pmatrix}=\begin{pmatrix}0.368631\\0.385614\\0.245754\end{pmatrix},$$
+<p>identical to the direct computation in step 5 of the worked example.</p>
+<p><strong>Why it matters commercially.</strong> An asset manager needs to run two portfolios, not one per client. Every client's efficient allocation is a blend of the same two funds, with the blend set by their risk appetite. That is the origin of the balanced-fund and lifestyle-fund business, and — once a risk-free asset is added — it collapses further to <em>one</em> risky fund plus cash, which is the argument for index products developed next.</p>
+
+<h2>Adding a risk-free asset: the capital allocation line and the tangency portfolio</h2>
+<p><strong>The line.</strong> Let \(\mathbf{w}\) be any risky portfolio with mean \(\mu_p\) and volatility \(\sigma_p\), and put a fraction \(a\) of wealth in it and \(1-a\) in a risk-free asset returning \(r_f\) with certainty. The combination has mean \(a\mu_p+(1-a)r_f=r_f+a(\mu_p-r_f)\) and variance \(a^2\sigma_p^2\) — the risk-free asset contributes no variance and no covariance, since a constant has both equal to zero. Hence \(\sigma=|a|\sigma_p\), and eliminating \(a\) for \(a\ge0\),</p>
+$$\mu=r_f+\frac{\mu_p-r_f}{\sigma_p}\,\sigma .$$
+<p>A straight line from \((0,r_f)\) with slope equal to the Sharpe ratio of \(\mathbf{w}\). Points with \(a>1\) lie beyond \(\mathbf{w}\) on the same line and are financed by borrowing at \(r_f\).</p>
+<p><strong>The choice.</strong> Every risky portfolio generates such a line, and a higher line is better at every level of risk. The problem is therefore to choose \(\mathbf{w}\) to maximise the slope:</p>
+$$\max_{\mathbf{w}}\ \frac{\mathbf{w}^\top\boldsymbol\mu-r_f}{\sqrt{\mathbf{w}^\top\Sigma\mathbf{w}}}\quad\text{subject to}\quad \mathbf{1}^\top\mathbf{w}=1 .$$
+<p><strong>The derivation.</strong> Write the numerator as \(\mathbf{w}^\top(\boldsymbol\mu-r_f\mathbf{1})\), which is legitimate because \(\mathbf{1}^\top\mathbf{w}=1\) makes \(r_f=r_f\mathbf{1}^\top\mathbf{w}\). Set \(S(\mathbf{w})=\mathbf{w}^\top\mathbf{e}\,(\mathbf{w}^\top\Sigma\mathbf{w})^{-1/2}\) with \(\mathbf{e}=\boldsymbol\mu-r_f\mathbf{1}\). This objective is <em>homogeneous of degree zero</em>: scaling \(\mathbf{w}\) by any positive constant multiplies numerator and denominator by the same factor and leaves \(S\) unchanged. So the budget constraint can be dropped, the unconstrained problem solved, and the answer normalised at the end. Differentiating with the product and chain rules,</p>
+$$\nabla S=\frac{\mathbf{e}}{(\mathbf{w}^\top\Sigma\mathbf{w})^{1/2}}-\frac{(\mathbf{w}^\top\mathbf{e})\,\Sigma\mathbf{w}}{(\mathbf{w}^\top\Sigma\mathbf{w})^{3/2}}=\mathbf{0}.$$
+<p>Multiplying through by \((\mathbf{w}^\top\Sigma\mathbf{w})^{3/2}\) gives \((\mathbf{w}^\top\Sigma\mathbf{w})\,\mathbf{e}=(\mathbf{w}^\top\mathbf{e})\,\Sigma\mathbf{w}\), so</p>
+$$\Sigma\mathbf{w}=\frac{\mathbf{w}^\top\Sigma\mathbf{w}}{\mathbf{w}^\top\mathbf{e}}\,\mathbf{e}\ \Longrightarrow\ \mathbf{w}\propto\Sigma^{-1}\mathbf{e}=\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1}),$$
+<p>and imposing \(\mathbf{1}^\top\mathbf{w}=1\) fixes the scale:</p>
+$$\boxed{\ \mathbf{w}_{\text{tan}}=\frac{\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})}{\mathbf{1}^\top\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})}\ }$$
+<p><strong>The maximised Sharpe ratio.</strong> Substituting \(\mathbf{w}=k\Sigma^{-1}\mathbf{e}\) for any \(k>0\), the numerator is \(k\,\mathbf{e}^\top\Sigma^{-1}\mathbf{e}\) and the denominator is \(k\sqrt{\mathbf{e}^\top\Sigma^{-1}\Sigma\Sigma^{-1}\mathbf{e}}=k\sqrt{\mathbf{e}^\top\Sigma^{-1}\mathbf{e}}\), so</p>
+$$\text{SR}_{\max}=\sqrt{\mathbf{e}^\top\Sigma^{-1}\mathbf{e}}=\sqrt{\boldsymbol\mu^\top\Sigma^{-1}\boldsymbol\mu-2r_f\mathbf{1}^\top\Sigma^{-1}\boldsymbol\mu+r_f^2\,\mathbf{1}^\top\Sigma^{-1}\mathbf{1}}=\sqrt{C-2r_fB+r_f^2A}.$$
+<p>The quantity \(\mathbf{e}^\top\Sigma^{-1}\mathbf{e}\) is the squared maximum Sharpe ratio available from the universe, and it reappears in <a href="lesson-03-capm-factors-alpha-beta.html">lesson 3</a> as the object that a stochastic discount factor bounds — the Hansen–Jagannathan bound.</p>
+<p><strong>Why the point is a tangency.</strong> The best line from \((0,r_f)\) touches the frontier rather than crossing it: a line that crossed would have a strictly steeper parallel available, contradicting optimality, and a line that missed entirely would be feasible-free. Since the frontier is a hyperbola opening rightwards and the line starts on the vertical axis below the vertex (provided \(r_f<\mu_{\text{GMV}}\)), there is exactly one point of tangency on the efficient branch. The condition \(r_f<\mu_{\text{GMV}}\) is \(B-r_fA>0\) in the algebra; if it failed, the tangency formula's denominator would vanish or reverse sign, and the "tangency portfolio" would be a short position in the risky frontier — a case worth recognising in a question rather than computing through.</p>
+<p><strong>The separation result.</strong> The tangency portfolio does not depend on the investor's risk aversion. Two investors with the same \((\boldsymbol\mu,\Sigma,r_f)\) hold the same risky portfolio and differ only in \(a\). That is <em>one-fund separation</em>, and it is a stronger and more consequential statement than the two-fund version: it says the entire risky allocation problem is common property, and the only personal decision is how much of it to hold. Its equilibrium consequence — that the common portfolio must be the market — is the CAPM.</p>
+
+<h2>Realistic constraints, and why the unconstrained solution is not investable</h2>
+<p>Everything above allows any real weight. Real mandates do not. The most common restrictions are a prohibition on short selling (\(w_i\ge0\)), a cap on any single position (\(w_i\le u\)), and floors or caps by asset class. With inequality constraints the Lagrangian gains complementary-slackness conditions and the closed form disappears: the problem becomes a convex quadratic programme, solved numerically, whose solution satisfies the KKT conditions of <a href="../../year-2/operations-research/lesson-04-lagrange-kkt.html">Operations Research lesson 4</a> — for each asset either the bound binds and its multiplier is non-negative, or the bound is slack and the unconstrained first-order condition holds.</p>
+<p><strong>A realistic universe.</strong> Six building blocks with annual figures a strategist might plausibly write down:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Asset</th><th>\(\mu\)</th><th>\(\sigma\)</th></tr></thead>
+<tbody>
+<tr><td>UK equity</td><td>\(6.5\%\)</td><td>\(16\%\)</td></tr>
+<tr><td>US equity</td><td>\(7.5\%\)</td><td>\(17\%\)</td></tr>
+<tr><td>EM equity</td><td>\(8.5\%\)</td><td>\(24\%\)</td></tr>
+<tr><td>Japan equity</td><td>\(6.0\%\)</td><td>\(18\%\)</td></tr>
+<tr><td>IG credit</td><td>\(4.0\%\)</td><td>\(7\%\)</td></tr>
+<tr><td>Gilts</td><td>\(3.0\%\)</td><td>\(6\%\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>with equity–equity correlations between \(0.82\) and \(0.95\), credit–equity around \(0.3\), gilt–equity between \(-0.10\) and \(-0.20\), and credit–gilt \(0.85\). The matrix is positive definite: its smallest eigenvalue is \(0.00012511\). Nothing here is pathological; these are ordinary capital-market assumptions.</p>
+<p><strong>The four answers.</strong> With \(r_f=2\%\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Asset</th><th>Unconstrained tangency</th><th>Long-only max Sharpe</th><th>Long-only, \(35\%\) cap</th><th>Equal weight</th></tr></thead>
+<tbody>
+<tr><td>UK equity</td><td>\(-0.1471\)</td><td>\(0.0000\)</td><td>\(0.0000\)</td><td>\(0.1667\)</td></tr>
+<tr><td>US equity</td><td>\(0.7533\)</td><td>\(0.3525\)</td><td>\(0.3500\)</td><td>\(0.1667\)</td></tr>
+<tr><td>EM equity</td><td>\(-0.0261\)</td><td>\(0.0000\)</td><td>\(0.0000\)</td><td>\(0.1667\)</td></tr>
+<tr><td>Japan equity</td><td>\(-0.1831\)</td><td>\(0.0000\)</td><td>\(0.0000\)</td><td>\(0.1667\)</td></tr>
+<tr><td>IG credit</td><td>\(-0.8703\)</td><td>\(0.0000\)</td><td>\(0.3000\)</td><td>\(0.1667\)</td></tr>
+<tr><td>Gilts</td><td>\(1.4733\)</td><td>\(0.6475\)</td><td>\(0.3500\)</td><td>\(0.1667\)</td></tr>
+<tr><td><strong>Expected return</strong></td><td>\(4.31\%\)</td><td>\(4.59\%\)</td><td>\(4.88\%\)</td><td>\(5.92\%\)</td></tr>
+<tr><td><strong>Volatility</strong></td><td>\(5.15\%\)</td><td>\(6.46\%\)</td><td>\(7.33\%\)</td><td>\(12.26\%\)</td></tr>
+<tr><td><strong>Sharpe ratio</strong></td><td>\(0.4490\)</td><td>\(0.4005\)</td><td>\(0.3923\)</td><td>\(0.3195\)</td></tr>
+<tr><td><strong>Gross exposure</strong></td><td>\(345\%\)</td><td>\(100\%\)</td><td>\(100\%\)</td><td>\(100\%\)</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Reading the unconstrained column.</strong> It is short four of the six assets, long \(147\%\) of the fund in gilts and short \(87\%\) in investment-grade credit, with gross exposure of \(345\%\). The reason is visible in the inputs: credit and gilts have a correlation of \(0.85\) and expected returns one percentage point apart, so the optimiser reads them as nearly the same asset with different prices and takes an enormous relative position between them. That is exactly what mean-variance optimisation is designed to do — it is not a bug — but it means the answer is a leveraged bet on the difference between two forecasts, each of which is a strategist's opinion carrying an error of at least a percentage point. Practitioners call the procedure an "error maximiser" for this reason, and <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a> quantifies it.</p>
+<p><strong>Reading the constrained columns.</strong> The long-only solution holds two assets: US equity at \(35.25\%\) and gilts at \(64.75\%\). This can be verified independently — restricting to those two assets and using the two-asset tangency formula gives \(w_{\text{US}}=0.352485\) exactly, and an exhaustive search over all \(63\) subsets of the six assets confirms no other combination does better. The KKT conditions confirm it too: computing each asset's alpha against this two-asset portfolio gives \(-0.0057\), \(0\), \(-0.0077\), \(-0.0123\), \(-0.0016\) and \(0\), all non-positive, which is precisely the condition for the excluded assets to stay excluded. The \(35\%\) cap then forces credit back in at \(30\%\), because gilts can no longer absorb the defensive allocation.</p>
+<p><strong>The price of investability.</strong> The Sharpe ratio falls from \(0.448959\) to \(0.400543\) when shorting is banned — a loss of \(0.048416\), about \(10.8\%\) of the unconstrained figure — and to \(0.3923\) with the position cap. Both are far above the equal-weight portfolio's \(0.3195\), so the optimisation is doing real work; and both are achievable. The unconstrained figure is not achievable at all, since it assumes short positions can be established and financed at the risk-free rate, which no investor can do.</p>
+<p><strong>The instability, measured.</strong> Raise the UK equity expected return from \(6.5\%\) to \(7.0\%\) — half a percentage point, well inside any honest confidence interval — and re-solve. The unconstrained UK weight moves from \(-0.1471\) to \(+0.1277\), a swing of \(27.5\) percentage points, and the US weight falls by \(19.4\) points. The long-only solution does not move at all: the largest weight change is \(6\times10^{-8}\). Constraints are not only a mandate requirement; they are a crude but effective regulariser, and that is the deeper reason long-only portfolios often behave better out of sample than the theoretically superior unconstrained ones.</p>
+<p><strong>What to do about it.</strong> Four responses, roughly in ascending order of sophistication, all developed further in <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a>. Impose constraints, as above. Shrink the inputs towards a less opinionated target — a common expected return, a constant-correlation covariance matrix. Use the GMV portfolio or risk parity, which need no expected returns at all. Or start from an equilibrium portfolio and tilt it only where you hold an explicit view, which is the Black–Litterman approach. None of them makes the estimation problem disappear; all of them stop the optimiser from acting as though it were absent.</p>
+
+<h2>Python lab</h2>
+<p>The five blocks run in the order shown and share their variables. Every output shown is the printed output of the block above it.</p>
+<p><strong>Block 1 — the GMV portfolio three ways.</strong></p>
+<pre><code>import numpy as np
+from scipy.optimize import minimize
+
+mu = np.array([0.09, 0.07, 0.04])                  # expected returns
+sd = np.array([0.20, 0.15, 0.10])                  # volatilities
+C  = np.array([[1.0, 0.4, 0.2],
+               [0.4, 1.0, 0.5],
+               [0.2, 0.5, 1.0]])
+Sigma = np.outer(sd, sd) * C
+one   = np.ones(3)
+rf    = 0.02
+
+print("BLOCK 1 - the global minimum-variance portfolio, three ways")
+z  = np.linalg.solve(Sigma, one)                   # Sigma^{-1} 1, without forming the inverse
+w_gmv = z / z.sum()
+print(f"  Sigma^-1 1        = {np.round(z, 6)}")
+print(f"  closed form w_gmv = {np.round(w_gmv, 8)}   sum {w_gmv.sum():.8f}")
+print(f"  mu_gmv {w_gmv @ mu:.8f}   sigma_gmv {np.sqrt(w_gmv @ Sigma @ w_gmv):.8f}")
+
+res = minimize(lambda w: w @ Sigma @ w, np.full(3, 1/3), method='SLSQP',
+               constraints=[{'type': 'eq', 'fun': lambda w: w.sum() - 1}],
+               options={'ftol': 1e-14, 'maxiter': 500})
+print(f"  numerical w_gmv   = {np.round(res.x, 8)}   sum {res.x.sum():.8f}")
+print(f"  largest weight disagreement: {np.abs(res.x - w_gmv).max():.2e}")
+
+A = one @ np.linalg.solve(Sigma, one)
+B = one @ np.linalg.solve(Sigma, mu)
+Cc = mu  @ np.linalg.solve(Sigma, mu)
+D = A * Cc - B**2
+print(f"  frontier scalars: A {A:.6f}  B {B:.6f}  C {Cc:.6f}  D {D:.6f}")
+print(f"  B/A = {B/A:.8f} equals mu_gmv;  sqrt(1/A) = {np.sqrt(1/A):.8f} equals sigma_gmv")</code></pre>
+<pre class="expected-output">BLOCK 1 - the global minimum-variance portfolio, three ways
+  Sigma^-1 1        = [13.888889  7.407407 88.888889]
+  closed form w_gmv = [0.12605042 0.06722689 0.80672269]   sum 1.00000000
+  mu_gmv 0.04831933   sigma_gmv 0.09526610
+  numerical w_gmv   = [0.12605052 0.06722694 0.80672255]   sum 1.00000000
+  largest weight disagreement: 1.41e-07
+  frontier scalars: A 110.185185  B 5.324074  C 0.337368  D 8.827160
+  B/A = 0.04831933 equals mu_gmv;  sqrt(1/A) = 0.09526610 equals sigma_gmv</pre>
+<p>The hand elimination, the closed form and the numerical optimiser agree; the \(1.4\times10^{-7}\) disagreement is SLSQP's convergence tolerance rather than a difference of principle, and the two identity checks \(B/A=\mu_{\text{GMV}}\) and \(\sqrt{1/A}=\sigma_{\text{GMV}}\) hold to eight decimals.</p>
+<p><strong>Block 2 — tracing the frontier, closed form against per-target optimisation.</strong></p>
+<pre><code>print()
+print("BLOCK 2 - tracing the frontier, closed form against per-target optimisation")
+Si_one = np.linalg.solve(Sigma, one)
+Si_mu  = np.linalg.solve(Sigma, mu)
+
+def frontier_weights(m):
+    g = (Cc - B*m) / D
+    h = (A*m - B) / D
+    return g * Si_one + h * Si_mu
+
+print(f"  {'target':&gt;8} {'w1':&gt;10} {'w2':&gt;10} {'w3':&gt;10} {'sd closed':&gt;11} {'sd numeric':&gt;11} {'gap':&gt;9}")
+for m in (0.04, 0.05, 0.06, 0.07, 0.08, 0.09):
+    w = frontier_weights(m)
+    r = minimize(lambda x: x @ Sigma @ x, np.full(3, 1/3), method='SLSQP',
+                 constraints=[{'type': 'eq', 'fun': lambda x: x.sum() - 1},
+                              {'type': 'eq', 'fun': lambda x, m=m: x @ mu - m}],
+                 options={'ftol': 1e-14, 'maxiter': 500})
+    sd_c = np.sqrt(w @ Sigma @ w)
+    sd_n = np.sqrt(r.x @ Sigma @ r.x)
+    print(f"  {m:&gt;8.3f} {w[0]:&gt;10.6f} {w[1]:&gt;10.6f} {w[2]:&gt;10.6f} {sd_c:&gt;11.6f} {sd_n:&gt;11.6f} {abs(sd_c-sd_n):&gt;9.1e}")
+
+m = 0.07
+w = frontier_weights(m)
+print(f"  hyperbola check at m=0.07: (A m^2 - 2 B m + C)/D = {(A*m*m - 2*B*m + Cc)/D:.8f}")
+print(f"                             w'Sigma w             = {w @ Sigma @ w:.8f}")</code></pre>
+<pre class="expected-output">BLOCK 2 - tracing the frontier, closed form against per-target optimisation
+    target         w1         w2         w3   sd closed  sd numeric       gap
+     0.040   0.032967  -0.054945   1.021978    0.099697    0.099697   0.0e+00
+     0.050   0.144855   0.091908   0.763237    0.095451    0.095451   4.2e-17
+     0.060   0.256743   0.238761   0.504496    0.103821    0.103821   2.8e-17
+     0.070   0.368631   0.385614   0.245754    0.122242    0.122242   2.8e-17
+     0.080   0.480519   0.532468  -0.012987    0.146983    0.146983   2.8e-17
+     0.090   0.592408   0.679321  -0.271728    0.175389    0.175389   2.8e-17
+  hyperbola check at m=0.07: (A m^2 - 2 B m + C)/D = 0.01494306
+                             w'Sigma w             = 0.01494306</pre>
+<p>The closed-form frontier and six separate numerical optimisations agree to machine precision, and the hyperbola formula reproduces \(\mathbf{w}^\top\Sigma\mathbf{w}\) exactly. Note the first row: a \(4\%\) target lies below the GMV return of \(4.832\%\), so its portfolio is on the inefficient lower branch — the optimiser is happy to deliver it, which is why the efficient branch has to be identified by the analyst rather than by the solver.</p>
+<p><strong>Block 3 — the tangency portfolio and the capital allocation line.</strong></p>
+<pre><code>print()
+print("BLOCK 3 - the tangency portfolio and the capital allocation line")
+y = np.linalg.solve(Sigma, mu - rf*one)
+w_tan = y / y.sum()
+mu_t  = w_tan @ mu
+sd_t  = np.sqrt(w_tan @ Sigma @ w_tan)
+print(f"  Sigma^-1 (mu - rf 1) = {np.round(y, 6)}   sum {y.sum():.6f}")
+print(f"  closed form w_tan    = {np.round(w_tan, 8)}   sum {w_tan.sum():.8f}")
+print(f"  mu_tan {mu_t:.8f}   sigma_tan {sd_t:.8f}   Sharpe {(mu_t-rf)/sd_t:.8f}")
+
+neg_sharpe = lambda w: -(w @ mu - rf) / np.sqrt(w @ Sigma @ w)
+r = minimize(neg_sharpe, np.full(3, 1/3), method='SLSQP',
+             constraints=[{'type': 'eq', 'fun': lambda w: w.sum() - 1}],
+             options={'ftol': 1e-14, 'maxiter': 1000})
+print(f"  numerical max-Sharpe = {np.round(r.x, 8)}   Sharpe {-r.fun:.8f}")
+print(f"  largest weight disagreement: {np.abs(r.x - w_tan).max():.2e}")
+print(f"  Sharpe from the scalars, sqrt(C - 2 rf B + rf^2 A) = "
+      f"{np.sqrt(Cc - 2*rf*B + rf**2 * A):.8f}")
+
+print("  targeting 5% with cash plus the tangency portfolio, against the risky-only frontier:")
+m = 0.05
+a = (m - rf) / (mu_t - rf)
+w_front = frontier_weights(m)
+print(f"    CAL: {a:.6f} in the tangency portfolio, {1-a:.6f} in cash -&gt; sigma {a*sd_t:.6f}")
+print(f"    risky-only frontier portfolio                        -&gt; sigma "
+      f"{np.sqrt(w_front @ Sigma @ w_front):.6f}")
+print(f"    volatility saved for the same expected return: "
+      f"{np.sqrt(w_front @ Sigma @ w_front) - a*sd_t:.6f}")</code></pre>
+<pre class="expected-output">BLOCK 3 - the tangency portfolio and the capital allocation line
+  Sigma^-1 (mu - rf 1) = [1.289683 1.386243 0.444444]   sum 3.120370
+  closed form w_tan    = [0.41331072 0.44425604 0.14243323]   sum 1.00000000
+  mu_tan 0.07399322   sigma_tan 0.13154263   Sharpe 0.41046174
+  numerical max-Sharpe = [0.4133107  0.44425602 0.14243327]   Sharpe 0.41046174
+  largest weight disagreement: 3.93e-08
+  Sharpe from the scalars, sqrt(C - 2 rf B + rf^2 A) = 0.41046174
+  targeting 5% with cash plus the tangency portfolio, against the risky-only frontier:
+    CAL: 0.555625 in the tangency portfolio, 0.444375 in cash -> sigma 0.073088
+    risky-only frontier portfolio                        -> sigma 0.095451
+    volatility saved for the same expected return: 0.022363</pre>
+<p>Three routes to the same Sharpe ratio \(0.41046174\): the closed-form tangency weights, a direct numerical maximisation, and the scalar formula \(\sqrt{C-2r_fB+r_f^2A}\), which touches neither the weights nor the optimiser. The final lines quantify what the risk-free asset is worth: \(2.236\) percentage points of volatility at a \(5\%\) return target.</p>
+<p><strong>Block 4 — a realistic six-asset universe, unconstrained against constrained.</strong></p>
+<pre><code>print()
+print("BLOCK 4 - a realistic six-asset universe: unconstrained against constrained")
+names = ["UK equity", "US equity", "EM equity", "Japan equity", "IG credit", "Gilts"]
+mu6 = np.array([0.065, 0.075, 0.085, 0.060, 0.040, 0.030])
+sd6 = np.array([0.16,  0.17,  0.24,  0.18,  0.07,  0.06])
+C6  = np.array([[1.00, 0.95, 0.85, 0.88, 0.30, -0.15],
+                [0.95, 1.00, 0.88, 0.86, 0.28, -0.20],
+                [0.85, 0.88, 1.00, 0.82, 0.32, -0.10],
+                [0.88, 0.86, 0.82, 1.00, 0.25, -0.12],
+                [0.30, 0.28, 0.32, 0.25, 1.00,  0.85],
+                [-0.15,-0.20,-0.10,-0.12,0.85,  1.00]])
+S6 = np.outer(sd6, sd6) * C6
+one6 = np.ones(6)
+print(f"  smallest eigenvalue of Sigma: {np.linalg.eigvalsh(S6).min():.8f}  (positive definite)")
+
+sharpe6 = lambda w: (w @ mu6 - rf) / np.sqrt(w @ S6 @ w)
+w_unc = np.linalg.solve(S6, mu6 - rf*one6); w_unc /= w_unc.sum()
+
+budget = [{'type': 'eq', 'fun': lambda w: w.sum() - 1}]
+start  = np.full(6, 1/6)
+w_long = minimize(lambda w: -sharpe6(w), start, method='SLSQP', bounds=[(0, 1)]*6,
+                  constraints=budget, options={'ftol': 1e-14, 'maxiter': 2000}).x
+w_cap  = minimize(lambda w: -sharpe6(w), start, method='SLSQP', bounds=[(0, 0.35)]*6,
+                  constraints=budget, options={'ftol': 1e-14, 'maxiter': 2000}).x
+w_eq   = np.full(6, 1/6)
+
+print(f"  {'asset':&lt;13}" + "".join(f"{k:&gt;13}" for k in
+      ["unconstrained", "long-only", "cap 35%", "equal weight"]))
+for i, n in enumerate(names):
+    print(f"  {n:&lt;13}" + "".join(f"{w[i]:&gt;13.4f}" for w in (w_unc, w_long, w_cap, w_eq)))
+print(f"  {'expected ret':&lt;13}" + "".join(f"{w @ mu6:&gt;13.4f}" for w in (w_unc, w_long, w_cap, w_eq)))
+print(f"  {'volatility':&lt;13}" + "".join(f"{np.sqrt(w @ S6 @ w):&gt;13.4f}" for w in (w_unc, w_long, w_cap, w_eq)))
+print(f"  {'Sharpe':&lt;13}" + "".join(f"{sharpe6(w):&gt;13.4f}" for w in (w_unc, w_long, w_cap, w_eq)))
+print(f"  {'gross expos.':&lt;13}" + "".join(f"{np.abs(w).sum():&gt;13.4f}" for w in (w_unc, w_long, w_cap, w_eq)))</code></pre>
+<pre class="expected-output">BLOCK 4 - a realistic six-asset universe: unconstrained against constrained
+  smallest eigenvalue of Sigma: 0.00012511  (positive definite)
+  asset        unconstrained    long-only      cap 35% equal weight
+  UK equity          -0.1471       0.0000       0.0000       0.1667
+  US equity           0.7533       0.3525       0.3500       0.1667
+  EM equity          -0.0261       0.0000       0.0000       0.1667
+  Japan equity       -0.1831       0.0000       0.0000       0.1667
+  IG credit          -0.8703       0.0000       0.3000       0.1667
+  Gilts               1.4733       0.6475       0.3500       0.1667
+  expected ret        0.0431       0.0459       0.0488       0.0592
+  volatility          0.0515       0.0646       0.0733       0.1226
+  Sharpe              0.4490       0.4005       0.3923       0.3195
+  gross expos.        3.4532       1.0000       1.0000       1.0000</pre>
+<p><strong>Block 5 — the instability, measured.</strong> One expected return is nudged by half a percentage point and both problems are re-solved.</p>
+<pre><code>print()
+print("BLOCK 5 - how far the weights move when one expected return is nudged by 0.5pp")
+mu6b = mu6.copy(); mu6b[0] += 0.005          # UK equity: 6.5% -&gt; 7.0%
+w_unc_b = np.linalg.solve(S6, mu6b - rf*one6); w_unc_b /= w_unc_b.sum()
+sharpe6b = lambda w: (w @ mu6b - rf) / np.sqrt(w @ S6 @ w)
+w_long_b = minimize(lambda w: -sharpe6b(w), start, method='SLSQP', bounds=[(0, 1)]*6,
+                    constraints=budget, options={'ftol': 1e-14, 'maxiter': 2000}).x
+print(f"  {'asset':&lt;13}{'unc before':&gt;12}{'unc after':&gt;12}{'change':&gt;10}"
+      f"{'long before':&gt;13}{'long after':&gt;12}{'change':&gt;10}")
+for i, n in enumerate(names):
+    print(f"  {n:&lt;13}{w_unc[i]:&gt;12.4f}{w_unc_b[i]:&gt;12.4f}{w_unc_b[i]-w_unc[i]:&gt;10.4f}"
+          f"{w_long[i]:&gt;13.4f}{w_long_b[i]:&gt;12.4f}{w_long_b[i]-w_long[i]:&gt;10.4f}")
+print(f"  largest weight move, unconstrained: {np.abs(w_unc_b-w_unc).max():.4f}")
+print(f"  largest weight move, long-only:     {np.abs(w_long_b-w_long).max():.4f}")</code></pre>
+<pre class="expected-output">BLOCK 5 - how far the weights move when one expected return is nudged by 0.5pp
+  asset          unc before   unc after    change  long before  long after    change
+  UK equity         -0.1471      0.1277    0.2748       0.0000      0.0000    0.0000
+  US equity          0.7533      0.5588   -0.1945       0.3525      0.3525   -0.0000
+  EM equity         -0.0261     -0.0220    0.0041       0.0000      0.0000    0.0000
+  Japan equity      -0.1831     -0.2419   -0.0588       0.0000      0.0000    0.0000
+  IG credit         -0.8703     -0.9159   -0.0456       0.0000      0.0000    0.0000
+  Gilts              1.4733      1.4932    0.0199       0.6475      0.6475    0.0000
+  largest weight move, unconstrained: 0.2748
+  largest weight move, long-only:     0.0000</pre>
+<p>Half a percentage point of forecast — less than the standard error of any equity risk premium estimated from a century of data — moves the unconstrained UK weight by \(27.5\) percentage points, from a \(15\%\) short to a \(13\%\) long. The long-only portfolio does not move at all, because the binding zero bounds absorb the change entirely. That contrast is the single most useful thing in this lab.</p>
+
+<h2>Debugging task — the risk-free rate left out of the tangency formula</h2>
+<p>This is a <strong>debugging task</strong>. The code below is a deliberately broken version of block 3: it solves \(\Sigma\mathbf{h}=\boldsymbol\mu\) instead of \(\Sigma\mathbf{h}=\boldsymbol\mu-r_f\mathbf{1}\), forgetting that the tangency portfolio is defined by <em>excess</em> returns. The bug raises no error and returns a portfolio with sensible-looking weights. Run it, compare with block 3, and identify both the wrong line and the diagnostic symptom before opening the solution. <em>The output below is the output of the broken code as written.</em></p>
+<pre><code>print()
+print("broken tangency portfolio")
+h_bad = np.linalg.solve(Sigma, mu)          # &lt;-- suspect line
+w_bad = h_bad / h_bad.sum()
+mu_b  = w_bad @ mu
+sd_b  = np.sqrt(w_bad @ Sigma @ w_bad)
+print(f"  weights {np.round(w_bad, 6)}   sum {w_bad.sum():.6f}")
+print(f"  mean {mu_b:.6f}   volatility {sd_b:.6f}   Sharpe {(mu_b - rf)/sd_b:.6f}")
+print(f"  correct tangency Sharpe for comparison 0.410462")
+print(f"  shortfall {0.410462 - (mu_b - rf)/sd_b:.6f}")</code></pre>
+<pre class="expected-output">broken tangency portfolio
+  weights [0.29441  0.288199 0.417391]   sum 1.000000
+  mean 0.063366   volatility 0.109096   Sharpe 0.397508
+  correct tangency Sharpe for comparison 0.410462
+  shortfall 0.012954</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> <code>np.linalg.solve(Sigma, mu)</code> uses raw expected returns where excess returns belong. The tangency portfolio maximises \((\mathbf{w}^\top\boldsymbol\mu-r_f)/\sqrt{\mathbf{w}^\top\Sigma\mathbf{w}}\), and the first-order condition produces \(\mathbf{w}\propto\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})\). The correction is one edit:</p>
+<pre><code>h_bad = np.linalg.solve(Sigma, mu - rf*one)</code></pre>
+<p>With that line restored the block returns the weights \((0.413311,\ 0.444256,\ 0.142433)\) and Sharpe ratio \(0.410462\) of block 3.</p>
+<p><strong>The symptoms, in the order they should be spotted.</strong> First and decisively, the reported Sharpe ratio of \(0.397508\) is <em>below</em> the maximum \(0.410462\), and a portfolio claiming to maximise the Sharpe ratio cannot deliver less than another portfolio you can name. That check needs no theory: compute the objective at your answer, compute it at any competitor, and compare. Second, the weights lean too heavily towards the low-return asset. The broken formula treats gilts as though their whole \(4\%\) return were a reward for risk, when only \(2\%\) of it is; overstating the reward on the safest asset overweights it, which is why gilts move from \(14.24\%\) to \(41.74\%\), a shift of \(27.5\) percentage points. Third, the size of the error is deceptively small — \(0.0130\) of Sharpe ratio, about \(3\%\) — which is precisely what makes it dangerous: it is too small to notice by eye and large enough to matter over a mandate's life. Fourth, the bug is invisible at \(r_f=0\) and grows with the risk-free rate, so a version tested during a zero-rate period would pass and then fail once rates rose, which is the kind of latent defect worth being alert to.</p>
+<p><strong>The habit that prevents it.</strong> Build the excess-return vector once, as its own named variable — <code>excess = mu - rf*one</code> — and use it everywhere a risk premium is required: the tangency formula, the Sharpe ratio, the factor regressions of <a href="lesson-03-capm-factors-alpha-beta.html">lesson 3</a>. Then assert the optimum: <code>assert sharpe(w_tan) &gt;= sharpe(w_gmv)</code> and <code>assert sharpe(w_tan) &gt;= max(sharpe of each single asset)</code>. Both are one line and both would have caught this.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Truncating negative weights instead of re-optimising.</strong> Computing the unconstrained solution and then setting negative weights to zero and rescaling the rest is not the long-only optimum and can be substantially worse. On the six-asset universe the unconstrained tangency is \((-0.147,\ 0.753,\ -0.026,\ -0.183,\ -0.870,\ 1.473)\); truncating and rescaling gives \((0,\ 0.338305,\ 0,\ 0,\ 0,\ 0.661695)\) with Sharpe \(0.400300\), against the true constrained optimum \((0,\ 0.352485,\ 0,\ 0,\ 0,\ 0.647515)\) with \(0.400543\). Here the loss is small because the truncation happens to land near the right answer; in general it does not, and there is no way to know without solving the constrained problem. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Raw returns where excess returns belong.</strong> The tangency portfolio uses \(\boldsymbol\mu-r_f\mathbf{1}\), not \(\boldsymbol\mu\); the Sharpe ratio subtracts \(r_f\) from the numerator and not from the denominator; and the capital allocation line starts at \(r_f\) on the vertical axis. Using raw returns in the tangency formula costs \(0.0130\) of Sharpe ratio in the debugging task above and moves \(27.5\) percentage points of the portfolio into the safest asset. The related unit error is annualisation: an annual \(r_f\) against a monthly \(\Sigma\) misprices every excess return by a factor of twelve. Mistake-pattern id: <code>compounding-convention</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Confusing the three portfolios.</strong> The GMV portfolio minimises variance and ignores \(\boldsymbol\mu\) entirely; the frontier portfolio at target \(m\) minimises variance subject to a return; the tangency portfolio maximises the Sharpe ratio and exists only once a risk-free rate is specified. They coincide only in degenerate cases. Two signs of the confusion: quoting expected returns as an input to a GMV calculation, and quoting a "tangency portfolio" without saying what \(r_f\) was assumed — the tangency weights change whenever \(r_f\) does, which is worth demonstrating to yourself once. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reporting the unconstrained optimum as an answer.</strong> A portfolio with \(345\%\) gross exposure, financed at the risk-free rate, whose weights swing by \(27\) percentage points when one input moves by \(0.5\) percentage points, is a mathematical object rather than an investment proposal. Presenting it without the constraint analysis and the sensitivity table is the commonest failure in student and practitioner work alike. Report the constrained solution, the Sharpe shortfall against the unconstrained one, and the perturbation experiment — all three, every time. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The truncation trap survives because the closed form is available and the constrained problem is not, so the mind substitutes the easier operation for the harder one. The repair is procedural: decide whether constraints exist <em>before</em> reaching for a formula, and if they do, do not compute the closed form at all except as a diagnostic. The self-check is the KKT condition — at a valid long-only optimum, every excluded asset must have non-positive alpha against the chosen portfolio. Computing those alphas takes one line and either confirms the answer or names the asset that should have been included.</p>
+<p>The excess-return trap persists because \(\boldsymbol\mu\) and \(\boldsymbol\mu-r_f\mathbf{1}\) look alike in code and the wrong one still produces a plausible portfolio. Two habits close it. Name the excess-return vector explicitly and never re-derive it inline. And assert the optimality property that defines the object: a tangency portfolio must have a Sharpe ratio at least as high as the GMV portfolio, at least as high as every single asset, and at least as high as anything else you have computed. In the worked example the tangency Sharpe is \(0.410462\) against \(0.350\), \(0.333\) and \(0.200\) for the three assets and \(0.297\) for the GMV portfolio, so the assertion has real content.</p>
+<p>The confusion between the three portfolios is a definitional problem, and definitional problems yield to a written sentence. Before computing, write down which quantity is being minimised or maximised and which constraints are attached. If the sentence contains no expected returns, the answer cannot contain any either. If the sentence contains a risk-free rate, the answer must change when that rate changes. Those two implications catch most misidentifications before any arithmetic happens.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>\(\Sigma\) validated as positive definite before any optimisation; Cholesky attempted.</li>
+<li>Linear systems solved (\(\Sigma\mathbf{z}=\mathbf{1}\), \(\Sigma\mathbf{v}=\boldsymbol\mu\)) rather than \(\Sigma^{-1}\) formed.</li>
+<li>GMV weights normalised to sum to one; \(\Sigma\mathbf{w}_{\text{GMV}}\) checked to have equal entries, each equal to \(\sigma^2_{\text{GMV}}\).</li>
+<li>Scalars \(A,B,C,D\) computed, \(D>0\) confirmed, and the identities \(B/A=\mu_{\text{GMV}}\) and \(1/A=\sigma^2_{\text{GMV}}\) verified.</li>
+<li>Frontier weights checked against both constraints: weights summing to one, mean equal to the target.</li>
+<li>Frontier variance cross-checked two ways: \(\mathbf{w}^\top\Sigma\mathbf{w}\) and \((Am^2-2Bm+C)/D\).</li>
+<li>Efficient branch identified explicitly — targets below \(B/A\) are on the inefficient branch and the solver will not say so.</li>
+<li>Excess returns \(\boldsymbol\mu-r_f\mathbf{1}\) built once as a named quantity and used for the tangency portfolio and every Sharpe ratio.</li>
+<li>Tangency Sharpe checked against \(\sqrt{C-2r_fB+r_f^2A}\) and confirmed to exceed the GMV portfolio's and every single asset's.</li>
+<li>Condition \(r_f<\mu_{\text{GMV}}\) checked, so that \(B-r_fA>0\) and the tangency portfolio is a long position in the efficient branch.</li>
+<li>Investor placed on the CAL with an explicit \(a\), and \(a>1\) flagged as borrowing.</li>
+<li>Real constraints imposed and the problem re-solved numerically; long-only optimality confirmed by non-positive alphas on excluded assets.</li>
+<li>Sharpe shortfall of the constrained solution against the unconstrained one reported as the price of investability.</li>
+<li>Each expected return perturbed by a plausible estimation error and the weight movement reported alongside the optimum.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Minimum-variance problem</td><td>\(\min\tfrac12\mathbf{w}^\top\Sigma\mathbf{w}\) s.t. \(\mathbf{1}^\top\mathbf{w}=1,\ \boldsymbol\mu^\top\mathbf{w}=m\)</td><td>convex; unique solution when \(\Sigma\succ0\)</td></tr>
+<tr><td>GMV portfolio</td><td>\(\mathbf{w}_{\text{GMV}}=\Sigma^{-1}\mathbf{1}/(\mathbf{1}^\top\Sigma^{-1}\mathbf{1})\)</td><td>contains no expected returns</td></tr>
+<tr><td>GMV variance</td><td>\(\sigma^2_{\text{GMV}}=1/A\); equals the multiplier \(\lambda\)</td><td>\(\Sigma\mathbf{w}_{\text{GMV}}=\lambda\mathbf{1}\): all betas equal 1</td></tr>
+<tr><td>Two-asset GMV</td><td>\(w_A^\star=\dfrac{\sigma_B^2-\sigma_{AB}}{\sigma_A^2+\sigma_B^2-2\sigma_{AB}}\)</td><td>corollary of the matrix formula</td></tr>
+<tr><td>Frontier scalars</td><td>\(A=\mathbf{1}^\top\Sigma^{-1}\mathbf{1},\ B=\mathbf{1}^\top\Sigma^{-1}\boldsymbol\mu,\ C=\boldsymbol\mu^\top\Sigma^{-1}\boldsymbol\mu,\ D=AC-B^2\)</td><td>\(D>0\) unless \(\boldsymbol\mu\propto\mathbf{1}\)</td></tr>
+<tr><td>Frontier weights</td><td>\(\mathbf{w}(m)=\frac{C-Bm}{D}\Sigma^{-1}\mathbf{1}+\frac{Am-B}{D}\Sigma^{-1}\boldsymbol\mu\)</td><td>affine in \(m\)</td></tr>
+<tr><td>Variance hyperbola</td><td>\(\sigma^2(m)=(Am^2-2Bm+C)/D\)</td><td>vertex at \(m=B/A\), \(\sigma^2=1/A\)</td></tr>
+<tr><td>Two-fund separation</td><td>\(\mathbf{w}(m)=(1-\theta)\mathbf{w}(m_1)+\theta\mathbf{w}(m_2)\), \(\theta=\frac{m-m_1}{m_2-m_1}\)</td><td>follows from affinity in \(m\)</td></tr>
+<tr><td>Capital allocation line</td><td>\(\mu=r_f+\text{SR}\cdot\sigma\), \(\text{SR}=(\mu_p-r_f)/\sigma_p\)</td><td>\(a>1\) means borrowing at \(r_f\)</td></tr>
+<tr><td>Tangency portfolio</td><td>\(\mathbf{w}_{\text{tan}}=\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})/[\mathbf{1}^\top\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})]\)</td><td>needs \(r_f<\mu_{\text{GMV}}\)</td></tr>
+<tr><td>Maximum Sharpe ratio</td><td>\(\sqrt{(\boldsymbol\mu-r_f\mathbf{1})^\top\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})}=\sqrt{C-2r_fB+r_f^2A}\)</td><td>the Hansen–Jagannathan quantity</td></tr>
+<tr><td>Tangency moments</td><td>\(\mu_{\text{tan}}=\frac{C-r_fB}{B-r_fA}\), \(\sigma^2_{\text{tan}}=\frac{C-2r_fB+r_f^2A}{(B-r_fA)^2}\)</td><td>both undefined at \(r_f=\mu_{\text{GMV}}\)</td></tr>
+<tr><td>Two-asset tangency</td><td>\(w_A^\star=\dfrac{(\mu_A-r_f)\sigma_B^2-(\mu_B-r_f)\sigma_{AB}}{(\mu_A-r_f)\sigma_B^2+(\mu_B-r_f)\sigma_A^2-(\mu_A+\mu_B-2r_f)\sigma_{AB}}\)</td><td>can be negative — a corner in the long-only problem</td></tr>
+<tr><td>Position on the CAL</td><td>\(a=\dfrac{m^\star-r_f}{\mu_{\text{tan}}-r_f}\) or \(a=\dfrac{\sigma^\star}{\sigma_{\text{tan}}}\)</td><td>same portfolio, different scale</td></tr>
+<tr><td>Long-only optimality (KKT)</td><td>excluded asset \(i\) stays out iff \(\alpha_i=(\mu_i-r_f)-\beta_{i}(\mu_p-r_f)\le0\)</td><td>\(\beta_i\) measured against the chosen portfolio</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Read an efficient frontier as a conditional statement: <em>if</em> the expected returns, volatilities and correlations are exactly these numbers, and <em>if</em> weights are unrestricted, and <em>if</em> variance is the right measure of risk, then this is the best available. Each of the three conditions fails in practice, and the failures are of different kinds. The inputs are estimates with large errors, particularly \(\boldsymbol\mu\), and the optimiser magnifies rather than averages those errors — <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a> shows that the sampling error in an expected return propagates through \(\Sigma^{-1}\) in a way that makes the weights far less reliable than the inputs. The unrestricted-weights assumption fails by mandate and by market structure. And variance is symmetric, so the frontier is indifferent between a portfolio that occasionally gains \(20\%\) and one that occasionally loses \(20\%\); the asymmetric measures are taken up in <a href="lesson-05-fixed-income-risk-var-attribution.html">lesson 5</a>.</p>
+<p>Three further limitations to state whenever this apparatus is used. It is a <strong>single-period</strong> model: there is no rebalancing, no turnover cost and no path — an investor who must not fall below a funding level during the period is solving a different problem, closer to the dynamic programme of <a href="../../year-2/operations-research/lesson-05-dynamic-programming-bellman.html">Operations Research lesson 5</a>. It assumes <strong>borrowing and lending at the same rate</strong>, which no investor faces; with a borrowing rate above \(r_f\) the capital allocation line kinks at the tangency point and there are two tangency portfolios, one for lenders and a more aggressive one for borrowers. And it treats \(\Sigma\) as <strong>known and constant</strong>, whereas correlations rise in stress, so a portfolio optimised on calm-period estimates is less diversified than it appears exactly when that matters.</p>
+<p>The honest summary is that mean-variance optimisation is far more valuable as a way of thinking than as a machine for producing weights. The concepts it supplies — that risk is contributed rather than owned, that only covariance with what you already hold matters, that there is one best risky portfolio once cash exists — survive every criticism above. The specific weight vector does not.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Derive the global minimum-variance portfolio for \(N\) assets by Lagrange, stating where positive definiteness is used and why the stationary point is a global minimum. Then, for two assets with \(\sigma_A=24\%\), \(\sigma_B=12\%\) and \(\rho=0.30\): (a) compute \(\sigma_{AB}\); (b) compute the GMV weight on \(A\); (c) compute the GMV volatility; (d) compare with holding \(B\) alone and comment.</li>
+<li>Three assets have \(\boldsymbol\sigma=(0.25,\ 0.20,\ 0.10)^\top\) and correlations \(\rho_{12}=0.5\), \(\rho_{13}=0.3\), \(\rho_{23}=0.4\). (a) Build \(\Sigma\) and write \(M=10^4\Sigma\). (b) Solve \(M\mathbf{y}=\mathbf{1}\) by Gaussian elimination, showing every row operation. (c) Give \(\mathbf{w}_{\text{GMV}}\) and \(\sigma_{\text{GMV}}\). (d) With \(\boldsymbol\mu=(0.10,\ 0.08,\ 0.045)^\top\), compute \(\mu_{\text{GMV}}\) and the scalars \(A\) and \(B\), and verify \(B/A=\mu_{\text{GMV}}\).</li>
+<li>Using the universe of question 2 with \(\boldsymbol\mu=(0.10,\ 0.08,\ 0.045)^\top\), \(A=101.596774\), \(B=4.884677\), \(C=0.297218\) and \(D=6.336290\): (a) compute the frontier variance and volatility at \(m=9\%\); (b) compute \(\lambda\) and \(\gamma\) at that target; (c) state whether \(m=9\%\) is on the efficient branch and justify it; (d) compute the volatility at \(m=4\%\) and explain why it is not efficient despite being on the frontier.</li>
+<li>Derive the tangency portfolio by maximising the Sharpe ratio, stating explicitly where the scale-invariance of the objective is used. Then, for two assets with \(\mu_A=9\%\), \(\sigma_A=20\%\), \(\mu_B=4\%\), \(\sigma_B=10\%\), \(\rho=0.2\) and \(r_f=2\%\): (a) compute \(\sigma_{AB}\); (b) compute the tangency weights; (c) compute the tangency mean, volatility and Sharpe ratio; (d) compare with each asset held alone.</li>
+<li>A pension fund faces \(r_f=2\%\) and the tangency portfolio of the central worked example, with \(\mu_{\text{tan}}=7.3993\%\) and \(\sigma_{\text{tan}}=13.1543\%\). (a) It targets \(10\%\) volatility: compute the allocation to the tangency portfolio, the cash weight, and the resulting expected return. (b) It instead targets \(18\%\) volatility: repeat, and say how the position is financed. (c) For each case, compare the expected return with the risky-only frontier portfolio at the same volatility, given that the frontier requires \(10.5344\%\) volatility for a \(6.1046\%\) return and \(18.7056\%\) for \(9.3883\%\). (d) State one assumption behind part (b) that fails in practice.</li>
+<li>Two assets have \(\mu_A=5\%\), \(\sigma_A=20\%\), \(\mu_B=6\%\), \(\sigma_B=12\%\), \(\rho=0.8\) and \(r_f=2\%\). (a) Compute the unconstrained tangency weights. (b) Compute its expected return, volatility and Sharpe ratio. (c) Solve the long-only problem and state the optimum. (d) Verify the long-only answer with the KKT condition on the excluded asset, and explain in words why asset \(A\) is excluded despite having a positive risk premium.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>The derivation.</em> Minimise \(\tfrac12\mathbf{w}^\top\Sigma\mathbf{w}\) subject to \(\mathbf{1}^\top\mathbf{w}=1\). Form \(\mathcal{L}=\tfrac12\mathbf{w}^\top\Sigma\mathbf{w}-\lambda(\mathbf{1}^\top\mathbf{w}-1)\). Since \(\Sigma\) is symmetric, \(\nabla_{\mathbf{w}}(\tfrac12\mathbf{w}^\top\Sigma\mathbf{w})=\Sigma\mathbf{w}\), so the first-order condition is \(\Sigma\mathbf{w}=\lambda\mathbf{1}\). <strong>Positive definiteness is used here</strong>: it guarantees \(\Sigma^{-1}\) exists, giving \(\mathbf{w}=\lambda\Sigma^{-1}\mathbf{1}\). Imposing the constraint, \(\lambda\mathbf{1}^\top\Sigma^{-1}\mathbf{1}=1\), so \(\lambda=1/A\) with \(A=\mathbf{1}^\top\Sigma^{-1}\mathbf{1}\), and \(\mathbf{w}_{\text{GMV}}=\Sigma^{-1}\mathbf{1}/A\). <strong>Positive definiteness is used a second time</strong> for the global claim: the Hessian of the objective is \(\Sigma\succ0\), so the objective is strictly convex; the feasible set is affine and hence convex; a strictly convex function on a convex set has at most one minimiser and any stationary point is it. No second-order condition needs checking beyond that.</p>
+<p><em>(a)</em> \(\sigma_{AB}=0.30(0.24)(0.12)=0.30(0.0288)=0.008640\).</p>
+<p><em>(b)</em> \(w_A^\star=\dfrac{\sigma_B^2-\sigma_{AB}}{\sigma_A^2+\sigma_B^2-2\sigma_{AB}}=\dfrac{0.014400-0.008640}{0.057600+0.014400-0.017280}=\dfrac{0.005760}{0.054720}=0.105263\). So \(10.526\%\) in \(A\), \(89.474\%\) in \(B\).</p>
+<p><em>(c)</em> \(\sigma_p^2=(0.105263)^2(0.057600)+(0.894737)^2(0.014400)+2(0.105263)(0.894737)(0.008640)=0.000638+0.011528+0.001627=0.013794\) (exactly \(0.01379368\)), so \(\sigma_p=\sqrt{0.01379368}=0.117447\), that is \(11.745\%\).</p>
+<p><em>(d)</em> Holding \(B\) alone gives \(12.000\%\). The GMV portfolio is \(0.255\) percentage points lower — a real but modest gain, because the correlation is positive and \(A\) is twice as volatile as \(B\). The general point: the GMV portfolio always weakly beats every single asset (it is the minimum over a set that contains them), but the margin is small when one asset is much safer than the others and the correlations are positive. It is also worth noting that no expected returns were used anywhere in parts (a) to (c) — that is the defining feature of this portfolio.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(\sigma_{11}=0.25^2=0.062500\); \(\sigma_{22}=0.20^2=0.040000\); \(\sigma_{33}=0.10^2=0.010000\); \(\sigma_{12}=0.5(0.25)(0.20)=0.025000\); \(\sigma_{13}=0.3(0.25)(0.10)=0.007500\); \(\sigma_{23}=0.4(0.20)(0.10)=0.008000\). Hence</p>
+$$\Sigma=\begin{pmatrix}0.062500&0.025000&0.007500\\0.025000&0.040000&0.008000\\0.007500&0.008000&0.010000\end{pmatrix},\qquad M=10^4\Sigma=\begin{pmatrix}625&250&75\\250&400&80\\75&80&100\end{pmatrix}.$$
+<p><em>(b)</em> Solve \(M\mathbf{y}=\mathbf{1}\). Row 2 minus \(\tfrac{250}{625}=0.4\) times row 1: \(400-0.4(250)=400-100=300\); \(80-0.4(75)=80-30=50\); right-hand side \(1-0.4=0.6\). Row 3 minus \(\tfrac{75}{625}=0.12\) times row 1: \(80-0.12(250)=80-30=50\); \(100-0.12(75)=100-9=91\); right-hand side \(1-0.12=0.88\). So</p>
+$$300y_2+50y_3=0.6,\qquad 50y_2+91y_3=0.88 .$$
+<p>Second minus \(\tfrac{50}{300}=\tfrac16\) times the first: \(91-\tfrac16(50)=91-8.333333=82.666667\) and \(0.88-\tfrac16(0.6)=0.88-0.100000=0.780000\). Hence \(y_3=0.780000/82.666667=0.00943548\). Back-substituting, \(300y_2=0.6-50(0.00943548)=0.6-0.471774=0.128226\), so \(y_2=0.00042742\). Then \(625y_1=1-250(0.00042742)-75(0.00943548)=1-0.106855-0.707661=0.185484\), so \(y_1=0.00029677\).</p>
+<p><em>(c)</em> \(\mathbf{1}^\top\mathbf{y}=0.00029677+0.00042742+0.00943548=0.01015968\), so \(\mathbf{w}_{\text{GMV}}=(0.029211,\ 0.042070,\ 0.928719)^\top\), summing to \(1.000000\) ✓. Then \(A=10^4(0.01015968)=101.596774\) and \(\sigma_{\text{GMV}}=\sqrt{1/A}=\sqrt{0.00984283}=0.099211\), that is \(9.921\%\).</p>
+<p><em>(d)</em> \(\mu_{\text{GMV}}=0.029211(0.10)+0.042070(0.08)+0.928719(0.045)=0.002921+0.003366+0.041792=0.048079\), that is \(4.808\%\). Solving \(\Sigma\mathbf{v}=\boldsymbol\mu\) gives \(B=\mathbf{1}^\top\mathbf{v}=4.884677\), so \(B/A=4.884677/101.596774=0.048079=\mu_{\text{GMV}}\) ✓. The identity holds because \(\mu_{\text{GMV}}=\boldsymbol\mu^\top\Sigma^{-1}\mathbf{1}/(\mathbf{1}^\top\Sigma^{-1}\mathbf{1})\) is exactly \(B/A\) by definition of the two scalars.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> \(\sigma^2(0.09)=\dfrac{A(0.09)^2-2B(0.09)+C}{D}=\dfrac{101.596774(0.0081)-2(4.884677)(0.09)+0.297218}{6.336290}\). Term by term: \(101.596774(0.0081)=0.822934\); \(2(4.884677)(0.09)=0.879242\); so the numerator is \(0.822934-0.879242+0.297218=0.240910\), and \(\sigma^2=0.240910/6.336290=0.038021\). Hence \(\sigma=\sqrt{0.03802062}=0.194989\), that is \(19.499\%\).</p>
+<p><em>(b)</em> \(\lambda=\dfrac{C-Bm}{D}=\dfrac{0.297218-4.884677(0.09)}{6.336290}=\dfrac{0.297218-0.439621}{6.336290}=\dfrac{-0.142403}{6.336290}=-0.022474\). \(\gamma=\dfrac{Am-B}{D}=\dfrac{101.596774(0.09)-4.884677}{6.336290}=\dfrac{9.143710-4.884677}{6.336290}=\dfrac{4.259033}{6.336290}=0.672165\). (For reference, the resulting weights are \((0.536082,\ 0.443299,\ 0.020619)^\top\), summing to one.)</p>
+<p><em>(c)</em> Yes. The efficient branch is \(m\ge B/A=0.048079\), and \(0.09>0.048079\). Equivalently \(\gamma=0.672165>0\): the multiplier on the return constraint is positive, meaning that relaxing the target downwards would reduce variance, which is the signature of the upper branch.</p>
+<p><em>(d)</em> \(\sigma^2(0.04)=\dfrac{101.596774(0.0016)-2(4.884677)(0.04)+0.297218}{6.336290}=\dfrac{0.162555-0.390774+0.297218}{6.336290}=\dfrac{0.068998}{6.336290}=0.010889\), so \(\sigma=0.104352\), that is \(10.435\%\). It is on the frontier — it is the least-risky way to achieve exactly \(4\%\) — but it is not efficient, because the GMV portfolio delivers a higher return (\(4.808\%\)) at a lower volatility (\(9.921\%\)). It is dominated on both dimensions at once, which is the definition of inefficiency. The optimiser will nevertheless return it without complaint, which is why the efficient branch must be identified by the analyst.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>The derivation.</em> Maximise \(S(\mathbf{w})=\mathbf{w}^\top\mathbf{e}/(\mathbf{w}^\top\Sigma\mathbf{w})^{1/2}\) with \(\mathbf{e}=\boldsymbol\mu-r_f\mathbf{1}\), subject to \(\mathbf{1}^\top\mathbf{w}=1\). <strong>Scale invariance is used at the start:</strong> replacing \(\mathbf{w}\) by \(c\mathbf{w}\) for \(c>0\) multiplies the numerator by \(c\) and the denominator by \(c\), leaving \(S\) unchanged, so the budget constraint restricts only the scale and not the direction. Drop it, maximise freely, and normalise afterwards. Differentiating with the quotient and chain rules,</p>
+<p>\(\nabla S=\dfrac{\mathbf{e}}{(\mathbf{w}^\top\Sigma\mathbf{w})^{1/2}}-\dfrac{(\mathbf{w}^\top\mathbf{e})\Sigma\mathbf{w}}{(\mathbf{w}^\top\Sigma\mathbf{w})^{3/2}}=\mathbf{0}\).</p>
+<p>Multiply by \((\mathbf{w}^\top\Sigma\mathbf{w})^{3/2}>0\): \((\mathbf{w}^\top\Sigma\mathbf{w})\mathbf{e}=(\mathbf{w}^\top\mathbf{e})\Sigma\mathbf{w}\). Both bracketed quantities are scalars, so \(\Sigma\mathbf{w}\propto\mathbf{e}\) and hence \(\mathbf{w}\propto\Sigma^{-1}\mathbf{e}\). Imposing \(\mathbf{1}^\top\mathbf{w}=1\) gives \(\mathbf{w}_{\text{tan}}=\Sigma^{-1}\mathbf{e}/(\mathbf{1}^\top\Sigma^{-1}\mathbf{e})\).</p>
+<p><em>(a)</em> \(\sigma_{AB}=0.2(0.20)(0.10)=0.004000\).</p>
+<p><em>(b)</em> Excess returns are \(\mu_A-r_f=0.07\) and \(\mu_B-r_f=0.02\). Using the two-asset formula, the unnormalised entries are \(n_A=(\mu_A-r_f)\sigma_B^2-(\mu_B-r_f)\sigma_{AB}=0.07(0.010000)-0.02(0.004000)=0.000700-0.000080=0.000620\) and \(n_B=(\mu_B-r_f)\sigma_A^2-(\mu_A-r_f)\sigma_{AB}=0.02(0.040000)-0.07(0.004000)=0.000800-0.000280=0.000520\). Their sum is \(0.001140\), so \(w_A=0.000620/0.001140=0.543860\) and \(w_B=0.456140\).</p>
+<p><em>(c)</em> \(\mu_{\text{tan}}=0.543860(0.09)+0.456140(0.04)=0.048947+0.018246=0.067193\), that is \(6.719\%\). \(\sigma^2=(0.543860)^2(0.040000)+(0.456140)^2(0.010000)+2(0.543860)(0.456140)(0.004000)=0.011831+0.002081+0.001985=0.015897\) (exactly \(0.01589658\)), so \(\sigma=0.126082\), that is \(12.608\%\). Sharpe ratio \(=(0.067193-0.020000)/0.126082=0.047193/0.126082=0.374305\).</p>
+<p><em>(d)</em> Asset \(A\) alone has Sharpe \((0.09-0.02)/0.20=0.350000\); asset \(B\) alone has \((0.04-0.02)/0.10=0.200000\). The combination's \(0.374305\) exceeds both, which it must, since each single asset is a feasible point of the maximisation. The gain over the better single asset is \(0.024305\), about \(7\%\) — modest here because the correlation is positive and \(B\)'s Sharpe ratio is much lower, so there is limited diversification to harvest.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> On the capital allocation line the volatility is \(a\sigma_{\text{tan}}\), so \(a=\sigma^\star/\sigma_{\text{tan}}=0.10/0.131543=0.760210\). The cash weight is \(1-a=0.239790\). The expected return is \(r_f+a(\mu_{\text{tan}}-r_f)=0.02+0.760210(0.053993)=0.02+0.041046=0.061046\), that is \(6.105\%\).</p>
+<p><em>(b)</em> \(a=0.18/0.131543=1.368378\), so the cash weight is \(1-a=-0.368378\): the fund borrows \(36.84\%\) of its value at the risk-free rate and invests \(136.84\%\) in the tangency portfolio. The expected return is \(0.02+1.368378(0.053993)=0.02+0.073883=0.093883\), that is \(9.388\%\).</p>
+<p><em>(c)</em> At \(10\%\) volatility the CAL delivers \(6.1046\%\), while the risky-only frontier needs \(10.5344\%\) volatility to deliver the same \(6.1046\%\) — so at a fixed \(10\%\) volatility the risky-only route delivers less. At \(18\%\) volatility the CAL delivers \(9.3883\%\), while the frontier needs \(18.7056\%\) for that return. In both cases the CAL dominates, and by construction: the line is tangent to the frontier and lies above it everywhere except at the single point of tangency, \(\mu=7.399\%\) and \(\sigma=13.154\%\).</p>
+<p><em>(d)</em> Part (b) assumes the fund can borrow at the risk-free rate. No investor can: borrowing costs more than lending, so the capital allocation line kinks downward at the tangency point, and the correct leveraged portfolio is the tangency portfolio computed with the <em>borrowing</em> rate, which is a different and more conservative portfolio. Other valid answers: leverage requires posting collateral, which can be called at the worst moment; and mandates commonly prohibit borrowing outright.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> \(\sigma_{AB}=0.8(0.20)(0.12)=0.019200\). Excess returns are \(0.03\) and \(0.04\). Then \(n_A=0.03(0.014400)-0.04(0.019200)=0.000432-0.000768=-0.000336\) and \(n_B=0.04(0.040000)-0.03(0.019200)=0.001600-0.000576=0.001024\), with sum \(0.000688\). So \(w_A=-0.000336/0.000688=-0.488372\) and \(w_B=1.488372\). The unconstrained tangency portfolio shorts \(A\) by \(48.84\%\) of the fund.</p>
+<p><em>(b)</em> \(\mu=-0.488372(0.05)+1.488372(0.06)=-0.024419+0.089302=0.064884\), that is \(6.488\%\). \(\sigma^2=(-0.488372)^2(0.040000)+(1.488372)^2(0.014400)+2(-0.488372)(1.488372)(0.019200)=0.009540+0.031901-0.027913=0.013528\) (exactly \(0.01352774\)), so \(\sigma=0.116309\), that is \(11.631\%\). Sharpe \(=(0.064884-0.020000)/0.116309=0.044884/0.116309=0.385901\).</p>
+<p><em>(c)</em> With \(w_A\ge0\) imposed, the objective is maximised at the boundary \(w_A=0\), giving \(w_B=1\): the whole fund in \(B\). Its Sharpe ratio is \((0.06-0.02)/0.12=0.333333\). A search over \(w_A\in[0,1]\) on a grid of \(100{,}001\) points confirms the maximum is attained at \(w_A=0\) with Sharpe \(0.333333\), and the loss against the unconstrained \(0.385901\) is \(0.052568\), about \(13.6\%\).</p>
+<p><em>(d)</em> The KKT test: at the chosen portfolio (here \(B\) alone), an excluded asset stays excluded if its alpha is non-positive. The beta of \(A\) against \(B\) is \(\beta=\sigma_{AB}/\sigma_B^2=0.019200/0.014400=1.333333\), so \(\alpha_A=(\mu_A-r_f)-\beta(\mu_B-r_f)=0.03-1.333333(0.04)=0.03-0.053333=-0.023333\), which is negative ✓. In words: \(A\) earns a \(3\%\) risk premium, but it moves \(1.33\) times as much as \(B\) in the same direction, so the same exposure could be obtained by holding \(1.33\) units of \(B\) and earning \(5.33\%\). Asset \(A\) is not bad in isolation — its Sharpe ratio is \(0.15\) — it is bad <em>relative to what \(B\) already provides</em>. That is the marginal criterion of <a href="lesson-01-portfolio-mathematics-matrix-form.html">lesson 1</a> reappearing as an optimality condition, and it is the same algebra that becomes the security market line in <a href="lesson-03-capm-factors-alpha-beta.html">lesson 3</a>.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y3-investment-and-portfolio-management" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y3-investment-and-portfolio-management-l02-check",
+  "title": "Confidence check: minimum variance, the frontier and tangency",
+  "questions": [
+    { "type": "numeric",
+      "q": "Two assets have volatilities 30% and 15% with correlation 0.25. Compute the global minimum-variance weight on the 30% asset, as a decimal to 3 d.p.",
+      "answer": 0.125, "tolerance": 0.002,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\sigma_{AB}=0.25(0.30)(0.15)=0.01125\\). Then \\(w_A^\\star=\\frac{\\sigma_B^2-\\sigma_{AB}}{\\sigma_A^2+\\sigma_B^2-2\\sigma_{AB}}=\\frac{0.0225-0.01125}{0.09+0.0225-0.0225}=\\frac{0.01125}{0.09}=0.125\\). The resulting portfolio volatility is \\(\\sqrt{0.02109375}=14.524\\%\\), below the safer asset's own 15%. Answering 0.333 uses inverse volatilities, which is a different (risk-parity) rule; answering 0.875 gives the weight on the other asset." },
+    { "type": "mc",
+      "q": "Which statement about the global minimum-variance portfolio \\(\\Sigma^{-1}\\mathbf{1}/(\\mathbf{1}^\\top\\Sigma^{-1}\\mathbf{1})\\) is correct?",
+      "choices": ["It requires no expected-return forecasts, and at the optimum every asset has the same covariance with the portfolio",
+                  "It requires expected returns, which enter through \\(\\Sigma^{-1}\\)",
+                  "It is the portfolio with the highest Sharpe ratio among risky assets",
+                  "It always assigns the largest weight to the least volatile asset"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "notation-misread", "conditions-ignored"],
+      "explain": "The formula contains \\(\\Sigma\\) and \\(\\mathbf{1}\\) and no \\(\\boldsymbol\\mu\\), which is its defining practical advantage: covariances are estimated far more reliably than means. The first-order condition \\(\\Sigma\\mathbf{w}=\\lambda\\mathbf{1}\\) says every asset's covariance with the portfolio equals \\(\\lambda=\\sigma^2_{\\text{GMV}}\\), so every beta against the GMV portfolio is exactly one — a useful arithmetic check. The highest-Sharpe portfolio is the tangency portfolio, which does need \\(\\boldsymbol\\mu\\) and \\(r_f\\). And the largest weight need not go to the least volatile asset: a moderately volatile asset with strongly negative correlations can attract more, since it is covariance that the formula responds to." },
+    { "type": "numeric",
+      "q": "Two assets have \\(\\mu_A=8\\%\\), \\(\\sigma_A=20\\%\\), \\(\\mu_B=3\\%\\), \\(\\sigma_B=8\\%\\), correlation 0.1 and \\(r_f=2\\%\\). Compute the tangency weight on A, as a decimal to 3 d.p.",
+      "answer": 0.548, "tolerance": 0.003,
+      "pattern": "compounding-convention",
+      "explain": "\\(\\sigma_{AB}=0.1(0.20)(0.08)=0.0016\\); excess returns are \\(0.06\\) and \\(0.01\\). Unnormalised, \\(n_A=(0.06)(0.0064)-(0.01)(0.0016)=0.000384-0.000016=0.000368\\) and \\(n_B=(0.01)(0.04)-(0.06)(0.0016)=0.0004-0.000096=0.000304\\), summing to \\(0.000672\\). So \\(w_A=0.000368/0.000672=0.547619\\). Using raw returns instead of excess returns is the standard error here and changes the answer materially; the risk-free rate must be subtracted before, not after." },
+    { "type": "numeric",
+      "q": "The tangency portfolio has expected return 9% and volatility 16%, and the risk-free rate is 3%. An investor targets 12% volatility using cash and the tangency portfolio. What expected return do they achieve, in per cent to 2 d.p.?",
+      "answer": 7.50, "tolerance": 0.02,
+      "pattern": "units-scaling",
+      "explain": "The allocation is \\(a=\\sigma^\\star/\\sigma_{\\text{tan}}=0.12/0.16=0.75\\), with \\(0.25\\) in cash. The expected return is \\(r_f+a(\\mu_{\\text{tan}}-r_f)=0.03+0.75(0.06)=0.03+0.045=0.075\\), that is \\(7.50\\%\\). Equivalently, the capital allocation line has slope \\((0.09-0.03)/0.16=0.375\\), so \\(\\mu=0.03+0.375(0.12)=0.075\\). Answering 6.75% applies the fraction to the whole expected return rather than to the risk premium, which forgets that the cash portion still earns \\(r_f\\)." },
+    { "type": "mc",
+      "q": "On a six-asset universe the unconstrained tangency portfolio has 345% gross exposure and a Sharpe ratio of 0.449, while the long-only optimum has 100% gross exposure and 0.401. Raising one expected return by 0.5pp moves the unconstrained weights by up to 27 percentage points and the long-only weights not at all. What is the right conclusion?",
+      "choices": ["The unconstrained portfolio is better and should be implemented with leverage",
+                  "The optimiser is faulty and a different algorithm should be used",
+                  "The unconstrained solution is a leveraged bet on differences between forecasts that carry errors larger than the differences; constraints cost a little theoretical Sharpe and buy a great deal of robustness",
+                  "The 0.048 Sharpe gap proves the constraints are too tight and should be loosened"],
+      "answer": 2,
+      "patterns": ["conditions-ignored", "code-syntax", null, "conditions-ignored"],
+      "explain": "The unconstrained Sharpe ratio is computed as though the inputs were known exactly. They are not: half a percentage point is well inside the standard error of any equity risk premium, and it swings a position by 27 points, so the portfolio is a bet on a difference smaller than its own uncertainty. The optimiser is behaving correctly — it maximises the objective it was given. Leverage is not available at the risk-free rate to any real investor, so the unconstrained figure is not achievable in any case. Constraints act as a crude regulariser, which is why long-only portfolios routinely perform better out of sample than the theoretically superior unconstrained ones; the principled versions of the same idea are shrinkage and Black–Litterman." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Mean-variance optimisation is a constrained quadratic programme: minimise \(\mathbf{w}^\top\Sigma\mathbf{w}\) subject to the weights summing to one, plus a target return if you have one. With the budget constraint alone, the Lagrangian gives \(\Sigma\mathbf{w}=\lambda\mathbf{1}\), so the minimum-variance portfolio is \(\Sigma^{-1}\mathbf{1}\) normalised — and the striking thing is that expected returns never appear, which is why minimum-variance products exist: covariances are estimated far better than means. Add the return constraint and you get \(\mathbf{w}=\lambda\Sigma^{-1}\mathbf{1}+\gamma\Sigma^{-1}\boldsymbol\mu\), which is affine in the target, and that affinity <em>is</em> two-fund separation: any two frontier portfolios span the whole frontier. Solving for the multipliers gives the variance as \((Am^2-2Bm+C)/D\), an exact hyperbola whose vertex is the minimum-variance portfolio. Then add cash. Any mix of cash and a risky portfolio is a straight line whose slope is that portfolio's Sharpe ratio, so you pick the steepest line, and maximising the Sharpe ratio gives \(\mathbf{w}\propto\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})\) — the tangency portfolio. It's independent of risk aversion, which is one-fund separation, and in equilibrium it has to be the market portfolio, which is where the CAPM comes from. What I'd want to add is the practical caveat. On a realistic six-asset set I ran, the unconstrained tangency portfolio had 345% gross exposure, was short four of six assets, and moved a position by 27 percentage points when I nudged one expected return by half a point — less than the standard error of any risk premium estimate. Long-only constraints cost about 0.05 of Sharpe on paper and made the solution completely stable. That's why practitioners constrain, shrink the inputs, or start from an equilibrium portfolio and tilt: the theory is right about what to optimise and silent about how badly you know the inputs."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> project shares this lesson's machinery: risk limits are constraints on \(\sqrt{\mathbf{w}^\top\Sigma\mathbf{w}}\), and choosing positions subject to a VaR limit is the same quadratic programme with the limit in place of the budget. The <a href="../../../projects.html#strategy-backtest">trading-strategy backtest</a> project meets the instability result directly: a strategy whose weights are re-optimised each period on rolling estimates will turn over violently unless constrained or shrunk, and measuring that turnover — then charging for it — is the honest version of the exercise, taken up in <a href="lesson-04-estimation-error-shrinkage-costs.html">lesson 4</a>.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-03-capm-factors-alpha-beta.html">CAPM, factor models and separating alpha from beta</a>, which asks what must be true of expected returns if <em>everyone</em> solves the problem on this page and markets clear. Before starting it, be able to derive \(\mathbf{w}_{\text{tan}}\propto\Sigma^{-1}(\boldsymbol\mu-r_f\mathbf{1})\) from the Sharpe-ratio maximisation without notes, and to say why the budget constraint could be dropped along the way. Previous lesson: <a href="lesson-01-portfolio-mathematics-matrix-form.html">Portfolio mathematics in matrix form</a>. Return to the <a href="../investment-and-portfolio-management.html">module hub</a> for the topic checklist and problem sets, then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>constrained-optimisation</strong> and <strong>linear-algebra</strong> blocks.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/" target="_blank" rel="noopener">MIT OCW 15.401, Finance Theory I</a> — the portfolio-choice lectures cover the frontier, the capital allocation line and the tangency portfolio with worked problem sets.</li>
+<li><a href="https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/" target="_blank" rel="noopener">MIT OCW 18.06, Linear Algebra</a> — elimination, solving \(A\mathbf{x}=\mathbf{b}\) rather than inverting, and positive-definite matrices.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — runnable treatments of mean-variance optimisation, two-fund separation and the numerical linear algebra behind them.</li>
+<li><a href="https://scikit-learn.org/stable/" target="_blank" rel="noopener">scikit-learn documentation</a> — the covariance module documents shrinkage estimators (Ledoit–Wolf, OAS) that address the input-instability problem measured in block 5.</li>
+<li><a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html" target="_blank" rel="noopener">Ken French Data Library</a> — real return series for building your own \(\boldsymbol\mu\) and \(\Sigma\) and watching the optimiser react to them.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y3-investment-and-portfolio-management-l02">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>
