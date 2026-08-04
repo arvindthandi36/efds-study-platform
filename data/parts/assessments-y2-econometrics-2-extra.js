@@ -148,7 +148,6 @@ EFDS.assessments.problemSets.push({
 /* (b) Cumulative module test — 14 questions, 40 marks, 90 minutes    */
 /* ---------------------------------------------------------------- */
 EFDS.assessments.exams.push({
-  id: "y2-econometrics-2-module-test",
   title: "Econometrics 2 — cumulative module test",
   estMinutes: 90,
   moduleId: "y2-econometrics-2",

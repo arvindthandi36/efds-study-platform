@@ -6009,7 +6009,7 @@ EFDS.moduleData["y2-econometrics-1"].questions.push(
     explain: "Applying the operation twice does what applying it once does — natural for a projection, since projecting an already-projected vector changes nothing. \\(H^2=X(X'X)^{-1}X'X(X'X)^{-1}X'=X(X'X)^{-1}X'=H\\), and \\(M^2=(I-H)(I-H)=I-2H+H^2=I-H=M\\). Symmetry (\\(A'=A\\)) is a separate property that both also happen to have.",
     subject: "econometrics", difficulty: "intermediate" },
   { q: "Under the classical assumptions the variance of the OLS coefficient vector is:",
-    choices: ["\\(\\operatorname{Var}(b\\mid X)=\\sigma^{2}(X'X)^{-1}\\)", "\\(\\sigma^{2}X'X\\)", "\\(\\sigma^{2}(X'X)\\,^{-1}X'\\)", "\\(\\sigma^{2}I\\)"],
+    choices: ["\\(\\operatorname{Var}(b\\mid X)=\\sigma^{2}(X'X)^{-1}\\)", "\\(\\sigma^{2}X'X\\)", "\\(\\sigma^{2}(X'X)^{-1}X'\\)", "\\(\\sigma^{2}I\\)"],
     answer: 0,
     explain: "From \\(b=\\beta+(X'X)^{-1}X'u\\), the sandwich \\((X'X)^{-1}X'\\operatorname{Var}(u)X(X'X)^{-1}\\) collapses to \\(\\sigma^2(X'X)^{-1}\\) when \\(\\operatorname{Var}(u\\mid X)=\\sigma^2I\\). The square roots of its diagonal entries are the reported standard errors, and its off-diagonal entries are what an F test of joint restrictions uses. Under heteroskedasticity the middle term does not collapse and the robust sandwich must be kept in full.",
     subject: "econometrics", difficulty: "advanced" },

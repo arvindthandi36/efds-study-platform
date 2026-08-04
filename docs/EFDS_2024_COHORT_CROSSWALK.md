@@ -52,8 +52,8 @@ written risk memos). This is a conscious substitution, not an oversight.
 
 | Official topic | Covered by |
 |---|---|
-| optimal-portfolio-choice | cross-linked to IPM L01–L02 (owned there to avoid duplication) |
-| capm; apt-and-factor-models; cross-section-of-returns | cross-linked to IPM L03 and y2-corporate-finance |
+| optimal-portfolio-choice | owned by IPM L01–L02 (topic ownership, not a hyperlink; FE links to the IPM hub) |
+| capm; apt-and-factor-models; cross-section-of-returns | owned by IPM L03 and y2-corporate-finance (topic ownership, not a hyperlink) |
 | stochastic-discount-factor | FE L01 (price = E[m × payoff], reconciled with replication) |
 | dynamic-programming-intertemporal-risk | FE L02 (optimal stopping / backward induction), y2-operations-research L05 |
 | random-walks-brownian-motion | FE L03 |
@@ -136,15 +136,19 @@ Standard desk practice; beyond what the public description confirms.
 | value-vs-momentum; multi-factor-models | IPM L03 |
 | event-studies | IPM L03 |
 | interest-rate-risk; yield-curve-analysis | IPM L05 (duration, convexity, immunisation) |
-| ml-for-return-prediction | cross-linked to y2-machine-learning L05 |
+| ml-for-return-prediction | IPM hub core lesson 3 ("Machine learning for return prediction, evaluated honestly"); technique owned by y2-machine-learning |
 | behavioural-finance | **thin — see below** |
 | liquidity-and-intermediation | **thin — see below** |
-| esg-and-sustainable-investing | **not covered — see below** |
+| esg-and-sustainable-investing | **thin — see below** |
 | arbitrage-strategies | partial (limits to arbitrage in IPM L03–L04) |
 
-**Confirmed topics still missing or thin:** `esg-and-sustainable-investing`
-is not covered; `behavioural-finance` and `liquidity-and-intermediation` are
-referenced but not developed into their own lessons. Recorded as genuine gaps.
+**Confirmed topics still missing or thin:** `esg-and-sustainable-investing`,
+`behavioural-finance` and `liquidity-and-intermediation` all sit at the same
+level — each has a hub learning outcome, a key-definitions entry, a topic
+checkbox and passing treatment in the lesson prose, but none is developed into
+its own lesson. Recorded as genuine gaps. (Corrected in A7: ESG was previously
+listed as "not covered" while the other two were listed as "thin", although the
+three have identical treatment on disk.)
 
 **Natural quantitative deepening:** closed-form GMV and tangency portfolios
 derived and verified numerically; the average-variance-plus-average-covariance
@@ -162,8 +166,9 @@ public description confirms.
 ## Summary for the learner
 
 All three modules' confirmed topic lists are substantially covered, with four
-honest gaps recorded (entropy bounds thin, intertemporal CAPM, ESG
-investing, and developed behavioural/liquidity lessons). Everything beyond the
+honest gaps recorded: entropy bounds thin; intertemporal CAPM missing; and
+ESG investing, behavioural finance and liquidity/intermediation each referenced
+but not developed into their own lessons. Everything beyond the
 confirmed lists is either the standard technique needed to actually perform the
 core material or recognised quant-practice enrichment — correct and rigorous in
 either case, and never presented as certified Imperial content.

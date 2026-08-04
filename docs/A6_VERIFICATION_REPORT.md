@@ -26,98 +26,143 @@ The two scopes that stalled in the first A6 attempt (econometrics-ml, finance) w
 - **79 disagreements were self-withdrawn by verifiers** as their own error (19 + 32 + 28 across the three rounds) — the anti-false-positive rule working as intended.
 - Every critical and high finding shares ONE root cause and is already **FIXED** (FIX-01, see `docs/A6_FIX_LOG.md`).
 
-## Classification status
+## Classification status — FINAL (A7, 4 August 2026)
 
-| Class | Count | Notes |
+Every one of the 73 findings left open by A6 was **independently reproduced**
+before any edit, then every `confirmed-defect` and `false-positive` call was
+put to an **adversarial second opinion** instructed to refute it. Reproduction
+reports: `docs/a6-verification/repro/*.md`.
+
+| Class | Count | Disposition |
 |---|---|---|
-| Confirmed defect — FIXED | 3 | A6-PLAT-001/002/003, independently reproduced (40 occurrences found vs a sampled subset reported) |
-| Reported, NOT yet independently reproduced | 73 | 22 medium + 51 low. The A6 rule forbids editing on trust; reproduction is the first task of the next session. |
-| False positive | 79 | self-withdrawn by verifiers before reporting; not listed below |
-| Checker/tooling defect | 0 new | (historical: the `...` docstring skip bug and the over-broad duplicate normaliser, both already fixed) |
-| Curriculum uncertainty | 2 | A6-PLAT-007/008 on the cohort crosswalk |
+| Confirmed defect — FIXED | 67 | 3 by FIX-01 (critical + 2 high) and 64 in the A7 fix phase (FIX-02…FIX-12). Includes 2 defects found *during* reproduction and absent from the original 76. |
+| Tooling defect — documented, not fixed | 3 | A6-ECON1A-003, A6-ECONOM-001 (choice-position bias), A6-PLAT-005 (mark-weighted scoring). No minimal content fix exists; see below. |
+| Optional improvement — not fixed | 4 | A6-ECON1A-006/007/008 plus A6-DERIVA-008 (downgraded on audit). Content is correct; only improvable. |
+| Curriculum uncertainty — documented | 2 | A6-CORPOR-007, A6-PLAT-008. Judgement calls with no single right answer. |
+| False positive | 1 | A6-CORPOR-010. Verifier error; content correct as written. |
+| Already fixed by FIX-01 | 1 | A6-PLAT-004. All 12 named sites already escaped; 0 hazards platform-wide. |
+| Downgraded by adversarial audit | (1 of the above) | A6-DERIVA-008 was called a confirmed defect on reproduction and downgraded to optional-improvement on audit: the "wrong distractor" is that qbank's authoring convention, not an error. |
+| False positives self-withdrawn by A6 verifiers | 79 | Never reported; the anti-false-positive rule working as intended. |
 
-**No critical or high finding remains open.**
+**No critical, high or medium finding remains open as a defect.**
 
-## All findings
+**How the counts reconcile.** The original A6 report carried 76 findings.
+Reproduction added 2 more (`A6-CORPOR-002b`, `A6-DERIVA-008b`), both found
+while reproducing a neighbouring finding, giving 78 rows in the table below.
+Of those: 67 are confirmed defects now fixed (3 by FIX-01 + 64 in the A7 fix
+phase), and 11 need no content change (3 tooling defects, 4 optional
+improvements, 2 curriculum uncertainties, 1 false positive, 1 already fixed
+by FIX-01). 67 + 11 = 78.
 
-| Defect | Severity | Scope | File | Status |
+### The three tooling defects, and why they were not fixed
+
+1. **A6-ECON1A-003 / A6-ECONOM-001 — correct answers cluster at choice index 0.**
+   Measured platform-wide from `data/parts/*.js`: **819 of 1,161 multiple-choice
+   items (70.5%) key `answer: 0`**, and 35 files are at 100%. Nothing shuffles
+   choices at render time (`js/quiz.js:76` paints `q.choices` in stored order;
+   the only `shuffle` in the repo, `js/flashcards.js:31`, reorders the *deck*,
+   never a choices array). The defect is real. It was **not** fixed because no
+   minimal fix exists: permuting the arrays would falsify the **46 explanations
+   that reference choice positions** ("option 2 is true", "choice 3 is the whole
+   observed difference"), and repairing those is a content rewrite. Reproduction
+   also corrected the finding's impact estimate — qbank items are consumed only
+   by the flashcard/random-practice path, so the *scored* exposure in
+   econometrics-1 is 7 items, not 47. **Recommended remedy for a future batch:**
+   permute only items whose explanation contains no positional reference, with a
+   script that moves the parallel `patterns` array (and its `null`) with the key.
+
+2. **A6-PLAT-005 — `js/quiz.js` scores by question count, not by published marks.**
+   Nine cumulative module tests publish unequal per-question marks summing to 40,
+   but scoring is `Math.round(100 * correct / questions.length)`. Enumerating all
+   2^14 answer patterns for the `fc-integration` mark vector, **1,287 of 16,384
+   (7.86%) cross a grade band**, maximum divergence 3 percentage points. The
+   `markScheme` field on exam objects is also never rendered (`js/render.js`
+   reads it only on problem sets). Both available fixes exceed "minimal": reword
+   nine tests, or add per-question `marks` metadata to 126 questions plus a
+   scoring change in `js/quiz.js`.
+
+## All findings — final disposition
+
+| Defect | Severity | Scope | Final classification | Status |
 |---|---|---|---|---|
-| A6-PLAT-001 | critical | platform-audit | `data/parts/assessments-y3-financial-engineering-and-stochastic-c` | FIXED (FIX-01) |
-| A6-PLAT-002 | high | platform-audit | `nine assessment part files (full list in Appendix A, rows 1–22)` | FIXED (FIX-01) |
-| A6-PLAT-003 | high | platform-audit | `content/year-2/econometrics-2/lesson-05-forecasting-evaluation.h` | FIXED (FIX-01) |
-| A6-CORPOR-001 | medium | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
-| A6-CORPOR-002 | medium | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
-| A6-CORPOR-003 | medium | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
-| A6-CORPOR-004 | medium | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
-| A6-CORPOR-006 | medium | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
-| A6-DERIVA-001 | medium | derivatives | `data/parts/assessments-y3-derivatives-and-structured-products-ex` | open — reproduce then triage |
-| A6-ECON1A-001 | medium | econ1-additions | `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-o` | open — reproduce then triage |
-| A6-ECON1A-002 | medium | econ1-additions | `data/parts/module-y2-econometrics-1.qbank.js` | open — reproduce then triage |
-| A6-ECON1A-003 | medium | econ1-additions | `all three content/data files with MC items (` | open — reproduce then triage |
-| A6-ECONOM-001 | medium | econometrics-2 | `data/parts/module-y2-econometrics-2.qbank.js` | open — reproduce then triage |
-| A6-FINANC-001 | medium | financial-engineering | `content/year-3/financial-engineering-and-stochastic-calculus/les` | open — reproduce then triage |
-| A6-INVEST-001 | medium | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-01-por` | open — reproduce then triage |
-| A6-INVEST-002 | medium | investment-portfolio | `data/parts/module-y3-investment-and-portfolio-management.qbank.j` | open — reproduce then triage |
-| A6-INVEST-010 | medium | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-01-por` | open — reproduce then triage |
-| A6-MACHIN-001 | medium | machine-learning | `content/year-2/machine-learning/lesson-04-trees-forests-boosting` | open — reproduce then triage |
-| A6-MACHIN-002 | medium | machine-learning | `content/year-2/machine-learning/lesson-04-trees-forests-boosting` | open — reproduce then triage |
-| A6-MACHIN-003 | medium | machine-learning | `data/parts/assessments-y2-machine-learning-extra.js` | open — reproduce then triage |
-| A6-PLAT-004 | medium | platform-audit | `eight module/qbank part files and two lesson pages (Appendix A r` | open — reproduce then triage |
-| A6-PLAT-005 | medium | platform-audit | `js/quiz.js` | open — reproduce then triage |
-| A6-PLAT-006 | medium | platform-audit | `content/year-3/derivatives-and-structured-products/lesson-05-spr` | open — reproduce then triage |
-| A6-PLAT-007 | medium | platform-audit | `docs/EFDS_2024_COHORT_CROSSWALK.md` | open — reproduce then triage |
-| A6-PROB-001 | medium | probability-statistics | `content/foundation-companion/probability/lesson-01-axioms-counti` | open — reproduce then triage |
-| A6-CORPOR-005 | low | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
-| A6-CORPOR-007 | low | corporate-finance-additions | `data/parts/module-y2-corporate-finance-and-capital-markets.qbank` | open — reproduce then triage |
-| A6-CORPOR-008 | low | corporate-finance-additions | `data/parts/module-y2-corporate-finance-and-capital-markets.qbank` | open — reproduce then triage |
-| A6-CORPOR-009 | low | corporate-finance-additions | `content/year-2/corporate-finance/lesson-09-payout-capital-struct` | open — reproduce then triage |
-| A6-CORPOR-010 | low | corporate-finance-additions | `data/parts/assessments-y2-corporate-finance-and-capital-markets-` | open — reproduce then triage |
-| A6-DERIVA-002 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-03-bla` | open — reproduce then triage |
-| A6-DERIVA-003 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-04-gre` | open — reproduce then triage |
-| A6-DERIVA-004 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-04-gre` | open — reproduce then triage |
-| A6-DERIVA-005 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-05-spr` | open — reproduce then triage |
-| A6-DERIVA-006 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-04-gre` | open — reproduce then triage |
-| A6-DERIVA-007 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-01-for` | open — reproduce then triage |
-| A6-DERIVA-008 | low | derivatives | `data/parts/module-y3-derivatives-and-structured-products.qbank.j` | open — reproduce then triage |
-| A6-DERIVA-009 | low | derivatives | `content/year-3/derivatives-and-structured-products/lesson-01-for` | open — reproduce then triage |
-| A6-ECON1A-004 | low | econ1-additions | `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-o` | open — reproduce then triage |
-| A6-ECON1A-005 | low | econ1-additions | `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-o` | open — reproduce then triage |
-| A6-ECON1A-006 | low | econ1-additions | `data/parts/module-y2-econometrics-1.qbank.js` | open — reproduce then triage |
-| A6-ECON1A-007 | low | econ1-additions | `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-o` | open — reproduce then triage |
-| A6-ECON1A-008 | low | econ1-additions | `content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-o` | open — reproduce then triage |
-| A6-ECONOM-002 | low | econometrics-2 | `content/year-2/econometrics-2/lesson-05-forecasting-evaluation.h` | open — reproduce then triage |
-| A6-ECONOM-003 | low | econometrics-2 | `content/year-2/econometrics-2/lesson-02-ar-ma-arma-box-jenkins.h` | open — reproduce then triage |
-| A6-ECONOM-004 | low | econometrics-2 | `content/year-2/econometrics-2/lesson-04-unit-roots-spurious-coin` | open — reproduce then triage |
-| A6-FINANC-002 | low | financial-engineering | `content/year-3/financial-engineering-and-stochastic-calculus/les` | open — reproduce then triage |
-| A6-FINANC-003 | low | financial-engineering | `content/year-3/financial-engineering-and-stochastic-calculus/les` | open — reproduce then triage |
-| A6-FINANC-004 | low | financial-engineering | `data/parts/module-y3-financial-engineering-and-stochastic-calcul` | open — reproduce then triage |
-| A6-FINANC-005 | low | financial-engineering | `content/year-3/financial-engineering-and-stochastic-calculus/les` | open — reproduce then triage |
-| A6-FOUN-001 | low | foundations-maths | `content/year-1/mathematical-foundations/lesson-03-sequences-seri` | open — reproduce then triage |
-| A6-INVEST-003 | low | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-05-fix` | open — reproduce then triage |
-| A6-INVEST-004 | low | investment-portfolio | `data/parts/assessments-y3-investment-and-portfolio-management-ex` | open — reproduce then triage |
-| A6-INVEST-005 | low | investment-portfolio | `data/parts/assessments-y3-investment-and-portfolio-management-ex` | open — reproduce then triage |
-| A6-INVEST-006 | low | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-05-fix` | open — reproduce then triage |
-| A6-INVEST-007 | low | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-01-por` | open — reproduce then triage |
-| A6-INVEST-008 | low | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-03-cap` | open — reproduce then triage |
-| A6-INVEST-009 | low | investment-portfolio | `content/year-3/investment-and-portfolio-management/lesson-05-fix` | open — reproduce then triage |
-| A6-INVEST-011 | low | investment-portfolio | `two files (grouped: same class of last-digit slip)` | open — reproduce then triage |
-| A6-MACHIN-004 | low | machine-learning | `content/year-2/machine-learning/lesson-03-classification-metrics` | open — reproduce then triage |
-| A6-MACHIN-005 | low | machine-learning | `content/year-2/machine-learning/lesson-01-learning-problem-bias-` | open — reproduce then triage |
-| A6-MACHIN-006 | low | machine-learning | `data/parts/assessments-y2-machine-learning-extra.js` | open — reproduce then triage |
-| A6-MACHIN-007 | low | machine-learning | `content/year-2/machine-learning/lesson-04-trees-forests-boosting` | open — reproduce then triage |
-| A6-MACHIN-008 | low | machine-learning | `content/year-2/machine-learning/lesson-01-learning-problem-bias-` | open — reproduce then triage |
-| A6-OPTI-001 | low | optimisation-or | `content/year-2/operations-research/lesson-04-lagrange-kkt.html` | open — reproduce then triage |
-| A6-OPTI-002 | low | optimisation-or | `content/year-2/operations-research/lesson-04-lagrange-kkt.html` | open — reproduce then triage |
-| A6-OPTI-003 | low | optimisation-or | `content/year-2/operations-research/lesson-04-lagrange-kkt.html` | open — reproduce then triage |
-| A6-OPTI-004 | low | optimisation-or | `data/parts/module-y2-operations-research.lessons.js` | open — reproduce then triage |
-| A6-OPTI-005 | low | optimisation-or | `data/parts/module-y2-operations-research.qbank.js` | open — reproduce then triage |
-| A6-OPTI-006 | low | optimisation-or | `data/parts/module-y2-operations-research.qbank.js` | open — reproduce then triage |
-| A6-PLAT-008 | low | platform-audit | `docs/EFDS_2024_COHORT_CROSSWALK.md` | open — reproduce then triage |
-| A6-PLAT-009 | low | platform-audit | `content/foundation-companion/integration.html` | open — reproduce then triage |
-| A6-PLAT-010 | low | platform-audit | `data/parts/assessments-fc-integration.js` | open — reproduce then triage |
-| A6-PROB-002 | low | probability-statistics | `content/foundation-companion/probability/lesson-05-expectation-v` | open — reproduce then triage |
-| A6-PROB-003 | low | probability-statistics | `content/foundation-companion/statistical-inference/lesson-04-con` | open — reproduce then triage |
-| A6-PROB-004 | low | probability-statistics | `content/foundation-companion/statistical-inference/lesson-05-hyp` | open — reproduce then triage |
+| `A6-PLAT-001` | critical | platform-audit | confirmed defect | **FIXED** (FIX-01) |
+| `A6-PLAT-002` | high | platform-audit | confirmed defect | **FIXED** (FIX-01) |
+| `A6-PLAT-003` | high | platform-audit | confirmed defect | **FIXED** (FIX-01) |
+| `A6-CORPOR-001` | medium | corporate-finance-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-CORPOR-002` | medium | corporate-finance-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-CORPOR-002b` | medium | corporate-finance-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-CORPOR-003` | medium | corporate-finance-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-CORPOR-004` | medium | corporate-finance-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-CORPOR-005` | low | corporate-finance-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-CORPOR-006` | medium | corporate-finance-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-CORPOR-007` | low | corporate-finance-additions | curriculum uncertainty | documented, not fixed |
+| `A6-CORPOR-008` | low | corporate-finance-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-CORPOR-009` | low | corporate-finance-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-CORPOR-010` | low | corporate-finance-additions | false positive | no action — content correct |
+| `A6-DERIVA-001` | medium | derivatives | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-DERIVA-002` | low | derivatives | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-DERIVA-003` | low | derivatives | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-DERIVA-004` | low | derivatives | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-DERIVA-005` | low | derivatives | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-DERIVA-006` | low | derivatives | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-DERIVA-007` | low | derivatives | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-DERIVA-008` | low | derivatives | optional improvement | no action — not a defect |
+| `A6-DERIVA-008b` | low | derivatives | confirmed defect | **FIXED** (A7 fix phase) — found *during* the adversarial audit of A6-DERIVA-008 |
+| `A6-DERIVA-009` | low | derivatives | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-ECON1A-001` | medium | econ1-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-ECON1A-002` | medium | econ1-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-ECON1A-003` | medium | econ1-additions | tooling defect | documented, not fixed (see above) |
+| `A6-ECON1A-004` | low | econ1-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-ECON1A-005` | low | econ1-additions | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-ECON1A-006` | low | econ1-additions | optional improvement | no action — not a defect |
+| `A6-ECON1A-007` | low | econ1-additions | optional improvement | no action — not a defect |
+| `A6-ECON1A-008` | low | econ1-additions | optional improvement | no action — not a defect |
+| `A6-ECONOM-001` | medium | econometrics-2 | tooling defect | documented, not fixed (see above) |
+| `A6-ECONOM-002` | low | econometrics-2 | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-ECONOM-003` | low | econometrics-2 | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-ECONOM-004` | low | econometrics-2 | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-FINANC-001` | medium | financial-engineering | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-FINANC-002` | low | financial-engineering | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-FINANC-003` | low | financial-engineering | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-FINANC-004` | low | financial-engineering | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-FINANC-005` | low | financial-engineering | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-FOUN-001` | low | foundations-maths | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-INVEST-001` | medium | investment-portfolio | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-INVEST-002` | medium | investment-portfolio | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-INVEST-003` | low | investment-portfolio | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-INVEST-004` | low | investment-portfolio | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-INVEST-005` | low | investment-portfolio | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-INVEST-006` | low | investment-portfolio | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-INVEST-007` | low | investment-portfolio | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-INVEST-008` | low | investment-portfolio | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-INVEST-009` | low | investment-portfolio | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-INVEST-010` | medium | investment-portfolio | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-INVEST-011` | low | investment-portfolio | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-MACHIN-001` | medium | machine-learning | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-MACHIN-002` | medium | machine-learning | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-MACHIN-003` | medium | machine-learning | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-MACHIN-004` | low | machine-learning | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-MACHIN-005` | low | machine-learning | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-MACHIN-006` | low | machine-learning | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-MACHIN-007` | low | machine-learning | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-MACHIN-008` | low | machine-learning | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-OPTI-001` | low | optimisation-or | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-OPTI-002` | low | optimisation-or | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-OPTI-003` | low | optimisation-or | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-OPTI-004` | low | optimisation-or | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-OPTI-005` | low | optimisation-or | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-OPTI-006` | low | optimisation-or | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-PLAT-004` | medium | platform-audit | already fixed | already fixed by FIX-01 — 0 hazards remain |
+| `A6-PLAT-005` | medium | platform-audit | tooling defect | documented, not fixed (see above) |
+| `A6-PLAT-006` | medium | platform-audit | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-PLAT-007` | medium | platform-audit | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-PLAT-008` | low | platform-audit | curriculum uncertainty | documented, not fixed |
+| `A6-PLAT-009` | low | platform-audit | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-PLAT-010` | low | platform-audit | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-PROB-001` | medium | probability-statistics | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-PROB-002` | low | probability-statistics | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-PROB-003` | low | probability-statistics | confirmed defect | **FIXED** (A7 fix phase) |
+| `A6-PROB-004` | low | probability-statistics | confirmed defect | **FIXED** (A7 fix phase) |
 
 ---
 

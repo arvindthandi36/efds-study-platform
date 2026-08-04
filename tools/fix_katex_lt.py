@@ -30,10 +30,19 @@ def regions(text, js):
         for m in re.finditer(op + r'(.*?)' + cl, text, re.S):
             yield m.start(1), m.end(1)
 
+# data/*.js holds four AUTO-GENERATED concatenations (generated, assessments,
+# interview, projects) rebuilt by tools/build.py from data/parts/*; scanning them
+# would double-report their sources. Every other data/*.js is hand-authored, as is
+# all of js/*.js, and both can carry KaTeX inside string literals.
+GENERATED = {'generated.js', 'assessments.js', 'interview.js', 'projects.js'}
+
 targets = sorted(
     glob.glob(os.path.join(ROOT, 'content', '**', '*.html'), recursive=True) +
     glob.glob(os.path.join(ROOT, '*.html')) +
-    glob.glob(os.path.join(ROOT, 'data', 'parts', '*.js'))
+    glob.glob(os.path.join(ROOT, 'data', 'parts', '*.js')) +
+    [p for p in glob.glob(os.path.join(ROOT, 'data', '*.js'))
+     if os.path.basename(p) not in GENERATED] +
+    glob.glob(os.path.join(ROOT, 'js', '*.js'))
 )
 
 total = 0

@@ -1,7 +1,10 @@
 # RESUME_STATE — final checkpoint
 
-Written: 3 August 2026, at project completion. This file is the authoritative
-snapshot of the finished state. It is written once and not modified afterwards.
+The section below is the 3 August 2026 v1 completion snapshot. It is not
+rewritten; later batches append dated addenda underneath, and any statement in
+it that later became false is corrected in place with a dated note. **The
+authoritative current state is the A7 section at the end of this file and
+`docs/A7_FINAL_QUALITY_REPORT.md`.**
 
 ## Completed state
 
@@ -99,13 +102,21 @@ After editing any css/js file, hard-refresh (⇧⌘R) to drop cached scripts.
 ## Deployment status — confirmation
 
 **No deployment, upload, or remote push occurred.** The project exists only at
-`/Users/arvindthandi/efds-study-platform` on this machine. It is not a git
-repository (`git rev-parse` confirms: "not a git repository"), so no commits or
-pushes were ever made; no artifact was published; nothing was uploaded to any
-remote service. The only servers ever run were local `python3 -m http.server`
-instances bound to localhost for QC, all since stopped or disposable. External
-network access during the build was read-only (fetching public Imperial pages
-and verifying resource/dataset URLs).
+`/Users/arvindthandi/efds-study-platform` on this machine; no artifact was
+published and nothing was uploaded to any remote service. External network
+access during the build was read-only (fetching public Imperial pages and
+verifying resource/dataset URLs).
+
+> **CORRECTED 5 August 2026 (A7).** As written on 3 August this paragraph said
+> the project "is not a git repository … so no commits or pushes were ever
+> made". That was true then and is **false now**: a local repository was
+> initialised at the pre-A4 checkpoint and this file itself cites commit hashes
+> further down. The substance is unchanged and re-verified — **zero remotes**
+> (`git remote -v` empty, `git config --get-regexp '^remote\.'` empty), so no
+> push has occurred or could have. A second correction: the local
+> `python3 -m http.server` instances used for QC bind to all interfaces
+> (`*:8000`), not to loopback only, so while running they are reachable from
+> the local network. See `docs/A7_FINAL_QUALITY_REPORT.md` §9.
 
 ## Resuming later
 
@@ -401,3 +412,71 @@ imprecise claims rather than broken derivations.
 **A7 has NOT started. Stage B has NOT started and is not approved.**
 **Stage A is NOT complete** — it cannot be declared complete until the fix
 phase and A7 both finish and all gates pass.
+
+---
+
+# A7 FINAL — STAGE A COMPLETE (5 August 2026)
+
+**This section supersedes every earlier statement in this file.**
+Authoritative detail: `docs/A7_FINAL_QUALITY_REPORT.md`.
+
+## State verification at session start
+RESUME_STATE was checked against disk and Git before any work: **no
+discrepancies**. HEAD `a7c6cde`, branch `main`, clean tree, **zero remotes**,
+`shasum -c docs/a6b-hashes.txt` → 0 mismatches across 305 files, all 11 A6
+scope reports present, build OK, check.py clean, id-preservation unchanged.
+
+## What A7 did
+1. **Reproduced all 73 open A6 findings independently** (one agent per scope,
+   recomputing every number from source premises, re-running seeded
+   simulations). Reports: `docs/a6-verification/repro/*.md`.
+2. **Adversarially audited** every confirmed-defect *and* every false-positive
+   call — 65 audits. The audit overturned 1 call and corrected the proposed
+   edit in 16.
+3. **Fixed 64 confirmed defects** in 11 file-disjoint scopes, each independently
+   verified afterwards. Logged per defect ID in `docs/A6_FIX_LOG.md`
+   (FIX-02 … FIX-12).
+4. **Ran 6 independent QC sweeps + a completeness critic**, which found 23 more
+   findings; **6 were confirmed defects and fixed** (A7-001 … A7-006), 1 was
+   rejected as a false positive, the rest were documentation drift.
+5. **Rewrote the stale documentation** the sweeps exposed.
+
+## Classification of the original 76 A6 findings
+67 confirmed defects **fixed** (3 by FIX-01, 64 in A7) · 3 tooling defects
+documented · 3 optional improvements · 2 curriculum uncertainties · 1 false
+positive · 1 already fixed. Plus **2 new defects found during reproduction**
+(A6-CORPOR-002b, A6-DERIVA-008b) and **6 found by A7 QC**.
+
+## All 14 gates pass
+build OK · check.py QC clean (186 HTML / 160 quizzes) · rosters clean (21
+modules, 104 lesson pages) · no within-module duplicates · KaTeX `<` gate 0 in 0
+(globs widened to js/ and hand-authored data/) · id-preservation nothing lost
+(157/153/160/79/53/466) · code 333/333 · tests.html **19/19** ·
+`EFDS.validateData()` **0** · console 0 errors · **runtime KaTeX parse gate
+24,156 regions / 0 errors** · **whole-corpus render gate 153/153 pages,
+61,911 KaTeX nodes, 0 errors, 0 literal delimiters** · integrity: 44 changed
+files, **all mapped to a defect ID** · project fragment verified end-to-end.
+
+## Inventory recounted from disk
+157 content pages (186 HTML files incl. 29 shells) · **1,121,123 words** ·
+53 modules · 153 registered lessons · 160 quizzes · 79 problem sets ·
+18 timed exams.
+
+## Six items left open — see docs/open-defects.md
+**O4 is the important one: subject-matter verification has only ever covered
+the Stage A additions.** 61 of 104 lesson pages and 40 of 53 hub pages are in
+no verification report, and no gate checks mathematical truth. Also open:
+choice-position bias (819/1,161 MC items key index 0); module tests scored by
+count not marks; 9 unreachable exam markSchemes; 2 unimplemented checks
+advertised in check.py's docstring; and a code gate narrower than "333/333"
+implies.
+
+## Deployment — confirmed
+**Zero remotes** (`git remote -v` and `git config --get-regexp '^remote\.'`
+both empty). Nothing pushed, published, uploaded or deployed. Local-only.
+Honest qualification: the QC static servers bind to all interfaces, not
+loopback only, so while running they are reachable on the local network.
+
+## Status of later stages
+**Stage A is COMPLETE.** No lessons or modules were added; no content was
+broadly rewritten. **Stage B has NOT been started and is not approved.**

@@ -1,5 +1,14 @@
 # Completion report
 
+> **SUPERSEDED — historical record of the v1 platform (3 August 2026).**
+> Every inventory figure and gate result below describes the platform *before*
+> the Stage A depth upgrade. It is retained as history and is **not** a
+> statement of the current state. For the current state see
+> `docs/A7_FINAL_QUALITY_REPORT.md` (authoritative), `docs/RESUME_STATE.md`
+> and `docs/build-log.md`. As of 5 August 2026 the platform has 157 content
+> pages (186 HTML files), 53 modules, 153 registered lessons, 160 quizzes,
+> 79 problem sets and 18 timed exams — not the figures quoted below.
+
 Date: 3 August 2026. This report states what exists, what was verified and how,
 and what remains deliberately open. Nothing below overstates the state of the
 platform.

@@ -51,7 +51,7 @@ new (exact, 9 lines):
 is derived, worked numerically (tight in a two-state complete market), on both
 formula sheets, flashcarded, banked and examined for 3 marks. The *entropy* half
 is thin: entropy bounds are named in the module overview and carry a mark in the
-timed set's question 1(d), but are never defined or computed. A full treatment of
+timed set's question 3, but are never defined or computed. A full treatment of
 the **intertemporal CAPM** is genuinely missing. Both are asset-pricing-theory
 strands rather than stochastic-calculus ones; they are recorded here for a later
 batch, not silently dropped.
@@ -245,3 +245,11 @@ Verification:
    the roster checker's expectations for the three hubs were taken from the
    auditor's already-completed scratch-copy validation (reported `tools/check.py`
    exit 0 with all 25 edits applied).
+
+> **A7 correction to this record.** The fix brief for A6-PLAT-007 said the entropy-bounds
+> mark sits in "question 1(d)". It does not: in `data/parts/assessments-ps-year3-a.js` the
+> entropy sentence is in the THIRD `<li>` of `questionsHtml` ("The stochastic discount
+> factor (8 marks)"), question 1 being "Mean-variance and the CAPM". The error was in the
+> brief, not in this fixer's application — the text was reproduced faithfully. The A7
+> post-fix verifier caught it and the crosswalk was corrected to "question 3" before the
+> fix phase was committed. The snippet above has been updated to the as-applied text.
