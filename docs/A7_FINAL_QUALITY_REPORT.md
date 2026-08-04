@@ -38,14 +38,19 @@ the A6 rule forbade editing on trust. A7 discharged that rule in two passes:
 65 findings were contested and audited. The audit **overturned one** and
 **corrected the proposed edit in 16**, which is the main reason to run it.
 
-| Final classification | Count |
+| Final classification of the 73 | Count |
 |---|---|
-| Confirmed defect — fixed | 64 |
+| Confirmed defect — fixed | 62 |
 | Tooling defect — documented, not fixed | 3 |
-| Optional improvement — not fixed | 3 |
+| Optional improvement — not fixed | 4 |
 | Curriculum uncertainty — documented | 2 |
 | False positive | 1 |
 | Already fixed by FIX-01 | 1 |
+| **Total** | **73** |
+
+Plus the **2 defects found during reproduction** (below), giving the **64**
+defects actually fixed in the fix phase. The optional-improvement count is 4,
+not 3, because `A6-DERIVA-008` was downgraded into that bucket on audit.
 
 **Two defects were found that were not in the original 76**, both during
 reproduction of a neighbouring finding:
