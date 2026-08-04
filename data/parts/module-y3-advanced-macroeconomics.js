@@ -28,7 +28,7 @@ EFDS.moduleData["y3-advanced-macroeconomics"] = {
       back: "Stability requires the nominal policy rate to rise more than one-for-one with inflation (\\(\\phi_\\pi>0\\)), so the REAL rate rises and restrains demand. A passive rule lets the real rate fall as inflation rises — a mechanism blamed for the 1970s Great Inflation.",
       type: "definition", subject: "economics" },
     { front: "Government-debt dynamics — formula and stability condition",
-      back: "\\(b_{t+1}=\\dfrac{1+r}{1+g}b_t+d\\) (debt/GDP, primary deficit \\(d\\)). Stable iff \\(r<g\\); steady state \\(b^\\ast=\\dfrac{d(1+g)}{g-r}\\); path \\(b_t=b^\\ast+(b_0-b^\\ast)\\rho^t\\) with \\(\\rho=(1+r)/(1+g)\\). With \\(r>g\\), only primary surpluses stabilise a positive ratio.",
+      back: "\\(b_{t+1}=\\dfrac{1+r}{1+g}b_t+d\\) (debt/GDP, primary deficit \\(d\\)). Stable iff \\(r&lt;g\\); steady state \\(b^\\ast=\\dfrac{d(1+g)}{g-r}\\); path \\(b_t=b^\\ast+(b_0-b^\\ast)\\rho^t\\) with \\(\\rho=(1+r)/(1+g)\\). With \\(r>g\\), only primary surpluses stabilise a positive ratio.",
       type: "formula", subject: "economics" },
     { front: "Ricardian equivalence — statement and honest use",
       back: "Benchmark: with forward-looking unconstrained households, lump-sum taxes and no default risk, a debt-financed tax cut is fully saved and consumption is unchanged. Its value is diagnostic — each failing assumption (borrowing constraints, finite horizons, distortionary taxes) names a channel through which deficits actually matter.",

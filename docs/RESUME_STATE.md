@@ -291,7 +291,7 @@ pages) · maths 44/44 · code 74/74 new · zero duplicates · KaTeX 883 renders 
 0 literals after fixing 11 raw "<" inside expressions · crosswalk written.
 
 ## Git checkpoints (all local, ZERO remotes, nothing pushed/published)
-b3bd85d pre-A4 · ee05a83 pre-A5 · 1e9eb11 post-A5 · pre-A6 recorded below.
+b3bd85d pre-A4 · ee05a83 pre-A5 · 1e9eb11 post-A5 · pre-A6 `0d2d5c0`.
 
 ## Snapshots, manifests and tools
 - ID baseline: `docs/id-baseline.json` (refreshed at A6 pre-flight)

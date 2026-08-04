@@ -21,7 +21,7 @@ EFDS.moduleData["fc-limits-continuity"] = {
       back: "\\(\\lim_{x\\to a}f(x)=L\\) means \\(f(x)\\) can be made as close to \\(L\\) as demanded by taking \\(x\\) close enough to \\(a\\), with \\(x\\neq a\\). The value \\(f(a)\\) — even whether it exists — plays no role.",
       type: "definition", subject: "mathematics" },
     { front: "One-sided limits — when does the two-sided limit exist?",
-      back: "\\(\\lim_{x\\to a^-}f(x)\\) uses only \\(x<a\\); \\(\\lim_{x\\to a^+}f(x)\\) uses only \\(x>a\\). The two-sided limit exists exactly when both one-sided limits exist and are equal. Piecewise functions and \\(|x-a|\\) are the standard triggers for computing the sides separately.",
+      back: "\\(\\lim_{x\\to a^-}f(x)\\) uses only \\(x&lt;a\\); \\(\\lim_{x\\to a^+}f(x)\\) uses only \\(x>a\\). The two-sided limit exists exactly when both one-sided limits exist and are equal. Piecewise functions and \\(|x-a|\\) are the standard triggers for computing the sides separately.",
       type: "definition", subject: "mathematics" },
     { front: "Continuity at a point — the three conditions",
       back: "\\(f\\) is continuous at \\(x=a\\) when (1) \\(f(a)\\) is defined, (2) \\(\\lim_{x\\to a}f(x)\\) exists, and (3) the limit equals \\(f(a)\\). All three must hold at once; each of the first two can hold while the others fail.",

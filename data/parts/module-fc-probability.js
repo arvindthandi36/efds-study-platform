@@ -39,7 +39,7 @@ EFDS.moduleData["fc-probability"] = {
       back: "A discrete random variable has a probability mass function \\(p(x)=P(X=x)\\) with \\(\\sum_x p(x)=1\\). A continuous one has a density \\(f(x)\\geq0\\) with \\(\\int_{-\\infty}^{\\infty}f(x)\\,dx=1\\), and \\(P(a\\leq X\\leq b)=\\int_a^b f(x)\\,dx\\): area, not height, is probability.",
       type: "definition", subject: "probability" },
     { front: "Cumulative distribution function — definition",
-      back: "\\(F(x)=P(X\\leq x)\\), rising from 0 to 1. For a continuous random variable \\(F'(x)=f(x)\\), and interval probabilities are differences: \\(P(a<X\\leq b)=F(b)-F(a)\\).",
+      back: "\\(F(x)=P(X\\leq x)\\), rising from 0 to 1. For a continuous random variable \\(F'(x)=f(x)\\), and interval probabilities are differences: \\(P(a&lt;X\\leq b)=F(b)-F(a)\\).",
       type: "definition", subject: "probability" },
     { front: "Expectation — formula",
       back: "\\(E[X]=\\sum_x x\\,p(x)\\) (discrete) or \\(\\int x\\,f(x)\\,dx\\) (continuous): the probability-weighted average. Linearity holds with no independence needed: \\(E[aX+b]=aE[X]+b\\).",
