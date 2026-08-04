@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heteroskedasticity and robust inference — EFDS Companion</title>
+<meta name="description" content="What non-constant error variance does to OLS, how to detect it with residual plots and the Breusch–Pagan test, and how to compute heteroskedasticity-robust standard errors by hand.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-06-heteroskedasticity" data-page-title="Heteroskedasticity" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html">
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Heteroskedasticity and robust inference</h1>
+<p class="lesson-meta">Econometrics 1 · Lesson 6 of 8 · ~45 minutes</p>
+
+<h2>Learning objective</h2>
+<p>By the end of this lesson you can say precisely which OLS properties survive when the error variance is not constant, detect heteroskedasticity with residual plots and the Breusch–Pagan test, and compute heteroskedasticity-robust (White) standard errors by hand on a small dataset.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies your <strong>statistics</strong> topic (variance, chi-squared tests, properties of estimators) and extends your <strong>econometrics</strong> topic. The Breusch–Pagan test in particular assumes you are comfortable with test statistics and critical values from <a href="lesson-04-inference.html">Lesson 4</a>; readiness below level 3 on statistics means the inference machinery here will feel abrupt.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Almost every cross-sectional dataset you will meet in the degree is heteroskedastic: food spending varies more among rich households than poor ones, profits vary more at large firms than small ones, and financial returns famously cluster into calm and turbulent regimes. If you run OLS and read the default standard errors, your t-statistics, p-values and confidence intervals can all be wrong — sometimes wrong enough to flip a conclusion, as the applied example below shows with a CAPM beta test. Empirical papers in economics and finance report robust standard errors as the default, referees expect them, and "why are your standard errors not robust?" is a standard seminar and interview question. This lesson is where inference stops being a formula you trust and becomes a formula you can defend.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-02-simple-ols.html">Simple OLS: derivation and interpretation</a> — the estimator \(\hat\beta_1 = S_{xy}/S_{xx}\) and its residuals.</li>
+<li><a href="lesson-03-multiple-regression-ovb.html">Multiple regression and omitted-variable bias</a> — which assumptions deliver unbiasedness.</li>
+<li><a href="lesson-04-inference.html">Inference: standard errors, t-tests and confidence intervals</a> — what a standard error is for.</li>
+<li>The chi-squared distribution and the idea of a critical value, from your statistics foundations.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l06"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Picture a scatter of household food spending against income. At low incomes the points hug the regression line: with little money, spending choices are constrained and similar. At high incomes the points fan out: some wealthy households eat frugally, others lavishly. The <em>average</em> relationship may still be dead straight — the line is fine — but the <em>spread around the line</em> grows with income. That fan shape is heteroskedasticity: the variance of the error term depends on the regressors.</p>
+<p>Why does this matter for inference rather than estimation? OLS picks the line minimising squared residuals; nothing in that recipe assumed constant spread, and on average the recipe still finds the true line. But a standard error is a claim about how much \(\hat\beta\) would wobble across repeated samples, and the usual formula computes that wobble under the assumption that every observation is equally noisy. When noisy and quiet observations coexist, the usual formula weights them incorrectly and reports a wobble that can be too small or too large. The coefficient is trustworthy; the ruler you measure its precision with is broken.</p>
+<p>Two responses exist. The modern default: keep OLS coefficients and replace the broken ruler with one that works under arbitrary variance patterns — <strong>heteroskedasticity-robust standard errors</strong>. The classical alternative: if you know <em>how</em> the variance changes, reweight observations so quiet ones count more — <strong>weighted least squares</strong> — which buys efficiency at the price of needing that extra knowledge.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p>In the linear model \( y_i = \beta_0 + \beta_1 x_{i1} + \cdots + \beta_k x_{ik} + u_i \), <strong>homoskedasticity</strong> (assumption MLR.5) states</p>
+$$ \operatorname{Var}(u_i \mid x_{i1},\dots,x_{ik}) = \sigma^2 \quad \text{for all } i, $$
+<p>a constant. <strong>Heteroskedasticity</strong> is its failure: \( \operatorname{Var}(u_i \mid \mathbf{x}_i) = \sigma_i^2 \), varying with the regressors. Consequences for OLS:</p>
+<ul>
+<li><strong>Still true</strong> under MLR.1–4 (linearity, random sampling, no perfect collinearity, zero conditional mean): \(\hat\beta_j\) remains <em>unbiased and consistent</em>, and \(R^2\) remains a valid fit measure.</li>
+<li><strong>No longer true:</strong> the usual variance formulas — e.g. \( \operatorname{Var}(\hat\beta_1) = \sigma^2 / S_{xx} \) in the simple model — are wrong, so conventional standard errors, t-statistics, p-values, confidence intervals and F-tests are invalid, even in large samples.</li>
+<li><strong>Also lost:</strong> OLS is no longer BLUE (the Gauss–Markov theorem needs MLR.5); some weighted estimator is more efficient.</li>
+</ul>
+<p>For the simple regression model, the exact sampling variance under heteroskedasticity is</p>
+$$ \operatorname{Var}(\hat\beta_1) = \frac{\sum_{i=1}^n (x_i-\bar x)^2 \sigma_i^2}{\left(\sum_{i=1}^n (x_i-\bar x)^2\right)^2}, $$
+<p>and White's <strong>robust (HC0) estimator</strong> replaces each unknown \(\sigma_i^2\) with the squared residual \(\hat u_i^2\):</p>
+$$ \widehat{\operatorname{Var}}_{\text{HC0}}(\hat\beta_1) = \frac{\sum_{i=1}^n (x_i-\bar x)^2 \hat u_i^2}{S_{xx}^2}, \qquad S_{xx} = \sum_{i=1}^n (x_i-\bar x)^2 . $$
+<p>This collapses to the usual formula when the \(\hat u_i^2\) are unrelated to \((x_i - \bar x)^2\). The HC1 variant multiplies HC0 by \(n/(n-k-1)\) as a degrees-of-freedom correction, which matters in small samples.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Suspect heteroskedasticity — and reach for robust inference — when:</p>
+<ul>
+<li>the data are cross-sectional with large scale differences across units (households by income, firms by size, countries by GDP);</li>
+<li>a residual-versus-fitted plot shows a funnel, bow-tie or any systematic change in vertical spread;</li>
+<li>the dependent variable is binary (the linear probability model has \( \operatorname{Var}(u\mid x) = p(x)(1-p(x)) \), heteroskedastic by construction);</li>
+<li>the data are financial returns, where volatility clusters over time;</li>
+<li>a formal test (Breusch–Pagan, White) rejects constant variance.</li>
+</ul>
+<p>In practice, applied researchers report robust standard errors by default in cross-sectional work rather than treating them as a remedy to be invoked only after a test rejects.</p>
+
+<h2>Formula / method</h2>
+<div class="box method">
+<p><strong>Universal checklist for heteroskedasticity:</strong></p>
+<ol>
+<li>Estimate the model by OLS and save the residuals \(\hat u_i\).</li>
+<li>Plot \(\hat u_i\) (or \(\hat u_i^2\)) against fitted values and against each suspect regressor; look for systematic changes in spread.</li>
+<li><strong>Breusch–Pagan test:</strong> regress \(\hat u_i^2\) on the \(k\) regressors; with auxiliary \(R^2_{\hat u^2}\), compute \( \text{LM} = n \cdot R^2_{\hat u^2} \), which is asymptotically \(\chi^2_k\) under the null of homoskedasticity. Reject for LM above the critical value. (White's test replaces the regressors with squares and cross-products to catch nonlinear variance patterns.)</li>
+<li>Report robust (HC) standard errors: same \(\hat\beta\)s, new SEs.</li>
+<li>Recompute every t-statistic, p-value and confidence interval with the robust SEs before drawing conclusions.</li>
+<li>If the form of the variance is known or credibly modelled — e.g. \( \operatorname{Var}(u_i\mid x_i) = \sigma^2 h(x_i) \) — use WLS: divide the whole equation by \(\sqrt{h(x_i)}\) and run OLS on the transformed data for efficiency.</li>
+<li>State what did <em>not</em> change: coefficients, fitted values and \(R^2\) are identical under OLS-with-robust-SEs; only the inference changes.</li>
+</ol>
+</div>
+
+<h2>Simple example: seeing it in residual spread</h2>
+<p>A wage regression is fitted on a sample of workers, and the residuals are grouped by education. Four residuals from the low-education group and four from the high-education group (in £/hour):</p>
+<ul>
+<li>Low education: \(-1.2,\; 0.8,\; -0.5,\; 0.9\)</li>
+<li>High education: \(-4.2,\; 3.8,\; -3.4,\; 3.8\)</li>
+</ul>
+<p><strong>Step 1 — group means.</strong> Low: \((-1.2 + 0.8 - 0.5 + 0.9)/4 = 0/4 = 0\). High: \((-4.2 + 3.8 - 3.4 + 3.8)/4 = 0/4 = 0\). Both groups centre on zero, as residuals should — the line fits both groups on average.</p>
+<p><strong>Step 2 — group sample variances.</strong> Low: squared deviations \(1.44, 0.64, 0.25, 0.81\); sum \(= 3.14\); variance \(= 3.14/3 = 1.047\) (dividing by \(n-1 = 3\)); standard deviation \(= 1.02\). High: squared deviations \(17.64, 14.44, 11.56, 14.44\); sum \(= 58.08\); variance \(= 58.08/3 = 19.36\); standard deviation \(= 4.40\).</p>
+<p><strong>Step 3 — compare.</strong> The variance ratio is \(19.36/1.047 = 18.5\): errors among high-education workers are vastly more dispersed — plausible, since more education opens a wider menu of careers and pay outcomes. A conventional standard error computed from these pooled residuals would pretend every worker's wage is equally predictable, which is false here. (With so few observations this is an illustration, not a formal test; the Breusch–Pagan test next handles sampling uncertainty properly.)</p>
+
+<h2>Intermediate example: the Breusch–Pagan test</h2>
+<p>You estimate \( \log(\text{wage}) = \beta_0 + \beta_1\,\text{educ} + \beta_2\,\text{exper} + u \) on \(n = 250\) workers and want a formal verdict on MLR.5.</p>
+<p><strong>Step 1 — auxiliary regression.</strong> Save the residuals, square them, and regress \(\hat u^2\) on educ and exper. Suppose this auxiliary regression has \( R^2_{\hat u^2} = 0.093 \): the regressors explain 9.3 per cent of the variation in squared residuals. Under homoskedasticity they should explain none (beyond sampling noise).</p>
+<p><strong>Step 2 — test statistic.</strong></p>
+$$ \text{LM} = n \cdot R^2_{\hat u^2} = 250 \times 0.093 = 23.25 . $$
+<p><strong>Step 3 — null distribution and critical value.</strong> Under \(H_0\): homoskedasticity, LM is asymptotically \(\chi^2_k\) with \(k = 2\) (two regressors in the auxiliary regression). The 5 per cent critical value of \(\chi^2_2\) is \(5.99\).</p>
+<p><strong>Step 4 — decision.</strong> \(23.25 > 5.99\), so reject homoskedasticity at the 5 per cent level. For \(\chi^2_2\) the p-value has a closed form, \( p = e^{-\text{LM}/2} = e^{-11.625} \approx 8.9 \times 10^{-6} \): the evidence against constant variance is overwhelming.</p>
+<p><strong>Step 5 — act on it.</strong> Rejection does not mean the coefficient estimates are wrong; it means the default standard errors are. Refit nothing — recompute the standard errors robustly and redo the inference.</p>
+
+<h2>Difficult example: robust standard errors by hand</h2>
+<p>To see exactly what the sandwich formula does, take a deliberately small dataset, \(n = 5\):</p>
+<p>\( x = (1, 2, 3, 4, 5), \quad y = (2, 3, 5, 8, 9). \)</p>
+<p><strong>Step 1 — OLS estimates.</strong> \(\bar x = 3\), \(\bar y = 27/5 = 5.4\). \( S_{xx} = (1-3)^2 + (2-3)^2 + 0 + (4-3)^2 + (5-3)^2 = 4+1+0+1+4 = 10 \). \( S_{xy} = (-2)(-3.4) + (-1)(-2.4) + 0(-0.4) + (1)(2.6) + (2)(3.6) = 6.8 + 2.4 + 0 + 2.6 + 7.2 = 19.0 \). Hence \( \hat\beta_1 = 19/10 = 1.9 \) and \( \hat\beta_0 = 5.4 - 1.9 \times 3 = 5.4 - 5.7 = -0.3 \).</p>
+<p><strong>Step 2 — residuals.</strong> Fitted values \( \hat y = -0.3 + 1.9x = (1.6,\, 3.5,\, 5.4,\, 7.3,\, 9.2) \), so \( \hat u = (0.4,\, -0.5,\, -0.4,\, 0.7,\, -0.2) \). Check: they sum to zero. Squared: \( \hat u^2 = (0.16,\, 0.25,\, 0.16,\, 0.49,\, 0.04) \), SSR \(= 1.10\).</p>
+<p><strong>Step 3 — conventional standard error.</strong> \( s^2 = \text{SSR}/(n-2) = 1.10/3 = 0.3667 \). Then \( \widehat{\operatorname{Var}}(\hat\beta_1) = s^2/S_{xx} = 0.3667/10 = 0.03667 \), so \( \text{SE}_{\text{conv}} = \sqrt{0.03667} = 0.1915 \).</p>
+<p><strong>Step 4 — robust (HC0) standard error.</strong> Weight each squared residual by its squared x-deviation:</p>
+$$ \sum_i (x_i-\bar x)^2 \hat u_i^2 = 4(0.16) + 1(0.25) + 0(0.16) + 1(0.49) + 4(0.04) = 0.64 + 0.25 + 0 + 0.49 + 0.16 = 1.54 . $$
+$$ \widehat{\operatorname{Var}}_{\text{HC0}}(\hat\beta_1) = \frac{1.54}{S_{xx}^2} = \frac{1.54}{100} = 0.0154, \qquad \text{SE}_{\text{HC0}} = \sqrt{0.0154} = 0.1241 . $$
+<p><strong>Step 5 — small-sample correction (HC1).</strong> Multiply by \( n/(n-k-1) = 5/3 \): \( 0.0154 \times 5/3 = 0.02567 \), so \( \text{SE}_{\text{HC1}} = \sqrt{0.02567} = 0.1602 \).</p>
+<p><strong>Step 6 — compare and interpret.</strong> Conventional 0.1915 versus robust 0.1241 (HC0) or 0.1602 (HC1): here the robust SE is <em>smaller</em>, because the largest squared residuals happen to sit near \(\bar x\) where they contribute little to the weighted sum. Robust standard errors are not "conventional ones inflated"; they can move in either direction. Also visible: with \(n = 5\) the HC0/HC1 gap is large — robust SEs are an asymptotic device and behave erratically in very small samples, which is why this hand-sized example is for anatomy, not for practice.</p>
+
+<h2>Applied EFDS example: is this stock's beta really above one?</h2>
+<p>A quant intern regresses a stock's daily excess returns on the market's: \( r_t = \alpha + \beta\, r_{m,t} + u_t \), obtaining \( \hat\beta = 1.24 \). The desk asks: is \(\beta\) genuinely above 1 — is the stock aggressive — or is 1.24 noise around 1? Daily returns show volatility clustering: calm weeks, wild weeks. Error variance is anything but constant, so this is precisely where robust inference earns its keep.</p>
+<p><strong>Step 1 — hypotheses.</strong> \( H_0: \beta = 1 \) versus \( H_1: \beta \neq 1 \) at the 5 per cent level.</p>
+<p><strong>Step 2 — conventional (homoskedastic) inference.</strong> The default output reports \( \text{SE}(\hat\beta) = 0.09 \):</p>
+$$ t = \frac{1.24 - 1}{0.09} = \frac{0.24}{0.09} = 2.67 . $$
+<p>Since \( |2.67| > 1.96 \), reject \(H_0\): the stock looks significantly aggressive. The 95 per cent confidence interval is \( 1.24 \pm 1.96 \times 0.09 = [1.064,\; 1.416] \), excluding 1.</p>
+<p><strong>Step 3 — robust inference.</strong> With heteroskedasticity-robust standard errors, \( \text{SE}_{\text{robust}}(\hat\beta) = 0.15 \):</p>
+$$ t = \frac{1.24 - 1}{0.15} = \frac{0.24}{0.15} = 1.60 . $$
+<p>Now \( |1.60| < 1.96 \): fail to reject. The robust 95 per cent interval is \( 1.24 \pm 1.96 \times 0.15 = [0.946,\; 1.534] \), which contains 1.</p>
+<p><strong>Step 4 — read the flip correctly.</strong> The point estimate never moved: the best guess is still 1.24. What changed is honesty about precision — once the turbulent-period observations are allowed to be noisier, the evidence that \(\beta \neq 1\) is no longer convincing at the 5 per cent level. Sizing a hedge as if \(\beta > 1\) were established would be overconfident. (Return data also carry serial correlation in volatility; Newey–West standard errors extend the robust idea to that case and appear in the time-series module.)</p>
+
+<h2>Common mistake</h2>
+<div class="box trap">
+<p><strong>"Heteroskedasticity biases my coefficients, so I must re-estimate."</strong> Students who spot a funnel-shaped residual plot often conclude the slope estimates are contaminated and start dropping observations, transforming variables at random, or distrusting \(\hat\beta\) itself. Unbiasedness of OLS follows from MLR.1–4 alone; MLR.5 was never used. Heteroskedasticity damages the <em>standard errors</em>, and through them every t-test, p-value and confidence interval — while leaving the coefficient estimates unbiased and consistent. The converse error also appears: treating robust standard errors as a magic fix for omitted-variable bias or endogeneity, which are MLR.4 failures that no standard-error correction can repair.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>This is the <strong>conditions-ignored</strong> mistake pattern: assumptions get memorised as one bundle, so a violation of any assumption feels like it poisons every property. The antidote is to attach each conclusion to the exact assumptions that deliver it: MLR.1–4 → unbiasedness; add MLR.5 → valid conventional SEs and Gauss–Markov efficiency; add normality → exact t and F distributions in finite samples. Self-check whenever you diagnose a problem: say aloud <em>which numbered assumption failed</em> and <em>which property that assumption was responsible for</em>. If the failed assumption is MLR.5, your coefficients are fine and your ruler needs replacing; if it is MLR.4, no ruler will save you.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>OLS + residuals saved → plot residuals against fitted values.</li>
+<li>Breusch–Pagan: \( \text{LM} = nR^2_{\hat u^2} \sim \chi^2_k \) under the null; reject above the critical value.</li>
+<li>Report HC-robust SEs; coefficients, fitted values and \(R^2\) are unchanged.</li>
+<li>Redo every t-test and confidence interval with the robust SEs.</li>
+<li>Variance form known → WLS for efficiency.</li>
+<li>Robust SEs fix MLR.5 failures only — never endogeneity.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>State whether each survives heteroskedasticity (with MLR.1–4 holding), with one sentence of justification each: (a) unbiasedness of \(\hat\beta_1\); (b) consistency of \(\hat\beta_1\); (c) validity of the usual 95 per cent confidence interval; (d) the Gauss–Markov "best" property; (e) \(R^2\) as a measure of fit.</li>
+<li>A regression on \(n = 120\) firms with 3 regressors yields a Breusch–Pagan auxiliary \(R^2\) of 0.087. Compute the LM statistic, state its null distribution, and give the 5 per cent decision (critical value: 7.81).</li>
+<li>For the dataset \( x = (1,2,3,4) \), \( y = (1,2,2,5) \): estimate the simple OLS regression, then compute both the conventional and the HC0 robust standard error of the slope, showing every step.</li>
+<li>Suppose \( \operatorname{Var}(u_i \mid x_i) = \sigma^2 x_i \) with \(x_i > 0\) in \( y_i = \beta_0 + \beta_1 x_i + u_i \). Derive the WLS transformation and show that the transformed error is homoskedastic. What regression do you actually run?</li>
+<li>A treatment-effect estimate is \( \hat\beta = -0.42 \) with robust standard error 0.19 (\(n\) large). Test \(H_0: \beta = 0\) at the 5 per cent level and construct the robust 95 per cent confidence interval.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+<details class="solution"><summary>Solution 1</summary>
+<p><strong>(a) Survives.</strong> Unbiasedness uses only MLR.1–4; the proof that \( E[\hat\beta_1] = \beta_1 \) never invokes the variance of \(u\).</p>
+<p><strong>(b) Survives.</strong> Consistency likewise rests on MLR.1–4 (with finite variances); \(\hat\beta_1 \to \beta_1\) in probability as \(n \to \infty\).</p>
+<p><strong>(c) Fails.</strong> The interval \( \hat\beta_1 \pm 1.96\,\text{SE}(\hat\beta_1) \) uses the conventional SE, whose formula assumes MLR.5; under heteroskedasticity its coverage is not 95 per cent, and can err in either direction.</p>
+<p><strong>(d) Fails.</strong> Gauss–Markov requires MLR.5. Under heteroskedasticity OLS is still linear and unbiased but no longer minimum-variance in that class — WLS with correct weights beats it.</p>
+<p><strong>(e) Survives.</strong> \(R^2\) estimates \( 1 - \operatorname{Var}(u)/\operatorname{Var}(y) \) using unconditional variances; non-constant conditional variance does not invalidate it as a descriptive fit measure.</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<p><strong>Statistic.</strong> \( \text{LM} = n \cdot R^2_{\hat u^2} = 120 \times 0.087 = 10.44 . \)</p>
+<p><strong>Null distribution.</strong> The auxiliary regression has \(k = 3\) regressors, so under \(H_0\): homoskedasticity, \( \text{LM} \stackrel{a}{\sim} \chi^2_3 \).</p>
+<p><strong>Decision.</strong> The 5 per cent critical value of \(\chi^2_3\) is 7.81. Since \( 10.44 > 7.81 \), reject homoskedasticity at the 5 per cent level. Conclusion in words: the regressors have statistically detectable explanatory power over the squared residuals, so the error variance depends on them; report robust standard errors (the coefficient estimates themselves need no correction).</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<p><strong>Step 1 — means and sums.</strong> \( \bar x = (1+2+3+4)/4 = 10/4 = 2.5 \); \( \bar y = (1+2+2+5)/4 = 10/4 = 2.5 \). Deviations of \(x\): \((-1.5, -0.5, 0.5, 1.5)\), so \( S_{xx} = 2.25 + 0.25 + 0.25 + 2.25 = 5 \). Deviations of \(y\): \((-1.5, -0.5, -0.5, 2.5)\), so \( S_{xy} = (-1.5)(-1.5) + (-0.5)(-0.5) + (0.5)(-0.5) + (1.5)(2.5) = 2.25 + 0.25 - 0.25 + 3.75 = 6.0 \).</p>
+<p><strong>Step 2 — coefficients.</strong> \( \hat\beta_1 = S_{xy}/S_{xx} = 6/5 = 1.2 \); \( \hat\beta_0 = \bar y - \hat\beta_1 \bar x = 2.5 - 1.2 \times 2.5 = 2.5 - 3.0 = -0.5 \).</p>
+<p><strong>Step 3 — residuals.</strong> Fitted: \( \hat y = -0.5 + 1.2x = (0.7,\, 1.9,\, 3.1,\, 4.3) \). Residuals: \( \hat u = (0.3,\, 0.1,\, -1.1,\, 0.7) \); sum \(= 0\) ✓. Squares: \( (0.09,\, 0.01,\, 1.21,\, 0.49) \); SSR \(= 1.80\).</p>
+<p><strong>Step 4 — conventional SE.</strong> \( s^2 = 1.80/(4-2) = 0.90 \); \( \widehat{\operatorname{Var}}(\hat\beta_1) = 0.90/5 = 0.18 \); \( \text{SE}_{\text{conv}} = \sqrt{0.18} = 0.424 \).</p>
+<p><strong>Step 5 — HC0 robust SE.</strong> Weighted sum: \( \sum (x_i-\bar x)^2 \hat u_i^2 = 2.25(0.09) + 0.25(0.01) + 0.25(1.21) + 2.25(0.49) = 0.2025 + 0.0025 + 0.3025 + 1.1025 = 1.61 \). Then \( \widehat{\operatorname{Var}}_{\text{HC0}} = 1.61/S_{xx}^2 = 1.61/25 = 0.0644 \); \( \text{SE}_{\text{HC0}} = \sqrt{0.0644} = 0.254 \).</p>
+<p><strong>Comment.</strong> Robust (0.254) is again smaller than conventional (0.424) here, since the big residual \(-1.1\) sits at \(x = 3\), close to \(\bar x = 2.5\), where its weight \((x-\bar x)^2 = 0.25\) is small. With \(n = 4\) neither SE deserves much trust — the exercise is about mastering the mechanics.</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p><strong>Transformation.</strong> The variance is proportional to \(h(x_i) = x_i\), so divide the entire equation by \( \sqrt{x_i} \):</p>
+$$ \frac{y_i}{\sqrt{x_i}} = \beta_0 \frac{1}{\sqrt{x_i}} + \beta_1 \frac{x_i}{\sqrt{x_i}} + \frac{u_i}{\sqrt{x_i}} \;=\; \beta_0 \frac{1}{\sqrt{x_i}} + \beta_1 \sqrt{x_i} + v_i . $$
+<p><strong>Homoskedasticity of \(v_i\).</strong> Using \( \operatorname{Var}(aU) = a^2 \operatorname{Var}(U) \) for a constant (given \(x_i\)) multiplier \( a = 1/\sqrt{x_i} \):</p>
+$$ \operatorname{Var}(v_i \mid x_i) = \operatorname{Var}\!\left(\frac{u_i}{\sqrt{x_i}} \,\Big|\, x_i\right) = \frac{1}{x_i}\operatorname{Var}(u_i \mid x_i) = \frac{\sigma^2 x_i}{x_i} = \sigma^2 , $$
+<p>a constant — the transformed model satisfies MLR.5.</p>
+<p><strong>What you run.</strong> Regress \( y_i/\sqrt{x_i} \) on the two constructed regressors \( 1/\sqrt{x_i} \) and \( \sqrt{x_i} \), <em>without</em> an additional intercept (the \(1/\sqrt{x_i}\) term carries \(\beta_0\)). The coefficient estimates are the WLS estimates of \(\beta_0\) and \(\beta_1\), and by Gauss–Markov applied to the transformed model they are BLUE — more efficient than OLS on the original equation.</p>
+</details>
+<details class="solution"><summary>Solution 5</summary>
+<p><strong>Test.</strong> \( t = \dfrac{\hat\beta - 0}{\text{SE}_{\text{robust}}} = \dfrac{-0.42}{0.19} = -2.21 . \) Since \( |{-2.21}| = 2.21 > 1.96 \), reject \(H_0: \beta = 0\) at the 5 per cent level: the treatment effect is statistically significant.</p>
+<p><strong>Confidence interval.</strong> \( \hat\beta \pm 1.96 \times \text{SE} = -0.42 \pm 1.96 \times 0.19 = -0.42 \pm 0.3724 \), giving</p>
+$$ [\,-0.7924,\; -0.0476\,] . $$
+<p>The interval excludes zero, agreeing with the test, but its upper end sits close to zero: significance here does not mean the effect is precisely estimated. Reporting the whole interval, not the star on the coefficient, is the honest summary.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l06-check",
+  "title": "Confidence check: heteroskedasticity",
+  "questions": [
+    { "type": "mc",
+      "q": "Suppose \\(\\operatorname{Var}(u_i \\mid x_i) = \\sigma^2 x_i^2\\) while MLR.1–4 hold. Which statement about OLS is correct?",
+      "choices": ["\\(\\hat\\beta_1\\) is biased and inconsistent",
+                  "\\(\\hat\\beta_1\\) remains unbiased, but the usual standard errors and t-tests are invalid",
+                  "\\(\\hat\\beta_1\\) is unbiased and the usual t-tests remain valid in large samples",
+                  "\\(R^2\\) is no longer defined"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "conditions-ignored", null],
+      "explain": "Unbiasedness needs only MLR.1–4, so the coefficient is fine. The conventional variance formula assumes constant error variance (MLR.5), so the usual SEs — and everything built on them — are invalid at any sample size. \\(R^2\\) survives as a fit measure." },
+    { "type": "numeric",
+      "q": "A Breusch–Pagan auxiliary regression of squared residuals on the single regressor gives \\(R^2 = 0.04\\) with \\(n = 200\\). Compute the LM statistic.",
+      "answer": 8, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\text{LM} = n \\cdot R^2_{\\hat u^2} = 200 \\times 0.04 = 8\\). With one regressor it is compared with \\(\\chi^2_1\\): since \\(8 > 3.84\\), homoskedasticity is rejected at the 5 per cent level." },
+    { "type": "mc",
+      "q": "Heteroskedasticity-robust standard errors, compared with conventional ones:",
+      "choices": ["Are always larger, because they penalise the model for the violation",
+                  "Change both the coefficient estimates and the standard errors",
+                  "Can be larger or smaller, because they estimate the sampling variance without assuming constant error variance",
+                  "Are valid only if the Breusch–Pagan test has rejected first"],
+      "answer": 2,
+      "patterns": [null, "conditions-ignored", null, "conditions-ignored"],
+      "explain": "The robust formula weights squared residuals by squared regressor deviations; depending on where the large residuals fall, the result can exceed or undercut the conventional SE (the lesson's hand-worked example has robust < conventional). Coefficients are untouched, and validity does not require a prior test — robust SEs are also valid under homoskedasticity, at a small efficiency cost." },
+    { "type": "mc",
+      "q": "When is weighted least squares preferred to OLS with robust standard errors?",
+      "choices": ["Always — WLS dominates OLS in every sample",
+                  "When the error-variance function is known or well approximated, because reweighting then restores efficiency",
+                  "Never — robust standard errors also restore efficiency",
+                  "Only when the dependent variable is in logs"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "conditions-ignored", null],
+      "explain": "Robust SEs repair inference but leave OLS inefficient. If you can credibly model \\(\\operatorname{Var}(u_i\\mid x_i) = \\sigma^2 h(x_i)\\), dividing through by \\(\\sqrt{h(x_i)}\\) yields a homoskedastic model where least squares is BLUE. With a misspecified \\(h\\), WLS loses its advantage — hence the modern default of robust OLS unless the variance form is well grounded." },
+    { "type": "numeric",
+      "q": "A market-model regression gives \\(\\hat\\beta = 1.24\\) with robust standard error 0.15. Compute \\(|t|\\) for the test of \\(H_0: \\beta = 1\\).",
+      "answer": 1.6, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "\\(t = (\\hat\\beta - \\beta_0)/\\text{SE} = (1.24 - 1)/0.15 = 0.24/0.15 = 1.6\\). A common slip is computing \\(1.24/0.15 = 8.27\\), which tests \\(\\beta = 0\\) — the wrong hypothesis here. Since \\(1.6 < 1.96\\), the data do not reject \\(\\beta = 1\\) at the 5 per cent level." }
+  ]
+}
+</script>
+</div>
+
+<h2>How to explain it in an interview</h2>
+<p>"Heteroskedasticity means the error variance changes across observations — funnel-shaped residuals, very common in cross-sections and in financial returns. It leaves OLS coefficients unbiased and consistent, because unbiasedness never used the constant-variance assumption, but it invalidates the default standard errors, so t-tests and confidence intervals can mislead. My default is White's robust standard errors — same coefficients, corrected inference — after a residual plot and, if useful, a Breusch–Pagan test where LM equals n times the auxiliary R-squared, compared against a chi-squared. And I'd flag that robust standard errors fix precision claims, not endogeneity — they are not a remedy for a biased coefficient."</p>
+
+<h2>Project connection</h2>
+<p>In <a href="lesson-07-python-implementation.html">Lesson 7: an end-to-end regression project in Python</a> you will run the Breusch–Pagan test and compare conventional against HC-robust output on a real dataset, reproducing this lesson's calculations at scale. The wider catalogue lives on the <a href="../../../projects.html">projects page</a>.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-07-python-implementation.html">Implementation: an end-to-end regression project in Python</a> — every method from lessons 1–6, executed on real data. Previous: <a href="lesson-05-functional-form.html">Functional form: logs, dummies and interactions</a>. Then return to <a href="../../../plan.html">your main plan</a> to log progress and let the readiness engine update your route.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l06">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

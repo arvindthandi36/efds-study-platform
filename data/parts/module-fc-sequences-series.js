@@ -1,0 +1,78 @@
+/* module-fc-sequences-series.js — lesson registry, flashcards and question bank
+   for the "Sequences and series" support module.
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+EFDS.moduleData = EFDS.moduleData || {};
+EFDS.moduleData["fc-sequences-series"] = {
+  lessons: [
+    { id: "fc-sequences-series-main",
+      title: "Sequences and series",
+      url: "content/foundation-companion/sequences-series.html",
+      type: "reinforcement", estMinutes: 50, difficulty: "foundation",
+      required: [],
+      recommended: [],
+      appliesTopics: ["sequences-series"],
+      domains: ["mathematics", "finance"],
+      stretch: false,
+      summary: "Arithmetic and geometric sequences, sigma notation and the convergence of geometric series, bridged into annuities, perpetuities and bond pricing via a fully computed bond example." }
+  ],
+  flashcards: [
+    { front: "Arithmetic sequence — nth term formula",
+      back: "First term \\(a\\), common difference \\(d\\): \\(a_n = a + (n-1)d\\). The difference is applied \\(n-1\\) times across \\(n\\) terms, not \\(n\\) times.",
+      type: "formula", subject: "mathematics" },
+    { front: "Geometric sequence — nth term formula",
+      back: "First term \\(a\\), common ratio \\(r \\neq 0\\): \\(a_n = a\\,r^{\\,n-1}\\). Additive change is arithmetic; proportional change (fixed percentage growth or decay) is geometric.",
+      type: "formula", subject: "mathematics" },
+    { front: "Arithmetic series sum — formula",
+      back: "\\(S_n = \\frac{n}{2}\\bigl(2a + (n-1)d\\bigr) = \\frac{n}{2}(a + \\ell)\\) where \\(\\ell\\) is the last term. It comes from Gauss's pairing trick: first-plus-last pairs all sum to the same value, and there are \\(n/2\\) pairs.",
+      type: "formula", subject: "mathematics" },
+    { front: "Finite geometric series sum — formula",
+      back: "For \\(r \\neq 1\\): \\(S_n = \\frac{a(1 - r^n)}{1 - r}\\). Derivation: write \\(S\\), multiply by \\(r\\), subtract — everything cancels except the first term of \\(S\\) and the last of \\(rS\\), giving \\(S(1-r) = a(1-r^n)\\).",
+      type: "formula", subject: "mathematics" },
+    { front: "Infinite geometric series — convergence condition and sum",
+      back: "Converges if and only if \\(|r| < 1\\), because the derivation needs \\(r^n \\to 0\\). Then \\(S_\\infty = \\frac{a}{1-r}\\). If \\(|r| \\geq 1\\) no finite sum exists — the formula must not be used. Tail after \\(n\\) terms: \\(S_\\infty - S_n = \\frac{a r^n}{1-r}\\).",
+      type: "definition", subject: "mathematics" },
+    { front: "Sigma notation — definition",
+      back: "\\(\\sum_{k=m}^{n} f(k)\\) means evaluate \\(f\\) at \\(k = m, m+1, \\ldots, n\\) and add the results. The index \\(k\\) is a dummy variable, and the sum has \\(n - m + 1\\) terms — the most common slip is an off-by-one term count.",
+      type: "definition", subject: "mathematics" },
+    { front: "Annuity factor — formula",
+      back: "£1 at the end of each year for \\(n\\) years, discounted at rate \\(r\\) with \\(v = \\frac{1}{1+r}\\), is worth \\(\\frac{1 - v^n}{r}\\). It is the finite geometric sum \\(v + v^2 + \\cdots + v^n = \\frac{v(1-v^n)}{1-v}\\) tidied using \\(1 - v = \\frac{r}{1+r}\\).",
+      type: "formula", subject: "finance" },
+    { front: "Perpetuity value — formula and where it comes from",
+      back: "£\\(C\\) at the end of each year for ever, discounted at \\(r\\): \\(\\text{PV} = \\frac{C}{r}\\). It is the infinite geometric series \\(Cv + Cv^2 + \\cdots\\) with ratio \\(v = \\frac{1}{1+r}\\); since \\(|v| < 1\\), \\(v^n \\to 0\\) and the annuity factor \\(\\frac{1-v^n}{r}\\) tends to \\(\\frac{1}{r}\\).",
+      type: "formula", subject: "finance" },
+    { front: "Coupon bond price — structure",
+      back: "Price = coupon annuity + discounted face value: \\(P = C\\,\\frac{1 - v^n}{r} + F v^n\\) with \\(v = \\frac{1}{1+r}\\). Coupon rate below the yield → price below par (discount bond); above → premium; equal → par. Example: \\(F = 1000\\), \\(C = 40\\), 5 years, yield 5% gives \\(P = 173.18 + 783.53 = £956.71\\).",
+      type: "formula", subject: "finance" },
+    { front: "Growing perpetuity (Gordon growth) — formula",
+      back: "Dividends \\(D, D(1+g), D(1+g)^2, \\ldots\\) discounted at \\(r\\) form a geometric series with ratio \\(\\frac{1+g}{1+r}\\), convergent when \\(g < r\\), summing to \\(\\frac{D}{r-g}\\). Example: \\(D = 2\\), \\(r = 7\\%\\), \\(g = 3\\%\\) gives \\(\\frac{2}{0.04} = £50\\).",
+      type: "formula", subject: "finance" }
+  ],
+  questions: [
+    { q: "An arithmetic sequence has first term 3 and common difference 7. Its 12th term is:",
+      choices: ["\\(80\\)", "\\(87\\)", "\\(73\\)", "\\(84\\)"],
+      answer: 0,
+      explain: "Apply \\(a_n = a + (n-1)d\\) — the difference is applied \\(n - 1 = 11\\) times: \\(a_{12} = 3 + 11 \\times 7 = 3 + 77 = 80\\). Answering 87 applies the difference 12 times (\\(3 + 84\\)); 73 applies it only 10 times.",
+      subject: "mathematics" },
+    { q: "The sum of the first 8 terms of the geometric series \\(5 + 10 + 20 + \\cdots\\) is:",
+      choices: ["\\(1275\\)", "\\(640\\)", "\\(2555\\)", "\\(1280\\)"],
+      answer: 0,
+      explain: "Geometric with \\(a = 5\\), \\(r = 2\\), \\(n = 8\\). Power first: \\(2^8 = 256\\). Then \\(S_8 = \\frac{5(1 - 256)}{1 - 2} = \\frac{5 \\times (-255)}{-1} = 5 \\times 255 = 1275\\). Check: the 8th term is \\(5 \\times 2^7 = 640\\), and a doubling series sums to a little under twice its largest term (\\(1280 - 5 = 1275\\)). ✓ Answering 640 gives the last term, not the sum.",
+      subject: "mathematics" },
+    { q: "The infinite geometric series with first term 18 and common ratio \\(-\\tfrac{1}{3}\\) sums to:",
+      choices: ["\\(13.5\\)", "\\(27\\)", "\\(12\\)", "It diverges"],
+      answer: 0,
+      explain: "Convergence check: \\(|r| = \\tfrac{1}{3} < 1\\) ✓ (the sign of \\(r\\) does not matter, only its absolute value). Then \\(S_\\infty = \\frac{a}{1-r} = \\frac{18}{1 - (-\\tfrac{1}{3})} = \\frac{18}{\\tfrac{4}{3}} = 18 \\times \\tfrac{3}{4} = 13.5\\). Answering 27 uses \\(1 - \\tfrac{1}{3}\\) in the denominator — a sign error on the ratio.",
+      subject: "mathematics" },
+    { q: "A perpetuity pays £250 at the end of each year for ever, discounted at 5% a year. Its present value is:",
+      choices: ["\\(£5{,}000\\)", "\\(£12{,}500\\)", "\\(£250\\)", "\\(£4{,}750\\)"],
+      answer: 0,
+      explain: "The discounted payments \\(250v + 250v^2 + \\cdots\\) with \\(v = \\frac{1}{1.05}\\) form a geometric series with ratio \\(v\\), \\(|v| < 1\\) ✓. The sum \\(\\frac{250v}{1-v}\\) collapses, via \\(1 - v = \\frac{0.05}{1.05}\\), to \\(\\frac{C}{r} = \\frac{250}{0.05} = £5{,}000\\). Answering £12,500 divides by 2% instead of 5%.",
+      subject: "finance" },
+    { q: "An annuity pays £100 at the end of each year for 2 years, discounted at 10% a year. Its present value (to 2 d.p.) is:",
+      choices: ["\\(£173.55\\)", "\\(£165.29\\)", "\\(£181.82\\)", "\\(£200.00\\)"],
+      answer: 0,
+      explain: "Discount each payment by its own factor: \\(\\frac{100}{1.1} + \\frac{100}{1.1^2} = 90.91 + 82.64 = 173.55\\). Equivalently the annuity factor: \\(1.1^2 = 1.21\\), \\(v^2 = \\frac{1}{1.21} = 0.82645\\), \\(\\frac{1 - 0.82645}{0.1} = 1.73554\\), and \\(100 \\times 1.73554 = 173.55\\). Answering £165.29 discounts both payments by \\(v^2\\); £181.82 discounts both by \\(v\\); £200 forgets to discount at all.",
+      subject: "finance" }
+  ]
+};

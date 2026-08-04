@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matplotlib and Monte Carlo — EFDS Companion</title>
+<meta name="description" content="The figure and axes model taught properly, simulated price distributions and paths, European option pricing by Monte Carlo checked against Black-Scholes, the standard error of a simulation, a convergence table and antithetic variates — every run executed and reported.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/python/lesson-03-matplotlib-monte-carlo" data-page-title="Matplotlib and Monte Carlo" data-crumbs="Foundation companion|foundation.html;Python foundations|content/foundation-companion/python.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Matplotlib and Monte Carlo</h1>
+
+<h2>Learning objective</h2>
+<p>Build figures the way that scales — one <code>Figure</code>, explicit <code>Axes</code>, every artist drawn onto a named axis — and use simulation as a working instrument rather than a party trick: draw a year of price outcomes from a lognormal model, simulate whole paths, price a European call by averaging discounted payoffs, and then do the thing that separates a simulation from a guess, which is to attach a <em>standard error</em> to the answer and check it against a closed form. You will also meet the two ways a Monte Carlo estimate goes wrong — a biased simulator that converges confidently to the wrong number, and an honest simulator whose error you failed to report — and one variance-reduction technique that buys accuracy for free.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies <strong>python</strong> at level 2 and <strong>probability</strong> at level 2, and it is where those two blocks meet: every simulation here is an expectation from the <a href="../probability.html">probability module</a> estimated by a sample mean, with the central limit theorem supplying the error bar. It uses <a href="lesson-01-numpy-vectorised-finance.html">lesson 1</a>'s arrays throughout — a million draws is one array operation — and <a href="../exponents-logs.html">exponents and logarithms</a> for the lognormal model. The option-pricing section previews <strong>quant-finance-applications</strong>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Two skills are being built here, and both are load-bearing.</p>
+<p><strong>Plotting is inspection, not decoration.</strong> A histogram of your residuals catches a specification error that no summary statistic reports; a line plot of a price series catches the day a data vendor shifted a decimal point; a scatter of \(y\) against \(\hat y\) catches a nonlinearity that \(R^2\) hides. Every coursework submission in this degree is judged partly on figures, and a figure with unlabelled axes is marked down in every module that asks for one. The mechanical part of Matplotlib takes an hour to learn and then never changes.</p>
+<p><strong>Simulation is how modern finance computes.</strong> The moment a payoff depends on a path — an Asian option, a barrier, a portfolio with rebalancing rules, a value-at-risk figure under a scenario set — the integral defining its expected value has no closed form, and Monte Carlo becomes the only general method available. Year 3's derivatives and stochastic-calculus modules are built on it, the <a href="../../../projects.html#var-engine">value-at-risk project</a> is an application of it, and it is a standard interview topic precisely because the arithmetic is small while the conceptual traps are real: bias against variance, convergence at \(1/\sqrt{N}\) rather than \(1/N\), and the reflex — which this lesson tries to install permanently — of never quoting a simulated number without its standard error.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-numpy-vectorised-finance.html">Lesson 1</a> — arrays, shapes, <code>cumsum</code>, and <code>ddof</code>. Simulation is array work at scale.</li>
+<li><a href="../probability.html">Probability foundations</a> at level 2 — expectation, variance, the normal distribution and the central limit theorem, which supplies the error bar for every estimate below.</li>
+<li><a href="../exponents-logs.html">Exponents and logarithms</a> — \(e^x\), \(\ln\) and continuous compounding, which the lognormal price model is built from.</li>
+<li>Matplotlib, NumPy and SciPy installed (<code>pip install matplotlib numpy scipy</code>). Figures cannot be shown inside this page, so each plotting block states in words what it draws; run them to see it. Numeric output was executed and is reproduced verbatim.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-python-l03"></div>
+
+<h2>Intuitive explanation</h2>
+<p><strong>Matplotlib first.</strong> The library has two layers and most confusion comes from mixing them. Underneath is an object model: a <code>Figure</code> is the sheet of paper, and an <code>Axes</code> is one set of coordinate axes drawn on that sheet — one panel, with its own x-axis, y-axis, title and legend. A sheet can hold several panels. Everything you draw is a method on a panel: <code>ax.plot(...)</code>, <code>ax.hist(...)</code>, <code>ax.set_xlabel(...)</code>. On top of that sits a convenience layer, <code>plt.plot(...)</code>, which draws on whichever panel happens to be "current" — pleasant for a one-line throwaway, and the source of every "why did my second chart appear on top of my first" question ever asked. Learn the object model and the problem does not arise.</p>
+<p><strong>Monte Carlo second.</strong> The idea is one sentence: <em>an expectation is an average, so if you cannot do the integral, draw the sample</em>. Suppose you want \(\mathbb{E}[f(X)]\) where \(X\) has some distribution you can sample from. Draw \(N\) independent values \(X_1, \dots, X_N\), compute \(f\) at each, and average. The law of large numbers says the average converges to the expectation; the central limit theorem says how fast, and — more useful — how far off you probably are right now. That second part is the whole professional content of the method. An estimate without an error bar is a number of unknown quality; an estimate with one is a measurement.</p>
+<p>The rate is worth feeling before it is derived. The standard error of a sample mean falls as \(1/\sqrt{N}\): to halve the uncertainty you need <em>four</em> times as many draws, and to gain one more decimal digit you need a hundred times as many. That is slow, and it is why the professional effort in this field goes into variance reduction — clever ways to draw a sample whose average is less noisy — rather than into buying faster computers. It also explains why Monte Carlo is the tool of last resort for problems that <em>do</em> have closed forms and the tool of first resort for problems that do not.</p>
+<p>The last piece of intuition is about <em>which</em> distribution to draw from. Prices are modelled as lognormal because returns compound multiplicatively: a price is a product of growth factors, so its logarithm is a sum, and sums of many small independent things are approximately normal. That is the whole justification for the model used below — the central limit theorem applied to log returns rather than to prices, which is also why the model can never produce a negative price.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Figure and Axes.</strong> <code>fig, ax = plt.subplots()</code> creates one figure and one axes; <code>plt.subplots(2, 2)</code> returns a figure and a \(2\times2\) array of axes. Plotting methods live on the axes (<code>ax.plot</code>, <code>ax.hist</code>, <code>ax.scatter</code>, <code>ax.bar</code>, <code>ax.axhline</code>, <code>ax.axvline</code>); labelling too (<code>ax.set_xlabel</code>, <code>ax.set_ylabel</code>, <code>ax.set_title</code>, <code>ax.legend</code>). Figure-level operations belong to the figure (<code>fig.tight_layout()</code>, <code>fig.savefig("name.png", dpi=150)</code>). <code>plt.show()</code> displays; in a script it blocks until the window closes, and in a notebook it is usually unnecessary.</p>
+<p><strong>The Monte Carlo estimator.</strong> To estimate \(\theta = \mathbb{E}[f(X)]\), draw \(X_1, \dots, X_N\) independently from the distribution of \(X\) and take</p>
+$$\hat\theta_N = \frac{1}{N}\sum_{i=1}^{N} f(X_i).$$
+<p>It is unbiased: \(\mathbb{E}[\hat\theta_N] = \theta\) for every \(N\). Its variance is \(\operatorname{Var}(f(X))/N\), so its <strong>standard error</strong> is</p>
+$$\mathrm{se}(\hat\theta_N) = \frac{s}{\sqrt{N}}, \qquad s^2 = \frac{1}{N-1}\sum_{i=1}^{N}\bigl(f(X_i) - \hat\theta_N\bigr)^2 ,$$
+<p>and by the central limit theorem \(\hat\theta_N \pm 1.96\,\mathrm{se}\) is an approximate 95% interval. Quadrupling \(N\) halves the standard error.</p>
+<p><strong>The lognormal price model (geometric Brownian motion).</strong> With current price \(S_0\), drift \(\mu\), volatility \(\sigma\) and horizon \(T\),</p>
+$$S_T = S_0 \exp\!\Bigl(\bigl(\mu - \tfrac{\sigma^2}{2}\bigr)T + \sigma\sqrt{T}\,Z\Bigr), \qquad Z \sim N(0, 1),$$
+<p>which gives \(\mathbb{E}[S_T] = S_0 e^{\mu T}\) and median \(S_0 e^{(\mu - \sigma^2/2)T}\). The \(-\sigma^2/2\) term is not decoration: because \(\mathbb{E}[e^{\sigma\sqrt{T}Z}] = e^{\sigma^2 T/2}\), omitting it makes the simulated mean too high by the factor \(e^{\sigma^2 T/2}\). A <em>path</em> is built by applying the same formula over small steps \(\Delta t\) and accumulating: the log increments are independent \(N\bigl((\mu - \sigma^2/2)\Delta t,\ \sigma^2 \Delta t\bigr)\) draws, and the path is \(S_0\) times the exponential of their cumulative sum.</p>
+<p><strong>Risk-neutral pricing.</strong> The arbitrage-free price of a European option paying \(g(S_T)\) at time \(T\) is \(e^{-rT}\,\mathbb{E}^{\mathbb{Q}}[g(S_T)]\), where under \(\mathbb{Q}\) the drift \(\mu\) is replaced by the risk-free rate \(r\). For a call, \(g(S_T) = \max(S_T - K, 0)\), and the closed form is Black–Scholes: \(C = S_0\Phi(d_1) - Ke^{-rT}\Phi(d_2)\) with \(d_1 = \bigl(\ln(S_0/K) + (r + \sigma^2/2)T\bigr)/(\sigma\sqrt{T})\) and \(d_2 = d_1 - \sigma\sqrt{T}\). The closed form exists here precisely so that the simulation can be marked against it.</p>
+<p><strong>Random number generation.</strong> <code>rng = np.random.default_rng(seed)</code> creates a generator; <code>rng.standard_normal(N)</code> and <code>rng.normal(loc, scale, N)</code> draw from it. Seeding makes a run reproducible, which is a requirement of any reported result, not a convenience. The legacy <code>np.random.seed</code> / <code>np.random.randn</code> interface still works and shares one global generator across your whole program, which is why the generator-object form is now preferred.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p><strong>Which chart?</strong> The question dictates the mark. "How is this quantity distributed?" is a histogram (or a kernel density). "How does it evolve?" is a line plot with time on the x-axis. "How do two quantities move together?" is a scatter. "How do a few categories compare?" is a bar chart. "Is this variable normal?" is a Q–Q plot, not a histogram — histograms hide tail behaviour and Q–Q plots are built to expose it. If a chart needs a paragraph of explanation to be readable, the wrong mark was chosen.</p>
+<p><strong>When Monte Carlo?</strong> Reach for it when the quantity you want is an expectation, the distribution can be sampled, and either no closed form exists (path-dependent payoffs, portfolios with rules, most risk measures) or the closed form exists but you want an independent check on your algebra. Do <em>not</em> reach for it when a closed form is available and adequate — simulation is slower and adds error where none is needed — nor when the quantity is not an expectation at all (the exact maximum of a function is an optimisation problem; \(1/\sqrt{N}\) convergence will not find it). The tell that a simulation has been reported irresponsibly is a price quoted to four decimal places with no standard error beside it: a 95% interval half a penny wide and one two pounds wide look identical on the page.</p>
+
+<h2>Formula / method — the simulate-and-report routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Write the expectation you want,</strong> with its distribution: \(\theta = \mathbb{E}[f(X)]\), \(X \sim\) something you can draw. If you cannot write it, you are not ready to simulate it.</li>
+<li><strong>Seed the generator</strong> — <code>rng = np.random.default_rng(seed)</code> — and record the seed with the result. An unreproducible number is not a result.</li>
+<li><strong>Draw the whole sample as one array</strong> and transform it vectorised. Loops over draws are the classic beginner slowdown, and lesson 1's timing experiment says why.</li>
+<li><strong>Sanity-check the simulator before trusting the answer.</strong> Compare a quantity you know: the simulated mean of \(S_T\) against \(S_0e^{\mu T}\), the fraction of draws below the median against a half. A wrong simulator converges beautifully to a wrong number, and this step is the only defence.</li>
+<li><strong>Compute the estimate and its standard error together</strong>, in the same expression. Report \(\hat\theta \pm 1.96\,\mathrm{se}\), never \(\hat\theta\) alone.</li>
+<li><strong>Check convergence</strong> over a ladder of \(N\) (100, 1,000, …). The error should shrink roughly as \(1/\sqrt{N}\) and the standardised error \((\hat\theta - \theta)/\mathrm{se}\) should stay of order 1.</li>
+<li><strong>Mark against a closed form wherever one exists</strong> — Black–Scholes, a known moment, a limiting case — and only then trust the same code on the problem that has none.</li>
+<li><strong>Plot with the object API and label everything:</strong> <code>fig, ax = plt.subplots()</code>, then <code>ax.set_xlabel</code>, <code>ax.set_ylabel</code>, <code>ax.set_title</code>, units included, <code>ax.legend()</code> whenever more than one series is drawn, <code>fig.tight_layout()</code> before saving.</li>
+</ol>
+</div>
+
+<h2>Simple example — a year of prices, simulated and drawn</h2>
+<p><strong>A share trades at £100. Model it with drift \(\mu = 6\%\) and volatility \(\sigma = 20\%\) a year. Simulate 10,000 possible prices one year ahead, check the simulator against theory, report the distribution, and draw its histogram.</strong></p>
+<pre><code>import numpy as np
+import matplotlib.pyplot as plt
+
+S0, mu, sigma, T = 100.0, 0.06, 0.20, 1.0
+rng = np.random.default_rng(20260803)          # seed recorded with the result
+N = 10_000
+
+Z = rng.standard_normal(N)                      # one array of N standard normals
+ST = S0 * np.exp((mu - sigma**2 / 2) * T + sigma * np.sqrt(T) * Z)
+
+print(f"draws                 : {N}")
+print(f"sample mean of S_T    : {ST.mean():.4f}")
+print(f"theory  S0 * e^(mu T) : {S0 * np.exp(mu * T):.4f}")
+print(f"standard error of mean: {ST.std(ddof=1) / np.sqrt(N):.4f}")
+print(f"sample median         : {np.median(ST):.4f}")
+print(f"theory median S0*e^((mu-sig^2/2)T): {S0 * np.exp((mu - sigma**2/2) * T):.4f}")
+print("percentiles 5/25/50/75/95:", np.percentile(ST, [5, 25, 50, 75, 95]).round(4))
+print(f"P(S_T &lt; 100)          : {(ST &lt; 100).mean():.4f}")
+
+fig, ax = plt.subplots(figsize=(7, 4))
+ax.hist(ST, bins=60, edgecolor="white")
+ax.axvline(S0, linestyle="--", label="start price 100")
+ax.axvline(ST.mean(), linestyle="-", label=f"mean {ST.mean():.1f}")
+ax.set_xlabel("terminal price after 1 year")
+ax.set_ylabel("number of simulations")
+ax.set_title("Simulated one-year price distribution (10,000 draws)")
+ax.legend()
+fig.tight_layout()
+</code></pre>
+<pre class="expected-output">draws                 : 10000
+sample mean of S_T    : 106.3276
+theory  S0 * e^(mu T) : 106.1837
+standard error of mean: 0.2134
+sample median         : 103.8397
+theory median S0*e^((mu-sig^2/2)T): 104.0811
+percentiles 5/25/50/75/95: [ 75.6921  91.0713 103.8397 119.2536 144.7706]
+P(S_T &lt; 100)          : 0.4195</pre>
+<p><em>Step 4 of the method box, done properly.</em> The simulated mean is \(106.3276\); theory says \(100 e^{0.06} = 106.1837\). The difference is \(0.1439\), and the standard error of the mean is \(0.2134\), so the discrepancy is \(0.67\) standard errors — comfortably inside noise, and the simulator passes. Had the difference been ten standard errors, the correct conclusion would be a bug in the simulator rather than an interesting finding, and this is exactly the check that catches a missing \(-\sigma^2/2\). The median check is the same test on a different statistic: \(103.84\) simulated against \(104.08\) theoretical.</p>
+<p><em>How to see it.</em> The code blocks in this lesson stop at <code>fig.tight_layout()</code>. In a notebook the figure appears as soon as the cell finishes; from a script, add <code>plt.show()</code> to open a window — it blocks until you close it — or <code>fig.savefig("name.png", dpi=150)</code> to write a file, which is what a report needs. Choosing one of those two is the last line of every figure you build.</p>
+<p><em>What the figure shows,</em> since it cannot be printed here: a right-skewed mound with its bulk between about 75 and 150 and a thin tail stretching towards 200, with two vertical lines — the dashed one at the starting price 100 and the solid one at the mean 106.3. Two features are worth seeing rather than being told. The distribution is <em>not</em> symmetric, because prices are exponentials of normals; and the mean line sits to the <em>right</em> of the peak, because the long right tail pulls the average above the most likely outcome.</p>
+<p><em>Read the numbers as a risk report.</em> The 5th percentile is \(75.69\) and the 95th is \(144.77\): a 90% interval running from a 24% loss to a 45% gain, on a share with an expected return of 6%. That asymmetry is real and structural — an asset cannot fall more than 100% but can rise without limit — and it is why the median (\(103.84\)) is below the mean (\(106.33\)) and why \(P(S_T &lt; 100) = 0.4195\) rather than something near a half despite a positive drift. The typical outcome is worse than the average outcome, permanently, and by more the higher the volatility.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A Monte Carlo estimate of an option price uses \(N = 100{,}000\) draws; the sample standard deviation of the discounted payoffs is \(12.547\). (a) What is the standard error of the estimate? (b) How many draws would be needed to halve it? (c) The estimate is \(7.1817\) and the true value is \(7.1281\). How many standard errors away is it?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\mathrm{se} = s/\sqrt{N} = 12.547/\sqrt{100000} = 12.547/316.228 = 0.039677\), so about \(0.0397\) — a 95% interval of roughly \(7.1817 \pm 0.0778\), that is \([7.104,\ 7.259]\).</p>
+<p>(b) The standard error falls as \(1/\sqrt{N}\), so halving it requires \(\sqrt{N}\) to double, that is \(N\) to <strong>quadruple</strong>: 400,000 draws. Each additional decimal digit of accuracy costs a factor of 100 in effort — the reason variance reduction exists as a discipline.</p>
+<p>(c) \((7.1817 - 7.1281)/0.039677 = 0.0536/0.039677 = 1.35\) standard errors. Within the 95% interval, so the simulation is consistent with the closed form; a value of, say, 12 standard errors would indicate a biased simulator rather than bad luck.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Figure and axes — the object model, and why the shortcut layer misleads</h2>
+<p>Two ways exist to draw the same chart. The convenience layer keeps a hidden "current figure" and a hidden "current axes", and every <code>plt.something</code> call acts on them:</p>
+<pre><code>x = np.arange(10); y = x ** 2
+
+plt.plot(x, y)          # draws on whatever the current axes happens to be
+plt.xlabel("time")
+plt.title("prices")
+</code></pre>
+<p>The object layer names its targets:</p>
+<pre><code>x = np.arange(10); y = x ** 2
+
+fig, ax = plt.subplots(figsize=(7, 4))
+ax.plot(x, y)
+ax.set_xlabel("time")
+ax.set_title("prices")
+fig.tight_layout()
+</code></pre>
+<p>These are equivalent for one chart, and only one of them survives contact with a second chart, a function that returns a figure, or a loop that draws several panels — because "the current axes" is global state, and global state stops being predictable as soon as anything else touches it. Note also the naming pattern that trips people once and then never again: the same property is <code>plt.xlabel(...)</code> on the convenience layer and <code>ax.set_xlabel(...)</code> on the object layer, because axes methods that set a property are spelled <code>set_</code>.</p>
+<p>A two-panel figure shows the model at work:</p>
+<pre><code>import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(20260803)
+r = rng.normal(0.06 / 252, 0.20 / np.sqrt(252), 2520)     # ten years of daily returns
+wealth = np.cumprod(1 + r)
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 4))           # one figure, two axes
+axes[0].plot(wealth, linewidth=1)
+axes[0].set_xlabel("trading day")
+axes[0].set_ylabel("value of £1")
+axes[0].set_title("Cumulative wealth")
+axes[1].hist(r, bins=50, edgecolor="white")
+axes[1].set_xlabel("daily return")
+axes[1].set_ylabel("frequency")
+axes[1].set_title("Return distribution")
+fig.suptitle("Ten simulated years, one seed")
+fig.tight_layout()
+fig.savefig("simulation.png", dpi=150)                     # write it before showing it
+</code></pre>
+<p><code>plt.subplots(1, 2)</code> returns the figure and an array of two axes; each panel is addressed by index and knows nothing about the other. <code>fig.suptitle</code> belongs to the sheet, the two <code>set_title</code> calls to the panels — a distinction that is arbitrary until you have to write a function that returns a figure for someone else to arrange, at which point it is the entire design.</p>
+<p><em>The labelling rules that earn marks.</em> Axes carry names and units ("price (£)", "daily return", "trading day"). A legend appears whenever more than one series is drawn, and never when only one is. Titles say what the reader is looking at, not what function drew it. <code>fig.savefig</code> is called <em>before</em> <code>plt.show()</code>, because showing a figure can clear it on some backends and you will otherwise save a blank page. And <code>dpi=150</code> or more for anything destined for a report, since the default resolution looks soft when printed.</p>
+
+<h2>Intermediate example — whole paths, not only endpoints</h2>
+<p>The simple example jumped straight to \(T\). Many quantities depend on what happened <em>on the way</em> — the maximum drawdown of a strategy, whether a barrier was touched, the average price an Asian option settles against — and those need the path.</p>
+<p>The construction follows from the model: over a small step \(\Delta t\), the log price changes by an independent draw from \(N\bigl((\mu - \sigma^2/2)\Delta t,\ \sigma^2\Delta t\bigr)\). So a path is the running sum of such draws, exponentiated. In array form: draw a \((\text{paths} \times \text{steps})\) matrix of standard normals, scale it into log increments, take <code>cumsum</code> along the time axis, exponentiate.</p>
+<pre><code>import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(20260803)
+S0, mu, sigma, T, steps = 100.0, 0.06, 0.20, 1.0, 252
+dt = T / steps
+
+n_paths = 5
+Z = rng.standard_normal((n_paths, steps))                     # (5, 252)
+log_incr = (mu - sigma**2 / 2) * dt + sigma * np.sqrt(dt) * Z
+paths = S0 * np.exp(np.cumsum(log_incr, axis=1))              # cumulate along time
+paths = np.hstack([np.full((n_paths, 1), S0), paths])         # prepend the start price
+
+print("paths shape:", paths.shape)
+print("start values:", paths[:, 0])
+print("day 63 values:", paths[:, 63].round(4))
+print("terminal values:", paths[:, -1].round(4))
+
+fig, ax = plt.subplots(figsize=(7, 4))
+t = np.arange(steps + 1) / steps
+for i in range(n_paths):
+    ax.plot(t, paths[i], linewidth=1.2, label=f"path {i + 1}")
+ax.axhline(S0, color="grey", linestyle="--", linewidth=0.8)
+ax.set_xlabel("years")
+ax.set_ylabel("price")
+ax.set_title("Five simulated price paths, 252 steps")
+ax.legend(fontsize=8)
+fig.tight_layout()
+</code></pre>
+<pre class="expected-output">paths shape: (5, 253)
+start values: [100. 100. 100. 100. 100.]
+day 63 values: [106.3211 123.0964  99.7705 115.3862  96.9044]
+terminal values: [112.6389 147.5178  92.6387 117.959   91.2514]</pre>
+<p><em>Read the shapes.</em> \((5, 252)\) normals become \((5, 252)\) log increments; <code>cumsum(axis=1)</code> accumulates <em>along time</em> for each path independently — naming the wrong axis here would sum across paths and produce five copies of a nonsense series, which is lesson 1's axis discipline earning its keep. The <code>hstack</code> adds the known starting price as a column so the figure begins at \(t = 0\) with every path at 100, giving the \((5, 253)\) final shape.</p>
+<p><em>What the figure shows.</em> Five jagged lines fanning out from a common point at 100, with a dashed horizontal reference at the starting level. Two of the five finish below where they started, three above; one reaches nearly 150 while another spends most of the year below 100. The visual lesson is dispersion: the same model, the same parameters, five completely different stories — which is the honest picture of what a "6% expected return" means for any single year, and why a single backtest of a strategy tells you almost nothing.</p>
+<p>With five paths the picture is qualitative. With twenty thousand it becomes a measurement, and the ensemble can be checked against theory:</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(20260803)
+S0, mu, sigma, T, steps = 100.0, 0.06, 0.20, 1.0, 252
+dt = T / steps
+n_paths = 20_000
+
+Z = rng.standard_normal((n_paths, steps))
+log_incr = (mu - sigma**2 / 2) * dt + sigma * np.sqrt(dt) * Z
+terminal = S0 * np.exp(log_incr.sum(axis=1))
+
+print(f"paths simulated      : {n_paths}")
+print(f"mean terminal price  : {terminal.mean():.4f}")
+print(f"theory S0 e^(mu T)   : {S0 * np.exp(mu * T):.4f}")
+print(f"standard error       : {terminal.std(ddof=1) / np.sqrt(n_paths):.4f}")
+print(f"difference in s.e.   : "
+      f"{(terminal.mean() - S0*np.exp(mu*T)) / (terminal.std(ddof=1)/np.sqrt(n_paths)):.2f}")
+print(f"sd of terminal price : {terminal.std(ddof=1):.4f}")
+print(f"theory sd            : {S0*np.exp(mu*T)*np.sqrt(np.exp(sigma**2*T) - 1):.4f}")
+</code></pre>
+<pre class="expected-output">paths simulated      : 20000
+mean terminal price  : 106.0025
+theory S0 e^(mu T)   : 106.1837
+standard error       : 0.1498
+difference in s.e.   : -1.21
+sd of terminal price : 21.1918
+theory sd            : 21.4509</pre>
+<p>Mean within \(1.21\) standard errors of theory, and the standard deviation \(21.19\) against the lognormal formula \(S_0e^{\mu T}\sqrt{e^{\sigma^2 T} - 1} = 21.45\) — two independent checks passed, so the path simulator can now be used on quantities with no closed form. Note also what the 252-step version buys over the one-step version of the simple example: nothing at all for the terminal distribution, which is identical in law, because the log increments are independent and their sum over the year has exactly the distribution the one-step formula draws directly. Steps cost time and buy path information; when the payoff depends only on \(S_T\), one step is not an approximation but the exact answer.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Show that \(\mathbb{E}\bigl[S_0e^{(\mu - \sigma^2/2)T + \sigma\sqrt{T}Z}\bigr] = S_0e^{\mu T}\), given the standard result \(\mathbb{E}[e^{aZ}] = e^{a^2/2}\) for \(Z \sim N(0,1)\). Then state, as a factor, how wrong the simulated mean would be if the \(-\sigma^2/2\) term were omitted with \(\sigma = 0.20\), \(T = 1\).</p>
+<details><summary>Check your answer</summary><div>
+<p><em>The expectation.</em> Constants come out of the expectation, so with \(a = \sigma\sqrt{T}\):</p>
+$$\mathbb{E}\bigl[S_0 e^{(\mu - \sigma^2/2)T}e^{\sigma\sqrt{T}Z}\bigr] = S_0e^{(\mu - \sigma^2/2)T}\,\mathbb{E}\bigl[e^{\sigma\sqrt{T}Z}\bigr] = S_0e^{(\mu - \sigma^2/2)T}\,e^{\sigma^2T/2} = S_0e^{\mu T},$$
+<p>the two \(\sigma^2 T/2\) terms cancelling in the exponent. That cancellation <em>is</em> the reason the \(-\sigma^2/2\) appears in the model: it is the correction that makes \(\mu\) mean what its name says.</p>
+<p><em>The error if omitted.</em> The simulated mean would be \(S_0e^{\mu T} \cdot e^{\sigma^2T/2}\), too high by the factor \(e^{0.04/2} = e^{0.02} = 1.020201\) — about 2.0%. Small enough to look plausible on a chart and large enough to ruin a price: on a ten-year horizon the same factor becomes \(e^{0.2} = 1.2214\), a 22% overstatement. This is the debugging task below, and it is the classic silent bug of the whole field.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Difficult example — pricing a European call, and marking it against Black–Scholes</h2>
+<p><strong>Price a one-year European call with \(S_0 = 100\), \(K = 105\), \(r = 3\%\), \(\sigma = 20\%\), by Monte Carlo with 100,000 draws. Report the standard error and compare with the closed form.</strong></p>
+<p>Risk-neutral pricing says the value is \(e^{-rT}\mathbb{E}^{\mathbb{Q}}[\max(S_T - K, 0)]\) with the drift set to \(r\). So the algorithm is three lines: draw \(S_T\), apply the payoff, discount and average. First the benchmark:</p>
+<pre><code>import numpy as np
+from scipy.stats import norm
+
+S0, K, r, sigma, T = 100.0, 105.0, 0.03, 0.20, 1.0
+d1 = (np.log(S0/K) + (r + sigma**2/2)*T) / (sigma*np.sqrt(T))
+d2 = d1 - sigma*np.sqrt(T)
+call = S0*norm.cdf(d1) - K*np.exp(-r*T)*norm.cdf(d2)
+put  = K*np.exp(-r*T)*norm.cdf(-d2) - S0*norm.cdf(-d1)
+print(f"d1 = {d1:.6f}  d2 = {d2:.6f}")
+print(f"N(d1) = {norm.cdf(d1):.6f}  N(d2) = {norm.cdf(d2):.6f}")
+print(f"Black-Scholes call = {call:.6f}")
+print(f"Black-Scholes put  = {put:.6f}")
+print(f"parity check: C - P = {call-put:.6f}  vs  S0 - K e^-rT = {S0 - K*np.exp(-r*T):.6f}")
+</code></pre>
+<pre class="expected-output">d1 = 0.006049  d2 = -0.193951
+N(d1) = 0.502413  N(d2) = 0.423107
+Black-Scholes call = 7.128065
+Black-Scholes put  = 9.024846
+parity check: C - P = -1.896781  vs  S0 - K e^-rT = -1.896781</pre>
+<p>Now the simulation, with its error bar attached in the same breath as its estimate:</p>
+<pre><code>import numpy as np
+
+S0, K, r, sigma, T = 100.0, 105.0, 0.03, 0.20, 1.0
+rng = np.random.default_rng(20260803)
+N = 100_000
+
+Z = rng.standard_normal(N)
+ST = S0 * np.exp((r - sigma**2/2)*T + sigma*np.sqrt(T)*Z)     # drift r, not mu
+payoff = np.maximum(ST - K, 0.0)
+disc = np.exp(-r*T) * payoff
+
+price = disc.mean()
+se = disc.std(ddof=1) / np.sqrt(N)
+print(f"N = {N}")
+print(f"mean terminal price  = {ST.mean():.6f}   theory S0*e^(rT) = {S0*np.exp(r*T):.6f}")
+print(f"MC call price        = {price:.6f}")
+print(f"standard error       = {se:.6f}")
+print(f"95% interval         = [{price - 1.96*se:.6f}, {price + 1.96*se:.6f}]")
+print(f"fraction in the money= {(ST &gt; K).mean():.6f}")
+print("terminal percentiles :", np.percentile(ST, [5, 25, 50, 75, 95]).round(4))
+</code></pre>
+<pre class="expected-output">N = 100000
+mean terminal price  = 103.169027   theory S0*e^(rT) = 103.045453
+MC call price        = 7.181746
+standard error       = 0.039680
+95% interval         = [7.103974, 7.259519]
+fraction in the money= 0.425610
+terminal percentiles : [ 72.8891  88.4435 101.1603 115.7443 140.5628]</pre>
+<p><em>The verdict.</em> The simulation says \(7.1817 \pm 0.0778\); Black–Scholes says \(7.128065\). The closed form lies inside the interval, at \(1.35\) standard errors from the estimate — the simulator is validated, and the same code can now be pointed at a payoff Black–Scholes cannot handle.</p>
+<p><em>Two details in the numbers.</em> The fraction of paths finishing in the money is \(0.4256\), and \(\Phi(d_2) = 0.423107\) — these are the same quantity, since \(\Phi(d_2)\) <em>is</em> the risk-neutral probability of exercise, and the agreement is a third free check on the code. And the discounted mean terminal price is \(e^{-0.03} \times 103.169027 = 100.1199\) rather than exactly 100: the sample mean of \(S_T\) carries its own sampling error, which propagates into every price computed from these draws. That observation becomes the challenge task.</p>
+
+<h2>Convergence — watching \(1/\sqrt{N}\) happen</h2>
+<p>Draw one large sample and evaluate the estimator on its prefixes: the result is the convergence path of a single Monte Carlo run, which is what you would actually experience.</p>
+<pre><code>import numpy as np
+from scipy.stats import norm
+
+S0, K, r, sigma, T = 100.0, 105.0, 0.03, 0.20, 1.0
+d1 = (np.log(S0/K) + (r + sigma**2/2)*T) / (sigma*np.sqrt(T))
+d2 = d1 - sigma*np.sqrt(T)
+bs = S0*norm.cdf(d1) - K*np.exp(-r*T)*norm.cdf(d2)
+
+rng = np.random.default_rng(20260803)
+Z = rng.standard_normal(1_000_000)                       # ONE sample, used in prefixes
+ST = S0*np.exp((r - sigma**2/2)*T + sigma*np.sqrt(T)*Z)
+disc = np.exp(-r*T)*np.maximum(ST - K, 0.0)
+
+print(f"{'N':&gt;9} {'MC price':&gt;10} {'std error':&gt;10} {'error':&gt;10} {'error/se':&gt;9}")
+for N in [100, 1_000, 10_000, 100_000, 1_000_000]:
+    sample = disc[:N]
+    p = sample.mean()
+    se = sample.std(ddof=1)/np.sqrt(N)
+    print(f"{N:&gt;9} {p:&gt;10.4f} {se:&gt;10.4f} {p - bs:&gt;10.4f} {(p - bs)/se:&gt;9.2f}")
+print(f"Black-Scholes price = {bs:.6f}")
+</code></pre>
+<pre class="expected-output">        N   MC price  std error      error  error/se
+      100     9.5721     1.3210     2.4441      1.85
+     1000     7.6260     0.4074     0.4979      1.22
+    10000     7.1738     0.1251     0.0457      0.37
+   100000     7.1817     0.0397     0.0537      1.35
+  1000000     7.1503     0.0125     0.0223      1.78
+Black-Scholes price = 7.128065</pre>
+<p><em>Read the columns, not the prices.</em> The standard error falls from \(1.3210\) to \(0.0125\) as \(N\) rises by a factor of 10,000 — and \(\sqrt{10000} = 100\), while \(1.3210/0.0125 = 105.7\), so the \(1/\sqrt{N}\) law is visible to within the noise in the estimated standard deviation itself. The absolute error falls from \(2.44\) to \(0.02\), a hundredfold, over the same range.</p>
+<p><em>Read the last column carefully, because it is the one that teaches.</em> The standardised error stays of order 1 throughout (1.85, 1.22, 0.37, 1.35, 1.78) — which is exactly what the theory predicts, since the error <em>is</em> about one standard error in size by construction. It never settles at zero, and expecting it to is the commonest misreading of a convergence plot: more draws shrink the error bar, they do not eliminate error. Note too that all five values are positive, and that is not a coincidence: these estimates are <em>nested</em>, each sample containing the previous one, so their errors are strongly correlated and an early piece of bad luck persists. Five independent runs would scatter about zero; one run's convergence path drifts towards the truth from whichever side it started. Anyone plotting a convergence curve should say which of the two they have drawn.</p>
+<p><em>The practical reading.</em> At \(N = 100\) the estimate is \(9.57\) against a truth of \(7.13\) — an error of 34%, and the error bar of \(\pm 2.59\) honestly reports that the run is worthless. At \(N = 10^6\) the interval is \(\pm 0.025\), about a third of a penny, and the calculation took under a second. That combination — cheap draws, slow convergence, honest error bars — is the entire practical profile of Monte Carlo.</p>
+
+<h2>Applied EFDS example — antithetic variates, or accuracy for nothing</h2>
+<p>Since accuracy costs \(N\) and \(N\) costs time, the professional move is to make each draw work harder. The simplest such technique: for every standard normal \(Z\) you draw, also use \(-Z\). Both are legitimate draws from \(N(0,1)\), so the estimator stays unbiased, but the pair moves in opposite directions and their average is steadier than two independent draws would be.</p>
+<pre><code>import numpy as np
+from scipy.stats import norm
+
+S0, K, r, sigma, T = 100.0, 105.0, 0.03, 0.20, 1.0
+d1 = (np.log(S0/K) + (r + sigma**2/2)*T)/(sigma*np.sqrt(T))
+d2 = d1 - sigma*np.sqrt(T)
+bs = S0*norm.cdf(d1) - K*np.exp(-r*T)*norm.cdf(d2)
+
+N = 200_000
+rng = np.random.default_rng(20260803)
+Z = rng.standard_normal(N)
+ST = S0*np.exp((r - sigma**2/2)*T + sigma*np.sqrt(T)*Z)
+plain = np.exp(-r*T)*np.maximum(ST - K, 0.0)
+
+rng = np.random.default_rng(20260803)
+half = rng.standard_normal(N // 2)                    # half as many draws...
+ST_p = S0*np.exp((r - sigma**2/2)*T + sigma*np.sqrt(T)*half)
+ST_m = S0*np.exp((r - sigma**2/2)*T - sigma*np.sqrt(T)*half)   # ...each used twice
+pair = np.exp(-r*T)*0.5*(np.maximum(ST_p - K, 0.0) + np.maximum(ST_m - K, 0.0))
+
+print(f"plain      : price {plain.mean():.6f}  se {plain.std(ddof=1)/np.sqrt(N):.6f}  "
+      f"error {plain.mean()-bs:+.6f}")
+print(f"antithetic : price {pair.mean():.6f}  se {pair.std(ddof=1)/np.sqrt(N//2):.6f}  "
+      f"error {pair.mean()-bs:+.6f}")
+print(f"se ratio (plain / antithetic) : "
+      f"{(plain.std(ddof=1)/np.sqrt(N)) / (pair.std(ddof=1)/np.sqrt(N//2)):.3f}")
+print(f"Black-Scholes = {bs:.6f}")
+</code></pre>
+<pre class="expected-output">plain      : price 7.180341  se 0.028056  error +0.052277
+antithetic : price 7.119282  se 0.022948  error -0.008783
+se ratio (plain / antithetic) : 1.223
+Black-Scholes = 7.128065</pre>
+<p><em>What happened.</em> Both estimators used 200,000 evaluations of the payoff. The antithetic version generated only 100,000 random numbers to do it, and produced a standard error of \(0.0229\) against \(0.0281\) — a reduction of 18%, equivalent to about 50% more plain draws for free. Its error against Black–Scholes fell from \(+0.052\) to \(-0.009\), though on a single run that part is luck; the standard error is the durable claim.</p>
+<p><em>Why the gain is modest here, which is the instructive part.</em> Antithetic sampling works by inducing negative correlation between the two halves of each pair, and it works best when the payoff is close to a <em>monotone, near-linear</em> function of \(Z\). A call payoff is neither: it is flat at zero over the whole region where \(Z\) is small enough to leave the option out of the money, so in a pair where both members finish worthless the two are perfectly correlated at zero rather than offsetting. Roughly 43% of draws finish in the money here, so the flat region dominates and the correlation induced is weak. On a payoff linear in \(S_T\) — a forward, say — the same trick is dramatically more effective. The general moral: variance-reduction techniques carry hypotheses about the payoff, and a technique applied outside its hypotheses buys little while costing code.</p>
+<p><em>The critical safeguard.</em> Note that the antithetic standard error is computed over the \(N/2\) <em>pair averages</em>, not over the \(N\) individual payoffs. The individual draws within a pair are dependent by construction, so the usual \(s/\sqrt{N}\) formula does not apply to them and would report a falsely precise figure. Whenever a variance-reduction scheme makes draws dependent, the standard error must be computed over the independent units the scheme creates — a rule that catches out a surprising amount of published simulation work.</p>
+</div>
+
+<h2>Small task — do simulated returns look normal?</h2>
+<p>Simulate 2,520 daily returns (ten years) from a normal with annual drift 6% and annual volatility 20%, converted to daily as \(\mu/252\) and \(\sigma/\sqrt{252}\). Print the sample mean and standard deviation against their targets, and the fraction of observations more than two sample standard deviations from the sample mean; compare that with the normal theory value of 4.55%. Then draw the histogram as a density with the normal curve overlaid.</p>
+<details class="solution"><summary>Small task — solution</summary>
+<pre><code>import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(20260803)
+n_days = 2520
+mu_d, sd_d = 0.06 / 252, 0.20 / np.sqrt(252)
+r = rng.normal(mu_d, sd_d, n_days)
+
+print(f"days                : {n_days}")
+print(f"sample mean         : {r.mean():.6f}   target {mu_d:.6f}")
+print(f"sample sd           : {r.std(ddof=1):.6f}   target {sd_d:.6f}")
+beyond = (np.abs(r - r.mean()) &gt; 2 * r.std(ddof=1)).mean()
+print(f"beyond +/- 2 sd     : {beyond:.4f}   normal theory {2*(1 - 0.9772499):.4f}")
+print(f"annualised sd       : {r.std(ddof=1) * np.sqrt(252):.4f}")
+
+fig, ax = plt.subplots(figsize=(7, 4))
+ax.hist(r, bins=50, density=True, edgecolor="white", alpha=0.75, label="simulated")
+grid = np.linspace(r.min(), r.max(), 300)
+pdf = np.exp(-0.5 * ((grid - mu_d) / sd_d) ** 2) / (sd_d * np.sqrt(2 * np.pi))
+ax.plot(grid, pdf, linewidth=2, label="normal density")
+ax.set_xlabel("daily return")
+ax.set_ylabel("density")
+ax.set_title("Simulated daily returns against the normal density")
+ax.legend()
+fig.tight_layout()
+</code></pre>
+<pre class="expected-output">days                : 2520
+sample mean         : 0.000373   target 0.000238
+sample sd           : 0.012573   target 0.012599
+beyond +/- 2 sd     : 0.0405   normal theory 0.0455</pre>
+<p><em>Three things the numbers teach.</em> First, <code>density=True</code> is what makes the histogram and the curve comparable: it scales the bars so their total area is 1, which is the same normalisation the density has. Plotting raw counts against a density is a common and meaningless chart. Second, the sample mean \(0.000373\) is well above its target \(0.000238\) — and it should be, since the standard error of a mean of 2,520 draws is \(0.012599/\sqrt{2520} = 0.000251\), so the deviation is about half a standard error. Ten years of daily data is a large sample for estimating volatility and a hopeless one for estimating drift, which is one of the most consequential facts in empirical finance: \(\sqrt{252}\) days of noise swamps a 6% annual signal.</p>
+<p>Third, the annualised standard deviation comes back as \(0.1996\) against the 0.20 that went in ✓ — the \(\sqrt{252}\) scaling recovered, as it must when the returns really are independent, which here they are by construction. Real return data breaks that assumption, and the difference between the recovered and assumed figures is one way to measure how badly.</p>
+<p><em>What the figure shows:</em> a symmetric bell of bars sitting almost exactly under a smooth curve, with visible discrepancies only in the extreme bins where few observations land. Real daily return data plotted the same way shows a taller, narrower peak and fatter tails than the overlaid normal — the excess kurtosis that motivates every heavy-tailed model in the literature. Producing this figure for simulated data first is what makes the real one legible.</p>
+</details>
+
+<div class="full-only">
+<h2>Medium task — a digital option, priced twice</h2>
+<p>A cash-or-nothing digital call pays £1 if \(S_T &gt; K\) and nothing otherwise. Its arbitrage-free price is \(e^{-rT}\Phi(d_2)\) with \(d_2 = \bigl(\ln(S_0/K) + (r - \sigma^2/2)T\bigr)/(\sigma\sqrt{T})\). Using \(S_0 = 100\), \(K = 105\), \(r = 3\%\), \(\sigma = 20\%\), \(T = 1\), price it with 200,000 draws, report the standard error, and say how many standard errors separate the two answers. Explain why the sample standard deviation of the discounted payoffs is so much smaller here than for the ordinary call.</p>
+<details class="solution"><summary>Medium task — solution</summary>
+<pre><code>import numpy as np
+from scipy.stats import norm
+
+S0, K, r, sigma, T = 100.0, 105.0, 0.03, 0.20, 1.0
+d2 = (np.log(S0/K) + (r - sigma**2/2)*T) / (sigma*np.sqrt(T))
+closed = np.exp(-r*T) * norm.cdf(d2)
+
+rng = np.random.default_rng(20260803)
+N = 200_000
+Z = rng.standard_normal(N)
+ST = S0*np.exp((r - sigma**2/2)*T + sigma*np.sqrt(T)*Z)
+disc = np.exp(-r*T) * (ST &gt; K)                       # boolean payoff, 1 or 0
+p, se = disc.mean(), disc.std(ddof=1)/np.sqrt(N)
+print(f"closed form e^(-rT) N(d2) = {closed:.6f}   (d2 = {d2:.6f})")
+print(f"Monte Carlo estimate      = {p:.6f}")
+print(f"standard error            = {se:.6f}")
+print(f"error in standard errors  = {(p - closed)/se:.2f}")
+</code></pre>
+<pre class="expected-output">closed form e^(-rT) N(d2) = 0.410602   (d2 = -0.193951)
+Monte Carlo estimate      = 0.413119
+standard error            = 0.001073
+error in standard errors  = 2.35
+</pre>
+<p><em>The comparison.</em> The estimate sits \(2.35\) standard errors above the closed form. That is outside a 95% interval and inside a 99% one; on its own it is unremarkable — one run in twenty falls outside 95% by definition — but the honest report is "consistent with the closed form at the 1% level, not at the 5% level", and the way to settle it is more draws or a different seed, not a shrug. Running the same code at \(N = 2{,}000{,}000\) would shrink the standard error by a factor \(\sqrt{10}\) and make the question decidable.</p>
+<p><em>Why the standard deviation is so much smaller.</em> The discounted payoff here takes only two values, \(0\) and \(e^{-rT} = 0.9704\), so it is a scaled Bernoulli with success probability \(\Phi(d_2) \approx 0.423\) and standard deviation \(0.9704\sqrt{0.423 \times 0.577} = 0.4797\). The ordinary call's discounted payoff has standard deviation about \(12.5\) — twenty-six times larger — because it is unbounded above and its rare large values dominate the variance. Since \(\mathrm{se} = s/\sqrt{N}\), the digital needs roughly \(26^2 \approx 680\) times fewer draws for the same absolute precision. The general principle worth taking away: <strong>the cost of a Monte Carlo estimate is set by the variance of the payoff, not by the complexity of the model</strong>, and payoffs with rare enormous values (deep out-of-the-money options, tail-risk measures) are the expensive ones. That is why value-at-risk estimation at the 99.9% level is a hard computational problem while pricing an at-the-money option is not.</p>
+</details>
+
+<h2>Challenge task — put–call parity as a diagnostic</h2>
+<p>Price the European put alongside the call from the <em>same</em> draws, and check put–call parity, \(C - P = S_0 - Ke^{-rT}\), in the simulated sample. It will not hold exactly. Explain precisely why, express the discrepancy in terms of a single sample quantity, then implement the fix (a "martingale correction": rescale the simulated \(S_T\) so that its sample mean equals \(S_0e^{rT}\) exactly) and show what it does to both prices.</p>
+<details class="solution"><summary>Challenge task — solution and discussion</summary>
+<pre><code>import numpy as np
+from scipy.stats import norm
+
+S0, K, r, sigma, T = 100.0, 105.0, 0.03, 0.20, 1.0
+d1 = (np.log(S0/K) + (r + sigma**2/2)*T)/(sigma*np.sqrt(T))
+d2 = d1 - sigma*np.sqrt(T)
+bs_call = S0*norm.cdf(d1) - K*np.exp(-r*T)*norm.cdf(d2)
+bs_put  = K*np.exp(-r*T)*norm.cdf(-d2) - S0*norm.cdf(-d1)
+
+rng = np.random.default_rng(20260803)
+N = 200_000
+Z = rng.standard_normal(N)
+ST = S0*np.exp((r - sigma**2/2)*T + sigma*np.sqrt(T)*Z)
+call = np.exp(-r*T)*np.maximum(ST - K, 0.0)
+put  = np.exp(-r*T)*np.maximum(K - ST, 0.0)
+
+print(f"MC call = {call.mean():.6f}  (se {call.std(ddof=1)/np.sqrt(N):.6f})   BS = {bs_call:.6f}")
+print(f"MC put  = {put.mean():.6f}  (se {put.std(ddof=1)/np.sqrt(N):.6f})   BS = {bs_put:.6f}")
+print(f"MC  C - P            = {call.mean() - put.mean():.6f}")
+print(f"theory S0 - K e^-rT  = {S0 - K*np.exp(-r*T):.6f}")
+print(f"e^-rT (mean(S_T) - K)= {np.exp(-r*T)*(ST.mean() - K):.6f}")
+print(f"mean(S_T)            = {ST.mean():.6f}   theory {S0*np.exp(r*T):.6f}")
+print(f"discounted mean(S_T) = {np.exp(-r*T)*ST.mean():.6f}   should be S0 = {S0:.4f}")
+
+ST_corr = ST * (S0*np.exp(r*T) / ST.mean())          # martingale correction
+call_c = np.exp(-r*T)*np.maximum(ST_corr - K, 0.0)
+put_c  = np.exp(-r*T)*np.maximum(K - ST_corr, 0.0)
+print(f"corrected MC call    = {call_c.mean():.6f}   BS = {bs_call:.6f}")
+print(f"corrected MC put     = {put_c.mean():.6f}   BS = {bs_put:.6f}")
+print(f"corrected C - P      = {call_c.mean() - put_c.mean():.6f}")
+</code></pre>
+<pre class="expected-output">MC call = 7.180341  (se 0.028056)   BS = 7.128065
+MC put  = 8.974742  (se 0.024700)   BS = 9.024846
+MC  C - P            = -1.794401
+theory S0 - K e^-rT  = -1.896781
+e^-rT (mean(S_T) - K)= -1.794401
+mean(S_T)            = 103.150952   theory 103.045453
+discounted mean(S_T) = 100.102380   should be S0 = 100.0000
+corrected MC call    = 7.128732   BS = 7.128065
+corrected MC put     = 9.025513   BS = 9.024846
+corrected C - P      = -1.896781</pre>
+<p><em>Why parity fails, exactly.</em> For every draw, \(\max(S_T - K, 0) - \max(K - S_T, 0) = S_T - K\) — an identity, true path by path, with no probability in it. Averaging and discounting therefore gives</p>
+$$\hat C - \hat P = e^{-rT}\bigl(\overline{S_T} - K\bigr),$$
+<p>where \(\overline{S_T}\) is the <em>sample</em> mean of the simulated terminal prices. The printed output confirms this to every digit: \(-1.794401\) both ways. Parity in the sample therefore holds if and only if \(e^{-rT}\overline{S_T} = S_0\) exactly — and it does not, because \(\overline{S_T} = 103.1510\) against a theoretical \(103.0455\), an excess of \(0.1055\). Discounted, that excess is \(e^{-0.03} \times 0.105499 = 0.102381\) — and the parity gap is \(-1.896781 - (-1.794401) = -0.102380\), the same number with the sign the identity demands. The whole parity violation <em>is</em> the sampling error in the mean of \(S_T\), nothing else. So the discrepancy is not a bug and not a pricing error; it is one number's sampling noise showing up in two places.</p>
+<p><em>The fix and why it works so well.</em> Multiplying every simulated \(S_T\) by the constant \(S_0e^{rT}/\overline{S_T}\) forces the sample mean to its theoretical value, restoring the martingale property in the sample rather than only in expectation. Parity then holds exactly (\(-1.896781\) ✓), and — the striking part — <em>both</em> prices improve dramatically: the call error falls from \(+0.052\) to \(+0.0007\) and the put error from \(-0.050\) to \(+0.0007\). The reason is that a large share of the call's sampling error came from the same source as the parity gap, the mis-estimated mean, so removing that removes most of the error in each price. This is a variance-reduction technique in disguise (a moment-matching control), and the honest small print is that the correction introduces a very small bias, since the multiplier is itself estimated from the sample — a bias of order \(1/N\) against a standard error of order \(1/\sqrt{N}\), which is why it is a good trade at any usable sample size.</p>
+<p><em>The transferable habit.</em> Identities that hold path by path — parity, no-arbitrage bounds, the fact that a portfolio's simulated value equals the sum of its parts — are free diagnostics for a simulation. They cost nothing to check, they fail loudly when the code is wrong, and when they fail quietly by a small amount, that amount tells you which sample quantity is misbehaving.</p>
+</details>
+
+<h2>Debugging task — a simulation that converges to the wrong number</h2>
+<p>A colleague simulates a one-year price distribution and plots it. The code has <strong>two</strong> defects: one raises an exception, one produces a confidently wrong answer. The model is \(S_0 = 100\), \(\mu = 6\%\), \(\sigma = 20\%\), so the mean terminal price should be \(100e^{0.06} = 106.1837\).</p>
+<pre><code># broken on purpose — this is the exercise; two defects, one loud and one silent
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(20260803)
+S0, mu, sigma, T = 100.0, 0.06, 0.20, 1.0
+N = 10_000
+
+Z = rng.standard_normal(N)
+ST = S0 * np.exp(mu * T + sigma * np.sqrt(T) * Z)
+
+edges = np.linspace(50, 200, 60)
+counts, _ = np.histogram(ST, bins=edges)
+
+fig, ax = plt.subplots()
+ax.plot(edges, counts)
+ax.set_title("terminal price distribution")
+</code></pre>
+<p>Running it produces:</p>
+<pre class="expected-output">Traceback (most recent call last):
+  File "sim.py", line 15, in &lt;module&gt;
+    ax.plot(edges, counts)
+    ~~~~~~~^^^^^^^^^^^^^^
+ValueError: x and y must have same first dimension, but have shapes (60,) and (59,)</pre>
+<details class="solution"><summary>Debugging task — both fixes, with the intermediate wrong answer</summary>
+<p><strong>Stage 1 — the exception.</strong> The message is precise and the arithmetic behind it is worth knowing: \(n\) bin <em>edges</em> define \(n - 1\) bin <em>counts</em>, so <code>np.histogram</code> with 60 edges returns 59 counts, and plotting one against the other pairs 60 x-values with 59 y-values. The fix is to plot the bin <em>centres</em>:</p>
+<pre><code>centres = (edges[:-1] + edges[1:]) / 2     # 59 centres for 59 counts
+fig, ax = plt.subplots()
+ax.plot(centres, counts)
+</code></pre>
+<p>(The slice pair <code>edges[:-1]</code> and <code>edges[1:]</code> is lesson 1's consecutive-elements idiom doing duty again.) With that change the program runs and draws a plausible right-skewed curve. Nothing looks wrong.</p>
+<p><strong>Stage 2 — the wrong number.</strong> Apply step 4 of the method box, which the original code omitted entirely: check the simulator against something known.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(20260803)
+S0, mu, sigma, T, N = 100.0, 0.06, 0.20, 1.0, 10_000
+Z = rng.standard_normal(N)
+ST = S0 * np.exp(mu * T + sigma * np.sqrt(T) * Z)          # the suspect line
+
+print(f"mean of simulated S_T : {ST.mean():.4f}")
+print(f"expected S0 e^(mu T)  : {S0 * np.exp(mu * T):.4f}")
+print(f"ratio                 : {ST.mean() / (S0 * np.exp(mu * T)):.6f}")
+print(f"e^(sigma^2 T / 2)     : {np.exp(sigma**2 * T / 2):.6f}")
+</code></pre>
+<pre class="expected-output">mean of simulated S_T : 108.4755
+expected S0 e^(mu T)  : 106.1837
+ratio                 : 1.021584
+e^(sigma^2 T / 2)     : 1.020201</pre>
+<p>The simulated mean exceeds theory by a factor of \(1.0216\), and \(e^{\sigma^2T/2} = 1.0202\) — the ratio identifies the bug by itself. The exponent was written as \(\mu T + \sigma\sqrt{T}Z\) with the \(-\sigma^2/2\) drift correction omitted, and since \(\mathbb{E}[e^{\sigma\sqrt{T}Z}] = e^{\sigma^2T/2}\), the simulated mean comes out as \(S_0e^{\mu T} \cdot e^{\sigma^2T/2}\) rather than \(S_0e^{\mu T}\). (The residual gap between \(1.0216\) and \(1.0202\) is this sample's own noise, worth about \(0.67\) standard errors.) The corrected line and its check:</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(20260803)
+S0, mu, sigma, T, N = 100.0, 0.06, 0.20, 1.0, 10_000
+Z = rng.standard_normal(N)
+ST = S0 * np.exp((mu - sigma**2 / 2) * T + sigma * np.sqrt(T) * Z)   # corrected
+
+print(f"mean of simulated S_T : {ST.mean():.4f}")
+print(f"expected S0 e^(mu T)  : {S0 * np.exp(mu * T):.4f}")
+</code></pre>
+<pre class="expected-output">mean of simulated S_T : 106.3276
+expected S0 e^(mu T)  : 106.1837</pre>
+<p><em>Why this bug is the dangerous one.</em> A 2% overstatement of the mean is invisible on a histogram, survives every code review that reads for syntax rather than for mathematics, and grows with horizon: over ten years the same factor becomes \(e^{0.2} = 1.2214\), a 22% overstatement of expected wealth. The exception, by contrast, was found for you in under a second. <strong>Tracebacks catch illegal code; only a check against a known quantity catches wrong mathematics.</strong> That check — one printed line comparing a simulated moment with its theoretical value — is the cheapest insurance in quantitative work, and it belongs in every simulation you ever write.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Reporting a simulated number without its standard error.</strong> "The option is worth 7.18" is not a result; "7.18 with a standard error of 0.04" is. Without the error bar a reader cannot tell a converged answer from a lucky draw, and the writer usually cannot either — the convergence table above shows an estimate of \(9.57\) that looked as confident, printed to four decimals, as the \(7.1503\) from ten thousand times more work. The habit that fixes it costs one line: compute <code>se = x.std(ddof=1)/np.sqrt(N)</code> in the same expression as the mean, and print them together. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Omitting the \(-\sigma^2/2\) drift correction.</strong> Writing \(S_T = S_0e^{\mu T + \sigma\sqrt{T}Z}\) gives a simulator whose mean is too high by \(e^{\sigma^2T/2}\), and which converges to that wrong value with beautiful, entirely convincing stability. It is the single most common error in student simulation code, it is invisible on a chart, and it scales with horizon. The related error is confusing the two drifts: for <em>pricing</em>, the drift is the risk-free rate \(r\), never the real-world \(\mu\), and using \(\mu\) produces a number that is not a price at all. Mistake-pattern id: <code>compounding-convention</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Building figures with the stateful layer and losing track of the target.</strong> A loop of <code>plt.plot</code> calls draws everything onto one hidden axes; a function that ends with <code>plt.show()</code> cannot be composed with anything; a <code>savefig</code> after <code>show</code> writes a blank page on some backends. The object API removes the whole class: <code>fig, ax = plt.subplots()</code>, draw on the named axes, save the named figure, show last. Alongside it, the labelling rule that costs marks in every module: axes without names and units are a chart nobody can read, including you in a fortnight. Mistake-pattern id: <code>code-syntax</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The missing error bar is <code>probability-misinterpretation</code>: a sample statistic is being treated as the population quantity it estimates. It happens because a simulation prints as many digits as you ask for, and digits read as precision — the output <code>9.5721</code> looks more authoritative than "somewhere between 7 and 12", which is what it actually meant. Self-detection is mechanical: every time you write <code>.mean()</code> on simulated data, write <code>.std(ddof=1)/np.sqrt(N)</code> on the next line before doing anything else, and read the two together. A second reflex worth building is to run the same simulation with two different seeds; if the answers differ by more than you would tolerate in a report, \(N\) is too small, and no amount of decimal places will fix it.</p>
+<p>The drift-correction error is <code>compounding-convention</code> — the same family as summing simple returns in <a href="lesson-02-pandas-returns-data.html">lesson 2</a>, and for the same underlying reason: the exponential of an average is not the average of exponentials. Self-detection is step 4 of the method box, and it generalises far beyond this model: <em>whenever you simulate, print one moment you know the answer to</em>. Mean of \(S_T\), fraction below the median, the exercise probability against \(\Phi(d_2)\), a payoff identity like put–call parity. A simulator that passes three such checks is probably right; one that has never been checked is an assertion. The plotting errors are <code>code-syntax</code>, and they announce themselves visually rather than numerically — a chart that surprises you is usually a chart drawn on the wrong axes, and the cure is to stop using a layer that has a "wrong axes" to be drawn on.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>The expectation written down before any code: what is \(f\), what is the distribution of \(X\)?</li>
+<li>Generator seeded with <code>np.random.default_rng(seed)</code>, and the seed recorded beside the result.</li>
+<li>The whole sample drawn as one array; no Python loop over draws.</li>
+<li>Drift correction present: \((\mu - \sigma^2/2)T\) in the exponent, and \(\mu\) replaced by \(r\) for pricing.</li>
+<li>At least one known moment checked before the answer is used — mean of \(S_T\), an exercise probability, a path-by-path identity.</li>
+<li>Estimate and standard error computed together; the 95% interval reported, never the point estimate alone.</li>
+<li>Convergence inspected over a ladder of \(N\); \(1/\sqrt{N}\) behaviour confirmed and standardised errors of order 1.</li>
+<li>Result marked against a closed form wherever one exists, before the code is trusted on a problem where none does.</li>
+<li>For dependent draws (antithetic, control variates), the standard error computed over the independent units, not the raw draws.</li>
+<li>Figures built as <code>fig, ax = plt.subplots()</code>; every axis labelled with units; a legend whenever more than one series is drawn; <code>tight_layout</code> and <code>savefig</code> before <code>show</code>.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A Monte Carlo estimate of an expected payoff uses \(N = 40{,}000\) draws and the sample standard deviation of the payoffs is 25. (a) Give the standard error and the 95% interval half-width. (b) How many draws are needed to make the half-width 0.10? (c) If the payoffs' standard deviation could be halved by a variance-reduction scheme, by what factor could \(N\) be reduced for the same precision?</li>
+<li>State which chart you would draw for each question, and one thing you would put on the axes: (a) does this strategy's return distribution have fat tails? (b) did the fund's drawdown coincide with the 2020 sell-off? (c) do high-beta stocks earn higher average returns in this sample? (d) which of five sectors contributed most to portfolio variance?</li>
+<li>A student simulates \(S_T = S_0\exp(\mu T + \sigma\sqrt{T}Z)\) with \(S_0 = 50\), \(\mu = 0.08\), \(\sigma = 0.30\), \(T = 2\). Compute the mean their simulation will converge to, the mean the model intends, and the percentage overstatement. Then state the one-line fix.</li>
+<li>Explain why a European call priced by Monte Carlo needs far more draws than a digital call on the same underlying for the same absolute precision, and quantify the ratio using the standard deviations reported in this lesson (about 12.5 for the call's discounted payoff, about 0.48 for the digital's).</li>
+<li>Explain what goes wrong and give the corrected line: (a) <code>ax.plot(edges, counts)</code> after <code>counts, edges = np.histogram(x, bins=40)</code>; (b) <code>price = np.exp(-r*T) * np.maximum(ST - K, 0).mean()</code> where <code>ST</code> was simulated with drift <code>mu</code> rather than <code>r</code>; (c) <code>se = payoffs.std(ddof=1) / N</code>.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1 — standard error arithmetic</summary>
+<p>(a) \(\mathrm{se} = s/\sqrt{N} = 25/\sqrt{40000} = 25/200 = 0.125\). The 95% half-width is \(1.96 \times 0.125 = 0.245\).</p>
+<p>(b) A half-width of 0.10 needs \(\mathrm{se} = 0.10/1.96 = 0.051020\), so \(\sqrt{N} = 25/0.051020 = 490.0\) and \(N = 490.0^2 = 240{,}100\). That is a little over six times the original sample to gain a factor of \(2.45\) in precision — the \(1/\sqrt{N}\) tax stated in units of work.</p>
+<p>(c) The standard error is proportional to \(s/\sqrt{N}\), so halving \(s\) with \(N\) unchanged halves the standard error; to keep the standard error the same instead, \(\sqrt{N}\) may fall by a factor of 2, so \(N\) may fall by a factor of \(\mathbf{4}\). A variance-reduction scheme that halves the payoff's standard deviation is worth a fourfold saving in draws — which is why the technique is worth code even when, as with antithetic variates on a call, the realised gain is more modest.</p>
+</details>
+
+<details class="solution"><summary>Solution 2 — choosing the mark</summary>
+<p>(a) <em>Fat tails.</em> A <strong>Q–Q plot</strong> of the returns against a normal, with theoretical quantiles on the x-axis and sample quantiles on the y-axis. Fat tails appear as points bending away from the 45-degree line at both ends — a shape a histogram hides, because the tail bins hold too few observations to be visible. A histogram with a fitted normal overlaid is a reasonable companion figure but answers the question less directly.</p>
+<p>(b) <em>Drawdown timing.</em> A <strong>line plot</strong> with calendar date on the x-axis and the drawdown series (as a negative percentage) on the y-axis, so the reader can align troughs with known events. Two panels sharing the x-axis — price above, drawdown below — is the standard presentation. Time on the x-axis is non-negotiable for any "when" question.</p>
+<p>(c) <em>Beta against average return.</em> A <strong>scatter</strong> with beta on the x-axis and mean return on the y-axis, one point per stock, ideally with the fitted line drawn. The axes carry units (beta is dimensionless; return per annum, in per cent). A scatter is the only mark that shows the relationship <em>and</em> the dispersion around it, which for this question is the interesting part.</p>
+<p>(d) <em>Sector contributions.</em> A <strong>bar chart</strong>, one bar per sector, with contribution to variance on the y-axis expressed as a share of the total so the bars sum to 100%. Five categories with one number each is exactly the case bars are for; a pie chart makes the same comparison harder because angles are read less accurately than lengths.</p>
+</details>
+
+<details class="solution"><summary>Solution 3 — quantifying the missing drift correction</summary>
+<p><em>What the simulation converges to.</em> Taking the expectation of the student's formula and using \(\mathbb{E}[e^{aZ}] = e^{a^2/2}\) with \(a = \sigma\sqrt{T} = 0.30\sqrt{2} = 0.424264\):</p>
+$$\mathbb{E}[S_T] = 50\,e^{\mu T}\,\mathbb{E}\bigl[e^{\sigma\sqrt{T}Z}\bigr] = 50\,e^{0.16}\,e^{\sigma^2T/2} = 50\,e^{0.16}\,e^{0.09} = 50\,e^{0.25}.$$
+<p>Numerically \(50 \times 1.284025 = 64.2013\).</p>
+<p><em>What the model intends.</em> \(50e^{\mu T} = 50e^{0.16} = 50 \times 1.173511 = 58.6755\).</p>
+<p><em>Overstatement.</em> The ratio is \(e^{\sigma^2T/2} = e^{0.09} = 1.094174\), so the simulated mean is <strong>9.42% too high</strong> — larger than the 2% of the lesson's example because both \(\sigma\) and \(T\) are larger, and the factor grows as \(e^{\sigma^2T/2}\) in both.</p>
+<p><em>The fix.</em> Insert the correction into the exponent: <code>ST = S0 * np.exp((mu - sigma**2/2) * T + sigma * np.sqrt(T) * Z)</code>. Then verify, as step 4 of the method box requires, by printing <code>ST.mean()</code> beside <code>S0 * np.exp(mu * T)</code> and confirming the difference is a small multiple of the standard error.</p>
+</details>
+
+<details class="solution"><summary>Solution 4 — why payoff variance sets the cost</summary>
+<p>The standard error of any Monte Carlo estimate is \(s/\sqrt{N}\), where \(s\) is the standard deviation of the quantity being averaged — the discounted payoff. For a fixed target precision \(\varepsilon\), the required sample size is</p>
+$$N = \left(\frac{s}{\varepsilon}\right)^{2},$$
+<p>so \(N\) scales with the <em>square</em> of the payoff's standard deviation. With \(s_{\text{call}} \approx 12.5\) and \(s_{\text{digital}} \approx 0.48\), the ratio is</p>
+$$\frac{N_{\text{call}}}{N_{\text{digital}}} = \left(\frac{12.5}{0.48}\right)^{2} = (26.04)^{2} \approx 678 .$$
+<p>The call needs roughly 680 times as many draws for the same absolute precision.</p>
+<p><em>Why the payoffs differ so much.</em> The digital's discounted payoff takes only two values, \(0\) and \(0.9704\), so its variance is bounded by \(0.9704^2/4\) whatever the parameters — a Bernoulli cannot be volatile. The call's payoff is unbounded above, and its variance is dominated by the small fraction of paths that finish far in the money: those rare large values contribute enormously to \(\sum (f_i - \bar f)^2\) while contributing little to the count. This is the general shape of the problem, and it becomes acute for the quantities risk teams care about most — a 99.9% value-at-risk depends on one draw in a thousand, so a naive simulation spends 999 draws learning nothing, which is why importance sampling and extreme-value methods exist. <strong>The complexity of the model affects the cost per draw; the variance of the payoff affects the number of draws, and the second usually dominates.</strong></p>
+</details>
+
+<details class="solution"><summary>Solution 5 — three defects diagnosed</summary>
+<p>(a) <em>Edges against counts.</em> <code>np.histogram(x, bins=40)</code> returns 40 counts and 41 edges, so <code>ax.plot(edges, counts)</code> raises <code>ValueError: x and y must have same first dimension, but have shapes (41,) and (40,)</code>. (Note also that the returned order is <code>counts, edges</code>, so the variable names in the question are already the right way round.) Correction: plot the bin centres, <code>centres = (edges[:-1] + edges[1:]) / 2</code>, then <code>ax.plot(centres, counts)</code>. Alternatively skip the manual histogram and call <code>ax.hist(x, bins=40)</code>, which handles the bookkeeping.</p>
+<p>(b) <em>Real-world drift used for pricing.</em> The discounted expected payoff is a price only under the risk-neutral measure, where the drift is the risk-free rate. Simulating with \(\mu\) and discounting at \(r\) produces a number that is neither an expected payoff under the real measure nor a price — with \(\mu &gt; r\) it overstates the call systematically, and no amount of extra draws will correct it, because the error is bias rather than noise. Correction: <code>ST = S0 * np.exp((r - sigma**2/2)*T + sigma*np.sqrt(T)*Z)</code>. Convergence to a wrong number is the defining symptom of a specification error, and it is why step 7 of the method box insists on marking against a closed form.</p>
+<p>(c) <em>Dividing by \(N\) instead of \(\sqrt{N}\).</em> The standard error is \(s/\sqrt{N}\); <code>payoffs.std(ddof=1) / N</code> understates it by a factor of \(\sqrt{N}\), which at \(N = 100{,}000\) is a factor of 316. The reported interval would be about three hundred times too narrow — a more damaging error than reporting no interval at all, since it converts an honest "I do not know" into a confident falsehood. Correction: <code>se = payoffs.std(ddof=1) / np.sqrt(len(payoffs))</code>, using <code>len</code> rather than a separate <code>N</code> variable so the two cannot drift apart.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-python" data-subject="programming">
+<script type="application/json">
+{
+  "id": "fc-python-l03-check",
+  "title": "Confidence check: simulation error, drift and figures",
+  "questions": [
+    { "type": "numeric",
+      "q": "A Monte Carlo estimate uses \\(N = 100{,}000\\) draws and the sample standard deviation of the discounted payoffs is 12.547. What is the standard error of the estimate, to four decimal places?",
+      "answer": 0.0397, "tolerance": 0.0005,
+      "pattern": "probability-misinterpretation",
+      "explain": "The standard error of a sample mean is \\(s/\\sqrt{N} = 12.547/\\sqrt{100000} = 12.547/316.228 = 0.039677\\), so 0.0397. A 95% interval is therefore about \\(\\pm 1.96 \\times 0.0397 = \\pm 0.078\\). Dividing by \\(N\\) rather than \\(\\sqrt{N}\\) gives 0.000125 — an interval 316 times too narrow, which is the more dangerous of the two possible slips because it converts uncertainty into false confidence." },
+    { "type": "mc",
+      "q": "A simulation of \\(S_T = S_0 e^{\\mu T + \\sigma\\sqrt{T}Z}\\) with \\(\\sigma = 0.20\\), \\(T = 1\\) gives a sample mean 2% above \\(S_0e^{\\mu T}\\), and the gap does not shrink as \\(N\\) grows. What is wrong?",
+      "choices": ["The \\(-\\sigma^2/2\\) drift correction is missing, so the estimator converges to \\(S_0e^{\\mu T}e^{\\sigma^2T/2}\\) — and \\(e^{0.02} = 1.0202\\) matches the 2%", "Nothing — 2% is ordinary Monte Carlo error", "The seed is poorly chosen; a different seed will remove the gap", "The sample standard deviation should use ddof=0 rather than ddof=1"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "probability-misinterpretation", "notation-misread"],
+      "explain": "An error that does NOT shrink with \\(N\\) is bias, not noise — that is the diagnostic. Since \\(\\mathbb{E}[e^{\\sigma\\sqrt{T}Z}] = e^{\\sigma^2T/2}\\), omitting the \\(-\\sigma^2/2\\) term multiplies the mean by \\(e^{0.04/2} = 1.0202\\), which is the observed 2%. Monte Carlo error shrinks as \\(1/\\sqrt{N}\\) and averages to zero across seeds, so neither more draws nor a different seed can be the explanation; ddof affects the standard error by a factor \\(\\sqrt{n/(n-1)}\\), not the mean at all." },
+    { "type": "mc",
+      "q": "To halve the standard error of a Monte Carlo estimate, by what factor must the number of draws increase?",
+      "choices": ["4", "2", "8", "\\(\\sqrt{2}\\)"],
+      "answer": 0,
+      "patterns": [null, "algebra-slip", "algebra-slip", "algebra-slip"],
+      "explain": "The standard error is \\(s/\\sqrt{N}\\), so it is inversely proportional to \\(\\sqrt{N}\\). Halving it requires \\(\\sqrt{N}\\) to double, hence \\(N\\) to quadruple. The same arithmetic says each extra decimal digit of accuracy costs a factor of 100 in draws — the slow convergence that makes variance reduction a discipline rather than a nicety, and that makes Monte Carlo the wrong tool when a closed form is available." },
+    { "type": "mc",
+      "q": "Which figure is the right mark for the question 'do this fund's returns have fatter tails than a normal distribution?'",
+      "choices": ["A Q–Q plot of sample quantiles against normal quantiles, where fat tails bend away from the 45-degree line", "A histogram with 20 bins", "A line plot of the returns against time", "A bar chart of returns by year"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "notation-misread", "notation-misread"],
+      "explain": "Tail behaviour is exactly what a histogram hides: the extreme bins contain a handful of observations and read as visual noise however many bins you choose. A Q–Q plot puts the comparison on the diagonal, so departures in the tails — the observations that matter for risk — are the most visible feature rather than the least. A time plot answers 'when', and a bar chart by year answers 'which period', neither of which is the question asked." },
+    { "type": "mc",
+      "q": "Antithetic variates pair every draw \\(Z\\) with \\(-Z\\). How must the standard error be computed?",
+      "choices": ["Over the \\(N/2\\) pair averages, because the two members of a pair are dependent by construction", "Over all \\(N\\) individual payoffs, exactly as for independent draws", "It cannot be computed at all for antithetic sampling", "Over all \\(N\\) payoffs, then multiplied by \\(\\sqrt{2}\\)"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "conditions-ignored", "algebra-slip"],
+      "explain": "The formula \\(s/\\sqrt{N}\\) assumes independent observations. Antithetic sampling deliberately makes each pair dependent — that dependence IS the variance reduction — so the independent units are the \\(N/2\\) pair averages, and the standard error must be computed over those. Applying the naive formula to the individual payoffs reports a precision the scheme has not delivered. The general rule covers control variates and stratification too: whenever a scheme induces dependence, find the independent unit it creates and compute the error over those." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Monte Carlo turns an expectation into an average: if I can sample the distribution, I draw \(N\) values, apply the payoff, and take the mean — and the central limit theorem gives me the error bar, \(s/\sqrt{N}\), which I report every time, because a simulated number without one cannot be assessed. Convergence is \(1/\sqrt{N}\), so quadrupling the draws halves the error, which is why variance reduction matters; antithetic variates are the simplest, pairing each \(Z\) with \(-Z\), and the standard error then has to be computed over the pair averages rather than the individual draws. The two failures I check for explicitly are bias and unreported noise. For bias I always validate the simulator against something I know before trusting it — the simulated mean of \(S_T\) against \(S_0e^{rT}\), the exercise frequency against \(\Phi(d_2)\), or a path-by-path identity like put–call parity — because a simulator missing the \(-\sigma^2/2\) drift correction converges beautifully to a number that is 2% wrong at one year and 22% wrong at ten. And I mark the whole thing against Black–Scholes where a closed form exists, precisely so that I can trust the same code on the payoffs where none does."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#var-engine">value-at-risk engine project</a> is this lesson's machinery pointed at a risk measure instead of an option price: simulate a portfolio's profit and loss distribution, read a percentile, and — the part most submissions omit — report how uncertain that percentile is, which is a Monte Carlo standard error on an order statistic. The <a href="../../../projects.html#strategy-backtest">strategy backtest</a> uses the path simulation of the intermediate example to ask whether an apparently successful strategy is distinguishable from luck. Both require the figures this lesson teaches you to label properly.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-04-capstone-fund-factsheet.html">Capstone: the fund factsheet generator</a> — the whole module assembled into one validated script with functions, docstrings, assertions and a debugging pass. Previous lesson: <a href="lesson-02-pandas-returns-data.html">pandas for returns data</a>. The <a href="../python.html">module hub</a> holds the overview and the problem set. Then <a href="../../../plan.html">return to your main plan</a> and log the session against <strong>python</strong> and <strong>probability</strong>.</p>
+
+<p><button class="btn" data-lesson-complete="fc-python-l03">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

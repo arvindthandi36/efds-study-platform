@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sampling distributions, the law of large numbers and the CLT — EFDS Companion</title>
+<meta name="description" content="Random samples and statistics defined precisely; E[X̄]=μ and Var(X̄)=σ²/n proved with the independence step displayed; Markov and Chebyshev proved and used to prove the weak law of large numbers; the Central Limit Theorem stated exactly with a moment-generating-function proof sketch; and a simulation lab that watches convergence happen and then breaks it with heavy tails and dependence.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-1/probability-and-statistics/lesson-04-sampling-lln-clt" data-page-title="Sampling, LLN and the CLT" data-crumbs="EFDS Year 1|year1.html;Probability and Statistics|content/year-1/probability-and-statistics.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Sampling distributions, the law of large numbers and the CLT</h1>
+
+<h2>Learning objective</h2>
+<p>Move from using the two great limit theorems to <em>proving</em> them and knowing where they break. By the end you will be able to define a random sample and a statistic without hand-waving; prove \(E[\bar{X}]=\mu\) and \(\operatorname{Var}(\bar{X})=\sigma^2/n\) with the independence step written out rather than assumed; prove Markov's inequality, deduce Chebyshev's inequality from it, and use Chebyshev to prove the weak law of large numbers in three lines; state the Central Limit Theorem precisely enough to survive an examiner's follow-up questions and reproduce a moment-generating-function proof sketch that is honest about which step is asserted; and stress-test both theorems in a simulation lab that shows convergence happening, then destroys it with heavy tails and with dependence.</p>
+
+<div class="box connect">
+<p><strong>How this differs from the foundation companion.</strong> <a href="../../foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt.html">Statistical inference lesson 1</a> <em>introduces</em> sampling distributions, the standard error and the two theorems, and teaches you to apply them fluently. This lesson does the degree-level job on the same material: it <em>proves</em> what that lesson states, and then <em>stress-tests</em> the results against the two conditions finance breaks most often. If the vocabulary here feels unfamiliar, read that lesson first; if it feels familiar, the value on this page is entirely in the proofs and the failure modes, and you should go straight to them.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops the plan topic <strong>statistics</strong> at the level where <strong>probability</strong> becomes theory rather than technique. It uses the expectation and variance rules of <a href="lesson-01-random-variables-discrete.html">lesson 1</a>, the normal distribution and standardisation of <a href="lesson-02-continuous-distributions-normal.html">lesson 2</a>, and — critically — the variance-of-a-sum result of <a href="lesson-03-joint-conditional-total-expectation.html">lesson 3</a>, which is the single step that makes \(\operatorname{Var}(\bar{X})=\sigma^2/n\) true and which fails the moment observations are correlated. Everything estimated in <a href="lesson-05-estimation-mle.html">lesson 5</a> and every standard error in <a href="lesson-06-correlation-to-regression.html">lesson 6</a> rests on what is proved here.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Two theorems carry most of applied economics and finance, and this lesson is where you stop taking them on trust. The <strong>law of large numbers</strong> is the promise that averages settle down: it is why an insurer can price a policy it cannot price for one customer, why a casino with a 2.7% house edge is a business rather than a gamble, and why a Monte Carlo simulation converges to the number you wanted. The <strong>Central Limit Theorem</strong> is the promise that the settling-down happens in a <em>known shape</em>: it is why every confidence interval, t-statistic, p-value and regression standard error in the rest of the degree can be computed at all without knowing the distribution the data came from.</p>
+<p>The reason to prove them rather than quote them is that both promises come with conditions, and the two conditions that fail in financial data are precisely independence and finite variance. Daily returns are close to uncorrelated, but their <em>volatility</em> is strongly persistent; hedge-fund monthly returns are autocorrelated because illiquid positions are marked slowly; and asset returns have tails heavy enough that the sample variance of a long series is dominated by a handful of days. An analyst who has only ever used the theorems will compute \(\sigma/\sqrt{n}\), report a confidence interval and be badly wrong without any warning appearing on screen. The simulation lab below produces exactly that failure: a nominal 95% interval whose actual coverage is 48.6%.</p>
+<p>Examiners test the proofs directly — "state and prove Chebyshev's inequality", "prove the weak law", "state the CLT precisely" are standard bookwork marks. Interviewers test the conditions: "what does the CLT require?", "when does averaging not help?" are among the most common quantitative screening questions, and answering with the conditions rather than the conclusion is what separates candidates.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-random-variables-discrete.html">Lesson 1: random variables and discrete distributions</a> — expectation, variance and the identity \(\operatorname{Var}(X)=E[X^2]-(E[X])^2\).</li>
+<li><a href="lesson-02-continuous-distributions-normal.html">Lesson 2: continuous distributions and the normal</a> — densities, standardisation and reading \(\Phi\).</li>
+<li><a href="lesson-03-joint-conditional-total-expectation.html">Lesson 3: joint, marginal and conditional distributions</a> — linearity of expectation, covariance, and the variance of a sum.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt.html">Statistical inference lesson 1</a> — the introductory treatment this lesson proves and stress-tests.</li>
+<li><a href="../../foundation-companion/exponents-logs.html">Exponents and logarithms</a> — series expansions of \(e^x\) and \(\ln(1+x)\), needed for the moment-generating-function argument.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y1-probability-and-statistics-l04"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Hold three objects apart in your mind, because almost every error in this part of the subject is a collision between two of them.</p>
+<p>The <strong>population</strong> is the distribution the world draws from. It has a mean \(\mu\) and a standard deviation \(\sigma\), and both are fixed numbers you do not know. The <strong>sample</strong> is the \(n\) numbers you actually got. And the <strong>sampling distribution</strong> is the distribution of a summary of the sample — the sample mean, say — across all the samples you might have got but did not. The population spread \(\sigma\) does not change when you collect more data. The sampling spread \(\sigma/\sqrt{n}\) shrinks. Confusing the two is the most expensive mistake in introductory statistics, because it makes every interval and every test the wrong width.</p>
+<p>Now the two theorems, in plain words. Averaging cancels noise: the errors in individual observations point in different directions, and adding \(n\) of them together produces a total whose typical size grows like \(\sqrt{n}\) rather than like \(n\). Divide by \(n\) and the typical error shrinks like \(1/\sqrt{n}\). That is the law of large numbers, and the \(\sqrt{n}\) is the whole economics of data collection: to halve your uncertainty you need four times the data; to divide it by ten you need a hundred times.</p>
+<p>The Central Limit Theorem says something stronger and stranger. Not only does the error shrink, its <em>shape</em> becomes normal — whatever the shape of the population. A single die roll is flat, a single insurance claim is heavily right-skewed, a single loan outcome is binary; the averages of thirty of them all look like the same bell. The reason, loosely, is that the sum of many independent contributions is dominated by the accumulation of small effects, and the accumulation of small independent effects has only one possible limiting shape once it is rescaled to have a fixed variance. The moment-generating-function argument below turns "only one possible shape" into algebra.</p>
+<p>Both promises have small print. The law of large numbers needs the mean to exist. The Central Limit Theorem needs the <em>variance</em> to exist as well, which is a strictly stronger requirement — and both need the observations not to move together. When those conditions fail, nothing on screen changes: the code still runs, the standard error still prints, the interval still has 95% written on it. Only the truth changes. That is why the last third of this lesson is a laboratory rather than a proof.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Random sample.</strong> \(X_1,\dots,X_n\) are a random sample of size \(n\) from a distribution \(F\) if they are <em>independent</em> and each has distribution \(F\) — written iid, independent and identically distributed. "Identically distributed" is what lets one \(\mu\) and one \(\sigma^2\) describe them all; "independent" is what makes the variance of their sum the sum of their variances.</p>
+<p><strong>Statistic.</strong> Any function \(T=g(X_1,\dots,X_n)\) of the sample alone — containing no unknown parameters. \(\bar{X}=\frac1n\sum_i X_i\) and \(S^2=\frac{1}{n-1}\sum_i(X_i-\bar{X})^2\) are statistics; \(\frac{\bar{X}-\mu}{\sigma/\sqrt{n}}\) is not, because \(\mu\) and \(\sigma\) are unknown. A statistic is a random variable, because it is a function of random variables.</p>
+<p><strong>Sampling distribution.</strong> The distribution of a statistic, induced by the randomness of the sample. Its standard deviation is called the <em>standard error</em> of the statistic.</p>
+<p><strong>Mean and variance of the sample mean.</strong> For a random sample from a distribution with mean \(\mu\) and finite variance \(\sigma^2\),</p>
+$$E[\bar{X}]=\mu,\qquad \operatorname{Var}(\bar{X})=\frac{\sigma^2}{n},\qquad \operatorname{SE}(\bar{X})=\frac{\sigma}{\sqrt{n}} .$$
+<p>The first needs only identical distribution; the second needs independence (or at least zero pairwise covariance). Both are proved below.</p>
+<p><strong>Markov's inequality.</strong> If \(Y\geq0\) and \(E[Y]\) exists then for every \(a&gt;0\), \(P(Y\geq a)\leq E[Y]/a\).</p>
+<p><strong>Chebyshev's inequality.</strong> If \(X\) has mean \(\mu\) and finite variance \(\sigma^2\) then for every \(\varepsilon&gt;0\),</p>
+$$P\bigl(|X-\mu|\geq\varepsilon\bigr)\;\leq\;\frac{\sigma^{2}}{\varepsilon^{2}},\qquad\text{equivalently}\qquad P\bigl(|X-\mu|\geq k\sigma\bigr)\leq\frac{1}{k^{2}} .$$
+<p><strong>Weak law of large numbers.</strong> For a random sample with finite mean \(\mu\) and finite variance \(\sigma^2\), \(\bar{X}_n\) converges to \(\mu\) <em>in probability</em>: for every \(\varepsilon&gt;0\),</p>
+$$\lim_{n\to\infty}P\bigl(|\bar{X}_n-\mu|\geq\varepsilon\bigr)=0 ,\qquad\text{written}\qquad \bar{X}_n\ \xrightarrow{\ p\ }\ \mu .$$
+<p>(The <em>strong</em> law upgrades this to \(P(\lim_n \bar{X}_n=\mu)=1\) and needs only a finite mean, but its proof is beyond this module.)</p>
+<p><strong>Central Limit Theorem (Lindeberg–Lévy).</strong> Let \(X_1,X_2,\dots\) be iid with mean \(\mu\) and <em>finite, non-zero</em> variance \(\sigma^2\). Then</p>
+$$Z_n=\frac{\bar{X}_n-\mu}{\sigma/\sqrt{n}}=\frac{\sum_{i=1}^n X_i-n\mu}{\sigma\sqrt{n}}\ \xrightarrow{\ d\ }\ N(0,1) ,$$
+<p>meaning \(P(Z_n\leq z)\to\Phi(z)\) at every \(z\). The convergence is of the <em>distribution function</em>, pointwise, and it says nothing about any individual \(X_i\), nothing about how large \(n\) must be, and nothing about the far tails at any fixed \(n\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for this machinery when a question is about an <em>average, a total, or a proportion</em> computed from many observations, rather than about one observation. The tells are phrases such as "the mean of a sample of 40", "the total of 250 claims", "the proportion of 1,200 voters", "over a trading year of 252 days". If the question asks for the probability that <em>one</em> claim exceeds a threshold, the CLT has nothing to say and you need the population distribution itself — a distinction worth a mark in almost every examination that sets it.</p>
+<p>Choose the tool by what you are given. If you know \(\sigma\) and \(n\) is moderate or large, standardise and use the normal: that is the CLT route and it produces sharp numbers. If you know only \(\mu\) and \(\sigma\) and refuse to assume anything about shape or sample size, use Chebyshev: it produces a valid but loose bound, and its value is that it holds for <em>every</em> distribution with a finite variance and every \(n\), including \(n=1\). If you are asked to show that an estimator settles down as data accumulates, that is a law-of-large-numbers question and Chebyshev is the standard proof route. And if the observations are dependent, or the population has tails so heavy that \(\sigma^2\) is infinite, stop: none of the three tools applies as written, and the honest answer is to say which condition fails and what it does to the answer.</p>
+
+<h2>Formula / method — the sampling-distribution routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Name the population</strong> and write down \(\mu\) and \(\sigma\) with their units. State whether they are known constants or estimates.</li>
+<li><strong>Name the statistic</strong> — mean, total, proportion — and check the question is about it rather than about one observation.</li>
+<li><strong>Check independence</strong> and identical distribution explicitly. Sampling without replacement from a small population, time-series data and clustered data all fail this step; say so if they do.</li>
+<li><strong>Compute the centre and the standard error:</strong> \(E[\bar{X}]=\mu\) and \(\operatorname{SE}=\sigma/\sqrt{n}\); for a total, \(E[S]=n\mu\) and \(\operatorname{SE}(S)=\sigma\sqrt{n}\); for a proportion, \(\operatorname{SE}(\hat{p})=\sqrt{p(1-p)/n}\).</li>
+<li><strong>Decide the shape.</strong> Normal population, or \(n\) large enough for the CLT? Say which, and name the theorem you are invoking.</li>
+<li><strong>Standardise</strong>, \(z=(\text{value}-\text{centre})/\operatorname{SE}\), and read the normal table — taking care that \(P(\bar{X}&gt;c)=1-\Phi(z)\) and \(P(Z&gt;-a)=\Phi(a)\).</li>
+<li><strong>If no shape may be assumed,</strong> fall back to Chebyshev and label the answer a bound, not a probability.</li>
+<li><strong>Interpret in the units of the problem</strong> and audit the approximation: is \(n\) large, is the population skewed, is the question about a tail? All three decide how much the answer can be trusted.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Proving the mean and variance of the sample mean</h2>
+<p>These two results are quoted everywhere and proved almost nowhere, which is a pity, because the proof is short and the second line of it is exactly the assumption that finance breaks.</p>
+<p><strong>Setup.</strong> Let \(X_1,\dots,X_n\) be a random sample with \(E[X_i]=\mu\) and \(\operatorname{Var}(X_i)=\sigma^2\) for every \(i\), and let \(\bar{X}=\frac1n\sum_{i=1}^n X_i\).</p>
+<p><strong>The mean.</strong> Expectation is linear: \(E[aY+bZ]=aE[Y]+bE[Z]\) for any random variables with finite means and any constants, <em>with no independence required</em>. Applying it to the sum, and then pulling out the constant \(1/n\):</p>
+$$E[\bar{X}]=E\!\left[\frac1n\sum_{i=1}^n X_i\right]=\frac1n\sum_{i=1}^n E[X_i]=\frac1n\sum_{i=1}^n\mu=\frac{n\mu}{n}=\mu .$$
+<p>Read the third equality: it used only that every observation has the <em>same</em> mean \(\mu\). Dependent observations still satisfy \(E[\bar{X}]=\mu\), which is why the sample mean of an autocorrelated series remains unbiased even when its standard error formula is worthless.</p>
+<p><strong>The variance.</strong> Start from the general variance-of-a-sum result established in <a href="lesson-03-joint-conditional-total-expectation.html">lesson 3</a>, which holds for any random variables with finite variances:</p>
+$$\operatorname{Var}\!\left(\sum_{i=1}^n X_i\right)=\sum_{i=1}^n\operatorname{Var}(X_i)+2\sum_{i&lt;j}\operatorname{Cov}(X_i,X_j) .$$
+<p>Here is the step that matters, displayed on its own because everything downstream depends on it:</p>
+$$\boxed{\ X_i \text{ independent}\ \Longrightarrow\ \operatorname{Cov}(X_i,X_j)=0 \ \text{ for all } i\neq j\ \Longrightarrow\ \sum_{i&lt;j}\operatorname{Cov}(X_i,X_j)=0 .\ }$$
+<p>With every covariance gone, the variance of the sum collapses to \(n\sigma^2\). Then use the scaling rule \(\operatorname{Var}(aY)=a^2\operatorname{Var}(Y)\) with \(a=1/n\):</p>
+$$\operatorname{Var}(\bar{X})=\operatorname{Var}\!\left(\frac1n\sum_{i=1}^n X_i\right)=\frac{1}{n^{2}}\operatorname{Var}\!\left(\sum_{i=1}^n X_i\right)=\frac{1}{n^{2}}\cdot n\sigma^{2}=\frac{\sigma^{2}}{n} .$$
+<p>Taking the positive square root gives the standard error \(\sigma/\sqrt{n}\). Note that the constant came out <em>squared</em>: forgetting the square is the mechanism behind the single most common error in the subject, an interval \(\sqrt{n}\) times too wide.</p>
+<p><strong>What the independence step is worth, in numbers.</strong> Suppose instead that every pair has the same correlation \(\rho\), so \(\operatorname{Cov}(X_i,X_j)=\rho\sigma^2\) for \(i\neq j\). There are \(n(n-1)/2\) such pairs, so</p>
+$$\operatorname{Var}(\bar{X})=\frac{1}{n^{2}}\left[n\sigma^{2}+2\cdot\frac{n(n-1)}{2}\rho\sigma^{2}\right]=\sigma^{2}\,\frac{1+(n-1)\rho}{n}\ \xrightarrow[n\to\infty]{}\ \rho\sigma^{2} .$$
+<p>With \(\rho=0.2\) and \(n=100\), \(\operatorname{Var}(\bar{X})=\sigma^2(1+99\times0.2)/100=0.208\,\sigma^2\) against \(0.01\,\sigma^2\) under independence — a standard error \(\sqrt{20.8}=4.56\) times too small if the correlation is ignored. And the limit is the important part: under constant positive correlation the variance of the mean does <em>not</em> go to zero, so the law of large numbers fails outright. Collecting more correlated data buys you almost nothing after a point, which is why a hundred funds all long the same factor is not a hundred independent bets.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A population has \(\mu=60\) and \(\sigma=15\). (a) Give \(E[\bar{X}]\) and \(\operatorname{SE}(\bar{X})\) for \(n=25\). (b) Give the mean and standard deviation of the sample <em>total</em> \(S=\sum_{i=1}^{25}X_i\). (c) How large must \(n\) be for the standard error of the mean to fall to 1? (d) In one sentence, which of your answers would change if the observations were positively correlated?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(E[\bar{X}]=\mu=60\); \(\operatorname{SE}(\bar{X})=\sigma/\sqrt{n}=15/\sqrt{25}=15/5=3\).</p>
+<p>(b) \(E[S]=n\mu=25\times60=1500\); \(\operatorname{Var}(S)=n\sigma^2=25\times225=5625\), so \(\operatorname{sd}(S)=\sqrt{5625}=75=\sigma\sqrt{n}=15\times5\). Note the contrast: the total's spread <em>grows</em> like \(\sqrt{n}\) while the mean's spread <em>shrinks</em> like \(1/\sqrt{n}\).</p>
+<p>(c) Set \(15/\sqrt{n}=1\), so \(\sqrt{n}=15\) and \(n=225\). Nine times the data for a third of the standard error — the \(\sqrt{n}\) tax.</p>
+<p>(d) Only (a)'s standard error, (b)'s standard deviation and (c) would change; the two expectations stay at 60 and 1500, because linearity of expectation never needed independence. Under positive correlation every standard error above is too small.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — a market maker's day</h2>
+<p><strong>A market-making desk executes \(n=2{,}500\) trades a day. Each trade's profit and loss has mean \(\mu=\pounds1.20\) and standard deviation \(\sigma=\pounds45\), and trades are modelled as independent. (a) Give the sampling distribution of the average trade P&amp;L. (b) Give the mean and standard deviation of the daily total. (c) Compute the probability of a losing day. (d) Bound the same event using Chebyshev alone and compare. (e) How many trades a day would make the probability of a losing day 1%?</strong></p>
+<p><em>(a) The sampling distribution of \(\bar{X}\).</em> By the results proved above, \(E[\bar{X}]=\mu=1.20\) and</p>
+$$\operatorname{SE}(\bar{X})=\frac{\sigma}{\sqrt{n}}=\frac{45}{\sqrt{2500}}=\frac{45}{50}=0.90 .$$
+<p>With \(n=2{,}500\) independent trades the Central Limit Theorem applies comfortably, so \(\bar{X}\) is approximately \(N(1.20,\ 0.90^{2})\) in pounds per trade. Notice what has happened to the scale: individual trades scatter with a standard deviation of £45, thirty-seven times their mean, while the daily <em>average</em> trade scatters by only £0.90.</p>
+<p><em>(b) The daily total.</em> \(S=n\bar{X}\), so</p>
+$$E[S]=n\mu=2500\times1.20=\pounds3{,}000,\qquad \operatorname{sd}(S)=\sigma\sqrt{n}=45\times50=\pounds2{,}250 .$$
+<p>The expected day makes £3,000 with a standard deviation of £2,250 — a business with a real edge and a great deal of noise around it.</p>
+<p><em>(c) The probability of a losing day.</em> A losing day is \(S&lt;0\), which is the same event as \(\bar{X}&lt;0\) because \(n&gt;0\). Standardise:</p>
+$$z=\frac{0-1.20}{0.90}=-\frac{4}{3}=-1.3333,\qquad P(\bar{X}&lt;0)=\Phi(-1.3333)=0.0912 .$$
+<p>About one day in eleven loses money, even though every trade has positive expected value. That is the LLN in commercial form: the edge is real, and 2,500 trades a day is <em>not</em> enough to make it visible daily.</p>
+<p><em>(d) The same event through Chebyshev.</em> Suppose you refuse to assume any shape at all. A losing day requires \(\bar{X}\) to fall at least \(1.20\) below its mean, which is contained in the two-sided event \(|\bar{X}-\mu|\geq1.20\). Chebyshev's inequality applied to \(\bar{X}\), whose variance is \(\sigma^2/n=0.81\), gives</p>
+$$P\bigl(|\bar{X}-1.20|\geq1.20\bigr)\ \leq\ \frac{0.81}{1.20^{2}}=\frac{0.81}{1.44}=0.5625 .$$
+<p>The bound says "at most 56.25%"; the CLT says the two-sided probability is \(2\times0.0912=0.1824\), and the one-sided event we actually care about has probability 0.0912. Chebyshev overstates the two-sided probability by a factor of 3.08. That is not a defect — it is the price of assuming nothing. Use Chebyshev when you need a guarantee that holds for every distribution, and the CLT when you are willing to buy sharpness with an approximation.</p>
+<p><em>(e) Sizing the desk.</em> Require \(P(\bar{X}&lt;0)=0.01\). The 1% point of the standard normal is \(z_{0.01}=-2.3263\), so we need</p>
+$$\frac{0-\mu}{\sigma/\sqrt{n}}=-2.3263\quad\Longrightarrow\quad \frac{\mu\sqrt{n}}{\sigma}=2.3263\quad\Longrightarrow\quad \sqrt{n}=\frac{2.3263\times45}{1.20}=87.2381 ,$$
+$$n=87.2381^{2}=7610.5\ \Rightarrow\ n=7{,}611\ \text{trades per day}.$$
+<p>(Checking: at \(n=7{,}611\), \(\operatorname{SE}=45/\sqrt{7611}=0.5158\) and \(z=-1.20/0.5158=-2.3266\), giving \(P=0.00999\) ✓.) Tripling the trade count from 2,500 to 7,611 moves the loss probability from 9.1% to 1.0%. This is the mathematical statement of why market-making is a volume business: the edge per trade is fixed by the spread, and the only lever on the reliability of the daily total is \(n\).</p>
+
+<div class="full-only">
+<h2>Markov and Chebyshev, proved</h2>
+<p>Chebyshev's inequality is the engine of the weak law, and it follows in two lines from something even simpler.</p>
+<p><strong>Markov's inequality.</strong> <em>If \(Y\geq0\) and \(E[Y]\) exists, then \(P(Y\geq a)\leq E[Y]/a\) for every \(a&gt;0\).</em></p>
+<p><em>Proof (continuous case; the discrete case replaces integrals by sums verbatim).</em> Let \(f\) be the density of \(Y\), which is zero on \((-\infty,0)\) because \(Y\geq0\). Split the integral defining the expectation at \(a\):</p>
+$$E[Y]=\int_{0}^{\infty}y\,f(y)\,dy=\int_{0}^{a}y\,f(y)\,dy+\int_{a}^{\infty}y\,f(y)\,dy .$$
+<p>The first integral is non-negative, because \(y\geq0\) and \(f\geq0\) throughout the range; discarding it can only decrease the right-hand side:</p>
+$$E[Y]\ \geq\ \int_{a}^{\infty}y\,f(y)\,dy .$$
+<p>On the remaining range \(y\geq a\), so replacing \(y\) by the smaller constant \(a\) decreases the integrand again:</p>
+$$E[Y]\ \geq\ \int_{a}^{\infty}a\,f(y)\,dy\ =\ a\int_{a}^{\infty}f(y)\,dy\ =\ a\,P(Y\geq a) .$$
+<p>Dividing by \(a&gt;0\) gives \(P(Y\geq a)\leq E[Y]/a\). \(\blacksquare\)</p>
+<p>Two remarks. The non-negativity of \(Y\) was used twice and is essential: for a variable that can be very negative, a large mean is compatible with any tail behaviour. And the inequality is <em>tight</em> — a variable equal to \(a\) with probability \(p\) and 0 otherwise has \(E[Y]=pa\) and \(P(Y\geq a)=p=E[Y]/a\) exactly — so no better bound is available from the mean alone.</p>
+<p><strong>Chebyshev's inequality.</strong> <em>If \(E[X]=\mu\) and \(\operatorname{Var}(X)=\sigma^2&lt;\infty\), then \(P(|X-\mu|\geq\varepsilon)\leq\sigma^2/\varepsilon^2\) for every \(\varepsilon&gt;0\).</em></p>
+<p><em>Proof.</em> Apply Markov's inequality to the non-negative random variable \(Y=(X-\mu)^{2}\), with the constant \(a=\varepsilon^{2}\). The events match exactly, because squaring is increasing on non-negative numbers:</p>
+$$|X-\mu|\geq\varepsilon\quad\Longleftrightarrow\quad (X-\mu)^{2}\geq\varepsilon^{2} .$$
+<p>Hence, using \(E[(X-\mu)^2]=\operatorname{Var}(X)=\sigma^2\) by definition of the variance,</p>
+$$P\bigl(|X-\mu|\geq\varepsilon\bigr)=P\bigl((X-\mu)^{2}\geq\varepsilon^{2}\bigr)\ \leq\ \frac{E[(X-\mu)^{2}]}{\varepsilon^{2}}=\frac{\sigma^{2}}{\varepsilon^{2}} .\qquad\blacksquare$$
+<p>Setting \(\varepsilon=k\sigma\) gives the memorable form \(P(|X-\mu|\geq k\sigma)\leq1/k^{2}\): at most a quarter of any distribution's probability lies beyond two standard deviations, at most a ninth beyond three. Compare with the normal, where the true figures are 0.0455 and 0.0027:</p>
+<table>
+<thead><tr><th>\(k\)</th><th>Chebyshev bound \(1/k^{2}\)</th><th>Normal truth \(2(1-\Phi(k))\)</th><th>Ratio</th></tr></thead>
+<tbody>
+<tr><td>2</td><td>0.2500</td><td>0.045500</td><td>5.5</td></tr>
+<tr><td>3</td><td>0.1111</td><td>0.002700</td><td>41.2</td></tr>
+<tr><td>4</td><td>0.0625</td><td>0.000063</td><td>986.7</td></tr>
+</tbody>
+</table>
+<p>Chebyshev is loose, and gets looser the further into the tail you go, because it is a promise about <em>every</em> finite-variance distribution — including the two-point distribution that attains it. Its power is exactly that generality: it needs no shape, no sample size, and no theorem.</p>
+
+<h2>The weak law of large numbers, proved</h2>
+<p><strong>Theorem.</strong> <em>Let \(X_1,X_2,\dots\) be iid with mean \(\mu\) and finite variance \(\sigma^{2}\), and let \(\bar{X}_n=\frac1n\sum_{i=1}^n X_i\). Then for every \(\varepsilon&gt;0\), \(P(|\bar{X}_n-\mu|\geq\varepsilon)\to0\) as \(n\to\infty\).</em></p>
+<p><em>Proof.</em> Three steps, each already established.</p>
+<p><em>Step 1 — locate the sample mean.</em> By the proof above, \(E[\bar{X}_n]=\mu\) and \(\operatorname{Var}(\bar{X}_n)=\sigma^{2}/n\), the second using independence.</p>
+<p><em>Step 2 — apply Chebyshev to \(\bar{X}_n\).</em> The sample mean is a random variable with a finite mean and a finite variance, so Chebyshev's inequality applies to it directly, with \(\sigma^2\) replaced by \(\operatorname{Var}(\bar{X}_n)=\sigma^{2}/n\):</p>
+$$P\bigl(|\bar{X}_n-\mu|\geq\varepsilon\bigr)\ \leq\ \frac{\operatorname{Var}(\bar{X}_n)}{\varepsilon^{2}}=\frac{\sigma^{2}}{n\,\varepsilon^{2}} .$$
+<p><em>Step 3 — take the limit.</em> For fixed \(\varepsilon&gt;0\) and fixed finite \(\sigma^{2}\), the right-hand side is a constant divided by \(n\), so it tends to 0 as \(n\to\infty\). Probabilities are non-negative, so the left-hand side is squeezed to 0. \(\blacksquare\)</p>
+<p><strong>Reading the proof.</strong> Three things are worth extracting.</p>
+<p>First, the proof is <em>quantitative</em>, not merely asymptotic: it hands you an explicit bound at every \(n\). With \(\sigma=10\) and \(\varepsilon=1\), the probability that the sample mean misses by a whole unit is at most \(100/n\) — under 5% once \(n\geq2{,}000\), whatever the population looks like. That is a usable engineering guarantee.</p>
+<p>Second, the finite-variance assumption is a convenience of <em>this</em> proof, not a requirement of the theorem. Khinchin's version of the weak law needs only a finite mean, and the strong law likewise; the simulation lab below exhibits a distribution with an infinite variance whose sample mean converges anyway.</p>
+<p>Third, "converges in probability" is a weaker statement than it sounds. It does not say the sample mean stops moving, and it does not say that any particular sequence of averages settles. It says the probability of being far away shrinks. The distinction is visible in the running-mean simulation, where the path wanders and only the <em>envelope</em> tightens.</p>
+<p><strong>The corollary that matters for estimation.</strong> Because the bound involves only the mean and the variance, the same three lines prove that <em>any</em> estimator that is unbiased (or asymptotically unbiased) and whose variance tends to zero is consistent. That single criterion — bias \(\to0\) and variance \(\to0\) implies consistency — is the workhorse of <a href="lesson-05-estimation-mle.html">lesson 5</a>, and it is entirely a corollary of Chebyshev.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Daily demand at a warehouse has mean 500 units and standard deviation 90 units; the shape is unknown. (a) Use Chebyshev to bound the probability that a single day's demand differs from 500 by 180 or more. (b) Over \(n=36\) days, bound the probability that the <em>average</em> daily demand differs from 500 by 45 or more. (c) If you were willing to assume the CLT applies in (b), what would the probability be? (d) State in one sentence what you gave up to get the sharper number.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(180=2\sigma\), so Chebyshev with \(k=2\) gives \(P(|X-500|\geq180)\leq1/4=0.25\).</p>
+<p>(b) The sample mean has \(\operatorname{Var}(\bar{X})=\sigma^{2}/n=8100/36=225\), so \(\operatorname{SE}=15\). Chebyshev on \(\bar{X}\): \(P(|\bar{X}-500|\geq45)\leq225/45^{2}=225/2025=1/9=0.1111\). (Equivalently \(45=3\times15=3\,\operatorname{SE}\), so \(1/k^2=1/9\).)</p>
+<p>(c) Under the CLT, \(z=45/15=3\) and \(P(|Z|\geq3)=2(1-\Phi(3))=0.0027\) — forty-one times smaller than the bound.</p>
+<p>(d) You assumed a shape: the CLT number is an approximation that is good when \(n\) is large and the population is not badly skewed, whereas the Chebyshev number is a guarantee that holds for every finite-variance population at every \(n\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The Central Limit Theorem, stated precisely</h2>
+<p>The statement in the definition box repays a slow reading, because most examination marks and most interview follow-ups live in what it does <em>not</em> say.</p>
+<p><strong>What converges.</strong> The object converging is the sequence of <em>distribution functions</em> \(F_n(z)=P(Z_n\leq z)\), and the mode of convergence is pointwise to \(\Phi(z)\) at every \(z\). This is convergence in distribution, the weakest of the standard modes: nothing is claimed about the random variables \(Z_n\) themselves getting close to any particular normal variable, only about their probabilities of falling below each threshold.</p>
+<p><strong>What is required.</strong> Independence, identical distribution, a finite mean, and a finite non-zero variance. Nothing else — no symmetry, no continuity, no bounded support. The theorem is indifferent to whether the population is discrete or continuous.</p>
+<p><strong>Four things it does not say.</strong></p>
+<ol>
+<li><em>It does not say the observations become normal.</em> Individual loan outcomes stay binary however many loans you observe; the CLT is a statement about \(\bar{X}\).</li>
+<li><em>It does not give a sample size.</em> "\(n\geq30\)" is a rule of thumb, not a theorem, and its adequacy depends entirely on the population's skewness and kurtosis. For a symmetric population, \(n=5\) is often ample; for a Bernoulli with \(p=0.01\), \(n=30\) is hopeless and \(n=1{,}000\) is marginal. The Berry–Esseen theorem makes this precise: the maximum error in the normal approximation is bounded by \(C\rho/(\sigma^{3}\sqrt{n})\), where \(\rho=E|X-\mu|^{3}\) — so the error falls like \(1/\sqrt{n}\), with a constant proportional to the population's skewness.</li>
+<li><em>It does not control the far tails at fixed \(n\).</em> Convergence is pointwise at each \(z\), and the approximation is always worst where the probabilities are smallest. This is the reason a normal-based Value-at-Risk at 99.9% is far less trustworthy than one at 95%, and the reason the simulation below shows a one-tailed 5% test still mis-sized at \(n=100\) while the two-tailed version is already accurate.</li>
+<li><em>It does not survive dependence or infinite variance.</em> Versions of the theorem exist for weakly dependent sequences (with a different variance) and stable limits exist for heavy tails (with a different shape and a different rate). The Lindeberg–Lévy statement above covers neither.</li>
+</ol>
+
+<h2>A proof sketch by moment generating functions</h2>
+<p>This is a sketch, and the sketching is confined to one explicitly labelled step. Everything else is honest algebra.</p>
+<p><strong>The tool.</strong> The moment generating function of a random variable \(Y\) is \(M_Y(t)=E[e^{tY}]\), when the expectation is finite for \(t\) in some interval around 0. Three properties are used:</p>
+<ul>
+<li><em>Independence factorises it:</em> if \(Y_1,\dots,Y_n\) are independent then \(M_{\sum_i Y_i}(t)=\prod_i M_{Y_i}(t)\), because \(E[e^{t\sum Y_i}]=E[\prod e^{tY_i}]=\prod E[e^{tY_i}]\), the middle step being the definition of independence for expectations of products.</li>
+<li><em>Scaling:</em> \(M_{cY}(t)=M_Y(ct)\), directly from the definition.</li>
+<li><em>It generates moments:</em> expanding \(e^{tY}\) as a power series and taking expectations term by term, \(M_Y(t)=1+tE[Y]+\frac{t^{2}}{2}E[Y^{2}]+\frac{t^{3}}{6}E[Y^{3}]+\cdots\).</li>
+</ul>
+<p><strong>Setup.</strong> Standardise each observation: let \(Y_i=(X_i-\mu)/\sigma\), so \(E[Y_i]=0\) and \(E[Y_i^{2}]=\operatorname{Var}(Y_i)=1\). The standardised sample mean is then</p>
+$$Z_n=\frac{\bar{X}_n-\mu}{\sigma/\sqrt{n}}=\frac{1}{\sqrt{n}}\sum_{i=1}^{n}Y_i .$$
+<p><strong>Step 1 — expand the common moment generating function.</strong> Using the moment expansion with \(E[Y]=0\) and \(E[Y^{2}]=1\),</p>
+$$M_Y(s)=1+0\cdot s+\frac{s^{2}}{2}+ r(s),\qquad \text{where } \frac{r(s)}{s^{2}}\to0 \text{ as } s\to0 .$$
+<p><strong>Step 2 — assemble the moment generating function of \(Z_n\).</strong> By scaling and then independence,</p>
+$$M_{Z_n}(t)=E\!\left[\exp\!\left(\frac{t}{\sqrt{n}}\sum_i Y_i\right)\right]=\prod_{i=1}^{n}M_{Y}\!\left(\frac{t}{\sqrt{n}}\right)=\left[M_Y\!\left(\frac{t}{\sqrt{n}}\right)\right]^{n} ,$$
+<p>the last equality because the \(Y_i\) are identically distributed and so share one moment generating function.</p>
+<p><strong>Step 3 — take logarithms and expand.</strong> Substituting the expansion of Step 1 with \(s=t/\sqrt{n}\),</p>
+$$\ln M_{Z_n}(t)=n\ln\!\left(1+\frac{t^{2}}{2n}+r\!\left(\frac{t}{\sqrt{n}}\right)\right) .$$
+<p>Now use \(\ln(1+u)=u-\frac{u^{2}}{2}+\cdots\) for small \(u\). For fixed \(t\), the bracket's deviation from 1 is of order \(1/n\), so the \(u^{2}\) term is of order \(1/n^{2}\) and contributes nothing after multiplication by \(n\):</p>
+$$\ln M_{Z_n}(t)=n\left[\frac{t^{2}}{2n}+r\!\left(\frac{t}{\sqrt{n}}\right)+O\!\left(\frac{1}{n^{2}}\right)\right]=\frac{t^{2}}{2}+n\,r\!\left(\frac{t}{\sqrt{n}}\right)+O\!\left(\frac{1}{n}\right)\ \longrightarrow\ \frac{t^{2}}{2},$$
+<p>since \(n\,r(t/\sqrt{n})=t^{2}\cdot\dfrac{r(t/\sqrt{n})}{(t/\sqrt{n})^{2}}\to0\) by the defining property of the remainder. Exponentiating,</p>
+$$M_{Z_n}(t)\ \longrightarrow\ e^{t^{2}/2},$$
+<p>which is the moment generating function of the standard normal, since \(\int_{-\infty}^{\infty}e^{tz}\frac{1}{\sqrt{2\pi}}e^{-z^{2}/2}dz=e^{t^{2}/2}\) by completing the square in the exponent.</p>
+<p><strong>Step 4 — the step that is asserted, not proved.</strong> Convergence of moment generating functions to a limit that is itself a moment generating function implies convergence <em>in distribution</em> to the corresponding law. This is Lévy's continuity theorem, and it is the one ingredient this module does not prove. It is also where the sketch is genuinely incomplete for another reason: the argument assumed \(M_Y(s)\) exists in a neighbourhood of 0, which fails for many perfectly respectable distributions — the log-normal has no moment generating function anywhere on the positive axis, yet obeys the CLT. The rigorous proof replaces \(M_Y(t)=E[e^{tY}]\) by the characteristic function \(\varphi_Y(t)=E[e^{itY}]\), which always exists, and runs an identical expansion. State that in an examination and the mark is yours.</p>
+<p><strong>The Bernoulli case, done concretely.</strong> Take \(X_i\sim\text{Bernoulli}(p)\), so \(\mu=p\), \(\sigma^{2}=p(1-p)\) and \(M_X(t)=(1-p)+pe^{t}\). The standardised variable is \(Y=(X-p)/\sigma\), so by scaling and by the effect of a shift (\(M_{Y+c}(t)=e^{ct}M_Y(t)\)),</p>
+$$M_Y(s)=e^{-ps/\sigma}\left[(1-p)+p\,e^{s/\sigma}\right].$$
+<p>Expand the bracket with \(e^{u}=1+u+\frac{u^{2}}{2}+O(u^{3})\) at \(u=s/\sigma\):</p>
+$$(1-p)+p\left(1+\frac{s}{\sigma}+\frac{s^{2}}{2\sigma^{2}}+O(s^{3})\right)=1+\frac{ps}{\sigma}+\frac{ps^{2}}{2\sigma^{2}}+O(s^{3}) ,$$
+<p>and expand the prefactor as \(e^{-ps/\sigma}=1-\frac{ps}{\sigma}+\frac{p^{2}s^{2}}{2\sigma^{2}}+O(s^{3})\). Multiplying and collecting powers of \(s\), the linear terms cancel exactly (\(\frac{ps}{\sigma}-\frac{ps}{\sigma}=0\), as they must, since \(E[Y]=0\)) and the \(s^{2}\) coefficient is</p>
+$$\frac{p}{2\sigma^{2}}-\frac{p^{2}}{\sigma^{2}}+\frac{p^{2}}{2\sigma^{2}}=\frac{p-2p^{2}+p^{2}}{2\sigma^{2}}=\frac{p(1-p)}{2\sigma^{2}}=\frac12 ,$$
+<p>using \(\sigma^{2}=p(1-p)\) at the last step. So \(M_Y(s)=1+\frac{s^{2}}{2}+O(s^{3})\) exactly as Step 1 requires, and the general argument then delivers \(M_{Z_n}(t)\to e^{t^{2}/2}\). Since \(\sum_i X_i\sim\text{Binomial}(n,p)\), this is the de Moivre–Laplace theorem: the binomial distribution, standardised, becomes normal. The special case is worth remembering because it is the historical origin of the CLT and because every proportion you will ever test is an instance of it.</p>
+
+<h2>Intermediate example — a sampling distribution built by hand</h2>
+<p><strong>A chain has four branches whose annual profits (£m) are \(2,4,4,10\). Treat these four numbers as the entire population. Enumerate the sampling distribution of the mean of a sample of \(n=2\) drawn with replacement, and verify the two theorems' claims about its centre, spread and shape.</strong></p>
+<p><em>Step 1 — population parameters.</em> \(\mu=(2+4+4+10)/4=20/4=5\). For the variance, work from the definition:</p>
+$$\sigma^{2}=\tfrac14\left[(2-5)^{2}+(4-5)^{2}+(4-5)^{2}+(10-5)^{2}\right]=\tfrac14[9+1+1+25]=\tfrac{36}{4}=9,\qquad \sigma=3 .$$
+<p>The population is strongly right-skewed: three small values and one large one. Its skewness is \(E[(X-\mu)^{3}]/\sigma^{3}=\frac14(-27-1-1+125)/27=\frac{24}{27}=0.8889\).</p>
+<p><em>Step 2 — enumerate.</em> Sampling with replacement, there are \(4^{2}=16\) equally likely ordered samples. Grouping them by their mean:</p>
+<table>
+<thead><tr><th>\(\bar{x}\)</th><th>2</th><th>3</th><th>4</th><th>6</th><th>7</th><th>10</th></tr></thead>
+<tbody>
+<tr><td>samples giving it</td><td>1</td><td>4</td><td>4</td><td>2</td><td>4</td><td>1</td></tr>
+<tr><td>probability</td><td>1/16</td><td>4/16</td><td>4/16</td><td>2/16</td><td>4/16</td><td>1/16</td></tr>
+</tbody>
+</table>
+<p>(Check: \(1+4+4+2+4+1=16\) ✓. The mean 3 arises from \((2,4)\) and \((4,2)\) with each 4 appearing as either of the two branches, hence 4 ordered samples; the mean 6 arises from \((2,10)\) and \((10,2)\), hence 2.)</p>
+<p><em>Step 3 — verify the centre.</em></p>
+$$E[\bar{X}]=\frac{1(2)+4(3)+4(4)+2(6)+4(7)+1(10)}{16}=\frac{2+12+16+12+28+10}{16}=\frac{80}{16}=5=\mu\ \checkmark$$
+<p><em>Step 4 — verify the spread.</em> Deviations from 5 are \(-3,-2,-1,1,2,5\) with the weights above:</p>
+$$\operatorname{Var}(\bar{X})=\frac{1(9)+4(4)+4(1)+2(1)+4(4)+1(25)}{16}=\frac{9+16+4+2+16+25}{16}=\frac{72}{16}=4.5=\frac{\sigma^{2}}{n}=\frac92\ \checkmark$$
+<p>so \(\operatorname{SE}(\bar{X})=\sqrt{4.5}=2.1213\), against a population standard deviation of 3.</p>
+<p><em>Step 5 — watch the shape move.</em> The skewness of \(\bar{X}\) is \(E[(\bar{X}-5)^{3}]/(4.5)^{3/2}\). The numerator is \(\frac{1(-27)+4(-8)+4(-1)+2(1)+4(8)+1(125)}{16}=\frac{-27-32-4+2+32+125}{16}=\frac{96}{16}=6\), so the skewness is \(6/9.5459=0.6285\). Compare with the population's 0.8889: the ratio is \(0.6285/0.8889=0.7071=1/\sqrt{2}\). That is the general rule — the skewness of a sample mean is the population skewness divided by \(\sqrt{n}\) — and it is the CLT arriving in slow motion. At \(n=2\) the distribution is still visibly lopsided; the calculation says it takes \(n=80\) to bring a skewness of 0.8889 below 0.1, since \(0.8889/\sqrt{n}\leq0.1\) requires \(n\geq79.01\).</p>
+
+<h2>Difficult example — how large must the sample be?</h2>
+<p><strong>A polling firm wants to estimate the proportion \(p\) of firms planning to raise prices, to within \(\pm0.03\) with probability at least 0.95. Compute the required sample size (a) using Chebyshev's inequality alone, and (b) using the CLT. Explain the gap, and say which number you would defend to a client.</strong></p>
+<p><em>Setup.</em> The estimator is the sample proportion \(\hat{p}=\bar{X}\) where each \(X_i\) is Bernoulli\((p)\), so \(\sigma^{2}=p(1-p)\) and \(\operatorname{Var}(\hat{p})=p(1-p)/n\). The parameter \(p\) is unknown, so use the worst case: \(p(1-p)\) is maximised at \(p=\tfrac12\), where it equals \(0.25\). (This is the vertex of a downward parabola; differentiate \(p-p^{2}\) to get \(1-2p=0\).) Planning for the worst case guarantees the target for every \(p\).</p>
+<p><em>(a) The Chebyshev route.</em> Require \(P(|\hat{p}-p|\geq0.03)\leq0.05\). Chebyshev bounds the left side by \(\operatorname{Var}(\hat p)/0.03^{2}\), so it suffices that</p>
+$$\frac{0.25}{n\times0.0009}\leq0.05\quad\Longrightarrow\quad n\ \geq\ \frac{0.25}{0.0009\times0.05}=\frac{0.25}{0.000045}=5555.6\quad\Longrightarrow\quad n=5{,}556 .$$
+<p><em>(b) The CLT route.</em> By the CLT, \(\hat{p}\) is approximately normal, so \(P(|\hat{p}-p|\leq0.03)\geq0.95\) requires \(0.03\geq z_{0.975}\sqrt{0.25/n}\) with \(z_{0.975}=1.9600\):</p>
+$$\sqrt{n}\ \geq\ \frac{1.9600\times0.5}{0.03}=32.6661\quad\Longrightarrow\quad n\ \geq\ 1067.1\quad\Longrightarrow\quad n=1{,}068 .$$
+<p><em>The gap and the verdict.</em> Chebyshev demands 5.21 times as many respondents for the same promise. The excess is the price of refusing to use the shape of the sampling distribution — and here the refusal is unwarranted, because the CLT applies to a sample proportion with great accuracy once \(np\) and \(n(1-p)\) both exceed about 10, which at \(n=1{,}068\) holds for any \(p\) between roughly 0.01 and 0.99. So the number to quote a client is 1,068, with the caveat recorded that it relies on a normal approximation and on genuine random sampling. The Chebyshev figure is the right one to quote in a context where the shape is genuinely unknown and the guarantee must be watertight — the design of a risk limit, for instance, rather than the design of a survey. Note also what neither calculation covers: non-response bias, a badly drawn frame, or respondents who lie. Those are not sampling error and no sample size removes them.</p>
+
+<h2>Applied EFDS example — how long before an edge is visible?</h2>
+<p><strong>A strategy has a true annualised Sharpe ratio \(\mathrm{SR}=\mu/\sigma=0.5\) — a respectable but unspectacular edge. (a) Derive the t-statistic on the mean return after \(T\) years. (b) How many years are needed before the estimated mean is two standard errors from zero? (c) Repeat for \(\mathrm{SR}=1.0\) and \(\mathrm{SR}=0.3\). (d) A colleague annualises daily volatility by multiplying by \(\sqrt{252}\). Quantify the error if daily returns follow an AR(1) with \(\phi=0.1\).</strong></p>
+<p><em>(a) The t-statistic.</em> With \(T\) years of returns whose annual mean is \(\mu\) and annual standard deviation \(\sigma\), the estimated mean has standard error \(\sigma/\sqrt{T}\), so</p>
+$$t=\frac{\hat{\mu}}{\sigma/\sqrt{T}}\approx\frac{\mu}{\sigma}\sqrt{T}=\mathrm{SR}\times\sqrt{T} .$$
+<p>The t-statistic on a mean return <em>is</em> the Sharpe ratio scaled by the square root of the sample length. This one line explains most disagreements about track records.</p>
+<p><em>(b) Years required at \(\mathrm{SR}=0.5\).</em> Set \(0.5\sqrt{T}=1.96\), so \(\sqrt{T}=3.92\) and \(T=15.37\) — call it 16 years. Sixteen years of monthly data is 192 observations, which is a great deal of data by the standards of a fund's life and not much by the standards of statistics.</p>
+<p><em>(c) The others.</em> \(T=(1.96/1.0)^{2}=3.84\) years at \(\mathrm{SR}=1.0\), and \(T=(1.96/0.3)^{2}=42.68\) years at \(\mathrm{SR}=0.3\). The quadratic dependence is brutal: halving the edge quadruples the time. It follows that a three-year track record can distinguish a truly exceptional strategy from nothing, and cannot distinguish a good one from nothing — which is why performance evaluation leans on process, holdings and factor exposures rather than on the return series alone.</p>
+<p><em>(d) The \(\sqrt{252}\) rule under autocorrelation.</em> The rule assumes independence: \(\operatorname{Var}(\sum_{t=1}^{T}r_t)=T\sigma^{2}\), whence annual volatility \(=\sigma\sqrt{252}\). Under dependence the covariances return:</p>
+$$\operatorname{Var}\!\left(\sum_{t=1}^{T}r_t\right)=T\sigma^{2}\left[1+2\sum_{k=1}^{T-1}\left(1-\frac{k}{T}\right)\rho_k\right],$$
+<p>where \(\rho_k\) is the autocorrelation at lag \(k\). For an AR(1) with \(\phi=0.1\), \(\rho_k=\phi^{k}\), and evaluating the bracket at \(T=252\) gives 1.2212, so the true annual volatility is \(\sqrt{1.2212}=1.1051\) times the naive figure — an understatement of about 10%. At \(\phi=0.2\) the factor is 1.2237, a 22% understatement; at \(\phi=-0.1\) the naive figure <em>over</em>states by about 10% (factor 0.9049). Positive autocorrelation is the empirically relevant case for illiquid assets and for hedge-fund returns marked with stale prices, and it makes reported volatilities too low and reported Sharpe ratios too high, in exactly the funds where investors most need the opposite. The bracket is called the variance ratio, and testing whether it equals 1 is the variance-ratio test met in <a href="../../year-2/econometrics-2.html">Econometrics 2</a>.</p>
+
+<h2>Simulation lab — convergence, and where it fails</h2>
+<p>Proofs establish that something is true in the limit. Simulation shows what it looks like at the sample sizes you actually have, and — more valuable — shows what the failure of an assumption does to numbers that still print without complaint. The four blocks below run in the order given; each continues the random-number stream started in the first, so run them in sequence.</p>
+<p><strong>Block 1 — the law of large numbers, watched.</strong> The population is Exponential with mean 1: right-skewed, but with a finite variance (also 1), so both theorems apply. The running mean after \(n\) draws is plotted against \(\sigma/\sqrt{n}\), the theoretical typical error.</p>
+<pre><code>import numpy as np
+rng = np.random.default_rng(20260804)
+
+mu, sigma = 1.0, 1.0                       # Exponential(1): skewed, finite variance
+draws = rng.exponential(scale=1.0, size=200_000)
+running = np.cumsum(draws) / np.arange(1, draws.size + 1)
+
+print(" n          running mean   |error|    sigma/sqrt(n)")
+for n in (10, 100, 1_000, 10_000, 100_000, 200_000):
+    err = abs(running[n - 1] - mu)
+    print(f"{n:&gt;7}   {running[n-1]:&gt;12.5f}   {err:&gt;7.5f}   {sigma/np.sqrt(n):&gt;10.5f}")</code></pre>
+<pre class="expected-output"> n          running mean   |error|    sigma/sqrt(n)
+     10        1.02797   0.02797      0.31623
+    100        1.01911   0.01911      0.10000
+   1000        1.02237   0.02237      0.03162
+  10000        1.02073   0.02073      0.01000
+ 100000        0.99535   0.00465      0.00316
+ 200000        0.99774   0.00226      0.00224</pre>
+<p><em>Read it carefully, including the awkward rows.</em> The error does fall — from 0.028 at \(n=10\) to 0.0023 at \(n=200{,}000\) — which is the law of large numbers in action. But at \(n=1{,}000\) and \(n=10{,}000\) the error is about twice \(\sigma/\sqrt{n}\), not below it. That is not a bug and not bad luck worth remarking on: the six rows are <em>one path</em>, not six independent experiments, and every later average still contains all the earlier draws. A run that happens to start high stays high for a long time, because the early draws are never discarded. What the theory promises is that the <em>probability</em> of being far out shrinks, not that any particular path descends monotonically — precisely the distinction drawn when the weak law was proved above.</p>
+<p><strong>Block 2 — the Central Limit Theorem, and its slowest corner.</strong> Now 40,000 independent samples at each of several sizes, standardised, with the empirical skewness and two tail probabilities reported.</p>
+<pre><code>reps = 40_000
+print("  n    sd(mean)   sigma/sqrt(n)    skew    P(Z&lt;=-1.645)   P(|Z|&gt;1.96)")
+for n in (1, 2, 5, 30, 100):
+    means = rng.exponential(scale=1.0, size=(reps, n)).mean(axis=1)
+    z = (means - mu) / (sigma / np.sqrt(n))
+    skew = ((z - z.mean()) ** 3).mean() / z.std() ** 3
+    print(f"{n:&gt;3}   {means.std():&gt;8.4f}   {sigma/np.sqrt(n):&gt;12.4f}   {skew:&gt;6.3f}"
+          f"   {(z &lt;= -1.645).mean():&gt;12.4f}   {(abs(z) &gt; 1.96).mean():&gt;11.4f}")</code></pre>
+<pre class="expected-output">  n    sd(mean)   sigma/sqrt(n)    skew    P(Z&lt;=-1.645)   P(|Z|&gt;1.96)
+  1     1.0083         1.0000    2.020         0.0000        0.0531
+  2     0.7030         0.7071    1.405         0.0000        0.0470
+  5     0.4469         0.4472    0.899         0.0113        0.0438
+ 30     0.1832         0.1826    0.366         0.0380        0.0485
+100     0.0995         0.1000    0.190         0.0442        0.0483
+</pre>
+<p><em>Three readings.</em> First, the standard-error formula is exact at every \(n\), including \(n=1\): the simulated spread matches \(\sigma/\sqrt{n}\) to three decimal places throughout. That result came from the variance proof and needed no limit theorem at all. Second, the skewness column decays as \(2/\sqrt{n}\) — the theoretical values are 2.000, 1.414, 0.894, 0.365, 0.200 against simulated 2.020, 1.405, 0.899, 0.366, 0.190 — which is the shape converging, and converging slowly.</p>
+<p>Third, and most useful in practice: the two tail columns behave completely differently. The two-sided probability \(P(|Z|&gt;1.96)\) is within noise of 0.05 even at \(n=2\), because the skewness error in the two tails is of opposite sign and cancels. The one-sided lower tail is still wrong at \(n=100\): the nominal 5% is delivered as 4.42%, and at \(n=30\) as 3.80%. For a right-skewed population the sample mean's left tail is too thin, so a one-sided test of "is the mean above zero?" is <em>conservative</em>, and a one-sided test in the other direction would be anti-conservative. This is exactly the configuration of a fund performance test on positively-skewed returns, and it is why "\(n\geq30\)" deserves the label rule of thumb.</p>
+<p><strong>Block 3 — failure mode one: heavy tails.</strong> Two populations with tails too heavy for the standard results. Student's \(t\) with 1.5 degrees of freedom has a finite mean but an <em>infinite variance</em>: the law of large numbers still holds (Khinchin's version needs only the mean) but the CLT does not. The Cauchy — \(t\) with 1 degree of freedom — has no mean at all, and even the law of large numbers fails.</p>
+<pre><code>t15 = rng.standard_t(df=1.5, size=200_000)     # finite mean, INFINITE variance
+cau = rng.standard_t(df=1.0, size=200_000)     # Cauchy: no mean at all
+run15 = np.cumsum(t15) / np.arange(1, t15.size + 1)
+runcau = np.cumsum(cau) / np.arange(1, cau.size + 1)
+
+print("      n   running mean t(1.5)   running mean Cauchy")
+for n in (100, 1_000, 10_000, 100_000, 200_000):
+    print(f"{n:&gt;7}   {run15[n-1]:&gt;18.4f}   {runcau[n-1]:&gt;19.4f}")</code></pre>
+<pre class="expected-output">      n   running mean t(1.5)   running mean Cauchy
+    100               0.2491               -3.5530
+   1000               0.6316                0.2197
+  10000              -0.0269                2.0831
+ 100000              -0.0099               -0.6085
+ 200000               0.0067                0.5805</pre>
+<p>The \(t(1.5)\) column converges to its true mean of 0, though with a visible lurch at \(n=1{,}000\) caused by a single enormous draw. The Cauchy column never converges: at 200,000 observations it sits at 0.58 having passed through \(-3.55\), \(+2.08\) and \(-0.61\). The formal fact is that the sample mean of \(n\) Cauchy variables has exactly the same Cauchy distribution as a single observation, so averaging a million of them is worth precisely as much as observing one. Averaging is not magic; it is a consequence of a finite variance and independence.</p>
+<p><strong>Block 3b — the rate, measured.</strong> If the CLT held for \(t(1.5)\), the spread of the sample mean would shrink like \(n^{-1/2}\). The theory of stable limits says it instead shrinks like \(n^{-(1-1/\alpha)}=n^{-1/3}\) for tail index \(\alpha=1.5\). The 95% range of 20,000 sample means measures which is right (a range rather than a standard deviation, because the standard deviation of these means does not exist).</p>
+<pre><code>reps = 20_000
+print("   n   95% range of the sample mean   shrink vs n=10   sqrt(n/10)   (n/10)^(1/3)")
+base = None
+for n in (10, 40, 160, 640):
+    m = rng.standard_t(df=1.5, size=(reps, n)).mean(axis=1)
+    s = np.percentile(m, 97.5) - np.percentile(m, 2.5)
+    if base is None:
+        base = s
+    print(f"{n:&gt;4}   {s:&gt;28.4f}   {base/s:&gt;14.3f}   {np.sqrt(n/10):&gt;10.3f}   {(n/10)**(1/3):&gt;12.3f}")</code></pre>
+<pre class="expected-output">   n   95% range of the sample mean   shrink vs n=10   sqrt(n/10)   (n/10)^(1/3)
+  10                         6.0643            1.000        1.000          1.000
+  40                         3.9026            1.554        2.000          1.587
+ 160                         2.5210            2.406        4.000          2.520
+ 640                         1.5576            3.893        8.000          4.000</pre>
+<p>The measured shrinkage tracks the cube-root column almost exactly (1.554 against 1.587, 2.406 against 2.520, 3.893 against 4.000) and is nowhere near the square-root column. Sixty-four times the data buys a factor of 4 in precision, not the factor of 8 the CLT would promise. In risk terms: with heavy tails, the sample mean is a far worse estimator than the formula \(\sigma/\sqrt{n}\) advertises, and any interval built from that formula is too narrow by a factor that grows with \(n\).</p>
+<p><strong>Block 4 — failure mode two: dependence.</strong> A stationary AR(1) process \(X_t=\phi X_{t-1}+\varepsilon_t\) with \(\phi=0.8\), a plausible persistence for a monthly macroeconomic series or a smoothed fund return. The series has a perfectly finite variance and a perfectly ordinary shape; only independence fails. Each replication starts from the stationary distribution so that no burn-in is needed.</p>
+<pre><code>phi, sd_e, n, reps = 0.8, 1.0, 200, 20_000
+sigma_x = sd_e / np.sqrt(1 - phi**2)            # stationary sd of the series
+means = np.empty(reps)
+for r in range(reps):
+    e = rng.normal(0.0, sd_e, size=n)
+    x = np.empty(n)
+    x[0] = rng.normal(0.0, sigma_x)             # start in the stationary distribution
+    for t in range(1, n):
+        x[t] = phi * x[t-1] + e[t]
+    means[r] = x.mean()
+
+naive = sigma_x / np.sqrt(n)
+print(f"stationary sd of the series                 = {sigma_x:.4f}")
+print(f"observed sd of the sample mean              = {means.std():.4f}")
+print(f"naive sigma/sqrt(n)                         = {naive:.4f}")
+print(f"observed / naive                            = {means.std()/naive:.4f}")
+print(f"theory sqrt((1+phi)/(1-phi))                = {np.sqrt((1+phi)/(1-phi)):.4f}")
+print(f"actual coverage of the nominal 95% interval = {(abs(means) &lt;= 1.96*naive).mean():.4f}")</code></pre>
+<pre class="expected-output">stationary sd of the series                 = 1.6667
+observed sd of the sample mean              = 0.3534
+naive sigma/sqrt(n)                         = 0.1179
+observed / naive                            = 2.9991
+theory sqrt((1+phi)/(1-phi))                = 3.0000
+actual coverage of the nominal 95% interval = 0.4864</pre>
+<p>This is the most important output on the page. The formula \(\sigma/\sqrt{n}\) understates the true standard error by a factor of 3.00 — matching the theoretical inflation \(\sqrt{(1+\phi)/(1-\phi)}=\sqrt{9}=3\) to four significant figures. The consequence, on the last line, is that an interval labelled 95% actually covers the truth <strong>48.6%</strong> of the time. Nothing raised an error; nothing looked wrong; the number 200 observations was perfectly respectable. The single failed assumption was the boxed covariance step in the variance proof.</p>
+<p>The repair is not to abandon the sample mean, which remains unbiased, but to estimate its variance properly. The long-run variance \(\sigma^{2}_{\text{LR}}=\sigma^{2}\left(1+2\sum_{k\geq1}\rho_k\right)\) replaces \(\sigma^{2}\), and estimating it from the data is what Newey–West standard errors do — the machinery introduced in <a href="../../year-2/econometrics-2.html">Econometrics 2</a> and used whenever a regression is run on time-series data.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="14">import numpy as np
+rng = np.random.default_rng(1)
+
+# Edit phi and n, and watch the coverage of a nominal 95% interval.
+phi, n, reps = 0.8, 200, 5000        # try phi = 0.0, 0.3, 0.5, 0.9, -0.4
+sigma_x = 1.0 / np.sqrt(1 - phi**2)
+means = np.empty(reps)
+for r in range(reps):
+    e = rng.normal(0.0, 1.0, size=n)
+    x = np.empty(n); x[0] = rng.normal(0.0, sigma_x)
+    for t in range(1, n):
+        x[t] = phi * x[t-1] + e[t]
+    means[r] = x.mean()
+naive = sigma_x / np.sqrt(n)
+print(f"phi = {phi}:  inflation = {means.std()/naive:.3f}   coverage = {(abs(means) <= 1.96*naive).mean():.3f}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>(The runner uses a different seed and fewer replications than the block above, so its numbers will differ in the third decimal place; the inflation factor and the coverage collapse reproduce.)</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A hedge fund reports 60 monthly returns with sample mean 0.9% and sample standard deviation 3.0%. Its returns have first-order autocorrelation \(\phi=0.3\), which the report ignores. (a) Compute the naive standard error of the mean and the naive t-statistic. (b) Multiply the standard error by \(\sqrt{(1+\phi)/(1-\phi)}\) and recompute the t-statistic. (c) State the verdict at the 5% level under each. (d) In one sentence, why is positive autocorrelation the empirically common case in reported fund returns?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\operatorname{SE}=3.0/\sqrt{60}=3.0/7.7460=0.3873\); \(t=0.9/0.3873=2.3238\).</p>
+<p>(b) Inflation \(=\sqrt{1.3/0.7}=\sqrt{1.857143}=1.3628\), so the corrected standard error is \(0.3873\times1.3628=0.5279\) and \(t=0.9/0.5279=1.7050\).</p>
+<p>(c) Naive: \(2.32&gt;1.96\), reject "no skill" at 5%. Corrected: \(1.71&lt;1.96\), fail to reject. The entire conclusion rests on an assumption nobody stated.</p>
+<p>(d) Illiquid holdings are marked with stale or model prices, so a month's true move is spread across the reported returns of several months; the smoothing induces positive autocorrelation, depresses reported volatility and inflates the reported Sharpe ratio.</p>
+</div></details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Using \(\sigma\) where \(\sigma/\sqrt{n}\) belongs — and the reverse.</strong> The population standard deviation and the standard error are different objects with different jobs: \(\sigma\) describes how one observation scatters, \(\sigma/\sqrt{n}\) describes how the <em>average</em> of \(n\) scatters. Substituting one for the other makes every interval and test wrong by a factor of \(\sqrt{n}\), which at \(n=100\) is a factor of ten. The reverse error is subtler and appears when a question asks about a single new observation — a prediction interval must use \(\sigma\) (or \(\sigma\sqrt{1+1/n}\) if the mean is estimated), not \(\sigma/\sqrt{n}\). Self-test: ask "how many things am I averaging?" If the answer is one, no \(\sqrt{n}\) appears anywhere. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Applying the theorems where their conditions fail.</strong> Four versions, in ascending order of how much money they have cost. (i) Applying the CLT to a single observation — the theorem is about averages, and a skewed population stays skewed. (ii) Ignoring dependence: the boxed covariance step is the only reason \(\operatorname{Var}(\bar{X})=\sigma^2/n\), and the AR(1) simulation above turns a nominal 95% interval into a 48.6% one. (iii) Ignoring heavy tails: with an infinite variance the CLT does not apply, the spread of the mean shrinks like \(n^{-1/3}\) rather than \(n^{-1/2}\), and the standard-error formula becomes optimistic by a factor that <em>grows</em> with the sample size. (iv) Trusting "\(n\geq30\)" in the far tail: for a skewed population the one-sided 5% point is still mis-sized at \(n=100\), as the second simulation shows. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>units-scaling</code> trap survives because both \(\sigma\) and \(\sigma/\sqrt{n}\) have the units of the data, so dimensional analysis does not catch the substitution. Three habits do. Write the standard error with its \(n\) visible — \(\operatorname{SE}(\bar{X})=\sigma/\sqrt{n}\), never a bare number — until the formula is automatic. Sanity-check the magnitude: a standard error should be small relative to the population spread whenever \(n\) is large, so an interval as wide as the raw data is a red flag. And read the question's noun: "the mean of a sample", "the total", "the proportion" all take \(\sqrt{n}\) corrections, whereas "one customer", "a single day", "the next observation" take none.</p>
+<p>The <code>conditions-ignored</code> trap survives because the failures are silent. No library raises an exception when returns are autocorrelated, and no formula refuses to evaluate when the population variance is infinite. The corrective is to make the two conditions an explicit step of every calculation, as step 3 of the method box demands, and to have a specific diagnostic for each. For dependence, plot or compute the first few autocorrelations of the series before computing any standard error; a first-order autocorrelation of 0.3 or more means the naive standard error is at least 36% too small. For heavy tails, compare the sample mean with the sample median and inspect how much of the total sum comes from the largest handful of observations — if removing the top three observations moves the mean by more than a standard error, the finite-variance assumption is doing far too much work. Both diagnostics take one line of code and are the difference between an interval that means something and one that does not.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Population, sample and sampling distribution named separately, with \(\mu\), \(\sigma\) and \(n\) written down with units.</li>
+<li>The statistic identified, and the question checked to be about it rather than about one observation.</li>
+<li>Independence and identical distribution stated and justified — or the failure stated and its direction given.</li>
+<li>Centre and standard error computed: \(\mu\) and \(\sigma/\sqrt{n}\) for a mean; \(n\mu\) and \(\sigma\sqrt{n}\) for a total.</li>
+<li>Shape justified by naming a theorem (normal population, or the CLT with \(n\) stated), not assumed silently.</li>
+<li>Standardisation done with the standard error in the denominator, and the tail direction checked against \(\Phi\).</li>
+<li>Where no shape may be assumed, Chebyshev used and the answer labelled a bound.</li>
+<li>The approximation audited: skewness, sample size, and whether the question lives in a tail.</li>
+<li>Answer interpreted in the units of the problem, with the limitation that matters stated in one sentence.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Conditions and notes</th></tr></thead>
+<tbody>
+<tr><td>Mean of the sample mean</td><td>\(E[\bar{X}]=\mu\)</td><td>identical distribution only; holds under dependence</td></tr>
+<tr><td>Variance of the sample mean</td><td>\(\operatorname{Var}(\bar{X})=\sigma^{2}/n\)</td><td>needs zero pairwise covariance</td></tr>
+<tr><td>Sample total</td><td>\(E[S]=n\mu\), \(\operatorname{sd}(S)=\sigma\sqrt{n}\)</td><td>the total's spread grows, the mean's shrinks</td></tr>
+<tr><td>Equicorrelated mean</td><td>\(\operatorname{Var}(\bar{X})=\sigma^{2}\dfrac{1+(n-1)\rho}{n}\to\rho\sigma^{2}\)</td><td>the LLN fails for \(\rho&gt;0\)</td></tr>
+<tr><td>Markov</td><td>\(P(Y\geq a)\leq E[Y]/a\)</td><td>needs \(Y\geq0\), \(a&gt;0\)</td></tr>
+<tr><td>Chebyshev</td><td>\(P(|X-\mu|\geq k\sigma)\leq1/k^{2}\)</td><td>any finite-variance distribution; tight but loose</td></tr>
+<tr><td>Weak LLN</td><td>\(P(|\bar{X}_n-\mu|\geq\varepsilon)\leq\sigma^{2}/(n\varepsilon^{2})\to0\)</td><td>proved via Chebyshev; a usable bound at finite \(n\)</td></tr>
+<tr><td>Central Limit Theorem</td><td>\(\dfrac{\bar{X}_n-\mu}{\sigma/\sqrt{n}}\xrightarrow{d}N(0,1)\)</td><td>iid, finite non-zero variance; convergence of the cdf</td></tr>
+<tr><td>Standard normal MGF</td><td>\(M_Z(t)=e^{t^{2}/2}\)</td><td>the limit reached in the proof sketch</td></tr>
+<tr><td>Skewness of the mean</td><td>\(\gamma_1(\bar{X})=\gamma_1(X)/\sqrt{n}\)</td><td>the CLT's rate of arrival for the third moment</td></tr>
+<tr><td>Berry–Esseen</td><td>\(\sup_z|F_n(z)-\Phi(z)|\leq C\rho/(\sigma^{3}\sqrt{n})\)</td><td>error falls like \(1/\sqrt{n}\), scaled by skewness</td></tr>
+<tr><td>Variance ratio (AR(1))</td><td>\(\operatorname{Var}(\bar{X})=\dfrac{\sigma^{2}}{n}\times\dfrac{1+\phi}{1-\phi}\) (large \(n\))</td><td>inflation \(\sqrt{(1+\phi)/(1-\phi)}\) on the standard error</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Read \(\sigma/\sqrt{n}\) as a statement about the experiment, not about the world. It says: if this sampling procedure were repeated, the averages would scatter by about this much. It says nothing about whether the sampling procedure reached the right population. Non-response, survivorship, a stale sampling frame and self-selection are all biases, and a bias does not shrink with \(n\) — it is a fixed offset that a million observations reproduce faithfully. The largest failures of applied statistics are almost never failures of the CLT; they are failures of the sentence "let \(X_1,\dots,X_n\) be a random sample".</p>
+<p>Within the model, the honest limitations are the ones the lab exhibited. The CLT's accuracy at a given \(n\) depends on the population's skewness (through Berry–Esseen), and is always worst in the tails, so the further out the quantile you need, the more sceptical you should be. Dependence inflates the true standard error by a factor that the naive formula cannot see. Infinite variance changes the convergence rate itself. And in every one of those cases the printed output looks identical to the healthy case — which is why the conditions belong in the calculation, not in a footnote.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A population has \(\sigma=12\) and unknown mean \(\mu\). A sample of \(n=144\) is drawn. (a) Compute \(\operatorname{SE}(\bar{X})\). (b) Using the CLT, compute \(P(|\bar{X}-\mu|\leq2)\). (c) Bound the same probability using Chebyshev. (d) Explain the gap in one sentence.</li>
+<li>Prove that \(\operatorname{Var}(\bar{X})=\sigma^{2}/n\) for a random sample, marking precisely where independence is used. Then suppose instead that \(\operatorname{Corr}(X_i,X_j)=\rho\) for all \(i\neq j\). (a) Derive \(\operatorname{Var}(\bar{X})\). (b) Evaluate it for \(\sigma^{2}=1\), \(\rho=0.2\), \(n=100\), and compare with the independent case. (c) State what happens as \(n\to\infty\) and what it means for the law of large numbers.</li>
+<li>A random variable has mean 100 and standard deviation 10; nothing else is known. (a) Bound \(P(70&lt;X&lt;130)\) from below. (b) Bound \(P(|X-100|\geq15)\) from above. (c) Give a distribution for which the bound in (a) is far from tight, with the true value.</li>
+<li>An analyst wants \(P(|\hat{p}-p|&lt;0.05)\geq0.99\) for a proportion known to be near 0.3. (a) Find the sample size using Chebyshev. (b) Find it using the CLT. (c) State which you would use and why. (d) How would each answer change if \(p\) were completely unknown?</li>
+<li>An insurer settles \(n=40\) claims a day. Claim sizes have mean £800 and standard deviation £300, and are independent. (a) Give the distribution of the daily total and justify the shape. (b) Compute \(P(\text{daily total}&gt;\pounds34{,}000)\). (c) The insurer holds a reserve of £36,000 per day. Compute the probability it is breached. (d) State one reason the independence assumption might fail and its direction of effect.</li>
+<li>Let \(X_1,\dots,X_n\) be iid Exponential with mean 1, so \(M_X(t)=1/(1-t)\) for \(t&lt;1\). (a) Write the moment generating function of \(Y_i=X_i-1\). (b) Write the moment generating function of \(W_n=\sqrt{n}(\bar{X}_n-1)\). (c) Expand \(\ln M_{W_n}(t)\) in powers of \(n^{-1/2}\) and take the limit. (d) Identify the limit and state the one theorem the argument needs beyond the algebra.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\operatorname{SE}(\bar{X})=\sigma/\sqrt{n}=12/\sqrt{144}=12/12=1\).</p>
+<p><em>(b)</em> The event \(|\bar{X}-\mu|\leq2\) standardises to \(|Z|\leq2/1=2\). By the CLT, \(P(|Z|\leq2)=2\Phi(2)-1=2(0.97725)-1=0.9545\).</p>
+<p><em>(c)</em> Chebyshev bounds the complementary event: \(P(|\bar{X}-\mu|\geq2)\leq\operatorname{Var}(\bar{X})/2^{2}=1/4=0.25\), so \(P(|\bar{X}-\mu|\leq2)\geq1-0.25=0.75\).</p>
+<p><em>(d)</em> Chebyshev uses only the variance and must hold for every finite-variance population, including the worst one; the CLT additionally uses the shape of the sampling distribution, which at \(n=144\) is normal to a good approximation, and so extracts a much sharper number — 0.9545 against a guarantee of 0.75.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>The proof.</em> \(\operatorname{Var}(\bar{X})=\operatorname{Var}\!\left(\frac1n\sum_i X_i\right)=\frac{1}{n^{2}}\operatorname{Var}\!\left(\sum_i X_i\right)\) by the scaling rule \(\operatorname{Var}(aY)=a^{2}\operatorname{Var}(Y)\). The variance of a sum is \(\sum_i\operatorname{Var}(X_i)+2\sum_{i&lt;j}\operatorname{Cov}(X_i,X_j)\). <strong>Independence is used here and only here:</strong> it forces every covariance to zero, leaving \(n\sigma^{2}\). Hence \(\operatorname{Var}(\bar{X})=n\sigma^{2}/n^{2}=\sigma^{2}/n\).</p>
+<p><em>(a) Equicorrelated case.</em> Now \(\operatorname{Cov}(X_i,X_j)=\rho\sigma^{2}\) for each of the \(\binom{n}{2}=n(n-1)/2\) unordered pairs, so</p>
+<p>\(\operatorname{Var}\!\left(\sum_i X_i\right)=n\sigma^{2}+2\cdot\frac{n(n-1)}{2}\rho\sigma^{2}=n\sigma^{2}\bigl[1+(n-1)\rho\bigr]\), and dividing by \(n^{2}\),</p>
+<p>\(\operatorname{Var}(\bar{X})=\sigma^{2}\dfrac{1+(n-1)\rho}{n}\).</p>
+<p><em>(b) Numbers.</em> With \(\sigma^{2}=1\), \(\rho=0.2\), \(n=100\): \(\operatorname{Var}(\bar{X})=(1+99\times0.2)/100=20.8/100=0.208\), so \(\operatorname{SE}=0.4561\). Under independence \(\operatorname{Var}=0.01\) and \(\operatorname{SE}=0.1\). The correct standard error is \(0.4561/0.1=4.56\) times the naive one, so a naive 95% interval covers far less than 95% of the time.</p>
+<p><em>(c) The limit.</em> As \(n\to\infty\), \(\frac{1+(n-1)\rho}{n}\to\rho\), so \(\operatorname{Var}(\bar{X})\to\rho\sigma^{2}&gt;0\) whenever \(\rho&gt;0\). The variance does not vanish, so Chebyshev's bound no longer shrinks and the weak law of large numbers fails: the sample mean never settles on \(\mu\), however much data is collected. Practically, a portfolio of \(n\) assets all with pairwise correlation \(\rho\) has irreducible variance \(\rho\sigma^{2}\) — the undiversifiable, systematic component.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> \(70&lt;X&lt;130\) is the event \(|X-100|&lt;30=3\sigma\). Chebyshev gives \(P(|X-100|\geq3\sigma)\leq1/3^{2}=1/9\), so \(P(70&lt;X&lt;130)\geq1-1/9=8/9=0.8889\).</p>
+<p><em>(b)</em> \(15=1.5\sigma\), so \(P(|X-100|\geq15)\leq1/1.5^{2}=1/2.25=0.4444\).</p>
+<p><em>(c)</em> Take \(X\sim N(100,10^{2})\). The true value in (a) is \(2\Phi(3)-1=0.99730\), against the bound 0.8889 — the bound is honest but leaves 10.8 percentage points on the table. (The bound in (a) is attained only by a three-point distribution placing mass \(1/18\) at \(70\) and at \(130\) and the rest at 100, which has exactly the stated mean and standard deviation; that is why no better general bound exists.)</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a) Chebyshev.</em> \(\operatorname{Var}(\hat{p})=p(1-p)/n=0.21/n\). Require \(P(|\hat{p}-p|\geq0.05)\leq0.01\); Chebyshev bounds this by \(0.21/(n\times0.0025)\), so it suffices that</p>
+<p>\(n\geq\dfrac{0.21}{0.0025\times0.01}=\dfrac{0.21}{0.000025}=8400\).</p>
+<p><em>(b) CLT.</em> With \(z_{0.995}=2.5758\), require \(2.5758\sqrt{0.21/n}\leq0.05\), so \(n\geq(2.5758/0.05)^{2}\times0.21=(51.5166)^{2}\times0.21=2653.96\times0.21=557.33\), giving \(n=558\).</p>
+<p><em>(c)</em> Use 558, because a sample proportion with \(np\approx167\) and \(n(1-p)\approx391\) is very well approximated by the normal, and the Chebyshev figure of 8,400 is about 15 times larger for no gain in actual coverage. Quote Chebyshev only when the shape genuinely cannot be assumed.</p>
+<p><em>(d) Unknown \(p\).</em> Replace \(p(1-p)=0.21\) by its maximum 0.25. Chebyshev then needs \(n\geq0.25/0.000025=10{,}000\); the CLT needs \(n\geq(2.5758/0.05)^{2}\times0.25=663.49\), so \(n=664\). Planning on 0.25 is the standard conservative device and costs about 19% extra sample here.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> The total is \(S=\sum_{i=1}^{40}X_i\) with \(E[S]=n\mu=40\times800=\pounds32{,}000\) and \(\operatorname{sd}(S)=\sigma\sqrt{n}=300\sqrt{40}=300\times6.3246=\pounds1{,}897.37\). Shape: the claims are independent and identically distributed with a finite variance, so by the CLT the total (a sum, hence \(n\) times the mean) is approximately normal. Forty is modest, so record that the approximation is better in the middle than in the tails, and that claim-size distributions are typically right-skewed, which makes the upper tail somewhat heavier than normal.</p>
+<p><em>(b)</em> \(z=\dfrac{34000-32000}{1897.37}=\dfrac{2000}{1897.37}=1.0541\), so \(P(S&gt;34{,}000)=1-\Phi(1.0541)=0.1459\), about one day in seven.</p>
+<p><em>(c)</em> \(z=\dfrac{36000-32000}{1897.37}=2.1082\), so \(P(S&gt;36{,}000)=1-\Phi(2.1082)=0.0175\), about one day in 57 — roughly five days a year.</p>
+<p><em>(d)</em> A catastrophe (a storm, a flood, a systemic event) makes claims arrive together and be large together, so they are positively correlated. That inflates \(\operatorname{Var}(S)\) above \(n\sigma^{2}\), making the true breach probabilities <em>larger</em> than computed — the direction that matters, since it is exactly when the reserve is needed that the assumption fails. Correlated catastrophe risk is why insurers reinsure rather than rely on \(\sqrt{n}\).</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> A shift multiplies the moment generating function by an exponential: \(M_{X-1}(t)=E[e^{t(X-1)}]=e^{-t}E[e^{tX}]=\dfrac{e^{-t}}{1-t}\) for \(t&lt;1\).</p>
+<p><em>(b)</em> \(W_n=\sqrt{n}(\bar{X}_n-1)=\dfrac{1}{\sqrt{n}}\sum_{i=1}^{n}(X_i-1)=\dfrac{1}{\sqrt{n}}\sum_i Y_i\). By scaling and then independence (the \(Y_i\) are independent because the \(X_i\) are, and identically distributed),</p>
+<p>\(M_{W_n}(t)=\left[M_Y\!\left(\dfrac{t}{\sqrt{n}}\right)\right]^{n}=\left[\dfrac{e^{-t/\sqrt{n}}}{1-t/\sqrt{n}}\right]^{n}\), valid for \(t&lt;\sqrt{n}\).</p>
+<p><em>(c)</em> Write \(u=1/\sqrt{n}\) and take logarithms of one factor:</p>
+<p>\(\ln M_Y(ut)=-ut-\ln(1-ut)\). Using \(\ln(1-v)=-v-\frac{v^{2}}{2}-\frac{v^{3}}{3}-\cdots\) with \(v=ut\),</p>
+<p>\(-ut-\ln(1-ut)=-ut+\left(ut+\dfrac{u^{2}t^{2}}{2}+\dfrac{u^{3}t^{3}}{3}+\cdots\right)=\dfrac{u^{2}t^{2}}{2}+\dfrac{u^{3}t^{3}}{3}+\cdots\)</p>
+<p>The \(ut\) terms cancel exactly, which is the algebraic signature of \(E[Y]=0\). Multiplying by \(n=1/u^{2}\):</p>
+<p>\(\ln M_{W_n}(t)=\dfrac{1}{u^{2}}\left(\dfrac{u^{2}t^{2}}{2}+\dfrac{u^{3}t^{3}}{3}+\cdots\right)=\dfrac{t^{2}}{2}+\dfrac{u\,t^{3}}{3}+O(u^{2})=\dfrac{t^{2}}{2}+\dfrac{t^{3}}{3\sqrt{n}}+O(n^{-1})\ \longrightarrow\ \dfrac{t^{2}}{2}\).</p>
+<p><em>(d)</em> Exponentiating, \(M_{W_n}(t)\to e^{t^{2}/2}\), the moment generating function of \(N(0,1)\). The one extra theorem needed is Lévy's continuity theorem: convergence of moment generating functions (or, in the rigorous treatment, characteristic functions) to the transform of a distribution implies convergence in distribution to that distribution. Note the leading error term \(t^{3}/(3\sqrt{n})\): it is proportional to the population skewness (2 for this exponential) and decays like \(1/\sqrt{n}\), which is the Berry–Esseen rate seen in the simulation.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y1-probability-and-statistics" data-subject="statistics">
+<script type="application/json">
+{
+  "id": "y1-probability-and-statistics-l04-check",
+  "title": "Confidence check: sampling, the LLN and the CLT",
+  "questions": [
+    { "type": "mc",
+      "q": "In the proof that \\(\\operatorname{Var}(\\bar{X})=\\sigma^{2}/n\\), where exactly is independence used?",
+      "choices": ["To set every pairwise covariance in the variance-of-a-sum expansion to zero", "To justify \\(E[\\bar{X}]=\\mu\\)", "To pull the constant \\(1/n\\) out of the variance", "To guarantee that each \\(X_i\\) has the same variance \\(\\sigma^{2}\\)"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "notation-misread"],
+      "explain": "The expansion \\(\\operatorname{Var}(\\sum_i X_i)=\\sum_i\\operatorname{Var}(X_i)+2\\sum_{i<j}\\operatorname{Cov}(X_i,X_j)\\) holds for any variables; independence kills the covariance term and leaves \\(n\\sigma^{2}\\). The mean result needs only identical distribution and linearity, which never requires independence — that is why the sample mean of an autocorrelated series stays unbiased while its standard error formula becomes worthless. Pulling out \\(1/n\\) uses the scaling rule \\(\\operatorname{Var}(aY)=a^{2}\\operatorname{Var}(Y)\\), and equal variances come from 'identically distributed'." },
+    { "type": "numeric",
+      "q": "A population has \\(\\mu=1.20\\) and \\(\\sigma=45\\). For \\(n=2500\\) independent observations, use Chebyshev's inequality to bound \\(P(|\\bar{X}-1.20|\\geq1.20)\\). Give the bound to 4 decimal places.",
+      "answer": 0.5625, "tolerance": 0.001,
+      "pattern": "units-scaling",
+      "explain": "Chebyshev is applied to \\(\\bar{X}\\), whose variance is \\(\\sigma^{2}/n=2025/2500=0.81\\). Then \\(P(|\\bar{X}-\\mu|\\geq1.20)\\leq0.81/1.20^{2}=0.81/1.44=0.5625\\). Using \\(\\sigma^{2}=2025\\) instead of \\(\\sigma^{2}/n\\) gives a bound above 1, which is vacuous — a useful sign that the \\(n\\) was dropped. For comparison the CLT puts the true two-sided probability at 0.1824, so the bound is loose by a factor of about 3, which is the price of assuming no shape." },
+    { "type": "mc",
+      "q": "A daily series is stationary AR(1) with \\(\\phi=0.8\\). Two hundred observations are averaged and a nominal 95% interval is built as \\(\\bar{x}\\pm1.96\\,\\sigma/\\sqrt{n}\\). What happens?",
+      "choices": ["The interval is about three times too narrow, and its actual coverage is roughly 49%", "Nothing — the sample mean is unbiased, so the interval is valid", "The interval is about three times too wide, and coverage exceeds 95%", "The sample mean is biased, so the interval is centred in the wrong place"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "sign-error", "notation-misread"],
+      "explain": "Positive autocorrelation makes the covariance terms positive, so the true variance of the mean exceeds \\(\\sigma^{2}/n\\) by the factor \\((1+\\phi)/(1-\\phi)=9\\), and the true standard error is \\(\\sqrt{9}=3\\) times the naive one. Simulating 20,000 replications at \\(n=200\\) gives an inflation of 2.999 and an actual coverage of 0.486 for the nominal 95% interval. Unbiasedness is preserved — linearity of expectation never needed independence — which is precisely why the failure is invisible: the interval is centred correctly and far too narrow." },
+    { "type": "numeric",
+      "q": "A strategy has a true annualised Sharpe ratio of 0.5. Using \\(t=\\mathrm{SR}\\sqrt{T}\\), how many years \\(T\\) of returns are needed for the t-statistic on the mean return to reach 1.96? Give your answer to 2 decimal places.",
+      "answer": 15.37, "tolerance": 0.05,
+      "pattern": "algebra-slip",
+      "explain": "Set \\(0.5\\sqrt{T}=1.96\\), so \\(\\sqrt{T}=3.92\\) and \\(T=3.92^{2}=15.3664\\) years. The dependence is quadratic in the reciprocal of the Sharpe ratio: at SR = 1.0 the requirement falls to 3.84 years, and at SR = 0.3 it rises to 42.68 years. Answering 3.92 stops at the square root, which is the number of standard errors, not the number of years. The practical reading is that a three-year track record cannot separate a good strategy from no strategy." },
+    { "type": "mc",
+      "q": "Sample means are computed from a Student-\\(t\\) population with 1.5 degrees of freedom, which has a finite mean but an infinite variance. Which statement is correct?",
+      "choices": ["The law of large numbers still holds, but the CLT does not: the spread of the sample mean shrinks like \\(n^{-1/3}\\) rather than \\(n^{-1/2}\\)", "Both theorems hold, since the mean exists", "Neither holds: the sample mean does not converge at all", "The CLT holds but the law of large numbers fails"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "notation-misread"],
+      "explain": "The weak law in Khinchin's form needs only a finite mean, so the sample mean converges — the simulation's running mean reaches 0.0067 at 200,000 draws. The Lindeberg–Lévy CLT needs a finite variance, which fails, so the limit is a stable law with a different rate: for tail index \\(\\alpha=1.5\\) the scale shrinks like \\(n^{-(1-1/\\alpha)}=n^{-1/3}\\). Measured over 20,000 replications, multiplying \\(n\\) by 64 shrank the 95% range by 3.89, against 4.00 predicted by the cube-root rule and 8.00 by the square-root rule. A Cauchy population, which has no mean, is the case where even the law of large numbers fails." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"The sample mean of \(n\) independent draws has expectation \(\mu\) and variance \(\sigma^2/n\). The first needs only that they have a common mean — linearity of expectation, no independence. The second needs independence, because the variance of a sum is the sum of the variances plus twice the covariances, and independence is what kills the covariances. That one step is where everything can go wrong in practice. The law of large numbers falls straight out of Chebyshev's inequality: the probability of missing \(\mu\) by more than \(\varepsilon\) is at most \(\sigma^2/(n\varepsilon^2)\), which goes to zero. The Central Limit Theorem then says the standardised sample mean converges in distribution to a standard normal for any population with finite non-zero variance — you can sketch the proof with moment generating functions: standardise, use independence to get \(M_Y(t/\sqrt n)^n\), expand the log, and the \(t^2/2\) survives while everything else vanishes. What I'd stress is the conditions. Autocorrelation inflates the true standard error by roughly \(\sqrt{(1+\phi)/(1-\phi)}\) — at \(\phi=0.8\) that's a factor of three, and a nominal 95% interval covers about half the time. Infinite variance is worse still: the mean of a \(t\) with 1.5 degrees of freedom converges at rate \(n^{-1/3}\), not \(n^{-1/2}\), and a Cauchy mean never converges at all. And even with everything satisfied, the approximation is worst in the tails, which is exactly where risk numbers live."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://seeing-theory.brown.edu/" target="_blank" rel="noopener">Seeing Theory</a> — the Central Limit Theorem chapter animates the sampling distribution forming as \(n\) grows; the fastest way to make the convergence visual before you formalise it.</li>
+<li><a href="https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/" target="_blank" rel="noopener">MIT OCW 18.05</a> — the reading notes on the law of large numbers and the CLT give an alternative treatment of the Chebyshev proof with further exercises.</li>
+<li><a href="https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/" target="_blank" rel="noopener">MIT OCW 18.650, Statistics for Applications</a> — lecture 2 covers convergence in probability versus in distribution and Slutsky's theorem, the natural next layer of rigour above this lesson.</li>
+<li><a href="http://probabilitybook.net" target="_blank" rel="noopener">Blitzstein &amp; Hwang, <em>Introduction to Probability</em></a> — the free full text; its chapter on limit theorems has the cleanest available discussion of what the CLT does not say.</li>
+<li><a href="https://www.openintro.org/book/os/" target="_blank" rel="noopener">OpenIntro Statistics</a> — a gentler parallel treatment with many applied exercises on standard errors and sample-size calculations.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> project is this lesson's failure modes in production form: a VaR backtest counts exceptions and judges them against a binomial null, which is a CLT-adjacent calculation resting on independence of exception days — an assumption that clustering of losses destroys, and which the Christoffersen independence test exists to check. The <a href="../../../projects.html#strategy-backtest">strategy backtest</a> project is the applied example above, industrialised: it computes a Sharpe ratio and must decide whether the t-statistic \(\mathrm{SR}\sqrt{T}\) is honest given the autocorrelation of the strategy's returns, which is the AR(1) simulation with real data underneath.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-05-estimation-mle.html">Estimation: bias, variance, MSE and maximum likelihood</a> — where the corollary of Chebyshev proved here (bias \(\to0\) plus variance \(\to0\) implies consistency) becomes the standard by which every estimator is graded. Previous lesson: <a href="lesson-03-joint-conditional-total-expectation.html">Joint, marginal and conditional distributions</a>, which supplied the variance-of-a-sum result the proofs above depend on. The <a href="../probability-and-statistics.html">module hub</a> holds the overview, the topic checklist, the formula sheet and the problem sets. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>statistics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y1-probability-and-statistics-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

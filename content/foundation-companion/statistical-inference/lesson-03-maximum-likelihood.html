@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maximum likelihood — EFDS Companion</title>
+<meta name="description" content="Likelihood distinguished from probability, the log-likelihood and why it is used, maximum-likelihood estimators derived in full for the Bernoulli, Poisson and normal (mean and variance) families, the invariance property, Fisher information and asymptotic normality stated precisely, and a numerical MLE for a case with no closed form.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/statistical-inference/lesson-03-maximum-likelihood" data-page-title="Maximum likelihood" data-crumbs="Foundation companion|foundation.html;Statistical inference|content/foundation-companion/statistical-inference.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Maximum likelihood</h1>
+
+<h2>Learning objective</h2>
+<p>Acquire the general engine that manufactures estimators. You will separate likelihood from probability and be able to say precisely why \(L(\theta)\) is not a probability distribution over \(\theta\), build log-likelihoods and explain the three reasons the logarithm is taken, derive the maximum-likelihood estimator in full for the Bernoulli, Poisson and normal (both parameters) families with the second-order conditions checked rather than assumed, apply the invariance property to obtain the MLE of any function of a parameter, state asymptotic normality with Fisher information and use it to attach a standard error to an estimate, and find an MLE numerically in a case where no closed form exists.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops the plan topic <strong>statistics</strong> and is where <strong>optimisation</strong> earns its place in a statistics module: every maximum-likelihood problem is a maximisation, and the routine from <a href="../optimisation/lesson-01-one-variable-routine.html">Optimisation lesson 1</a> (differentiate, solve, verify with the second derivative) is applied verbatim, with the two-parameter normal case using the Hessian test of <a href="../optimisation/lesson-03-hessian-test-derived.html">Optimisation lesson 3</a>. It builds directly on <a href="lesson-02-estimators-properties.html">lesson 2</a>: MLE produces estimators, and bias, variance and consistency are how they are then graded. It feeds <a href="lesson-04-confidence-intervals.html">lesson 4</a>, since the standard errors derived here are what intervals are built from.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Maximum likelihood is the default estimation method of the entire quantitative degree, and after this lesson you will recognise it in disguise. In <strong>Econometrics</strong>, OLS under normal errors <em>is</em> maximum likelihood, and every model beyond the linear one — logit and probit for binary outcomes, Poisson regression for counts, ARMA and GARCH for time series, Tobit for censored data — is estimated by maximising a likelihood, usually numerically. In <strong>Machine learning</strong>, "cross-entropy loss" is the negative log-likelihood of a Bernoulli or multinomial model and "squared-error loss" is the negative log-likelihood of a normal one, so training a classifier is maximum likelihood with a different vocabulary. In <strong>Financial engineering</strong>, calibrating a volatility model or a jump-diffusion to observed prices is a likelihood maximisation, and the reported standard errors come from the information matrix defined below.</p>
+<p>The method also supplies something the earlier lessons could not: a <em>principle</em>. Lesson 2 could compare estimators once someone proposed them, but had nothing to say about where candidates come from. Maximum likelihood answers that question in one sentence — choose the parameter value under which the data you actually saw would have been most probable — and then delivers, as a bonus, an automatic standard error and a general large-sample distribution. Interviews ask for the sentence, the Bernoulli derivation, and one honest limitation; all three are here.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-02-estimators-properties.html">Lesson 2: estimators and their properties</a> — bias, variance, MSE, consistency.</li>
+<li><a href="../probability.html">Probability foundations</a> at level 3 — probability mass and density functions, independence, and the joint distribution of an iid sample as a product.</li>
+<li><a href="../exponents-logs.html">Exponents and logarithms</a> — the laws \(\ln(ab) = \ln a + \ln b\) and \(\ln(a^b) = b\ln a\), used at every step.</li>
+<li><a href="../differentiation.html">Differentiation</a>, including the chain rule, and the stationary-point routine from <a href="../optimisation/lesson-01-one-variable-routine.html">Optimisation lesson 1</a>.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-statistical-inference-l03"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Start with the ordinary direction of probability. A model with a known parameter tells you how likely each possible dataset is: given a coin with \(p = 0.5\), the chance of seven heads in ten tosses is a computable number. Inference reverses the arrow. The dataset is fixed — you saw seven heads — and the parameter is unknown. Maximum likelihood answers the reversed question with a rule of striking simplicity: <em>pick the parameter value that would have made the data you actually saw as probable as possible</em>.</p>
+<p>Concretely: under \(p = 0.1\), seven heads in ten tosses would have been a freak event; under \(p = 0.7\) it is the most ordinary outcome imaginable; under \(p = 0.95\) it is again unusual, because you would have expected nine or ten. Sweeping \(p\) across \([0,1]\) and recording the probability of the observed data produces a curve — the likelihood function — that rises, peaks and falls. The peak is at \(p = 0.7\), and the estimator that returns the peak is the maximum-likelihood estimator.</p>
+<p>Two features of that story deserve emphasis before the notation arrives. First, the likelihood is a function of the <em>parameter</em>, with the data held fixed, which is the exact opposite of a probability distribution, a function of the <em>data</em> with the parameter held fixed. The two are built from the same formula and read in different directions, and confusing them produces the most common misstatement in applied statistics — that the likelihood tells you the probability that the parameter takes a particular value. It does not; parameters are not random in this framework, and the likelihood curve does not enclose an area of 1.</p>
+<p>Second, in practice we maximise the <em>logarithm</em> of the likelihood. Three reasons, all worth holding: independence makes the likelihood a product, and logarithms turn products into sums that differentiate term by term; a product of a thousand probabilities underflows to zero in floating-point arithmetic while a sum of a thousand logarithms is a perfectly ordinary number; and because \(\ln\) is strictly increasing, the maximising parameter is unchanged, so nothing is given away.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Likelihood.</strong> For an iid sample \(x_1, \dots, x_n\) from a model with density or mass function \(f(x; \theta)\), the likelihood is the joint probability (or density) of the observed data, read as a function of \(\theta\):</p>
+$$L(\theta) = \prod_{i=1}^n f(x_i; \theta) .$$
+<p>The data are fixed; \(\theta\) is the argument. \(L\) is not a probability distribution over \(\theta\) — it need not integrate to 1 in \(\theta\), and for continuous data it is not even dimensionless.</p>
+<p><strong>Log-likelihood.</strong> \(\ell(\theta) = \ln L(\theta) = \sum_{i=1}^n \ln f(x_i; \theta)\). Since \(\ln\) is strictly increasing, \(\ell\) and \(L\) are maximised at the same \(\theta\).</p>
+<p><strong>Maximum-likelihood estimator (MLE).</strong> \(\hat{\theta} = \arg\max_\theta \ell(\theta)\), subject to \(\theta\) lying in the parameter space. When \(\ell\) is differentiable and the maximum is interior, \(\hat{\theta}\) solves the <em>score equation</em> \(\ell'(\theta) = 0\) with \(\ell''(\hat{\theta}) &lt; 0\); when the maximum is at a boundary or \(\ell\) is not differentiable, the calculus route fails and the maximum must be found directly.</p>
+<p><strong>Score and Fisher information.</strong> The score is \(U(\theta) = \dfrac{\partial \ell}{\partial \theta}\); it satisfies \(E[U(\theta)] = 0\) at the true parameter. The Fisher information in one observation is</p>
+$$I(\theta) = E\left[\left(\frac{\partial}{\partial\theta}\ln f(X;\theta)\right)^2\right] = -E\left[\frac{\partial^2}{\partial\theta^2}\ln f(X;\theta)\right] ,$$
+<p>and the information in \(n\) independent observations is \(nI(\theta)\). Large information means the log-likelihood is sharply curved at its peak, so the data locate the parameter tightly.</p>
+<p><strong>Invariance.</strong> If \(\hat{\theta}\) is the MLE of \(\theta\) and \(g\) is any function, then \(g(\hat{\theta})\) is the MLE of \(g(\theta)\). (Unbiasedness has no such property.)</p>
+<p><strong>Asymptotic normality (regular models).</strong> Under regularity conditions — chiefly that the support of \(f\) does not depend on \(\theta\) and that \(\ell\) is smooth enough to differentiate twice under the integral —</p>
+$$\sqrt{n}\,(\hat{\theta} - \theta) \;\xrightarrow{\;d\;}\; N\!\left(0,\ \frac{1}{I(\theta)}\right), \qquad \text{so in practice} \qquad \hat{\theta} \ \dot\sim\ N\!\left(\theta,\ \frac{1}{n\,I(\hat{\theta})}\right) .$$
+<p>The MLE is therefore consistent, asymptotically unbiased, and asymptotically efficient — it attains the Cramér–Rao floor of <a href="lesson-02-estimators-properties.html">lesson 2</a> in the limit. Its standard error is \(\operatorname{SE}(\hat{\theta}) = 1/\sqrt{n I(\hat{\theta})}\), or in practice \(1/\sqrt{-\ell''(\hat{\theta})}\) using the observed information.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Use maximum likelihood whenever you are willing to name a distribution for the data. That is the entry fee and the whole of it: a fully specified model \(f(x;\theta)\), a parameter to be estimated, and data assumed drawn from that model. The signals in a question are phrases such as "assume the counts are Poisson", "assume the returns are normally distributed", "assume the durations are exponential", or a binary outcome with a probability to be estimated.</p>
+<p>Choose the route to the maximum by looking at the log-likelihood, not by reflex. If \(\ell\) is differentiable in \(\theta\) over an open parameter space, set the score to zero and verify with the second derivative — the standard case, and the one covering Bernoulli, Poisson, normal and exponential. If the support of the data depends on the parameter (the Uniform\((0,\theta)\) family, where a value above \(\theta\) is impossible), the likelihood has a jump and the maximum sits at a boundary: the derivative route returns nothing and the answer must be read off the shape. If several parameters are unknown, take partial derivatives and solve the system, checking the Hessian is negative definite. And if the score equation has no closed-form solution — most real models, including logit, GARCH and anything with a mixture — maximise numerically and treat the result with the diagnostics of the numerical section below.</p>
+<p>Do not reach for likelihood when no distributional assumption is available or defensible; that is the province of method-of-moments, least squares without normality, and non-parametric approaches. The strength of maximum likelihood is that it uses the whole shape of the assumed distribution; the weakness is the same sentence read the other way.</p>
+
+<h2>Formula / method — the maximum-likelihood routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Write the model for one observation:</strong> \(f(x; \theta)\), with the parameter space stated (\(0 \leq p \leq 1\), \(\lambda &gt; 0\), \(\sigma^2 &gt; 0\)).</li>
+<li><strong>Form the likelihood</strong> as the product over the sample, \(L(\theta) = \prod_i f(x_i;\theta)\), using independence — and say that you are using it.</li>
+<li><strong>Take logarithms</strong> and simplify with \(\ln(ab) = \ln a + \ln b\) and \(\ln(a^b) = b\ln a\), collecting terms into sufficient statistics such as \(\sum_i x_i\) or \(\sum_i x_i^2\). Discard additive terms free of \(\theta\) only after noting that they cannot affect the maximiser.</li>
+<li><strong>Differentiate and solve the score equation</strong> \(\ell'(\theta) = 0\) for \(\theta\).</li>
+<li><strong>Verify it is a maximum:</strong> \(\ell''(\hat{\theta}) &lt; 0\) (or a negative-definite Hessian with several parameters). Boundary and non-differentiable cases are handled by inspecting \(\ell\) directly.</li>
+<li><strong>Check the answer lies in the parameter space</strong> and behaves sensibly in edge cases (all successes, zero counts, \(n = 1\)).</li>
+<li><strong>Attach a standard error</strong> from \(1/\sqrt{nI(\hat{\theta})}\) or \(1/\sqrt{-\ell''(\hat{\theta})}\), and use invariance for any transformed quantity the question asks about.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A coin is tossed 8 times and lands heads 6 times. (a) Write the log-likelihood for the head probability \(p\). (b) Differentiate and solve for \(\hat{p}\). (c) Confirm with the second derivative. (d) Give the standard error.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Each toss is Bernoulli\((p)\), so \(L(p) = p^6(1-p)^2\) and \(\ell(p) = 6\ln p + 2\ln(1-p)\) for \(0 &lt; p &lt; 1\).</p>
+<p>(b) \(\ell'(p) = \dfrac{6}{p} - \dfrac{2}{1-p}\) (the second term by the chain rule, derivative of \(\ln(1-p)\) being \(-1/(1-p)\)). Setting it to zero: \(6(1-p) = 2p\), so \(6 = 8p\) and \(\hat{p} = \dfrac{6}{8} = 0.75\) — the sample proportion.</p>
+<p>(c) \(\ell''(p) = -\dfrac{6}{p^2} - \dfrac{2}{(1-p)^2}\), which is negative for every \(p\) in \((0,1)\); the log-likelihood is strictly concave, so the stationary point is the unique maximum.</p>
+<p>(d) \(\operatorname{SE}(\hat{p}) = \sqrt{\dfrac{\hat{p}(1-\hat{p})}{n}} = \sqrt{\dfrac{0.75 \times 0.25}{8}} = \sqrt{0.0234375} = 0.153093\). With eight tosses the estimate 0.75 carries an uncertainty of about 0.15 — the coin is not yet convicted of bias.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The Bernoulli case, derived from scratch</h2>
+<p>The binary model is where the whole method is most transparent, so it is worth deriving twice — once numerically, to watch the likelihood curve, and once algebraically for general \(n\).</p>
+<p><strong>The curve, computed by hand.</strong> Suppose 5 loans are observed and 2 default. The probability of that exact sequence under a default probability \(p\) is \(L(p) = p^2(1-p)^3\). Evaluate it at a few candidate values:</p>
+<table>
+<thead><tr><th>\(p\)</th><th>0.2</th><th>0.3</th><th>0.4</th><th>0.5</th><th>0.6</th></tr></thead>
+<tbody>
+<tr><td>\(L(p) = p^2(1-p)^3\)</td><td>0.02048</td><td>0.03087</td><td>0.03456</td><td>0.03125</td><td>0.02304</td></tr>
+</tbody>
+</table>
+<p>The largest value sits at \(p = 0.4\), the sample proportion \(2/5\). Read the numbers as the method intends: under \(p = 0.2\) the observed data had probability 0.0205, under \(p = 0.4\) they had probability 0.0346 — the data are 1.7 times more probable under the second explanation, so the second is preferred. Note also that every value is small; likelihoods are not probabilities <em>of the parameter</em> and their absolute size carries no meaning, only their ratios.</p>
+<p><strong>The algebra, for general \(n\).</strong> Let \(X_1, \dots, X_n\) be iid Bernoulli\((p)\), coded 1 for success, and let \(k = \sum_i x_i\) be the number of successes. The mass function can be written in one expression covering both outcomes:</p>
+$$f(x; p) = p^x (1-p)^{1-x}, \qquad x \in \{0, 1\} ,$$
+<p>since \(x = 1\) gives \(p\) and \(x = 0\) gives \(1 - p\). By independence the likelihood is the product</p>
+$$L(p) = \prod_{i=1}^n p^{x_i}(1-p)^{1-x_i} = p^{\sum_i x_i}\,(1-p)^{n - \sum_i x_i} = p^k (1-p)^{n-k} ,$$
+<p>where the exponents were collected using \(a^{b}a^{c} = a^{b+c}\). Taking logarithms with \(\ln(a^b) = b\ln a\):</p>
+$$\ell(p) = k\ln p + (n-k)\ln(1-p) .$$
+<p>Differentiate, using \(\frac{d}{dp}\ln p = \frac1p\) and \(\frac{d}{dp}\ln(1-p) = \frac{-1}{1-p}\) (chain rule, inner derivative \(-1\)):</p>
+$$\ell'(p) = \frac{k}{p} - \frac{n-k}{1-p} = 0 \qquad \Longrightarrow \qquad k(1-p) = (n-k)p \qquad \Longrightarrow \qquad k = np ,$$
+<p>where the middle step multiplied through by \(p(1-p)\), legitimate because \(0 &lt; p &lt; 1\) at any interior maximum. Hence</p>
+$$\hat{p} = \frac{k}{n} = \bar{x} .$$
+<p><strong>Second-order check.</strong> \(\ell''(p) = -\dfrac{k}{p^2} - \dfrac{n-k}{(1-p)^2} &lt; 0\) for all \(p \in (0,1)\) whenever \(0 &lt; k &lt; n\): the log-likelihood is strictly concave, so the stationary point is the unique global maximum. The excluded cases are instructive rather than pathological — if \(k = 0\) the log-likelihood \(n\ln(1-p)\) is strictly decreasing and the maximum is the boundary point \(\hat{p} = 0\); if \(k = n\) it is \(\hat{p} = 1\). The MLE does not hesitate to announce that an event is impossible after a short run of no occurrences, which is one honest criticism of the method in small samples and the motivation for the Laplace estimator met in <a href="lesson-02-estimators-properties.html">lesson 2</a>.</p>
+<p><strong>Fisher information and the standard error.</strong> For one observation, \(\ln f = x\ln p + (1-x)\ln(1-p)\), so</p>
+$$\frac{\partial^2 \ln f}{\partial p^2} = -\frac{x}{p^2} - \frac{1-x}{(1-p)^2}, \qquad I(p) = -E\left[\frac{\partial^2\ln f}{\partial p^2}\right] = \frac{p}{p^2} + \frac{1-p}{(1-p)^2} = \frac{1}{p} + \frac{1}{1-p} = \frac{1}{p(1-p)} ,$$
+<p>using \(E[X] = p\) and combining the fractions over the common denominator \(p(1-p)\). Asymptotic normality then gives</p>
+$$\operatorname{Var}(\hat{p}) \approx \frac{1}{nI(p)} = \frac{p(1-p)}{n} ,$$
+<p>which here is not merely asymptotic — it is the exact variance of a sample proportion, computed directly in <a href="lesson-01-sampling-distributions-clt.html">lesson 1</a>. The information formula reproduces the truth, and the agreement is a useful check that the machinery has been set up correctly. Numerically: with 20 loans and 3 defaults, \(\hat{p} = 0.15\) and \(\operatorname{SE} = \sqrt{0.15 \times 0.85/20} = \sqrt{0.006375} = 0.079844\).</p>
+</div>
+
+<h2>Central worked example — the Poisson rate, derived and applied</h2>
+<p><strong>A credit desk records the number of defaults in each of 12 months: 2, 0, 3, 1, 4, 2, 1, 0, 2, 3, 1, 5. Assuming the counts are iid Poisson\((\lambda)\), derive the MLE of \(\lambda\), compute it, attach a standard error, and estimate the probability of a month with no defaults.</strong></p>
+<p><em>Step 1 — the model.</em> The Poisson mass function for a count \(x \in \{0, 1, 2, \dots\}\) with rate \(\lambda &gt; 0\) is</p>
+$$f(x; \lambda) = \frac{e^{-\lambda}\lambda^x}{x!} .$$
+<p><em>Step 2 — the likelihood, by independence.</em></p>
+$$L(\lambda) = \prod_{i=1}^n \frac{e^{-\lambda}\lambda^{x_i}}{x_i!} = \frac{e^{-n\lambda}\,\lambda^{\sum_i x_i}}{\prod_i x_i!} ,$$
+<p>collecting the \(n\) copies of \(e^{-\lambda}\) into \(e^{-n\lambda}\) and adding the exponents of \(\lambda\).</p>
+<p><em>Step 3 — logarithms.</em> Using \(\ln(ab) = \ln a + \ln b\), \(\ln(a/b) = \ln a - \ln b\) and \(\ln(a^b) = b \ln a\):</p>
+$$\ell(\lambda) = -n\lambda + \left(\sum_{i=1}^n x_i\right)\ln\lambda - \sum_{i=1}^n \ln(x_i!) .$$
+<p>The last term contains no \(\lambda\), so it shifts the curve vertically and cannot move its peak; it is carried along and ignored at the differentiation step.</p>
+<p><em>Step 4 — the score equation.</em></p>
+$$\ell'(\lambda) = -n + \frac{\sum_i x_i}{\lambda} = 0 \qquad \Longrightarrow \qquad \lambda = \frac{\sum_i x_i}{n} = \bar{x} .$$
+<p><em>Step 5 — second-order check.</em> \(\ell''(\lambda) = -\dfrac{\sum_i x_i}{\lambda^2} &lt; 0\) for every \(\lambda &gt; 0\) provided at least one count is positive, so the log-likelihood is strictly concave and \(\hat{\lambda} = \bar{x}\) is the unique maximum. (If every count were zero the log-likelihood would be \(-n\lambda\), strictly decreasing, and the maximum would sit at the boundary \(\hat{\lambda} = 0\).)</p>
+<p><em>Step 6 — the numbers.</em> The twelve counts sum to</p>
+$$\sum_i x_i = 2+0+3+1+4+2+1+0+2+3+1+5 = 24, \qquad \hat{\lambda} = \frac{24}{12} = 2.0 \ \text{defaults per month} .$$
+<p><em>Step 7 — the standard error, from Fisher information.</em> For one observation, \(\ln f = -\lambda + x\ln\lambda - \ln(x!)\), so \(\frac{\partial^2 \ln f}{\partial\lambda^2} = -\frac{x}{\lambda^2}\) and</p>
+$$I(\lambda) = -E\left[-\frac{X}{\lambda^2}\right] = \frac{E[X]}{\lambda^2} = \frac{\lambda}{\lambda^2} = \frac{1}{\lambda} ,$$
+<p>using the Poisson mean \(E[X] = \lambda\). Hence \(\operatorname{Var}(\hat{\lambda}) \approx \frac{\lambda}{n}\) and</p>
+$$\operatorname{SE}(\hat{\lambda}) = \sqrt{\frac{\hat{\lambda}}{n}} = \sqrt{\frac{2}{12}} = \sqrt{0.166667} = 0.408248 .$$
+<p>The same answer arrives without any asymptotic theory, because \(\hat\lambda = \bar{X}\) and the Poisson variance equals \(\lambda\): \(\operatorname{Var}(\bar{X}) = \sigma^2/n = \lambda/n\) exactly. Anticipating <a href="lesson-04-confidence-intervals.html">lesson 4</a>, an approximate 95% interval is \(2 \pm 1.96 \times 0.408248\), that is \(1.20\) to \(2.80\) defaults per month.</p>
+<p><em>Step 8 — invariance in action.</em> The desk wants the probability of a clean month, \(P(X = 0) = e^{-\lambda}\). By the invariance property the MLE of that probability is obtained by substitution:</p>
+$$\widehat{P(X=0)} = e^{-\hat{\lambda}} = e^{-2} = 0.135335 ,$$
+<p>about one month in seven. Similarly the MLE of \(P(X \geq 5)\), a stress-scenario probability, is \(1 - \sum_{k=0}^{4} \frac{e^{-2}2^k}{k!} = 0.052653\). No fresh maximisation is needed — that is precisely what invariance buys — but note what it does not buy: \(e^{-\hat\lambda}\) is not an unbiased estimator of \(e^{-\lambda}\), because expectation does not pass through the exponential.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Eight observations of a quantity are \(2, 4, 4, 4, 5, 5, 7, 9\), assumed iid normal. (a) Give the MLE of \(\mu\). (b) Compute \(\sum(x_i - \bar{x})^2\) and give the MLE of \(\sigma^2\), which is \(\frac1n\sum(x_i-\bar{x})^2\). (c) Compare it with the unbiased \(s^2\). (d) Which of the two would you report, and on what grounds?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\sum x_i = 2+4+4+4+5+5+7+9 = 40\), so \(\hat{\mu} = \bar{x} = 40/8 = 5\).</p>
+<p>(b) Deviations: \(-3, -1, -1, -1, 0, 0, 2, 4\); squares \(9, 1, 1, 1, 0, 0, 4, 16\) summing to 32. (Check: the deviations sum to \(-3-1-1-1+0+0+2+4 = 0\) ✓.) So \(\hat{\sigma}^2 = 32/8 = 4\) and \(\hat{\sigma} = 2\).</p>
+<p>(c) \(s^2 = \dfrac{32}{7} = 4.571429\), larger by the factor \(\dfrac{n}{n-1} = \dfrac87 = 1.142857\); \(s = 2.138090\).</p>
+<p>(d) Either, with the reason stated. \(s^2\) is unbiased for \(\sigma^2\) (<a href="lesson-02-estimators-properties.html">lesson 2</a>) and is the conventional report; \(\hat{\sigma}^2\) is the MLE, is biased downwards by the factor \(\frac{n-1}{n}\), and is what a likelihood-based procedure (a likelihood-ratio test, an information criterion) requires for internal consistency. The two differ by 14% here and by under 1% once \(n\) exceeds 100 — what matters is saying which one a number is.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The normal family — two parameters at once</h2>
+<p><strong>Derive the MLEs of \(\mu\) and \(\sigma^2\) for an iid sample from \(N(\mu, \sigma^2)\), with both unknown.</strong> This is the two-parameter case, so the stationary-point routine becomes the multivariable one of <a href="../optimisation/lesson-02-stationary-points-several-variables.html">Optimisation lesson 2</a>.</p>
+<p><em>Step 1 — the density and the log-likelihood.</em> The normal density is</p>
+$$f(x; \mu, \sigma^2) = \frac{1}{\sqrt{2\pi\sigma^2}}\exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right) .$$
+<p>Multiplying \(n\) of these and taking logarithms — the exponential and the logarithm cancel, which is the reason this family is so tractable:</p>
+$$\ell(\mu, \sigma^2) = -\frac{n}{2}\ln(2\pi) - \frac{n}{2}\ln\sigma^2 - \frac{1}{2\sigma^2}\sum_{i=1}^n (x_i - \mu)^2 .$$
+<p><em>Step 2 — the partial derivative in \(\mu\).</em> Only the last term involves \(\mu\); differentiating the square by the chain rule (inner derivative \(-1\)):</p>
+$$\frac{\partial \ell}{\partial \mu} = \frac{1}{\sigma^2}\sum_{i=1}^n (x_i - \mu) = 0 \qquad \Longrightarrow \qquad \sum_i x_i - n\mu = 0 \qquad \Longrightarrow \qquad \hat{\mu} = \bar{x} .$$
+<p>Note that \(\sigma^2 &gt; 0\) divides out, so the MLE of the mean does not depend on the variance — a convenience special to this family.</p>
+<p><em>Step 3 — the partial derivative in \(\sigma^2\).</em> Treat \(v = \sigma^2\) as the variable (cleaner than differentiating in \(\sigma\)):</p>
+$$\frac{\partial \ell}{\partial v} = -\frac{n}{2v} + \frac{1}{2v^2}\sum_i (x_i - \mu)^2 = 0 .$$
+<p>Multiply through by \(2v^2 &gt; 0\): \(-nv + \sum_i (x_i-\mu)^2 = 0\), so \(v = \frac1n\sum_i (x_i - \mu)^2\). Substituting the already-found \(\hat{\mu} = \bar{x}\):</p>
+$$\hat{\sigma}^2 = \frac{1}{n}\sum_{i=1}^n (x_i - \bar{x})^2 .$$
+<p><em>Step 4 — verify it is a maximum.</em> At the stationary point the second partials are</p>
+$$\ell_{\mu\mu} = -\frac{n}{\hat{\sigma}^2}, \qquad \ell_{vv} = \frac{n}{2\hat{\sigma}^4} - \frac{1}{\hat{\sigma}^6}\sum_i (x_i-\bar{x})^2 = \frac{n}{2\hat{\sigma}^4} - \frac{n}{\hat{\sigma}^4} = -\frac{n}{2\hat{\sigma}^4}, \qquad \ell_{\mu v} = -\frac{1}{\hat{\sigma}^4}\sum_i (x_i - \bar{x}) = 0 ,$$
+<p>where the last equality uses the fact that deviations about the sample mean sum to zero. The Hessian is diagonal with both entries negative, hence negative definite (<a href="../optimisation/lesson-03-hessian-test-derived.html">Optimisation lesson 3</a>), so the stationary point is a local maximum — and since \(\ell \to -\infty\) as \(v \to 0^+\) or \(v \to \infty\), it is the global one.</p>
+<p><em>Step 5 — the property that matters.</em> The MLE of the variance divides by \(n\), not \(n-1\). From <a href="lesson-02-estimators-properties.html">lesson 2</a>, \(E[\hat{\sigma}^2] = \frac{n-1}{n}\sigma^2\), so <strong>the MLE is biased downwards</strong>, by \(-\sigma^2/n\). Two remarks. First, this is not a defect of the derivation: maximum likelihood optimises fit to the observed data and does not promise unbiasedness at finite \(n\). Second, the bias vanishes as \(n\) grows, so the MLE remains consistent — and the general result that MLEs are asymptotically unbiased is illustrated here in its exact form.</p>
+<p><em>A numerical instance.</em> The six monthly returns \(3, -1, 4, 0, -2, 2\) (in %) give \(\hat{\mu} = 1\) and \(\sum(x_i - \bar{x})^2 = 28\), hence \(\hat{\sigma}^2 = 28/6 = 4.666667\) and \(\hat{\sigma} = 2.160247\), against the unbiased \(s^2 = 28/5 = 5.6\) and \(s = 2.366432\). Reporting the wrong one as "the standard deviation" understates volatility by 8.7% at this sample size.</p>
+
+<h2>Invariance, information and asymptotic normality</h2>
+<p><strong>Why invariance holds.</strong> If \(g\) is one-to-one the argument is one line: maximising the likelihood over \(\theta\) and then transforming, or reparametrising to \(\eta = g(\theta)\) and maximising over \(\eta\), traverse the same surface with the horizontal axis relabelled, so the peak lands at the same place — \(\hat{\eta} = g(\hat\theta)\). For a general (not necessarily one-to-one) \(g\) the result still holds under the standard convention of the induced likelihood, defined as \(L^*(\eta) = \max\{L(\theta): g(\theta) = \eta\}\). The practical consequence is that once you have one MLE you have infinitely many: from \(\hat\lambda = 2\) you read off the MLE of \(e^{-\lambda}\), of \(\sqrt{\lambda}\), of any quantile, with no new work.</p>
+<p><strong>What invariance is not.</strong> It is a statement about maximisers, not about expectations. \(e^{-\hat\lambda}\) is the MLE of \(e^{-\lambda}\) and is biased for it; \(\hat{\sigma} = \sqrt{\hat{\sigma}^2}\) is the MLE of \(\sigma\) and is biased for it (twice over — once from the \(n\) divisor and once from Jensen's inequality). Every time this lesson transforms an estimate, the resulting number inherits the MLE's optimality properties asymptotically and inherits no exact unbiasedness at all.</p>
+<p><strong>Fisher information, read geometrically.</strong> \(I(\theta)\) is the expected curvature of the log-likelihood at the truth. A sharply peaked \(\ell\) means the data would have been much less probable under nearby parameter values, so those values are firmly excluded and the estimate is precise; a flat \(\ell\) means the data are nearly as consistent with a range of values, and precision is poor. The formula \(\operatorname{SE}(\hat{\theta}) = 1/\sqrt{nI(\hat\theta)}\) says exactly that: precision is the square root of total curvature. In software this is computed as the observed information \(-\ell''(\hat\theta)\) — for multi-parameter models, the inverse of the negative Hessian is the estimated covariance matrix, which is where every standard error in a regression printout comes from.</p>
+<table>
+<thead><tr><th>Model</th><th>MLE</th><th>\(I(\theta)\) per observation</th><th>\(\operatorname{SE}(\hat\theta)\)</th></tr></thead>
+<tbody>
+<tr><td>Bernoulli\((p)\)</td><td>\(\hat{p} = \bar{x}\)</td><td>\(\dfrac{1}{p(1-p)}\)</td><td>\(\sqrt{\hat{p}(1-\hat{p})/n}\)</td></tr>
+<tr><td>Poisson\((\lambda)\)</td><td>\(\hat{\lambda} = \bar{x}\)</td><td>\(\dfrac{1}{\lambda}\)</td><td>\(\sqrt{\hat{\lambda}/n}\)</td></tr>
+<tr><td>Normal mean, \(\sigma\) known</td><td>\(\hat{\mu} = \bar{x}\)</td><td>\(\dfrac{1}{\sigma^2}\)</td><td>\(\sigma/\sqrt{n}\)</td></tr>
+<tr><td>Exponential rate \(\lambda\)</td><td>\(\hat{\lambda} = 1/\bar{x}\)</td><td>\(\dfrac{1}{\lambda^2}\)</td><td>\(\hat{\lambda}/\sqrt{n}\)</td></tr>
+</tbody>
+</table>
+<p><strong>Asymptotic normality, and its small print.</strong> The result \(\hat\theta \ \dot\sim\ N(\theta, 1/(nI(\theta)))\) is what makes maximum likelihood a complete inference method rather than a point-estimation recipe: it supplies standard errors, intervals and tests for models where no exact distribution theory exists. Its regularity conditions are not decorative. The support must not depend on \(\theta\) — the Uniform\((0,\theta)\) MLE converges at rate \(1/n\) and its limiting distribution is exponential, not normal. The true parameter must be interior to the parameter space — testing whether a variance component is zero sits on the boundary and the standard theory does not apply. And the model must be correctly specified; under misspecification the MLE converges to the parameter value minimising the Kullback–Leibler divergence from the truth, which may or may not be interpretable, and the standard errors need the sandwich correction met in econometrics.</p>
+
+<h2>Applied EFDS example — fitting a return model and pricing risk by invariance</h2>
+<p><strong>Sixty monthly returns of a fund give \(\bar{x} = 0.8\%\) and \(\hat{\sigma} = 4.5\%\) (the MLE, divisor \(n\)). Assuming returns are iid \(N(\mu, \sigma^2)\), report the MLEs of: (a) the parameters; (b) the probability of a losing month; (c) the 5% monthly Value-at-Risk; (d) the annualised Sharpe ratio. Then state what the model is doing that the data cannot check.</strong></p>
+<p><em>(a) The parameters.</em> Directly from the derivation above, \(\hat{\mu} = 0.8\%\) per month and \(\hat{\sigma}^2 = 20.25\ \%^2\), that is \(\hat{\sigma} = 4.5\%\). The standard error of the mean is \(\hat{\sigma}/\sqrt{n} = 4.5/\sqrt{60} = 0.580948\) percentage points — the number that dominated <a href="lesson-01-sampling-distributions-clt.html">lesson 1</a>'s applied example, arrived at here through the information formula \(I(\mu) = 1/\sigma^2\).</p>
+<p><em>(b) The probability of a losing month.</em> Under the model this is \(P(R &lt; 0) = \Phi\!\left(\frac{0 - \mu}{\sigma}\right)\), and by invariance the MLE substitutes the estimates:</p>
+$$\widehat{P(R &lt; 0)} = \Phi\!\left(\frac{-0.8}{4.5}\right) = \Phi(-0.177778) = 0.429449 ,$$
+<p>about 43% of months. A useful reality check on the fund's story: a strategy with a positive average return still loses money in a substantial minority of months, and investors who cannot tolerate that will redeem at the worst moment.</p>
+<p><em>(c) The 5% Value-at-Risk.</em> The 5% quantile of the return distribution is \(\mu + z_{0.05}\sigma\) with \(z_{0.05} = -1.644854\), so by invariance</p>
+$$\widehat{q_{0.05}} = 0.8 + (-1.644854)(4.5) = 0.8 - 7.401843 = -6.601843\% ,$$
+<p>that is, a one-month VaR of about 6.60% of capital: in the worst month out of twenty, a loss of at least that size is expected. No re-estimation was needed — the quantile is a function of the parameters, so its MLE is the function of the MLEs.</p>
+<p><em>(d) The Sharpe ratio.</em> Monthly, \(\widehat{\mathrm{SR}} = \hat\mu/\hat\sigma = 0.8/4.5 = 0.177778\); annualising by \(\sqrt{12}\) under the iid assumption gives \(0.177778 \times 3.464102 = 0.615840\). The same 0.6158 computed in lesson 1 by a different route, which is a reassuring cross-check on both.</p>
+<p><em>What the data cannot check.</em> Every number in (b), (c) and (d) is a consequence of the normality assumption as much as of the data — and the tail is where the assumption is weakest. Monthly equity-like returns are left-skewed and fat-tailed, so a normal model systematically understates the probability of extreme losses: the fitted model puts \(P(R &lt; -13.5\%) = \Phi(-3.178) = 0.00074\), roughly one month in 1,300, while empirical monthly equity returns deliver such moves far more often. Maximum likelihood delivers the best parameter values <em>within the model you specified</em> and has no opinion about whether the model deserved specifying. Diagnostics (a QQ-plot, a comparison of fitted and empirical tail frequencies, a likelihood comparison against a \(t\)-distributed alternative) are the missing step, and the <a href="../../../projects.html#var-engine">Value-at-Risk engine project</a> is built around exactly that comparison.</p>
+
+<h2>Numerical maximum likelihood — when no closed form exists</h2>
+<p>The four families above all yield tidy formulas. Most real models do not: logistic regression, GARCH, mixtures, jump-diffusions and the Cauchy location model all have score equations with no algebraic solution, and the maximum must be found by search. The Cauchy case is the ideal teaching example because it is small enough to solve on a page and badly behaved enough to teach the diagnostics.</p>
+<p><strong>The model.</strong> \(X_i\) iid Cauchy with unknown location \(\theta\) and unit scale, density \(f(x;\theta) = \dfrac{1}{\pi\bigl(1 + (x - \theta)^2\bigr)}\). The log-likelihood, dropping the constant \(-n\ln\pi\), is</p>
+$$\ell(\theta) = -\sum_{i=1}^n \ln\bigl(1 + (x_i - \theta)^2\bigr), \qquad \ell'(\theta) = \sum_{i=1}^n \frac{2(x_i - \theta)}{1 + (x_i - \theta)^2} = 0 ,$$
+<p>a polynomial equation of degree \(2n - 1\) in \(\theta\) with no useful closed-form solution — and, notoriously, with up to \(n\) local maxima. Note also that the sample mean is useless here: as <a href="lesson-01-sampling-distributions-clt.html">lesson 1</a>'s simulation showed, a Cauchy sample mean has the same distribution as a single observation and never settles.</p>
+<p><strong>The data</strong> are seven observations, one of which is a wild outlier: \(-1.2,\ 0.4,\ 0.9,\ 1.5,\ 2.1,\ 3.4,\ 27.0\). The code scans coarsely to locate the peaks, then searches a fine grid.</p>
+<pre><code>import math
+x = [-1.2, 0.4, 0.9, 1.5, 2.1, 3.4, 27.0]
+
+def loglik(t):                        # Cauchy(theta, 1); constants dropped
+    return -sum(math.log(1 + (xi - t)**2) for xi in x)
+
+print("theta   log-likelihood")       # coarse scan: where are the peaks?
+for k in range(-4, 31, 2):
+    print(f"{k:&gt;5}{loglik(k):&gt;16.4f}")
+
+best_t, best_l = -5.0, loglik(-5.0)   # fine grid search over [-5, 30]
+t = -5.0
+while t &lt;= 30.0:
+    l = loglik(t)
+    if l &gt; best_l:
+        best_t, best_l = t, l
+    t += 0.001
+print(f"MLE theta-hat = {best_t:.3f}   log-likelihood = {best_l:.4f}")
+print(f"sample mean   = {sum(x)/len(x):.3f}")
+print(f"sample median = {sorted(x)[len(x)//2]:.3f}")</code></pre>
+<pre class="expected-output">theta   log-likelihood
+   -4        -26.3873
+   -2        -20.2535
+    0        -13.6242
+    2        -12.2399
+    4        -18.4212
+    6        -24.7227
+    8        -28.7986
+   10        -31.7129
+   12        -33.9420
+   14        -35.7078
+   16        -37.1253
+   18        -38.2535
+   20        -39.1116
+   22        -39.6730
+   24        -39.8207
+   26        -39.2213
+   28        -40.1529
+   30        -42.6266
+MLE theta-hat = 1.247   log-likelihood = -11.4351
+sample mean   = 4.871
+sample median = 1.500</pre>
+<p><em>Read the output.</em> Three lessons sit in these numbers. First, the maximum is at \(\hat\theta = 1.247\) — close to the median 1.500 and nowhere near the mean 4.871, which the single observation at 27 has dragged upwards; the likelihood, unlike the mean, knows that a Cauchy population produces occasional wild values and refuses to move the centre for one of them. Second, the coarse scan is not monotone on the way down: the value at \(\theta = 26\) is \(-39.2213\), <em>higher</em> than at both \(\theta = 24\) and \(\theta = 28\). That bump is a genuine second local maximum, at \(\theta = 26.75\) with log-likelihood \(-38.9467\) — the outlier's own explanation of the data. A hill-climbing algorithm started at \(\theta = 25\) would converge to it and report a location estimate of 26.75 with every appearance of success. Third, the global peak stands higher than the local one by \(-11.4351 - (-38.9467) = 27.51\) in log-likelihood, a likelihood ratio of \(e^{27.51}\), so the global maximum is not remotely in doubt once it has been found — the difficulty is entirely in finding it.</p>
+<p><strong>The practical routine for numerical MLE.</strong> (1) Plot or scan the log-likelihood over a plausible range before optimising anything. (2) Start the optimiser from several dispersed starting values and keep the best — for this problem, starting from the sample median is the standard advice, and it lands in the right basin. (3) Maximise \(\ell\) rather than \(L\), for the underflow reason. (4) Use the Newton-style methods of <a href="../optimisation/lesson-06-numerical-optimisation-python.html">Optimisation lesson 6</a> (or <code>scipy.optimize.minimize</code> applied to \(-\ell\)) once the neighbourhood is identified, since a grid search costs precision. (5) Take the standard error from the curvature at the optimum, \(\operatorname{SE} = 1/\sqrt{-\ell''(\hat\theta)}\), and treat it with suspicion if the surface is nearly flat. (6) Report the log-likelihood value itself: it is what model comparison — likelihood-ratio tests, AIC, BIC — is built from.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="18">import math
+x = [-1.2, 0.4, 0.9, 1.5, 2.1, 3.4, 27.0]   # try removing the outlier 27.0
+
+def loglik(t):
+    return -sum(math.log(1 + (xi - t)**2) for xi in x)
+
+print("theta   log-likelihood")
+for k in range(-4, 31, 2):
+    print(f"{k:&gt;5}{loglik(k):&gt;16.4f}")
+
+best_t, best_l = -5.0, loglik(-5.0)
+t = -5.0
+while t &lt;= 30.0:
+    l = loglik(t)
+    if l &gt; best_l:
+        best_t, best_l = t, l
+    t += 0.001
+print(f"MLE theta-hat = {best_t:.3f}   log-likelihood = {best_l:.4f}")
+print(f"sample mean   = {sum(x)/len(x):.3f}")
+print(f"sample median = {sorted(x)[len(x)//2]:.3f}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>With the Poisson estimate \(\hat{\lambda} = 2\) from the central example: (a) give the MLE of \(P(X \geq 1)\), the probability that a month sees at least one default; (b) give the MLE of \(\sqrt{\lambda}\); (c) state whether either estimate is unbiased, and why.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(P(X \geq 1) = 1 - e^{-\lambda}\), so by invariance the MLE is \(1 - e^{-2} = 1 - 0.135335 = 0.864665\).</p>
+<p>(b) \(\sqrt{\hat{\lambda}} = \sqrt{2} = 1.414214\).</p>
+<p>(c) Neither. Invariance is a statement about where a maximum sits, not about expectations: \(E[g(\hat{\lambda})] \neq g(E[\hat{\lambda}])\) for any nonlinear \(g\), by Jensen's inequality. Since \(\hat\lambda = \bar{X}\) is unbiased for \(\lambda\), the square root is biased downwards (concave \(g\)) and \(e^{-\hat\lambda}\) is biased upwards (convex \(g\)). Both biases vanish as \(n\) grows, which is the asymptotic-unbiasedness half of the MLE's large-sample credentials.</p>
+</div></details>
+</div>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Reading the likelihood as a probability statement about the parameter.</strong> "The likelihood at \(p = 0.4\) is 0.0346, so there is a 3.46% chance that \(p = 0.4\)" is wrong three times over: the parameter is not treated as random in this framework, so it has no probability; the number 0.0346 is the probability of the <em>data</em> under that parameter, not of the parameter; and \(L\) does not integrate to 1 over \(\theta\), so it cannot be a density in \(\theta\) even in shape. For continuous data \(L\) is a product of densities and its units are (1/data-units)\(^n\), so its absolute size has no interpretation at all — only ratios of likelihoods carry meaning. Probability statements about parameters require a prior and Bayes' theorem, which is a different framework with different assumptions. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Setting the derivative to zero without checking the case allows it.</strong> Four ways this bites. (i) Maximising \(L\) rather than \(\ell\), which means differentiating a product with the product rule for \(n\) factors — correct but painful, and numerically hopeless once \(n\) is large enough for the product to underflow. (ii) Skipping the second-order check and reporting a minimum or an inflection: the check is one line and is a mark in every exam. (iii) Applying calculus when the support depends on the parameter — for Uniform\((0,\theta)\) the likelihood \(\theta^{-n}\) on \(\theta \geq \max_i x_i\) has no stationary point at all, and its maximum is the boundary value \(\hat\theta = \max_i x_i\). (iv) Accepting the first solution a numerical optimiser returns, when the surface is multimodal — the Cauchy example above has a second peak at \(\theta = 26.75\) that a badly started optimiser reports without complaint. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The first trap, <code>probability-misinterpretation</code>, arises because \(L(\theta)\) is built from a probability and therefore looks like one. The corrective habit is to say the sentence in full every time: "the probability of the observed data, if \(\theta\) were 0.4, is 0.0346". Anyone who says that cannot then claim it is the probability that \(\theta\) is 0.4. A second detector is the normalisation test — ask whether the curve you are looking at would integrate to 1 over \(\theta\); for \(L(p) = p^2(1-p)^3\) the integral over \([0,1]\) is \(1/60\), so it plainly is not a density in \(p\). The distinction returns with force in <a href="lesson-06-p-values-abuse-replication.html">lesson 6</a>, where the same confusion in a different costume — reading a p-value as the probability that the null hypothesis is true — is the single most consequential misunderstanding in applied research.</p>
+<p>The second trap, <code>conditions-ignored</code>, is a hangover from calculus courses in which every maximum is interior and smooth. The repair is to make the shape of \(\ell\) an explicit step of the method rather than an assumption: before differentiating, ask whether the parameter space is open, whether the support depends on the parameter, and whether \(\ell\) could be multimodal. Two self-checks catch most failures after the fact. First, substitute: evaluate \(\ell\) at your \(\hat\theta\) and at two nearby values; if either neighbour is higher, the point is not a maximum. Second, sanity-test the estimate against a simple summary — the MLE of a Poisson rate must be near the sample mean, the MLE of a location must be near the median for heavy tails — and investigate any large disagreement rather than reporting it. For numerical work, the diagnostic is multi-start: if five dispersed starting values converge to the same point, the surface is behaving; if they do not, report the best and say what happened.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Model for one observation written down, with the parameter space stated.</li>
+<li>Likelihood formed as a product, with independence invoked explicitly.</li>
+<li>Logarithm taken and simplified; \(\theta\)-free terms identified as irrelevant to the maximiser.</li>
+<li>Score equation solved; algebra shown; multiplication by strictly positive quantities justified.</li>
+<li>Second-order condition checked — \(\ell'' &lt; 0\), or a negative-definite Hessian in several parameters.</li>
+<li>Boundary and support checked: does the support depend on \(\theta\)? Are all-zero or all-one samples handled?</li>
+<li>Standard error attached from \(1/\sqrt{nI(\hat\theta)}\) or the observed information \(-\ell''(\hat\theta)\).</li>
+<li>Transformed quantities obtained by invariance, and reported as MLEs rather than as unbiased estimates.</li>
+<li>For numerical maximisation: log-likelihood scanned first, several starting values used, log-likelihood value reported.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A bank observes 20 loans of which 3 default, assumed iid Bernoulli\((p)\). (a) Write \(L(p)\) and \(\ell(p)\). (b) Derive \(\hat{p}\) and confirm the second-order condition. (c) Give the standard error using Fisher information. (d) Give the MLE of the odds \(p/(1-p)\) and state whether it is unbiased. (e) What would the MLE be had none of the 20 defaulted, and why is that answer awkward in practice?</li>
+<li>Ten days of system alerts are counted: 3, 5, 2, 4, 6, 3, 4, 2, 5, 4, assumed iid Poisson\((\lambda)\). (a) Compute \(\hat{\lambda}\). (b) Give its standard error. (c) Give the MLE of \(P(X = 0)\). (d) The operations team says the true rate is 3 per day. Express the distance between \(\hat\lambda\) and 3 in standard errors, and comment.</li>
+<li>Five observations from \(N(\mu, \sigma^2)\) are 4.2, 5.1, 3.8, 4.7, 5.2. (a) Compute \(\hat{\mu}\) and \(\hat{\sigma}^2\) (the MLEs). (b) Compute \(s^2\) and explain the difference. (c) Give the MLE of \(\sigma\) and of \(P(X &gt; 5)\). (d) Which of your answers are unbiased?</li>
+<li>Durations between defaults are modelled as iid Exponential with rate \(\lambda\), density \(f(x;\lambda) = \lambda e^{-\lambda x}\) for \(x &gt; 0\). (a) Derive \(\hat{\lambda}\) for a sample of size \(n\). (b) With \(n = 10\) and \(\bar{x} = 4.0\) days, compute \(\hat\lambda\). (c) Use invariance to estimate the median duration \(\ln 2/\lambda\). (d) Given \(E[\hat{\lambda}] = \frac{n}{n-1}\lambda\), state the bias at \(n = 10\) and give a bias-corrected estimate.</li>
+<li>Observations are iid Uniform\((0, \theta)\). (a) Write the likelihood, taking care over the range of \(\theta\) for which it is non-zero. (b) Explain why differentiating fails and find \(\hat\theta\) by inspecting the shape of \(L\). (c) Using the results of <a href="lesson-02-estimators-properties.html">lesson 2</a>, state the bias of \(\hat\theta\) and the bias-corrected estimator. (d) Which regularity condition for asymptotic normality fails here, and what is the practical symptom?</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a) Likelihood and log-likelihood.</em> With \(n = 20\) and \(k = 3\) successes (defaults),</p>
+<p>\(L(p) = p^{3}(1-p)^{17}\) and \(\ell(p) = 3\ln p + 17\ln(1-p)\), for \(0 &lt; p &lt; 1\).</p>
+<p><em>(b) The MLE.</em> \(\ell'(p) = \dfrac{3}{p} - \dfrac{17}{1-p}\) (chain rule on the second term). Setting to zero and multiplying by \(p(1-p) &gt; 0\): \(3(1-p) = 17p\), so \(3 = 20p\) and \(\hat{p} = \dfrac{3}{20} = 0.15\). Second derivative: \(\ell''(p) = -\dfrac{3}{p^2} - \dfrac{17}{(1-p)^2} &lt; 0\) throughout \((0,1)\), so \(\ell\) is strictly concave and 0.15 is the unique maximum.</p>
+<p><em>(c) Standard error.</em> \(I(p) = \dfrac{1}{p(1-p)}\), so \(\operatorname{SE}(\hat p) = \dfrac{1}{\sqrt{nI(\hat p)}} = \sqrt{\dfrac{\hat p(1-\hat p)}{n}} = \sqrt{\dfrac{0.15 \times 0.85}{20}} = \sqrt{0.006375} = 0.079844\).</p>
+<p><em>(d) The odds.</em> By invariance, \(\widehat{\text{odds}} = \dfrac{\hat p}{1 - \hat p} = \dfrac{0.15}{0.85} = 0.176471\). It is not unbiased: \(g(p) = p/(1-p)\) is a convex function on \((0,1)\), so Jensen's inequality gives \(E[g(\hat p)] &gt; g(p)\) — the odds estimate is biased upwards, and severely so in small samples, which is why logistic-regression coefficients are known to be biased away from zero at small \(n\).</p>
+<p><em>(e) Zero defaults.</em> Then \(\ell(p) = 20\ln(1-p)\), which is strictly decreasing on \((0,1)\), so the maximum is at the boundary: \(\hat p = 0\). The estimate asserts that default is impossible — an unusable input to any risk calculation, since it makes expected losses zero and the logarithm of the default probability undefined. Practical responses: report the estimate with an upper confidence bound instead of a point (the "rule of three" gives roughly \(3/n = 0.15\) as an upper 95% bound at \(n = 20\)), or use the Laplace-style estimator \(\frac{k+1}{n+2} = \frac{1}{22} = 0.045\) from <a href="lesson-02-estimators-properties.html">lesson 2</a>, which never returns 0 or 1.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a) The estimate.</em> \(\sum_i x_i = 3+5+2+4+6+3+4+2+5+4 = 38\) over \(n = 10\) days, so \(\hat{\lambda} = \bar{x} = 3.8\) alerts per day (using \(\hat\lambda = \bar{x}\), derived in the central example).</p>
+<p><em>(b) Standard error.</em> \(\operatorname{SE}(\hat\lambda) = \sqrt{\hat\lambda/n} = \sqrt{3.8/10} = \sqrt{0.38} = 0.616441\).</p>
+<p><em>(c) Probability of a quiet day.</em> By invariance, \(\widehat{P(X = 0)} = e^{-\hat\lambda} = e^{-3.8} = 0.022371\), about one day in 45.</p>
+<p><em>(d) Distance from the claim.</em> \(\dfrac{3.8 - 3}{0.616441} = \dfrac{0.8}{0.616441} = 1.297771\) standard errors. Under the team's hypothesis a discrepancy this large or larger (in either direction) has probability \(2\bigl(1 - \Phi(1.2978)\bigr) = 0.194375\), close to one chance in five, so ten days of data do not contradict a rate of 3: the observed excess is well within sampling noise. (The formal version of this comparison is the hypothesis test of <a href="lesson-05-hypothesis-testing-power.html">lesson 5</a>.)</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a) The MLEs.</em> \(\sum x_i = 4.2 + 5.1 + 3.8 + 4.7 + 5.2 = 23.0\), so \(\hat\mu = \bar{x} = 23.0/5 = 4.6\). Deviations: \(-0.4, 0.5, -0.8, 0.1, 0.6\) (summing to 0 ✓); squares \(0.16, 0.25, 0.64, 0.01, 0.36\), total \(1.42\). Hence</p>
+<p>\(\hat{\sigma}^2 = \dfrac{1.42}{5} = 0.284\).</p>
+<p><em>(b) The unbiased version.</em> \(s^2 = \dfrac{1.42}{4} = 0.355\). The MLE divides by \(n\) because maximising the likelihood asks the model to fit the observed deviations, which are measured about \(\bar{x}\) and are therefore systematically a little small; \(s^2\) applies the \(n-1\) correction that makes the expectation exactly \(\sigma^2\). The ratio is \(n/(n-1) = 1.25\) at \(n = 5\).</p>
+<p><em>(c) Transformed quantities by invariance.</em> \(\hat{\sigma} = \sqrt{0.284} = 0.532917\). Then</p>
+<p>\(\widehat{P(X &gt; 5)} = 1 - \Phi\!\left(\dfrac{5 - 4.6}{0.532917}\right) = 1 - \Phi(0.750587) = 0.226451\).</p>
+<p><em>(d) Unbiasedness.</em> Only \(\hat\mu = \bar{x}\) is unbiased. \(\hat{\sigma}^2\) is biased downwards by the factor \(\frac{n-1}{n} = 0.8\); \(\hat\sigma\) is biased for \(\sigma\) both by that factor and by Jensen's inequality on the square root; and \(\widehat{P(X&gt;5)}\) is a nonlinear function of both estimates, so it inherits no unbiasedness at all. All of them are consistent, and all are the maximum-likelihood answers.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a) The derivation.</em> \(L(\lambda) = \prod_{i=1}^n \lambda e^{-\lambda x_i} = \lambda^n e^{-\lambda\sum_i x_i}\), collecting the \(n\) factors of \(\lambda\) and adding the exponents. Taking logarithms:</p>
+<p>\(\ell(\lambda) = n\ln\lambda - \lambda\sum_i x_i\), so \(\ell'(\lambda) = \dfrac{n}{\lambda} - \sum_i x_i = 0\), giving \(\hat{\lambda} = \dfrac{n}{\sum_i x_i} = \dfrac{1}{\bar{x}}\).</p>
+<p>Second-order check: \(\ell''(\lambda) = -\dfrac{n}{\lambda^2} &lt; 0\) for all \(\lambda &gt; 0\), so this is the unique maximum. The result is intuitive — the exponential's mean is \(1/\lambda\), so equating the sample mean to it gives the same answer as the likelihood.</p>
+<p><em>(b) The number.</em> \(\hat\lambda = 1/4.0 = 0.25\) defaults per day.</p>
+<p><em>(c) The median.</em> The exponential median solves \(e^{-\lambda m} = 0.5\), so \(m = \ln 2/\lambda\). By invariance the MLE is</p>
+<p>\(\hat{m} = \dfrac{\ln 2}{\hat\lambda} = \bar{x}\ln 2 = 4.0 \times 0.693147 = 2.772589\) days — notably shorter than the mean of 4 days, the right-skew of the exponential in one number.</p>
+<p><em>(d) Bias and correction.</em> \(E[\hat\lambda] = \frac{n}{n-1}\lambda = \frac{10}{9}\lambda = 1.111111\lambda\), an upward bias of 11.1% at \(n = 10\). Multiplying by the reciprocal factor removes it: \(\tilde{\lambda} = \frac{n-1}{n}\hat{\lambda} = 0.9 \times 0.25 = 0.225\) is unbiased. The example is a compact illustration that maximum likelihood optimises fit rather than unbiasedness, and that the bias is \(O(1/n)\) — at \(n = 100\) it would be 1%.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a) The likelihood.</em> The density is \(f(x;\theta) = \frac{1}{\theta}\) for \(0 \leq x \leq \theta\) and 0 otherwise, so the product is non-zero only if <em>every</em> observation lies below \(\theta\):</p>
+<p>\(L(\theta) = \begin{cases}\theta^{-n}, & \theta \geq \max_i x_i\\ 0, & \theta &lt; \max_i x_i.\end{cases}\)</p>
+<p><em>(b) Why calculus fails, and the answer.</em> On the region where \(L\) is non-zero, \(L'(\theta) = -n\theta^{-n-1}\), which is strictly negative and never zero: there is no stationary point, so setting the derivative to zero yields nothing. The function is discontinuous at \(\theta = \max_i x_i\), jumping from 0 to its largest value there and decreasing thereafter. Reading the shape: the maximum is at the left edge of the permitted region,</p>
+<p>\(\hat{\theta} = \max_i x_i = M\).</p>
+<p><em>(c) Bias and correction.</em> From <a href="lesson-02-estimators-properties.html">lesson 2</a>, \(E[M] = \frac{n}{n+1}\theta\), so the bias is \(-\frac{\theta}{n+1}\) — the MLE always understates, since no observation can exceed \(\theta\). The bias-corrected estimator is \(\frac{n+1}{n}M\), which is unbiased and has the smaller MSE, \(\frac{\theta^2}{n(n+2)}\) against \(\frac{2\theta^2}{(n+1)(n+2)}\).</p>
+<p><em>(d) The failed condition.</em> Asymptotic normality requires the support of the density not to depend on the parameter; here the support is \([0,\theta]\), so the condition fails outright. The symptoms are visible: the MLE converges at rate \(1/n\) rather than \(1/\sqrt{n}\) (its MSE is of order \(n^{-2}\)), its limiting distribution is exponential rather than normal, and the Cramér–Rao bound — which would forbid an unbiased estimator from doing this well — does not apply. Practical consequence: standard errors and intervals computed from the information formula would be wrong, and the interval must be built from the exact distribution of \(M\) instead.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-statistical-inference" data-subject="statistics">
+<script type="application/json">
+{
+  "id": "fc-statistical-inference-l03-check",
+  "title": "Confidence check: maximum likelihood",
+  "questions": [
+    { "type": "mc",
+      "q": "The likelihood of 2 defaults in 5 loans at \\(p = 0.4\\) is \\(L(0.4) = 0.4^2(0.6)^3 = 0.03456\\). Which statement about this number is correct?",
+      "choices": ["It is the probability of the observed data if \\(p\\) were 0.4 — a function of \\(p\\) with the data fixed, and not a probability distribution over \\(p\\)", "It is the probability that \\(p\\) equals 0.4", "It is the probability that the next loan defaults", "It must integrate to 1 over \\(p\\), since it is built from probabilities"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "notation-misread", "probability-misinterpretation"],
+      "explain": "Likelihood reverses the usual reading: the data are fixed and the parameter varies. \\(L(0.4) = 0.03456\\) says the observed sequence had probability 0.03456 under a default probability of 0.4. It is not a probability about \\(p\\) — parameters are not random in this framework — and \\(L\\) does not integrate to 1 in \\(p\\): for this example \\(\\int_0^1 p^2(1-p)^3\\,dp = 1/60\\). Only RATIOS of likelihoods carry meaning, which is why the peak, not the height, is the estimate." },
+    { "type": "numeric",
+      "q": "Twelve monthly default counts sum to 24, modelled as iid Poisson\\((\\lambda)\\). Give the maximum-likelihood estimate of \\(\\lambda\\).",
+      "answer": 2, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\ell(\\lambda) = -n\\lambda + (\\sum_i x_i)\\ln\\lambda - \\sum_i \\ln(x_i!)\\), so \\(\\ell'(\\lambda) = -n + \\frac{\\sum_i x_i}{\\lambda} = 0\\) gives \\(\\hat{\\lambda} = \\bar{x} = 24/12 = 2\\). The second derivative \\(-\\sum_i x_i/\\lambda^2\\) is negative, so it is a maximum. Answering 24 reports the total rather than the rate per month." },
+    { "type": "mc",
+      "q": "Why is the log-likelihood maximised rather than the likelihood itself?",
+      "choices": ["Logarithms turn the product into a sum that differentiates term by term, avoid floating-point underflow, and — being strictly increasing — leave the maximiser unchanged", "Because the log-likelihood is a probability while the likelihood is not", "Because the likelihood can be negative and the logarithm fixes the sign", "Because maximising the likelihood gives a different, less accurate estimate"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "notation-misread", "notation-misread"],
+      "explain": "Three reasons, all practical: a sum differentiates term by term, whereas a product of \\(n\\) factors needs the product rule at every step; a product of thousands of probabilities underflows to zero in floating-point arithmetic while the sum of their logarithms is an ordinary number; and because \\(\\ln\\) is strictly increasing, \\(\\arg\\max \\ell = \\arg\\max L\\), so nothing is lost. The log-likelihood is not a probability, the likelihood is never negative, and the two maximisations give identical answers." },
+    { "type": "numeric",
+      "q": "For an iid Exponential\\((\\lambda)\\) sample of 10 durations with mean 4.0 days, give the maximum-likelihood estimate of the rate \\(\\lambda\\) (per day).",
+      "answer": 0.25, "tolerance": 0.005,
+      "pattern": "notation-misread",
+      "explain": "\\(\\ell(\\lambda) = n\\ln\\lambda - \\lambda\\sum_i x_i\\), so \\(\\ell'(\\lambda) = n/\\lambda - \\sum_i x_i = 0\\) gives \\(\\hat{\\lambda} = 1/\\bar{x} = 1/4.0 = 0.25\\), with \\(\\ell'' = -n/\\lambda^2 < 0\\) confirming the maximum. Answering 4 reports the mean duration, which is \\(1/\\lambda\\), not \\(\\lambda\\) — check the units: the rate is per day, the mean is in days. Note also that \\(\\hat{\\lambda}\\) is biased, with \\(E[\\hat\\lambda] = \\frac{n}{n-1}\\lambda\\)." },
+    { "type": "mc",
+      "q": "For an iid Uniform\\((0,\\theta)\\) sample, the maximum-likelihood estimate of \\(\\theta\\) is the sample maximum. Why does setting the derivative of the log-likelihood to zero fail to find it?",
+      "choices": ["The likelihood \\(\\theta^{-n}\\) is strictly decreasing wherever it is non-zero and jumps to zero below the sample maximum, so the maximum sits at a boundary with no stationary point", "The log-likelihood is not defined for the uniform distribution", "The derivative is zero everywhere, so it gives no information", "The sample maximum is not a statistic, so calculus cannot reach it"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "notation-misread", "notation-misread"],
+      "explain": "\\(L(\\theta) = \\theta^{-n}\\) for \\(\\theta \\geq \\max_i x_i\\) and 0 below it, because a value above \\(\\theta\\) is impossible under the model. On the permitted region the derivative \\(-n\\theta^{-n-1}\\) is strictly negative and never vanishes, so the peak is at the left-hand edge: \\(\\hat\\theta = \\max_i x_i\\). This is the standard example of a parameter-dependent support, which also breaks the regularity conditions for asymptotic normality — the estimator converges at rate \\(1/n\\) with an exponential limiting distribution." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Maximum likelihood picks the parameter value under which the data you actually observed would have been most probable. You write the joint probability of the sample as a product over observations, take logarithms so it becomes a sum — which also avoids underflow and leaves the maximiser unchanged — differentiate, solve the score equation, and check the second derivative is negative. For a Bernoulli sample that gives the sample proportion, for a Poisson it gives the sample mean, and for a normal it gives the sample mean and the variance with divisor \(n\) — which is biased downwards, a good reminder that likelihood optimises fit, not unbiasedness. The two properties I would want to mention are invariance, so the MLE of any function of a parameter is that function of the MLE, and asymptotic normality: under regularity conditions the MLE is consistent and approximately normal with variance one over \(n\) times the Fisher information, which is where the standard errors in any regression or GARCH output come from. The honest small print is that the regularity conditions can fail — a uniform on \((0,\theta)\) has a parameter-dependent support, so its MLE is the sample maximum, converges at rate \(1/n\) and is not asymptotically normal — and that for most real models the score equation has no closed form, so you maximise numerically and worry about local maxima."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#credit-risk">credit-risk scorecard</a> project is maximum likelihood end to end: a logistic model for the probability of default has no closed-form MLE, so the coefficients are found numerically by maximising exactly the Bernoulli log-likelihood derived above, with each observation's \(p\) made a function of the borrower's characteristics — and the standard errors printed alongside the coefficients come from the information matrix. The <a href="../../../projects.html#volatility-forecasting">volatility-forecasting</a> project is the other canonical case: GARCH models are estimated by maximising a normal log-likelihood whose variance term changes over time, and the numerical diagnostics of this lesson (scan first, multiple starting values, report the log-likelihood) are the difference between a fitted model and a converged-looking accident.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-04-confidence-intervals.html">Confidence intervals</a> — turning the point estimates and standard errors of this lesson into interval statements, with the coverage interpretation stated precisely and the \(t\)-distribution explained. Previous lesson: <a href="lesson-02-estimators-properties.html">Estimators and their properties</a>. The <a href="../statistical-inference.html">module hub</a> holds the overview, the checklist and the problem sets. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>statistics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="fc-statistical-inference-l03">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

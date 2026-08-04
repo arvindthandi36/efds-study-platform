@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unbounded integrands and failing expectations — EFDS Companion</title>
+<meta name="description" content="Type II improper integrals: the one-sided limit definition, the endpoint p-test derived, interior singularities and the error of integrating through them, comparison tests, the arcsine density's normalising constant, distributions whose mean does not exist, and quadrature that returns a finite number for a divergent integral.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/integration/lesson-10-improper-type-ii-and-failures" data-page-title="Unbounded integrands and failing expectations" data-crumbs="Foundation companion|foundation.html;Integration and its applications|content/foundation-companion/integration.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Unbounded integrands and failing expectations</h1>
+
+<h2>Learning objective</h2>
+<p>Handle the improper integrals whose trouble is <em>vertical</em> rather than horizontal: integrands that blow up at an endpoint or, worse, at a point buried inside the interval. You will define such integrals by one-sided limits, derive the endpoint \(p\)-test \(\bigl(\int_0^1 x^{-p}\,dx\) converges exactly when \(p&lt;1\bigr)\) and set it against the tail \(p\)-test it mirrors, use comparison and limit-comparison tests when no antiderivative is available, normalise a density that is infinite at both ends of its range, and diagnose the failure that matters most in finance — a distribution whose <em>mean does not exist</em>, and what that does to a risk report that quotes one anyway. The lesson closes with quadrature code that returns a confident finite number for an integral which diverges, and the two-line diagnostic that catches it.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson completes the plan topic <strong>improper-integrals</strong>, using <strong>limits</strong> and the <strong>ftc</strong> on every truncated piece, <strong>substitution</strong> in the applied example and <strong>python</strong> in the numerical section. It feeds <strong>probability</strong> and <strong>quant-finance-applications</strong> directly: the existence of an expectation is an improper-integral question, and this is the lesson where "the expectation exists" stops being a phrase and becomes something you can test. <a href="lesson-07-improper-integrals.html">Lesson 7</a> covered infinite intervals; this one covers infinite heights, and then the two combine.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Three reasons, in ascending order of consequence. First, <em>syllabus coverage</em>: unbounded integrands are standard first-year examination material, and they carry a signature trap — an interior singularity that the Fundamental Theorem of Calculus will happily be applied through, producing a plausible number that is wrong. An examiner who sets \(\int_{-1}^{1} x^{-2}\,dx\) is testing whether you look before you integrate.</p>
+<p>Second, <em>probability</em>. Several standard densities are unbounded at the edge of their support. The Beta family with parameters below one is infinite at \(0\), at \(1\), or at both; the arcsine density that arises as the limiting distribution of the fraction of time a symmetric random walk spends above its starting point is exactly the doubly-singular case; the chi-squared density with one degree of freedom is infinite at the origin. Every one of those densities integrates to \(1\) — but only because the singularities are mild enough, and checking that is a Type II calculation.</p>
+<p>Third, and most consequentially for finance, <em>the existence of moments</em>. A risk report that quotes an expected loss is asserting that a particular improper integral converges. <a href="lesson-07-improper-integrals.html">Lesson 7</a> met a Pareto tail with a finite mean and an infinite variance; this lesson meets the next rung down, where the mean itself fails to exist, and shows what that looks like in data: a sample average that never settles, drifting upward with sample size, dominated by whichever single observation happened to be the largest. Reinsurance losses, operational-risk losses, city sizes, wealth and the returns of some strategies all live close to that boundary. The mathematics is a two-line convergence test; the consequence is that an average computed from such data is a report about your sample size rather than about the world.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-07-improper-integrals.html">Lesson 7: improper integrals and convergence</a> — the limit definition, the tail \(p\)-test and the perpetuity example are assumed and are not repeated here.</li>
+<li><a href="lesson-02-antiderivatives-ftc.html">Lesson 2: antiderivatives and the FTC</a> — every truncated piece below is evaluated with the FTC, whose continuity hypothesis is the whole point of this lesson.</li>
+<li><a href="lesson-04-substitution.html">Lesson 4: substitution</a> and <a href="lesson-05-integration-by-parts.html">lesson 5: integration by parts</a> — used in the worked examples; the arcsine normalisation is a substitution.</li>
+<li>Limits at a point, including \(t\ln t \to 0\) and L'Hôpital's rule — check <em>limits</em> at level 2 or above on <a href="../../../plan.html">your main plan</a>.</li>
+<li><a href="lesson-08-densities-expected-values.html">Lesson 8: densities and expected values</a> for the applied half; <a href="lesson-09-monte-carlo-finance.html">lesson 9</a> for the Python conventions used in the numerical section.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-integration-l10"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Lesson 7 asked what happens when a region of area runs off to the right forever. This lesson asks what happens when the region runs off <em>upwards</em>. Picture the graph of \(1/\sqrt{x}\) between \(0\) and \(1\): as you move left towards the origin the curve climbs without limit, so the region under it is a spike of infinite height standing over a finite base. Infinite height no more forces infinite area than infinite length did. The spike is very thin where it is very tall, and whether the thinning beats the climbing is the whole question.</p>
+<p>The honest technique is the same evasion as before: never stand at the bad point. Cut the region at \(x = t\) for some small positive \(t\), where the integrand is bounded and continuous and the FTC applies with no small print, compute that area exactly, and then let \(t\) slide towards the singularity. If the running area approaches a finite limit, the improper integral converges to it; if it grows without bound, the integral diverges. "Improper" continues to mean "an ordinary integral wrapped in a limit" — only the direction from which the limit approaches has changed.</p>
+<p>Two features of the vertical case have no counterpart in lesson 7, and both cause damage. The first is <em>invisibility</em>. An infinite limit of integration is printed on the integral sign; a singular integrand is not printed anywhere. \(\int_0^1 x^{-1/2}\,dx\) and \(\int_0^1 x^{1/2}\,dx\) look equally routine, and only one of them is improper. The second is <em>interiority</em>. The bad point can sit strictly between the limits, where a mechanical antiderivative-and-substitute will sail straight through it and return a number. That number is not an approximation to the truth; it is unrelated to the truth, and it can even be negative for a strictly positive integrand — which is the tell.</p>
+<p>The pay-off for the extra care is a precise vocabulary for a question that finance keeps asking without noticing. When someone writes \(\mathbb{E}[X]\), they have written an improper integral and asserted its convergence. Sometimes the assertion is false. When it is false, the arithmetic that computes an average from data does not stop working — it keeps returning numbers, which is exactly why the failure is dangerous.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Type II improper integral, singularity at the left endpoint.</strong> Let \(f\) be continuous on \((a, b]\) and unbounded as \(x \to a^{+}\). Define</p>
+$$\int_a^b f(x)\,dx \;=\; \lim_{t \to a^{+}} \int_t^b f(x)\,dx ,$$
+<p>and say the integral <em>converges</em> when this limit exists and is finite; otherwise it <em>diverges</em>. Symmetrically, if \(f\) is continuous on \([a, b)\) and unbounded as \(x \to b^{-}\), define \(\int_a^b f = \lim_{s \to b^{-}} \int_a^s f\).</p>
+<p><strong>Singularity at an interior point.</strong> If \(f\) is unbounded near a point \(c\) with \(a &lt; c &lt; b\), the integral is defined only through the split</p>
+$$\int_a^b f(x)\,dx \;=\; \lim_{s \to c^{-}} \int_a^{s} f(x)\,dx \;+\; \lim_{t \to c^{+}} \int_{t}^{b} f(x)\,dx ,$$
+<p>and it converges <strong>only if both limits exist and are finite separately</strong>. The two limits are taken independently: \(s\) and \(t\) are not tied together. Several singularities are handled by splitting until each piece has exactly one, at an endpoint.</p>
+<p><strong>Mixed type.</strong> An integral may be improper at both ends and for both reasons — \(\int_0^{\infty} x^{-1/2}e^{-x}\,dx\) is unbounded at \(0\) and infinite in extent. Split at any convenient interior point (here \(x = 1\)) and require every piece to converge.</p>
+<p><strong>The endpoint \(p\)-test.</strong> For \(a &lt; b\) and \(p &gt; 0\),</p>
+$$\int_a^b \frac{dx}{(x-a)^{p}} \quad \text{converges} \iff p &lt; 1, \qquad \text{with value } \frac{(b-a)^{1-p}}{1-p} .$$
+<p>Mirror form at the upper endpoint: \(\int_a^b (b-x)^{-p}\,dx\) obeys the same rule. Contrast the tail test of <a href="lesson-07-improper-integrals.html">lesson 7</a>: \(\int_1^{\infty} x^{-p}dx\) converges exactly when \(p &gt; 1\). Both fail at \(p = 1\).</p>
+<p><strong>Absolute convergence and the existence of an expectation.</strong> For a random variable \(X\) with density \(f\), the expectation is <em>defined</em> to exist only when \(\int |x| f(x)\,dx &lt; \infty\). If that integral diverges, \(\mathbb{E}[X]\) does not exist — even when a symmetry argument seems to offer the answer \(0\) — because the positive and negative parts are each infinite and their difference is not defined.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Before writing a single antiderivative, run a two-second scan of the integrand across the closed interval and ask where it could be unbounded. The complete list of suspects at this level:</p>
+<ul>
+<li><strong>Any denominator that can vanish</strong> — including one hidden inside a root or a power, as in \((3-x)^{-2/3}\), and including one that vanishes at an <em>interior</em> point, which is the case examiners set.</li>
+<li><strong>Any negative power of a factor that vanishes</strong>: \(x^{-p}\), \((x-a)^{-p}\), \((b-x)^{-p}\) with \(p &gt; 0\).</li>
+<li><strong>\(\ln\) of something that reaches zero</strong>: \(\ln x\) at \(x = 0\), \(\ln(1-x)\) at \(x = 1\). These diverge to \(-\infty\), gently.</li>
+<li><strong>\(\tan\) and \(\sec\)</strong> at odd multiples of \(\pi/2\), and any composite that reaches one of them.</li>
+</ul>
+<p>Having found a suspect at \(c\), classify how bad it is by comparing with a power: near \(c\), does the integrand behave like \((x-c)^{-p}\), and for which \(p\)? If \(p &lt; 1\) the singularity is integrable, if \(p \geq 1\) it is not, and the comparison tests below make that rough reasoning exact. A logarithmic blow-up is milder than <em>every</em> power singularity and is always integrable. A second recognition layer, for probability questions: whenever a question asks for a normalising constant, a mean or a variance, the first move is to locate the singular points of the integrand — at the ends of the support and at infinity — before any integration.</p>
+
+<h2>Formula / method</h2>
+<div class="box method">
+<ol>
+<li><strong>Scan and list every bad point</strong> in the closed interval: infinite endpoints, zeros of denominators, log and tangent singularities. Write them down explicitly, including interior ones.</li>
+<li><strong>Split</strong> the integral so that every piece has exactly one bad point, sitting at one of its endpoints.</li>
+<li><strong>Verdict first if that is all that is asked.</strong> Near the bad point, compare with the appropriate benchmark: \((x - c)^{-p}\) at a finite singularity (need \(p &lt; 1\)), \(x^{-p}\) at infinity (need \(p &gt; 1\)), \(e^{-\lambda x}\) at infinity (always converges). Use the limit-comparison test to make "behaves like" precise.</li>
+<li><strong>Truncate</strong>: replace the bad endpoint by a parameter, \(t \to c^{+}\) or \(s \to c^{-}\), so that the FTC applies on the closed remainder.</li>
+<li><strong>Integrate exactly</strong> on the truncated interval, using any technique.</li>
+<li><strong>Take the one-sided limit</strong>, naming the standard fact used: \(t^{q} \to 0\) for \(q &gt; 0\); \(\ln t \to -\infty\); \(t \ln t \to 0\) (L'Hôpital); \(t^{q}\ln t \to 0\) for \(q &gt; 0\).</li>
+<li><strong>Combine</strong>: the original integral converges only if <em>every</em> piece converges, and then equals the sum. One divergent piece condemns the whole integral, whatever the others do.</li>
+<li><strong>Sanity checks.</strong> A positive integrand cannot yield a negative or a smaller-than-a-subregion answer. A density must integrate to exactly \(1\). If a numerical routine disagrees with your verdict, refine the grid and watch whether its answer settles or drifts — see the code section.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Classify each integral as proper, Type I improper, Type II improper, or both — and, for the Type II cases, say where the bad point is. (a) \(\int_0^4 \frac{dx}{\sqrt{x}}\); (b) \(\int_1^{\infty}\frac{dx}{x^3}\); (c) \(\int_0^2 \frac{dx}{x-1}\); (d) \(\int_0^{\infty}\frac{dx}{\sqrt{x}\,(1+x)}\); (e) \(\int_0^1 x\ln x\,dx\).</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Type II, bad point at the left endpoint \(x = 0\), where \(x^{-1/2}\to\infty\).</p>
+<p>(b) Type I only: the integrand is continuous on \([1,\infty)\) and the trouble is the infinite upper limit.</p>
+<p>(c) Type II with the bad point <em>inside</em> the interval, at \(x = 1\) — the case that must be split before anything else happens. (It diverges: each half behaves like \(p = 1\).)</p>
+<p>(d) Both: unbounded at \(x = 0\) like \(x^{-1/2}\), and infinite in extent, where the integrand decays like \(x^{-3/2}\). Split at \(x = 1\); both pieces converge, one by the endpoint test (\(p = \tfrac12 &lt; 1\)) and one by the tail test (\(p = \tfrac32 &gt; 1\)).</p>
+<p>(e) Proper in the sense that matters, though it needs care: \(\ln x \to -\infty\) at \(0\), so the integrand is formally unbounded — but \(x\ln x \to 0\), so the integrand extends continuously to \([0,1]\) with value \(0\) at the origin, and the integral is an ordinary one. Treating it as Type II does no harm and gives the same value, \(-\tfrac14\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Deriving the endpoint p-test, and why it mirrors the tail test</h2>
+<p>Everything in the recognition rule rests on one computation, done once with a general exponent. Take the model case \(\int_0^1 x^{-p}\,dx\) with \(p &gt; 0\), so the integrand is unbounded at the left endpoint.</p>
+<p><em>Case \(p \neq 1\).</em> An antiderivative of \(x^{-p}\) is \(\dfrac{x^{1-p}}{1-p}\) by the power rule, valid because \(1 - p \neq 0\). Truncate at \(t \in (0,1)\), where the integrand is continuous and the FTC applies:</p>
+$$\int_t^1 x^{-p}\,dx = \left[\frac{x^{1-p}}{1-p}\right]_t^1 = \frac{1}{1-p} - \frac{t^{1-p}}{1-p} .$$
+<p>Now take \(t \to 0^{+}\), and the exponent decides the outcome:</p>
+<ul>
+<li>If \(p &lt; 1\), then \(1 - p &gt; 0\) and \(t^{1-p} \to 0\). The limit is \(\dfrac{1}{1-p}\): <strong>convergent</strong>.</li>
+<li>If \(p &gt; 1\), then \(1 - p &lt; 0\), so \(t^{1-p} = t^{-(p-1)} \to +\infty\) and the second term diverges to \(-\infty\) times a negative constant, that is to \(+\infty\): <strong>divergent</strong>.</li>
+</ul>
+<p><em>Case \(p = 1\).</em> The power rule is inapplicable; the antiderivative is \(\ln x\):</p>
+$$\int_t^1 \frac{dx}{x} = \bigl[\ln x\bigr]_t^1 = -\ln t \longrightarrow +\infty \quad \text{as } t \to 0^{+} .$$
+<p><strong>Divergent</strong>, and the boundary case belongs to the divergent side. Collecting the three cases gives the test as stated, and the shift to a general interval is one substitution: putting \(u = x - a\) turns \(\int_a^b (x-a)^{-p}dx\) into \(\int_0^{b-a} u^{-p}du\), which by the same computation equals \(\dfrac{(b-a)^{1-p}}{1-p}\) when \(p &lt; 1\).</p>
+<p><strong>Why the two \(p\)-tests point in opposite directions.</strong> Set them side by side:</p>
+$$\int_0^1 \frac{dx}{x^{p}} \;\text{ converges} \iff p &lt; 1, \qquad\qquad \int_1^{\infty} \frac{dx}{x^{p}} \;\text{ converges} \iff p &gt; 1 .$$
+<p>The same family of curves, the same exponent, opposite verdicts — because the danger is at opposite ends. Near zero the integrand is large and the interval is short, so survival requires the spike to be <em>mild</em>: a small \(p\). Out at infinity the integrand is small and the interval is endless, so survival requires the decay to be <em>fast</em>: a large \(p\). The function \(1/x\) is the unique power that fails both tests, which is why \(\int_0^{\infty} dx/x\) diverges at both ends and why \(\ln\) — its antiderivative — is the function that grows to infinity more slowly than any positive power while still reaching it.</p>
+<p>A memorable consequence: no single power of \(x\) is integrable over the whole of \((0,\infty)\). Any density on \((0,\infty)\) with a power-law spike at the origin must therefore change its behaviour somewhere in the middle, which is precisely what the \(x^{-1/2}e^{-x}\) shape of the chi-squared density with one degree of freedom does — spike mild enough at \(0\), exponential decay at infinity.</p>
+
+<h2>Comparison and limit comparison</h2>
+<p>Most integrands have no elementary antiderivative, and a convergence verdict must then be reached without computing anything. Two tests do that work; both are stated for a singularity at \(c\) and hold verbatim for tails.</p>
+<div class="box def">
+<p><strong>Comparison test.</strong> Suppose \(0 \leq f(x) \leq g(x)\) for all \(x\) in \((c, b]\). Then: if \(\int_c^b g\) converges, so does \(\int_c^b f\); and if \(\int_c^b f\) diverges, so does \(\int_c^b g\).</p>
+<p><strong>Limit comparison test.</strong> Suppose \(f, g &gt; 0\) near \(c\) and \(\displaystyle\lim_{x\to c^{+}} \frac{f(x)}{g(x)} = L\) with \(0 &lt; L &lt; \infty\). Then \(\int_c^b f\) and \(\int_c^b g\) either both converge or both diverge.</p>
+</div>
+<p><em>Why the comparison test holds.</em> Write \(F(t) = \int_t^b f\) for \(t \in (c, b]\). Because \(f \geq 0\), \(F\) increases as \(t\) decreases towards \(c\) — the region only grows. A monotone quantity has exactly two possible fates: it approaches a finite ceiling, or it grows without bound. If \(\int_c^b g\) converges to \(G\), then \(F(t) \leq \int_t^b g \leq G\) for every \(t\), so \(F\) is bounded above and must approach a finite limit. That is convergence. The second half is the contrapositive of the first with the roles of \(f\) and \(g\) exchanged. The monotone-bounded step is doing all the work, and it is exactly why both tests require the integrands to be non-negative near the bad point. ∎</p>
+<p><em>Why limit comparison follows.</em> If \(f/g \to L &gt; 0\), then for \(x\) close enough to \(c\) the ratio lies between \(L/2\) and \(2L\), so \(\tfrac{L}{2}g(x) \le f(x) \le 2L\,g(x)\) there. Apply the comparison test in each direction on that shrunken interval; the finite remainder of the interval contributes an ordinary, finite integral and cannot change a verdict. ∎</p>
+<p><strong>Using it.</strong> The benchmark \(g\) is almost always a power. Three specimens:</p>
+<ul>
+<li>\(\displaystyle\int_0^1 \frac{\sin x}{x^{3/2}}\,dx\). Near \(0\), \(\sin x \approx x\), so take \(g(x) = x^{-1/2}\): the ratio \(\dfrac{\sin x / x^{3/2}}{x^{-1/2}} = \dfrac{\sin x}{x} \to 1\), a finite non-zero limit. Since \(\int_0^1 x^{-1/2}dx\) converges (\(p = \tfrac12 &lt; 1\)), so does the original. (Its value, to four decimal places by numerical quadrature, is \(1.9352\) — but the test settled existence without it.)</li>
+<li>\(\displaystyle\int_0^1 \frac{e^{x}}{x}\,dx\). Near \(0\), \(e^x \to 1\), so compare with \(g(x) = 1/x\): the ratio tends to \(1\). Since \(\int_0^1 dx/x\) diverges, so does this. Direct comparison is available too: \(e^x \geq 1\) on \([0,1]\), so the integrand is at least \(1/x\).</li>
+<li>\(\displaystyle\int_0^{1/2} \frac{dx}{x\,(\ln x)^{2}}\). No power comparison decides this: the integrand is bigger than \(x^{-p}\) for every \(p&lt;1\) near \(0\) and smaller than \(x^{-1}\). Compute instead, with \(u = \ln x\), \(du = dx/x\): the integral becomes \(\int u^{-2}du = -1/u\), so \(\int_t^{1/2} \frac{dx}{x(\ln x)^2} = \left[-\frac{1}{\ln x}\right]_t^{1/2} = -\frac{1}{\ln(1/2)} + \frac{1}{\ln t} = \frac{1}{\ln 2} + \frac{1}{\ln t}\), and \(1/\ln t \to 0\) as \(t \to 0^{+}\). It <strong>converges</strong>, to \(1/\ln 2 \approx 1.4427\). The moral: the \(p\)-test is a sufficient toolkit for powers, not a complete theory of singularities, and the logarithm is the standard counter-example on both sides of the boundary.</li>
+</ul>
+</div>
+
+<h2>Central worked example — a logarithmic singularity</h2>
+<p><strong>Evaluate \(\displaystyle\int_0^1 \ln x\,dx\).</strong> This is the example to have at your fingertips: it is Type II, its singularity is at an endpoint, it needs parts inside a limit, and its limit step uses the standard fact \(t \ln t \to 0\).</p>
+<p><em>Step 1 — scan and classify.</em> The interval \([0,1]\) is finite, so there is no Type I issue. The integrand \(\ln x\) is continuous on \((0,1]\) but \(\ln x \to -\infty\) as \(x \to 0^{+}\): unbounded at the left endpoint, Type II. Note the sign: the integrand is negative throughout \((0,1)\), so a negative answer is expected and the positivity sanity check does not apply here.</p>
+<p><em>Step 2 — truncate.</em> For \(t \in (0,1)\) the integrand is continuous on \([t, 1]\) and the FTC applies without qualification:</p>
+$$\int_0^1 \ln x\,dx = \lim_{t \to 0^{+}} \int_t^1 \ln x\,dx .$$
+<p><em>Step 3 — antiderivative by parts.</em> Take \(u = \ln x\) and \(dv = dx\), so \(du = \tfrac{1}{x}dx\) and \(v = x\). Then</p>
+$$\int \ln x\,dx = x\ln x - \int x \cdot \frac{1}{x}\,dx = x\ln x - \int 1\,dx = x\ln x - x .$$
+<p>Check by differentiating, product rule: \(\dfrac{d}{dx}(x\ln x - x) = \ln x + x\cdot\tfrac1x - 1 = \ln x + 1 - 1 = \ln x\) ✓.</p>
+<p><em>Step 4 — evaluate on the truncated interval.</em></p>
+$$\int_t^1 \ln x\,dx = \bigl[x\ln x - x\bigr]_t^1 = \bigl(1\cdot\ln 1 - 1\bigr) - \bigl(t\ln t - t\bigr) = -1 - t\ln t + t .$$
+<p><em>Step 5 — take the limit, naming the fact.</em> As \(t \to 0^{+}\): \(t \to 0\), and \(t\ln t \to 0\) because \(t \ln t = \dfrac{\ln t}{1/t}\) is an \(\tfrac{-\infty}{\infty}\) form to which L'Hôpital's rule applies —</p>
+$$\lim_{t\to 0^{+}} \frac{\ln t}{1/t} = \lim_{t\to 0^{+}} \frac{1/t}{-1/t^{2}} = \lim_{t\to 0^{+}} (-t) = 0 .$$
+<p>Powers beat logarithms: the factor \(t\) shrinks faster than \(\ln t\) grows. Therefore</p>
+$$\int_0^1 \ln x\,dx = \lim_{t\to 0^{+}}\bigl(-1 - t\ln t + t\bigr) = -1 - 0 + 0 = -1 .$$
+<p><em>Step 6 — read the answer.</em> The region between the curve and the axis on \((0,1)\) has area exactly \(1\), counted negative because the curve lies below the axis. An unbounded region with area \(1\): the logarithm's climb to \(-\infty\) is slow enough to survive integration — as the comparison discussion predicted, since \(|\ln x|\) is eventually smaller than \(x^{-p}\) for every \(p &gt; 0\).</p>
+<p><em>Step 7 — a use for it.</em> This integral is the entire content of the entropy of a uniform distribution and appears whenever a log-likelihood is integrated against a uniform density; it also gives \(\int_0^1 x\ln x\,dx = -\tfrac14\) by the same route with \(u = \ln x, dv = x\,dx\), which is the checkpoint answer above.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Evaluate \(\displaystyle\int_0^1 x^{-3/4}\,dx\) from the definition (truncate, integrate, take the limit) and then confirm it against the endpoint \(p\)-test formula. What is the largest \(p\) for which \(\int_0^1 x^{-p}dx\) is finite?</p>
+<details><summary>Check your answer</summary><div>
+<p><em>From the definition.</em> An antiderivative of \(x^{-3/4}\) is \(\dfrac{x^{1/4}}{1/4} = 4x^{1/4}\). For \(t\in(0,1)\), \(\displaystyle\int_t^1 x^{-3/4}dx = \bigl[4x^{1/4}\bigr]_t^1 = 4 - 4t^{1/4}\). As \(t \to 0^{+}\), \(t^{1/4}\to 0\), so the integral converges to \(4\).</p>
+<p><em>From the test.</em> \(p = \tfrac34 &lt; 1\), so it converges with value \(\dfrac{1}{1-p} = \dfrac{1}{1/4} = 4\) ✓.</p>
+<p><em>The boundary.</em> There is no largest \(p\): the condition is the strict inequality \(p &lt; 1\), and the value \(\tfrac{1}{1-p}\) grows without bound as \(p\) approaches \(1\) from below (at \(p = 0.99\) the integral is \(100\)). At \(p = 1\) itself the integral diverges. A convergent integral can be arbitrarily large — convergence is about being finite, not about being small.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Intermediate example — a singularity at the upper endpoint, and its divergent sibling</h2>
+<p><strong>Evaluate \(\displaystyle\int_0^3 \frac{dx}{(3-x)^{2/3}}\), then decide \(\displaystyle\int_0^3 \frac{dx}{(3-x)^{4/3}}\).</strong> The pair differs only in an exponent and lands on opposite sides of the test.</p>
+<p><em>Step 1 — scan.</em> Both integrands are continuous on \([0,3)\) and blow up as \(x \to 3^{-}\), because \(3 - x \to 0^{+}\) with a negative power. Type II at the <em>upper</em> endpoint.</p>
+<p><em>Step 2 — predict with the test.</em> Writing \(u = 3 - x\), the first integrand is \(u^{-2/3}\) with \(p = \tfrac23 &lt; 1\) (convergent) and the second is \(u^{-4/3}\) with \(p = \tfrac43 &gt; 1\) (divergent). Now confirm by computation.</p>
+<p><em>Step 3 — truncate the first.</em> For \(s \in (0,3)\), on \([0,s]\) the integrand is continuous:</p>
+$$\int_0^3 (3-x)^{-2/3}dx = \lim_{s\to 3^{-}} \int_0^{s} (3-x)^{-2/3}\,dx .$$
+<p><em>Step 4 — antiderivative.</em> Substitute \(u = 3 - x\), so \(du = -dx\):</p>
+$$\int (3-x)^{-2/3}dx = -\int u^{-2/3}du = -\frac{u^{1/3}}{1/3} = -3u^{1/3} = -3(3-x)^{1/3} .$$
+<p>Differentiate to check, chain rule: \(\dfrac{d}{dx}\bigl[-3(3-x)^{1/3}\bigr] = -3\cdot\tfrac13(3-x)^{-2/3}\cdot(-1) = (3-x)^{-2/3}\) ✓.</p>
+<p><em>Step 5 — evaluate and take the limit.</em></p>
+$$\int_0^{s}(3-x)^{-2/3}dx = \bigl[-3(3-x)^{1/3}\bigr]_0^{s} = -3(3-s)^{1/3} + 3\cdot 3^{1/3} .$$
+<p>As \(s \to 3^{-}\), \((3-s)^{1/3} \to 0\), so the integral converges to</p>
+$$3\cdot 3^{1/3} = 3^{4/3} \approx 4.3267 \ \ (\text{4 d.p.}) .$$
+<p><em>Step 6 — the sibling.</em> With exponent \(\tfrac43\), the antiderivative is \(\int (3-x)^{-4/3}dx = 3(3-x)^{-1/3}\), so</p>
+$$\int_0^{s}(3-x)^{-4/3}dx = \bigl[3(3-x)^{-1/3}\bigr]_0^{s} = \frac{3}{(3-s)^{1/3}} - \frac{3}{3^{1/3}} ,$$
+<p>and as \(s\to 3^{-}\) the first term grows without bound. <strong>Divergent</strong>, as the test promised. Both regions are infinitely tall; only the first is thin enough near the top to have finite area, and the exponent \(1\) is the dividing line.</p>
+
+<h2>Difficult example — the singularity inside</h2>
+<p><strong>(a) Evaluate \(\displaystyle\int_{-1}^{8} x^{-1/3}\,dx\), where \(x^{-1/3}\) means the real cube root. (b) Decide \(\displaystyle\int_{-1}^{3}\frac{dx}{(x-1)^{2}}\), and say what a mechanical application of the FTC would have produced.</strong></p>
+<p><em>(a) Step 1 — scan.</em> The integrand \(x^{-1/3}\) is defined and continuous for every \(x \neq 0\) (the real cube root of a negative number is negative, so \((-8)^{-1/3} = -\tfrac12\)), and it is unbounded on both sides of \(x = 0\) — to \(+\infty\) from the right and to \(-\infty\) from the left. The bad point is <em>interior</em>, so the definition requires a split at \(0\) before any integration.</p>
+<p><em>Step 2 — split and truncate each half independently.</em></p>
+$$\int_{-1}^{8} x^{-1/3}dx = \lim_{s\to 0^{-}}\int_{-1}^{s} x^{-1/3}dx \;+\; \lim_{t\to 0^{+}}\int_{t}^{8} x^{-1/3}dx .$$
+<p><em>Step 3 — the right-hand piece.</em> An antiderivative is \(\dfrac{x^{2/3}}{2/3} = \tfrac32 x^{2/3}\), so</p>
+$$\int_t^8 x^{-1/3}dx = \Bigl[\tfrac32 x^{2/3}\Bigr]_t^8 = \tfrac32\cdot 8^{2/3} - \tfrac32 t^{2/3} = \tfrac32 \cdot 4 - \tfrac32 t^{2/3} = 6 - \tfrac32 t^{2/3} \longrightarrow 6 ,$$
+<p>since \(t^{2/3}\to 0\). Convergent, by the endpoint test with \(p = \tfrac13 &lt; 1\).</p>
+<p><em>Step 4 — the left-hand piece.</em> The same antiderivative works, with \(x^{2/3} = \bigl(x^{1/3}\bigr)^2 \geq 0\) for negative \(x\) as well:</p>
+$$\int_{-1}^{s} x^{-1/3}dx = \Bigl[\tfrac32 x^{2/3}\Bigr]_{-1}^{s} = \tfrac32 s^{2/3} - \tfrac32 (-1)^{2/3} = \tfrac32 s^{2/3} - \tfrac32 \longrightarrow -\tfrac32 .$$
+<p>Negative, as it must be: on \((-1, 0)\) the integrand is negative.</p>
+<p><em>Step 5 — combine.</em> Both limits are finite, so the integral converges:</p>
+$$\int_{-1}^{8} x^{-1/3}dx = -\tfrac32 + 6 = \tfrac92 = 4.5 .$$
+<p>Here the mechanical route would have given the same number — the antiderivative \(\tfrac32 x^{2/3}\) is continuous at \(0\) — but that is luck, not licence. The split is what turns a lucky answer into a justified one, and part (b) shows the same reflex applied where the luck runs out.</p>
+<p><em>(b) Step 1 — scan.</em> The denominator vanishes at \(x = 1\), which lies strictly inside \([-1, 3]\). Type II with an interior singularity, and the integrand is strictly positive everywhere it is defined.</p>
+<p><em>Step 2 — split and test.</em> Near \(x = 1\) the integrand is exactly \((x-1)^{-2}\), so \(p = 2 \geq 1\) and each half diverges by the endpoint test. Confirm the right-hand half explicitly: an antiderivative is \(-\dfrac{1}{x-1}\), so for \(t \in (1,3)\),</p>
+$$\int_t^3 \frac{dx}{(x-1)^2} = \left[-\frac{1}{x-1}\right]_t^3 = -\frac{1}{2} + \frac{1}{t-1} \longrightarrow +\infty \ \text{ as } t \to 1^{+} .$$
+<p><em>Step 3 — verdict.</em> One divergent piece is enough: the integral <strong>diverges</strong>. There is no need to examine the other half (which also diverges).</p>
+<p><em>Step 4 — what the mechanical route produces.</em> Ignoring the singularity and substituting the endpoints into the antiderivative gives</p>
+$$\left[-\frac{1}{x-1}\right]_{-1}^{3} \overset{\text{WRONG}}{=} -\frac{1}{2} - \left(-\frac{1}{-2}\right) = -\frac{1}{2} - \frac{1}{2} = -1 .$$
+<p>A strictly positive integrand has apparently produced a negative area. The number \(-1\) is not an approximation to \(+\infty\); it is an artefact of applying a theorem outside its hypotheses. The FTC requires the integrand to be continuous on the closed interval of integration, and no amount of algebraic tidiness repairs a missing hypothesis.</p>
+<p><em>Step 5 — the principal value, and why it is a different object.</em> Some contexts define a <em>Cauchy principal value</em> by tying the two limits together — approaching the singularity at the same rate from both sides. For \(\int_{-1}^{1}\frac{dx}{x}\) that symmetric device returns \(0\), because the two infinite halves are exact mirror images and cancel at every stage. That number is a useful convention in signal processing and complex analysis, but it is <em>not</em> the value of the integral, which does not exist: it is an artefact of the particular pairing chosen, and pairing the limits differently (say \(t\) on the right against \(2t\) on the left) yields a different finite answer, namely \(\ln 2\). Unless a question explicitly asks for a principal value, "diverges" is the answer.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Decide, with reasons, whether each converges: (a) \(\int_0^2 \frac{dx}{(x-2)^{1/2}}\); (b) \(\int_{-1}^{1}\frac{dx}{x^{2/3}}\); (c) \(\int_0^1\frac{dx}{x^2+\sqrt{x}}\). Compute the value where it exists.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Singular at the upper endpoint with \(p = \tfrac12 &lt; 1\): converges. Antiderivative \(2(x-2)^{1/2}\) is awkward for \(x&lt;2\); write the integrand as \((2-x)^{-1/2}\) instead — the two agree in magnitude on \([0,2)\) and the intended integrand is the real-valued one. Then \(\int_0^{s}(2-x)^{-1/2}dx = \bigl[-2(2-x)^{1/2}\bigr]_0^{s} = -2(2-s)^{1/2} + 2\sqrt2 \to 2\sqrt2 \approx 2.8284\).</p>
+<p>(b) Interior singularity at \(0\) with \(p = \tfrac23 &lt; 1\), so both halves converge. Each equals \(\bigl[3x^{1/3}\bigr]\) evaluated over a unit length: \(\int_0^1 x^{-2/3}dx = 3\), and the left half is also \(3\) by the symmetry of \(x^{-2/3}\) (an even function). Total \(6\).</p>
+<p>(c) Singular at \(0\), where \(x^2\) is negligible beside \(\sqrt x\), so the integrand behaves like \(x^{-1/2}\). Limit comparison with \(g(x) = x^{-1/2}\): the ratio is</p>
+$$\frac{1/(x^{2}+\sqrt x)}{1/\sqrt x} = \frac{\sqrt x}{x^{2} + \sqrt x} = \frac{1}{x^{3/2}+1} \longrightarrow 1 \quad \text{as } x \to 0^{+},$$
+<p>a finite non-zero limit, where the middle step divided numerator and denominator by \(\sqrt x\). Since \(\int_0^1 x^{-1/2}dx\) converges, so does this one. No elementary antiderivative is needed, and none is offered — the question asked about existence, which is what the comparison tests are for.</p>
+</div></details>
+</div>
+
+<h2>Applied EFDS example — normalising a density that is infinite at both ends</h2>
+<p><strong>Show that \(f(x) = \dfrac{c}{\sqrt{x(1-x)}}\) on \((0,1)\) is a probability density for exactly one constant \(c\), find \(c\), and compute the mean.</strong> This is the Beta distribution with both parameters equal to \(\tfrac12\), known as the <em>arcsine</em> distribution. It is the limiting distribution of the fraction of time a symmetric random walk spends above its starting level — a result (Lévy's arcsine law) that surprises everyone who meets it, since the shape says the fraction is far more likely to be near \(0\) or near \(1\) than near \(\tfrac12\): a coin-flipping game spends most of its time with one player continuously ahead. It is also the Jeffreys prior for a binomial success probability, which is where a Bayesian first meets it.</p>
+<p><em>Step 1 — locate the singularities.</em> The integrand is unbounded at <em>both</em> endpoints: like \(x^{-1/2}\) as \(x \to 0^{+}\) (since \(1 - x \to 1\)) and like \((1-x)^{-1/2}\) as \(x \to 1^{-}\). Two bad points, so split at any interior point — \(\tfrac12\) is convenient — and require both pieces to converge. The endpoint test with \(p = \tfrac12 &lt; 1\) says both do, before any integration.</p>
+<p><em>Step 2 — the normalising integral, by substitution.</em> Compute \(I = \displaystyle\int_0^1 \frac{dx}{\sqrt{x(1-x)}}\). Substitute \(x = \sin^2\theta\), so that \(dx = 2\sin\theta\cos\theta\,d\theta\) and, for \(\theta\in\bigl(0,\tfrac{\pi}{2}\bigr)\),</p>
+$$\sqrt{x(1-x)} = \sqrt{\sin^2\theta\,(1-\sin^2\theta)} = \sqrt{\sin^2\theta\cos^2\theta} = \sin\theta\cos\theta ,$$
+<p>using \(\sin^2\theta + \cos^2\theta = 1\) and the positivity of both factors on that interval. The limits transform as \(x = 0 \Rightarrow \theta = 0\) and \(x = 1 \Rightarrow \theta = \tfrac{\pi}{2}\). Therefore</p>
+$$I = \int_0^{\pi/2} \frac{2\sin\theta\cos\theta}{\sin\theta\cos\theta}\,d\theta = \int_0^{\pi/2} 2\,d\theta = 2\cdot\frac{\pi}{2} = \pi .$$
+<p>The substitution has done something worth noticing: it converted an integrand that is unbounded at both ends into the constant \(2\). The infinite spikes were an artefact of the coordinate \(x\); in the coordinate \(\theta\) the distribution is uniform. (That is also the cleanest statement of the arcsine law: \(\theta\) is uniform on \([0,\pi/2]\) and \(x = \sin^2\theta\).)</p>
+<p><em>Step 3 — the normalising constant.</em> A density must satisfy \(\int_0^1 f = 1\), so \(c\,I = 1\) and</p>
+$$c = \frac{1}{\pi} \approx 0.3183 , \qquad f(x) = \frac{1}{\pi\sqrt{x(1-x)}} .$$
+<p>Uniqueness is immediate: \(cI = 1\) has exactly one solution because \(I\) is a fixed positive number.</p>
+<p><em>Step 4 — the mean.</em> \(\mathbb{E}[X] = \displaystyle\int_0^1 \frac{x\,dx}{\pi\sqrt{x(1-x)}}\). Under the same substitution \(x = \sin^2\theta\) the integrand's extra factor is \(x = \sin^2\theta\), so</p>
+$$\mathbb{E}[X] = \frac{1}{\pi}\int_0^{\pi/2} 2\sin^2\theta\,d\theta = \frac{1}{\pi}\int_0^{\pi/2}\bigl(1 - \cos 2\theta\bigr)\,d\theta = \frac{1}{\pi}\left[\theta - \frac{\sin 2\theta}{2}\right]_0^{\pi/2} = \frac{1}{\pi}\cdot\frac{\pi}{2} = \frac{1}{2} ,$$
+<p>using the double-angle identity \(2\sin^2\theta = 1 - \cos 2\theta\) and \(\sin\pi = 0\). The mean is \(\tfrac12\) by symmetry, as expected — but the symmetry argument was only <em>licensed</em> because the integral converges, which Step 1 established. The same route gives \(\mathbb{E}[X^2] = \tfrac38\) and hence \(\operatorname{Var}(X) = \tfrac38 - \tfrac14 = \tfrac18\).</p>
+<p><em>Step 5 — the modelling reading.</em> A density can be infinite at a point and still describe a perfectly ordinary random variable with a finite mean and variance. Infinite density is not infinite probability: \(P(X &lt; \varepsilon) = \int_0^{\varepsilon} f\) is small for small \(\varepsilon\) even though \(f\) is unbounded there. What the spike encodes is that outcomes pile up near the ends — for the random-walk interpretation, that a "fair" game rarely splits its lead evenly. Confusing the height of a density with a probability is the single most common misreading of continuous distributions, and this density is the cleanest cure for it.</p>
+
+<div class="full-only">
+<h2>Applied EFDS example — when the expectation does not exist</h2>
+<p>Everything so far has been a convergent surprise: unbounded things with finite integrals. The finance payload is the opposite case. Consider losses modelled by the Pareto tail</p>
+$$f(x) = \frac{1}{x^{2}} \quad (x \geq 1), \qquad f(x) = 0 \ \text{ otherwise} ,$$
+<p>the case \(\alpha = 1\) of the family in <a href="lesson-07-improper-integrals.html">lesson 7</a> (which took \(\alpha = 2\)).</p>
+<p><em>Step 1 — it is a genuine density.</em></p>
+$$\int_1^{\infty}\frac{dx}{x^{2}} = \lim_{b\to\infty}\left[-\frac1x\right]_1^{b} = \lim_{b\to\infty}\left(1 - \frac1b\right) = 1 \ \checkmark$$
+<p><em>Step 2 — the mean.</em></p>
+$$\mathbb{E}[X] = \int_1^{\infty} x\cdot\frac{1}{x^{2}}\,dx = \int_1^{\infty}\frac{dx}{x} = \lim_{b\to\infty}\ln b = \infty .$$
+<p>The tail \(p\)-test reaches the same verdict in one glance: the integrand decays like \(x^{-1}\), the boundary case, which fails. <strong>The mean does not exist.</strong> Since the variable is non-negative it is conventional to write \(\mathbb{E}[X] = +\infty\); for a two-sided variable the correct statement is that the expectation is undefined, because both the positive and the negative part are infinite.</p>
+<p><em>Step 3 — what does still exist.</em> Everything about this distribution is well behaved except its moments. Its cumulative distribution function is \(F(x) = 1 - 1/x\) for \(x \ge 1\), so:</p>
+<ul>
+<li>the median solves \(1 - 1/m = \tfrac12\), giving \(m = 2\) — finite, stable and estimable;</li>
+<li>the 99th percentile solves \(1 - 1/q = 0.99\), giving \(q = 100\); a Value-at-Risk quantile is perfectly well defined;</li>
+<li>the probability of exceeding any threshold \(K\) is \(P(X &gt; K) = 1/K\), an entirely ordinary number.</li>
+</ul>
+<p>So the distribution is not pathological in any operational sense. It is specifically the <em>average</em> that fails, and averages are what most risk reports quote.</p>
+<p><em>Step 4 — the truncated mean, which is what a cap really buys.</em> Suppose the exposure is capped at \(K\) (a policy limit, a circuit breaker, a maximum position). The capped variable is \(\min(X, K)\), and its mean is finite:</p>
+$$\mathbb{E}\bigl[\min(X,K)\bigr] = \int_1^{K} x\cdot\frac{dx}{x^{2}} \;+\; K\,P(X &gt; K) = \bigl[\ln x\bigr]_1^{K} + K\cdot\frac1K = \ln K + 1 .$$
+<p>Every term here is elementary, and the shape of the answer is the lesson. At \(K = 10^3\) the capped mean is \(\ln 1000 + 1 = 7.9078\); at \(K = 10^{6}\) it is \(\ln 10^{6} + 1 = 14.8155\). Raising the cap by a factor of a thousand not quite doubles the expected loss, and no finite cap ever produces the "true" mean, because there is not one. <strong>The number a model reports is a property of the cap, not of the risk.</strong> Two desks using the same distribution and different caps will disagree permanently, and neither is making an arithmetic error.</p>
+<p><em>Step 5 — what a sample average does.</em> With no population mean to converge to, the law of large numbers has nothing to offer. The sample mean of \(n\) draws does not settle: it drifts upward roughly in step with \(\ln n\), punctuated by jumps whenever a new record observation arrives, and a single largest observation typically accounts for a few per cent of the entire sample total — a share that does <em>not</em> shrink as the sample grows. The code section below demonstrates all three symptoms.</p>
+<p><em>Step 6 — the Cauchy case, where symmetry is a trap.</em> The Cauchy density</p>
+$$f(x) = \frac{1}{\pi\,(1+x^{2})}, \qquad x \in \mathbb{R},$$
+<p>is symmetric about \(0\), so it is tempting to declare \(\mathbb{E}[X] = 0\). Test the assertion properly, on the absolute value:</p>
+$$\int_{-\infty}^{\infty}\frac{|x|}{\pi(1+x^{2})}\,dx = \frac{2}{\pi}\int_0^{\infty}\frac{x\,dx}{1+x^{2}} = \frac{2}{\pi}\lim_{b\to\infty}\left[\tfrac12\ln(1+x^{2})\right]_0^{b} = \frac{1}{\pi}\lim_{b\to\infty}\ln(1+b^{2}) = \infty ,$$
+<p>where the substitution \(u = 1 + x^2\), \(du = 2x\,dx\) supplies the antiderivative. The positive and negative halves are each infinite, so \(\mathbb{E}[X]\) is <strong>undefined</strong> — not zero. The symmetry argument is an illegal cancellation of \(\infty - \infty\), exactly the interior-singularity error transplanted to the tails. (This is the same distribution whose sample mean, as <a href="../statistical-inference/lesson-01-sampling-distributions-clt.html">the sampling-distributions lesson</a> demonstrates, has the same distribution as a single observation, so averaging a thousand of them is no more informative than taking one.)</p>
+<p><em>Step 7 — the professional consequences.</em> Three habits follow, and they are the reason this section exists in a mathematics module.</p>
+<ul>
+<li><strong>Estimate the tail index before quoting a mean.</strong> A fitted \(\alpha\) near or below \(1\) is a statement that the mean does not exist; near or below \(2\), that the variance does not. Sample moments will report numbers regardless.</li>
+<li><strong>Prefer quantiles to moments in heavy-tailed settings.</strong> Medians, VaR levels and exceedance probabilities remain well defined and estimable when means do not — which is one reason regulatory risk measures are quantile-based.</li>
+<li><strong>Read every "expected" figure as a claim about convergence.</strong> Expected shortfall, expected loss given default, expected time to recovery: each is an improper integral, and each has a hypothesis you can check.</li>
+</ul>
+<p>The mathematics is the same \(p\)-test derived at the top of this page. The difference is only that the exponent is now estimated from data rather than given in the question.</p>
+</div>
+
+<h2>Python: when a numerical integral lies</h2>
+<p>Numerical integration evaluates the integrand at finitely many points and adds up weighted values. It has no concept of a limit, so it will return a number whether or not one exists. This section builds the diagnostic that separates the two cases. Every block below is executed in page order; later blocks may use names defined earlier.</p>
+<p><strong>Block 1 — the midpoint rule never sees the singularity.</strong> The midpoint rule evaluates \(f\) strictly inside each subinterval, so an endpoint singularity is never sampled and the sum is always finite. Watch what the two \(p\)-test cases do as the grid refines.</p>
+<pre><code># A midpoint Riemann sum never evaluates f at an endpoint, so it always
+# returns a number -- whether or not the improper integral exists.
+def midpoint(f, a, b, n):
+    h = (b - a) / n
+    return h * sum(f(a + (i + 0.5) * h) for i in range(n))
+
+print("     n   integral of x^-1/2   integral of x^-1")
+for n in [100, 1000, 10000, 100000]:
+    conv = midpoint(lambda x: x ** -0.5, 0.0, 1.0, n)   # true value 2
+    divg = midpoint(lambda x: 1.0 / x,   0.0, 1.0, n)   # divergent
+    print(f"{n:&gt;6}   {conv:&gt;18.6f}   {divg:&gt;16.6f}")
+
+print()
+print("successive differences, divergent case:")
+prev = None
+for n in [100, 1000, 10000, 100000]:
+    v = midpoint(lambda x: 1.0 / x, 0.0, 1.0, n)
+    if prev is not None:
+        print(f"  n = {n:&gt;6}: change = {v - prev:.6f}   (ln 10 = 2.302585)")
+    prev = v</code></pre>
+<pre class="expected-output">     n   integral of x^-1/2   integral of x^-1
+   100             1.939512           6.568684
+  1000             1.980871           8.871265
+ 10000             1.993951          11.173850
+100000             1.998087          13.476435
+
+successive differences, divergent case:
+  n =   1000: change = 2.302581   (ln 10 = 2.302585)
+  n =  10000: change = 2.302585   (ln 10 = 2.302585)
+  n = 100000: change = 2.302585   (ln 10 = 2.302585)</pre>
+<p><strong>What the output says.</strong> The convergent case settles: the error \(2 - \text{sum}\) falls as \(0.0605, 0.0191, 0.0061, 0.0019\) — shrinking by a factor of about \(\sqrt{10}\) each time, the rate you would expect for an \(x^{-1/2}\) spike. The divergent case also produces a perfectly respectable-looking number at every grid size, and a careless reader would report \(6.57\) as "the integral". But it never settles: each tenfold refinement adds another \(\ln 10 = 2.302585\), matching the exact asymptotic behaviour of the sum, which is \(\ln(4n) + \gamma\) with \(\gamma \approx 0.5772\) the Euler–Mascheroni constant. <strong>The diagnostic is the second table, not the first.</strong> Refine the grid; if the answer moves by a roughly constant amount each time you multiply \(n\) by ten, the integral is logarithmically divergent, and no grid will ever be fine enough.</p>
+<p><strong>Block 2 — an adaptive routine is cleverer, and still finite.</strong> <code>scipy.integrate.quad</code> is adaptive: it subdivides where the integrand is difficult, and it returns an estimate of its own error. On integrable singularities it is excellent. On a divergent integral it returns a number, a large error estimate and a warning — and the warning is the part people ignore.</p>
+<pre><code>import warnings
+from scipy.integrate import quad
+
+def report(label, f, a, b):
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        value, err = quad(f, a, b)
+        flag = "IntegrationWarning" if caught else "no warning"
+    print(f"{label:&lt;26} value = {value:&gt;12.6f}   error estimate = {err:&gt;10.3e}   [{flag}]")
+
+report("int_0^1 x^-1/2 dx", lambda x: x ** -0.5, 0.0, 1.0)                       # exact: 2
+report("int_0^3 (3-x)^-2/3 dx", lambda x: (3.0 - x) ** (-2.0/3.0), 0.0, 3.0)     # exact: 3^(4/3)
+report("int_0^1 [x(1-x)]^-1/2 dx", lambda x: (x * (1.0 - x)) ** -0.5, 0.0, 1.0)  # exact: pi
+report("int_0^1 x^-1 dx", lambda x: 1.0 / x, 0.0, 1.0)                           # DIVERGENT</code></pre>
+<pre class="expected-output">int_0^1 x^-1/2 dx          value =     2.000000   error estimate =  3.775e-15   [no warning]
+int_0^3 (3-x)^-2/3 dx      value =     4.326749   error estimate =  1.203e-11   [no warning]
+int_0^1 [x(1-x)]^-1/2 dx   value =     3.141593   error estimate =  6.208e-10   [no warning]
+int_0^1 x^-1 dx            value =    41.676841   error estimate =  9.351e+00   [IntegrationWarning]</pre>
+<p><strong>What the output says.</strong> The three convergent integrals are returned to high accuracy and agree with the exact values computed by hand above: \(2\), \(3^{4/3} = 4.326749\) and \(\pi = 3.141593\); each carries an error estimate at least ten orders of magnitude below its value, and no warning. The divergent one returns \(41.676841\) — a number printed to six decimal places with no meaning behind it. Two signals expose it. The reported error estimate is \(9.351\), larger than a fifth of the "answer" itself: a converged quadrature reports an error many orders of magnitude below its value, and this one does not. And an <code>IntegrationWarning</code> was raised, which in normal use is written to the error stream and scrolls past unread — the <code>catch_warnings</code> block above is there to make it visible. The exact number \(41.676841\) depends on the quadrature implementation and version (this output is from SciPy 1.18.0), which is itself the point: a genuine integral does not depend on which library computed it, so an answer that would change with the software is not an answer.</p>
+<p><strong>Block 3 — the interior singularity, where the grid grows the answer without bound.</strong></p>
+<pre><code># The interior singularity of 1/x^2 on [-1, 1]: midpoints straddle it and
+# never evaluate at zero, so the sum is finite for every n -- and grows with n.
+def midpoint(f, a, b, n):
+    h = (b - a) / n
+    return h * sum(f(a + (i + 0.5) * h) for i in range(n))
+
+print("int_-1^1 x^-2 dx   (true verdict: DIVERGENT)")
+for n in [100, 1000, 10000, 100000]:
+    v = midpoint(lambda x: x ** -2.0, -1.0, 1.0, n)
+    print(f"  n = {n:&gt;6}:  midpoint sum = {v:&gt;14.2f}   sum/n = {v/n:.4f}")
+print()
+print("the FTC applied straight through would give [-1/x] from -1 to 1 =", -1.0 - 1.0)</code></pre>
+<pre class="expected-output">int_-1^1 x^-2 dx   (true verdict: DIVERGENT)
+  n =    100:  midpoint sum =         491.48   sum/n = 4.9148
+  n =   1000:  midpoint sum =        4932.80   sum/n = 4.9328
+  n =  10000:  midpoint sum =       49346.02   sum/n = 4.9346
+  n = 100000:  midpoint sum =      493478.22   sum/n = 4.9348
+
+the FTC applied straight through would give [-1/x] from -1 to 1 = -2.0</pre>
+<p><strong>What the output says.</strong> Here the divergence is violent rather than logarithmic: the sum grows in direct proportion to \(n\), with the ratio settling at \(4.9348 = \pi^{2}/2\). Refining the grid by a factor of ten multiplies the "answer" by ten, which is about as unambiguous a divergence signal as numerical work provides. The last line is the analytic trap for comparison: the mechanical FTC calculation returns \(-2\), a negative number for a strictly positive integrand. Three routes, three different wrong answers (\(-2\), \(491\), \(493{,}478\)), one correct verdict — the integral does not exist. The lesson generalises: <em>a numerical answer that depends on the discretisation is not an answer</em>, and the only defence is to vary the discretisation deliberately and look.</p>
+<p><strong>Block 4 — a sample mean with nothing to converge to.</strong> The Pareto tail with \(\alpha = 1\) is drawn by inverse transform: if \(U\) is uniform on \((0,1)\) then \(X = 1/(1-U)\) has \(P(X &gt; x) = 1/x\), which is the distribution of Step 1 above. The block reports one run, then repeats the experiment 200 times at each sample size so the conclusion does not rest on a single lucky or unlucky sequence.</p>
+<pre><code>import math
+import numpy as np
+
+rng = np.random.default_rng(20260804)
+
+# Inverse transform for f(x) = x^-2 on [1, inf): the Pareto tail with alpha = 1,
+# whose mean integral int_1^inf dx/x diverges.
+def pareto1(size):
+    return 1.0 / (1.0 - rng.random(size))
+
+x = pareto1(1_000_000)
+g = rng.normal(1.0, 1.0, 1_000_000)     # control: a distribution with a real mean of 1
+
+print(" sample size    Pareto(1) mean    Normal(1,1) mean")
+for m in [1_000, 10_000, 100_000, 1_000_000]:
+    print(f"{m:&gt;12}   {x[:m].mean():&gt;15.4f}   {g[:m].mean():&gt;17.4f}")
+
+print()
+print("one run is erratic, so repeat the experiment 200 times at each size:")
+print(" sample size    median sample mean    ln(n) + 1")
+for m in [1_000, 10_000, 100_000]:
+    reps = [pareto1(m).mean() for _ in range(200)]
+    print(f"{m:&gt;12}   {np.median(reps):&gt;18.2f}   {math.log(m) + 1:&gt;10.2f}")
+
+print()
+print(f"sample median of the Pareto draws = {np.median(x):.4f}   (theory: 2)")
+print(f"largest single draw = {x.max():.0f}, which is {100 * x.max() / x.sum():.1f}% of the whole sample total")</code></pre>
+<pre class="expected-output"> sample size    Pareto(1) mean    Normal(1,1) mean
+        1000            7.0093              0.9965
+       10000            8.3466              0.9924
+      100000           11.8011              1.0023
+     1000000           12.8767              0.9999
+
+one run is erratic, so repeat the experiment 200 times at each size:
+ sample size    median sample mean    ln(n) + 1
+        1000                 8.64         7.91
+       10000                10.92        10.21
+      100000                13.32        12.51
+
+sample median of the Pareto draws = 1.9970   (theory: 2)
+largest single draw = 679052, which is 5.3% of the whole sample total</pre>
+<p><strong>What the output says.</strong> The control column is the picture of a working law of large numbers: the normal sample mean sits at \(1.00\) from a thousand observations onwards and stops moving. The Pareto column never stops moving — \(7.01, 8.35, 11.80, 12.88\) — and the replication study shows this is systematic rather than an unlucky draw: the typical sample mean tracks \(\ln n + 1\), which is exactly the truncated-mean formula \(\mathbb{E}[\min(X,K)] = \ln K + 1\) evaluated at a cap of about the largest observation a sample of size \(n\) produces. The sample mean is estimating the cap, not a population parameter. Two further diagnostics: the sample <em>median</em> lands at \(1.9970\) against a theoretical \(2\), so quantiles behave impeccably on the same data; and a single observation carries \(5.3\%\) of the entire million-observation total, which is the operational meaning of "no mean" — one number in the file moves the headline figure.</p>
+<p>Everything in these four blocks reduces to one rule: <em>numerical output is evidence about the algorithm until you have checked convergence</em>. Vary \(n\), read the error estimate, replicate the experiment. The analytic \(p\)-test tells you in advance which case you are in, which is why the mathematics comes first.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Integrating straight through an interior singularity.</strong> The signature error of this topic, and it is invisible unless you look for it: \(\int_{-1}^{3}(x-1)^{-2}dx\) has a perfectly good antiderivative, endpoints that substitute without complaint, and an answer of \(-1\) that no step of the algebra will reveal as nonsense. The FTC's hypothesis — continuity of the integrand on the <em>whole closed interval</em> — has failed at \(x=1\), and the conclusion is void. Two habits prevent it: scan every denominator for zeros between the limits before integrating, and check the sign of the answer against the sign of the integrand afterwards. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Using the wrong \(p\)-test, or forgetting which end you are at.</strong> "Converges when \(p &gt; 1\)" is the tail rule; at a finite singularity the rule is \(p &lt; 1\), and applying the tail rule to \(\int_0^1 x^{-1/2}dx\) declares a convergent integral divergent. The two are mirror images because the danger is at opposite ends — near zero you need a mild spike, out at infinity you need fast decay. Say out loud which end the trouble is at before quoting a rule. A related slip is treating \(p = 1\) as a convergent boundary: it fails at both ends, and it is the case that most often appears in an examination precisely because it is the boundary. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reporting a mean that does not exist.</strong> Symmetry does not create an expectation: for the Cauchy distribution \(\int |x| f(x)\,dx = \infty\), so \(\mathbb{E}[X]\) is undefined even though every histogram of the data looks reassuringly centred on zero. The same slip in applied clothing is quoting a sample average from heavy-tailed loss data as though it estimated something. The computation never fails — that is the danger — so the check must come from the model: estimate the tail index, or at minimum plot the running average and see whether it settles. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>All three traps are a single underlying habit: applying a formula whose hypotheses were never checked, because nothing in the notation displays them. An infinite limit of integration is written on the page; a singular integrand, an interior blow-up and a divergent moment are not. The formula for the mean, \(\int x f(x)dx\), looks identical whether it converges or not, and the numerical routine that computes it looks identical too. Under time pressure the eye reads the shape of the expression and the hand starts the antiderivative.</p>
+<p>The repair is a scan that happens <em>before</em> the technique is chosen and takes five seconds: <em>where could this integrand be infinite, and where could the interval be?</em> Write the answer down, even when the answer is "nowhere" — the written line is what turns the scan into a habit. Three self-detection signals then catch what the scan misses. First, sign: a positive integrand with a negative answer means a hypothesis failed, always. Second, magnitude: an answer smaller than a subregion you can bound by eye means the same. Third, stability: a numerical answer that moves systematically as the grid refines is not an answer, and the movement's pattern names the divergence — additive per decade of \(n\) is logarithmic, proportional to \(n\) is power-law.</p>
+<p>For the probability half, the reflex to install is different in kind. Whenever you write or read \(\mathbb{E}[\cdot]\), name the integral it abbreviates and ask whether it converges. In heavy-tailed applications, make the tail index part of the model output rather than an afterthought, and prefer quantile-based summaries whose existence is unconditional. The mistake-pattern ids to log are <code>conditions-ignored</code> for the calculus half and <code>probability-misinterpretation</code> for the modelling half; the diagnosis in both cases is the same sentence — the formula was used outside the region where it means anything.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Scan the closed interval for every bad point: infinite endpoints, zeros of denominators (including inside roots and powers), logarithms reaching zero, tangents. Write the list down.</li>
+<li>Split so that each piece has exactly one bad point, at an endpoint. Interior singularities are split first, never integrated through.</li>
+<li>If only a verdict is wanted, compare: \((x-c)^{-p}\) needs \(p &lt; 1\) at a finite singularity; \(x^{-p}\) needs \(p &gt; 1\) at infinity; \(p = 1\) fails at both. Use limit comparison to make "behaves like" precise; logarithmic blow-ups are always integrable.</li>
+<li>Otherwise truncate with a parameter, apply the FTC on the safe closed interval, then take the one-sided limit and name the fact used (\(t^{q}\to0\), \(\ln t\to-\infty\), \(t\ln t\to0\)).</li>
+<li>Convergence of the whole requires convergence of every piece; one divergent piece condemns the integral, and no cancellation between infinite pieces is permitted.</li>
+<li>Sanity-check the sign and the size. A positive integrand cannot give a negative answer.</li>
+<li>For probability: a density must integrate to exactly \(1\); an expectation exists only if \(\int|x|f(x)\,dx\) converges; quantiles exist regardless.</li>
+<li>For numerics: vary the grid deliberately, read the error estimate, and treat a drifting answer as a divergence signal rather than a precision problem.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Evaluate \(\displaystyle\int_0^4 \frac{dx}{\sqrt{4-x}}\) from the definition, showing the truncation and the limit.</li>
+<li>Decide with reasons whether \(\displaystyle\int_0^2 \frac{dx}{2-x}\) converges, and state the general rule your reason instantiates.</li>
+<li>Evaluate \(\displaystyle\int_{-1}^{1} \frac{dx}{x^{2/3}}\), taking care over the interior singularity, and state why the answer is twice a simpler integral.</li>
+<li>Determine whether \(\displaystyle\int_0^{1}\frac{dx}{x\,(\ln x)^{2}}\) converges; if it does, find its value. (Substitute \(u = \ln x\), and watch <em>both</em> endpoints.)</li>
+<li>A random variable has density \(f(x) = \dfrac{c}{\sqrt{x}}\) on \((0,1)\) and zero elsewhere. (a) Find \(c\). (b) Find \(\mathbb{E}[X]\). (c) Find \(\operatorname{Var}(X)\). (d) Find \(P\bigl(X &lt; \tfrac14\bigr)\) and comment on the relationship between the height of the density near \(0\) and that probability.</li>
+<li>Losses follow the density \(f(x) = 1.5\,x^{-2.5}\) for \(x \geq 1\). (a) Verify it is a density. (b) Show that \(\mathbb{E}[X]\) exists and compute it. (c) Show that \(\mathbb{E}[X^{2}]\) does not exist, and say what this implies about the sample standard deviation of loss data. (d) A cap \(K\) is imposed. Compute \(\mathbb{E}[\min(X,K)^{2}]\) and describe how it behaves as \(K\) grows.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1 — \(\int_0^4 (4-x)^{-1/2}dx\)</summary>
+<p><em>Scan.</em> The integrand is continuous on \([0,4)\) and unbounded as \(x\to4^{-}\), since \(4-x\to0^{+}\) with a negative power. Type II at the upper endpoint; predict convergence by the endpoint test, \(p = \tfrac12 &lt; 1\).</p>
+<p><em>Truncate.</em> \(\displaystyle\int_0^4 \frac{dx}{\sqrt{4-x}} = \lim_{s\to4^{-}}\int_0^{s}(4-x)^{-1/2}dx\).</p>
+<p><em>Antiderivative.</em> Substitute \(u = 4-x\), \(du = -dx\): \(\int (4-x)^{-1/2}dx = -\int u^{-1/2}du = -2u^{1/2} = -2\sqrt{4-x}\). Check by the chain rule: \(\frac{d}{dx}\bigl[-2(4-x)^{1/2}\bigr] = -2\cdot\tfrac12(4-x)^{-1/2}\cdot(-1) = (4-x)^{-1/2}\) ✓.</p>
+<p><em>Evaluate and take the limit.</em> \(\displaystyle\int_0^{s}(4-x)^{-1/2}dx = \bigl[-2\sqrt{4-x}\bigr]_0^{s} = -2\sqrt{4-s} + 2\sqrt4 = 4 - 2\sqrt{4-s}\). As \(s\to4^{-}\), \(\sqrt{4-s}\to0\), so the integral converges to \(4\).</p>
+<p><em>Cross-check with the formula.</em> \(\frac{(b-a)^{1-p}}{1-p} = \frac{4^{1/2}}{1/2} = 2\times2 = 4\) ✓.</p>
+</details>
+
+<details class="solution"><summary>Solution 2 — \(\int_0^2 \frac{dx}{2-x}\)</summary>
+<p><em>Scan.</em> Continuous on \([0,2)\), unbounded as \(x\to2^{-}\): Type II at the upper endpoint, with the integrand equal to \((2-x)^{-1}\), that is \(p = 1\).</p>
+<p><em>Verdict by the rule.</em> The endpoint \(p\)-test converges only for \(p &lt; 1\), and \(p = 1\) is the boundary case, which fails. So the integral <strong>diverges</strong>.</p>
+<p><em>Confirm by computation.</em> An antiderivative is \(-\ln|2-x|\) (chain rule check: \(\frac{d}{dx}\bigl[-\ln(2-x)\bigr] = -\frac{-1}{2-x} = \frac{1}{2-x}\) ✓). Then</p>
+$$\int_0^{s}\frac{dx}{2-x} = \bigl[-\ln(2-x)\bigr]_0^{s} = -\ln(2-s) + \ln 2 ,$$
+<p>and as \(s\to2^{-}\), \(\ln(2-s)\to-\infty\), so the expression grows without bound. Divergent.</p>
+<p><em>The general rule.</em> \(\int_a^b (b-x)^{-p}dx\) converges exactly when \(p &lt; 1\); the excluded boundary case \(p = 1\) is the one whose antiderivative is a logarithm, which is the structural reason it fails — logarithms grow to infinity, however slowly.</p>
+</details>
+
+<details class="solution"><summary>Solution 3 — \(\int_{-1}^{1} x^{-2/3}dx\)</summary>
+<p><em>Scan.</em> The integrand \(x^{-2/3} = \bigl(x^{1/3}\bigr)^{-2}\) is defined for all \(x\neq0\) and is positive on both sides (an even function, since the square kills the sign). It is unbounded at \(x = 0\), which is <em>interior</em>: split before integrating.</p>
+<p><em>Split.</em> \(\displaystyle\int_{-1}^{1}x^{-2/3}dx = \lim_{s\to0^{-}}\int_{-1}^{s}x^{-2/3}dx + \lim_{t\to0^{+}}\int_{t}^{1}x^{-2/3}dx\).</p>
+<p><em>Right-hand piece.</em> Antiderivative \(\dfrac{x^{1/3}}{1/3} = 3x^{1/3}\); so \(\int_t^1 x^{-2/3}dx = \bigl[3x^{1/3}\bigr]_t^1 = 3 - 3t^{1/3} \to 3\) as \(t\to0^{+}\). Convergent, consistent with \(p = \tfrac23 &lt; 1\) and with the formula \(\frac{1}{1-p} = \frac{1}{1/3} = 3\).</p>
+<p><em>Left-hand piece.</em> The same antiderivative applies: \(\int_{-1}^{s}x^{-2/3}dx = \bigl[3x^{1/3}\bigr]_{-1}^{s} = 3s^{1/3} - 3(-1)^{1/3} = 3s^{1/3} + 3 \to 3\) as \(s\to0^{-}\), because the real cube root of \(-1\) is \(-1\).</p>
+<p><em>Combine.</em> Both pieces converge, so the integral converges to \(3 + 3 = 6\).</p>
+<p><em>Why twice.</em> The integrand is even — \((-x)^{-2/3} = x^{-2/3}\) — and the interval is symmetric about the singularity, so the two halves are equal and the total is \(2\int_0^1 x^{-2/3}dx = 2\times3 = 6\). The symmetry shortcut is legitimate <em>here</em> only because each half was first shown to converge; the same shortcut applied to \(\int_{-1}^{1}x^{-2}dx\) would produce the false answer \(2\times\infty\) treated as a number.</p>
+</details>
+
+<details class="solution"><summary>Solution 4 — \(\int_0^1 \frac{dx}{x(\ln x)^2}\)</summary>
+<p><em>Scan — there are two bad points.</em> At \(x\to0^{+}\): \(1/x\to\infty\) while \((\ln x)^2\to\infty\), so the behaviour is not obvious and needs computation. At \(x\to1^{-}\): \(\ln x \to 0\), so \((\ln x)^{2}\to0\) and the integrand blows up here too. Split at a convenient interior point, say \(x = \tfrac12\).</p>
+<p><em>Antiderivative.</em> Substitute \(u = \ln x\), \(du = \dfrac{dx}{x}\): \(\displaystyle\int\frac{dx}{x(\ln x)^2} = \int \frac{du}{u^2} = -\frac1u = -\frac{1}{\ln x}\). Check by the chain rule: \(\frac{d}{dx}\bigl[-(\ln x)^{-1}\bigr] = (\ln x)^{-2}\cdot\frac1x\) ✓.</p>
+<p><em>Piece one, \(\int_0^{1/2}\).</em> \(\displaystyle\int_t^{1/2}\frac{dx}{x(\ln x)^2} = \left[-\frac{1}{\ln x}\right]_t^{1/2} = -\frac{1}{\ln(1/2)} + \frac{1}{\ln t} = \frac{1}{\ln 2} + \frac{1}{\ln t}\). As \(t\to0^{+}\), \(\ln t\to-\infty\) so \(1/\ln t\to0\), and the piece converges to \(\dfrac{1}{\ln 2} \approx 1.4427\).</p>
+<p><em>Piece two, \(\int_{1/2}^{1}\).</em> \(\displaystyle\int_{1/2}^{s}\frac{dx}{x(\ln x)^2} = \left[-\frac{1}{\ln x}\right]_{1/2}^{s} = -\frac{1}{\ln s} - \frac{1}{\ln 2}\). As \(s\to1^{-}\), \(\ln s\to0^{-}\), so \(-1/\ln s \to +\infty\): this piece <strong>diverges</strong>.</p>
+<p><em>Verdict.</em> One divergent piece condemns the whole integral: \(\int_0^1\frac{dx}{x(\ln x)^2}\) <strong>diverges</strong>. Note the trap the question was built around — the singularity at \(0\) is harmless (that was the convergent example in the comparison section, \(\int_0^{1/2} = 1/\ln 2\)) and the one at \(1\), which is quiet enough to overlook because \(\ln 1 = 0\) is not a visible denominator, is fatal. Scanning for <em>every</em> bad point, not the obvious one, is the entire discipline.</p>
+</details>
+
+<details class="solution"><summary>Solution 5 — the density \(c/\sqrt{x}\) on \((0,1)\)</summary>
+<p><em>(a) Normalising constant.</em> The integrand is unbounded at \(0\) with \(p = \tfrac12 &lt; 1\), so the integral exists. \(\displaystyle\int_0^1 \frac{c}{\sqrt x}dx = c\bigl[2\sqrt x\bigr]_{0^{+}}^{1} = c\,(2 - 0) = 2c\) — writing the evaluation properly, \(\lim_{t\to0^{+}}c(2 - 2\sqrt t) = 2c\). Setting \(2c = 1\) gives \(c = \tfrac12\), so \(f(x) = \dfrac{1}{2\sqrt x}\).</p>
+<p><em>(b) Mean.</em> \(\displaystyle\mathbb{E}[X] = \int_0^1 x\cdot\frac{1}{2\sqrt x}dx = \frac12\int_0^1 x^{1/2}dx = \frac12\left[\frac{x^{3/2}}{3/2}\right]_0^1 = \frac12\cdot\frac23 = \frac13\). (This integrand is bounded, so no limit is needed.) The mean sits below \(\tfrac12\), as it must for a density that piles mass near zero.</p>
+<p><em>(c) Variance.</em> \(\displaystyle\mathbb{E}[X^2] = \int_0^1 x^{2}\cdot\frac{1}{2\sqrt x}dx = \frac12\int_0^1 x^{3/2}dx = \frac12\cdot\frac{1}{5/2} = \frac15\). Then \(\operatorname{Var}(X) = \frac15 - \left(\frac13\right)^2 = \frac15 - \frac19 = \frac{9 - 5}{45} = \frac{4}{45} \approx 0.0889\).</p>
+<p><em>(d) A probability near the spike.</em> \(\displaystyle P\bigl(X&lt;\tfrac14\bigr) = \int_0^{1/4}\frac{dx}{2\sqrt x} = \bigl[\sqrt x\bigr]_0^{1/4} = \tfrac12\). Half the probability lies in the first quarter of the range, and yet the density is <em>infinite</em> at \(0\) while this probability is a modest \(0.5\), not \(1\) and certainly not infinite. Density is probability per unit length, and an infinite height over a vanishing width integrates to a finite amount — the same arithmetic as an infinitely tall region with finite area, which is what this lesson has been about throughout.</p>
+</details>
+
+<details class="solution"><summary>Solution 6 — a Pareto loss with \(\alpha = 1.5\)</summary>
+<p><em>(a) It is a density.</em> Non-negative on \([1,\infty)\) by inspection. Total mass: \(\displaystyle\int_1^{\infty}1.5\,x^{-2.5}dx = 1.5\left[\frac{x^{-1.5}}{-1.5}\right]_1^{b}\) evaluated in the limit \(= \lim_{b\to\infty}\bigl(-b^{-1.5} + 1\bigr) = 1\) ✓ (decay power \(2.5 &gt; 1\), so the tail test guaranteed convergence).</p>
+<p><em>(b) The mean exists.</em> \(\displaystyle\mathbb{E}[X] = \int_1^{\infty}x\cdot1.5x^{-2.5}dx = 1.5\int_1^{\infty}x^{-1.5}dx\). Decay power \(1.5 &gt; 1\): convergent. Value: \(1.5\left[\frac{x^{-0.5}}{-0.5}\right]_1^{\infty} = 1.5\times 2 = 3\). (General Pareto fact: \(\mathbb{E}[X] = \frac{\alpha}{\alpha-1} = \frac{1.5}{0.5} = 3\) ✓.)</p>
+<p><em>(c) The second moment does not.</em> \(\displaystyle\mathbb{E}[X^{2}] = 1.5\int_1^{\infty}x^{-0.5}dx\): decay power \(0.5 \leq 1\), so by the tail \(p\)-test this <strong>diverges</strong>. Since \(\operatorname{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2\) and the first term is infinite, the variance does not exist. Consequence for data: the sample standard deviation is computable from any finite sample and will always return a number, but it estimates nothing — it drifts upward with sample size and lurches whenever a large loss arrives. Any risk figure built on it (a volatility, a normal-approximation confidence interval, a Sharpe-style ratio) inherits that instability, which is why tail-index estimation precedes moment-based reporting in practice.</p>
+<p><em>(d) The capped second moment.</em> \(\displaystyle\mathbb{E}\bigl[\min(X,K)^{2}\bigr] = \int_1^{K}x^{2}\cdot1.5x^{-2.5}dx + K^{2}P(X&gt;K)\). The tail probability is \(P(X&gt;K) = \int_K^{\infty}1.5x^{-2.5}dx = K^{-1.5}\). The first term is \(1.5\int_1^{K}x^{-0.5}dx = 1.5\bigl[2x^{0.5}\bigr]_1^{K} = 3\bigl(\sqrt K - 1\bigr)\). Adding the second term \(K^{2}\cdot K^{-1.5} = \sqrt K\):</p>
+$$\mathbb{E}\bigl[\min(X,K)^{2}\bigr] = 3\sqrt K - 3 + \sqrt K = 4\sqrt{K} - 3 .$$
+<p>Check the shape: at \(K = 1\) it gives \(1\), correct since the capped variable is then identically \(1\). The quantity grows like \(\sqrt K\) without limit — quadrupling the cap doubles the capped second moment, permanently. As in the \(\alpha = 1\) case, the reported figure is a property of the cap, and there is no cap large enough to reveal a stable underlying value, because none exists.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-integration" data-subject="mathematics">
+<script type="application/json">
+{
+  "id": "fc-integration-l10-check",
+  "title": "Confidence check: unbounded integrands and failing expectations",
+  "questions": [
+    { "type": "mc",
+      "q": "For which values of \\(p\\) does \\(\\displaystyle\\int_0^1 \\frac{dx}{x^{p}}\\) converge?",
+      "choices": ["\\(p < 1\\)", "\\(p > 1\\)", "\\(p \\le 1\\)", "All \\(p > 0\\)"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "conditions-ignored", "conditions-ignored"],
+      "explain": "Truncating at \\(t\\) gives \\(\\int_t^1 x^{-p}dx = \\frac{1}{1-p} - \\frac{t^{1-p}}{1-p}\\) for \\(p \\ne 1\\). The limit as \\(t \\to 0^{+}\\) is finite exactly when \\(1-p > 0\\), that is \\(p < 1\\), with value \\(\\frac{1}{1-p}\\). At \\(p = 1\\) the antiderivative is \\(\\ln x\\) and \\(\\int_t^1 dx/x = -\\ln t \\to \\infty\\), so the boundary case diverges and \\(p \\le 1\\) is wrong. \\(p > 1\\) is the rule for the TAIL test \\(\\int_1^{\\infty}x^{-p}dx\\); the two tests are mirror images because near zero you need a mild spike while at infinity you need fast decay." },
+    { "type": "numeric",
+      "q": "Evaluate \\(\\displaystyle\\int_0^9 \\frac{dx}{\\sqrt{x}}\\).",
+      "answer": 6, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "Type II at the left endpoint, \\(p = \\tfrac12 < 1\\), so it converges. An antiderivative of \\(x^{-1/2}\\) is \\(2\\sqrt{x}\\), so \\(\\int_t^9 x^{-1/2}dx = [2\\sqrt x]_t^9 = 6 - 2\\sqrt t\\), and \\(\\sqrt t \\to 0\\) as \\(t \\to 0^{+}\\), leaving 6. Cross-check with the endpoint formula \\(\\frac{(b-a)^{1-p}}{1-p} = \\frac{9^{1/2}}{1/2} = 3 \\times 2 = 6\\)." },
+    { "type": "mc",
+      "q": "A student evaluates \\(\\displaystyle\\int_{-1}^{3}\\frac{dx}{(x-1)^{2}}\\) as \\(\\left[-\\frac{1}{x-1}\\right]_{-1}^{3} = -\\tfrac12 - \\tfrac12 = -1\\). What is the correct verdict?",
+      "choices": ["The integral diverges: the integrand is unbounded at \\(x = 1\\), inside the interval, so the FTC does not apply across it", "\\(-1\\) is correct", "The integral equals \\(+1\\); the student made a sign error", "The integral equals 0 by symmetry about \\(x = 1\\)"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "sign-error", "conditions-ignored"],
+      "explain": "The FTC requires the integrand to be continuous on the whole closed interval, and \\((x-1)^{-2}\\) blows up at \\(x = 1\\), which lies strictly between \\(-1\\) and 3. The definition forces a split, and the right-hand piece \\(\\int_t^3 (x-1)^{-2}dx = -\\tfrac12 + \\frac{1}{t-1} \\to +\\infty\\) as \\(t \\to 1^{+}\\), so the integral diverges. The tell that something is wrong is available before any of that: a strictly positive integrand cannot produce a negative area. Symmetry cannot rescue two infinite halves — cancelling \\(\\infty - \\infty\\) is not a permitted operation." },
+    { "type": "numeric",
+      "q": "A density is \\(f(x) = \\dfrac{c}{\\sqrt{x}}\\) on \\((0,1)\\) and zero elsewhere. Find \\(c\\).",
+      "answer": 0.5, "tolerance": 0.001,
+      "pattern": "conditions-ignored",
+      "explain": "The requirement is \\(\\int_0^1 f = 1\\). The integral is Type II at 0 with \\(p = \\tfrac12 < 1\\), so it converges: \\(\\int_0^1 c\\,x^{-1/2}dx = c\\lim_{t\\to0^{+}}[2\\sqrt x]_t^1 = 2c\\). Setting \\(2c = 1\\) gives \\(c = 0.5\\). Note that an unbounded density is legitimate — infinite height over vanishing width integrates to a finite amount — so no condition is violated by \\(f(0^{+}) = \\infty\\)." },
+    { "type": "mc",
+      "q": "Losses follow \\(f(x) = x^{-2}\\) for \\(x \\ge 1\\). A risk report quotes an expected loss computed as the average of 10 million simulated draws. What is the most accurate criticism?",
+      "choices": ["\\(\\mathbb{E}[X] = \\int_1^{\\infty}dx/x\\) diverges, so the average estimates nothing: it drifts upward with sample size and is dominated by the largest draw", "The simulation needs more draws before the average stabilises", "The average is fine but the standard error should be reported alongside it", "The distribution is not a valid density, so the whole exercise is void"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "probability-misinterpretation", "conditions-ignored"],
+      "explain": "\\(\\mathbb{E}[X] = \\int_1^{\\infty}x \\cdot x^{-2}dx = \\int_1^{\\infty}dx/x\\), the boundary case of the tail \\(p\\)-test, which diverges — the mean does not exist. More draws make matters worse, not better: the sample mean grows roughly like \\(\\ln n\\), and a single largest observation carries a few per cent of the whole sample total at any \\(n\\). A standard error is meaningless when the variance is infinite too. The density itself is perfectly valid (\\(\\int_1^{\\infty}x^{-2}dx = 1\\)) and its median (2) and quantiles are stable and estimable — quantile-based reporting is the fix." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"An improper integral of the second kind has a finite interval but an integrand that blows up, so you define it by stopping short of the singularity and taking a one-sided limit. The governing rule is the mirror image of the tail rule: at a finite singularity \(\int_0^1 x^{-p}dx\) converges when \(p&lt;1\), because near zero you need the spike to be mild, whereas at infinity \(\int_1^{\infty}x^{-p}dx\) needs \(p&gt;1\), because there you need fast decay — and \(p=1\) fails at both ends, which is why the logarithm sits exactly on the boundary. The practical trap is a singularity inside the interval: applying the Fundamental Theorem straight through gives a number, sometimes a negative one for a positive integrand, and that number is meaningless because the theorem's continuity hypothesis has failed. The reason I care in finance is that every expectation is an improper integral with a convergence condition attached. A Pareto tail with index 1 has no mean at all — the sample average of such data grows like the logarithm of the sample size and is dominated by the largest single observation — so a report quoting an expected loss is quoting a property of its cap or its sample, not of the risk. Medians and quantiles survive where means fail, which is one reason regulatory risk measures are quantile-based."</p>
+
+<h2>Project connection</h2>
+<p>The convergence discipline here is the analytical backbone of the <strong>Value-at-Risk engine</strong> project on the <a href="../../../projects.html">projects page</a>: the project's quantile-based risk measures are precisely the statistics that remain well defined when the moment integrals do not, and its backtest asks whether a fitted tail is heavy enough. The normalising work in the arcsine example is the same computation that any Bayesian project performs when checking that a prior is proper, and the Monte Carlo machinery of <a href="lesson-09-monte-carlo-finance.html">lesson 9</a> is where the "does this average converge?" question becomes a practical one — a Monte Carlo estimator of a divergent integral behaves exactly like the Pareto sample means printed above.</p>
+
+<h2>Next action</h2>
+<p>Previous lesson: <a href="lesson-09-monte-carlo-finance.html">Monte Carlo and finance applications</a>; the immediate predecessor in this thread is <a href="lesson-07-improper-integrals.html">lesson 7 on infinite intervals</a>, and <a href="lesson-08-densities-expected-values.html">lesson 8</a> holds the density machinery this page stress-tested. This is the final lesson of the module: return to the <a href="../integration.html">module hub</a> for the formula sheet and the problem-set ladder, then sit the cumulative module test on the <a href="../../../assessments.html">assessments page</a>, which samples all ten lessons. Finally, <a href="../../../plan.html">return to your main plan</a> and update your level for <strong>improper-integrals</strong> — and, if the moment-existence material was new, note <strong>probability</strong> as the topic this lesson has made more demanding.</p>
+
+<p><button class="btn" data-lesson-complete="fc-integration-l10">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linear algebra: the ideas that matter — EFDS Companion</title>
+<meta name="description" content="Linear independence, rank, eigenvalues and eigenvectors, positive definiteness and projection — the five linear-algebra ideas that regression, covariance matrices, factor models and PCA depend on, taught with fully worked examples.">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/linear-algebra" data-page-title="Linear algebra" data-crumbs="Foundation companion|foundation.html">
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+      <div class="prose">
+
+      <h1>Linear algebra: the ideas that matter</h1>
+      <div class="badge-row">
+        <span class="badge core">Core</span>
+        <span class="badge">Support lesson</span>
+        <span class="badge status-reviewed">Content: reviewed</span>
+        <span class="badge diff-foundation">Foundation</span>
+        <span class="badge">Mathematics</span>
+        <span class="badge">Econometrics</span>
+        <span class="badge">Data science</span>
+        <span class="badge">≈ 6 hours</span>
+      </div>
+
+      <div data-readiness-module="fc-linear-algebra"></div>
+
+      <p>The <a href="vectors-matrices.html">vectors and matrices module</a> gave you the mechanical toolkit: how to multiply, invert and solve. This page covers the five <em>ideas</em> that decide whether those mechanics mean anything — linear independence, rank, eigenvalues and eigenvectors, positive definiteness, and projection. They were chosen because regression, covariance matrices, factor models and principal component analysis depend on exactly these five and on very little else.</p>
+
+      <h2>Topic checklist</h2>
+      <ul class="topic-list">
+        <li class="topic-item"><label><input type="checkbox" class="topic-check" data-topic="fc-linear-algebra/independence-rank"> Linear independence and rank</label></li>
+        <li class="topic-item"><label><input type="checkbox" class="topic-check" data-topic="fc-linear-algebra/eigen"> Eigenvalues and eigenvectors</label></li>
+        <li class="topic-item"><label><input type="checkbox" class="topic-check" data-topic="fc-linear-algebra/quadratic-forms"> Quadratic forms and positive definiteness</label></li>
+        <li class="topic-item"><label><input type="checkbox" class="topic-check" data-topic="fc-linear-algebra/projection"> Projection (the geometry of least squares)</label></li>
+        <li class="topic-item"><label><input type="checkbox" class="topic-check" data-topic="fc-linear-algebra/efds-bridge"> Bridge: covariance matrices, OLS, PCA</label></li>
+      </ul>
+      <div class="progressbar" data-progress-module="fc-linear-algebra"><span></span></div>
+
+      <h2>Learning objective</h2>
+      <p>Decide whether a set of vectors is linearly independent and compute the rank of a matrix; find the eigenvalues and eigenvectors of a \(2\times2\) matrix from the characteristic polynomial; test a symmetric matrix for positive definiteness and interpret the quadratic form \(\mathbf{w}^\top\Sigma\,\mathbf{w}\) as a portfolio variance; and compute the orthogonal projection of one vector onto another, recognising it as the geometry behind least-squares regression.</p>
+
+      <h2>Connection to your current plan</h2>
+      <div class="box connect">
+      <p>This page develops the plan topic <strong>linear-algebra</strong> beyond the mechanics stage. Your readiness gate asks for linear-algebra at level 1 (currently studying) — the <a href="vectors-matrices.html">vectors and matrices page</a> gets you there. Everything here also leans on <strong>algebra</strong> (solving small linear systems and quadratics appears in every example) and quietly prepares the <strong>econometrics</strong> and <strong>statistics</strong> topics: ordinary least squares is the projection section wearing different notation.</p>
+      </div>
+
+      <h2>Why this matters in EFDS</h2>
+      <ul>
+        <li><strong>Econometrics:</strong> the OLS estimator \(\hat\beta=(X^\top X)^{-1}X^\top y\) exists only when \(X^\top X\) is invertible — which is a rank condition on the data matrix. Perfect multicollinearity, the classic regression failure, is linear dependence between columns of \(X\).</li>
+        <li><strong>Finance:</strong> a portfolio's variance is the quadratic form \(\mathbf{w}^\top\Sigma\,\mathbf{w}\), where \(\mathbf{w}\) holds the weights and \(\Sigma\) the covariance matrix of returns. Positive semi-definiteness of \(\Sigma\) is what guarantees no portfolio has negative variance.</li>
+        <li><strong>Data science:</strong> principal component analysis <em>is</em> the eigendecomposition of a covariance matrix — the eigenvectors are the components, the eigenvalues are the variances they explain.</li>
+        <li><strong>Machine learning:</strong> gradient-based optimisers converge (or fail) according to the eigenvalues of the Hessian; positive definiteness is the matrix version of "the bowl curves upwards".</li>
+      </ul>
+
+      <h2>Prerequisites</h2>
+      <ul>
+        <li><a href="vectors-matrices.html">Vectors and matrices</a> — dot products, matrix multiplication, determinants of \(2\times2\) matrices and solving small linear systems must feel routine before this page.</li>
+        <li>Algebra at level 3 or above — factorising quadratics is used in every eigenvalue computation. Revise through <a href="../../plan.html">your main plan</a> if needed.</li>
+      </ul>
+
+      <h2>Readiness</h2>
+      <div data-readiness-lesson="fc-linear-algebra-main"></div>
+
+      <h2>Intuitive explanation</h2>
+      <p>All five ideas answer one underlying question: <em>what is a matrix really doing to the space it acts on?</em></p>
+      <p><strong>Independence and rank</strong> measure redundancy. If one of your vectors can be rebuilt from the others, it adds no new direction — no new information. The rank of a matrix counts the genuinely distinct directions in its columns. A data matrix whose columns are "income", "expenditure" and "income minus expenditure" has three columns but only two directions; the third column is dead weight, and any method that needs to invert \(X^\top X\) will break on it.</p>
+      <p><strong>Eigenvectors</strong> are the directions a matrix does not turn. Most vectors get both stretched and rotated when a matrix multiplies them, but a few special directions are only stretched — multiplied by a plain number, the eigenvalue. Those directions are the matrix's natural axes. Describe the matrix in terms of them and its action collapses to a list of stretch factors.</p>
+      <p><strong>Quadratic forms and positive definiteness</strong> ask: if I feed the matrix a direction \(\mathbf{w}\) and measure the number \(\mathbf{w}^\top A\,\mathbf{w}\), is the answer always positive? For a covariance matrix that number is a variance, and variances cannot be negative. For a Hessian it is the curvature in direction \(\mathbf{w}\), and "always positive" means the surface is a bowl — a genuine minimum.</p>
+      <p><strong>Projection</strong> finds the closest point. Given a target vector \(\mathbf{y}\) and a set of directions you are allowed to combine, projection drops a perpendicular from \(\mathbf{y}\) onto the space those directions span. The foot of that perpendicular is the best approximation of \(\mathbf{y}\) available to you — and the perpendicular itself, the residual, is at right angles to everything you could have used. Least-squares regression is precisely this picture: the fitted values are the projection of the observed \(\mathbf{y}\) onto the span of the regressors.</p>
+
+      <h2>Formal definitions</h2>
+      <div class="box def">
+      <p><strong>Linear independence.</strong> Vectors \(\mathbf{v}_1,\dots,\mathbf{v}_k\) are linearly independent when the only solution of \(c_1\mathbf{v}_1+\dots+c_k\mathbf{v}_k=\mathbf{0}\) is \(c_1=\dots=c_k=0\). If a non-trivial solution exists, the vectors are linearly dependent and at least one of them is a combination of the others.</p>
+      <p><strong>Rank.</strong> \(\operatorname{rank}(A)\) is the maximum number of linearly independent columns of \(A\) (equal to the maximum number of linearly independent rows). An \(n\times n\) matrix is invertible exactly when \(\operatorname{rank}(A)=n\), equivalently \(\det A\neq0\).</p>
+      <p><strong>Eigenvalue and eigenvector.</strong> A non-zero vector \(\mathbf{v}\) is an eigenvector of \(A\) with eigenvalue \(\lambda\) when</p>
+      $$A\mathbf{v}=\lambda\mathbf{v},\qquad \mathbf{v}\neq\mathbf{0}.$$
+      <p>Eigenvalues solve the characteristic equation \(\det(A-\lambda I)=0\); for a \(2\times2\) matrix this is \(\lambda^2-\operatorname{tr}(A)\,\lambda+\det A=0\).</p>
+      <p><strong>Positive definiteness.</strong> A symmetric matrix \(A\) is positive definite when \(\mathbf{w}^\top A\,\mathbf{w}&gt;0\) for every \(\mathbf{w}\neq\mathbf{0}\), and positive semi-definite when \(\mathbf{w}^\top A\,\mathbf{w}\geq0\). For a symmetric \(2\times2\) matrix, positive definiteness holds exactly when \(a_{11}&gt;0\) and \(\det A&gt;0\) (Sylvester's criterion). Equivalently, all eigenvalues are strictly positive.</p>
+      <p><strong>Orthogonal projection onto a vector.</strong> The projection of \(\mathbf{y}\) onto the line spanned by \(\mathbf{a}\neq\mathbf{0}\) is</p>
+      $$\operatorname{proj}_{\mathbf{a}}(\mathbf{y})=\frac{\mathbf{a}\cdot\mathbf{y}}{\mathbf{a}\cdot\mathbf{a}}\,\mathbf{a},$$
+      <p>and the residual \(\mathbf{y}-\operatorname{proj}_{\mathbf{a}}(\mathbf{y})\) is orthogonal to \(\mathbf{a}\). Projecting onto the column space of a matrix \(X\) generalises this: the projection is \(X\hat\beta\) where \(\hat\beta\) solves the normal equations \(X^\top X\hat\beta=X^\top\mathbf{y}\).</p>
+      </div>
+
+      <h2>Recognition rule</h2>
+      <p>Each idea has a tell-tale prompt. Reach for <strong>independence and rank</strong> whenever a question asks "is this system solvable?", "is this matrix invertible?", or "is one variable redundant given the others?" — and whenever regression software complains about singular matrices. Reach for <strong>eigenvalues</strong> when a matrix is applied repeatedly (dynamics, Markov chains), when you need the axes along which a transformation is a pure stretch, or when the words "principal component" appear. Reach for <strong>positive definiteness</strong> whenever a quadratic form must have a sign — variances, second-order conditions, curvature. Reach for <strong>projection</strong> whenever a problem says "best approximation", "closest point", "least squares" or "fitted values". If a question mixes them — "does PCA on this covariance matrix make sense?" — the order of attack is: check symmetry, check definiteness, then eigendecompose.</p>
+
+      <h2>Formula / method — the universal routine</h2>
+      <div class="box method">
+      <ol>
+        <li><strong>Independence / rank:</strong> place the vectors as columns, look for visible combinations first (is one column a sum or multiple of others?), then row-reduce or compute a determinant. \(\det\neq0\) for a square matrix means full rank and independence.</li>
+        <li><strong>Eigenvalues (\(2\times2\)):</strong> write the characteristic equation \(\lambda^2-\operatorname{tr}(A)\lambda+\det A=0\), factorise or use the quadratic formula, and <em>check</em>: the two roots must add to \(\operatorname{tr}(A)\) and multiply to \(\det A\).</li>
+        <li><strong>Eigenvectors:</strong> for each \(\lambda\), solve \((A-\lambda I)\mathbf{v}=\mathbf{0}\). The two rows of \(A-\lambda I\) must be proportional — if they are not, the eigenvalue is wrong. Verify by computing \(A\mathbf{v}\) and confirming it equals \(\lambda\mathbf{v}\).</li>
+        <li><strong>Positive definiteness (symmetric \(2\times2\)):</strong> check \(a_{11}&gt;0\) and \(\det A&gt;0\). Both pass: positive definite. \(\det A&lt;0\): indefinite. Confirm, if asked, by completing the square in the quadratic form or by finding the eigenvalues.</li>
+        <li><strong>Quadratic form:</strong> compute \(\mathbf{w}^\top A\,\mathbf{w}\) in two stages — first \(A\mathbf{w}\), then the dot product with \(\mathbf{w}\) — rather than expanding all terms at once; two small computations beat one error-prone large one.</li>
+        <li><strong>Projection:</strong> compute the coefficient \(\hat c=\dfrac{\mathbf{a}\cdot\mathbf{y}}{\mathbf{a}\cdot\mathbf{a}}\), form \(\hat c\,\mathbf{a}\), and <em>always</em> check the residual: \((\mathbf{y}-\hat c\,\mathbf{a})\cdot\mathbf{a}\) must be \(0\).</li>
+        <li><strong>Sanity checks throughout:</strong> eigenvalue sum = trace; eigenvalue product = determinant; variances non-negative; residual orthogonal to regressors. Every one of these is free and catches most slips.</li>
+      </ol>
+      </div>
+
+      <h2>Simple example — independence and rank</h2>
+      <p><strong>Are \(\mathbf{v}_1=(1,2,3)\), \(\mathbf{v}_2=(2,1,0)\) and \(\mathbf{v}_3=(4,5,6)\) linearly independent? What is the rank of the matrix with these columns?</strong></p>
+      <p><em>Step 1 — look for a visible combination.</em> Try to build \(\mathbf{v}_3\) from the first two: seek \(c_1,c_2\) with \(c_1\mathbf{v}_1+c_2\mathbf{v}_2=\mathbf{v}_3\). The third coordinates force \(3c_1+0c_2=6\), so \(c_1=2\). The first coordinates then read \(2(1)+c_2(2)=4\), so \(2c_2=2\) and \(c_2=1\).</p>
+      <p><em>Step 2 — verify the candidate on every coordinate.</em></p>
+      $$2\mathbf{v}_1+\mathbf{v}_2 = 2(1,2,3)+(2,1,0)=(2+2,\;4+1,\;6+0)=(4,5,6)=\mathbf{v}_3 .$$
+      <p>All three coordinates match, so \(\mathbf{v}_3=2\mathbf{v}_1+\mathbf{v}_2\): the set is linearly dependent, with the non-trivial relation \(2\mathbf{v}_1+\mathbf{v}_2-\mathbf{v}_3=\mathbf{0}\).</p>
+      <p><em>Step 3 — rank.</em> \(\mathbf{v}_1\) and \(\mathbf{v}_2\) are themselves independent — neither is a scalar multiple of the other, because \(2/1\neq1/2\) in the first two coordinates. So the columns span two directions and no more:</p>
+      $$\operatorname{rank}\begin{pmatrix}1&2&4\\2&1&5\\3&0&6\end{pmatrix}=2 .$$
+      <p><em>Step 4 — cross-check with the determinant.</em> A dependent square matrix must have determinant zero. Expanding along the third row: \(3\cdot(2\cdot5-4\cdot1)-0+6\cdot(1\cdot1-2\cdot2)=3(6)+6(-3)=18-18=0\). Confirmed.</p>
+
+      <h2>Intermediate example — eigenvalues and eigenvectors</h2>
+      <p><strong>Find the eigenvalues and eigenvectors of \(A=\begin{pmatrix}4&1\\2&3\end{pmatrix}\).</strong></p>
+      <p><em>Step 1 — characteristic equation.</em> \(\operatorname{tr}(A)=4+3=7\) and \(\det A=4\cdot3-1\cdot2=12-2=10\), so</p>
+      $$\lambda^2-7\lambda+10=0 .$$
+      <p><em>Step 2 — factorise.</em> Two numbers multiplying to \(10\) and adding to \(7\): \(5\) and \(2\). So \((\lambda-5)(\lambda-2)=0\) and the eigenvalues are \(\lambda_1=5\), \(\lambda_2=2\). Check: \(5+2=7=\operatorname{tr}(A)\) and \(5\times2=10=\det A\). Both pass.</p>
+      <p><em>Step 3 — eigenvector for \(\lambda_1=5\).</em> Solve \((A-5I)\mathbf{v}=\mathbf{0}\):</p>
+      $$A-5I=\begin{pmatrix}-1&1\\2&-2\end{pmatrix},$$
+      <p>whose second row is \(-2\) times the first — proportional, as it must be. The first row says \(-v_1+v_2=0\), i.e. \(v_2=v_1\). Take \(\mathbf{v}=(1,1)\).</p>
+      <p><em>Step 4 — eigenvector for \(\lambda_2=2\).</em></p>
+      $$A-2I=\begin{pmatrix}2&1\\2&1\end{pmatrix},$$
+      <p>identical rows. The equation \(2v_1+v_2=0\) gives \(v_2=-2v_1\); take \(\mathbf{v}=(1,-2)\).</p>
+      <p><em>Step 5 — verify both, coordinate by coordinate.</em></p>
+      $$A\begin{pmatrix}1\\1\end{pmatrix}=\begin{pmatrix}4+1\\2+3\end{pmatrix}=\begin{pmatrix}5\\5\end{pmatrix}=5\begin{pmatrix}1\\1\end{pmatrix},\qquad
+      A\begin{pmatrix}1\\-2\end{pmatrix}=\begin{pmatrix}4-2\\2-6\end{pmatrix}=\begin{pmatrix}2\\-4\end{pmatrix}=2\begin{pmatrix}1\\-2\end{pmatrix}.$$
+      <p>Both directions are stretched, not turned — by factors \(5\) and \(2\) respectively.</p>
+
+      <h2>Difficult example — a covariance matrix under the microscope</h2>
+      <p><strong>Two assets have return variances \(4\) and \(3\) (in \(\%^2\) per day) and covariance \(2\), so \(\Sigma=\begin{pmatrix}4&2\\2&3\end{pmatrix}\). (a) Show \(\Sigma\) is positive definite three different ways. (b) Compute the variance of the equal-weight portfolio \(\mathbf{w}=(0.5,\;0.5)\).</strong></p>
+      <p><em>(a) Route 1 — Sylvester's criterion.</em> \(\Sigma\) is symmetric. The leading principal minors are \(a_{11}=4&gt;0\) and \(\det\Sigma=4\cdot3-2\cdot2=12-4=8&gt;0\). Both positive: positive definite.</p>
+      <p><em>Route 2 — complete the square in the quadratic form.</em> With \(\mathbf{w}=(x,y)\),</p>
+      $$\mathbf{w}^\top\Sigma\,\mathbf{w}=4x^2+2\cdot2xy+3y^2=4x^2+4xy+3y^2 .$$
+      <p>Group the \(x\)-terms and complete the square: \(4x^2+4xy=4\left(x^2+xy\right)=4\left(x+\tfrac{y}{2}\right)^2-4\cdot\tfrac{y^2}{4}=4\left(x+\tfrac{y}{2}\right)^2-y^2\). Therefore</p>
+      $$4x^2+4xy+3y^2=4\left(x+\tfrac{y}{2}\right)^2-y^2+3y^2=4\left(x+\tfrac{y}{2}\right)^2+2y^2 .$$
+      <p>A sum of two squares with positive coefficients \(4\) and \(2\): strictly positive unless both squares vanish, which forces \(y=0\) and then \(x=0\). Positive definite, again.</p>
+      <p><em>Route 3 — eigenvalues.</em> The characteristic equation is \(\lambda^2-\operatorname{tr}(\Sigma)\lambda+\det\Sigma=\lambda^2-7\lambda+8=0\). The quadratic formula gives</p>
+      $$\lambda=\frac{7\pm\sqrt{49-32}}{2}=\frac{7\pm\sqrt{17}}{2},$$
+      <p>so \(\lambda_1=\frac{7+\sqrt{17}}{2}\approx5.5616\) and \(\lambda_2=\frac{7-\sqrt{17}}{2}\approx1.4384\). Check: \(\lambda_1+\lambda_2=7=\operatorname{tr}(\Sigma)\) and \(\lambda_1\lambda_2=\frac{49-17}{4}=8=\det\Sigma\). Both eigenvalues strictly positive: positive definite a third time. (These eigenvalues are the variances along the two principal component directions.)</p>
+      <p><em>(b) The portfolio variance, in two stages.</em> First \(\Sigma\mathbf{w}\):</p>
+      $$\Sigma\mathbf{w}=\begin{pmatrix}4(0.5)+2(0.5)\\2(0.5)+3(0.5)\end{pmatrix}=\begin{pmatrix}2+1\\1+1.5\end{pmatrix}=\begin{pmatrix}3\\2.5\end{pmatrix}.$$
+      <p>Then the dot product with \(\mathbf{w}\):</p>
+      $$\mathbf{w}^\top\Sigma\,\mathbf{w}=0.5\times3+0.5\times2.5=1.5+1.25=2.75\;\%^2\text{ per day}.$$
+      <p>Note the diversification at work: the portfolio variance \(2.75\) is below the average of the individual variances \(\tfrac{4+3}{2}=3.5\), because the covariance \(2\) is well below either variance.</p>
+
+      <h2>Applied EFDS example — least squares is a projection</h2>
+      <p><strong>Fit the line \(y=a+bx\) to the data \((1,2),(2,2),(3,4)\) by least squares, and verify that the residual vector is orthogonal to both regressors.</strong></p>
+      <p><em>Step 1 — set up the design matrix.</em> Stack a column of ones (for the intercept) beside the \(x\)-values, and the observations in \(\mathbf{y}\):</p>
+      $$X=\begin{pmatrix}1&1\\1&2\\1&3\end{pmatrix},\qquad \mathbf{y}=\begin{pmatrix}2\\2\\4\end{pmatrix}.$$
+      <p><em>Step 2 — the normal equations \(X^\top X\hat\beta=X^\top\mathbf{y}\).</em> Compute each entry:</p>
+      $$X^\top X=\begin{pmatrix}3&1+2+3\\1+2+3&1+4+9\end{pmatrix}=\begin{pmatrix}3&6\\6&14\end{pmatrix},\qquad
+      X^\top\mathbf{y}=\begin{pmatrix}2+2+4\\2+4+12\end{pmatrix}=\begin{pmatrix}8\\18\end{pmatrix}.$$
+      <p>First a rank check: \(\det(X^\top X)=3\cdot14-6\cdot6=42-36=6\neq0\), so the columns of \(X\) are independent and a unique solution exists.</p>
+      <p><em>Step 3 — solve the \(2\times2\) system.</em> The equations are \(3a+6b=8\) and \(6a+14b=18\). Double the first: \(6a+12b=16\). Subtract it from the second: \((6a+14b)-(6a+12b)=18-16\), so \(2b=2\) and \(b=1\). Substitute back: \(3a+6(1)=8\), so \(3a=2\) and \(a=\tfrac23\). The fitted line is \(\hat y=\tfrac23+x\).</p>
+      <p><em>Step 4 — fitted values and residuals.</em></p>
+      $$\hat{\mathbf{y}}=X\hat\beta=\begin{pmatrix}\tfrac23+1\\[2pt]\tfrac23+2\\[2pt]\tfrac23+3\end{pmatrix}=\begin{pmatrix}\tfrac53\\[2pt]\tfrac83\\[2pt]\tfrac{11}3\end{pmatrix},\qquad
+      \mathbf{e}=\mathbf{y}-\hat{\mathbf{y}}=\begin{pmatrix}2-\tfrac53\\[2pt]2-\tfrac83\\[2pt]4-\tfrac{11}3\end{pmatrix}=\begin{pmatrix}\tfrac13\\[2pt]-\tfrac23\\[2pt]\tfrac13\end{pmatrix}.$$
+      <p><em>Step 5 — the orthogonality check that defines projection.</em> Against the intercept column \((1,1,1)\): \(\tfrac13-\tfrac23+\tfrac13=0\). Against the \(x\)-column \((1,2,3)\): \(\tfrac13(1)-\tfrac23(2)+\tfrac13(3)=\tfrac13-\tfrac43+\tfrac33=0\). Both zero. The fitted vector \(\hat{\mathbf{y}}\) is the orthogonal projection of \(\mathbf{y}\) onto the plane spanned by the two columns of \(X\), and the residual is the perpendicular. This is not a coincidence of the example — the normal equations \(X^\top(\mathbf{y}-X\hat\beta)=\mathbf{0}\) <em>say</em> "residual orthogonal to every regressor", and that orthogonality is what makes the fit the closest possible.</p>
+
+      <h2>Common mistake</h2>
+      <div class="box trap">
+      <p><strong>"All the entries are positive, so the matrix is positive definite."</strong> False, and dangerously so for covariance work. The matrix \(\begin{pmatrix}1&2\\2&1\end{pmatrix}\) has every entry positive, yet \(\det=1-4=-3&lt;0\), its eigenvalues are \(3\) and \(-1\), and the direction \(\mathbf{w}=(1,-1)\) gives \(\mathbf{w}^\top A\mathbf{w}=1(1)+2(2)(1)(-1)+1(1)=1-4+1=-2&lt;0\). Interpreted as a covariance matrix it would assign a portfolio a <em>negative variance</em> — impossible, and a sign the matrix was never a valid covariance matrix in the first place. Positive definiteness is a property of the quadratic form, not of the signs of the entries; test it with minors or eigenvalues, never by inspection of signs.</p>
+      </div>
+
+      <h2>Diagnosis</h2>
+      <p>This is a <strong>conditions-ignored</strong> error (mistake-pattern id: <code>conditions-ignored</code>): a theorem's conclusion is applied while its hypothesis — positivity of the <em>quadratic form</em>, checked via minors or eigenvalues — is replaced by a superficially similar but wrong condition. It happens because entry-positivity is visible at a glance while definiteness needs a computation, and the brain prefers the check it can do instantly. Self-detection habit: whenever you claim definiteness, name the test you ran ("minors: \(4&gt;0\), \(\det=8&gt;0\)"). A second frequent slip on this page is the <strong>sign error</strong> (<code>sign-error</code>) in the characteristic polynomial — writing \(\lambda^2+\operatorname{tr}(A)\lambda+\det A\) instead of \(\lambda^2-\operatorname{tr}(A)\lambda+\det A\). The trace/determinant check in the method box catches it every time: if your two roots do not add to the trace, stop.</p>
+
+      <h2>Universal checklist</h2>
+      <ol>
+        <li>Independence: hunt for a visible combination, then determinant or row-reduce.</li>
+        <li>Eigenvalues: \(\lambda^2-\operatorname{tr}\lambda+\det=0\); roots must sum to the trace, multiply to the determinant.</li>
+        <li>Eigenvectors: rows of \(A-\lambda I\) must be proportional; verify \(A\mathbf{v}=\lambda\mathbf{v}\).</li>
+        <li>Definiteness: symmetric first, then \(a_{11}&gt;0\) and \(\det&gt;0\); never judge by entry signs.</li>
+        <li>Quadratic forms: compute \(A\mathbf{w}\) first, then dot with \(\mathbf{w}\).</li>
+        <li>Projection: coefficient \(\frac{\mathbf{a}\cdot\mathbf{y}}{\mathbf{a}\cdot\mathbf{a}}\), then <em>check the residual is orthogonal</em>.</li>
+      </ol>
+
+      <h2>Practice questions</h2>
+      <ol>
+        <li>Determine whether \(\mathbf{u}_1=(1,0,2)\), \(\mathbf{u}_2=(2,1,3)\), \(\mathbf{u}_3=(3,1,5)\) are linearly independent, and state the rank of the matrix with these columns.</li>
+        <li>Find the eigenvalues and eigenvectors of \(B=\begin{pmatrix}2&2\\1&3\end{pmatrix}\), and verify each eigenvector directly.</li>
+        <li>Classify each of \(C=\begin{pmatrix}2&-1\\-1&2\end{pmatrix}\) and \(D=\begin{pmatrix}1&2\\2&1\end{pmatrix}\) as positive definite, positive semi-definite or indefinite. For any indefinite matrix, exhibit a direction with a negative quadratic form.</li>
+        <li>Project \(\mathbf{y}=(3,1)\) onto the line spanned by \(\mathbf{a}=(2,1)\). Give the projection and the residual, and verify the residual is orthogonal to \(\mathbf{a}\).</li>
+        <li>A portfolio holds weights \(\mathbf{w}=(0.6,\;0.4)\) in two assets with covariance matrix \(\Sigma=\begin{pmatrix}0.04&0.01\\0.01&0.09\end{pmatrix}\) (annualised, decimal returns). Compute the portfolio variance and standard deviation.</li>
+        <li>A two-asset covariance matrix is \(\Sigma=\begin{pmatrix}3&1\\1&3\end{pmatrix}\). Find its eigenvalues and eigenvectors, identify the first principal component direction, and compute the share of total variance it explains.</li>
+      </ol>
+
+      <h2>Complete solutions</h2>
+      <details class="solution"><summary>Solution 1 — independence and rank</summary>
+      <p>Try to build \(\mathbf{u}_3\) from \(\mathbf{u}_1\) and \(\mathbf{u}_2\): seek \(c_1\mathbf{u}_1+c_2\mathbf{u}_2=\mathbf{u}_3\). Second coordinates: \(0c_1+1c_2=1\), so \(c_2=1\). First coordinates: \(c_1+2(1)=3\), so \(c_1=1\). Verify on the third coordinate: \(1(2)+1(3)=5\) — matches. So</p>
+      $$\mathbf{u}_1+\mathbf{u}_2=(1+2,\;0+1,\;2+3)=(3,1,5)=\mathbf{u}_3,$$
+      <p>a non-trivial relation \(\mathbf{u}_1+\mathbf{u}_2-\mathbf{u}_3=\mathbf{0}\): the set is <strong>linearly dependent</strong>. \(\mathbf{u}_1\) and \(\mathbf{u}_2\) are independent of each other (neither is a multiple of the other: the second coordinate of \(\mathbf{u}_1\) is \(0\) while that of \(\mathbf{u}_2\) is \(1\), yet neither vector is zero). Hence the rank is <strong>2</strong>.</p>
+      </details>
+      <details class="solution"><summary>Solution 2 — eigenvalues and eigenvectors of B</summary>
+      <p>\(\operatorname{tr}(B)=2+3=5\), \(\det B=2\cdot3-2\cdot1=6-2=4\). Characteristic equation: \(\lambda^2-5\lambda+4=0\). Factorise: numbers multiplying to \(4\), adding to \(5\): \(4\) and \(1\), so \((\lambda-4)(\lambda-1)=0\): \(\lambda_1=4\), \(\lambda_2=1\). Check: \(4+1=5\) (trace), \(4\times1=4\) (determinant). Pass.</p>
+      <p>For \(\lambda_1=4\): \(B-4I=\begin{pmatrix}-2&2\\1&-1\end{pmatrix}\); rows proportional (row 1 \(=-2\times\) row 2). Row 2 reads \(v_1-v_2=0\), so \(\mathbf{v}=(1,1)\). Verify: \(B(1,1)^\top=(2+2,\;1+3)^\top=(4,4)^\top=4(1,1)^\top\).</p>
+      <p>For \(\lambda_2=1\): \(B-I=\begin{pmatrix}1&2\\1&2\end{pmatrix}\); identical rows. \(v_1+2v_2=0\) gives \(v_1=-2v_2\); take \(\mathbf{v}=(2,-1)\). Verify: \(B(2,-1)^\top=(4-2,\;2-3)^\top=(2,-1)^\top=1\cdot(2,-1)^\top\). Both confirmed.</p>
+      </details>
+      <details class="solution"><summary>Solution 3 — definiteness classification</summary>
+      <p><strong>Matrix \(C\):</strong> symmetric; \(c_{11}=2&gt;0\) and \(\det C=2\cdot2-(-1)(-1)=4-1=3&gt;0\). By Sylvester's criterion, <strong>positive definite</strong>. (Eigenvalue confirmation: \(\lambda^2-4\lambda+3=(\lambda-3)(\lambda-1)=0\), eigenvalues \(3\) and \(1\), both positive.)</p>
+      <p><strong>Matrix \(D\):</strong> symmetric; \(\det D=1\cdot1-2\cdot2=1-4=-3&lt;0\). A negative determinant for a symmetric \(2\times2\) means the eigenvalues have opposite signs (their product is the determinant), so \(D\) is <strong>indefinite</strong>. Eigenvalues: \(\lambda^2-2\lambda-3=(\lambda-3)(\lambda+1)=0\), giving \(3\) and \(-1\). Witness direction \(\mathbf{w}=(1,-1)\):</p>
+      $$\mathbf{w}^\top D\,\mathbf{w}=1(1)^2+2\cdot2(1)(-1)+1(-1)^2=1-4+1=-2&lt;0 .$$
+      </details>
+      <details class="solution"><summary>Solution 4 — projection</summary>
+      <p>Coefficient: \(\hat c=\dfrac{\mathbf{a}\cdot\mathbf{y}}{\mathbf{a}\cdot\mathbf{a}}=\dfrac{2\cdot3+1\cdot1}{2^2+1^2}=\dfrac{7}{5}=1.4\).</p>
+      <p>Projection: \(\operatorname{proj}_{\mathbf{a}}(\mathbf{y})=1.4\,(2,1)=(2.8,\;1.4)\).</p>
+      <p>Residual: \(\mathbf{y}-\operatorname{proj}_{\mathbf{a}}(\mathbf{y})=(3-2.8,\;1-1.4)=(0.2,\;-0.4)\).</p>
+      <p>Orthogonality check: \((0.2)(2)+(-0.4)(1)=0.4-0.4=0\). The residual is perpendicular to \(\mathbf{a}\), so \((2.8,1.4)\) is the closest point on the line to \(\mathbf{y}\) — the defining property of the projection.</p>
+      </details>
+      <details class="solution"><summary>Solution 5 — portfolio variance</summary>
+      <p>Stage 1, \(\Sigma\mathbf{w}\):</p>
+      $$\Sigma\mathbf{w}=\begin{pmatrix}0.04(0.6)+0.01(0.4)\\0.01(0.6)+0.09(0.4)\end{pmatrix}=\begin{pmatrix}0.024+0.004\\0.006+0.036\end{pmatrix}=\begin{pmatrix}0.028\\0.042\end{pmatrix}.$$
+      <p>Stage 2, dot with \(\mathbf{w}\): \(\;0.6\times0.028+0.4\times0.042=0.0168+0.0168=0.0336\).</p>
+      <p>Cross-check by direct expansion: \(w_1^2\sigma_1^2+2w_1w_2\sigma_{12}+w_2^2\sigma_2^2=0.36(0.04)+2(0.6)(0.4)(0.01)+0.16(0.09)=0.0144+0.0048+0.0144=0.0336\). Same answer.</p>
+      <p>Portfolio variance \(=0.0336\); standard deviation \(=\sqrt{0.0336}\approx0.1833\), i.e. about \(18.33\%\) a year.</p>
+      </details>
+      <details class="solution"><summary>Solution 6 — PCA on a 2×2 covariance matrix</summary>
+      <p>\(\operatorname{tr}(\Sigma)=6\), \(\det\Sigma=9-1=8\). Characteristic equation \(\lambda^2-6\lambda+8=0\), which factorises as \((\lambda-4)(\lambda-2)=0\): eigenvalues \(\lambda_1=4\), \(\lambda_2=2\). Check: \(4+2=6\), \(4\times2=8\). Pass.</p>
+      <p>Eigenvector for \(\lambda_1=4\): \(\Sigma-4I=\begin{pmatrix}-1&1\\1&-1\end{pmatrix}\), so \(v_2=v_1\): direction \((1,1)\), normalised \(\tfrac{1}{\sqrt2}(1,1)\). Eigenvector for \(\lambda_2=2\): \(\Sigma-2I=\begin{pmatrix}1&1\\1&1\end{pmatrix}\), so \(v_2=-v_1\): direction \(\tfrac{1}{\sqrt2}(1,-1)\). Note the two are orthogonal — always true for distinct eigenvalues of a symmetric matrix.</p>
+      <p>The <strong>first principal component</strong> is the eigenvector with the largest eigenvalue: \(\tfrac{1}{\sqrt2}(1,1)\) — the "both assets move together" direction, with variance \(4\) along it. Total variance is the trace, \(3+3=6\), so the first component explains \(\tfrac{4}{6}=\tfrac{2}{3}\approx66.7\%\) of the total. In equity data this dominant common direction is what practitioners call the market factor.</p>
+      </details>
+
+      <h2>Confidence check</h2>
+      <div class="quiz" data-module="fc-linear-algebra" data-subject="mathematics">
+      <script type="application/json">
+      {
+        "id": "fc-linear-algebra-check",
+        "title": "Confidence check: independence, eigenvalues, definiteness, projection",
+        "questions": [
+          { "type": "mc",
+            "q": "What is the rank of \\(\\begin{pmatrix}1&2\\\\2&4\\end{pmatrix}\\)?",
+            "choices": ["0", "1", "2", "Undefined, because the matrix is not invertible"],
+            "answer": 1,
+            "patterns": [null, null, "conditions-ignored", "notation-misread"],
+            "explain": "The second column is exactly twice the first: \\((2,4)=2(1,2)\\). The columns span a single direction, so the rank is 1. It is not 2, because a square matrix has full rank only when its determinant is non-zero, and here \\(\\det=1\\cdot4-2\\cdot2=0\\). Rank is defined for every matrix, invertible or not — non-invertibility means rank below 2, not no rank." },
+          { "type": "mc",
+            "q": "The eigenvalues of \\(\\begin{pmatrix}5&2\\\\2&2\\end{pmatrix}\\) are:",
+            "choices": ["6 and 1", "7 and 10", "3 and 4", "\\(-6\\) and \\(-1\\)"],
+            "answer": 0,
+            "patterns": [null, "notation-misread", "algebra-slip", "sign-error"],
+            "explain": "Trace \\(=5+2=7\\), determinant \\(=5\\cdot2-2\\cdot2=10-4=6\\). Characteristic equation: \\(\\lambda^2-7\\lambda+6=0\\), which factorises as \\((\\lambda-6)(\\lambda-1)=0\\), so \\(\\lambda=6\\) and \\(\\lambda=1\\). Check: \\(6+1=7\\) (the trace) and \\(6\\times1=6\\) (the determinant). The pair \\(7\\) and \\(10\\) reports the trace and determinant themselves; a sign flip in the characteristic polynomial produces the negated pair." },
+          { "type": "numeric",
+            "q": "With \\(\\mathbf{w}=(1,1)\\) and \\(\\Sigma=\\begin{pmatrix}2&1\\\\1&2\\end{pmatrix}\\), compute the quadratic form \\(\\mathbf{w}^\\top\\Sigma\\,\\mathbf{w}\\).",
+            "answer": 6, "tolerance": 0.001,
+            "pattern": "algebra-slip",
+            "explain": "Stage 1: \\(\\Sigma\\mathbf{w}=(2(1)+1(1),\\;1(1)+2(1))=(3,3)\\). Stage 2: \\(\\mathbf{w}\\cdot(3,3)=3+3=6\\). Equivalently by expansion: \\(2(1)^2+2\\cdot1(1)(1)+2(1)^2=2+2+2=6\\). A common slip is forgetting that the cross term \\(2w_1w_2\\sigma_{12}\\) appears twice." },
+          { "type": "numeric",
+            "q": "The projection of \\(\\mathbf{y}=(4,3)\\) onto \\(\\mathbf{a}=(1,2)\\) is \\(\\hat c\\,\\mathbf{a}\\). Compute the coefficient \\(\\hat c=\\dfrac{\\mathbf{a}\\cdot\\mathbf{y}}{\\mathbf{a}\\cdot\\mathbf{a}}\\).",
+            "answer": 2, "tolerance": 0.001,
+            "pattern": "algebra-slip",
+            "explain": "Numerator: \\(\\mathbf{a}\\cdot\\mathbf{y}=1\\times4+2\\times3=4+6=10\\). Denominator: \\(\\mathbf{a}\\cdot\\mathbf{a}=1^2+2^2=1+4=5\\). So \\(\\hat c=10/5=2\\), and the projection is \\(2(1,2)=(2,4)\\). Check the residual: \\((4,3)-(2,4)=(2,-1)\\), and \\((2,-1)\\cdot(1,2)=2-2=0\\) — orthogonal, as it must be." },
+          { "type": "mc",
+            "q": "A symmetric \\(2\\times2\\) matrix \\(A\\) is positive definite exactly when:",
+            "choices": ["\\(a_{11}>0\\) and \\(\\det A>0\\)", "every entry of \\(A\\) is positive", "\\(\\operatorname{tr}(A)>0\\)", "\\(\\det A>0\\) on its own"],
+            "answer": 0,
+            "patterns": [null, "conditions-ignored", "conditions-ignored", "conditions-ignored"],
+            "explain": "Sylvester's criterion: both leading principal minors positive, i.e. \\(a_{11}>0\\) and \\(\\det A>0\\). Entry positivity fails on \\(\\begin{pmatrix}1&2\\\\2&1\\end{pmatrix}\\) (eigenvalues 3 and \\(-1\\)). A positive trace fails on the same example (\\(\\operatorname{tr}=2\\) yet indefinite). A positive determinant alone fails on \\(-I\\), where \\(\\det=1\\) but both eigenvalues are \\(-1\\)." }
+        ]
+      }
+      </script>
+      </div>
+
+      <h2>The EFDS bridge: covariance matrices, OLS, PCA</h2>
+      <p>Everything on this page reappears, essentially unchanged, in the applied half of the degree. A <strong>covariance matrix</strong> of \(n\) asset returns is a symmetric positive semi-definite \(n\times n\) matrix; the quadratic form \(\mathbf{w}^\top\Sigma\,\mathbf{w}\) is the variance of the portfolio with weight vector \(\mathbf{w}\), and mean–variance optimisation minimises this quadratic form subject to constraints — the whole of Markowitz portfolio theory is quadratic forms plus constrained optimisation. <strong>OLS regression</strong> is the projection section at scale: the fitted values are the projection of \(\mathbf{y}\) onto the column space of the design matrix, the normal equations are the orthogonality conditions, and multicollinearity — the econometrician's rank problem — is linear dependence among regressors making \(X^\top X\) singular or nearly so. <strong>PCA</strong> is the eigendecomposition of the covariance matrix: eigenvectors give uncorrelated composite directions, eigenvalues their variances, and "how many factors drive this market?" becomes "how many large eigenvalues does \(\Sigma\) have?". When you meet factor models, ridge regression (which repairs near-rank-deficiency by inflating eigenvalues) or the Hessian conditions in machine-learning optimisation, you are meeting these five ideas again under other names.</p>
+
+      <h2>Interview explanation</h2>
+      <p>If an interviewer asks why eigenvalues matter in finance, an answer worth saying aloud: "A covariance matrix summarises how assets move together, and its eigenvectors are the uncorrelated directions hiding inside that co-movement — portfolios that vary independently of each other. The eigenvalues are the variances along those directions, so the biggest eigenvalue tells you how much of the market's total risk is one common factor. That's exactly what PCA computes, and it's also why a valid covariance matrix must have non-negative eigenvalues: a negative one would mean some portfolio has negative variance, which is impossible."</p>
+
+      <h2>Project connection</h2>
+      <p>The <a href="../../projects.html#portfolio-optimisation">portfolio optimisation project</a> is this page made operational: you will estimate a covariance matrix from real return data, verify it is positive semi-definite, and minimise the quadratic form \(\mathbf{w}^\top\Sigma\,\mathbf{w}\) over weight vectors. The <a href="../../projects.html#factor-investing">equity factor research project</a> leans on the eigendecomposition view when it asks how much of the cross-section a small number of factors explains. The full catalogue is on the <a href="../../projects.html">projects page</a>.</p>
+
+      <h2>Further resources</h2>
+      <ul>
+        <li><a href="https://www.3blue1brown.com/topics/linear-algebra" target="_blank" rel="noopener">3Blue1Brown: Essence of Linear Algebra</a> — the best visual treatment of independence, rank and eigenvectors anywhere; watch the eigenvector chapter after the intermediate example above.</li>
+        <li><a href="https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/" target="_blank" rel="noopener">MIT OCW 18.06 Linear Algebra (Gilbert Strang)</a> — the classic full course; the lectures on projections and least squares extend the applied example here.</li>
+        <li><a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> — free textbook whose linear-algebra and matrix-decomposition chapters bridge directly to PCA.</li>
+        <li><a href="https://linear.axler.net/" target="_blank" rel="noopener">Linear Algebra Done Right (Axler, open access)</a> — for when you want the ideas proved properly rather than computed.</li>
+      </ul>
+
+      <h2>Next action</h2>
+      <p>Next foundation page: <a href="probability.html">Probability foundations</a> — where your integration and algebra skills first become finance skills. Previous page: <a href="vectors-matrices.html">Vectors and matrices</a>, the mechanical toolkit this page builds on. If you came here from your main plan, <a href="../../plan.html">return to the plan</a> and log this session against the <strong>linear-algebra</strong> topic; the full foundation sequence is on the <a href="../../foundation.html">foundation companion hub</a>.</p>
+
+      <p><button class="btn" data-lesson-complete="fc-linear-algebra-main">Mark lesson as completed</button></p>
+
+      </div>
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../data/current-plan.js"></script>
+<script src="../../data/mistake-patterns.js"></script>
+<script src="../../data/subjects.js"></script>
+<script src="../../data/curriculum.js"></script>
+<script src="../../data/curriculum-years.js"></script>
+<script src="../../data/mappings.js"></script>
+<script src="../../data/resources.js"></script>
+<script src="../../data/projects.js"></script>
+<script src="../../data/interview.js"></script>
+<script src="../../data/assessments.js"></script>
+<script src="../../data/generated.js"></script>
+<script src="../../data/sources.js"></script>
+<script src="../../data/uncertainties.js"></script>
+<script src="../../js/core.js"></script>
+<script src="../../js/validate.js"></script>
+<script src="../../js/engine.js"></script>
+<script src="../../js/quiz.js"></script>
+<script src="../../js/render.js"></script>
+<script src="../../js/pyrunner.js"></script>
+</body>
+</html>

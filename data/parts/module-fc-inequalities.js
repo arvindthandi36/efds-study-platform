@@ -1,0 +1,77 @@
+/* module-fc-inequalities.js — lesson registry, flashcards and question bank
+   for the "Inequalities" support module.
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+EFDS.moduleData = EFDS.moduleData || {};
+EFDS.moduleData["fc-inequalities"] = {
+  lessons: [
+    { id: "fc-inequalities-main",
+      title: "Inequalities",
+      url: "content/foundation-companion/inequalities.html",
+      type: "reinforcement", estMinutes: 50, difficulty: "foundation",
+      required: [],
+      recommended: [],
+      appliesTopics: ["algebra"],
+      domains: ["mathematics"],
+      stretch: false,
+      summary: "Linear, quadratic, rational and absolute-value inequalities solved by the sign-flip discipline and the sign-table workflow, bridged into budget constraints, no-arbitrage bounds and confidence intervals." }
+  ],
+  flashcards: [
+    { front: "Order axioms for solving inequalities — definition",
+      back: "For real \\(a, b, c\\): if \\(a < b\\) then \\(a + c < b + c\\) (adding anything preserves order); if \\(c > 0\\) then \\(ac < bc\\) (positive multiplier preserves order); if \\(c < 0\\) then \\(ac > bc\\) (negative multiplier reverses order).",
+      type: "definition", subject: "mathematics" },
+    { front: "Why the sign flip happens — definition",
+      back: "Multiplying by \\(-1\\) reflects the number line through zero, and reflection reverses order: \\(-2 < 3\\) but \\(2 > -3\\). Every classic inequality error is a failure to respect this reflection, or a multiplication by a quantity whose sign is unknown.",
+      type: "definition", subject: "mathematics" },
+    { front: "Absolute-value inequalities — formula",
+      back: "For \\(r > 0\\): \\(|x - a| < r \\iff a - r < x < a + r\\) (a sandwich within distance \\(r\\) of \\(a\\)); \\(|x - a| \\geq r \\iff x \\leq a - r\\) or \\(x \\geq a + r\\) (two outer pieces).",
+      type: "formula", subject: "mathematics" },
+    { front: "Sign-table workflow — definition",
+      back: "Move everything to one side so the inequality reads \\(E(x) \\gtrless 0\\); find the break points (zeros of numerator and denominator); test one point per interval between them — a continuous expression cannot change sign inside an interval with no break point; select the intervals with the required sign. It never multiplies by an unknown, so it never flips a sign by accident.",
+      type: "definition", subject: "mathematics" },
+    { front: "Boundary rules for solution sets — definition",
+      back: "Include a zero of the numerator only when the symbol is \\(\\leq\\) or \\(\\geq\\); always exclude zeros of the denominator, whatever the symbol, because the expression is undefined there.",
+      type: "definition", subject: "mathematics" },
+    { front: "Quadratic inequality via the parabola — definition",
+      back: "An upward-opening parabola (positive \\(x^2\\) coefficient) is negative strictly between its roots and positive outside them. So \\(x^2 - x - 6 < 0\\) with roots \\(-2\\) and \\(3\\) gives \\(-2 < x < 3\\).",
+      type: "definition", subject: "mathematics" },
+    { front: "Rational inequalities — the forbidden move",
+      back: "Never multiply through by a denominator containing the unknown: its sign is unknown, so the direction of the inequality would be unknown too. Move everything to one side, combine into a single quotient and build a sign table instead.",
+      type: "definition", subject: "mathematics" },
+    { front: "Confidence interval as an inequality — formula",
+      back: "The 95% interval is \\(|\\bar{x} - \\mu| \\leq 1.96\\,\\sigma/\\sqrt{n}\\) unfolded: \\(\\bar{x} - 1.96\\,\\sigma/\\sqrt{n} \\leq \\mu \\leq \\bar{x} + 1.96\\,\\sigma/\\sqrt{n}\\). The familiar \\(\\pm\\) notation is shorthand for the absolute-value sandwich.",
+      type: "formula", subject: "mathematics" }
+  ],
+  questions: [
+    { q: "Solve \\(-5x > 20\\).",
+      choices: ["\\(x < -4\\)", "\\(x > -4\\)", "\\(x > 4\\)", "\\(x < 4\\)"],
+      answer: 0,
+      explain: "Divide both sides by \\(-5\\); the divisor is negative, so the direction reverses: \\(x < 20/(-5) = -4\\). Check: \\(x = -5\\) gives \\(-5(-5) = 25 > 20\\), while \\(x = 0\\) gives \\(0 \\not> 20\\). Choosing \\(x > -4\\) is the classic forgotten flip.",
+      subject: "mathematics" },
+    { q: "The solution set of \\(x^2 - 4x - 5 \\leq 0\\) is:",
+      choices: ["\\(-1 \\leq x \\leq 5\\)", "\\(x \\leq -1\\) or \\(x \\geq 5\\)", "\\(-5 \\leq x \\leq 1\\)", "\\(x \\leq 5\\)"],
+      answer: 0,
+      explain: "Factorise: two numbers multiplying to \\(-5\\) and summing to \\(-4\\) are \\(-5\\) and \\(+1\\), so \\((x-5)(x+1) \\leq 0\\) with roots \\(-1\\) and \\(5\\). The upward-opening parabola is non-positive between its roots, and \\(\\leq\\) admits the roots themselves: \\([-1, 5]\\). Check: \\(x = 0\\) gives \\(-5 \\leq 0\\); \\(x = 6\\) gives \\(36 - 24 - 5 = 7 \\not\\leq 0\\).",
+      subject: "mathematics" },
+    { q: "Solve \\(|x + 2| < 3\\).",
+      choices: ["\\(-5 < x < 1\\)", "\\(-1 < x < 5\\)", "\\(-3 < x < 3\\)", "\\(x < 1\\)"],
+      answer: 0,
+      explain: "Read \\(|x + 2| = |x - (-2)|\\) as the distance from \\(x\\) to \\(-2\\); keeping it below 3 gives the sandwich \\(-3 < x + 2 < 3\\). Subtract 2 from all three parts: \\(-5 < x < 1\\). Forgetting to re-centre at \\(-2\\) produces the distractor \\(-3 < x < 3\\); re-centring at \\(+2\\) produces \\(-1 < x < 5\\).",
+      subject: "mathematics" },
+    { q: "The solution set of \\(\\dfrac{x-1}{x+4} \\geq 0\\) is:",
+      choices: ["\\(x < -4\\) or \\(x \\geq 1\\)", "\\(-4 \\leq x \\leq 1\\)", "\\(x \\leq -4\\) or \\(x \\geq 1\\)", "\\(x \\geq 1\\)"],
+      answer: 0,
+      explain: "Break points: numerator zero at \\(x = 1\\), denominator zero at \\(x = -4\\). Sign table: at \\(x = -5\\), \\(\\tfrac{-6}{-1} = 6 > 0\\); at \\(x = 0\\), \\(\\tfrac{-1}{4} < 0\\); at \\(x = 2\\), \\(\\tfrac{1}{6} > 0\\). Select the positive intervals; the symbol \\(\\geq\\) includes the numerator zero \\(x = 1\\) but the denominator zero \\(x = -4\\) is always excluded (the expression is undefined there). Result: \\((-\\infty, -4) \\cup [1, \\infty)\\). The distractor with \\(x \\leq -4\\) wrongly includes the undefined point.",
+      subject: "mathematics" },
+    { q: "What is the largest integer satisfying \\(10 - 3x > 1\\)?",
+      choices: ["\\(2\\)", "\\(3\\)", "\\(4\\)", "\\(-2\\)"],
+      answer: 0,
+      explain: "Subtract 10 from both sides: \\(-3x > -9\\). Divide by \\(-3\\) — negative divisor, so the symbol reverses: \\(x < 3\\). The largest integer strictly below 3 is 2. Check: \\(x = 2\\) gives \\(10 - 6 = 4 > 1\\), while \\(x = 3\\) gives \\(10 - 9 = 1\\), which is not strictly greater than 1.",
+      subject: "mathematics" },
+    { q: "A 95% margin of error is \\(1.96\\,\\sigma/\\sqrt{n}\\) with \\(\\sigma = 2\\). The smallest integer sample size \\(n\\) for which the margin is at most \\(0.5\\) is:",
+      choices: ["\\(62\\)", "\\(61\\)", "\\(8\\)", "\\(246\\)"],
+      answer: 0,
+      explain: "Require \\(1.96 \\times 2/\\sqrt{n} \\leq 0.5\\). Multiply both sides by \\(\\sqrt{n} > 0\\) (positive, no flip) and divide by 0.5: \\(\\sqrt{n} \\geq 3.92/0.5 = 7.84\\). Square both sides (both positive, order preserved): \\(n \\geq 7.84^2 = 61.4656\\). The smallest integer satisfying this is 62. Check: \\(n = 62\\) gives margin \\(3.92/\\sqrt{62} = 0.4978 \\leq 0.5\\), while \\(n = 61\\) gives \\(0.5019 > 0.5\\). Answering 61 rounds down instead of up; 8 stops at \\(\\sqrt{n}\\) and forgets to square; 246 is the sample size for a margin of 0.25 — half the target.",
+      subject: "mathematics" }
+  ]
+};

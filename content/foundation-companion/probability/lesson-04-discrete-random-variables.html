@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discrete random variables and the binomial family — EFDS Companion</title>
+<meta name="description" content="pmf and cdf discipline, the Bernoulli, binomial, geometric and Poisson families with every mean and variance derived, the Poisson limit of the binomial proved and checked numerically, and defaults in a bond portfolio worked end to end.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/probability/lesson-04-discrete-random-variables" data-page-title="Discrete random variables and the binomial family" data-crumbs="Foundation companion|foundation.html;Probability foundations|content/foundation-companion/probability.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Discrete random variables and the binomial family</h1>
+
+<h2>Learning objective</h2>
+<p>Handle a discrete random variable through both of its descriptions — the probability mass function and the cumulative distribution function — and then stop rebuilding distributions from scratch. Four named families do almost all the work at this level: <strong>Bernoulli</strong> (one yes-or-no trial), <strong>binomial</strong> (how many successes in \(n\) trials), <strong>geometric</strong> (how long until the first success) and <strong>Poisson</strong> (how many rare events in a fixed window). By the end of this lesson you will have <em>derived</em> the mean and variance of each rather than memorised them, proved that the Poisson distribution is what the binomial becomes when trials are many and each success is rare, checked that limit numerically, and priced a year of default risk on a bond portfolio using nothing else.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops the plan topic <strong>probability</strong> and leans on <strong>algebra</strong> throughout (binomial coefficients, index shifts in sums, factorial cancellation). The <a href="../probability.html">module hub</a> defined a discrete random variable through an ad-hoc table of values and probabilities; this lesson supplies the named families the hub never introduced, so that recognising a situation replaces re-deriving a pmf. <a href="lesson-01-axioms-counting.html">Lesson 1</a>'s combinations \(\binom{n}{k}\) are the raw material of the binomial pmf, and <a href="lesson-02-conditional-independence.html">lesson 2</a>'s independence is the hypothesis that makes every product in this lesson legitimate. The proofs of linearity of expectation and of the variance identity that this lesson <em>uses</em> are supplied in <a href="lesson-05-expectation-variance-proofs.html">lesson 5</a>, and every distribution met here is simulated in <a href="lesson-06-simulation-python.html">lesson 6</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Named distributions are the vocabulary in which quantitative work is conducted, and three parts of the degree speak it constantly. In <strong>credit and risk</strong>, the number of defaults in a portfolio of independent obligors is binomial by construction, the Poisson approximation is how large books are handled in practice, and the whole apparatus of expected loss and capital buffers is arithmetic on those two distributions — the Basel framework's "probability of default" is the \(p\) of a Bernoulli trial, nothing more exotic. In <strong>econometrics</strong>, count outcomes (patents filed, strikes called, claims made) are modelled by Poisson regression, and binary outcomes (default or not, employed or not) by logit and probit models whose likelihood is a product of Bernoulli probabilities; you cannot read a second-year econometrics table without knowing what those distributions assume. In <strong>testing and quality control</strong> — including backtesting a Value-at-Risk model — the count of exceptions in \(n\) days is binomial, and the question "is 7 exceptions in 250 days too many?" is a binomial tail probability. The families are few, the derivations are short, and the payoff is that a well-posed problem stops needing invention.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-axioms-counting.html">Lesson 1: sample spaces, events, axioms and counting</a> — the multiplication principle and \(\binom{n}{k}\) are used without further comment.</li>
+<li><a href="lesson-02-conditional-independence.html">Lesson 2: conditional probability and independence</a> — every "independent trials" hypothesis below cashes out as a product rule.</li>
+<li>The <a href="../probability.html">module hub</a> — pmf, expectation and the variance identity \(\operatorname{Var}(X)=E[X^2]-(E[X])^2\), used here and proved in <a href="lesson-05-expectation-variance-proofs.html">lesson 5</a>.</li>
+<li><a href="../algebra.html">Algebra</a> at level 3 — factorials, index shifts and geometric series appear inside the derivations.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-probability-l04"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A discrete random variable is a number attached to an uncertain outcome, drawn from a list you could write down: the number of defaults in a portfolio, the number of winning months, the number of claims arriving at an insurer this week. Two descriptions of that variable coexist, and confusing them is the source of a great many errors. The <strong>probability mass function</strong> answers "how much probability sits <em>exactly</em> at this value?" — a bar chart of lumps. The <strong>cumulative distribution function</strong> answers "how much probability sits at this value <em>or below</em>?" — a staircase that starts at 0 on the far left, jumps at each possible value by the size of that value's lump, and finishes at 1 on the far right. The pmf tells you about a point; the cdf tells you about everything up to a point, and most real questions ("at least two defaults", "no more than four claims") are cdf questions in disguise.</p>
+<p>Now the second idea, which is what makes this lesson short rather than endless. Enormous numbers of practical situations share the same skeleton, and once you see the skeleton you can import an entire distribution rather than build one. <strong>One trial with two outcomes</strong> — a bond defaults or does not — is a Bernoulli variable, and its whole life is described by one number \(p\). <strong>Repeat that trial \(n\) times independently and count the successes</strong> and you have a binomial variable: the count can be anything from 0 to \(n\), and the probability of any particular count combines how likely one specific pattern is (a product of \(p\)s and \((1-p)\)s) with how many patterns give that count (a binomial coefficient). <strong>Repeat instead until the first success and count the trials</strong> and you have a geometric variable, whose support is unbounded — there is no last possible answer, only ever-smaller probabilities.</p>
+<p>The fourth family arrives by a limit rather than by a new story. Picture a large loan book: many obligors, each with a small probability of default. The count is binomial with \(n\) huge and \(p\) tiny, and computing \(\binom{500}{3}(0.004)^3(0.996)^{497}\) by hand is punishing. But watch what the binomial <em>becomes</em> as the trials multiply and each one's success probability shrinks with the product \(np=\lambda\) held fixed: the binomial coefficients and the powers conspire, and out drops a one-parameter distribution depending only on \(\lambda\) — the <strong>Poisson</strong> distribution. Its interpretation is "the number of rare events in a fixed exposure", and \(\lambda\) is the average number you expect. That is the sense in which the Poisson distribution is not a fifth thing to memorise: it is the binomial seen from far enough away.</p>
+<p>Each family carries a mean and a variance, and both come out of the definitions with a page of algebra rather than by decree. It is worth doing that algebra once, because the resulting formulas are the ones you will use daily: a binomial count has mean \(np\) and variance \(np(1-p)\), so its uncertainty grows like \(\sqrt{n}\) while its size grows like \(n\) — the mathematical reason a large diversified book is proportionally more predictable than a small one, and the seed of everything portfolio theory says later.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Discrete random variable, pmf and cdf.</strong> A random variable \(X\) is <em>discrete</em> when its possible values form a finite or countable list, the <em>support</em>. Its probability mass function is</p>
+$$p(x)=P(X=x),\qquad p(x)\geq0,\qquad \sum_{x\in\text{support}}p(x)=1 ,$$
+<p>and its cumulative distribution function is \(F(x)=P(X\leq x)=\sum_{t\leq x}p(t)\). \(F\) is a non-decreasing step function with \(F(-\infty)=0\) and \(F(+\infty)=1\); it jumps at each support point by that point's mass, so \(p(x)=F(x)-F(x^-)\) recovers the pmf from the cdf. Two identities used constantly: \(P(X\geq k)=1-F(k-1)\) for integer-valued \(X\), and \(P(a&lt;X\leq b)=F(b)-F(a)\).</p>
+<p><strong>Moments.</strong> \(E[X]=\sum_x x\,p(x)\), \(E[X^2]=\sum_x x^2 p(x)\), and \(\operatorname{Var}(X)=E[X^2]-(E[X])^2\) (proved in <a href="lesson-05-expectation-variance-proofs.html">lesson 5</a>), with \(\operatorname{sd}(X)=\sqrt{\operatorname{Var}(X)}\).</p>
+<p><strong>Bernoulli.</strong> \(X\sim\mathrm{Bern}(p)\) takes value 1 ("success") with probability \(p\) and 0 with probability \(1-p\). Then \(E[X]=p\) and \(\operatorname{Var}(X)=p(1-p)\).</p>
+<p><strong>Binomial.</strong> \(X\sim\mathrm{Bin}(n,p)\) counts the successes in \(n\) <em>independent</em> trials each with success probability \(p\):</p>
+$$P(X=k)=\binom{n}{k}p^{k}(1-p)^{n-k},\qquad k=0,1,\dots,n,$$
+$$E[X]=np,\qquad \operatorname{Var}(X)=np(1-p).$$
+<p><strong>Geometric.</strong> \(X\sim\mathrm{Geom}(p)\) counts the trials up to and including the first success in independent trials with success probability \(p\):</p>
+$$P(X=k)=(1-p)^{k-1}p,\qquad k=1,2,3,\dots,\qquad P(X&gt;k)=(1-p)^{k},$$
+$$E[X]=\frac1p,\qquad \operatorname{Var}(X)=\frac{1-p}{p^{2}} .$$
+<p><em>Memorylessness:</em> \(P(X&gt;m+k\mid X&gt;m)=P(X&gt;k)\) — having waited already buys you nothing.</p>
+<p><strong>Poisson.</strong> \(X\sim\mathrm{Pois}(\lambda)\) counts events in a fixed window when the average count is \(\lambda&gt;0\):</p>
+$$P(X=k)=\frac{e^{-\lambda}\lambda^{k}}{k!},\qquad k=0,1,2,\dots,\qquad E[X]=\lambda,\qquad \operatorname{Var}(X)=\lambda .$$
+<p><strong>Poisson limit theorem.</strong> If \(X_n\sim\mathrm{Bin}(n,\lambda/n)\) then for each fixed \(k\), \(P(X_n=k)\to e^{-\lambda}\lambda^{k}/k!\) as \(n\to\infty\). Practical rule of thumb: the approximation is serviceable when \(n\geq50\) and \(np\leq5\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Decide the family before touching any arithmetic, by answering three questions in order. <em>First: what is being counted?</em> If the answer is "successes out of a known, fixed number of trials", the family is binomial (and \(n=1\) is the Bernoulli special case). If it is "trials needed until the first success", the family is geometric — the tell is that the answer has no upper bound. If it is "events in a fixed window of time, area or exposure, with no natural \(n\)", the family is Poisson. <em>Second: are the trials independent with a constant success probability?</em> Both hypotheses are load-bearing. Sampling <em>with</em> replacement, or from a population large enough that removal barely changes the odds, keeps them; sampling <em>without</em> replacement from a small pool breaks them, and the count is then hypergeometric rather than binomial (lesson 1's counting arguments handle those directly). <em>Third: which side of the value does the question want?</em> "Exactly \(k\)" is a pmf evaluation; "at most \(k\)" is \(F(k)\); "at least \(k\)" is \(1-F(k-1)\); "more than \(k\)" is \(1-F(k)\). Writing the requested event in one of these four forms before computing removes the most common single source of lost marks.</p>
+<p>Two phrases deserve their own alarms. "<strong>At least one</strong>" almost always wants the complement: \(P(X\geq1)=1-P(X=0)\), one term instead of \(n\). And "<strong>the average is \(\lambda\) per period</strong>", with no \(n\) mentioned anywhere, is the signature of a Poisson question; if a period of different length is then asked about, scale \(\lambda\) in proportion to the exposure before doing anything else.</p>
+
+<h2>Formula / method — the named-distribution routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Define the random variable in a sentence, with units.</strong> "Let \(D\) be the number of the 20 bonds that default within one year." Not "let \(D\) be defaults" — the number, out of how many, over what horizon.</li>
+<li><strong>Name the family and its parameters</strong>, and state the assumption that licenses it: independence between trials, and a constant success probability. If either is doubtful, say so — the answer that follows is conditional on it.</li>
+<li><strong>Translate the question into pmf or cdf language</strong> using the four forms above (exactly / at most / at least / more than), and apply the complement whenever it shortens the sum.</li>
+<li><strong>Compute the terms one at a time</strong>, keeping the binomial coefficient, the \(p^k\) and the \((1-p)^{n-k}\) as separate factors so an error can be located. Retain more digits than the answer needs and round once at the end.</li>
+<li><strong>Write down the mean and variance from the family</strong> — \(np\) and \(np(1-p)\); \(1/p\) and \((1-p)/p^2\); \(\lambda\) and \(\lambda\) — and take the square root for a standard deviation in the variable's own units.</li>
+<li><strong>Convert to money or decisions if the question is applied:</strong> a loss of \(L\) per event gives expected loss \(L\,E[X]\) and standard deviation \(L\,\operatorname{sd}(X)\) by the scaling rules, and a capital buffer is a quantile of the count multiplied by \(L\).</li>
+<li><strong>Sanity-check three things:</strong> every probability lies in \([0,1]\); the mean lies inside the support and near the bulk of the mass; and for a binomial the variance never exceeds \(n/4\) (its maximum, at \(p=\tfrac12\)). A "probability" of 1.4 or a negative variance means the arithmetic, not the world, is wrong.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A discrete random variable \(X\) has pmf \(p(x)=c\,x^{2}\) for \(x\in\{1,2,3\}\) and zero elsewhere. Find \(c\), then \(E[X]\), \(E[X^2]\) and \(\operatorname{Var}(X)\), and write down \(F(2)\).</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Normalisation.</em> Masses must total 1: \(c(1^2+2^2+3^2)=c(1+4+9)=14c=1\), so \(c=\tfrac1{14}\). The pmf is \(p(1)=\tfrac1{14}\), \(p(2)=\tfrac4{14}\), \(p(3)=\tfrac9{14}\).</p>
+<p><em>Expectation.</em> \(E[X]=1\cdot\tfrac1{14}+2\cdot\tfrac4{14}+3\cdot\tfrac9{14}=\tfrac{1+8+27}{14}=\tfrac{36}{14}=\tfrac{18}{7}\approx2.5714\).</p>
+<p><em>Second moment.</em> \(E[X^2]=1\cdot\tfrac1{14}+4\cdot\tfrac4{14}+9\cdot\tfrac9{14}=\tfrac{1+16+81}{14}=\tfrac{98}{14}=7\).</p>
+<p><em>Variance.</em> \(\operatorname{Var}(X)=7-\left(\tfrac{18}{7}\right)^{2}=7-\tfrac{324}{49}=\tfrac{343-324}{49}=\tfrac{19}{49}\approx0.3878\), so \(\operatorname{sd}(X)\approx0.6227\).</p>
+<p><em>cdf.</em> \(F(2)=p(1)+p(2)=\tfrac{5}{14}\approx0.3571\). Sanity: \(E[X]=2.57\) sits inside \([1,3]\) and close to 3, matching a pmf that loads most of its mass on \(x=3\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Deriving the four families</h2>
+<p>Everything in the definition box is now built from the definitions of pmf, expectation and variance. Nothing below is quoted; every line names its rule.</p>
+
+<h3>Bernoulli: the atom</h3>
+<p>Let \(X\) take value 1 with probability \(p\) and 0 with probability \(1-p\). By the definition of expectation,</p>
+$$E[X]=1\cdot p+0\cdot(1-p)=p .$$
+<p>For the second moment, note \(X^2=X\) because \(1^2=1\) and \(0^2=0\) — a small fact with real consequences for indicator variables. Hence \(E[X^2]=E[X]=p\), and by the variance identity,</p>
+$$\operatorname{Var}(X)=E[X^2]-(E[X])^2=p-p^{2}=p(1-p) .$$
+<p>Read the shape: \(p(1-p)\) is zero at \(p=0\) and \(p=1\) (a certainty carries no risk), and maximal at \(p=\tfrac12\), where it equals \(\tfrac14\). A fair coin is the most unpredictable coin, and a bond with a 50% default probability is the least informative bond you could hold.</p>
+
+<h3>Binomial: the pmf, derived from counting</h3>
+<p>Run \(n\) independent trials, each succeeding with probability \(p\), and let \(X\) be the number of successes. Fix a value \(k\) and ask for \(P(X=k)\) in two steps.</p>
+<p><em>Step 1 — the probability of one specific pattern.</em> A pattern is a sequence such as SFFSF… with exactly \(k\) successes and \(n-k\) failures in stated positions. Because the trials are independent, the probability of the whole sequence is the product of the individual probabilities (the multiplication rule of <a href="lesson-02-conditional-independence.html">lesson 2</a>, extended to \(n\) events), and multiplication is order-insensitive, so every such pattern has the same probability</p>
+$$\underbrace{p\times\cdots\times p}_{k}\times\underbrace{(1-p)\times\cdots\times(1-p)}_{n-k}=p^{k}(1-p)^{n-k} .$$
+<p><em>Step 2 — how many patterns there are.</em> A pattern is determined by <em>which</em> \(k\) of the \(n\) trial positions hold the successes; order within the chosen set does not matter, so the count is the combination \(\binom{n}{k}\) from <a href="lesson-01-axioms-counting.html">lesson 1</a>.</p>
+<p><em>Step 3 — add up.</em> The patterns are mutually exclusive events whose union is \(\{X=k\}\), so the third axiom (additivity over disjoint events) permits adding their equal probabilities:</p>
+$$P(X=k)=\binom{n}{k}p^{k}(1-p)^{n-k} .$$
+<p><em>Check it is a legal pmf.</em> Non-negativity is immediate. For the total, the binomial theorem \((a+b)^n=\sum_{k=0}^{n}\binom{n}{k}a^{k}b^{n-k}\) with \(a=p\) and \(b=1-p\) gives</p>
+$$\sum_{k=0}^{n}\binom{n}{k}p^{k}(1-p)^{n-k}=\bigl(p+(1-p)\bigr)^{n}=1^{n}=1 .$$
+<p>The name of the distribution is the name of the theorem that normalises it.</p>
+
+<h3>Binomial: mean and variance, two routes</h3>
+<p><strong>Route 1 — decomposition (short, and the canonical showcase for linearity).</strong> Write \(X=I_1+I_2+\dots+I_n\), where \(I_j=1\) if trial \(j\) succeeds and 0 otherwise. Each \(I_j\) is Bernoulli with mean \(p\). Linearity of expectation (proved in <a href="lesson-05-expectation-variance-proofs.html">lesson 5</a>, and requiring <em>no</em> independence) gives</p>
+$$E[X]=E[I_1]+\dots+E[I_n]=\underbrace{p+\dots+p}_{n}=np .$$
+<p>For the variance, the same decomposition works but now independence <em>is</em> needed: variances add only when the covariances vanish (lesson 5 again), which independence guarantees. Since each \(\operatorname{Var}(I_j)=p(1-p)\),</p>
+$$\operatorname{Var}(X)=\sum_{j=1}^{n}\operatorname{Var}(I_j)=np(1-p) .$$
+<p><strong>Route 2 — direct summation (longer, but assumes nothing beyond the pmf).</strong> Start from the definition and use the absorption identity \(k\binom{n}{k}=n\binom{n-1}{k-1}\), which holds because \(k\cdot\frac{n!}{k!(n-k)!}=\frac{n!}{(k-1)!(n-k)!}=n\cdot\frac{(n-1)!}{(k-1)!(n-k)!}\):</p>
+$$E[X]=\sum_{k=0}^{n}k\binom{n}{k}p^{k}(1-p)^{n-k}=\sum_{k=1}^{n}n\binom{n-1}{k-1}p^{k}(1-p)^{n-k}$$
+<p>(the \(k=0\) term contributes nothing, so the sum may start at 1). Pull out \(np\) and substitute \(j=k-1\), which runs from 0 to \(n-1\):</p>
+$$E[X]=np\sum_{j=0}^{n-1}\binom{n-1}{j}p^{j}(1-p)^{(n-1)-j}=np\cdot1=np ,$$
+<p>the remaining sum being the total mass of a \(\mathrm{Bin}(n-1,p)\) pmf, which is 1 by the check above. For the variance, compute the <em>factorial moment</em> \(E[X(X-1)]\), because \(k(k-1)\binom{n}{k}=n(n-1)\binom{n-2}{k-2}\) collapses the same way:</p>
+$$E[X(X-1)]=\sum_{k=2}^{n}n(n-1)\binom{n-2}{k-2}p^{k}(1-p)^{n-k}=n(n-1)p^{2}\sum_{j=0}^{n-2}\binom{n-2}{j}p^{j}(1-p)^{(n-2)-j}=n(n-1)p^{2} .$$
+<p>Then \(E[X^2]=E[X(X-1)]+E[X]=n(n-1)p^2+np\), and the variance identity finishes it:</p>
+$$\operatorname{Var}(X)=n(n-1)p^{2}+np-(np)^{2}=n^{2}p^{2}-np^{2}+np-n^{2}p^{2}=np-np^{2}=np(1-p) .$$
+<p>Two routes, one answer — and the contrast is the lesson. Route 1 is four lines and generalises to non-identical trials (bonds with different default probabilities still give \(E[X]=\sum_j p_j\)); route 2 is self-contained but rigid. Prefer decomposition whenever a count can be written as a sum of indicators.</p>
+
+<h3>Geometric: waiting for the first success</h3>
+<p>Independent trials, each succeeding with probability \(p&gt;0\); let \(X\) be the index of the first success. The event \(\{X=k\}\) means failure on each of trials \(1,\dots,k-1\) and success on trial \(k\), so by independence</p>
+$$P(X=k)=(1-p)^{k-1}p,\qquad k=1,2,3,\dots$$
+<p><em>Legality.</em> With \(q=1-p\), the total is a geometric series with first term \(p\) and ratio \(q&lt;1\):</p>
+$$\sum_{k=1}^{\infty}q^{k-1}p=p\cdot\frac{1}{1-q}=\frac{p}{p}=1 .$$
+<p><em>Survival function.</em> \(\{X&gt;k\}\) means the first \(k\) trials all failed, so \(P(X&gt;k)=q^{k}\) directly — no summation needed. Hence \(F(k)=1-q^{k}\), and the memoryless property follows in two lines:</p>
+$$P(X&gt;m+k\mid X&gt;m)=\frac{P(X&gt;m+k\ \text{and}\ X&gt;m)}{P(X&gt;m)}=\frac{q^{m+k}}{q^{m}}=q^{k}=P(X&gt;k) ,$$
+<p>using \(\{X&gt;m+k\}\subseteq\{X&gt;m\}\) for the intersection. The coin has no memory of the four tails you have already suffered.</p>
+<p><em>Mean.</em> Differentiate the geometric series \(\sum_{k\geq1}x^{k}=\frac{x}{1-x}\) term by term, valid for \(|x|&lt;1\), to get \(\sum_{k\geq1}kx^{k-1}=\frac{1}{(1-x)^{2}}\) (quotient rule on the right). With \(x=q\):</p>
+$$E[X]=\sum_{k=1}^{\infty}k\,q^{k-1}p=p\cdot\frac{1}{(1-q)^{2}}=\frac{p}{p^{2}}=\frac1p .$$
+<p>A one-in-five event takes five trials on average — the arithmetic matches the intuition exactly, which is not always the case in probability and is worth savouring.</p>
+<p><em>Variance.</em> Differentiate once more: \(\sum_{k\geq1}k(k-1)x^{k-2}=\frac{2}{(1-x)^{3}}\), so</p>
+$$E[X(X-1)]=\sum_{k=1}^{\infty}k(k-1)q^{k-1}p=pq\sum_{k\geq1}k(k-1)q^{k-2}=pq\cdot\frac{2}{p^{3}}=\frac{2q}{p^{2}} .$$
+<p>Then \(E[X^2]=\frac{2q}{p^2}+\frac1p\), and</p>
+$$\operatorname{Var}(X)=\frac{2q}{p^{2}}+\frac{1}{p}-\frac{1}{p^{2}}=\frac{2q+p-1}{p^{2}}=\frac{2q-q}{p^{2}}=\frac{q}{p^{2}}=\frac{1-p}{p^{2}} ,$$
+<p>where the middle step used \(p-1=-q\). Note how large this is for small \(p\): with \(p=0.05\) the mean wait is 20 trials but the standard deviation is \(\sqrt{0.95}/0.05\approx19.49\) — waiting times for rare events are almost as variable as they are long, which is why "it has not happened for a while, so it is due" is a fallacy with a price tag.</p>
+
+<h3>Poisson: the distribution of rare counts</h3>
+<p>Take the pmf \(P(X=k)=e^{-\lambda}\lambda^{k}/k!\) for \(k=0,1,2,\dots\) as given for a moment (the next section derives it) and verify it behaves.</p>
+<p><em>Legality</em> uses the exponential series \(e^{\lambda}=\sum_{k\geq0}\lambda^{k}/k!\):</p>
+$$\sum_{k=0}^{\infty}\frac{e^{-\lambda}\lambda^{k}}{k!}=e^{-\lambda}\sum_{k=0}^{\infty}\frac{\lambda^{k}}{k!}=e^{-\lambda}e^{\lambda}=1 .$$
+<p><em>Mean.</em> Drop the \(k=0\) term (it is zero), cancel one factor of \(k\) against \(k!=k\,(k-1)!\), and shift the index with \(j=k-1\):</p>
+$$E[X]=\sum_{k=1}^{\infty}k\,\frac{e^{-\lambda}\lambda^{k}}{k!}=\sum_{k=1}^{\infty}\frac{e^{-\lambda}\lambda^{k}}{(k-1)!}=\lambda e^{-\lambda}\sum_{j=0}^{\infty}\frac{\lambda^{j}}{j!}=\lambda e^{-\lambda}e^{\lambda}=\lambda .$$
+<p><em>Variance</em> by the same factorial-moment trick, now cancelling \(k(k-1)\) against \(k!\) and shifting by two:</p>
+$$E[X(X-1)]=\sum_{k=2}^{\infty}\frac{e^{-\lambda}\lambda^{k}}{(k-2)!}=\lambda^{2}e^{-\lambda}\sum_{j=0}^{\infty}\frac{\lambda^{j}}{j!}=\lambda^{2} .$$
+$$\operatorname{Var}(X)=E[X(X-1)]+E[X]-(E[X])^{2}=\lambda^{2}+\lambda-\lambda^{2}=\lambda .$$
+<p>Mean and variance coincide — the Poisson signature, and a testable one: count data whose sample variance far exceeds its sample mean is <em>overdispersed</em> and the Poisson model is rejected, which is precisely the diagnostic that sends econometricians to the negative binomial model in second-year count regressions.</p>
+
+<h2>The Poisson distribution as the binomial limit</h2>
+<p>Now the derivation that ties the fourth family to the second. Let \(X_n\sim\mathrm{Bin}(n,p_n)\) with \(p_n=\lambda/n\), so the mean \(np_n=\lambda\) stays fixed while trials multiply and each success becomes rarer. Fix \(k\) and write the pmf out:</p>
+$$P(X_n=k)=\binom{n}{k}\left(\frac{\lambda}{n}\right)^{k}\left(1-\frac{\lambda}{n}\right)^{n-k}
+=\frac{n(n-1)\cdots(n-k+1)}{k!}\cdot\frac{\lambda^{k}}{n^{k}}\cdot\left(1-\frac{\lambda}{n}\right)^{n}\left(1-\frac{\lambda}{n}\right)^{-k} .$$
+<p>Group into three factors and take each limit separately.</p>
+<p><em>Factor A — the falling product over \(n^k\).</em> There are exactly \(k\) factors on top and \(k\) copies of \(n\) below, so</p>
+$$\frac{n(n-1)\cdots(n-k+1)}{n^{k}}=1\left(1-\frac1n\right)\left(1-\frac2n\right)\cdots\left(1-\frac{k-1}{n}\right)\longrightarrow 1 ,$$
+<p>a product of a fixed number \(k\) of terms each tending to 1.</p>
+<p><em>Factor B — the compound-interest limit.</em> \(\left(1-\frac{\lambda}{n}\right)^{n}\to e^{-\lambda}\), the standard limit \(\left(1+\frac{x}{n}\right)^{n}\to e^{x}\) with \(x=-\lambda\) (the same limit that defines continuous compounding in finance).</p>
+<p><em>Factor C — the correction term.</em> \(\left(1-\frac{\lambda}{n}\right)^{-k}\to 1^{-k}=1\), since \(k\) is fixed while the bracket tends to 1.</p>
+<p>Multiplying the three limits, and keeping the \(\lambda^k/k!\) that never depended on \(n\):</p>
+$$P(X_n=k)\longrightarrow \frac{\lambda^{k}}{k!}\cdot 1\cdot e^{-\lambda}\cdot 1=\frac{e^{-\lambda}\lambda^{k}}{k!} .\qquad\blacksquare$$
+<p>The limit is consistent with the moments: the binomial mean \(np=\lambda\) is already the Poisson mean, and the binomial variance \(np(1-p)=\lambda(1-\lambda/n)\to\lambda\), the Poisson variance. The distributions agree in the limit and their summary numbers agree along the way.</p>
+<p><strong>How fast does it converge?</strong> Here are the exact binomial masses for \(\lambda=2\) at three values of \(n\), each with \(p=2/n\), against the Poisson limit (all values computed, not estimated):</p>
+<pre class="expected-output"> k       n=10       n=50      n=500    Poisson
+ 0   0.107374   0.129886   0.134794   0.135335
+ 1   0.268435   0.270595   0.270670   0.270671
+ 2   0.301990   0.276233   0.271213   0.270671
+ 3   0.201327   0.184155   0.180809   0.180447
+ 4   0.088080   0.090159   0.090223   0.090224</pre>
+<p>At \(n=10\) (so \(p=0.2\), not rare at all) the agreement is poor in the third decimal place; by \(n=50\) it is good to about \(0.006\); by \(n=500\) the two distributions agree to roughly four decimal places throughout. This is the numerical content of the rule of thumb "\(n\geq50\) and \(np\leq5\)": what matters is not \(n\) alone but that \(p\) has become small, and the residual error behaves like a multiple of \(p=\lambda/n\).</p>
+</div>
+
+<h2>Simple example — defaults in a small bond portfolio</h2>
+<p><strong>A fund holds 20 corporate bonds from different issuers. Each issuer defaults within the next year with probability \(0.05\), independently of the others, and each default costs the fund £250,000. Find (a) the distribution of the number of defaults \(D\); (b) \(P(D=0)\), \(P(D=1)\) and \(P(D\geq2)\); (c) the mean and standard deviation of \(D\); (d) the expected loss and its standard deviation in pounds.</strong></p>
+<p><em>Step 1 — define the variable and name the family.</em> Let \(D\) be the number of the 20 bonds that default within one year. Each bond is one trial with two outcomes; the trials are stated to be independent; the success probability is the same \(p=0.05\) for each. Those are exactly the binomial hypotheses, so \(D\sim\mathrm{Bin}(20,\,0.05)\). (Worth flagging: "independent" is doing enormous work here, and no real bond portfolio satisfies it — a recession defaults many issuers at once. The applied example below returns to what breaks.)</p>
+<p><em>Step 2 — part (b), the individual masses.</em> Apply the pmf with \(n=20\), \(p=0.05\), \(1-p=0.95\), keeping the three factors separate:</p>
+$$P(D=0)=\binom{20}{0}(0.05)^{0}(0.95)^{20}=1\times1\times0.95^{20}=0.358486 ,$$
+$$P(D=1)=\binom{20}{1}(0.05)^{1}(0.95)^{19}=20\times0.05\times0.95^{19}=1.0\times0.377354=0.377354 .$$
+<p>(The middle simplification is worth noticing: \(20\times0.05=1\), so \(P(D=1)=0.95^{19}\) exactly.) Now the question "at least two" — which is what a risk committee cares about — by the complement, because two terms beat nineteen:</p>
+$$P(D\geq2)=1-P(D=0)-P(D=1)=1-0.358486-0.377354=0.264160 .$$
+<p>About one year in four brings two or more defaults. Check the arithmetic against the third mass, \(P(D=2)=\binom{20}{2}(0.05)^2(0.95)^{18}=190\times0.0025\times0.397214=0.188677\): most of the "at least two" probability sits at exactly two, as it should for a distribution whose mean is 1.</p>
+<p><em>Step 3 — part (c), mean and spread from the family.</em></p>
+$$E[D]=np=20\times0.05=1,\qquad \operatorname{Var}(D)=np(1-p)=20\times0.05\times0.95=0.95,$$
+$$\operatorname{sd}(D)=\sqrt{0.95}=0.974679 .$$
+<p>One default expected per year, give or take about one. Note that the standard deviation is nearly as large as the mean — a small portfolio's default count is barely predictable, and the check "does \(P(D=0)=0.358\) look consistent with a mean of 1?" passes: a distribution with mean 1 that puts 36% of its mass at zero must have a long right tail, which \(P(D\geq3)=0.075\) confirms.</p>
+<p><em>Step 4 — part (d), from counts to pounds.</em> The loss is \(L=250{,}000\,D\), a linear function of \(D\) with no constant term. By the scaling rules \(E[aX]=aE[X]\) and \(\operatorname{sd}(aX)=|a|\operatorname{sd}(X)\) (proved in <a href="lesson-05-expectation-variance-proofs.html">lesson 5</a>):</p>
+$$E[L]=250{,}000\times1=\pounds250{,}000,\qquad \operatorname{sd}(L)=250{,}000\times0.974679=\pounds243{,}670 .$$
+<p><em>Step 5 — read the answer as a risk manager would.</em> The expected loss of £250,000 is the number that belongs in the pricing of the portfolio: it is a cost of doing business, charged for in the spread. The number that belongs in the <em>capital</em> discussion is different — the fund must survive the bad year, not the average one, and \(P(D\geq2)=0.264\) says a £500,000 loss or worse arrives roughly every fourth year, while \(P(D\geq4)=0.0159\) puts a £1m loss at about one year in 63. Expected loss and unexpected loss are two different questions asked of one distribution, and the binomial answers both from the same three lines of arithmetic.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Five bonds, each defaulting with probability \(0.2\) independently. Find \(P(\text{at most one default})\), \(E[D]\) and \(\operatorname{Var}(D)\) — then say why the answer to the first part is so much larger than for the 20-bond book above despite the same expected count.</p>
+<details><summary>Check your answer</summary><div>
+<p>\(D\sim\mathrm{Bin}(5,0.2)\). \(P(D=0)=0.8^{5}=0.32768\); \(P(D=1)=\binom51(0.2)(0.8)^{4}=5\times0.2\times0.4096=0.4096\). Sum: \(P(D\leq1)=0.32768+0.4096=0.73728\).</p>
+<p>\(E[D]=5\times0.2=1\); \(\operatorname{Var}(D)=5\times0.2\times0.8=0.8\), so \(\operatorname{sd}(D)=0.8944\).</p>
+<p><em>Why bigger.</em> Both books expect one default, but the five-bond book has variance \(0.8\) against the twenty-bond book's \(0.95\): with the same mean, concentrating the risk in fewer, riskier names does <em>not</em> raise the variance here — \(np(1-p)=\lambda(1-p)\) is <em>decreasing</em> in \(p\) at fixed \(\lambda=np\). So the five-bond count is slightly more tightly packed around 1, and \(P(D\leq1)=0.737\) exceeds the 20-bond book's \(0.736\) by a whisker. The two are close because both are near the Poisson limit \(P(D\leq1)=2e^{-1}=0.7358\) that they share.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Intermediate example — twelve months of a trading strategy</h2>
+<p><strong>A systematic strategy wins in any given month with probability \(0.6\), independently across months. Over a twelve-month track record, find (a) \(P(\text{at least 8 winning months})\); (b) the mean and standard deviation of the number of winning months; (c) whether an 8-out-of-12 record is evidence of skill beyond the stated \(p=0.6\).</strong></p>
+<p><em>Step 1 — the family.</em> Let \(W\) be the number of winning months in twelve. Fixed number of trials, two outcomes, constant probability, independence: \(W\sim\mathrm{Bin}(12,\,0.6)\).</p>
+<p><em>Step 2 — part (a), the upper tail term by term.</em> "At least 8" here means five terms (\(k=8,\dots,12\)), against eight terms for the complement, so compute directly:</p>
+<pre class="expected-output">  k   C(12,k)     P(W = k)
+  8       495     0.212841
+  9       220     0.141894
+ 10        66     0.063852
+ 11        12     0.017414
+ 12         1     0.002177
+                  --------
+              P(W >= 8) = 0.438178</pre>
+<p>Each row is \(\binom{12}{k}(0.6)^{k}(0.4)^{12-k}\); for instance \(k=8\) gives \(495\times0.6^{8}\times0.4^{4}=495\times0.01679616\times0.0256=0.212841\). Summing: \(P(W\geq8)=0.438178\), or as an exact fraction \(\tfrac{21{,}395{,}421}{48{,}828{,}125}\).</p>
+<p><em>Step 3 — part (b), the summary numbers.</em> \(E[W]=12\times0.6=7.2\) and \(\operatorname{Var}(W)=12\times0.6\times0.4=2.88\), giving \(\operatorname{sd}(W)=\sqrt{2.88}=1.697\).</p>
+<p><em>Step 4 — part (c), the interpretation, which is the point of the question.</em> The expected number of wins is 7.2 and the standard deviation is 1.7, so a record of 8 wins sits less than half a standard deviation above the mean — and the computed probability agrees: <em>44% of skill-free twelve-month records that already have \(p=0.6\) achieve 8 or more wins.</em> An 8-out-of-12 record is therefore unremarkable within the stated model; it is what an ordinary year looks like. To say anything about skill, one would have to compare against a null such as \(p=0.5\), for which \(P(W\geq8)\) is far smaller, and even then twelve observations is a thin evidence base. This is the whole logic of hypothesis testing arriving early: the observed count is compared not with the mean but with the <em>distribution</em>, and a result inside the bulk of the distribution carries no news.</p>
+<p><em>Cross-check on the complement.</em> \(P(W\leq7)=1-0.438178=0.561822\); and the single largest mass in the distribution, \(P(W=7)=\binom{12}{7}(0.6)^{7}(0.4)^{5}=792\times0.0279936\times0.01024=0.227030\), lies at 7, one step below the mean of 7.2, exactly where a distribution with a non-integer mean must put its peak.</p>
+
+<h2>Difficult example — waiting for the first losing month</h2>
+<p><strong>A fund loses money in any given month with probability \(0.35\), independently across months. Let \(X\) be the number of months until (and including) the first losing month. Find (a) \(P(X=3)\); (b) \(P(X&gt;4)\); (c) \(E[X]\) and \(\operatorname{sd}(X)\); (d) the probability that the fund goes more than seven months without a loss, given it has already gone more than three; (e) the median waiting time, and why it differs from the mean.</strong></p>
+<p><em>Step 1 — the family.</em> Repeated independent trials, counting the trials until the first success (here "success" is the unwelcome event, as it often is in risk work): \(X\sim\mathrm{Geom}(0.35)\), with \(q=1-p=0.65\).</p>
+<p><em>Step 2 — part (a).</em> \(P(X=3)\) requires two non-losing months then a losing one: \(P(X=3)=q^{2}p=0.65^{2}\times0.35=0.4225\times0.35=0.147875\).</p>
+<p><em>Step 3 — part (b), by the survival formula rather than by summing.</em> \(P(X&gt;4)=q^{4}=0.65^{4}=0.178506\). Equivalently \(F(4)=1-0.178506=0.821494\): four-fifths of the time, the first loss has arrived by the fourth month.</p>
+<p><em>Step 4 — part (c).</em> \(E[X]=1/p=1/0.35=2.857143\) months. Variance \(\operatorname{Var}(X)=(1-p)/p^{2}=0.65/0.1225=5.306122\), so \(\operatorname{sd}(X)=2.303502\) months.</p>
+<p><em>Step 5 — part (d), memorylessness in action.</em></p>
+$$P(X&gt;7\mid X&gt;3)=\frac{P(X&gt;7)}{P(X&gt;3)}=\frac{q^{7}}{q^{3}}=q^{4}=0.178506 ,$$
+<p>identical to the unconditional \(P(X&gt;4)\) from part (b). Three quiet months have bought the fund nothing: the process restarts every month. This is the formal refutation of "we are due a loss" and of its mirror image, "the strategy has proved itself over three months" — under a memoryless model, neither statement carries information.</p>
+<p><em>Step 6 — part (e), median versus mean.</em> The median is the smallest \(k\) with \(F(k)\geq0.5\). Compute the staircase: \(F(1)=0.35\), \(F(2)=1-0.65^{2}=0.5775\). So the median is 2 months, while the mean is 2.857. The mean exceeds the median because the distribution is right-skewed: the wait cannot be shorter than 1, but it can be arbitrarily long, and those long tails pull the average up without moving the middle. Any waiting-time statistic quoted as "average" is therefore a poor guide to the typical case — a point that recurs whenever loss severities, durations or times-to-default are reported.</p>
+
+<h2>Applied EFDS example — a 500-loan book, the Poisson approximation, and a capital buffer</h2>
+<p><strong>A retail lender holds 500 loans of £120,000 each. Each borrower defaults within the year with probability \(0.004\), independently, and a default costs the lender the full £120,000. (a) Identify the exact distribution of the default count \(N\) and its Poisson approximation. (b) Compute \(P(N=k)\) for \(k=0,\dots,4\) both ways and compare. (c) Compute the expected loss and its standard deviation. (d) Find the capital buffer that covers the year's losses with at least 99% probability. (e) State the assumption most likely to be false and what its failure would do to the answer.</strong></p>
+<p><em>Step 1 — part (a), the two models.</em> Exactly, \(N\sim\mathrm{Bin}(500,\,0.004)\). The Poisson parameter is the same mean: \(\lambda=np=500\times0.004=2\). Since \(n=500\geq50\) and \(np=2\leq5\), the rule of thumb endorses the approximation \(N\approx\mathrm{Pois}(2)\).</p>
+<p><em>Step 2 — part (b), the two pmfs side by side.</em> Poisson masses are \(e^{-2}2^{k}/k!\) with \(e^{-2}=0.135335\):</p>
+<pre class="expected-output"> k   Binomial(500, 0.004)   Poisson(2)   difference
+ 0             0.134794     0.135335     0.000541
+ 1             0.270670     0.270671     0.000001
+ 2             0.271213     0.270671     0.000543
+ 3             0.180809     0.180447     0.000362
+ 4             0.090223     0.090224     0.000001</pre>
+<p>The largest discrepancy is about \(5\times10^{-4}\), far below anything a lending decision turns on — and the Poisson column took a pocket calculator, while the binomial column needed \(\binom{500}{3}\), a number with 8 digits. That is the practical case for the limit theorem: it converts an arithmetic obstacle into a one-parameter formula.</p>
+<p><em>Step 3 — part (c), expected and unexpected loss.</em> Work in the count first, money second. Exactly, \(E[N]=500\times0.004=2\) and \(\operatorname{Var}(N)=500\times0.004\times0.996=1.992\), giving \(\operatorname{sd}(N)=1.411382\); under the Poisson model, \(E[N]=\operatorname{Var}(N)=2\) and \(\operatorname{sd}(N)=\sqrt2=1.414214\). The approximation slightly overstates the variance, by the factor \(1/(1-p)\) — a conservative direction to err in for risk work. In pounds, with \(L=120{,}000\,N\):</p>
+$$E[L]=120{,}000\times2=\pounds240{,}000,\qquad \operatorname{sd}(L)=120{,}000\times1.411382=\pounds169{,}366 .$$
+<p>The expected loss of £240,000 is a pricing input: spread over 500 loans, it is £480 per loan per year, the minimum credit margin the lender must charge before any profit.</p>
+<p><em>Step 4 — part (d), the capital buffer as a quantile.</em> A buffer covering losses "with at least 99% probability" is \(120{,}000\times q\), where \(q\) is the smallest count with \(P(N\leq q)\geq0.99\). Accumulate the Poisson masses:</p>
+$$F(3)=0.135335+0.270671+0.270671+0.180447=0.857123,$$
+$$F(4)=0.857123+0.090224=0.947347,\qquad F(5)=0.947347+0.036089=0.983436,$$
+$$F(6)=0.983436+0.012030=0.995466\geq0.99 .$$
+<p>So \(q=6\) and the buffer is \(6\times\pounds120{,}000=\pounds720{,}000\). Two readings matter. First, the buffer is three times the expected loss: the gap between them — <em>unexpected loss</em> — is what capital exists to absorb, and it is driven by the shape of the tail, not by the mean. Second, the answer moves in jumps, because a count distribution has no values between 5 and 6; quantiles of discrete distributions are step functions, so asking for "the 99.4% buffer" would return the same £720,000.</p>
+<p><em>Step 5 — part (e), the assumption that fails.</em> Independence. Retail defaults are driven by a common factor — unemployment, interest rates, house prices — so in a recession many borrowers default together. Positive dependence leaves the <em>mean</em> untouched (linearity of expectation needs no independence, so \(E[N]=2\) survives) but inflates the <em>variance</em>, because the covariance terms that vanished under independence are now positive (the variance-of-a-sum formula in <a href="lesson-05-expectation-variance-proofs.html">lesson 5</a> shows exactly how). The tail fattens, the 99% quantile rises, and a buffer sized on the independent model is too small in precisely the year it is needed. Industry credit models therefore keep the Bernoulli marginals and add a common factor — a structure whose skeleton is this example plus one correlation parameter, and whose failure in 2007–08 is the standard case study on the consequences of assuming independence for convenience.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Claims arrive at an insurer at an average rate of 3 per week. Modelling the weekly count as Poisson, find \(P(\text{no claims})\), \(P(\text{at most one claim})\) and \(P(\text{at least two claims})\) — and then the expected count and variance for a <em>fortnight</em>.</p>
+<details><summary>Check your answer</summary><div>
+<p>Weekly: \(X\sim\mathrm{Pois}(3)\). \(P(X=0)=e^{-3}=0.049787\). \(P(X=1)=3e^{-3}=0.149361\). Adding, \(P(X\leq1)=4e^{-3}=0.199148\), so \(P(X\geq2)=1-0.199148=0.800852\).</p>
+<p><em>Fortnight.</em> The rate scales with the exposure, so a two-week window has \(\lambda=6\); then \(E=6\) and \(\operatorname{Var}=6\). The most common error is to keep \(\lambda=3\) and double the answer at the end, which is wrong for anything except the mean — probabilities do not scale linearly, and \(P(\text{no claims in a fortnight})=e^{-6}=0.002479\), not \(2e^{-3}\).</p>
+</div></details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Using a binomial where the trials are not independent or \(p\) is not constant.</strong> Sampling three bonds <em>without replacement</em> from a pool of twelve changes the composition after each draw, so the trials are dependent and the count is hypergeometric, not binomial; treating it as \(\mathrm{Bin}(3,\,4/12)\) gives the right mean but the wrong variance and the wrong tail. Equally, a portfolio of obligors with <em>different</em> default probabilities is not binomial at all: the mean is still \(\sum_j p_j\) (linearity survives), but no single \(p\) exists to plug into \(np(1-p)\). The symptom of both errors is a variance that is quietly wrong while every probability still lies in \([0,1]\), so nothing looks broken. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Off-by-one at the boundary: confusing "at least \(k\)" with "more than \(k\)".</strong> For an integer-valued variable, \(P(X\geq k)=1-F(k-1)\) but \(P(X&gt;k)=1-F(k)\), and the difference is the whole mass \(P(X=k)\) — which for a small count is often the largest single term in the distribution. In the bond example, \(P(D\geq2)=0.2642\) while \(P(D&gt;2)=0.0755\): a factor of three and a half, from one word. Continuous distributions forgive this (a single point has probability zero); discrete ones never do. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The first trap is <code>conditions-ignored</code> and it happens because named distributions are so convenient that the hypotheses feel like packaging rather than content. Two habits catch it. Habit one: after naming the family, write its assumptions as a sentence about the world — "the twenty issuers default independently and each with probability 0.05" — and ask whether you would defend that sentence in a meeting; if the honest answer is "the events are positively related", record that the reported variance is a lower bound and the tail is understated. Habit two: check the sampling mechanism explicitly. "With replacement" or "from a large population" licenses the binomial; "without replacement from a small group" forbids it, and the giveaway is that the population size appears in the question at all. The rule of thumb used in practice is that the binomial approximation to sampling without replacement is acceptable when the sample is under about 10% of the population.</p>
+<p>The second trap is <code>notation-misread</code>, and its cause is that English is vaguer than the mathematics: "at least two", "two or more", "more than one" and "no fewer than two" all mean \(X\geq2\), while "more than two" and "over two" mean \(X\geq3\). Self-detection is mechanical: before computing, rewrite the requested event in one of the four canonical forms (\(=k\), \(\leq k\), \(\geq k\), \(&gt;k\)), then write the cdf expression, and only then compute. A second check costs nothing: the four probabilities \(P(X&lt;k)\), \(P(X=k)\), \(P(X&gt;k)\) must sum to 1 with \(P(X\leq k)\) and \(P(X\geq k)\) overlapping exactly in \(P(X=k)\); if your "at least" and "more than" answers differ by anything other than a single pmf value, one of them is wrong. The same discipline covers the related slip of forgetting that the geometric distribution starts at \(k=1\) — there is no \(P(X=0)\), because the first success cannot occur on trial zero.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Random variable defined in a sentence, with the count, the population and the horizon stated.</li>
+<li>Family named — Bernoulli, binomial, geometric or Poisson — and its independence and constant-\(p\) assumptions written out and judged.</li>
+<li>Requested event rewritten in one of the four canonical forms before any arithmetic; complements used whenever they shorten the sum.</li>
+<li>Terms computed with the coefficient, \(p^k\) and \((1-p)^{n-k}\) kept separate; rounding done once, at the end.</li>
+<li>Mean and variance written from the family: \(np\), \(np(1-p)\); \(1/p\), \((1-p)/p^2\); \(\lambda\), \(\lambda\).</li>
+<li>Poisson checks: is \(\lambda\) matched to the exposure asked about, and does \(n\geq50\), \(np\leq5\) justify using it as an approximation?</li>
+<li>Money obtained by scaling the count: \(E[L]=L\,E[X]\), \(\operatorname{sd}(L)=L\,\operatorname{sd}(X)\); a buffer is a quantile, not a mean.</li>
+<li>Sanity checks: probabilities in \([0,1]\), mean inside the support, variance positive and no larger than \(n/4\) for a binomial.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A discrete random variable \(X\) has pmf \(p(x)=c\,(x+1)\) for \(x\in\{0,1,2,3\}\). Find \(c\), tabulate the pmf and the cdf, and compute \(E[X]\), \(\operatorname{Var}(X)\) and \(P(X\geq2)\).</li>
+<li>A quality inspector tests 10 independent components, each defective with probability \(0.3\). Find (a) \(P(\text{exactly 3 defective})\); (b) \(P(\text{at most 2 defective})\); (c) the mean and standard deviation of the number defective; (d) the most probable number of defectives, justified.</li>
+<li>A trader's signal fires on any given day with probability \(0.2\), independently across days. Let \(X\) be the number of days until (and including) the first firing. Find \(P(X=4)\), \(P(X&gt;5)\), \(E[X]\) and \(\operatorname{sd}(X)\), and state what the memoryless property implies for a trader who has waited five days.</li>
+<li>A helpdesk receives calls at an average rate of 4 per hour, modelled as Poisson. Find \(P(\text{exactly 2 calls in an hour})\), \(P(\text{at least 3 calls in an hour})\) and the mean and variance of the number of calls in a 30-minute period.</li>
+<li>A fund holds 40 loans, each defaulting independently with probability \(0.03\); a default costs £80,000. (a) Find the exact distribution of the default count \(N\), its mean and its standard deviation. (b) Compute \(P(N\geq2)\) exactly and again using a Poisson approximation, and comment on the size of the error. (c) Compute the expected loss and the standard deviation of the loss in pounds. (d) Explain, using the variance formula, why splitting the same total exposure across 80 loans of £40,000 each (same \(p\)) would reduce the standard deviation of the loss.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1 — pmf, cdf and moments from a normalisation condition</summary>
+<p><em>Find \(c\).</em> Masses must total 1: \(c(0+1)+c(1+1)+c(2+1)+c(3+1)=c(1+2+3+4)=10c=1\), so \(c=\tfrac1{10}=0.1\).</p>
+<p><em>pmf and cdf.</em> \(p(0)=0.1\), \(p(1)=0.2\), \(p(2)=0.3\), \(p(3)=0.4\). The cdf is the running total: \(F(0)=0.1\), \(F(1)=0.3\), \(F(2)=0.6\), \(F(3)=1.0\) — a four-step staircase ending at 1, as every cdf must.</p>
+<p><em>Expectation.</em> \(E[X]=0(0.1)+1(0.2)+2(0.3)+3(0.4)=0+0.2+0.6+1.2=2.0\).</p>
+<p><em>Second moment.</em> \(E[X^2]=0(0.1)+1(0.2)+4(0.3)+9(0.4)=0+0.2+1.2+3.6=5.0\).</p>
+<p><em>Variance.</em> \(\operatorname{Var}(X)=E[X^2]-(E[X])^2=5.0-4.0=1.0\), so \(\operatorname{sd}(X)=1.0\).</p>
+<p><em>Tail.</em> \(P(X\geq2)=1-F(1)=1-0.3=0.7\); the direct route \(p(2)+p(3)=0.3+0.4=0.7\) agrees. Sanity: the mean 2.0 sits inside \([0,3]\) and above the midpoint 1.5, as it must for a pmf increasing in \(x\).</p>
+</details>
+
+<details class="solution"><summary>Solution 2 — a binomial inspection problem</summary>
+<p>Let \(X\) be the number of defective components among the 10. Fixed \(n\), two outcomes, constant \(p\), independence: \(X\sim\mathrm{Bin}(10,\,0.3)\).</p>
+<p><strong>(a)</strong> \(P(X=3)=\binom{10}{3}(0.3)^{3}(0.7)^{7}=120\times0.027\times0.0823543=0.266828\).</p>
+<p><strong>(b)</strong> Three terms:</p>
+<p>\(P(X=0)=(0.7)^{10}=0.028248\); \(P(X=1)=10(0.3)(0.7)^{9}=10\times0.3\times0.040354=0.121061\); \(P(X=2)=\binom{10}{2}(0.3)^{2}(0.7)^{8}=45\times0.09\times0.057648=0.233474\).</p>
+<p>Adding: \(P(X\leq2)=0.028248+0.121061+0.233474=0.382783\).</p>
+<p><strong>(c)</strong> \(E[X]=10\times0.3=3\); \(\operatorname{Var}(X)=10\times0.3\times0.7=2.1\); \(\operatorname{sd}(X)=\sqrt{2.1}=1.449138\).</p>
+<p><strong>(d)</strong> The most probable value (the mode) is 3, with mass \(0.266828\) — larger than \(P(X=2)=0.233474\) computed above and than \(P(X=4)=\binom{10}{4}(0.3)^4(0.7)^6=210\times0.0081\times0.117649=0.200121\). The justification generalises: consecutive masses satisfy \(\frac{P(X=k)}{P(X=k-1)}=\frac{(n-k+1)p}{k(1-p)}\), which exceeds 1 while \(k&lt;(n+1)p=3.3\) and falls below 1 after, so the masses rise up to \(k=3\) and fall thereafter. The mode of a binomial is \(\lfloor (n+1)p\rfloor\), here \(\lfloor3.3\rfloor=3\), which coincides with the mean only when \((n+1)p\) happens to land near \(np\).</p>
+</details>
+
+<details class="solution"><summary>Solution 3 — a geometric waiting time</summary>
+<p>\(X\sim\mathrm{Geom}(0.2)\), so \(p=0.2\) and \(q=0.8\).</p>
+<p><em>\(P(X=4)\).</em> Three non-firing days then a firing: \(q^{3}p=0.8^{3}\times0.2=0.512\times0.2=0.1024\).</p>
+<p><em>\(P(X&gt;5)\).</em> Five consecutive non-firings: \(q^{5}=0.8^{5}=0.32768\).</p>
+<p><em>Mean and spread.</em> \(E[X]=1/p=5\) days. \(\operatorname{Var}(X)=(1-p)/p^{2}=0.8/0.04=20\), so \(\operatorname{sd}(X)=\sqrt{20}=4.472136\) days.</p>
+<p><em>Memorylessness.</em> \(P(X&gt;5+k\mid X&gt;5)=q^{k}=P(X&gt;k)\): after five quiet days the distribution of the remaining wait is identical to the distribution on day one. The trader's expected additional wait is still 5 days, not "5 minus 5"; and the belief that a firing is "overdue" has no basis in the model. Note also the spread: with a mean of 5 and a standard deviation of 4.47, waits of one day and of fifteen days are both entirely ordinary (\(P(X&gt;15)=0.8^{15}=0.035184\), about one time in 28).</p>
+</details>
+
+<details class="solution"><summary>Solution 4 — a Poisson helpdesk, and rescaling the exposure</summary>
+<p><em>One hour.</em> \(X\sim\mathrm{Pois}(4)\) with \(e^{-4}=0.018316\).</p>
+<p>\(P(X=2)=\dfrac{e^{-4}4^{2}}{2!}=\dfrac{16}{2}e^{-4}=8e^{-4}=0.146525\).</p>
+<p>For "at least 3", use the complement over three terms: \(P(X=0)=e^{-4}=0.018316\), \(P(X=1)=4e^{-4}=0.073263\), \(P(X=2)=0.146525\), so \(P(X\leq2)=13e^{-4}=0.238103\) and</p>
+<p>\(P(X\geq3)=1-0.238103=0.761897\).</p>
+<p><em>Half an hour.</em> The Poisson parameter is a rate multiplied by an exposure, so halving the window halves it: \(\lambda_{30}=4\times\tfrac12=2\). Hence the mean is 2 calls and the variance is also 2 (the Poisson signature), with standard deviation \(\sqrt2=1.414214\). The trap avoided here is halving the <em>answers</em> from the one-hour calculation instead of the parameter: \(P(\text{no calls in 30 min})=e^{-2}=0.135335\), which is emphatically not half of \(e^{-4}=0.018316\).</p>
+</details>
+
+<details class="solution"><summary>Solution 5 — a 40-loan book, exactly and approximately, and why granularity helps</summary>
+<p><strong>(a)</strong> Let \(N\) be the number of the 40 loans that default. Independent trials, constant \(p=0.03\): \(N\sim\mathrm{Bin}(40,\,0.03)\). Then \(E[N]=40\times0.03=1.2\) and \(\operatorname{Var}(N)=40\times0.03\times0.97=1.164\), so \(\operatorname{sd}(N)=\sqrt{1.164}=1.078888\).</p>
+<p><strong>(b)</strong> Exactly, by the complement:</p>
+<p>\(P(N=0)=(0.97)^{40}=0.295712\); \(P(N=1)=40(0.03)(0.97)^{39}=1.2\times0.304858=0.365830\); so</p>
+<p>\(P(N\geq2)=1-0.295712-0.365830=0.338458\).</p>
+<p>By Poisson with \(\lambda=np=1.2\): \(P(N=0)=e^{-1.2}=0.301194\), \(P(N=1)=1.2e^{-1.2}=0.361433\), so \(P(N\geq2)=1-0.301194-0.361433=0.337373\).</p>
+<p>The approximation is low by \(0.338458-0.337373=0.001085\), about 0.3% of the value — comfortably inside the tolerance of any credit decision, and consistent with the rule of thumb (\(n=40\) is a little under the usual \(n\geq50\), while \(np=1.2\) is well inside \(np\leq5\); the residual error scales with \(p=0.03\)).</p>
+<p><strong>(c)</strong> Loss \(L=80{,}000\,N\), a pure scaling. \(E[L]=80{,}000\times1.2=\pounds96{,}000\) and \(\operatorname{sd}(L)=80{,}000\times1.078888=\pounds86{,}311\).</p>
+<p><strong>(d)</strong> Split the same £3.2m exposure into 80 loans of £40,000 with the same \(p=0.03\). The count is now \(M\sim\mathrm{Bin}(80,0.03)\) with \(E[M]=2.4\) and \(\operatorname{Var}(M)=80\times0.03\times0.97=2.328\), \(\operatorname{sd}(M)=1.525779\). The loss is \(L'=40{,}000\,M\), so</p>
+<p>\(E[L']=40{,}000\times2.4=\pounds96{,}000\) — the expected loss is unchanged, as linearity of expectation guarantees — while</p>
+<p>\(\operatorname{sd}(L')=40{,}000\times1.525779=\pounds61{,}031\), against £86,311 before: a reduction of about 29%.</p>
+<p><em>Why, from the formula.</em> With exposure \(E_{\text{tot}}\) split into \(n\) equal loans, \(\operatorname{sd}(L)=\frac{E_{\text{tot}}}{n}\sqrt{np(1-p)}=E_{\text{tot}}\sqrt{\frac{p(1-p)}{n}}\), which falls like \(1/\sqrt{n}\). Doubling the number of loans divides the standard deviation by \(\sqrt2\), and \(86{,}311.07/\sqrt2=61{,}031.14\) matches the direct computation. This is diversification in its purest arithmetic form: the mean is fixed by total exposure, the spread shrinks with granularity — and it depends entirely on the independence assumption, which is why a book of 80 mortgages in one town is not eighty times safer than one mortgage.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-probability" data-subject="probability">
+<script type="application/json">
+{
+  "id": "fc-probability-l04-check",
+  "title": "Confidence check: discrete random variables and the binomial family",
+  "questions": [
+    { "type": "mc",
+      "q": "A fair coin is tossed 6 times. What is \\(P(\\text{exactly 4 heads})\\)?",
+      "choices": ["\\(\\tfrac{15}{64}\\approx0.2344\\)", "\\(\\tfrac{4}{6}\\approx0.6667\\)", "\\(\\left(\\tfrac12\\right)^{4}=0.0625\\)", "\\(\\tfrac{1}{2}\\)"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "notation-misread", "algebra-slip"],
+      "explain": "The count is \\(\\mathrm{Bin}(6,\\tfrac12)\\), so \\(P(X=4)=\\binom{6}{4}\\left(\\tfrac12\\right)^{4}\\left(\\tfrac12\\right)^{2}=15\\times\\tfrac{1}{64}=\\tfrac{15}{64}=0.234375\\). The value \\(\\left(\\tfrac12\\right)^4=0.0625\\) is the probability of ONE specific pattern (say HHHHTT) and forgets the \\(\\binom{6}{4}=15\\) patterns that produce four heads. The fraction \\(4/6\\) is a proportion, not a probability of a count." },
+    { "type": "numeric",
+      "q": "\\(X\\sim\\mathrm{Bin}(10,\\,0.2)\\). Compute \\(\\operatorname{Var}(X)\\).",
+      "answer": 1.6, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "Binomial variance is \\(np(1-p)=10\\times0.2\\times0.8=1.6\\). Answering 2 reports the MEAN \\(np=2\\); answering 1.265 reports the standard deviation \\(\\sqrt{1.6}\\). Note the shape of the formula: at fixed \\(n\\) the variance is largest at \\(p=\\tfrac12\\) (where it equals \\(n/4=2.5\\)) and vanishes as \\(p\\to0\\) or \\(p\\to1\\), because a near-certain outcome carries almost no uncertainty." },
+    { "type": "numeric",
+      "q": "Calls arrive at a switchboard at an average rate of 3 per hour and are modelled as Poisson. Find \\(P(\\text{exactly 2 calls in one hour})\\), to 4 decimal places.",
+      "answer": 0.224, "tolerance": 0.002,
+      "pattern": "algebra-slip",
+      "explain": "With \\(\\lambda=3\\), \\(P(X=2)=\\dfrac{e^{-3}3^{2}}{2!}=\\dfrac{9}{2}e^{-3}=4.5\\times0.0497871=0.2240418\\). The two frequent slips are omitting the \\(k!\\) in the denominator (giving \\(9e^{-3}=0.4481\\)) and using \\(e^{-2}\\) instead of \\(e^{-\\lambda}\\) — the exponent carries the RATE, while the power and the factorial carry the COUNT." },
+    { "type": "mc",
+      "q": "A machine fails on any given day with probability 0.1, independently. It has now run for 12 days without failing. What is the probability it runs at least 5 more days without failing?",
+      "choices": ["\\(0.9^{5}=0.5905\\) — the wait is memoryless, so the 12 clean days are irrelevant", "\\(0.9^{17}=0.1668\\) — the whole history must be included", "\\(0.9^{5}-0.9^{12}=0.3081\\)", "Higher than \\(0.9^{5}\\), because the machine has proved reliable"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "algebra-slip", "probability-misinterpretation"],
+      "explain": "The waiting time is geometric, and geometric waiting times are memoryless: \\(P(X>12+5\\mid X>12)=\\dfrac{0.9^{17}}{0.9^{12}}=0.9^{5}=0.59049\\). The 12 clean days are already conditioned on, so they cancel. \\(0.9^{17}\\) answers the UNCONDITIONAL question 'at least 17 clean days from the start', which is a different and smaller probability. And under this model the machine cannot 'prove' reliability — \\(p\\) is assumed constant; a model in which good history raises confidence needs Bayesian updating of \\(p\\) itself." },
+    { "type": "mc",
+      "q": "Under which conditions does the binomial distribution \\(\\mathrm{Bin}(n,p)\\) approach the Poisson distribution with \\(\\lambda=np\\)?",
+      "choices": ["\\(n\\) large and \\(p\\) small with the product \\(np\\) held roughly fixed", "\\(n\\) large and \\(p\\) close to \\(\\tfrac12\\)", "\\(n\\) small and \\(p\\) large", "Whenever the trials are dependent"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "conditions-ignored"],
+      "explain": "The limit theorem sets \\(p=\\lambda/n\\) and lets \\(n\\to\\infty\\): the falling factorial over \\(n^k\\) tends to 1, \\((1-\\lambda/n)^{n}\\to e^{-\\lambda}\\), and \\((1-\\lambda/n)^{-k}\\to1\\), leaving \\(e^{-\\lambda}\\lambda^{k}/k!\\). Many trials, each rare, fixed average count — a working rule of thumb is \\(n\\ge50\\) with \\(np\\le5\\). With \\(p\\) near \\(\\tfrac12\\) and \\(n\\) large the binomial approaches a NORMAL shape instead, by the central limit theorem; and dependence breaks the binomial model itself, so no limit of this kind applies." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Most discrete uncertainty in finance reduces to four families. A single yes-or-no event is Bernoulli, with mean \(p\) and variance \(p(1-p)\). Count the successes over \(n\) independent trials and it is binomial, mean \(np\) and variance \(np(1-p)\) — the default count on a bond book, or the exception count in a VaR backtest. Count the trials until the first success and it is geometric, mean \(1/p\), and it is memoryless, so a quiet run tells you nothing about what comes next. And when \(n\) is large while \(p\) is small, the binomial collapses into the Poisson distribution with \(\lambda=np\): the falling factorial tends to one and \((1-\lambda/n)^n\) tends to \(e^{-\lambda}\), which is why a 500-loan book at a 0.4% default rate can be handled as a Poisson with mean 2 on a single line. The thing I keep an eye on is the independence assumption, because it is what everything rests on: dependence leaves the expected loss untouched but fattens the tail, and the tail is what capital is for."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#credit-risk">credit-risk scorecard project</a> is this lesson's Bernoulli trial industrialised: the model's output is a per-borrower default probability \(p_i\), and the portfolio-level questions it then answers — expected loss, the distribution of the default count, the capital buffer — are exactly the binomial and Poisson arithmetic worked above, with the added realism of borrower-specific probabilities. The <a href="../../../projects.html#var-engine">Value-at-Risk engine project</a> uses the binomial from the other end: its Kupiec backtest asks whether the observed number of VaR exceptions in \(n\) days is plausible under \(\mathrm{Bin}(n,\,0.01)\), which is a tail probability of precisely the kind computed here. The full catalogue is on the <a href="../../../projects.html">projects page</a>.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-05-expectation-variance-proofs.html">Expectation and variance: properties and proofs</a> — where the linearity and variance rules this lesson leaned on are proved, and covariance turns them into portfolio mathematics. Previous lesson: <a href="lesson-03-bayes-base-rates.html">Bayes' rule and base rates</a>. The <a href="../probability.html">module hub</a> holds the overview, formula boxes and the problem-set ladder. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>probability</strong> topic.</p>
+
+<p><button class="btn" data-lesson-complete="fc-probability-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

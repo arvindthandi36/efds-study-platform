@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pandas for returns data — EFDS Companion</title>
+<meta name="description" content="Series and DataFrame anatomy, label versus position indexing, pct_change and shift, resampling to month end, rolling windows, the alignment trap that .values creates, missing-data policy, and a complete returns-analysis pipeline on an embedded dataset.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/python/lesson-02-pandas-returns-data" data-page-title="pandas for returns data" data-crumbs="Foundation companion|foundation.html;Python foundations|content/foundation-companion/python.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>pandas for returns data</h1>
+
+<h2>Learning objective</h2>
+<p>Work with labelled financial data the way a research desk does: build a <code>DataFrame</code> with a date index, convert prices to returns with <code>pct_change</code>, resample a weekly series to month end, compute rolling volatility, combine two series whose dates do not match without corrupting either, decide a defensible policy for missing observations, and assemble the whole into one summary table of annualised return, volatility, Sharpe ratio, maximum drawdown and hit rate. The dataset is embedded in the page, every block was executed, and every printed figure below is the genuine output.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies <strong>python</strong> at level 2 and opens <strong>data-analysis</strong> at level 1. It builds directly on <a href="lesson-01-numpy-vectorised-finance.html">lesson 1</a>: a pandas column <em>is</em> a NumPy array with labels attached, so every broadcasting and dtype rule you learned there still applies underneath. The statistics computed — mean, standard deviation, correlation — are the <a href="../descriptive-statistics.html">descriptive statistics</a> module's definitions arriving as one-line method calls, and the annualisation arithmetic is the <a href="../exponents-logs.html">exponents and logarithms</a> compounding material in code.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Almost every piece of applied coursework in this degree begins with the same three lines: read a file, put a date on the index, convert levels to returns. The Year 2 econometrics labs use pandas to assemble regression panels; the data-science module uses it for cleaning; every project in the <a href="../../../projects.html">catalogue</a> starts here. Learning it properly once removes a recurring tax on your time for three years.</p>
+<p>More importantly, pandas is where <em>data errors</em> either get caught or get baked in. The library's defining feature is that operations align on the index rather than on row position, which is a gift — two series with different trading calendars combine correctly without any work from you — and a trap, because the moment you step outside the index (by reaching for <code>.values</code>, or by leaving a frame unsorted) the alignment silently stops protecting you. The single most expensive class of bug in applied finance is a series joined to the wrong dates: no exception, no warning, and a result that looks entirely reasonable. This lesson spends more time on that failure than on any other topic, because it is the one that survives review.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-numpy-vectorised-finance.html">Lesson 1: NumPy arrays and vectorised finance</a> — dtypes, shapes, broadcasting and <code>ddof</code>, all of which resurface here wearing labels.</li>
+<li>The <a href="../python.html">Python foundations hub</a> — dictionaries, functions, f-strings and traceback reading.</li>
+<li><a href="../descriptive-statistics.html">Descriptive statistics</a> — what a mean, standard deviation and correlation mean, so that the method calls have content behind them.</li>
+<li>pandas installed (<code>pip install pandas</code>). Outputs below come from pandas 3.0 on Python 3.14; where a version difference matters it is flagged in the text.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-python-l02"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Think of a NumPy array as a column of numbers with nothing written down the side. A pandas <code>Series</code> is that column with a label beside every value — usually a date — and a <code>DataFrame</code> is several such columns sharing one set of row labels. That is the whole data model. The labels are called the <strong>index</strong>, and understanding pandas is mostly understanding what the index does for you.</p>
+<p>It does three things. First, it lets you <em>ask for data by name</em>: "the price on the twelfth of January" rather than "the price in row 5". Row numbers change every time a row is inserted or a filter is applied; dates do not. Second, it lets pandas <em>align</em> two objects automatically. Add a fund's returns to a benchmark's returns and pandas does not pair them off in order — it matches the labels, so the twelfth of January meets the twelfth of January, and any date present in one but absent from the other produces a missing value rather than a silent mismatch. Third, when the index holds dates, pandas can <em>reason about time</em>: group by month, take the last observation of each quarter, compute a rolling window of the previous four weeks.</p>
+<p>The mental model to carry: a spreadsheet where the row headings are meaningful and the software refuses to let you paste one column against another without checking that the headings line up. Everything pleasant about pandas and everything dangerous about it follow from that one sentence. Pleasant, because you stop hand-managing calendars. Dangerous, because the moment you strip the labels off — and <code>.values</code> strips them off — you are back to pairing by position with no one checking, on data you have stopped thinking about.</p>
+<p>The second idea worth building intuition for before the syntax is <strong>missing data</strong>. Real price feeds have holes: a holiday in one market, a suspended stock, a vendor outage. pandas represents a hole as <code>NaN</code> and propagates it — any arithmetic touching a <code>NaN</code> yields <code>NaN</code>, so holes do not quietly disappear. What to do about them is a modelling decision, not a coding one, and the lesson works three defensible answers with their consequences rather than offering a default.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong><code>Series</code>.</strong> A one-dimensional labelled array: a NumPy array of values (one dtype) plus an <code>Index</code> of labels of the same length, plus an optional <code>name</code>. <code>s.values</code> returns the bare array, <code>s.index</code> the labels.</p>
+<p><strong><code>DataFrame</code>.</strong> A two-dimensional table: an ordered collection of <code>Series</code> sharing one row <code>Index</code>, with a second index (<code>columns</code>) naming them. Each column keeps its own dtype. <code>df["ALPHA"]</code> selects a column and returns a <code>Series</code>; <code>df[["ALPHA", "BETA"]]</code> selects several and returns a <code>DataFrame</code>.</p>
+<p><strong>Label versus position.</strong> <code>.loc[...]</code> indexes by label; <code>.iloc[...]</code> indexes by integer position. The two use different slice conventions and this is deliberate: a <code>.loc</code> slice <em>includes both endpoints</em> (<code>s.loc["b":"d"]</code> returns b, c and d) because a label has no "next" to stop before; an <code>.iloc</code> slice <em>excludes the stop</em> (<code>s.iloc[1:4]</code> returns positions 1, 2, 3) because that is Python's universal rule for integers.</p>
+<p><strong>Alignment.</strong> Binary operations between two labelled objects first form the union of the indexes, then operate label by label; labels present in only one operand yield <code>NaN</code>. <code>a.add(b, fill_value=0)</code> overrides that by treating a missing label as zero. Concatenation with <code>pd.concat([...], axis=1)</code> defaults to an outer join (keep every label); <code>join="inner"</code> keeps only labels present in all inputs.</p>
+<p><strong><code>shift</code> and <code>pct_change</code>.</strong> <code>s.shift(1)</code> moves values one position down the index, so row \(t\) holds the value from row \(t-1\) and the first row becomes <code>NaN</code>. Hence <code>s.pct_change()</code> is defined as \(s_t/s_{t-1} - 1\), computed as <code>s / s.shift(1) - 1</code>, and returns a series of the same length whose first entry is <code>NaN</code>.</p>
+<p><strong>Resampling.</strong> <code>s.resample(rule)</code> regroups a time-indexed object into calendar buckets, then applies an aggregation: <code>.last()</code> for a month-end price, <code>.sum()</code> for log returns, <code>.mean()</code> for an average. The rule strings used here are <code>"ME"</code> (month end), <code>"QE"</code> (quarter end), <code>"YE"</code> (year end); pandas before 2.2 spells them <code>"M"</code>, <code>"Q"</code>, <code>"A"</code>.</p>
+<p><strong>Rolling windows.</strong> <code>s.rolling(window=n).f()</code> applies <code>f</code> to each block of <code>n</code> consecutive observations, labelling the result with the <em>last</em> date of the window — so nothing looks into the future — and returning <code>NaN</code> for the first \(n-1\) rows, where a full window does not yet exist.</p>
+<p><strong>Missing values.</strong> <code>NaN</code> marks absence. <code>s.isna()</code> gives a boolean mask, <code>s.dropna()</code> removes those rows, <code>s.ffill()</code> carries the last observation forward, <code>s.interpolate()</code> fills linearly between neighbours. Reductions such as <code>.mean()</code> and <code>.std()</code> skip <code>NaN</code> by default — convenient, and worth knowing, because a column silently averaged over fewer observations than its neighbours is a real source of error.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for pandas — rather than a bare array — the moment your data has <em>labels that matter</em>: dates, tickers, country codes, respondent ids. Reach for a bare array when the labels are irrelevant and speed or matrix algebra dominates, which is why an optimiser or a regression routine converts back to arrays at its boundary. Inside pandas, three questions recur. <strong>Label or position?</strong> If the reference in your head is "the row for 2024-03-01", use <code>.loc</code>; if it is "the first three rows", use <code>.iloc</code>. Mixing them is the source of most indexing confusion, and bare <code>df[...]</code> guesses between them, which is why explicit accessors are the house style. <strong>Same frequency or different?</strong> Comparing a monthly series with a daily one is a resampling problem, and the direction matters: aggregating down (daily to monthly) is safe; interpolating up (monthly to daily) invents data and must be declared. <strong>Same index or different?</strong> Whenever two objects with different indexes meet, decide the join explicitly — inner if you want only shared dates, outer if you want to see the gaps — because the default is not always what a calculation needs. And whenever you see <code>.values</code>, <code>np.array(...)</code> or <code>.to_numpy()</code> in code that combines two labelled series, treat it as a defect until proven otherwise: that is where alignment is thrown away.</p>
+
+<h2>Formula / method — the returns-analysis routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Load and type the index.</strong> Convert the date column with <code>pd.to_datetime</code>, <code>set_index</code>, then <code>sort_index()</code>. Assert what you believe: <code>assert df.index.is_monotonic_increasing</code> and <code>assert df.index.is_unique</code>. Every time-series bug downstream traces back to one of these two being false.</li>
+<li><strong>Inspect before computing.</strong> <code>.head()</code>, <code>.shape</code>, <code>.dtypes</code>, <code>.isna().sum()</code>, <code>.describe()</code>. Thirty seconds here saves an afternoon; a price column that arrived as text will show up as an <code>object</code> dtype and nowhere else.</li>
+<li><strong>Decide the missing-data policy explicitly</strong> and write the reason in a comment: drop, forward-fill, or interpolate. Count what you removed.</li>
+<li><strong>Convert levels to returns</strong> with <code>pct_change()</code> (or <code>np.log(p / p.shift(1))</code> for log returns), then <code>dropna()</code> the first row, and check that the row count fell by exactly one.</li>
+<li><strong>Resample deliberately</strong> when the analysis frequency differs from the data frequency. Prices aggregate with <code>.last()</code>; log returns aggregate with <code>.sum()</code>; simple returns compound with <code>(1 + r).prod() - 1</code> and never with <code>.sum()</code>.</li>
+<li><strong>Join with the join stated.</strong> <code>pd.concat([...], axis=1, join="inner")</code> or an explicit <code>.reindex(...)</code>, then re-check the row count. Never combine two labelled objects through <code>.values</code>.</li>
+<li><strong>Annualise with the right factor and say what it is:</strong> 252 for daily, 52 for weekly, 12 for monthly; returns compound geometrically, volatility scales by \(\sqrt{k}\), and that square root carries an independence assumption.</li>
+<li><strong>Hand-check two numbers</strong> against arithmetic done outside the code — a first return and a total return — before any table is reported.</li>
+</ol>
+</div>
+
+<h2>Simple example — a price table becomes a return table</h2>
+<p>Every block on this page uses the same embedded dataset: thirteen consecutive Friday closing prices for two fictional funds, ALPHA and BETA, covering the first quarter of 2024. Building it by hand keeps the lesson self-contained and makes every number checkable.</p>
+<pre><code>import pandas as pd
+
+dates = pd.to_datetime(["2024-01-05", "2024-01-12", "2024-01-19", "2024-01-26",
+                        "2024-02-02", "2024-02-09", "2024-02-16", "2024-02-23",
+                        "2024-03-01", "2024-03-08", "2024-03-15", "2024-03-22",
+                        "2024-03-29"])
+prices = pd.DataFrame(
+    {"ALPHA": [100.00, 102.50, 101.20, 104.80, 103.10, 106.40, 105.00,
+               108.20, 110.10, 107.30, 109.90, 112.40, 111.00],
+     "BETA":  [ 50.00,  49.40,  50.80,  51.10,  50.20,  49.90,  51.60,
+                52.30,  51.00,  50.40,  52.20,  53.10,  54.00]},
+    index=dates)
+prices.index.name = "date"
+
+print(prices.head(3))
+print("shape:", prices.shape)
+print("dtypes:\n", prices.dtypes, sep="")
+print("index:", prices.index[0], "-&gt;", prices.index[-1],
+      "| monotonic:", prices.index.is_monotonic_increasing)
+print(prices.describe().round(3))
+</code></pre>
+<pre class="expected-output">            ALPHA  BETA
+date
+2024-01-05  100.0  50.0
+2024-01-12  102.5  49.4
+2024-01-19  101.2  50.8
+shape: (13, 2)
+dtypes:
+ALPHA    float64
+BETA     float64
+dtype: object
+index: 2024-01-05 00:00:00 -&gt; 2024-03-29 00:00:00 | monotonic: True
+         ALPHA    BETA
+count   13.000  13.000
+mean   106.300  51.231
+std      3.933   1.355
+min    100.000  49.400
+25%    103.100  50.200
+50%    106.400  51.000
+75%    109.900  52.200
+max    112.400  54.000</pre>
+<p>That is step 2 of the method box performed in full, and it has already told us four things: thirteen rows and two columns, both stored as <code>float64</code> (so nothing arrived as text), an index running from 5 January to 29 March in increasing order, and — from <code>describe</code> — no missing values, since both counts are 13.</p>
+<p>Now the conversion to returns. The formula is the same \(r_t = P_t/P_{t-1} - 1\) that lesson 1 built from slices; pandas expresses it with the index doing the bookkeeping.</p>
+<pre><code>rets = prices.pct_change().dropna()
+print(rets.round(6).head(4))
+print("prices rows:", len(prices), " returns rows:", len(rets))
+print()
+print("what pct_change does, spelled out:")
+manual = prices / prices.shift(1) - 1
+print("identical to pct_change:", manual.dropna().round(12).equals(rets.round(12)))
+print(prices.shift(1).head(3))
+</code></pre>
+<pre class="expected-output">               ALPHA      BETA
+date
+2024-01-12  0.025000 -0.012000
+2024-01-19 -0.012683  0.028340
+2024-01-26  0.035573  0.005906
+2024-02-02 -0.016221 -0.017613
+
+prices rows: 13  returns rows: 12
+
+what pct_change does, spelled out:
+identical to pct_change: True
+            ALPHA  BETA
+date
+2024-01-05    NaN   NaN
+2024-01-12  100.0  50.0
+2024-01-19  102.5  49.4</pre>
+<p><em>Hand-check the first two entries.</em> ALPHA: \(102.50/100.00 - 1 = 0.025\) ✓. BETA: \(49.40/50.00 - 1 = -0.012\) ✓. Second row, ALPHA: \(101.20/102.50 - 1 = -0.0126829\), rounding to the printed \(-0.012683\) ✓.</p>
+<p><em>What <code>shift</code> reveals.</em> The last block prints the shifted price table, and it makes the mechanism concrete: <code>shift(1)</code> slides values one row <em>down</em>, so the row labelled 12 January now carries the price from 5 January, and the first row has nothing to carry and becomes <code>NaN</code>. Dividing the original by the shifted copy therefore divides each price by its predecessor, with the labels keeping the pairing honest. That is worth internalising, because <code>shift</code> is the general tool: <code>shift(-1)</code> looks one step <em>forward</em> (useful for building a prediction target, dangerous everywhere else), and any accidental sign flip there is how look-ahead bias enters a backtest.</p>
+<p><em>The row count.</em> Thirteen prices give twelve returns, and the printed counts confirm it. This check belongs in your fingers: whenever a return series has the same length as its price series, something has forward-filled or padded, and a fabricated zero return has entered the data.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Predict the exact output of these three lines, then say which slice convention each one uses:</p>
+<pre><code>s = pd.Series([10.0, 11.0, 12.0, 13.0, 14.0], index=["a", "b", "c", "d", "e"])
+print(s.loc["b":"d"])
+print(s.iloc[1:4])
+print(s[s &gt; 11.5].index.tolist())
+</code></pre>
+<details><summary>Check your answer</summary><div>
+<pre class="expected-output">b    11.0
+c    12.0
+d    13.0
+dtype: float64
+b    11.0
+c    12.0
+d    13.0
+dtype: float64
+['c', 'd', 'e']</pre>
+<p>The first two print the same three values by different routes. <code>.loc["b":"d"]</code> is a label slice and <strong>includes both endpoints</strong>, so it returns b, c and d. <code>.iloc[1:4]</code> is a positional slice and <strong>excludes the stop</strong>, so it returns positions 1, 2 and 3 — which happen to be the same three rows. The coincidence is the point: the two conventions differ by one, and code that works today because a stop label sat at the right position breaks the moment a row is inserted.</p>
+<p>The third line applies a boolean mask: <code>s &gt; 11.5</code> is a boolean <code>Series</code>, indexing with it keeps the rows where the mask is <code>True</code> (values 12, 13, 14), and <code>.index.tolist()</code> extracts their labels. Boolean masking is the pandas spelling of lesson 1's mask, with labels preserved through the filter.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Changing frequency — resampling, and the aggregation that matches the quantity</h2>
+<p>The dataset is weekly; portfolio reporting is monthly. Resampling regroups the rows into calendar buckets, and the choice of aggregation is a question about what the quantity <em>is</em>, not a matter of taste.</p>
+<pre><code>month_end = prices.resample("ME").last()     # "M" on pandas &lt; 2.2
+print("month-end prices:")
+print(month_end)
+m_rets = month_end.pct_change().dropna()
+print("monthly returns:")
+print(m_rets.round(6))
+print()
+print("count per month:")
+print(prices.resample("ME").size())
+print("month-end via groupby (same answer):")
+print(prices.groupby(prices.index.to_period("M")).last())
+</code></pre>
+<pre class="expected-output">month-end prices:
+            ALPHA  BETA
+date
+2024-01-31  104.8  51.1
+2024-02-29  108.2  52.3
+2024-03-31  111.0  54.0
+monthly returns:
+               ALPHA      BETA
+date
+2024-02-29  0.032443  0.023483
+2024-03-31  0.025878  0.032505
+
+count per month:
+date
+2024-01-31    4
+2024-02-29    4
+2024-03-31    5
+Freq: ME, dtype: int64
+month-end via groupby (same answer):
+         ALPHA  BETA
+date
+2024-01  104.8  51.1
+2024-02  108.2  52.3
+2024-03  111.0  54.0</pre>
+<p><em>Read the labels carefully.</em> The resampled index reads 31 January, 29 February, 31 March — the <em>bucket</em> labels, not the observation dates, and the last Friday of January was the 26th. The value 104.8 is genuinely the 26 January price; the label is the calendar month it represents. Confusing the two produces the belief that data exists on days it does not, which matters the moment you join this to something else. The <code>groupby</code> version below it makes the distinction visible by labelling with periods (<code>2024-01</code>) rather than timestamps, which is the safer habit when the label will be read by a human.</p>
+<p><em>The count line is a data-quality check, not decoration.</em> Four, four and five weekly observations — March had five Fridays. A month showing one observation would mean a gap in the feed, and a month showing twenty would mean duplicate rows, which is why <code>.size()</code> after any resample is a cheap audit.</p>
+<p><em>The aggregation must match the quantity.</em> Three rules cover nearly everything:</p>
+<ul>
+<li><strong>Prices are levels</strong>: take <code>.last()</code> (or <code>.first()</code>, <code>.max()</code>) — averaging a price over a month produces a number that never traded.</li>
+<li><strong>Log returns add</strong>: <code>.sum()</code> is exactly right, by the additivity property of lesson 1.</li>
+<li><strong>Simple returns compound</strong>: <code>(1 + r).prod() - 1</code>. Summing them is the most common resampling error in student work, and it overstates gains and understates the effect of losses.</li>
+</ul>
+<p><em>Check one monthly return by hand.</em> February: ALPHA moved from the January bucket's 104.80 to the February bucket's 108.20, so \(108.20/104.80 - 1 = 0.0324427\), printing as \(0.032443\) ✓. Note that this is a 26 January to 23 February move labelled "February" — an honest and universal feature of month-end reporting, worth knowing when a monthly return looks out of step with the news.</p>
+
+<h2>Rolling windows — volatility that moves</h2>
+<p>A single standard deviation over a whole sample assumes the world held still. Rolling statistics drop that assumption: recompute over the last \(n\) observations at every date and watch the number evolve.</p>
+<pre><code>import numpy as np
+
+rets = prices.pct_change().dropna()
+roll_mean = rets["ALPHA"].rolling(window=3).mean()
+roll_vol = rets["ALPHA"].rolling(window=4).std() * np.sqrt(52)
+
+out = rets[["ALPHA"]].copy()
+out["roll3_mean"] = roll_mean
+out["roll4_vol_ann"] = roll_vol
+print(out.round(6))
+</code></pre>
+<pre class="expected-output">               ALPHA  roll3_mean  roll4_vol_ann
+date
+2024-01-12  0.025000         NaN            NaN
+2024-01-19 -0.012683         NaN            NaN
+2024-01-26  0.035573    0.015963            NaN
+2024-02-02 -0.016221    0.002223       0.189132
+2024-02-09  0.032008    0.017120       0.201394
+2024-02-16 -0.013158    0.000876       0.202312
+2024-02-23  0.030476    0.016442       0.191494
+2024-03-01  0.017560    0.011626       0.151052
+2024-03-08 -0.025431    0.007535       0.187800
+2024-03-15  0.024231    0.005453       0.182554
+2024-03-22  0.022748    0.007183       0.170513
+2024-03-29 -0.012456    0.011508       0.180798</pre>
+<p><em>Hand-check the first rolling mean.</em> The window ending 26 January contains \(0.025000\), \(-0.012683\) and \(0.035573\); their sum is \(0.047890\) and the mean is \(0.0159633\), printing as \(0.015963\) ✓.</p>
+<p><em>Three properties to notice.</em> First, the leading <code>NaN</code>s: a three-observation mean cannot exist until three observations exist, so the first two rows are empty and the four-observation volatility is empty for three rows. Pandas refuses to invent a partial window unless asked (<code>min_periods=</code> relaxes this, deliberately). Second, the label is the window's <em>last</em> date — the value on 26 January uses 12, 19 and 26 January and nothing later, so a rolling statistic can be used as a trading signal without look-ahead. Third, the annualised volatility wanders between 15.1% and 20.2% across a single quarter, on data generated to be well behaved. Rolling estimates on four observations are extremely noisy; the practical lesson is that a moving volatility number is a picture of estimation error as much as of the market, and window length is the dial that trades responsiveness against stability.</p>
+<p><em>The <code>.copy()</code> is not decoration.</em> <code>rets[["ALPHA"]]</code> may return a view onto the original frame depending on version and operation, and assigning new columns to a view is the source of pandas' most famous confusion. Taking an explicit copy when you intend to build a new table makes the intention unambiguous to both the library and the next reader.</p>
+
+<h2>The alignment trap — the most expensive bug in applied finance</h2>
+<p>Introduce a benchmark whose calendar does not match the funds': the market index MKT was not published on 9 February, and it has an extra observation on 5 April. Both series have thirteen rows, which is exactly what makes the trap possible.</p>
+<pre><code>mkt = pd.Series(
+    [200.00, 201.80, 200.90, 203.40, 202.00, 204.10, 206.00,
+     207.50, 205.10, 208.00, 210.20, 209.40, 211.00],
+    index=pd.to_datetime(["2024-01-05", "2024-01-12", "2024-01-19", "2024-01-26",
+                          "2024-02-02", "2024-02-16", "2024-02-23", "2024-03-01",
+                          "2024-03-08", "2024-03-15", "2024-03-22", "2024-03-29",
+                          "2024-04-05"]),
+    name="MKT")
+
+print("ALPHA rows:", len(prices), " MKT rows:", len(mkt))
+combined = pd.concat([prices["ALPHA"], mkt], axis=1)     # outer join on the index
+print(combined.tail(4))
+print("rows after outer join:", len(combined), " NaNs per column:")
+print(combined.isna().sum())
+
+inner = pd.concat([prices["ALPHA"], mkt], axis=1, join="inner")
+print("rows after inner join:", len(inner))
+print(inner.head(3))
+</code></pre>
+<pre class="expected-output">ALPHA rows: 13  MKT rows: 13
+            ALPHA    MKT
+2024-03-15  109.9  208.0
+2024-03-22  112.4  210.2
+2024-03-29  111.0  209.4
+2024-04-05    NaN  211.0
+rows after outer join: 14  NaNs per column:
+ALPHA    1
+MKT      1
+dtype: int64
+rows after inner join: 12
+            ALPHA    MKT
+2024-01-05  100.0  200.0
+2024-01-12  102.5  201.8
+2024-01-19  101.2  200.9</pre>
+<p><em>The outer join tells the truth.</em> Thirteen dates each, fourteen dates in the union, and one <code>NaN</code> in each column — ALPHA has no 5 April, MKT has no 9 February. The gaps are now visible and can be dealt with. The inner join keeps the twelve shared dates and is the honest default for a comparison: statistics computed on dates where both series exist.</p>
+<p>Now the failure. The same calculation performed twice — once through the index, once through <code>.values</code>:</p>
+<pre><code>ratio_aligned = prices["ALPHA"] / mkt
+print("index-aligned ratio, last 4 rows:")
+print(ratio_aligned.tail(4).round(6))
+print()
+raw = prices["ALPHA"].values / mkt.values          # alignment thrown away
+print("ratio via .values, last 4 entries:", np.round(raw[-4:], 6))
+print("same lengths, so no error is raised:", len(prices), len(mkt))
+print("but entry 5 pairs ALPHA on", prices.index[5].date(),
+      "with MKT on", mkt.index[5].date())
+</code></pre>
+<pre class="expected-output">index-aligned ratio, last 4 rows:
+date
+2024-03-15    0.528365
+2024-03-22    0.534729
+2024-03-29    0.530086
+2024-04-05         NaN
+dtype: float64
+
+ratio via .values, last 4 entries: [0.515865 0.522835 0.536772 0.526066]
+same lengths, so no error is raised: 13 13
+but entry 5 pairs ALPHA on 2024-02-09 with MKT on 2024-02-16
+</pre>
+<p><em>Anatomy of the disaster.</em> Both series have thirteen elements, so NumPy divides them element by element without complaint. But from 9 February onwards the two calendars have drifted apart by one row: ALPHA's 9 February price is divided by MKT's 16 February price, and every subsequent pair is off by a week. The results are not absurd — <code>0.515865</code> against the correct <code>0.528365</code> — and a chart of them would look entirely normal. There is no exception, no warning, and no <code>NaN</code> to alert a reviewer. A relative-performance series built this way would be wrong in every row after the gap, and the error would be invisible until someone reconciled a single number by hand.</p>
+<p><em>The rule that prevents it.</em> Stay inside the index. Divide <code>Series</code> by <code>Series</code> and pandas produces \(0.530086\) on 29 March and <code>NaN</code> on 5 April — a missing value that <em>announces</em> the mismatch. Reach for <code>.values</code> or <code>.to_numpy()</code> only at a boundary where labels genuinely no longer apply (handing a matrix to an optimiser, say), and never as a way to make two objects "line up". When lengths differ the mistake would raise an error and teach you something; when lengths match by coincidence it teaches you nothing until much later.</p>
+</div>
+
+<h2>Missing data — three policies, three different answers</h2>
+<p>A raw feed for BETA arrives with two holes. The question is not "how do I remove the <code>NaN</code>s?" but "what do I believe happened on those dates?", and the three defensible beliefs give three different return series.</p>
+<pre><code>import pandas as pd, numpy as np
+
+feed = pd.Series([50.00, 49.40, np.nan, 51.10, np.nan, 49.90, 51.60],
+                 index=pd.to_datetime(["2024-01-05", "2024-01-12", "2024-01-19",
+                                       "2024-01-26", "2024-02-02", "2024-02-09",
+                                       "2024-02-16"]),
+                 name="BETA_raw")
+print(feed)
+print("missing:", int(feed.isna().sum()), "of", len(feed))
+print()
+print("dropna returns  :", feed.dropna().pct_change().dropna().round(6).tolist())
+print("ffill  returns  :", feed.ffill().pct_change().dropna().round(6).tolist())
+print("interp returns  :", feed.interpolate().pct_change().dropna().round(6).tolist())
+print()
+print("ffilled prices:", feed.ffill().tolist())
+print("interpolated  :", feed.interpolate().round(4).tolist())
+</code></pre>
+<pre class="expected-output">2024-01-05    50.0
+2024-01-12    49.4
+2024-01-19     NaN
+2024-01-26    51.1
+2024-02-02     NaN
+2024-02-09    49.9
+2024-02-16    51.6
+Name: BETA_raw, dtype: float64
+missing: 2 of 7
+
+dropna returns  : [-0.012, 0.034413, -0.023483, 0.034068]
+ffill  returns  : [-0.012, 0.0, 0.034413, 0.0, -0.023483, 0.034068]
+interp returns  : [-0.012, 0.017206, 0.016915, -0.011742, -0.011881, 0.034068]
+
+ffilled prices: [50.0, 49.4, 49.4, 51.1, 51.1, 49.9, 51.6]
+interpolated  : [50.0, 49.4, 50.25, 51.1, 50.5, 49.9, 51.6]</pre>
+<p><em>What each policy asserts, and what it costs.</em></p>
+<ul>
+<li><strong><code>dropna</code> — "no observation, no data point."</strong> Four returns from five surviving prices; the return from 12 January to 26 January now spans two weeks and is reported as if it were one, which inflates that observation's magnitude relative to its neighbours. Defensible when gaps are rare and the alternative is invention; note the timing distortion in your write-up.</li>
+<li><strong><code>ffill</code> — "the price did not change."</strong> Six returns, two of them exactly zero. Appropriate for a genuinely non-trading day (a market holiday), when zero is the truth. Dangerous for a suspended stock, where the last quoted price is stale rather than current: a portfolio marked at stale prices shows falsely low volatility, and forward-filling is the standard mechanism by which illiquid assets appear less risky than they are.</li>
+<li><strong><code>interpolate</code> — "the price moved smoothly between the two we saw."</strong> Six returns, none zero, and \(50.25\) invented for 19 January as the midpoint of \(49.40\) and \(51.10\) — check: \((49.40 + 51.10)/2 = 50.25\) ✓. This is the most comfortable-looking output and the most dangerous, because it manufactures a smooth path that suppresses volatility and, crucially, uses the <em>later</em> price to fill the earlier gap. That is look-ahead: a signal computed from interpolated prices knows something the market did not know at the time. Acceptable for charting, rarely acceptable for backtesting.</li>
+</ul>
+<p><em>The habit.</em> Print <code>.isna().sum()</code> before any fill, choose the policy in a comment with its justification, and count what changed. A pipeline that hides gaps produces confident numbers about days that never happened.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two series, <code>a = pd.Series([1, 2, 3], index=["x", "y", "z"])</code> and <code>b = pd.Series([10, 20, 30], index=["y", "z", "w"])</code>. Predict the output of <code>print(a + b)</code>, and then of <code>print(a.add(b, fill_value=0))</code>.</p>
+<details><summary>Check your answer</summary><div>
+<pre class="expected-output">w     NaN
+x     NaN
+y    12.0
+z    23.0
+dtype: float64
+w    30.0
+x     1.0
+y    12.0
+z    23.0
+dtype: float64</pre>
+<p><em>First.</em> Addition aligns on labels and takes the union of the indexes, which sorts to w, x, y, z. Only y and z appear in both: \(2 + 10 = 12\) and \(3 + 20 = 23\). The labels x (only in <code>a</code>) and w (only in <code>b</code>) have no partner, so both give <code>NaN</code>, and the whole result is promoted to <code>float64</code> because <code>NaN</code> is a float. Note what did <em>not</em> happen: pandas did not pair the first element of <code>a</code> with the first element of <code>b</code>. Positions are irrelevant; labels decide.</p>
+<p><em>Second.</em> <code>.add(b, fill_value=0)</code> treats a label missing from one operand as zero, so x contributes \(1 + 0 = 1\) and w contributes \(0 + 30 = 30\), while shared labels are unaffected. This is the right tool for summing position values across two partly overlapping books, and the wrong tool for returns — a missing return is not a zero return, and filling it with zero asserts a flat day that may never have existed.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Applied EFDS example — the complete pipeline, from prices to a fact-sheet table</h2>
+<p><strong>Produce, for both funds, a single table reporting: the number of return periods, total return, annualised return, annualised volatility, Sharpe ratio at a zero risk-free rate, maximum drawdown and hit rate.</strong> This is a fund fact sheet in miniature, and it is the calculation <a href="lesson-04-capstone-fund-factsheet.html">lesson 4</a> industrialises.</p>
+<p>The definitions first, because a table of numbers with undefined labels is worthless. With \(n\) return periods and \(k\) periods per year (here \(k = 52\), weekly):</p>
+$$\text{total} = \frac{P_T}{P_0} - 1, \qquad \text{ann. return} = (1 + \text{total})^{k/n} - 1, \qquad \text{ann. vol} = \sigma_r \sqrt{k},$$
+<p>with \(\sigma_r\) the sample standard deviation of the returns, the Sharpe ratio the ratio of the last two, and maximum drawdown the deepest proportional fall from a running peak of the <em>price</em> series. Annualised return compounds geometrically because returns multiply; volatility scales by the square root because variances add across independent periods.</p>
+<pre><code>import pandas as pd, numpy as np
+
+PERIODS_PER_YEAR = 52          # weekly observations
+
+def summarise(prices_col):
+    """Series of prices -&gt; Series of headline statistics."""
+    r = prices_col.pct_change().dropna()
+    n = len(r)
+    total = prices_col.iloc[-1] / prices_col.iloc[0] - 1
+    ann_ret = (1 + total) ** (PERIODS_PER_YEAR / n) - 1
+    ann_vol = r.std(ddof=1) * np.sqrt(PERIODS_PER_YEAR)
+    peak = prices_col.cummax()
+    max_dd = ((peak - prices_col) / peak).max()
+    return pd.Series({
+        "periods": n,
+        "total return": total,
+        "ann. return": ann_ret,
+        "ann. volatility": ann_vol,
+        "Sharpe (rf=0)": ann_ret / ann_vol,
+        "max drawdown": max_dd,
+        "hit rate": (r &gt; 0).mean(),
+    })
+
+table = prices.apply(summarise)
+print(table.round(4))
+print()
+print("hand check ALPHA total return :", round(111.00 / 100.00 - 1, 6))
+print("hand check ALPHA max dd (110.10 -&gt; 107.30):", round((110.10 - 107.30) / 110.10, 6))
+print("hand check BETA  max dd ( 52.30 -&gt;  50.40):", round((52.30 - 50.40) / 52.30, 6))
+print("hand check ALPHA ann return  :", round(1.11 ** (52 / 12) - 1, 6))
+</code></pre>
+<pre class="expected-output">                   ALPHA     BETA
+periods          12.0000  12.0000
+total return      0.1100   0.0800
+ann. return       0.5718   0.3958
+ann. volatility   0.1640   0.1500
+Sharpe (rf=0)     3.4865   2.6385
+max drawdown      0.0254   0.0363
+hit rate          0.5833   0.5833
+
+hand check ALPHA total return : 0.11
+hand check ALPHA max dd (110.10 -&gt; 107.30): 0.025431
+hand check BETA  max dd ( 52.30 -&gt;  50.40): 0.036329
+hand check ALPHA ann return  : 0.571808</pre>
+<p><em>How the code works.</em> <code>prices.apply(summarise)</code> calls the function once per column and assembles the returned <code>Series</code> objects into a table whose rows are the statistic names — the pandas idiom for "do this to every column". <code>cummax()</code> is the running peak, the exact counterpart of lesson 1's <code>np.maximum.accumulate</code>, and <code>(r &gt; 0).mean()</code> converts a boolean mask into a proportion, because the mean of <code>True</code>/<code>False</code> counted as 1/0 is the fraction of <code>True</code>.</p>
+<p><em>Every headline number checked by hand.</em> ALPHA's total return is \(111.00/100.00 - 1 = 0.11\) ✓. Its annualised return is \(1.11^{52/12} - 1 = 0.571808\), which rounds to the printed \(0.5718\) ✓ — twelve weekly periods extrapolated to a year, so the exponent is \(52/12 = 4.33\). Its maximum drawdown is the fall from the 110.10 peak on 1 March to 107.30 on 8 March: \((110.10 - 107.30)/110.10 = 0.025431\) ✓, not the final 112.40-to-111.00 dip, which is shallower at 1.25%. BETA's deepest fall runs from 52.30 on 23 February to 50.40 on 8 March: \((52.30 - 50.40)/52.30 = 0.036329\) ✓. The hit rates are 7 positive weeks out of 12, \(7/12 = 0.5833\) ✓ for both.</p>
+<p><em>Now read the table as an analyst, sceptically.</em> ALPHA earned more (11.0% against 8.0%) with slightly higher volatility (16.4% against 15.0%), and its Sharpe ratio is higher — so on this evidence it is the better risk-adjusted performer, and its maximum drawdown is smaller too. Then the caveats, which matter more than the ranking. A Sharpe ratio of 3.49 is not a plausible sustained figure for any fund; it is what thirteen weeks of a made-up upward series produces, and the standard error of a Sharpe estimate on twelve observations is roughly \(\sqrt{(1 + \hat S^2/2)/n} \approx 0.77\), so the gap between 3.49 and 2.64 is well inside noise. The annualised returns of 57% and 40% are the same illusion: raising a good quarter to the power \(52/12\) extrapolates a lucky run to a whole year. Both are worth stating in any write-up, because the table's job is to inform a decision and a table that flatters twelve observations into a track record misinforms it. <em>Report the period length beside every annualised figure</em> — the first row of the table exists for exactly that reason.</p>
+
+<h2>Small task — monthly aggregation with <code>groupby</code></h2>
+<p>Using the weekly returns, report per calendar month: how many weekly observations it contains, the mean weekly return of each fund, and the compounded monthly return of each fund. Before running, predict whether each compounded monthly return should be larger or smaller than (number of weeks in that month) times (the mean weekly return), and say why.</p>
+<details class="solution"><summary>Small task — solution</summary>
+<pre><code>rets = prices.pct_change().dropna()
+by_month = rets.groupby(rets.index.to_period("M"))
+
+print("weekly returns per month:")
+print(by_month.size())
+print()
+print("mean weekly return by month:")
+print(by_month.mean().round(6))
+print()
+print("compounded monthly return:")
+print(by_month.apply(lambda g: (1 + g).prod() - 1).round(6))
+</code></pre>
+<pre class="expected-output">weekly returns per month:
+date
+2024-01    3
+2024-02    4
+2024-03    5
+Freq: M, dtype: int64
+
+mean weekly return by month:
+            ALPHA      BETA
+date
+2024-01  0.015963  0.007415
+2024-02  0.008276  0.006011
+2024-03  0.005330  0.006657
+
+compounded monthly return:
+            ALPHA      BETA
+date
+2024-01  0.048000  0.022000
+2024-02  0.032443  0.023483
+2024-03  0.025878  0.032505</pre>
+<p><em>Why January has three returns and not four.</em> The month contains four Fridays, but the first of them produced no return — there was no earlier price to compare it with, and <code>dropna()</code> removed that row. The first period of any return series belongs to no month; forgetting this is how monthly tables acquire an off-by-one.</p>
+<p><em>The prediction.</em> Compounded should exceed weeks × mean whenever returns are all positive, because compounding earns return on return; the two coincide only in the limit of infinitesimal returns. January, ALPHA: \(3 \times 0.015963 = 0.047889\) against the compounded \(0.048000\) — larger by \(0.000111\), a small gap because weekly returns are small. February contains a negative week and the same logic still holds: \(4 \times 0.008276 = 0.033104\) against \(0.032443\), and here the compounded figure is <em>lower</em>, because the negative week's loss is applied to a base that the earlier gains had already raised. The general fact is Jensen's inequality applied to the product: the arithmetic mean of returns always exceeds the geometric mean when returns vary, and the gap grows with volatility. That gap is the reason a fund advertising "average annual return" and a fund advertising "compound annual growth rate" are not answering the same question.</p>
+<p><em>Also verify the compounding against the month-end table above:</em> February's compounded ALPHA return here is \(0.032443\), identical to the figure the resampling section produced from month-end prices ✓ — two routes, one answer, which is the cross-check the method box asks for.</p>
+</details>
+
+<h2>Medium task — a benchmark comparison done correctly</h2>
+<p>Join ALPHA's prices to the MKT series with an explicit inner join, convert both to returns, and report: the correlation between them, ALPHA's beta against MKT (the slope \(\operatorname{cov}(r_A, r_M)/\operatorname{var}(r_M)\)), and the number of dates the join discarded. Then repeat the correlation using <code>.values</code> on the unjoined series and explain the discrepancy.</p>
+<details class="solution"><summary>Medium task — solution and discussion</summary>
+<pre><code>import pandas as pd, numpy as np
+
+panel = pd.concat([prices["ALPHA"], mkt], axis=1, join="inner")
+r = panel.pct_change().dropna()
+
+print("dates kept by the inner join:", len(panel),
+      "| ALPHA dates dropped:", len(prices) - len(panel),
+      "| MKT dates dropped:", len(mkt) - len(panel))
+print("return rows:", len(r))
+corr = r["ALPHA"].corr(r["MKT"])
+beta = r["ALPHA"].cov(r["MKT"]) / r["MKT"].var()
+print(f"correlation with MKT : {corr:.6f}")
+print(f"beta against MKT     : {beta:.6f}")
+
+bad = np.corrcoef(prices["ALPHA"].pct_change().dropna().values,
+                  mkt.pct_change().dropna().values)[0, 1]
+print(f"correlation via .values (WRONG): {bad:.6f}")
+</code></pre>
+<pre class="expected-output">dates kept by the inner join: 12 | ALPHA dates dropped: 1 | MKT dates dropped: 1
+return rows: 11
+correlation with MKT : 0.971141
+beta against MKT     : 2.345201
+correlation via .values (WRONG): 0.136033</pre>
+<p><em>What the join did.</em> Twelve shared dates, one dropped from each side (ALPHA's 9 February, MKT's 5 April), giving eleven returns. Reporting the discards is not fussiness: if a join silently removed half your sample you would want to know before quoting a correlation from it.</p>
+<p><em>What the numbers say.</em> A correlation of 0.971 and a beta of 2.35 describe a fund that moves with the market and amplifies it — a 1% market move is associated with about 2.35% for ALPHA, on eleven observations, which is far too few to quote without a standard error. The beta formula \(\operatorname{cov}(r_A, r_M)/\operatorname{var}(r_M)\) is the regression slope you will derive properly in econometrics; here it is two method calls, and worth recognising as the same object.</p>
+<p><em>Why the <code>.values</code> version is wrong, and instructively so.</em> Both raw series have twelve returns after <code>dropna</code>, so NumPy computes a correlation without complaint — and reports 0.136 instead of 0.971. The two return series describe different calendars from 9 February onward: ALPHA's twelve returns and MKT's twelve returns are not the same twelve weeks. Nothing in the code, the shapes or the output announces this. Note how far the damage runs: a fund that tracks its benchmark almost perfectly is made to look nearly uncorrelated with it, and a research note built on the broken figure would reach the opposite conclusion from the truth. The corrected pipeline aligns first and converts second; the broken one converts first and hopes. <strong>Align, then compute</strong> is the order that makes the mistake impossible.</p>
+</details>
+
+<h2>Challenge task — a reusable loader with validation</h2>
+<p>Write <code>load_prices(records)</code> that takes a list of dictionaries with <code>"date"</code> and one column per fund, and returns a validated, sorted, date-indexed <code>DataFrame</code>. It must: parse dates with <code>pd.to_datetime</code>; set and sort the index; assert the index is unique and increasing; assert every price is strictly positive; report the count of missing values per column; and raise a clear error rather than returning a broken frame. Then write <code>to_returns(prices, kind="simple")</code> supporting <code>"simple"</code> and <code>"log"</code>, asserting the output has exactly one row fewer than the input.</p>
+<details class="solution"><summary>Challenge task — reference solution</summary>
+<pre><code>import pandas as pd, numpy as np
+
+def load_prices(records):
+    """List of {'date': str, &lt;fund&gt;: float} -&gt; validated, sorted, date-indexed frame."""
+    df = pd.DataFrame(records)
+    if "date" not in df.columns:
+        raise KeyError("records must contain a 'date' field")
+    df["date"] = pd.to_datetime(df["date"])
+    df = df.set_index("date").sort_index()
+
+    assert df.index.is_unique, "duplicate dates in the price history"
+    assert df.index.is_monotonic_increasing, "index failed to sort"
+    numeric = df.select_dtypes("number")
+    assert (numeric.dropna() &gt; 0).all().all(), "non-positive price found"
+
+    missing = df.isna().sum()
+    if missing.any():
+        print("missing values per column:\n", missing[missing &gt; 0], sep="")
+    return df
+
+def to_returns(prices, kind="simple"):
+    """Prices -&gt; returns. kind is 'simple' (P_t/P_{t-1} - 1) or 'log' (ln of the ratio)."""
+    if kind == "simple":
+        out = prices.pct_change().dropna()
+    elif kind == "log":
+        out = np.log(prices / prices.shift(1)).dropna()
+    else:
+        raise ValueError(f"unknown kind {kind!r}; use 'simple' or 'log'")
+    assert len(out) == len(prices) - 1, "unexpected row count after differencing"
+    return out
+
+records = [
+    {"date": "2024-01-19", "ALPHA": 101.20},
+    {"date": "2024-01-05", "ALPHA": 100.00},
+    {"date": "2024-01-26", "ALPHA": 104.80},
+    {"date": "2024-01-12", "ALPHA": 102.50},
+]
+p = load_prices(records)
+print(p)
+print(to_returns(p).round(6))
+print(to_returns(p, kind="log").round(6))
+try:
+    load_prices(records + [{"date": "2024-01-26", "ALPHA": 104.80}])
+except AssertionError as e:
+    print("caught:", e)
+</code></pre>
+<pre class="expected-output">            ALPHA
+date
+2024-01-05  100.0
+2024-01-12  102.5
+2024-01-19  101.2
+2024-01-26  104.8
+               ALPHA
+date
+2024-01-12  0.025000
+2024-01-19 -0.012683
+2024-01-26  0.035573
+               ALPHA
+date
+2024-01-12  0.024693
+2024-01-19 -0.012764
+2024-01-26  0.034955
+caught: duplicate dates in the price history</pre>
+<p><em>What the assertions buy.</em> The records arrived out of order and the loader sorted them, which the printed frame confirms — and the returns that follow are the correct \(0.025000, -0.012683, 0.035573\), matching the simple example ✓. The duplicate-date test at the end shows the loader refusing bad input with a message a human can act on, rather than returning a frame that produces a wrong answer three functions later. That is the whole argument for validating at the boundary: a loud failure at the point of entry costs minutes, a silent one costs a re-run of every result derived from it.</p>
+<p><em>Log against simple.</em> The log returns are each slightly smaller in magnitude for gains and slightly larger for losses — \(0.024693\) against \(0.025000\), \(-0.012764\) against \(-0.012683\) — because \(\ln(1 + x) &lt; x\) for \(x &gt; 0\). The gap is second order, roughly \(x^2/2\): at \(x = 0.025\) that predicts \(0.0003125\), and the actual gap is \(0.000307\) ✓. Small returns make the two conventions nearly interchangeable; large ones do not, which is why the convention must be stated whenever returns are reported.</p>
+</details>
+
+<h2>Debugging task — records that arrived in the wrong order</h2>
+<p>A pipeline reads trade-file records into a frame and computes returns. The records happen to be unsorted, as records from a database often are. There are <strong>two</strong> defects: one raises an exception, one produces wrong numbers in silence. The correct first return is \(102.50/100.00 - 1 = 0.025\).</p>
+<pre><code># broken on purpose — this is the exercise: two defects, one loud and one silent
+import pandas as pd
+
+records = [
+    {"date": "2024-01-19", "price": 101.20},
+    {"date": "2024-01-05", "price": 100.00},
+    {"date": "2024-01-26", "price": 104.80},
+    {"date": "2024-01-12", "price": 102.50},
+    {"date": "2024-02-02", "price": 103.10},
+]
+
+df = pd.DataFrame(records).set_index("date")
+df["ret"] = df["price"].pct_change()
+print(df.round(6))
+print(df.resample("ME").last())
+</code></pre>
+<p>Running it produces the table, and then the traceback:</p>
+<pre class="expected-output">            price       ret
+date
+2024-01-19  101.2       NaN
+2024-01-05  100.0 -0.011858
+2024-01-26  104.8  0.048000
+2024-01-12  102.5 -0.021947
+2024-02-02  103.1  0.005854
+Traceback (most recent call last):
+  File "pipeline.py", line 14, in &lt;module&gt;
+    print(df.resample("ME").last())
+          ~~~~~~~~~~~^^^^^^
+TypeError: Only valid with DatetimeIndex, TimedeltaIndex or PeriodIndex, but got an instance of 'Index'</pre>
+<details class="solution"><summary>Debugging task — both fixes, with the intermediate wrong answer</summary>
+<p><strong>Stage 1 — the exception.</strong> The last line names the cause precisely: <code>resample</code> needs a time-aware index, and it received a plain <code>Index</code>. The dates went in as <em>strings</em> and <code>set_index</code> preserved them as strings — pandas does not parse dates for you. The fix is one line before the <code>set_index</code>:</p>
+<pre><code>import pandas as pd
+
+records = [
+    {"date": "2024-01-19", "price": 101.20},
+    {"date": "2024-01-05", "price": 100.00},
+    {"date": "2024-01-26", "price": 104.80},
+    {"date": "2024-01-12", "price": 102.50},
+    {"date": "2024-02-02", "price": 103.10},
+]
+
+df = pd.DataFrame(records)
+df["date"] = pd.to_datetime(df["date"])
+df = df.set_index("date")
+df["ret"] = df["price"].pct_change()
+print(df.round(6))
+print(df.resample("ME").last().round(6))
+</code></pre>
+<pre class="expected-output">            price       ret
+date
+2024-01-19  101.2       NaN
+2024-01-05  100.0 -0.011858
+2024-01-26  104.8  0.048000
+2024-01-12  102.5 -0.021947
+2024-02-02  103.1  0.005854
+            price       ret
+date
+2024-01-31  104.8  0.048000
+2024-02-29  103.1  0.005854</pre>
+<p><strong>Stage 2 — the wrong numbers.</strong> The program runs, and the first return reads <code>NaN</code> on 19 January followed by \(-0.011858\) on 5 January. Compare with the expected \(0.025\): wrong, and wrong in an interesting way. <code>pct_change</code> compares each row with the row <em>above it in the frame</em>, not with the previous date — the operation is positional, and the frame is in the order the records happened to arrive. So it computed \(100.00/101.20 - 1 = -0.011858\), a return "from" a date that comes later in the calendar.</p>
+<p>Note the trap inside the trap: <code>resample</code> <em>did</em> produce the right month-end prices (104.8 for January, the true 26 January close), because resampling groups by the time index and does not depend on row order. One operation sorted for us and the other did not, so the output looked half-correct — the most persuasive kind of wrong. The fix, with an assertion so that it cannot regress:</p>
+<pre><code>import pandas as pd
+
+records = [
+    {"date": "2024-01-19", "price": 101.20},
+    {"date": "2024-01-05", "price": 100.00},
+    {"date": "2024-01-26", "price": 104.80},
+    {"date": "2024-01-12", "price": 102.50},
+    {"date": "2024-02-02", "price": 103.10},
+]
+
+df = pd.DataFrame(records)
+df["date"] = pd.to_datetime(df["date"])
+df = df.set_index("date").sort_index()
+assert df.index.is_monotonic_increasing, "price history is not in date order"
+df["ret"] = df["price"].pct_change()
+print(df.round(6))
+</code></pre>
+<pre class="expected-output">            price       ret
+date
+2024-01-05  100.0       NaN
+2024-01-12  102.5  0.025000
+2024-01-19  101.2 -0.012683
+2024-01-26  104.8  0.035573
+2024-02-02  103.1 -0.016221</pre>
+<p>First return \(0.025\) ✓, matching the hand calculation given in the question and the simple example's table. <em>The general lesson.</em> Any pandas operation that references "the previous row" — <code>pct_change</code>, <code>shift</code>, <code>diff</code>, <code>rolling</code>, <code>cumsum</code> — is positional, and therefore correct only if the frame is sorted. Sorting is not automatic and the library will not warn you. Two lines at the top of every loader, <code>sort_index()</code> and the assertion that follows it, remove this entire class of bug permanently, which is why they are step 1 of the method box.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Escaping the index with <code>.values</code>.</strong> Two labelled series of equal length can be combined by position without any error and with every pair mismatched, as the alignment section demonstrated: \(0.515865\) where the truth was \(0.528365\), silently, in every row after a single missing date. The rule is to stay inside the index for any operation that combines two labelled objects, and to convert to raw arrays only at a genuine boundary — handing a design matrix to a solver, for instance — where the labels have already done their work. If two objects "will not line up", that is information, not an obstacle. Mistake-pattern id: <code>data-leakage</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Computing on an unsorted or non-unique index.</strong> <code>pct_change</code>, <code>shift</code>, <code>diff</code> and <code>rolling</code> all mean "relative to the previous <em>row</em>", so their output is meaningful only when row order is date order. Records from a database arrive in whatever order the query planner chose; a concatenation of two files interleaves them; a merge can duplicate dates. None of this raises anything. <code>sort_index()</code> followed by <code>assert df.index.is_monotonic_increasing</code> and <code>assert df.index.is_unique</code> costs two lines and closes the whole family. Mistake-pattern id: <code>code-syntax</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Aggregating simple returns by adding them.</strong> <code>rets.resample("ME").sum()</code> is wrong for simple returns and right for log returns, and the two differ by exactly the compounding that makes finance interesting. Simple returns aggregate as \((1 + r_1)(1 + r_2)\cdots - 1\); the sum overstates a positive run and misstates any run containing losses. The related error is annualising by multiplication — a 3% quarter is not a 12% year, it is \(1.03^4 - 1 = 12.55\%\). Mistake-pattern id: <code>compounding-convention</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>.values</code> error is <code>data-leakage</code> in its broadest sense: information from one date is attributed to another, and the resulting statistics describe a series that never existed. It happens because the fix "make the lengths match and move on" feels like progress when an operation refuses to cooperate, and because a positional pairing produces plausible output while an aligned one produces <code>NaN</code>s that look like a problem. The reframe that prevents it: <strong>a <code>NaN</code> after a join is a finding, not a failure</strong> — it is the library telling you a date is missing from one source, which is something you needed to know. Self-detection: grep your own code for <code>.values</code> and <code>.to_numpy()</code> and justify each one aloud; and after any join, print the row count and the <code>isna().sum()</code> before computing anything.</p>
+<p>The unsorted-index error is <code>code-syntax</code> — legal code whose meaning differs from the intention — with a nasty property: it can look partly right, as the debugging task showed, because index-aware operations (<code>resample</code>, <code>groupby</code>) sort internally while positional ones (<code>pct_change</code>, <code>shift</code>) do not. Self-detection: a return series whose first non-null value sits on a date that is not the second date in the file, or a <code>NaN</code> appearing anywhere other than the first row, both point straight at ordering. The compounding error is <code>compounding-convention</code>, and the self-check is dimensional: ask whether the quantity you are adding is one that multiplies. Prices multiply, so their logs add; simple returns multiply as \(1 + r\), so only their log counterparts add. Whenever you write <code>.sum()</code> on anything return-shaped, say which of those two it is.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Dates parsed with <code>pd.to_datetime</code>, set as the index, then <code>sort_index()</code>.</li>
+<li><code>assert index.is_monotonic_increasing</code> and <code>assert index.is_unique</code> immediately afterwards.</li>
+<li><code>.head()</code>, <code>.shape</code>, <code>.dtypes</code>, <code>.isna().sum()</code>, <code>.describe()</code> before any calculation.</li>
+<li>Missing-data policy chosen explicitly and justified in a comment; the count of affected rows reported.</li>
+<li>Returns via <code>pct_change()</code> then <code>dropna()</code>; row count confirmed to have fallen by exactly one.</li>
+<li><code>.loc</code> for labels (endpoints included), <code>.iloc</code> for positions (stop excluded); never bare <code>df[...]</code> for rows.</li>
+<li>Joins stated explicitly (<code>join="inner"</code> or an explicit <code>reindex</code>), row count re-checked afterwards.</li>
+<li>No <code>.values</code> or <code>.to_numpy()</code> in any expression that combines two labelled objects.</li>
+<li>Prices resample with <code>.last()</code>; log returns with <code>.sum()</code>; simple returns with <code>(1 + r).prod() - 1</code>.</li>
+<li>Annualisation factor named (252 / 52 / 12); returns compounded, volatility scaled by \(\sqrt{k}\).</li>
+<li>Two numbers hand-checked outside the code before any table is reported, and the sample size printed beside every annualised figure.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A weekly price <code>Series</code> named <code>p</code> spans three years with no gaps. Write the single expression for each of: (a) the month-end price series, (b) the four-week rolling annualised volatility of its simple returns, (c) the number of negative weeks, (d) the correlation between its returns and those of a second series <code>q</code> whose index only partly overlaps. State the row count you expect for (a) and the number of leading <code>NaN</code>s for (b).</li>
+<li>Predict the exact printed output, and name the convention each line uses:
+<pre><code>s = pd.Series([10.0, 11.0, 12.0, 13.0, 14.0], index=["a", "b", "c", "d", "e"])
+print(s.loc["b":"d"])
+print(s.iloc[1:4])
+print(s[s &gt; 11.5].index.tolist())
+</code></pre></li>
+<li>A fund returned 8.00% over twelve weekly periods with a weekly return standard deviation of 0.0200. Compute its annualised return, its annualised volatility and its Sharpe ratio at a zero risk-free rate, showing the arithmetic. Then state, in one sentence each, two reasons a reader should distrust the Sharpe figure.</li>
+<li>A colleague computes monthly returns as <code>rets.resample("ME").sum()</code> where <code>rets</code> holds simple weekly returns. Using February's four ALPHA returns \((-0.016221,\ 0.032008,\ -0.013158,\ 0.030476)\), compute both the sum and the compounded figure, quantify the error, and state the single circumstance in which the sum <em>would</em> have been correct.</li>
+<li>Explain what goes wrong and give the corrected line:
+(a) <code>df = pd.DataFrame(records).set_index("date"); df.resample("ME").last()</code>
+(b) <code>corr = np.corrcoef(a.pct_change().dropna().values, b.pct_change().dropna().values)[0, 1]</code> for two series with different trading calendars
+(c) <code>prices.fillna(0)</code> applied to a price column with two gaps.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1 — expressions, row counts and window edges</summary>
+<p>(a) <code>p.resample("ME").last()</code> — <code>"M"</code> on pandas before 2.2. Three years of weekly data resample to 36 rows, one per calendar month, provided every month contains at least one observation; months with none would appear with <code>NaN</code> rather than be omitted, which is worth confirming with <code>.isna().sum()</code>. Use <code>.last()</code> and not <code>.mean()</code>: an average price over a month is a number that never traded.</p>
+<p>(b) <code>p.pct_change().dropna().rolling(4).std(ddof=1) * np.sqrt(52)</code>. Leading <code>NaN</code>s: three. The rolling object needs four observations before it can produce anything, so rows 1–3 of the <em>return</em> series are empty — and remember the return series already lost the first price row, so relative to the original prices the first usable volatility appears on the fifth observation. <code>ddof=1</code> is stated for the reason in lesson 1's third trap box; pandas defaults to it, and stating it survives a translation to NumPy.</p>
+<p>(c) <code>(p.pct_change() &lt; 0).sum()</code>. The comparison gives a boolean <code>Series</code>, and <code>NaN &lt; 0</code> evaluates to <code>False</code>, so the leading missing row does not contaminate the count — though writing <code>(p.pct_change().dropna() &lt; 0).sum()</code> makes the intention explicit and is preferable.</p>
+<p>(d) <code>pd.concat([p, q], axis=1, join="inner").pct_change().dropna().corr().iloc[0, 1]</code>, or equivalently align first and then call <code>.corr</code> on the two columns. The order matters: align, then difference, then correlate. Converting each series to returns separately and correlating the results pairs returns computed over different date gaps, which is the medium task's failure.</p>
+</details>
+
+<details class="solution"><summary>Solution 2 — label and position conventions</summary>
+<pre class="expected-output">b    11.0
+c    12.0
+d    13.0
+dtype: float64
+b    11.0
+c    12.0
+d    13.0
+dtype: float64
+['c', 'd', 'e']</pre>
+<p><em>Line 1 — label slicing, both endpoints included.</em> <code>.loc["b":"d"]</code> returns the rows labelled b, c and d. The inclusive convention exists because labels have no arithmetic: there is no "one before d" to stop at, so pandas stops <em>on</em> d.</p>
+<p><em>Line 2 — positional slicing, stop excluded.</em> <code>.iloc[1:4]</code> returns positions 1, 2 and 3, which for this index are b, c and d. The two outputs coincide here by arithmetic accident, and that accident is exactly why the conventions must be held apart in your head: insert a row anywhere before d and the <code>.loc</code> version still returns b through d while the <code>.iloc</code> version returns something else.</p>
+<p><em>Line 3 — boolean masking.</em> <code>s &gt; 11.5</code> is <code>[False, False, True, True, True]</code> with the same labels; indexing with it keeps the <code>True</code> rows (12.0, 13.0, 14.0) and <code>.index.tolist()</code> converts their labels to an ordinary Python list, printing <code>['c', 'd', 'e']</code>. Masking preserves labels through the filter, which is what makes it composable with everything else.</p>
+</details>
+
+<details class="solution"><summary>Solution 3 — annualisation arithmetic, and two reasons to distrust it</summary>
+<p><em>Annualised return.</em> Twelve weekly periods, 52 per year, so the exponent is \(52/12 = 4.3\overline{3}\):</p>
+$$(1 + 0.08)^{52/12} - 1 = 1.08^{4.3333} - 1 = 1.395842 - 1 = 0.395842,$$
+<p>that is \(39.58\%\). (Working: \(\ln 1.08 = 0.0769610\); \(4.3333 \times 0.0769610 = 0.333498\); \(e^{0.333498} = 1.395842\).)</p>
+<p><em>Annualised volatility.</em> \(0.0200 \times \sqrt{52} = 0.0200 \times 7.211103 = 0.144222\), that is \(14.42\%\).</p>
+<p><em>Sharpe ratio.</em> \(0.395842 / 0.144222 = 2.7447\).</p>
+<p><em>Two reasons to distrust it.</em> First, the sample: twelve observations. The approximate standard error of a Sharpe estimate is \(\sqrt{(1 + \hat S^2/2)/n}\); with \(\hat S = 2.7447\) that is \(\sqrt{(1 + 7.5332/2)/12} = \sqrt{0.397217} = 0.6303\), so a 95% interval runs roughly from 1.5 to 4.0 — the point estimate carries almost no information about the true value. Second, the extrapolation: raising a twelve-week result to the power \(52/12\) assumes the next forty weeks resemble these twelve, which is the assumption a track record is supposed to <em>test</em>, not assume. A third reason worth stating in any write-up is the \(\sqrt{52}\) scaling itself, which presumes weekly returns are serially uncorrelated; positive autocorrelation (common in illiquid assets) makes the true annual volatility higher than the scaled figure and the Sharpe ratio correspondingly overstated.</p>
+</details>
+
+<details class="solution"><summary>Solution 4 — summing simple returns, quantified</summary>
+<p><em>The sum.</em> \(-0.016221 + 0.032008 - 0.013158 + 0.030476 = 0.033105\).</p>
+<p><em>The compounded figure,</em> computed step by step:</p>
+<p>\(1 \times (1 - 0.016221) = 0.983779\); \(0.983779 \times 1.032008 = 1.015268\); \(1.015268 \times (1 - 0.013158) = 1.001909\); \(1.001909 \times 1.030476 = 1.032443\). So the compounded return is \(0.032443\).</p>
+<p><em>The error.</em> \(0.033105 - 0.032443 = 0.000662\), that is 6.6 basis points on the month, or about 2% of the true return in relative terms. Small here, because weekly returns are small; the discrepancy grows with the square of the return magnitude, so on daily crypto data or monthly emerging-market returns it becomes material, and on a multi-year series the compounding of the error itself makes the two figures diverge visibly. Cross-check the compounded value against the resampling section, which computed February's ALPHA return as \(0.032443\) from month-end prices ✓ — the two routes agree, which is what tells you the compounded figure is the right one.</p>
+<p><em>When would the sum be correct?</em> Exactly when the quantities being added are <em>log</em> returns, since \(\sum_t \ln(1 + r_t) = \ln \prod_t (1 + r_t)\). The sum is also correct in the limit of infinitesimally small returns, where \(\ln(1 + r) \to r\) — which is why the error above is second order and why the two conventions are near-interchangeable at daily frequency and not at annual.</p>
+</details>
+
+<details class="solution"><summary>Solution 5 — three defects diagnosed</summary>
+<p>(a) <em>String index.</em> <code>set_index("date")</code> preserves whatever type the column held, and a date read from a file or a record dictionary is text. <code>resample</code> then raises <code>TypeError: Only valid with DatetimeIndex, TimedeltaIndex or PeriodIndex, but got an instance of 'Index'</code>. Correction: parse before indexing, and sort afterwards — <code>df["date"] = pd.to_datetime(df["date"]); df = df.set_index("date").sort_index()</code>. The sort is not optional even though the exception did not mention it, for the reason the debugging task demonstrates.</p>
+<p>(b) <em>Alignment discarded.</em> Each series is converted to returns on its own calendar and the labels are then thrown away by <code>.values</code>, so equal lengths let NumPy pair mismatched dates without error. Correction: align first — <code>panel = pd.concat([a, b], axis=1, join="inner"); r = panel.pct_change().dropna(); corr = r.iloc[:, 0].corr(r.iloc[:, 1])</code>. Report how many dates the inner join discarded, so a reader knows the sample.</p>
+<p>(c) <em>Filling prices with zero.</em> <code>fillna(0)</code> asserts that the asset was worth nothing on those dates. The immediate consequence is a return of \(-100\%\) into the gap and \(+\infty\) coming out of it, which poisons every statistic downstream — and if the zeros survive to a log-return calculation, \(\ln 0\) gives <code>-inf</code>. Correction: choose among the three policies of the missing-data section on the merits of the case — <code>dropna()</code> when gaps are rare, <code>ffill()</code> for genuine non-trading days, <code>interpolate()</code> only for presentation — and never <code>fillna(0)</code> on a level. Zero is a defensible fill for a <em>quantity</em> (no position held) and never for a <em>price</em>.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-python" data-subject="programming">
+<script type="application/json">
+{
+  "id": "fc-python-l02-check",
+  "title": "Confidence check: labels, alignment and compounding",
+  "questions": [
+    { "type": "mc",
+      "q": "Two Series have twelve rows each but partly different date indexes. A colleague writes <code>np.corrcoef(a.values, b.values)[0, 1]</code>. What happens?",
+      "choices": ["It returns a number computed from mismatched date pairs, with no error or warning", "It raises ValueError because the indexes differ", "It aligns on the index automatically, because both objects came from pandas", "It returns NaN for every mismatched date"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "data-leakage", "code-syntax"],
+      "explain": "<code>.values</code> discards the index and hands NumPy two bare arrays. Equal lengths mean the arithmetic succeeds, so the correlation is computed by pairing row 1 with row 1 regardless of the dates those rows carry — a plausible number describing a series that never existed. Nothing raises and nothing warns. An index mismatch produces ValueError only when the lengths also differ, which is the lucky case. Alignment is a property of the pandas objects and is lost the moment you leave them; the fix is to join first (<code>pd.concat([a, b], axis=1, join=\"inner\")</code>) and compute second." },
+    { "type": "mc",
+      "q": "<code>s</code> has index ['a','b','c','d','e']. Which pair of expressions returns the same three values?",
+      "choices": ["<code>s.loc['b':'d']</code> and <code>s.iloc[1:4]</code>", "<code>s.loc['b':'d']</code> and <code>s.iloc[1:3]</code>", "<code>s.loc['b':'e']</code> and <code>s.iloc[1:4]</code>", "<code>s.loc[1:4]</code> and <code>s.iloc['b':'d']</code>"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "notation-misread", "code-syntax"],
+      "explain": "A <code>.loc</code> slice includes BOTH endpoints, so <code>'b':'d'</code> returns b, c and d — three rows. An <code>.iloc</code> slice excludes the stop, so positions 1:4 return positions 1, 2 and 3, which are b, c and d — the same three. <code>iloc[1:3]</code> gives only two rows; <code>loc['b':'e']</code> gives four; and the last option has the accessors swapped, which raises. The one-off difference between the conventions is deliberate: labels have no arithmetic, so there is nothing to stop before." },
+    { "type": "numeric",
+      "q": "Four weekly simple returns are \\(-0.016221,\\ 0.032008,\\ -0.013158,\\ 0.030476\\). What is the correctly compounded return over the four weeks, to four decimal places?",
+      "answer": 0.0324, "tolerance": 0.0002,
+      "pattern": "compounding-convention",
+      "explain": "Simple returns compound multiplicatively: \\((1-0.016221)(1+0.032008)(1-0.013158)(1+0.030476) = 1.032443\\), so the four-week return is 0.032443, or 3.24%. Step by step: 0.983779, then 1.015272, then 1.001910, then 1.032443. Adding the four returns instead gives 0.033105 — 6.6 basis points too high, an error that grows with the square of the return magnitude. Summing is correct only for LOG returns, where \\(\\sum \\ln(1+r_t) = \\ln\\prod(1+r_t)\\)." },
+    { "type": "mc",
+      "q": "A frame of prices is indexed by date but the rows arrived from a database in arbitrary order. Which statement is true?",
+      "choices": ["<code>pct_change</code> gives wrong answers because it compares each row with the row above it, while <code>resample</code> still gives the right month-end prices because it groups by the time index", "Both <code>pct_change</code> and <code>resample</code> handle the ordering automatically", "Both raise an exception on an unsorted index", "<code>pct_change</code> is fine because it uses the dates, but <code>resample</code> needs sorting"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "code-syntax", "notation-misread"],
+      "explain": "<code>pct_change</code>, <code>shift</code>, <code>diff</code> and <code>rolling</code> are POSITIONAL — they mean 'relative to the previous row' — so they are correct only when row order is date order, and they raise nothing when it is not. <code>resample</code> and <code>groupby</code> are index-aware and bucket by the label regardless of order. That split is what makes the bug so persuasive: part of the output is right. The permanent fix is <code>sort_index()</code> plus <code>assert df.index.is_monotonic_increasing</code> at the top of every loader." },
+    { "type": "mc",
+      "q": "A price column has two gaps. Which fill is the LEAST defensible, and why?",
+      "choices": ["<code>fillna(0)</code> — it asserts the asset was worthless, producing a −100% return into the gap and an infinite one coming out", "<code>ffill()</code> — carrying the last price forward implies a zero return on the gap day", "<code>dropna()</code> — removing the rows makes the neighbouring return span two periods", "<code>interpolate()</code> — filling between neighbours invents a smooth path and uses the later price"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "conditions-ignored", "conditions-ignored"],
+      "explain": "All four have consequences, and the other three are defensible in the right circumstance: <code>ffill</code> is right for a genuine market holiday (the price really did not change), <code>dropna</code> is right when gaps are rare and its timing distortion is declared, and <code>interpolate</code> is acceptable for charting. <code>fillna(0)</code> is different in kind because zero is not a possible price: it forces a −100% return into the gap and a division by zero on the way out, and <code>ln 0</code> gives −inf if log returns follow. Zero is a defensible fill for a QUANTITY (no position held), never for a LEVEL." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"pandas is NumPy with labels, and the labels are the whole point: operations align on the index rather than on row position, so two series with different trading calendars combine correctly without my doing calendar arithmetic. My working routine is fixed — parse the dates, set the index, sort it, assert it is monotonic and unique, then look at <code>head</code>, <code>dtypes</code> and the missing-value counts before computing anything. Returns come from <code>pct_change</code> followed by <code>dropna</code>, and I check the row count fell by exactly one. The two failures I actively guard against are reaching for <code>.values</code> when combining two labelled objects, which throws the alignment away and pairs the wrong dates with no error at all, and computing <code>pct_change</code> on an unsorted frame, which is positional and therefore silently wrong. On aggregation I state the convention: prices resample with <code>last</code>, log returns add, simple returns compound as the product of \(1 + r\) minus one. And I report the sample size next to any annualised figure, because a Sharpe ratio from twelve observations carries a standard error of the order of 0.6, which makes most apparent rankings meaningless."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#uk-housing">UK housing project</a> is this lesson end to end: a published series with an awkward frequency, a date index that has to be built by hand, gaps that require a stated policy, and a resample to a common frequency before anything can be compared. The <a href="../../../projects.html#boe-rate-analysis">Bank of England rate analysis</a> adds the join of two sources on mismatched dates — the alignment section is its central risk. Both feed the <a href="../../../projects.html#strategy-backtest">strategy backtest</a>, where the summary table built here becomes the performance report.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-03-matplotlib-monte-carlo.html">Matplotlib and Monte Carlo</a> — the figure-and-axes model, plotting the distributions and paths these returns imply, and simulating them forward with an honest account of simulation error. Previous lesson: <a href="lesson-01-numpy-vectorised-finance.html">NumPy: arrays and vectorised finance</a>. The <a href="../python.html">module hub</a> holds the overview and the problem set. Then <a href="../../../plan.html">return to your main plan</a> and log the session against <strong>python</strong> and <strong>data-analysis</strong>.</p>
+
+<p><button class="btn" data-lesson-complete="fc-python-l02">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

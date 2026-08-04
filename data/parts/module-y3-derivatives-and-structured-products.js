@@ -1,0 +1,78 @@
+/* module-y3-derivatives-and-structured-products.js — lesson registry, flashcards
+   and question bank for the "Derivatives and Structured Products" module page.
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+EFDS.moduleData = EFDS.moduleData || {};
+EFDS.moduleData["y3-derivatives-and-structured-products"] = {
+  lessons: [
+    { id: "y3-derivatives-and-structured-products-overview",
+      title: "Derivatives and Structured Products — module overview & core lessons",
+      url: "content/year-3/derivatives-and-structured-products.html",
+      type: "application", estMinutes: 60, difficulty: "advanced",
+      required: [{ topic: "probability", level: 4 }, { topic: "quant-finance-applications", level: 2 }],
+      recommended: [],
+      appliesTopics: ["quant-finance-applications"],
+      domains: ["finance", "mathematics", "statistics"],
+      stretch: true,
+      summary: "No-arbitrage pricing from forwards through binomial trees to Black-Scholes, hedging with the Greeks, and the decomposition of structured products into bond-plus-option parts." }
+  ],
+  flashcards: [
+    { front: "Arbitrage",
+      back: "A trading strategy with zero initial cost, no possibility of loss and a positive probability of profit. The no-arbitrage principle says market prices adjust until no such strategy exists; its corollary, the law of one price, forces identical payoffs to have identical prices.",
+      type: "definition", subject: "finance" },
+    { front: "Forward price (no income) — formula",
+      back: "\\(F_0 = S_0 e^{rT}\\) with \\(r\\) continuously compounded; with a continuous income or dividend yield \\(q\\), \\(F_0 = S_0 e^{(r-q)T}\\). Derived by cash-and-carry replication, not by forecasting.",
+      type: "formula", subject: "finance" },
+    { front: "Put-call parity — formula",
+      back: "\\(c - p = S_0 - Ke^{-rT}\\) for European options on a non-dividend share. Proof: a call plus cash \\(Ke^{-rT}\\) and a put plus the share both pay \\(\\max(S_T, K)\\) at maturity.",
+      type: "formula", subject: "finance" },
+    { front: "Risk-neutral probability (one-period binomial) — formula",
+      back: "\\(q = \\dfrac{R - d}{u - d}\\), requiring \\(d < R < u\\). The unique weight under which the share earns the risk-free rate in expectation; a pricing device extracted from \\(u\\), \\(d\\), \\(R\\) — never a forecast of the real up-move probability.",
+      type: "formula", subject: "finance" },
+    { front: "Binomial derivative price — formula",
+      back: "\\(C_0 = \\dfrac{q C_u + (1-q) C_d}{R}\\), equivalently the cost of the replica holding \\(\\Delta = \\dfrac{C_u - C_d}{S_0(u-d)}\\) shares plus a bank position.",
+      type: "formula", subject: "finance" },
+    { front: "Black-Scholes call price — formula",
+      back: "\\(c = S_0 N(d_1) - Ke^{-rT} N(d_2)\\) with \\(d_1 = \\dfrac{\\ln(S_0/K) + (r + \\sigma^2/2)T}{\\sigma\\sqrt{T}}\\) and \\(d_2 = d_1 - \\sigma\\sqrt{T}\\). \\(N(d_2)\\) is the risk-neutral probability of finishing in the money.",
+      type: "formula", subject: "finance" },
+    { front: "Delta of a European call",
+      back: "\\(\\Delta = N(d_1)\\): the number of shares in the continuously rebalanced replicating portfolio, and the first-order sensitivity of the option price to the share price. Put delta is \\(N(d_1) - 1\\).",
+      type: "formula", subject: "finance" },
+    { front: "Gamma and vega — what a delta hedge leaves exposed",
+      back: "Gamma \\(\\Gamma = \\dfrac{\\varphi(d_1)}{S_0\\sigma\\sqrt{T}}\\) measures how fast delta changes (large moves); vega \\(= S_0\\varphi(d_1)\\sqrt{T}\\) measures sensitivity to implied volatility. Delta hedging removes first-order price risk only — gamma and vega remain.",
+      type: "definition", subject: "finance" },
+    { front: "Capital-protected note — decomposition",
+      back: "Zero-coupon bond (guarantees the principal at maturity) plus a purchased call option (supplies upside participation). The affordable participation rate is (principal minus bond cost) divided by the call price; the shortfall versus the offered rate is the embedded fee.",
+      type: "definition", subject: "finance" }
+  ],
+  questions: [
+    { q: "A one-year European call with strike 100 on a non-dividend share at \\(S_0=100\\) costs 10.4506; the continuously compounded rate is 5%. By put-call parity, the matching put costs (2 d.p.):",
+      choices: ["4.88", "5.57", "10.45", "15.33"],
+      answer: 1,
+      explain: "Parity: \\(p = c - S_0 + Ke^{-rT} = 10.4506 - 100 + 100e^{-0.05} = 10.4506 - 100 + 95.1229 = 5.5735 \\approx 5.57\\). Choosing 4.88 comes from using \\(S_0 - Ke^{-rT}\\) itself; 10.45 forgets the parity adjustment entirely.",
+      subject: "finance" },
+    { q: "One-period binomial model: \\(u=1.2\\), \\(d=0.8\\), gross risk-free return \\(R=1.02\\). The risk-neutral probability of the up-move is:",
+      choices: ["0.45", "0.50", "0.55", "0.60"],
+      answer: 2,
+      explain: "\\(q = \\dfrac{R-d}{u-d} = \\dfrac{1.02-0.80}{1.20-0.80} = \\dfrac{0.22}{0.40} = 0.55\\). The value 0.45 is \\(1-q\\) (the down-move weight); 0.50 assumes symmetric moves imply symmetric weights, which the interest rate breaks.",
+      subject: "finance" },
+    { q: "A desk is short 10,000 European calls, each with delta \\(N(d_1)=0.4591\\). To delta-hedge, it should:",
+      choices: ["Sell 4,591 shares", "Buy 4,591 shares", "Buy 10,000 shares", "Sell 5,409 shares"],
+      answer: 1,
+      explain: "A short call position has delta \\(-0.4591\\) per option, i.e. \\(-4{,}591\\) shares across the book; neutralising it requires BUYING \\(0.4591 \\times 10{,}000 = 4{,}591\\) shares. Selling shares doubles the exposure instead of cancelling it — the classic sign error.",
+      subject: "finance" },
+    { q: "An index stands at 50 with a continuous dividend yield of 1%; the continuously compounded rate is 4%. The fair six-month forward price is (2 d.p.):",
+      choices: ["50.76", "51.01", "50.00", "49.26"],
+      answer: 0,
+      explain: "\\(F_0 = S_0e^{(r-q)T} = 50\\,e^{(0.04-0.01)\\times0.5} = 50\\,e^{0.015} = 50 \\times 1.015113 = 50.76\\). The value 51.01 ignores the dividend yield (\\(50e^{0.02}\\)); 49.26 flips the exponent's sign; 50.00 assumes the forward equals spot, which holds only when \\(r=q\\).",
+      subject: "finance" },
+    { q: "In the binomial model, why does the real-world probability of the up-move not appear in the option price?",
+      choices: ["Because it equals the risk-neutral probability in equilibrium",
+                "Because the price is the cost of a replicating portfolio, and neither the delta nor the bank position depends on that probability",
+                "Because options are priced by expected payoff under real probabilities, which cancels",
+                "Because the model assumes investors are risk-neutral"],
+      answer: 1,
+      explain: "The replica solves two equations (match the payoff in each state) whose coefficients are \\(u\\), \\(d\\), \\(R\\) and the payoffs — the real probability appears nowhere. Any price other than the replica's cost is an arbitrage for optimists and pessimists alike. The model does NOT assume risk neutrality; the risk-neutral weights are an accounting consequence of no arbitrage, and they generally differ from real-world probabilities.",
+      subject: "finance" }
+  ]
+};

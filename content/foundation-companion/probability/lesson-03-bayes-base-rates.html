@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bayes' rule and base rates — EFDS Companion</title>
+<meta name="description" content="Bayes' rule derived from the multiplication rule, the odds form and likelihood ratios, the false-positive paradox computed in full with natural frequencies, base-rate neglect and the prosecutor's fallacy, and a credit-screening decision priced by expected value.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/probability/lesson-03-bayes-base-rates" data-page-title="Bayes' rule and base rates" data-crumbs="Foundation companion|foundation.html;Probability foundations|content/foundation-companion/probability.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Bayes' rule and base rates</h1>
+
+<h2>Learning objective</h2>
+<p>Derive Bayes' rule in one line from the two readings of \(P(A \cap B)\) established in <a href="lesson-02-conditional-independence.html">lesson 2</a>, extend it to a partition, and then convert it into the form practitioners actually use — the odds form, in which <em>posterior odds equal prior odds times a likelihood ratio</em>, so that evidence and belief separate cleanly and repeated evidence multiplies. Compute the false-positive paradox in full for a rare condition, verify it against a natural-frequency table, and map out how the answer moves as the base rate and the false-positive rate change. Then apply the machinery where it earns money: a credit-screening decision in which the posterior probability is fed into an expected-value comparison, so that the question "should we lend?" is answered by arithmetic rather than by the scorecard's headline accuracy.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson pushes the plan topic <strong>probability</strong> towards level 4 and is the direct feeder for <strong>statistics</strong>, <strong>econometrics</strong> and <strong>data-analysis</strong>, where every classifier's output is a posterior probability. It requires the conditional machinery of <a href="lesson-02-conditional-independence.html">lesson 2</a> — the multiplication rule and the law of total probability are the only two ingredients of the derivation — and the complement rule of <a href="lesson-01-axioms-counting.html">lesson 1</a>. The <a href="../probability.html">module hub</a> stated Bayes' rule and worked the stock screen; this lesson derives the rule, adds the odds form and sequential updating, and attaches a decision layer that the hub's version stopped short of.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Bayes' rule is the single most consequential formula in applied probability for this degree, for one reason: <em>the data you can collect points the wrong way round</em>. A laboratory can measure how often a test fires when the disease is present. A backtest can measure how often a signal fired before past outperformance. A fraud team can measure how often its rules triggered on known frauds. None of those is the number a decision needs. The decision needs the reverse conditional — given that the test fired, given that the signal is flashing now, given that this transaction was flagged, how likely is the underlying state? Bayes' rule is the bridge between the two, and the base rate is the toll.</p>
+<p>Three specific places it appears in EFDS. In <strong>credit and fraud</strong>, a scorecard's output is literally \(P(\text{default} \mid \text{features})\), and the decision threshold that turns that number into an approve/decline is an expected-value comparison — worked in full below. In <strong>machine learning</strong>, naive Bayes classifiers, the confusion matrix and the precision–recall trade-off are this lesson with different vocabulary: precision <em>is</em> the posterior \(P(\text{positive class} \mid \text{predicted positive})\), and its collapse on rare classes is the false-positive paradox. In <strong>econometrics and finance</strong>, Bayesian updating underlies shrinkage estimators, the Black–Litterman portfolio model and every "how much should this new data move my view?" question an interviewer can ask.</p>
+<p>And there is a defensive reason. Base-rate neglect is not a beginner's error that professionals outgrow; it is a systematic bias, documented in doctors, lawyers and analysts, and it is expensive. A screening rule with a 15% false-positive rate applied to a population with a 4% event rate rejects a large number of good customers for every bad one it catches. Knowing how to compute that ratio — and how to price it — is a genuine professional edge.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-02-conditional-independence.html">Lesson 2: conditional probability and independence</a> — the multiplication rule and the law of total probability are used as established results.</li>
+<li><a href="lesson-01-axioms-counting.html">Lesson 1: sample spaces, events, axioms and counting</a> — the complement rule and partitions.</li>
+<li><a href="../algebra.html">Algebra</a> at level 3 — rearranging fractions and solving small linear equations for a threshold.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-probability-l03"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Start with a picture rather than a formula. Imagine 100,000 people, of whom 500 have a rare condition. A test is applied to all of them. Of the 500 who have it, the test correctly fires for 495. Of the 99,500 who do not, the test fires anyway for 4,975 — a 5% false-positive rate applied to a very large group. Now stand at the door where the positive results come out. A total of \(495 + 4{,}975 = 5{,}470\) people walk through it, and only 495 of them are ill. The chance that a person coming through that door has the condition is \(495 / 5{,}470 = 9.05\%\).</p>
+<p>That number is startling next to the test's "99% accurate" billing, and nothing about the test is faulty. The arithmetic is driven by the sizes of the two groups being tested. A small false-positive rate applied to an enormous healthy population produces more false alarms than a large true-positive rate applied to a tiny ill population. The <strong>base rate</strong> — how common the condition is before any test — controls the answer, and it is the number that human intuition drops.</p>
+<p>Bayes' rule is that counting argument written algebraically, so it works when you have proportions instead of counts. Its shape is worth saying in words before symbols: <em>the posterior probability is the branch you care about, divided by the total of all branches that produce the observation.</em> The numerator is "true positives"; the denominator is "everything that looks like a positive". Every Bayes calculation is that ratio, and the denominator is always assembled by the law of total probability from <a href="lesson-02-conditional-independence.html">lesson 2</a>.</p>
+<p>There is a second way to write the same rule that is easier to think with, and it uses <strong>odds</strong> rather than probabilities. Odds of 1 to 4 mean the event happens once for every four times it does not — probability \(\tfrac15\). In odds language Bayes' rule becomes multiplication: take your prior odds, multiply by the <strong>likelihood ratio</strong> (how much more often the evidence appears when the hypothesis is true than when it is false), and you have the posterior odds. Written that way, the roles separate perfectly: the prior odds carry everything you believed before, the likelihood ratio carries everything the evidence contributes, and stacking up several pieces of independent evidence is repeated multiplication. It also makes the moral of base rates visible in one glance: a likelihood ratio of 20 is a strong piece of evidence, but multiplying prior odds of 1-in-199 by 20 still leaves odds of about 1-in-10.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Bayes' rule (two events).</strong> For events \(A\) and \(B\) with \(P(A) &gt; 0\) and \(P(B) &gt; 0\),</p>
+$$P(B \mid A) = \frac{P(A \mid B)\,P(B)}{P(A)} .$$
+<p><strong>Bayes' rule with a partition.</strong> If \(B_1, \dots, B_n\) partition the sample space and \(P(A) &gt; 0\), then for each \(k\)</p>
+$$P(B_k \mid A) = \frac{P(A \mid B_k)\,P(B_k)}{\displaystyle\sum_{i=1}^{n} P(A \mid B_i)\,P(B_i)} .$$
+<p>The denominator is the law of total probability. For the two-state case with \(B\) and \(B^{c}\):</p>
+$$P(B \mid A) = \frac{P(A \mid B)P(B)}{P(A \mid B)P(B) + P(A \mid B^{c})P(B^{c})} .$$
+<p><strong>Vocabulary.</strong> \(P(B)\) is the <em>prior</em> (the base rate); \(P(A \mid B)\) is the <em>likelihood</em> of the evidence under the hypothesis; \(P(A)\) is the <em>evidence</em> or <em>marginal likelihood</em>; \(P(B \mid A)\) is the <em>posterior</em>. Posteriors from one round of updating become priors for the next.</p>
+<p><strong>Odds and the odds form.</strong> The odds of an event are \(O(B) = \dfrac{P(B)}{1 - P(B)}\), invertible as \(P(B) = \dfrac{O(B)}{1 + O(B)}\). The <em>likelihood ratio</em> of evidence \(A\) is \(\mathrm{LR} = \dfrac{P(A \mid B)}{P(A \mid B^{c})}\). Then</p>
+$$\underbrace{\frac{P(B \mid A)}{P(B^{c} \mid A)}}_{\text{posterior odds}} = \underbrace{\frac{P(B)}{P(B^{c})}}_{\text{prior odds}} \times \underbrace{\frac{P(A \mid B)}{P(A \mid B^{c})}}_{\text{likelihood ratio}} .$$
+<p><strong>Screening vocabulary.</strong> For a binary test on a binary state: <em>sensitivity</em> (true-positive rate) \(= P(+ \mid D)\); <em>specificity</em> (true-negative rate) \(= P(- \mid D^{c})\); <em>false-positive rate</em> \(= P(+ \mid D^{c}) = 1 - \text{specificity}\); <em>positive predictive value</em> \(= P(D \mid +)\), the posterior after a positive; <em>negative predictive value</em> \(= P(D^{c} \mid -)\). Sensitivity and specificity are properties of the test; predictive values depend on the base rate as well, which is why a test cannot be described as "accurate" without naming the population it is used on.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>The signature of a Bayes problem is <strong>flipped bars</strong>: the numbers supplied are conditionals in one direction and the number wanted is the conditional in the other. Concretely, you are given hit rates, detection rates, test accuracies, "of the frauds, 90% were caught" — and you are asked for "of the flagged, what fraction are frauds". Whenever the phrase "\(x\)% of \(A\)s are \(B\)" appears in the data and "\(y\)% of \(B\)s are \(A\)" is the question, Bayes' rule is compulsory and the base rate is required. If the base rate has not been supplied, the question cannot be answered — say so, because that is itself the professional response.</p>
+<p>A second tell is the word <strong>"accurate"</strong> unqualified. Accuracy conflates sensitivity and specificity and hides the base rate; when a question or a vendor says "99% accurate", the immediate follow-ups are "accurate in which direction?" and "on a population with what prevalence?". A third tell is the phrase <strong>"given that the alarm fired"</strong> or any variant in which the observable is the conditioning event — the observable is almost always what you condition on, and the hidden state is almost always what you want.</p>
+<p>Choose the route by the shape of the problem. <strong>Natural frequencies</strong> (imagine 10,000 cases, fill a two-by-two table) are best for a single update, are least error-prone, and are the version to use when explaining a result to someone else. <strong>The formula with a partition denominator</strong> is best when there are three or more states. <strong>The odds form</strong> is best when there are several independent pieces of evidence to stack, when you want to see how sensitive the answer is to the prior, or when someone hands you a likelihood ratio directly. And whenever the question ends in a decision rather than a number — approve or decline, investigate or ignore — the posterior is an intermediate result, and the final step is an expected-value comparison against a break-even probability.</p>
+
+<h2>Formula / method — the universal routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Name the states and the evidence.</strong> Hidden state \(B\) (default, disease, fraud, genuine outperformer) with its complement or a full partition; observable evidence \(A\) (flag, positive test, signal). Write which conditional you have and which you want, and confirm the bars are flipped.</li>
+<li><strong>Write down the three inputs:</strong> prior \(P(B)\), likelihood \(P(A \mid B)\), false-alarm rate \(P(A \mid B^{c})\). If the prior is missing, stop and ask for it.</li>
+<li><strong>Build the denominator</strong> by the law of total probability: \(P(A) = P(A\mid B)P(B) + P(A \mid B^{c})P(B^{c})\), or the full sum over a partition.</li>
+<li><strong>Divide:</strong> posterior \(=\) branch of interest \(\div\) total. Keep the two branch products visible — their relative sizes are the explanation of the answer.</li>
+<li><strong>Cross-check with natural frequencies.</strong> Take a round population (10,000 or 100,000), convert every rate to a count, and recompute the posterior as a ratio of counts. Two independent routes to the same number.</li>
+<li><strong>Optional but recommended: the odds form.</strong> Prior odds \(\times\) likelihood ratio \(=\) posterior odds; convert back with \(P = O/(1+O)\). Use it for repeated evidence, where likelihood ratios multiply.</li>
+<li><strong>If a decision follows,</strong> compute the break-even probability from the payoffs — for a gain \(G\) when the state is good and a loss \(L\) when it is bad, act while \(p &lt; \frac{G}{G+L}\) — and compare each posterior against it.</li>
+<li><strong>Check.</strong> Posteriors over a partition sum to 1. A posterior lies strictly between 0 and 1, and above the prior for evidence with \(\mathrm{LR} &gt; 1\). If the prior is small, the posterior must land well below the test's sensitivity — a posterior close to the headline accuracy is a sign the base rate was dropped.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>In a universe of stocks, 10% are genuine outperformers. A screen flags 80% of genuine outperformers and 20% of the rest. Compute \(P(\text{genuine} \mid \text{flagged})\) using natural frequencies on 1,000 stocks, and state which of the two branch counts is doing the damage.</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Natural frequencies on 1,000 stocks.</em> Genuine outperformers: \(0.10 \times 1000 = 100\), of which the screen flags \(0.80 \times 100 = 80\). Non-outperformers: \(900\), of which the screen flags \(0.20 \times 900 = 180\).</p>
+<p><em>Total flagged.</em> \(80 + 180 = 260\) stocks.</p>
+<p><em>Posterior.</em> \(P(\text{genuine} \mid \text{flagged}) = \dfrac{80}{260} = \dfrac{4}{13} \approx 0.3077\).</p>
+<p><em>What does the damage.</em> The 180 false flags — more than twice the 80 true ones. A 20% false-positive rate looks small until it is applied to the 900 stocks that make up 90% of the universe; \(0.20 \times 900 = 180\) swamps \(0.80 \times 100 = 80\). The screen is genuinely informative (the posterior rose from 0.10 to 0.31), but "80% accurate" and "80% of flagged stocks are winners" are entirely different claims.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The derivation — Bayes' rule in one line, then in odds</h2>
+<p><strong>Step 1 — two readings of the same joint probability.</strong> Lesson 2's multiplication rule can be applied with either event in the conditioning position, because \(A \cap B = B \cap A\) as sets:</p>
+$$P(A \cap B) = P(A \mid B)\,P(B) \qquad \text{and} \qquad P(A \cap B) = P(B \mid A)\,P(A) .$$
+<p><strong>Step 2 — equate and divide.</strong> Both expressions equal the same number, so they equal each other:</p>
+$$P(B \mid A)\,P(A) = P(A \mid B)\,P(B) .$$
+<p>Divide both sides by \(P(A)\), which is permitted because \(P(A) &gt; 0\) was assumed:</p>
+$$P(B \mid A) = \frac{P(A \mid B)\,P(B)}{P(A)} . \qquad \blacksquare$$
+<p>That is the whole derivation. Bayes' rule is not a new axiom or a deep theorem — it is the observation that a joint probability can be factored in two orders, and one factorisation can be solved for the other. The content is entirely in the <em>use</em>: the direction you can measure is rarely the direction you need.</p>
+<p><strong>Step 3 — the denominator, expanded.</strong> In applications \(P(A)\) is almost never given directly, because \(A\) is an observable event whose overall rate depends on how often it arises from each hidden state. Lesson 2's law of total probability supplies it. With the partition \(\{B_1, \dots, B_n\}\):</p>
+$$P(A) = \sum_{i=1}^{n} P(A \mid B_i)P(B_i) \qquad \Longrightarrow \qquad P(B_k \mid A) = \frac{P(A \mid B_k)P(B_k)}{\sum_{i} P(A \mid B_i)P(B_i)} .$$
+<p>Read structurally: every term in the denominator is one branch of the tree that ends in the observation \(A\); the numerator is the branch you asked about. <em>Posterior = your branch ÷ all branches.</em> Because the denominator is common to all \(k\), the posteriors automatically sum to 1 — a free check that catches arithmetic errors instantly.</p>
+
+<p><strong>Step 4 — the odds form derived.</strong> Write Bayes' rule twice, once for \(B\) and once for \(B^{c}\), with the same evidence \(A\):</p>
+$$P(B \mid A) = \frac{P(A \mid B)P(B)}{P(A)}, \qquad P(B^{c} \mid A) = \frac{P(A \mid B^{c})P(B^{c})}{P(A)} .$$
+<p>Divide the first by the second. The awkward denominator \(P(A)\) — the only term that required the law of total probability — cancels:</p>
+$$\frac{P(B \mid A)}{P(B^{c} \mid A)} = \frac{P(A \mid B)}{P(A \mid B^{c})} \times \frac{P(B)}{P(B^{c})} , $$
+<p>that is, <strong>posterior odds = likelihood ratio × prior odds</strong>. \(\blacksquare\) Three properties make this the working form:</p>
+<ul>
+<li><em>Separation.</em> Belief (prior odds) and evidence (likelihood ratio) occupy different factors, so a disagreement about a conclusion can be traced to a disagreement about one or the other.</li>
+<li><em>Composition.</em> Two pieces of evidence that are conditionally independent given the state contribute \(\mathrm{LR}_1 \times \mathrm{LR}_2\); updating on a stream of evidence is repeated multiplication with no denominators to rebuild. (The conditional-independence proviso is exactly lesson 2's warning — two correlated signals must not have their likelihood ratios multiplied naively.)</li>
+<li><em>Calibration.</em> \(\mathrm{LR} = 1\) means the evidence is worthless; \(\mathrm{LR} &gt; 1\) supports the hypothesis, \(\mathrm{LR} &lt; 1\) undermines it. The magnitude is directly interpretable as "how many times more often this evidence appears under \(B\) than under \(B^{c}\)".</li>
+</ul>
+<p>Converting back is one step: \(P = \dfrac{O}{1+O}\). Deriving that too: if \(O = \frac{p}{1-p}\) then \(O(1-p) = p\), so \(O = p + Op = p(1+O)\), giving \(p = \frac{O}{1+O}\).</p>
+</div>
+
+<h2>Simple example — the false-positive paradox, computed in full</h2>
+<p><strong>A condition affects \(0.5\%\) of a population. A test has sensitivity \(99\%\) (it fires for 99% of those who have the condition) and specificity \(95\%\) (it stays quiet for 95% of those who do not). A randomly selected person tests positive. What is the probability they have the condition? What is the probability they have it if the test is negative?</strong></p>
+<p><em>Step 1 — name and translate.</em> Let \(D\) = "has the condition" and \(+\) = "tests positive". Given: prior \(P(D) = 0.005\), so \(P(D^{c}) = 0.995\) by the complement rule; sensitivity \(P(+ \mid D) = 0.99\); specificity \(P(- \mid D^{c}) = 0.95\), so the false-positive rate is \(P(+ \mid D^{c}) = 1 - 0.95 = 0.05\). Wanted: \(P(D \mid +)\). The bars are flipped relative to the data — the Bayes signature.</p>
+<p><em>Step 2 — the two branches that produce a positive.</em> By the multiplication rule:</p>
+$$P(+ \cap D) = P(+ \mid D)P(D) = 0.99 \times 0.005 = 0.00495 ,$$
+$$P(+ \cap D^{c}) = P(+ \mid D^{c})P(D^{c}) = 0.05 \times 0.995 = 0.04975 .$$
+<p>Pause on those two numbers before dividing: the false-alarm branch is ten times the size of the true-positive branch. Everything that follows is contained in that comparison.</p>
+<p><em>Step 3 — the denominator, by the law of total probability.</em> \(D\) and \(D^{c}\) partition the population, so</p>
+$$P(+) = 0.00495 + 0.04975 = 0.0547 ,$$
+<p>that is, \(5.47\%\) of the population tests positive — more than ten times the \(0.5\%\) who are ill.</p>
+<p><em>Step 4 — Bayes' rule.</em></p>
+$$P(D \mid +) = \frac{P(+ \mid D)P(D)}{P(+)} = \frac{0.00495}{0.0547} = \frac{99}{1094} = 0.090494 \approx 9.05\% .$$
+<p><em>Step 5 — natural-frequency verification.</em> Take 100,000 people. Ill: \(0.005 \times 100{,}000 = 500\), of whom \(0.99 \times 500 = 495\) test positive. Healthy: \(99{,}500\), of whom \(0.05 \times 99{,}500 = 4{,}975\) test positive. Total positives: \(495 + 4{,}975 = 5{,}470\). Posterior:</p>
+$$P(D \mid +) = \frac{495}{5470} = 0.090494 \ \checkmark$$
+<p>Identical to four significant figures and beyond, as it must be — the frequency table is the same calculation with the denominators cleared.</p>
+<p><em>Step 6 — the negative result.</em> The same rule with the evidence \(-\). Branches: \(P(- \cap D) = (1 - 0.99) \times 0.005 = 0.00005\) and \(P(- \cap D^{c}) = 0.95 \times 0.995 = 0.94525\), so \(P(-) = 0.9453\) and</p>
+$$P(D \mid -) = \frac{0.00005}{0.9453} = 0.0000529 \approx 0.0053\% .$$
+<p>The negative predictive value is \(1 - 0.0000529 = 0.99995\). This asymmetry is the practical point of screening design: the test is superb at ruling the condition <em>out</em> and poor at ruling it <em>in</em>, which is exactly why real screening programmes pair a sensitive first-stage test with a specific confirmatory second stage.</p>
+<p><em>Step 7 — sanity checks.</em> Both posteriors lie in \([0,1]\) ✓. \(P(D \mid +) = 0.0905\) exceeds the prior \(0.005\), as evidence with a likelihood ratio above 1 requires ✓. The two branches recombine correctly: \(P(D) = P(D \mid +)P(+) + P(D \mid -)P(-) = 0.090494 \times 0.0547 + 0.0000529 \times 0.9453 = 0.00495 + 0.00005 = 0.005\) ✓. And the base-rate check: the posterior \(9.05\%\) sits far below the sensitivity \(99\%\), as a small prior demands — a posterior near 99% would have been the signal that the base rate was dropped.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A different condition affects \(2\%\) of a population; a test has sensitivity \(95\%\) and specificity \(97\%\). Compute \(P(D \mid +)\), then say in one sentence why it is so much larger than the \(9.05\%\) of the worked example.</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Inputs.</em> \(P(D) = 0.02\), \(P(D^{c}) = 0.98\), \(P(+ \mid D) = 0.95\), \(P(+ \mid D^{c}) = 1 - 0.97 = 0.03\).</p>
+<p><em>Branches.</em> True positives \(0.95 \times 0.02 = 0.019\); false positives \(0.03 \times 0.98 = 0.0294\). Total \(P(+) = 0.0484\).</p>
+<p><em>Posterior.</em> \(P(D \mid +) = \dfrac{0.019}{0.0484} = \dfrac{95}{242} \approx 0.3926\), about \(39.3\%\).</p>
+<p><em>Why so much larger.</em> Both drivers moved favourably at once: the base rate quadrupled (0.5% to 2%), which multiplies the true-positive branch by four, and the false-positive rate fell from 5% to 3%, which shrinks the false-alarm branch — so the ratio of false alarms to true positives dropped from about 10 : 1 to about 1.5 : 1.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Intermediate example — the odds form in action, and sequential updating</h2>
+<p>Return to the \(0.5\%\) condition and redo it in odds, to see the same answer arrive with the denominator never computed.</p>
+<p><em>Prior odds.</em> \(O(D) = \dfrac{0.005}{0.995} = \dfrac{1}{199} = 0.0050251\) — read as "1 ill person for every 199 healthy".</p>
+<p><em>Likelihood ratio of a positive.</em> \(\mathrm{LR}^{+} = \dfrac{P(+ \mid D)}{P(+ \mid D^{c})} = \dfrac{0.99}{0.05} = 19.8\) — a positive result is 19.8 times more common among the ill than among the healthy. That is strong evidence by any standard.</p>
+<p><em>Posterior odds.</em> \(O(D \mid +) = \dfrac{1}{199} \times 19.8 = \dfrac{19.8}{199} = 0.0994975\).</p>
+<p><em>Convert back.</em> \(P(D \mid +) = \dfrac{0.0994975}{1.0994975} = 0.090494\) ✓ — the same number as the long route, with the total-probability step never performed.</p>
+<p>The odds form also makes the base-rate lesson quantitative in one sentence: <em>strong evidence multiplies the odds by about 20, but the prior odds were about 1-in-200, so the posterior odds are about 1-in-10.</em> A likelihood ratio has to exceed the reciprocal of the prior odds before the posterior passes one half — here it would need \(\mathrm{LR} &gt; 199\), which no realistic single test of this kind delivers.</p>
+
+<h3>Repeated evidence multiplies</h3>
+<p>Suppose the test is repeated, and the two results are conditionally independent given the true state (a real assumption — repeating the <em>same</em> test on the <em>same</em> sample often violates it, which is why confirmatory tests use a different method). Then likelihood ratios multiply, and each posterior becomes the next prior. Starting from prior odds \(\tfrac{1}{199}\) and applying \(\mathrm{LR}^{+} = 19.8\) repeatedly:</p>
+<table>
+<thead><tr><th>Stage</th><th>Odds</th><th>Probability</th></tr></thead>
+<tbody>
+<tr><td>Prior (before any test)</td><td>0.005025</td><td>0.005000</td></tr>
+<tr><td>After one positive</td><td>0.099497</td><td>0.090494</td></tr>
+<tr><td>After two positives</td><td>1.970050</td><td>0.663305</td></tr>
+<tr><td>After three positives</td><td>39.006995</td><td>0.975004</td></tr>
+</tbody>
+</table>
+<p>Two positives take the probability past two thirds; three take it past \(97\%\). The mixed case is equally instructive. The likelihood ratio of a <em>negative</em> is \(\mathrm{LR}^{-} = \dfrac{P(- \mid D)}{P(- \mid D^{c})} = \dfrac{0.01}{0.95} = 0.010526\), so a positive followed by a negative gives posterior odds \(0.099497 \times 0.010526 = 0.0010473\), a probability of \(0.001046\) — a fifth of the original prior. One negative result more than undoes one positive here, because the test's negative is far more informative than its positive when the condition is rare.</p>
+
+<h3>How the answer moves with the inputs</h3>
+<p>Two one-dimensional slices through the same formula, both worth carrying as intuition.</p>
+<p><strong>Vary the base rate</strong> (sensitivity 99%, specificity 95%, so \(\mathrm{LR}^{+} = 19.8\) throughout):</p>
+<table>
+<thead><tr><th>Prior \(P(D)\)</th><th>0.001</th><th>0.01</th><th>0.05</th><th>0.10</th><th>0.25</th><th>0.50</th></tr></thead>
+<tbody><tr><th>Posterior \(P(D \mid +)\)</th><td>0.0194</td><td>0.1667</td><td>0.5103</td><td>0.6875</td><td>0.8684</td><td>0.9519</td></tr></tbody>
+</table>
+<p>The posterior is not a property of the test. The same test yields a \(2\%\) posterior in a screening population and a \(95\%\) posterior in a population where half are affected — which is the entire argument for testing symptomatic patients rather than everyone, and for applying fraud rules to pre-filtered rather than untriaged transactions. The break-even prior at which the posterior reaches one half solves \(0.99p = 0.05(1-p)\), giving \(p = \frac{0.05}{1.04} = \frac{5}{104} = 0.048077\): below roughly a \(4.8\%\) base rate, a positive from this test still leaves the condition more likely absent than present.</p>
+<p><strong>Vary the specificity</strong> (base rate \(0.5\%\), sensitivity \(99\%\) throughout):</p>
+<table>
+<thead><tr><th>Specificity</th><th>95%</th><th>99%</th><th>99.9%</th></tr></thead>
+<tbody><tr><th>Posterior \(P(D \mid +)\)</th><td>0.0905</td><td>0.3322</td><td>0.8326</td></tr></tbody>
+</table>
+<p>For rare conditions the posterior is governed almost entirely by the false-positive rate, not by the sensitivity. Moving specificity from 95% to 99.9% — a fiftyfold cut in false alarms — raises the posterior from 9% to 83%, while pushing sensitivity from 99% to 100% could raise it by at most \(0.0905 \times \frac{1}{0.99} - 0.0905 \approx 0.0009\). When a rare event is being screened for, effort spent reducing false positives dominates effort spent catching the last few true positives. That single sentence is worth more in a data-science interview than the formula it came from.</p>
+
+<h2>Difficult example — the prosecutor's fallacy, with a courtroom's stakes</h2>
+<p><strong>A DNA sample from a crime scene matches a suspect. The forensic scientist testifies that the probability of such a match arising from an unrelated person is 1 in 1,000,000. Counsel concludes that the probability the suspect is innocent is 1 in 1,000,000. Where is the error, and what is the correct calculation if the suspect was identified purely by a database search over a city of 2,000,000 adults?</strong></p>
+<p><em>The error, named.</em> The testimony gives \(P(\text{match} \mid \text{innocent}) = 10^{-6}\). Counsel asserts \(P(\text{innocent} \mid \text{match}) = 10^{-6}\). The bars are flipped, and the two are linked only by Bayes' rule, with the prior — how likely this person was to be the offender before the match — as the missing ingredient. This inversion is the <em>prosecutor's fallacy</em>, and it is the false-positive paradox in a courtroom.</p>
+<p><em>The calculation.</em> Suppose exactly one of the 2,000,000 adults committed the offence, and before the match every adult was equally likely, so the prior is \(P(G) = \frac{1}{2{,}000{,}000}\) with prior odds \(\frac{1}{1{,}999{,}999} = 5.0000 \times 10^{-7}\). The likelihood ratio: a guilty person matches with probability 1, an innocent one with probability \(10^{-6}\), so \(\mathrm{LR} = \frac{1}{10^{-6}} = 1{,}000{,}000\). Posterior odds:</p>
+$$O(G \mid \text{match}) = 5.0000 \times 10^{-7} \times 10^{6} = 0.500000 \qquad \Longrightarrow \qquad P(G \mid \text{match}) = \frac{0.5}{1.5} = 0.3333 .$$
+<p><em>The frequency reading that makes it obvious.</em> Among 1,999,999 innocent adults, the expected number of coincidental matches is \(1{,}999{,}999 \times 10^{-6} = 2.0\). Add the one guilty person, who matches with certainty: three matching people in the city, of whom one is guilty. Probability of guilt given a match: \(\tfrac13\) ✓ — the same answer, and now impossible to misread.</p>
+<p><em>The moral.</em> \(P(\text{innocent} \mid \text{match}) = \tfrac23\), not one in a million. The evidence is genuinely powerful — it multiplied the odds by a million — but it started from odds of one in two million. As always, the prior does half the work, and the size of the search matters enormously: a match on a suspect independently identified by other evidence (a far higher prior) is a completely different number from a match found by trawling a database. Evidence obtained by searching a large population needs its base rate stated alongside it, in court exactly as in a backtest that searched a thousand trading rules.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A decision-maker will lend if the expected profit is positive. A loan returns a profit of £300 if repaid and a loss of £2,700 if it defaults. Find the break-even default probability, and state the rule in words.</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Set up the expected value.</em> With default probability \(p\), the expected profit is</p>
+<p>$$\mathrm{EV}(p) = p \times (-2700) + (1-p) \times 300 = 300 - 3000p .$$</p>
+<p><em>Break-even.</em> Set \(\mathrm{EV} = 0\): \(300 = 3000p\), so \(p^{*} = \dfrac{300}{3000} = 0.10\).</p>
+<p><em>The rule.</em> Lend whenever the posterior default probability is below \(10\%\); decline above it. In general, with gain \(G\) if the outcome is good and loss \(L\) if bad, the threshold is \(p^{*} = \frac{G}{G+L}\) — the loss-to-gain ratio sets how much bad-outcome risk the position can carry. Note what the threshold does <em>not</em> depend on: the scorecard's accuracy. Accuracy determines the posterior; the payoffs determine the bar the posterior must clear.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Applied EFDS example — credit screening with a decision layer</h2>
+<p><strong>A lender's applicant pool defaults at a rate of \(4\%\). A scorecard flags \(85\%\) of applicants who will default and \(15\%\) of those who will not. Each loan yields a profit of £800 if repaid and a loss of £4,000 if it defaults. (a) Find the posterior default probability for flagged and unflagged applicants. (b) Determine the break-even default probability and the resulting lending policy. (c) Compute the expected profit per applicant with and without the screen, and value the screen.</strong></p>
+
+<p><em>Step 1 — inputs and the flipped bar.</em> Let \(D\) = "will default" and \(F\) = "flagged". Given \(P(D) = 0.04\), \(P(D^{c}) = 0.96\), \(P(F \mid D) = 0.85\), \(P(F \mid D^{c}) = 0.15\). Wanted: \(P(D \mid F)\) and \(P(D \mid F^{c})\) — both flipped, both requiring Bayes.</p>
+
+<p><em>Step 2 — (a) the flagged posterior.</em> Branch products:</p>
+$$P(F \cap D) = 0.85 \times 0.04 = 0.0340, \qquad P(F \cap D^{c}) = 0.15 \times 0.96 = 0.1440 ,$$
+$$P(F) = 0.0340 + 0.1440 = 0.1780 .$$
+$$P(D \mid F) = \frac{0.0340}{0.1780} = \frac{17}{89} = 0.191011 \approx 19.10\% .$$
+<p>So \(17.8\%\) of applicants get flagged, and among them fewer than one in five will actually default — 144 good applicants are caught for every 34 bad ones, a ratio of more than four to one. The screen is informative (the posterior nearly quintupled from \(4\%\)), and it is nowhere near a verdict.</p>
+
+<p><em>Step 3 — the unflagged posterior.</em> Same rule, evidence \(F^{c}\):</p>
+$$P(F^{c} \cap D) = 0.15 \times 0.04 = 0.0060, \qquad P(F^{c} \cap D^{c}) = 0.85 \times 0.96 = 0.8160, \qquad P(F^{c}) = 0.8220 ,$$
+$$P(D \mid F^{c}) = \frac{0.0060}{0.8220} = \frac{1}{137} = 0.007299 \approx 0.73\% .$$
+<p>Check that the two posteriors recombine to the base rate: \(0.191011 \times 0.178 + 0.007299 \times 0.822 = 0.0340 + 0.0060 = 0.0400 = P(D)\) ✓.</p>
+
+<p><em>Step 4 — (b) the break-even probability.</em> Lend if expected profit is positive. With gain \(G = 800\) and loss \(L = 4000\):</p>
+$$\mathrm{EV}(p) = p(-4000) + (1-p)(800) = 800 - 4800p, \qquad \mathrm{EV} = 0 \iff p^{*} = \frac{800}{4800} = \frac{1}{6} = 0.166667 .$$
+<p>Compare each posterior with the threshold. Flagged: \(0.191011 &gt; 0.166667\), so decline. Unflagged: \(0.007299 &lt; 0.166667\), so lend. The policy the numbers imply is <em>decline the flagged, approve the rest</em> — and note how close the flagged case is to the line: \(19.1\%\) against a bar of \(16.7\%\). Raise the repaid profit to £1,000 and the threshold moves to \(1000/5000 = 0.20\), which would flip the flagged decision to "lend". Screening policies are that sensitive to pricing, which is why "what is our margin?" belongs in the same conversation as "how good is our model?".</p>
+
+<p><em>Step 5 — the expected values, spelt out.</em></p>
+$$\mathrm{EV}(\text{flagged}) = 0.191011 \times (-4000) + 0.808989 \times 800 = -764.045 + 647.191 = -116.854 ,$$
+$$\mathrm{EV}(\text{unflagged}) = 0.007299 \times (-4000) + 0.992701 \times 800 = -29.197 + 794.161 = 764.964 .$$
+<p>Lending to a flagged applicant loses about £117 in expectation; lending to an unflagged one makes about £765.</p>
+
+<p><em>Step 6 — (c) valuing the screen.</em> Without the screen, every applicant is lent to at the pool default rate:</p>
+$$\mathrm{EV}(\text{no screen}) = 0.04 \times (-4000) + 0.96 \times 800 = -160 + 768 = 608.00 \text{ per applicant.}$$
+<p>With the screen, \(17.8\%\) of applicants are declined (earning nothing) and \(82.2\%\) are lent to at \(£764.964\) each:</p>
+$$\mathrm{EV}(\text{screen}) = 0.822 \times 764.964 + 0.178 \times 0 = 628.80 \text{ per applicant.}$$
+<p>The screen is worth \(628.80 - 608.00 = £20.80\) per applicant — about \(3.4\%\) of the unscreened profit. On a book of 50,000 applications a year that is \(£1.04\) million.</p>
+
+<p><em>Step 7 — read the trade-off honestly.</em> The screen creates value, and the way it does so is uncomfortable: to avoid \(0.85 \times 0.04 = 3.4\%\) of applicants who would have defaulted, it turns away \(0.15 \times 0.96 = 14.4\%\) who would have repaid. Four good customers rejected per bad one avoided. That ratio is not a defect of this scorecard; it is the base rate asserting itself, and it is the same arithmetic as the medical test's 4,975 false positives. Three consequences follow, and all three are examinable.</p>
+<ul>
+<li><em>The threshold is a business decision, not a modelling one.</em> The model produces \(P(D \mid \text{features})\); the payoffs produce \(p^{*}\); the policy is the comparison. Two lenders with identical models and different margins should adopt different cut-offs.</li>
+<li><em>Accuracy is the wrong headline.</em> This scorecard's overall accuracy is \(0.85 \times 0.04 + 0.85 \times 0.96 = 0.850\) — an \(85\%\) figure that would be beaten by the useless rule "never flag anyone", which is \(96\%\) accurate and worth nothing. Precision (\(19.1\%\)), recall (\(85\%\)) and expected value are the quantities that carry information; accuracy on an imbalanced problem carries almost none.</li>
+<li><em>Rejected applicants stop generating data.</em> Once flagged applicants are declined, the lender never learns whether they would have repaid, so the next model is trained on a censored sample and drifts. This is <em>reject inference</em>, a live problem in credit modelling and a cousin of the selection-bias issues that econometrics treats formally.</li>
+</ul>
+<p>This is the calculation the <a href="../../../projects.html#credit-risk">credit-risk scorecard project</a> industrialises: a model producing posteriors, a cost matrix producing a threshold, and a profit comparison deciding whether the model was worth building.</p>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Base-rate neglect — reporting the test's accuracy as if it were the posterior.</strong> "The test is 99% accurate, so a positive means a 99% chance of the condition." The worked example computes the truth at \(9.05\%\), a factor of eleven out. The mechanism is always the same: a modest false-positive rate multiplied by a large healthy population produces more false alarms than a high sensitivity multiplied by a small affected population — here \(4{,}975\) against \(495\). The tell is that the answer given equals one of the numbers in the question. A posterior is a <em>new</em> number, assembled from three inputs; if your answer is a copy of the sensitivity, the base rate was never used. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Building the wrong denominator.</strong> Bayes' rule divides by \(P(\text{evidence})\), which almost never appears in the question and must be assembled from every branch that produces the evidence. Three variants of the error: dividing by \(P(D)\) instead of \(P(+)\) (which returns the sensitivity you started with); forgetting the false-positive branch so the denominator is \(0.00495\) instead of \(0.0547\) (returning a posterior of 1); and, with three or more states, summing only the branches that were mentioned in the question. The structural check is that posteriors over a partition must sum to 1 — in the three-bucket practice question, \(0.0575 + 0.3218 + 0.6207 = 1.0000\), and any error in the shared denominator breaks that identity immediately. Mistake-pattern id: <code>algebra-slip</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>Base-rate neglect, <code>probability-misinterpretation</code>, is a documented cognitive bias rather than a gap in arithmetic — people who can execute the formula still misjudge the answer when it is posed verbally, because a vivid, specific piece of evidence crowds out an abstract population frequency. Three self-detection habits, in increasing order of power. First, <em>write both conditionals side by side</em> before computing: \(P(+ \mid D) = 0.99\) and \(P(D \mid +) = ?\), so that the flip is visible on the page. Second, <em>predict the direction and size before calculating</em>: with a prior of \(0.005\) and a likelihood ratio of about 20, the posterior odds must be around \(20/199\), so the answer should be near \(10\%\); an answer near \(99\%\) is then caught instantly. Third, and most reliable, <em>convert to natural frequencies</em>: 100,000 people, 500 ill, 495 caught, 4,975 false alarms, 495 out of 5,470. Psychological research and ordinary experience agree that frequency formats defuse the bias, and they double as the explanation to give a non-technical audience — which is the form the question usually takes in an interview.</p>
+<p>The denominator error, <code>algebra-slip</code>, is caught by treating the calculation as a tree rather than a formula. Draw the two first-stage branches (state), attach the two second-stage branches to each (evidence), multiply along the four paths, and then <em>write the four path probabilities down and check they sum to 1</em>: in the worked example \(0.00495 + 0.00005 + 0.04975 + 0.94525 = 1\) ✓. The denominator for any posterior is then read off the tree as the sum of the paths ending in the observed evidence, and the numerator as the single path of interest, so there is nothing to misremember. A second check applies whenever there is a partition: compute <em>all</em> the posteriors and confirm they sum to 1. A third, for the two-state case, uses the recombination identity \(P(D) = P(D \mid +)P(+) + P(D \mid -)P(-)\), which reproduces the prior when everything is right and fails loudly when it is not.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Hidden state and observable evidence named; bars confirmed flipped; base rate located (and demanded if absent).</li>
+<li>Three inputs written down: prior, likelihood \(P(A \mid B)\), false-alarm rate \(P(A \mid B^{c})\).</li>
+<li>Branch products computed and compared <em>before</em> dividing — their ratio is the explanation.</li>
+<li>Denominator built by the law of total probability over every branch producing the evidence.</li>
+<li>Posterior = branch of interest ÷ all branches; posteriors over a partition sum to 1.</li>
+<li>Natural-frequency cross-check on a round population; four path probabilities sum to 1.</li>
+<li>Odds form for stacking evidence: posterior odds = prior odds × likelihood ratio; \(P = O/(1+O)\).</li>
+<li>Small prior ⇒ posterior well below the sensitivity. A posterior equal to a number in the question is a warning.</li>
+<li>Decision problems: break-even \(p^{*} = \frac{G}{G+L}\); compare each posterior against it; value the policy by expected profit per case.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A rapid test for a condition present in \(2\%\) of a population has sensitivity \(90\%\) and specificity \(92\%\). (a) Find \(P(D \mid +)\) as an exact fraction and a decimal. (b) Verify with a natural-frequency table on 10,000 people. (c) Find the base rate at which a positive result would make the condition more likely than not.</li>
+<li>An analyst's prior probability that a company will be a takeover target this year is \(0.02\). A piece of evidence (an unusual options-volume pattern) is 12 times more likely to appear for a target than for a non-target. (a) Use the odds form to find the posterior. (b) A second, conditionally independent piece of evidence then arrives with likelihood ratio \(0.1\) (it is ten times more likely for a non-target). Find the new posterior. (c) Explain why the second piece of evidence outweighed the first.</li>
+<li>A loan book is \(50\%\) investment grade (default rate \(0.5\%\)), \(35\%\) high yield (\(4\%\)) and \(15\%\) distressed (\(18\%\)). A loan defaults. Find the probability it came from each bucket, and verify the three posteriors sum to 1. Comment on the comparison with the bucket weights.</li>
+<li>A condition affects \(1\%\) of a population. A test has sensitivity \(95\%\) and specificity \(90\%\). A patient tests positive, and then a second, conditionally independent test of the same specification returns negative. Use the odds form to find the probability the patient has the condition after both results, and interpret the outcome.</li>
+<li>A payments firm screens transactions of which \(3\%\) are fraudulent. Its rule engine flags \(90\%\) of frauds and \(10\%\) of legitimate transactions. Approving a legitimate transaction earns £50; approving a fraudulent one costs £1,200. (a) Find the posterior fraud probability for flagged and unflagged transactions. (b) Find the break-even fraud probability and state the policy. (c) Compute the expected value per transaction with and without the screen, and value the screen.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a) Inputs.</em> \(P(D) = 0.02\), \(P(D^{c}) = 0.98\), \(P(+ \mid D) = 0.90\), \(P(+ \mid D^{c}) = 1 - 0.92 = 0.08\).</p>
+<p><em>Branches.</em> True positives: \(0.90 \times 0.02 = 0.0180\). False positives: \(0.08 \times 0.98 = 0.0784\). Total: \(P(+) = 0.0180 + 0.0784 = 0.0964\).</p>
+<p><em>Posterior.</em></p>
+<p>$$P(D \mid +) = \frac{0.0180}{0.0964} = \frac{180}{964} = \frac{45}{241} \approx 0.1867 .$$</p>
+<p>About \(18.7\%\) — the false-alarm branch is more than four times the true-positive branch, so most positives are false.</p>
+<p><em>(b) Natural frequencies on 10,000 people.</em> Affected: \(0.02 \times 10{,}000 = 200\), of whom \(0.90 \times 200 = 180\) test positive. Unaffected: \(9{,}800\), of whom \(0.08 \times 9{,}800 = 784\) test positive. Total positives: \(180 + 784 = 964\). Posterior: \(\frac{180}{964} = 0.1867\) ✓ — identical, as it must be.</p>
+<p><em>(c) The base rate for a posterior above one half.</em> Set the true-positive branch equal to the false-positive branch and solve for the prior \(p\):</p>
+<p>$$0.90p = 0.08(1 - p) \quad \Longrightarrow \quad 0.90p + 0.08p = 0.08 \quad \Longrightarrow \quad p = \frac{0.08}{0.98} = \frac{8}{98} = \frac{4}{49} \approx 0.0816 .$$</p>
+<p>Above a base rate of about \(8.16\%\), a positive from this test makes the condition more likely than not; below it, a positive still leaves absence more likely. The threshold is exactly the point where prior odds times likelihood ratio equals 1: \(\frac{p}{1-p} \times \frac{0.90}{0.08} = 1\).</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a) First update, in odds.</em> Prior odds: \(O = \dfrac{0.02}{0.98} = \dfrac{1}{49} = 0.020408\). Likelihood ratio: \(\mathrm{LR}_1 = 12\). Posterior odds:</p>
+<p>$$O_1 = \frac{1}{49} \times 12 = \frac{12}{49} = 0.244898 \quad \Longrightarrow \quad P_1 = \frac{12/49}{1 + 12/49} = \frac{12}{61} \approx 0.196721 .$$</p>
+<p>The probability rises from \(2\%\) to about \(19.7\%\) — a large relative move, and still far from a conviction, because the prior was small.</p>
+<p><em>(b) Second update.</em> Conditional independence given the state licences multiplying the likelihood ratios, so the posterior odds after the first update become the prior odds for the second:</p>
+<p>$$O_2 = \frac{12}{49} \times 0.1 = \frac{12}{490} = \frac{6}{245} = 0.024490 \quad \Longrightarrow \quad P_2 = \frac{6/245}{1 + 6/245} = \frac{6}{251} \approx 0.023904 .$$</p>
+<p>About \(2.39\%\), marginally above the original \(2\%\).</p>
+<p><em>(c) Why the second outweighed the first.</em> Evidence strength in odds terms is multiplicative, and the natural scale is the factor itself: the first piece multiplied the odds by 12, the second divided them by 10. The combined factor is \(12 \times 0.1 = 1.2\), so the two pieces of evidence very nearly cancel, leaving the posterior barely above the prior. The general point: an \(\mathrm{LR}\) of 12 and an \(\mathrm{LR}\) of \(1/10\) are comparable in strength but opposite in direction, and comparing evidence by likelihood ratio (or its logarithm, which turns multiplication into addition) is the only fair comparison. Comparing the raw conditional probabilities would have been misleading.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>Set up the partition.</em> Let \(B_1, B_2, B_3\) be investment grade, high yield and distressed, with priors \(0.50, 0.35, 0.15\) (summing to 1 ✓) and default likelihoods \(0.005, 0.04, 0.18\).</p>
+<p><em>Branch products.</em></p>
+<p>$$0.50 \times 0.005 = 0.00250, \qquad 0.35 \times 0.04 = 0.01400, \qquad 0.15 \times 0.18 = 0.02700 .$$</p>
+<p><em>Denominator, by the law of total probability.</em> \(P(D) = 0.00250 + 0.01400 + 0.02700 = 0.04350\), a \(4.35\%\) overall default rate.</p>
+<p><em>Posteriors.</em></p>
+<p>$$P(B_1 \mid D) = \frac{0.00250}{0.04350} = 0.057471, \qquad P(B_2 \mid D) = \frac{0.01400}{0.04350} = 0.321839, \qquad P(B_3 \mid D) = \frac{0.02700}{0.04350} = 0.620690 .$$</p>
+<p><em>Check.</em> \(0.057471 + 0.321839 + 0.620690 = 1.000000\) ✓ — the shared denominator guarantees this, so the check validates the three numerators.</p>
+<p><em>Comment.</em> Compare each posterior with its prior weight. Investment grade is half the book but only \(5.7\%\) of defaults; distressed loans are \(15\%\) of the book but \(62.1\%\) of defaults — a fourfold concentration. Observing a default is strong evidence about which bucket the loan came from: the posterior odds of "distressed" against "investment grade" move from \(0.15/0.50 = 0.3\) to \(0.620690/0.057471 = 10.8\), a factor of 36, which is exactly the likelihood ratio \(0.18/0.005\). Practically, this is how a loss post-mortem should be read — the bucket that produced most losses is not necessarily the one that was mispriced, and the base rates have to be carried through the whole argument.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>Likelihood ratios.</em> Sensitivity \(0.95\), specificity \(0.90\), so \(P(+ \mid D^{c}) = 0.10\) and \(P(- \mid D) = 0.05\):</p>
+<p>$$\mathrm{LR}^{+} = \frac{0.95}{0.10} = 9.5, \qquad \mathrm{LR}^{-} = \frac{0.05}{0.90} = \frac{1}{18} = 0.055556 .$$</p>
+<p><em>Prior odds.</em> \(O_0 = \dfrac{0.01}{0.99} = \dfrac{1}{99} = 0.010101\).</p>
+<p><em>After the positive.</em> \(O_1 = \dfrac{1}{99} \times 9.5 = 0.095960\), so \(P_1 = \dfrac{0.095960}{1.095960} = 0.087558\), about \(8.76\%\).</p>
+<p><em>After the negative.</em> \(O_2 = 0.095960 \times \dfrac{1}{18} = \dfrac{19}{3564} = 0.005331\), so</p>
+<p>$$P_2 = \frac{0.005331}{1.005331} = \frac{19}{3583} \approx 0.005303 ,$$</p>
+<p>about \(0.53\%\).</p>
+<p><em>Interpretation.</em> After one positive and one negative the probability is \(0.53\%\), <em>below</em> the original \(1\%\) prior. The two results did not cancel, because the two likelihood ratios are not reciprocals: the positive multiplied the odds by \(9.5\), the negative divided them by \(18\), and the net factor is \(9.5/18 = 0.528\). For a test with these characteristics, a negative result carries more information than a positive one — which follows from the base rate being small, so that positives are dominated by false alarms while negatives are close to conclusive. The clinical reading is that the discordant pair leaves the patient better off than before testing, and the modelling reading is that evidence should be weighed by likelihood ratio, never by counting how many tests pointed each way.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a) Posteriors.</em> Let \(F\) = "fraudulent", \(A\) = "flagged". Given \(P(F) = 0.03\), \(P(F^{c}) = 0.97\), \(P(A \mid F) = 0.90\), \(P(A \mid F^{c}) = 0.10\).</p>
+<p>Branch products: \(P(A \cap F) = 0.90 \times 0.03 = 0.0270\); \(P(A \cap F^{c}) = 0.10 \times 0.97 = 0.0970\); so \(P(A) = 0.1240\) and</p>
+<p>$$P(F \mid A) = \frac{0.0270}{0.1240} = \frac{27}{124} \approx 0.217742 .$$</p>
+<p>Unflagged: \(P(A^{c} \cap F) = 0.10 \times 0.03 = 0.0030\); \(P(A^{c} \cap F^{c}) = 0.90 \times 0.97 = 0.8730\); so \(P(A^{c}) = 0.8760\) and</p>
+<p>$$P(F \mid A^{c}) = \frac{0.0030}{0.8760} = \frac{1}{292} \approx 0.003425 .$$</p>
+<p>Check: \(0.217742 \times 0.124 + 0.003425 \times 0.876 = 0.0270 + 0.0030 = 0.0300 = P(F)\) ✓.</p>
+<p><em>(b) Break-even and policy.</em> With gain \(G = 50\) and loss \(L = 1200\), expected value at fraud probability \(p\) is \(50 - 1250p\), so</p>
+<p>$$p^{*} = \frac{50}{50 + 1200} = \frac{50}{1250} = 0.04 .$$</p>
+<p>Flagged: \(0.217742 &gt; 0.04\) — block. Unflagged: \(0.003425 &lt; 0.04\) — approve. Policy: block flagged transactions, approve the rest.</p>
+<p><em>(c) Expected value per transaction.</em></p>
+<p>$$\mathrm{EV}(\text{flagged}) = 0.217742 \times (-1200) + 0.782258 \times 50 = -261.290 + 39.113 = -222.177 ,$$</p>
+<p>$$\mathrm{EV}(\text{unflagged}) = 0.003425 \times (-1200) + 0.996575 \times 50 = -4.110 + 49.829 = 45.719 ,$$</p>
+<p>$$\mathrm{EV}(\text{no screen}) = 0.03 \times (-1200) + 0.97 \times 50 = -36.00 + 48.50 = 12.50 .$$</p>
+<p>With the screen, \(87.6\%\) of transactions are approved at \(£45.719\) each and \(12.4\%\) are blocked at zero:</p>
+<p>$$\mathrm{EV}(\text{screen}) = 0.876 \times 45.719 = 40.05 \text{ per transaction.}$$</p>
+<p>The screen is worth \(40.05 - 12.50 = £27.55\) per transaction — it more than triples expected value, because the loss-to-gain ratio of \(24 : 1\) makes the break-even probability tiny (\(4\%\)) and the unscreened pool sits uncomfortably close to it. Note the cost side: the rule blocks \(0.10 \times 0.97 = 9.7\%\) of legitimate transactions to catch \(0.90 \times 0.03 = 2.7\%\) that are fraudulent, roughly 3.6 good blocked per bad caught. Whether that is acceptable depends on customer-friction costs the model above does not price — a real limitation to state rather than to hide.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-probability" data-subject="probability">
+<script type="application/json">
+{
+  "id": "fc-probability-l03-check",
+  "title": "Confidence check: Bayes' rule, odds and base rates",
+  "questions": [
+    { "type": "numeric",
+      "q": "A condition affects 1% of a population. A test has sensitivity 90% and specificity 90%. Given a positive result, what is the probability the person has the condition? (4 decimal places)",
+      "answer": 0.0833, "tolerance": 0.003,
+      "pattern": "probability-misinterpretation",
+      "explain": "Branches: true positives \\(0.90\\times0.01 = 0.009\\); false positives \\(0.10\\times0.99 = 0.099\\). Total \\(P(+) = 0.108\\), so \\(P(D\\mid +) = 0.009/0.108 = 1/12 = 0.0833\\). Natural frequencies confirm it: of 10,000 people, 100 are affected and 90 test positive, while 9,900 are unaffected and 990 test positive \u2014 90 out of 1,080. The false-alarm branch is eleven times the true-positive branch, which is why a \"90% accurate\" test yields an 8.3% posterior on a rare condition." },
+    { "type": "mc",
+      "q": "A scorecard flags 85% of applicants who will default and 15% of those who will not, on a pool with a 4% default rate. What is \\(P(\\text{default}\\mid\\text{flagged})\\), and what does it tell you?",
+      "choices": ["0.85 \u2014 the scorecard's detection rate is the probability of default among the flagged", "0.191 \u2014 about one flagged applicant in five will default, so 144 good applicants are flagged for every 34 bad ones", "0.04 \u2014 flagging carries no information, since the base rate is unchanged", "0.34 \u2014 the true-positive branch is the answer"],
+      "answer": 1,
+      "patterns": ["probability-misinterpretation", null, "conditions-ignored", "algebra-slip"],
+      "explain": "Branches: \\(0.85\\times0.04 = 0.034\\) and \\(0.15\\times0.96 = 0.144\\), so \\(P(\\text{flagged}) = 0.178\\) and the posterior is \\(0.034/0.178 = 17/89 = 0.1910\\). The flag IS informative \u2014 it lifts the probability from 4% to 19% \u2014 but 0.85 is the detection rate \\(P(\\text{flagged}\\mid\\text{default})\\), the reverse conditional, and 0.034 is a branch product, not a probability of default. The gap between 0.85 and 0.191 is the entire content of base-rate neglect." },
+    { "type": "numeric",
+      "q": "Your prior probability for a hypothesis is 0.25. Evidence arrives with likelihood ratio 6. Using the odds form, what is the posterior probability? (4 decimal places)",
+      "answer": 0.6667, "tolerance": 0.003,
+      "pattern": "algebra-slip",
+      "explain": "Prior odds \\(= 0.25/0.75 = 1/3\\). Posterior odds \\(= (1/3)\\times 6 = 2\\). Convert back: \\(P = O/(1+O) = 2/3 = 0.6667\\). The frequent slip is multiplying the PROBABILITY by the likelihood ratio (\\(0.25\\times 6 = 1.5\\)), which exceeds 1 and is therefore visibly impossible \u2014 likelihood ratios multiply odds, not probabilities, which is precisely why the odds form is worth the two conversions." },
+    { "type": "mc",
+      "q": "A forensic expert testifies that a match would arise by chance in an unrelated person with probability 1 in a million. Counsel concludes the suspect is innocent with probability 1 in a million. What is wrong?",
+      "choices": ["Nothing \u2014 the two statements are equivalent", "The testimony gives \\(P(\\text{match}\\mid\\text{innocent})\\); the conclusion asserts \\(P(\\text{innocent}\\mid\\text{match})\\). They are linked only by Bayes' rule, and the prior is missing", "The match probability should have been doubled to allow for laboratory error", "The conclusion is right but only for suspects identified by a database search"],
+      "answer": 1,
+      "patterns": ["probability-misinterpretation", null, "notation-misread", "conditions-ignored"],
+      "explain": "This is the prosecutor's fallacy \u2014 the false-positive paradox in a courtroom. If the suspect was found by searching a city of 2,000,000 adults, the prior odds of guilt are about 1 in 2,000,000, the likelihood ratio is 1,000,000, so the posterior odds are about 0.5 and \\(P(\\text{guilty}\\mid\\text{match}) = 0.5/1.5 = 1/3\\). By counts: about \\(1{,}999{,}999\\times10^{-6} = 2\\) innocent people in the city would match by chance, plus the one guilty person \u2014 three matches, one guilty. The evidence is powerful, but it began from a tiny prior, and how the suspect was identified changes that prior completely." },
+    { "type": "mc",
+      "q": "A loan yields £800 profit if repaid and a £4,000 loss if it defaults. Above what posterior default probability should the lender decline?",
+      "choices": ["Above 0.20, since the loss is five times the gain", "Above 0.1667, since \\(p^*=G/(G+L)=800/4800\\)", "Above 0.04, the pool's base rate", "It depends on the scorecard's accuracy, not on the payoffs"],
+      "answer": 1,
+      "patterns": ["algebra-slip", null, "notation-misread", "conditions-ignored"],
+      "explain": "Expected value at default probability \\(p\\) is \\(p(-4000) + (1-p)(800) = 800 - 4800p\\), zero at \\(p^* = 800/4800 = 1/6 = 0.1667\\). Lend below the threshold, decline above it. The choice 0.20 comes from \\(G/L = 800/4000\\), forgetting that a default also forgoes the £800 gain \u2014 the denominator is \\(G+L\\). The base rate is an input to the posterior, not the threshold; and the model's accuracy determines WHERE the posterior lands, while the payoffs determine the bar it must clear. Two lenders with identical models and different margins should adopt different cut-offs." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Bayes' rule falls out of writing the same joint probability two ways: \(P(A \cap B)\) is both \(P(A \mid B)P(B)\) and \(P(B \mid A)P(A)\), so equating and dividing gives the posterior in terms of the likelihood and the prior, with the denominator assembled by the law of total probability. In words, the posterior is the branch you care about over all the branches that produce the observation. The version I actually reason with is the odds form — posterior odds equal prior odds times the likelihood ratio — because belief and evidence separate and repeated independent evidence multiplies. The standard demonstration: a condition with a 0.5% base rate, a test with 99% sensitivity and 95% specificity. Prior odds are 1 in 199, the likelihood ratio is 19.8, so posterior odds are about 0.1 and the probability is 9%, not 99%. By counts: in 100,000 people you get 495 true positives and 4,975 false ones. The lesson generalises — for rare events the posterior is driven by the false-positive rate, not the sensitivity, so effort belongs there. In credit, that posterior is only the intermediate step: with £800 profit and a £4,000 loss, the break-even default probability is 800/4800 = 16.7%, so a flagged applicant at 19.1% is declined and an unflagged one at 0.7% is approved. The model gives the probability, the payoffs give the threshold, and the policy is the comparison."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#credit-risk">credit-risk scorecard project</a> is this lesson at production scale: a model outputting \(P(\text{default} \mid \text{features})\), a cost matrix supplying the break-even probability, and a profit comparison deciding whether the model earned its keep — exactly the applied example's three steps, with a real dataset in place of a single flag. The <a href="../../../projects.html#var-engine">Value-at-Risk engine project</a> uses the same reasoning in its backtesting module, where the question "given this many exceptions, is the model broken?" is a posterior about model validity. The full catalogue is on the <a href="../../../projects.html">projects page</a>.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-04-discrete-random-variables.html">Discrete random variables and the binomial family</a> — attaching numbers to outcomes so that arithmetic becomes possible, with the binomial probability mass function built from the \(\binom{n}{k}\) derived in <a href="lesson-01-axioms-counting.html">lesson 1</a>. Previous lesson: <a href="lesson-02-conditional-independence.html">Conditional probability and independence</a>. The <a href="../probability.html">module hub</a> holds the overview, the formula sheet and the problem-set ladder. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>probability</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="fc-probability-l03">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

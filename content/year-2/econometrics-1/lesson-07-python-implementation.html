@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Implementation: an end-to-end regression project in Python — EFDS Companion</title>
+<meta name="description" content="A complete regression project in plain Python: load and validate raw data, explore before estimating, fit simple and multiple regressions from first principles, run the Breusch–Pagan test, and report classical and robust standard errors you have verified by hand.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-07-python-implementation" data-page-title="Regression project in Python" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html">
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Implementation: an end-to-end regression project in Python</h1>
+<p class="lesson-meta">Econometrics 1 · Lesson 7 of 8 · ~60 minutes · coding lesson</p>
+
+<h2>Learning objective</h2>
+<p>By the end of this lesson you can run a complete regression project in plain Python you have verified line by line: load a raw file and log every cleaning decision, explore the data before estimating, fit simple and multiple regressions from the deviation sums, run the Breusch–Pagan test, compute classical and heteroskedasticity-robust (HC1) standard errors, and write a report whose every number you can defend.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies your <strong>python</strong> topic (functions, loops, string parsing, f-strings — level 3 assumed) and your <strong>data-analysis</strong> topic (summary statistics on real-shaped, imperfect data). Every formula it implements was derived earlier in the module: OLS in <a href="lesson-02-simple-ols.html">Lesson 2</a>, multiple regression in <a href="lesson-03-multiple-regression-ovb.html">Lesson 3</a>, standard errors in <a href="lesson-04-inference.html">Lesson 4</a>, robust inference in <a href="lesson-06-heteroskedasticity.html">Lesson 6</a>. If a formula surprises you here, fix the econometrics first — the Python is deliberately plain.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Every empirical deliverable in the degree — problem sets, the data-science group project, the dissertation — is at bottom this pipeline: raw file in, regression table out. Writing it once with no libraries forces you to own each number: which divisor the residual variance uses, why a dropped row must be logged rather than silently discarded, what exactly changes when standard errors go robust. Later you will do all of this in three lines of pandas and statsmodels — and you should — but the three lines are only safe once you can reproduce them by hand, because library defaults (degrees of freedom, missing-value handling, which covariance estimator) silently decide your published numbers. Interviewers for quant and data roles routinely ask candidates to code exactly this from scratch: OLS, its standard error, and the difference between the classical and robust variants.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-02-simple-ols.html">Simple OLS: derivation and interpretation</a> — \(\hat\beta_1 = S_{xy}/S_{xx}\) and the residual identities.</li>
+<li><a href="lesson-03-multiple-regression-ovb.html">Multiple regression and omitted-variable bias</a> — the two-regressor normal equations and the OVB identity.</li>
+<li><a href="lesson-04-inference.html">Inference: standard errors, t-tests and confidence intervals</a> — \(s^2 = SSR/(n-k-1)\) and the t-statistic.</li>
+<li><a href="lesson-06-heteroskedasticity.html">Heteroskedasticity and robust inference</a> — the Breusch–Pagan test and the HC0/HC1 formulas.</li>
+<li>Python fundamentals: functions, loops, lists, string methods — the <a href="https://docs.python.org/3/tutorial/">official Python tutorial</a> covers everything used here.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l07"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Think of a regression project as a factory line with six stations, each of which can silently corrupt everything downstream if skipped. Station 1 states the question in the taxonomy of <a href="lesson-01-regression-question.html">Lesson 1</a> — descriptive, predictive or causal — because the question decides how the final table may be worded. Station 2 loads and validates the data: real files contain text where numbers should be, blank fields, and values that are numerically legal but economically impossible; every row you drop or repair must be logged, because those decisions are part of the analysis. Station 3 explores: means, spreads and correlations, read against common sense, catch most disasters before any estimation. Station 4 estimates — and here the whole module compresses into a few lines, because OLS is nothing but deviation sums combined as Lessons 2 and 3 prescribe. Station 5 does inference twice, classically and robustly, and lets the Breusch–Pagan test inform which column of the table deserves emphasis. Station 6 reports: coefficients with units, standard errors with their assumptions, and the cleaning log alongside.</p>
+<p>The discipline of the lesson is the same as the corporate-finance coding lesson's: every station is a short function you can test on data small enough to check by hand. When the hand calculation and the code agree to four decimal places — and only then — you scale up.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p>For observations \((x_i, y_i)\), define the deviation sums \(S_{xy} = \sum_i (x_i-\bar x)(y_i-\bar y)\), \(S_{xx} = \sum_i (x_i-\bar x)^2\), \(S_{yy} = \sum_i (y_i-\bar y)^2\). The whole pipeline is combinations of these:</p>
+<ul>
+<li><strong>Simple OLS:</strong> \(\hat\beta_1 = S_{xy}/S_{xx}\), \(\hat\beta_0 = \bar y - \hat\beta_1\bar x\), and for one regressor \(R^2 = S_{xy}^2/(S_{xx}S_{yy})\).</li>
+<li><strong>Two-regressor OLS</strong> (regressors \(x_1, x_2\)): with \(D = S_{11}S_{22} - S_{12}^2\),
+$$ \hat\beta_1 = \frac{S_{22}S_{1y} - S_{12}S_{2y}}{D}, \qquad \hat\beta_2 = \frac{S_{11}S_{2y} - S_{12}S_{1y}}{D}, \qquad \hat\beta_0 = \bar y - \hat\beta_1\bar x_1 - \hat\beta_2\bar x_2 . $$</li>
+<li><strong>Classical standard errors:</strong> \(s^2 = SSR/(n-k-1)\); for the simple model \(\operatorname{SE}(\hat\beta_1) = \sqrt{s^2/S_{xx}}\); for the two-regressor model \(\operatorname{SE}(\hat\beta_1) = \sqrt{s^2 S_{22}/D}\) and \(\operatorname{SE}(\hat\beta_2) = \sqrt{s^2 S_{11}/D}\).</li>
+<li><strong>Robust (HC0/HC1) standard errors:</strong> for the simple model \( \widehat{\operatorname{Var}}_{\text{HC0}}(\hat\beta_1) = \sum_i (x_i-\bar x)^2\hat u_i^2 \big/ S_{xx}^2 \); HC1 multiplies by \(n/(n-k-1)\). In multiple regression, apply the same formula to the regressor <em>residualised on the others</em> (the Frisch–Waugh–Lovell route from Lesson 3).</li>
+<li><strong>Breusch–Pagan:</strong> regress \(\hat u_i^2\) on the \(k\) regressors; \( \text{LM} = n R^2_{\hat u^2} \stackrel{a}{\sim} \chi^2_k \) under homoskedasticity.</li>
+</ul>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Knowing <em>which</em> tool a project moment needs is most of the skill:</p>
+<ul>
+<li>A field that fails <code>float()</code> — a blank, <code>"n/a"</code>, a spelled-out number — is a cleaning decision: drop and log, never coerce silently. A value that parses but is impossible (a negative rent, a wage of 50,000 per hour) is also a cleaning decision, caught by a sanity-range rule, not by the parser.</li>
+<li>Estimating from a sample → residual variance divisor \(n-k-1\). Library check: NumPy's <code>np.var</code> divides by \(n\) unless <code>ddof</code> is passed — a classic source of silently understated standard errors.</li>
+<li>Cross-sectional data with scale differences across units → report robust standard errors by default (Lesson 6's rule), whatever the Breusch–Pagan verdict.</li>
+<li>A coefficient that shifts when a control enters → compute \(\hat\beta_2\hat\delta_1\) and confirm the shift matches the omitted-variable identity from Lesson 3 — the best free bug-check in the pipeline.</li>
+<li>Any number the script prints that you could not reproduce with a calculator from the formulas above → not yet ready to report.</li>
+</ul>
+
+<h2>Formula / method</h2>
+<div class="box method">
+<p><strong>Universal project checklist:</strong></p>
+<ol>
+<li>Write the research question down and classify it (descriptive / predictive / causal) before touching the file.</li>
+<li>Load the raw data; validate every field; drop or repair with a printed log line per decision; count rows in and rows out.</li>
+<li>Explore: means, standard deviations, minima and maxima against common sense; pairwise correlations, including between the regressors.</li>
+<li>Estimate by OLS from the deviation sums; verify \(\sum_i \hat u_i = 0\) and \(R^2 \in [0,1]\).</li>
+<li>Test one hand-checkable case first: run the same function on a dataset you have already solved on paper and demand agreement to four decimals.</li>
+<li>Inference twice: classical SEs, then Breusch–Pagan, then HC1 robust SEs; recompute every t-statistic and interval with the robust column.</li>
+<li>Report: coefficients with units, both SE columns, \(n\), \(R^2\), and the cleaning log. Word the conclusions at the strength the question class allows.</li>
+</ol>
+</div>
+
+<h2>Simple example: OLS from first principles</h2>
+<p>Five flats — floor area in m² and monthly rent in pounds. Hand-check first: \(\bar x = 55\), \(\bar y = 946\); deviations of \(x\): \((-30,-15,0,15,30)\), so \(S_{xx} = 900+225+0+225+900 = 2250\); deviations of \(y\): \((-326,-166,4,154,334)\), so \(S_{xy} = 9780+2490+0+2310+10020 = 24600\) and \(\hat\beta_1 = 24600/2250 = 10.9333\), \(\hat\beta_0 = 946 - 10.9333\times55 = 344.667\). Now the code that must agree:</p>
+<pre><code># --- Simple OLS from first principles --------------------------------
+# Data: five flats -- floor area (m^2) and monthly rent (GBP).
+size = [25, 40, 55, 70, 85]
+rent = [620, 780, 950, 1100, 1280]
+
+n = len(size)                         # number of observations
+mean_x = sum(size) / n                # x-bar
+mean_y = sum(rent) / n                # y-bar
+
+# Deviations from the means drive every OLS formula.
+Sxy = sum((x - mean_x) * (y - mean_y) for x, y in zip(size, rent))
+Sxx = sum((x - mean_x) ** 2 for x in size)
+Syy = sum((y - mean_y) ** 2 for y in rent)
+
+b1 = Sxy / Sxx                        # slope = Sxy / Sxx
+b0 = mean_y - b1 * mean_x             # the line passes through the means
+r2 = Sxy ** 2 / (Sxx * Syy)           # R^2 for a one-regressor model
+
+print(f"n = {n}, mean size = {mean_x}, mean rent = {mean_y}")
+print(f"Sxy = {Sxy}, Sxx = {Sxx}, Syy = {Syy}")
+print(f"slope     b1 = {b1:.4f} (GBP per m^2)")
+print(f"intercept b0 = {b0:.4f} (GBP)")
+print(f"R-squared    = {r2:.4f}")</code></pre>
+<pre class="expected-output">n = 5, mean size = 55.0, mean rent = 946.0
+Sxy = 24600.0, Sxx = 2250.0, Syy = 269120.0
+slope     b1 = 10.9333 (GBP per m^2)
+intercept b0 = 344.6667 (GBP)
+R-squared    = 0.9994</pre>
+<p>Code and hand agree everywhere: each extra square metre is associated with £10.93 more rent, and the near-perfect \(R^2\) reflects five points sitting almost exactly on a line. Units discipline: the slope is £ per m², the intercept is £ — say so in the print statements, because a report without units is a report you cannot check.</p>
+<p><strong>Try it live.</strong> Change the rents and confirm two invariants survive: the fitted line always passes through \((\bar x, \bar y)\), and \(R^2\) never leaves \([0,1]\).</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="14">size = [25, 40, 55, 70, 85]
+rent = [620, 780, 950, 1100, 1280]   # edit these
+
+n = len(size)
+mean_x = sum(size) / n
+mean_y = sum(rent) / n
+Sxy = sum((x - mean_x) * (y - mean_y) for x, y in zip(size, rent))
+Sxx = sum((x - mean_x) ** 2 for x in size)
+Syy = sum((y - mean_y) ** 2 for y in rent)
+b1 = Sxy / Sxx
+b0 = mean_y - b1 * mean_x
+print(f"b1 = {b1:.4f}, b0 = {b0:.4f}, R2 = {Sxy**2 / (Sxx*Syy):.4f}")
+print(f"line at mean size: {b0 + b1*mean_x:.4f}  vs mean rent: {mean_y}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<h2>Intermediate example: loading and cleaning — never trust a raw file</h2>
+<p>A raw extract of ten flats arrives with two corrupted rows: one has a missing size, one has text in the rent column. The loader must survive both, and must say what it did.</p>
+<pre><code># --- Loading and cleaning: never trust a raw file --------------------
+# A raw extract with two corrupted rows (a missing size, a text rent).
+RAW = """size,distance,rent
+44,3.0,880
+71,8.5,1015
+52,1.5,1180
+,4.0,760
+63,6.0,990
+38,2.5,905
+95,12.0,n/a
+58,5.0,1030
+80,9.5,1090
+47,7.0,795"""
+
+def parse(raw):
+    """Return (clean_rows, log): rows that survive, decisions taken."""
+    lines = raw.strip().split("\n")
+    header = lines[0].split(",")
+    clean, log = [], []
+    for k, line in enumerate(lines[1:], start=2):   # line 1 is the header
+        parts = line.split(",")
+        try:
+            row = [float(p) for p in parts]         # fails on '' and 'n/a'
+        except ValueError:
+            log.append(f"line {k}: dropped, non-numeric field {parts!r}")
+            continue
+        clean.append(row)
+    return clean, log
+
+rows, log = parse(RAW)
+print(f"kept {len(rows)} of 10 data rows")
+for entry in log:
+    print(entry)
+
+# Column summaries: mean and standard deviation (n-1 divisor).
+def mean(v):
+    return sum(v) / len(v)
+
+def sd(v):
+    m = mean(v)
+    return (sum((x - m) ** 2 for x in v) / (len(v) - 1)) ** 0.5
+
+for j, name in enumerate(["size", "distance", "rent"]):
+    col = [r[j] for r in rows]
+    print(f"{name}: mean = {mean(col):.3f}, sd = {sd(col):.3f}")
+
+# Correlation between each regressor and rent.
+def corr(u, v):
+    mu, mv = mean(u), mean(v)
+    suv = sum((a - mu) * (b - mv) for a, b in zip(u, v))
+    suu = sum((a - mu) ** 2 for a in u)
+    svv = sum((b - mv) ** 2 for b in v)
+    return suv / (suu * svv) ** 0.5
+
+size = [r[0] for r in rows]
+dist = [r[1] for r in rows]
+rent = [r[2] for r in rows]
+print(f"corr(size, rent)     = {corr(size, rent):.4f}")
+print(f"corr(distance, rent) = {corr(dist, rent):.4f}")
+print(f"corr(size, distance) = {corr(size, dist):.4f}")</code></pre>
+<pre class="expected-output">kept 8 of 10 data rows
+line 5: dropped, non-numeric field ['', '4.0', '760']
+line 8: dropped, non-numeric field ['95', '12.0', 'n/a']
+size: mean = 56.625, sd = 14.222
+distance: mean = 5.375, sd = 2.900
+rent: mean = 985.625, sd = 122.778
+corr(size, rent)     = 0.5499
+corr(distance, rent) = -0.0288
+corr(size, distance) = 0.7988</pre>
+<p>Three professional habits are on display. The <code>try/except</code> converts data corruption from a crash into a decision; the log records exactly which lines died and why, so a referee (or your future self) can audit the sample; and the exploration table is read before any regression: means and spreads are plausible for a mid-sized city, but the regressors are strongly correlated with each other (0.80) — larger flats in this extract also sit further out — a warning that simple and multiple regression will disagree here, exactly as Lesson 3 predicts.</p>
+
+<h2>Difficult example: classical and robust standard errors on the cleaned data</h2>
+<p>Continue with the eight surviving flats and regress rent on size alone. This time carry the inference all the way through, both classically and robustly. Hand-check the anchors first: \(\bar x = 56.625\), \(\bar y = 985.625\), \(S_{xy} = 6721.875\), \(S_{xx} = 1415.875\), so \(\hat\beta_1 = 6721.875/1415.875 = 4.7475\) and \(\hat\beta_0 = 985.625 - 4.7475\times56.625 = 716.7975\).</p>
+<pre><code># --- Inference: classical and robust standard errors -----------------
+# The 8 cleaned rows from the previous example.
+size = [44, 71, 52, 63, 38, 58, 80, 47]
+rent = [880, 1015, 1180, 990, 905, 1030, 1090, 795]
+n = len(size)
+
+mean_x = sum(size) / n
+mean_y = sum(rent) / n
+Sxy = sum((x - mean_x) * (y - mean_y) for x, y in zip(size, rent))
+Sxx = sum((x - mean_x) ** 2 for x in size)
+b1 = Sxy / Sxx
+b0 = mean_y - b1 * mean_x
+
+# Residuals and the residual variance s^2 = SSR / (n - 2).
+resid = [y - (b0 + b1 * x) for x, y in zip(size, rent)]
+SSR = sum(e ** 2 for e in resid)
+s2 = SSR / (n - 2)
+
+# Classical (homoskedastic) standard error of the slope.
+se_classical = (s2 / Sxx) ** 0.5
+
+# Heteroskedasticity-robust (HC1) standard error of the slope:
+# HC0 variance = sum (x_i - xbar)^2 e_i^2 / Sxx^2, then scale by n/(n-2).
+hc0 = sum((x - mean_x) ** 2 * e ** 2
+          for x, e in zip(size, resid)) / Sxx ** 2
+se_hc1 = (hc0 * n / (n - 2)) ** 0.5
+
+t_classical = b1 / se_classical
+t_crit = 2.447                      # t distribution, 97.5th pct, df = 6
+lo = b1 - t_crit * se_classical
+hi = b1 + t_crit * se_classical
+
+print(f"b1 = {b1:.4f}, b0 = {b0:.4f}")
+print(f"SSR = {SSR:.2f}, s^2 = {s2:.2f}")
+print(f"classical SE(b1) = {se_classical:.4f}")
+print(f"robust HC1 SE(b1) = {se_hc1:.4f}")
+print(f"t (classical) = {t_classical:.3f}")
+print(f"95% CI for b1: [{lo:.3f}, {hi:.3f}]")</code></pre>
+<pre class="expected-output">b1 = 4.7475, b0 = 716.7975
+SSR = 73609.73, s^2 = 12268.29
+classical SE(b1) = 2.9436
+robust HC1 SE(b1) = 1.5616
+t (classical) = 1.613
+95% CI for b1: [-2.455, 11.951]</pre>
+<p>Read the anatomy. The residuals contain two large misses (the £1,180 rent at 52 m² leaves \(\hat u = +216.33\); the £795 rent at 47 m² leaves \(-144.93\)), and both sit near \(\bar x = 56.6\), where their weight \((x_i-\bar x)^2\) in the robust sum is small — so the robust SE (1.56) comes out <em>below</em> the classical one (2.94), just as in Lesson 6's hand example. The classical test does not reject zero (\(t = 1.61 &lt; 2.447\) at 6 df) while the robust t-statistic is \(4.7475/1.5616 = 3.04\); with \(n = 8\) neither deserves much trust — the point of this example is the mechanics, and the honest report at this sample size is the confidence interval, which is wide either way. Note also what the size coefficient here is <em>not</em>: with distance omitted and correlated with size (0.80 in this extract), this simple regression answers a descriptive question about this extract, not the "effect of a square metre".</p>
+
+<h2>Applied EFDS example: the full project, start to finish</h2>
+<p>Now the six stations in one script: twenty raw rows on flats — floor area (m²), distance from the city centre (km) and monthly rent (£) — with a spelled-out number and a blank rent lurking in the file. The question, stated before the code (station 1): <em>descriptive/predictive — how does rent vary with size and distance across flats in this city?</em> No causal claim is licensed: landlords choose sizes and locations, and nothing here randomises them.</p>
+<pre><code># ============ End-to-end regression project, start to finish =========
+# Question (predictive/descriptive): how does monthly rent vary with
+# floor area and distance from the centre across flats in one city?
+
+RAW = """size,distance,rent
+85,9.6,1146
+85,6.0,1270
+52,2.7,963
+88,7.2,1218
+40,5.4,691
+39,6.3,722
+33,6.9,594
+85,7.5,1228
+48,7.2,782
+36,1.4,769
+58,6.9,903
+sixty,4.1,915
+69,5.3,1049
+57,7.3,883
+28,7.6,521
+63,4.9,1034
+38,8.0,611
+57,6.0,862
+36,6.5,605
+44,5.2,"""
+
+# ---- Step 1: load, validate, log every decision ----------------------
+def load(raw):
+    clean, log = [], []
+    for k, line in enumerate(raw.strip().split("\n")[1:], start=2):
+        parts = line.split(",")
+        try:
+            size, dist, rent = (float(p) for p in parts)
+        except ValueError:
+            log.append(f"line {k}: dropped (non-numeric): {parts!r}")
+            continue
+        if rent &lt; 100 or rent &gt; 5000:
+            log.append(f"line {k}: dropped (rent outside sanity range)")
+            continue
+        clean.append((size, dist, rent))
+    return clean, log
+
+rows, log = load(RAW)
+print(f"kept {len(rows)} of 20 data rows")
+for entry in log:
+    print(" ", entry)
+
+x1 = [r[0] for r in rows]     # size
+x2 = [r[1] for r in rows]     # distance
+y  = [r[2] for r in rows]     # rent
+n = len(y)
+
+# ---- Step 2: explore before you estimate -----------------------------
+def mean(v): return sum(v) / len(v)
+def dev(v):
+    m = mean(v)
+    return [x - m for x in v]
+
+d1, d2, dy = dev(x1), dev(x2), dev(y)
+S11 = sum(a * a for a in d1)
+S22 = sum(b * b for b in d2)
+S12 = sum(a * b for a, b in zip(d1, d2))
+S1y = sum(a * c for a, c in zip(d1, dy))
+S2y = sum(b * c for b, c in zip(d2, dy))
+Syy = sum(c * c for c in dy)
+print(f"means: size {mean(x1):.2f}, distance {mean(x2):.2f}, "
+      f"rent {mean(y):.2f}")
+print(f"corr(size, rent) = {S1y / (S11 * Syy) ** 0.5:.3f}, "
+      f"corr(dist, rent) = {S2y / (S22 * Syy) ** 0.5:.3f}")
+
+# ---- Step 3: estimate rent = b0 + b1*size + b2*distance --------------
+D  = S11 * S22 - S12 ** 2               # determinant of the (2x2) system
+b1 = (S22 * S1y - S12 * S2y) / D
+b2 = (S11 * S2y - S12 * S1y) / D
+b0 = mean(y) - b1 * mean(x1) - b2 * mean(x2)
+
+resid = [c - (b0 + b1 * a + b2 * b) for a, b, c in zip(x1, x2, y)]
+SSR = sum(e * e for e in resid)
+r2 = 1 - SSR / Syy
+s2 = SSR / (n - 3)                      # residual variance, k = 2 slopes
+
+# ---- Step 4: classical and robust (HC1) standard errors --------------
+se1 = (s2 * S22 / D) ** 0.5             # classical SE(b1)
+se2 = (s2 * S11 / D) ** 0.5             # classical SE(b2)
+
+# FWL: residualise each regressor on the other, then use HC formulas.
+g12 = S12 / S22                          # slope of size on distance
+g21 = S12 / S11                          # slope of distance on size
+x1t = [a - g12 * b for a, b in zip(d1, d2)]   # size, distance removed
+x2t = [b - g21 * a for a, b in zip(d1, d2)]   # distance, size removed
+hc1_1 = (sum(t * t * e * e for t, e in zip(x1t, resid))
+         / sum(t * t for t in x1t) ** 2 * n / (n - 3)) ** 0.5
+hc1_2 = (sum(t * t * e * e for t, e in zip(x2t, resid))
+         / sum(t * t for t in x2t) ** 2 * n / (n - 3)) ** 0.5
+
+# ---- Step 5: Breusch-Pagan test on the squared residuals -------------
+e2 = [e * e for e in resid]
+de = dev(e2)
+S1e = sum(a * c for a, c in zip(d1, de))
+S2e = sum(b * c for b, c in zip(d2, de))
+See = sum(c * c for c in de)
+g1 = (S22 * S1e - S12 * S2e) / D
+g2 = (S11 * S2e - S12 * S1e) / D
+g0 = mean(e2) - g1 * mean(x1) - g2 * mean(x2)
+ssr_aux = sum((c - (g0 + g1 * a + g2 * b)) ** 2
+              for a, b, c in zip(x1, x2, e2))
+r2_aux = 1 - ssr_aux / See
+LM = n * r2_aux
+print(f"Breusch-Pagan: aux R^2 = {r2_aux:.4f}, LM = {LM:.3f} "
+      f"(chi^2_2 5% critical value: 5.99)")
+
+# ---- Step 6: report ---------------------------------------------------
+print(f"n = {n}, R^2 = {r2:.4f}")
+print(f"intercept b0 = {b0:.3f}")
+print(f"size      b1 = {b1:.4f}  SE = {se1:.4f}  robust SE = {hc1_1:.4f}")
+print(f"distance  b2 = {b2:.4f}  SE = {se2:.4f}  robust SE = {hc1_2:.4f}")
+print(f"t(size, robust)     = {b1 / hc1_1:.2f}")
+print(f"t(distance, robust) = {b2 / hc1_2:.2f}")</code></pre>
+<pre class="expected-output">kept 18 of 20 data rows
+  line 13: dropped (non-numeric): ['sixty', '4.1', '915']
+  line 21: dropped (non-numeric): ['44', '5.2', '']
+means: size 55.39, distance 6.26, rent 880.61
+corr(size, rent) = 0.971, corr(dist, rent) = 0.039
+Breusch-Pagan: aux R^2 = 0.0211, LM = 0.380 (chi^2_2 5% critical value: 5.99)
+n = 18, R^2 = 0.9894
+intercept b0 = 379.980
+size      b1 = 12.1827  SE = 0.3266  robust SE = 0.3095
+distance  b2 = -27.8152  SE = 3.4495  robust SE = 2.3480
+t(size, robust)     = 39.36
+t(distance, robust) = -11.85</pre>
+<p>Reading the report like an examiner. The cleaning log accounts for both corrupted rows by line number. The exploration table already contains the lesson's punchline: the <em>raw</em> correlation between distance and rent is almost zero (0.039), yet the multiple regression finds a strongly negative distance coefficient (−27.82, robust t = −11.85). No contradiction: bigger flats in this sample sit slightly further out, so in the raw data the size effect masks the distance penalty; holding size fixed, each kilometre from the centre costs about £27.80 of rent. That is Lesson 3's omitted-variable logic running in reverse, live in your own output. The Breusch–Pagan LM of 0.38 is far below 5.99 — no detectable heteroskedasticity, though with \(n = 18\) the test has little power, which is precisely why the robust column is reported anyway (it is valid either way; here the two columns agree closely for size and the conclusions survive both). And \(R^2 = 0.99\) describes fit, not truth: it certifies neither the causal reading nor the sample's cleanliness — the log does the second job, and nothing in this design does the first.</p>
+<p><strong>Production note.</strong> At scale, station 2 becomes <a href="https://pandas.pydata.org/docs/">pandas</a> (<code>read_csv</code> with explicit <code>na_values</code>, then <code>.describe()</code>), and stations 3–6 become <a href="https://www.statsmodels.org/stable/index.html">statsmodels</a> (<code>OLS(...).fit(cov_type="HC1")</code>, plus <code>het_breuschpagan</code>), with <a href="https://numpy.org/doc/stable/">NumPy</a> underneath. Rebuild this exact table with those libraries as your first exercise and demand agreement to machine precision with the hand-rolled numbers above — that agreement, once seen, is what makes the two-line version trustworthy for the rest of the degree.</p>
+
+<h2>Common mistake</h2>
+<div class="box trap">
+<p><strong>Running the regression before auditing the data — and trusting whatever the script prints.</strong> The pipeline's most expensive failures happen at station 2, not station 4: a blank field silently read as zero drags the whole line towards the origin; an <code>"n/a"</code> coerced by a lazy <code>or 0</code> does the same; a rent typed as 96,300 instead of 963 hands one observation enormous leverage over the slope. None of these raise an error in the estimation code — OLS will cheerfully fit garbage to four decimal places. The same failure has a statistical twin: dividing SSR by \(n\) (NumPy's default) instead of \(n-k-1\), which understates every standard error and manufactures significance. Both are cases of applying a correct formula to inputs that violate its preconditions — mistake pattern <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>This is the <strong>conditions-ignored</strong> pattern in its implementation guise: every formula in this module assumes clean, numeric, complete data and a particular degrees-of-freedom convention, and code lets you violate both without a traceback. Self-detection habits: (i) print <code>kept X of Y rows</code> and read it — a project that cannot say how many observations it used is not finished; (ii) scan min/max of every column before estimating, with a one-line sanity range per variable; (iii) run one hand-checkable case through every function you write (the five-flat dataset exists for exactly this); (iv) when a library and your hand formula disagree, suspect a default — <code>ddof</code>, missing-value handling, covariance type — before suspecting the algebra. When a quiz here logs <code>conditions-ignored</code>, revisit which assumption or precondition the formula you used actually carries.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Question written and classified before the file is opened.</li>
+<li>Loader: <code>try/except</code> per row, sanity ranges, printed log, rows in/rows out.</li>
+<li>Explore: means, sds, min/max, correlations (regressors with each other, too).</li>
+<li>Estimate from deviation sums; \(\sum\hat u_i = 0\) and \(R^2 \in [0,1]\) checked.</li>
+<li>One hand-solved test case per function, agreement to four decimals.</li>
+<li>\(s^2 = SSR/(n-k-1)\); Breusch–Pagan; HC1 column reported alongside classical.</li>
+<li>Report carries units, both SE columns, \(n\), \(R^2\) and the cleaning log.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Four flats: sizes \( (30, 45, 60, 75) \) m², rents \( (700, 850, 1010, 1150) \) £. By hand, compute \(S_{xy}\), \(S_{xx}\), \(S_{yy}\), the slope, the intercept and \(R^2\), then state each fitted value and residual.</li>
+<li>A loader applies two rules to a rent file: drop any row where a field fails <code>float()</code>, and drop any row with rent outside \([100, 5000]\). Say what happens to each of these rows and why: (a) <code>"55,4.2,930"</code>; (b) <code>"48,,760"</code>; (c) <code>"62,5.0,-870"</code>; (d) <code>"forty,3.1,715"</code>; (e) <code>"51,6.4,880"</code> duplicated twice in the file.</li>
+<li>For \( x = (32, 47, 54, 68, 75) \), \( y = (655, 835, 900, 1085, 1160) \): estimate the simple regression, compute the residuals, SSR, \(s^2\), the classical standard error of the slope and the t-statistic for \(H_0\!:\beta_1 = 0\), showing every sum.</li>
+<li>In the applied example, the long regression gives \(\hat\beta_1 = 12.1827\) (size) and \(\hat\beta_2 = -27.8152\) (distance), and the slope of distance on size is \(\hat\delta_1 = S_{12}/S_{11} = 164.0722/6826.2778 = 0.024035\). Use the omitted-variable identity from Lesson 3 to predict the slope of the <em>short</em> regression of rent on size alone, and interpret the size of the adjustment.</li>
+<li>The applied example reports \(R^2 = 0.9894\) with \(n = 18\) and \(k = 2\). Compute the adjusted \(R^2 = 1 - (1-R^2)\frac{n-1}{n-k-1}\), and explain in two sentences what neither version of \(R^2\) can certify about the regression.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+<details class="solution"><summary>Solution 1</summary>
+<p><strong>Means.</strong> \(\bar x = (30+45+60+75)/4 = 210/4 = 52.5\); \(\bar y = (700+850+1010+1150)/4 = 3710/4 = 927.5\).</p>
+<p><strong>Deviation sums.</strong> Deviations of \(x\): \((-22.5, -7.5, 7.5, 22.5)\), so \(S_{xx} = 506.25+56.25+56.25+506.25 = 1125\). Deviations of \(y\): \((-227.5, -77.5, 82.5, 222.5)\), so \(S_{yy} = 51756.25 + 6006.25 + 6806.25 + 49506.25 = 114075\) and \(S_{xy} = (-22.5)(-227.5) + (-7.5)(-77.5) + (7.5)(82.5) + (22.5)(222.5) = 5118.75 + 581.25 + 618.75 + 5006.25 = 11325\).</p>
+<p><strong>Coefficients and fit.</strong> \(\hat\beta_1 = 11325/1125 = 10.0667\) £/m²; \(\hat\beta_0 = 927.5 - 10.0667\times52.5 = 927.5 - 528.5 = 399.0\) £. \(R^2 = 11325^2/(1125 \times 114075) = 0.9994\).</p>
+<p><strong>Fitted values and residuals.</strong> \(\hat y = 399 + 10.0667x = (701,\ 852,\ 1003,\ 1154)\); residuals \((-1,\ -2,\ 7,\ -4)\), which sum to zero ✓.</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<p><strong>(a) Kept.</strong> All three fields parse and 930 lies inside the sanity range.</p>
+<p><strong>(b) Dropped by the parser.</strong> The empty middle field makes <code>float("")</code> raise <code>ValueError</code>; the row dies at the first rule with a log line.</p>
+<p><strong>(c) Dropped by the sanity rule.</strong> Every field parses — \(-870\) is a perfectly legal float — so only the range check \([100, 5000]\) catches it. This is why a parser alone is not a validator.</p>
+<p><strong>(d) Dropped by the parser.</strong> <code>float("forty")</code> raises. The tempting repair — typing 40 into the raw file by hand — destroys the audit trail; if the correction is made, it belongs in code with a logged rule, so the analysis stays reproducible.</p>
+<p><strong>(e) Both copies kept</strong> — the stated rules say nothing about duplicates. That is a gap in the loader, not a licence: a duplicated observation double-weights one flat. A production loader would flag exact duplicates and log a decision either way.</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<p><strong>Step 1 — means.</strong> \(\bar x = (32+47+54+68+75)/5 = 276/5 = 55.2\); \(\bar y = (655+835+900+1085+1160)/5 = 4635/5 = 927\).</p>
+<p><strong>Step 2 — deviation sums.</strong> Deviations of \(x\): \((-23.2, -8.2, -1.2, 12.8, 19.8)\), so \(S_{xx} = 538.24 + 67.24 + 1.44 + 163.84 + 392.04 = 1162.8\). Cross-products with the \(y\)-deviations \((-272, -92, -27, 158, 233)\): \(6310.4 + 754.4 + 32.4 + 2022.4 + 4613.4 = 13733\), so \(S_{xy} = 13733\).</p>
+<p><strong>Step 3 — coefficients.</strong> \(\hat\beta_1 = 13733/1162.8 = 11.8103\); \(\hat\beta_0 = 927 - 11.8103\times55.2 = 275.0722\).</p>
+<p><strong>Step 4 — residuals and SSR.</strong> Fitted values \( (653.00,\ 830.16,\ 912.83,\ 1078.17,\ 1160.84) \); residuals \( (2.00,\ 4.84,\ -12.83,\ 6.83,\ -0.84) \), summing to zero ✓. \(SSR = 239.35\).</p>
+<p><strong>Step 5 — inference.</strong> \(s^2 = 239.35/(5-2) = 79.78\); \(\operatorname{SE}(\hat\beta_1) = \sqrt{79.78/1162.8} = 0.2619\); \(t = 11.8103/0.2619 = 45.09\). With \(df = 3\) the 5% critical value is 3.182, so the slope is overwhelmingly significant — though with five observations the honest emphasis is the mechanics, not the verdict.</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p><strong>The identity.</strong> Short slope \(=\) long slope on size \(+\) (coefficient on the omitted variable) \(\times\) (slope of the omitted variable on the included one):</p>
+$$ \hat\beta_{\text{short}} = \hat\beta_1 + \hat\beta_2\,\hat\delta_1 = 12.1827 + (-27.8152)(0.024035) = 12.1827 - 0.6685 = 11.5142 . $$
+<p><strong>Check and interpretation.</strong> Running the short regression directly on the 18 cleaned rows gives \(S_{1y}/S_{11} = 11.5141\) — agreement to the last displayed decimal (the 0.0001 gap is four-decimal rounding; in full precision the identity is exact in-sample), which makes it a free bug-check for the pipeline. The adjustment is small (about 5% of the slope) because size and distance are only mildly correlated here (\(r = 0.25\)): omitting distance blends a little of its £−27.8/km penalty into the size coefficient. When you meet a coefficient that moves a lot as a control enters, this same arithmetic tells you exactly why.</p>
+</details>
+<details class="solution"><summary>Solution 5</summary>
+<p><strong>Computation.</strong></p>
+$$ \bar R^2 = 1 - (1 - 0.9894)\times\frac{18-1}{18-2-1} = 1 - 0.0106\times\frac{17}{15} = 1 - 0.0120 = 0.9880 . $$
+<p><strong>What neither number certifies.</strong> Both versions measure in-sample fit: how much of the rent variation the two regressors track in these 18 flats, with \(\bar R^2\) charging a small penalty per parameter. Neither says the coefficients are unbiased (that is the zero-conditional-mean assumption, which no fit statistic can test), and neither says the data were clean — a mis-keyed rent can push \(R^2\) up while corrupting the slope. Fit, identification and data quality are three separate audits.</p>
+</details>
+
+<h2>Coding tasks</h2>
+<p><strong>Small task.</strong> Wrap the simple example in a reusable function <code>simple_ols(x, y)</code> returning <code>(b0, b1)</code>, test it on the five-flat data, verify the residuals sum to zero, and predict the rent of a 60 m² flat.</p>
+<details class="solution"><summary>Small task — solution</summary>
+<pre><code>def simple_ols(x, y):
+    """Return (intercept, slope) of the OLS line of y on x."""
+    n = len(x)
+    mean_x = sum(x) / n
+    mean_y = sum(y) / n
+    Sxy = sum((a - mean_x) * (b - mean_y) for a, b in zip(x, y))
+    Sxx = sum((a - mean_x) ** 2 for a in x)
+    b1 = Sxy / Sxx
+    b0 = mean_y - b1 * mean_x
+    return b0, b1
+
+size = [25, 40, 55, 70, 85]
+rent = [620, 780, 950, 1100, 1280]
+b0, b1 = simple_ols(size, rent)
+print(f"b0 = {b0:.4f}   b1 = {b1:.4f}")
+resid = [y - (b0 + b1 * x) for x, y in zip(size, rent)]
+print(f"sum of residuals = {sum(resid):.10f}")
+print(f"prediction for 60 m^2: {b0 + b1 * 60:.2f}")</code></pre>
+<pre class="expected-output">b0 = 344.6667   b1 = 10.9333
+sum of residuals = 0.0000000000
+prediction for 60 m^2: 1000.67</pre>
+<p>The zero residual sum is the first normal equation from Lesson 2 holding by construction — printing it costs nothing and catches sign slips instantly. The prediction is a within-range interpolation (\(60\) lies inside \([25, 85]\)); quoting the same line at 200 m² would be extrapolation the data never saw.</p>
+</details>
+<p><strong>Medium task.</strong> Using the 18 cleaned rows of the applied example, run the <em>short</em> regression of rent on size alone, then verify the omitted-variable identity numerically: short slope \(=\) long slope \(+\) \(\hat\beta_2 \times \hat\delta_1\), where \(\hat\delta_1\) is the slope of distance on size. (Hint: every ingredient is a ratio of deviation sums you have already computed.)</p>
+<details class="solution"><summary>Medium task — solution</summary>
+<pre><code># rows: the 18 cleaned (size, distance, rent) tuples from the applied example
+x1 = [r[0] for r in rows]
+x2 = [r[1] for r in rows]
+y  = [r[2] for r in rows]
+
+def mean(v): return sum(v) / len(v)
+def dev(v):
+    m = mean(v)
+    return [x - m for x in v]
+
+d1, d2, dy = dev(x1), dev(x2), dev(y)
+S11 = sum(a * a for a in d1)
+S22 = sum(b * b for b in d2)
+S12 = sum(a * b for a, b in zip(d1, d2))
+S1y = sum(a * c for a, c in zip(d1, dy))
+S2y = sum(b * c for b, c in zip(d2, dy))
+
+D = S11 * S22 - S12 ** 2
+b1_long = (S22 * S1y - S12 * S2y) / D      # size, controlling distance
+b2_long = (S11 * S2y - S12 * S1y) / D      # distance, controlling size
+b_short = S1y / S11                        # size alone
+delta   = S12 / S11                        # slope of distance on size
+
+print(f"long  b1 = {b1_long:.4f}   b2 = {b2_long:.4f}")
+print(f"short b1 = {b_short:.4f}")
+print(f"delta (distance on size) = {delta:.4f}")
+print(f"b2 * delta = {b2_long * delta:.4f}")
+print(f"long b1 + b2*delta = {b1_long + b2_long * delta:.4f}")</code></pre>
+<pre class="expected-output">long  b1 = 12.1827   b2 = -27.8152
+short b1 = 11.5141
+delta (distance on size) = 0.0240
+b2 * delta = -0.6685
+long b1 + b2*delta = 11.5141</pre>
+<p>The identity closes: adding \(\hat\beta_2\hat\delta_1 = -0.6685\) to the long slope reproduces the short slope, 11.5141, to the displayed precision. This is Lesson 3's algebra as executable code — and the standing advice from that lesson applies: whenever a coefficient shifts as a control enters your project, compute \(\hat\beta_2\hat\delta_1\) and confirm the shift is accounted for.</p>
+</details>
+<p><strong>Challenge task.</strong> Verify the Frisch–Waugh–Lovell theorem on the applied data: residualise size on distance, regress rent on the residualised size (no other regressor), and confirm the slope equals the multiple-regression coefficient \(12.1827\). Try it in the runner, then check against the solution.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="16">rows = [(85,9.6,1146),(85,6.0,1270),(52,2.7,963),(88,7.2,1218),
+        (40,5.4,691),(39,6.3,722),(33,6.9,594),(85,7.5,1228),
+        (48,7.2,782),(36,1.4,769),(58,6.9,903),(69,5.3,1049),
+        (57,7.3,883),(28,7.6,521),(63,4.9,1034),(38,8.0,611),
+        (57,6.0,862),(36,6.5,605)]
+x1 = [r[0] for r in rows]
+x2 = [r[1] for r in rows]
+y  = [r[2] for r in rows]
+
+def mean(v): return sum(v) / len(v)
+
+# your FWL steps here:
+# 1) regress size on distance, keep the residuals x1_tilde
+# 2) regress rent on x1_tilde; print the slope
+print(mean(x1), mean(x2), mean(y))   # a first data point to build on</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<details class="solution"><summary>Challenge task — solution</summary>
+<pre><code>def mean(v): return sum(v) / len(v)
+def dev(v):
+    m = mean(v)
+    return [x - m for x in v]
+
+d1, d2, dy = dev(x1), dev(x2), dev(y)
+S11 = sum(a * a for a in d1)
+S22 = sum(b * b for b in d2)
+S12 = sum(a * b for a, b in zip(d1, d2))
+S1y = sum(a * c for a, c in zip(d1, dy))
+S2y = sum(b * c for b, c in zip(d2, dy))
+
+# Step 1: residualise size on distance
+g = S12 / S22                          # slope of size on distance
+x1t = [a - g * b for a, b in zip(d1, d2)]
+
+# Step 2: regress rent on the residualised size
+num = sum(t * c for t, c in zip(x1t, dy))
+den = sum(t * t for t in x1t)
+print(f"FWL slope = {num / den:.4f}")
+
+# Compare with the direct two-regressor formula
+D = S11 * S22 - S12 ** 2
+print(f"multiple-regression b1 = {(S22 * S1y - S12 * S2y) / D:.4f}")</code></pre>
+<pre class="expected-output">FWL slope = 12.1827
+multiple-regression b1 = 12.1827</pre>
+<p>The two routes agree to four decimals, which is the theorem: a multiple-regression coefficient is the simple slope on the part of that regressor left after removing the other regressors. Beyond elegance, this is the practical route to robust standard errors in multiple regression (the applied example used it), and — because deviations are already used — the residualised series needs no de-meaning of \(y\): the covariance with \(dy\) suffices.</p>
+</details>
+
+<h2>Debugging task</h2>
+<p>This script is meant to print the slope and its classical standard error, but it crashes — and even once the crash is fixed, the standard error it prints is wrong. Find both bugs, fix them, and state the correct output.</p>
+<pre><code>RAW = """size,rent
+32,655
+47,835
+54,900
+68,1085
+75,1160"""
+
+def load(raw):
+    rows = []
+    for line in raw.strip().split("\n"):
+        size, rent = (float(p) for p in line.split(","))
+        rows.append((size, rent))
+    return rows
+
+def slope_se(rows):
+    x = [r[0] for r in rows]
+    y = [r[1] for r in rows]
+    n = len(x)
+    mx, my = sum(x) / n, sum(y) / n
+    Sxx = sum((a - mx) ** 2 for a in x)
+    Sxy = sum((a - mx) * (b - my) for a, b in zip(x, y))
+    b1 = Sxy / Sxx
+    b0 = my - b1 * mx
+    resid = [b - (b0 + b1 * a) for a, b in zip(x, y)]
+    s2 = sum(e * e for e in resid) / n
+    return b1, (s2 / Sxx) ** 0.5
+
+rows = load(RAW)
+b1, se = slope_se(rows)
+print(f"slope {b1:.4f}   SE {se:.4f}")</code></pre>
+<details class="solution"><summary>Debugging task — solution</summary>
+<p><strong>Bug 1 — the crash.</strong> The loop iterates over <em>every</em> line, including the header, so the first iteration attempts <code>float("size")</code> and raises <code>ValueError: could not convert string to float: 'size'</code>. Fix: skip the header with <code>raw.strip().split("\n")[1:]</code> (or a <code>try/except</code> that logs, as the lesson's loaders do — better, because it also survives corrupted data rows).</p>
+<p><strong>Bug 2 — the wrong divisor.</strong> <code>s2</code> divides the SSR by \(n\). The residual variance estimator must charge for the two estimated parameters: \(s^2 = SSR/(n-2)\). Dividing by \(n\) understates \(s^2\) by the factor \((n-2)/n = 3/5\) here, and hence understates the SE by \(\sqrt{5/3} = 1.291\) — every t-statistic built on it would be about 29% too large. This is the <code>conditions-ignored</code> divisor trap from the common-mistake box, hiding in one character.</p>
+<pre><code>def slope_se(rows):
+    x = [r[0] for r in rows]
+    y = [r[1] for r in rows]
+    n = len(x)
+    mx, my = sum(x) / n, sum(y) / n
+    Sxx = sum((a - mx) ** 2 for a in x)
+    Sxy = sum((a - mx) * (b - my) for a, b in zip(x, y))
+    b1 = Sxy / Sxx
+    b0 = my - b1 * mx
+    resid = [b - (b0 + b1 * a) for a, b in zip(x, y)]
+    s2 = sum(e * e for e in resid) / (n - 2)     # n - 2, not n
+    return b1, (s2 / Sxx) ** 0.5
+
+rows = load(RAW)          # load() now skips the header line
+b1, se = slope_se(rows)
+print(f"slope {b1:.4f}   SE {se:.4f}")</code></pre>
+<pre class="expected-output">slope 11.8103   SE 0.2619</pre>
+<p>Sanity checks on the corrected numbers: they match Practice question 3's hand computation exactly (\(SSR = 239.35\), \(s^2 = 79.78\)), and the buggy version would have printed SE 0.2029 — plausible-looking, which is exactly why divisor bugs survive code review unless a hand-checked case guards the function.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l07-check",
+  "title": "Confidence check: the regression project in Python",
+  "questions": [
+    { "type": "numeric",
+      "q": "Your Breusch–Pagan auxiliary regression of squared residuals on the \\(k = 2\\) regressors gives \\(R^2_{\\hat u^2} = 0.15\\) with \\(n = 40\\). Compute the LM statistic.",
+      "answer": 6, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\text{LM} = n \\cdot R^2_{\\hat u^2} = 40 \\times 0.15 = 6\\). Compared with the \\(\\chi^2_2\\) 5% critical value of 5.99, this rejects homoskedasticity — only just, which is itself worth saying in the report." },
+    { "type": "mc",
+      "q": "A numeric column in the raw file contains the entry \"sixty\". The loader should:",
+      "choices": ["Coerce it to 0 so that no observations are lost",
+                  "Drop the row and print a log line recording the line number and the offending field",
+                  "Edit the raw file by hand, replacing \"sixty\" with 60",
+                  "Stop the analysis: a file with any bad row cannot be used"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "conditions-ignored", null],
+      "explain": "Coercing to 0 injects a fake observation that drags the fit towards the origin — the formulas assume the data are real, and a silent 0 violates that precondition. Editing the raw file destroys the audit trail; refusing to proceed is unnecessary when the decision can be made in code and logged. Drop (or repair by an explicit, logged rule) and count rows in versus rows out." },
+    { "type": "numeric",
+      "q": "A slope estimate is 3.9 with HC1 robust standard error 1.5. Compute the robust t statistic for \\(H_0\\!:\\beta_1 = 0\\).",
+      "answer": 2.6, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "\\(t = 3.9/1.5 = 2.6\\). Since \\(2.6 > 1.96\\), reject at the 5% level in a large sample — using the robust SE changes the ruler, not the arithmetic of the test." },
+    { "type": "mc",
+      "q": "Your report script switches from classical to HC1 robust standard errors. Which printed numbers change?",
+      "choices": ["The coefficients and the standard errors",
+                  "The standard errors, t statistics and confidence intervals only — coefficients, fitted values and \\(R^2\\) are identical",
+                  "Only \\(R^2\\), because the residuals are reweighted",
+                  "Nothing changes unless the Breusch–Pagan test has rejected first"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "conditions-ignored", "conditions-ignored"],
+      "explain": "The robust formula re-estimates the sampling variance of the same OLS coefficients; the minimisation problem, its solution, the fitted values and \\(R^2\\) are untouched. And robust SEs are valid under homoskedasticity too, so no prior test result is required to justify reporting them." },
+    { "type": "mc",
+      "q": "You compute the slope's standard error as \\(\\sqrt{\\text{np.var(resid)}/S_{xx}}\\) with NumPy's default settings, \\(n = 18\\), \\(k = 2\\). The result is:",
+      "choices": ["Understated, because np.var divides by \\(n\\) while the estimator requires \\(n-k-1\\)",
+                  "Overstated, because np.var divides by \\(n-1\\)",
+                  "Correct, because the two divisors agree once \\(n \\ge 30\\)",
+                  "Wrong in a way that also changes the slope estimate"],
+      "answer": 0,
+      "patterns": [null, "sign-error", "conditions-ignored", "conditions-ignored"],
+      "explain": "np.var uses divisor \\(n\\) unless ddof is passed; the residual-variance estimator needs \\(SSR/(n-k-1)\\). With \\(n = 18\\), \\(k = 2\\) the SE is understated by the factor \\(\\sqrt{18/15} \\approx 1.10\\) — about 10%, at any sample size a bias, and never something that touches the slope itself, which uses no variance estimate." }
+  ]
+}
+</script>
+</div>
+
+<h2>How to explain it in an interview</h2>
+<p>"Given a raw file, I'd build the project in stages and verify one number per stage by hand. First validate: parse defensively, drop or repair with a logged rule, and report rows in versus rows out — a silently coerced field corrupts the fit without an error. Then explore before estimating: means, ranges and the correlations among the regressors, which tell me in advance whether simple and multiple regression will disagree. Estimation itself is just deviation sums — slope is S-xy over S-xx, and the two-regressor case is the same sums through Cramer's rule — with residuals summing to zero as the built-in check. For inference I compute the residual variance with the n-minus-k-minus-one divisor, run Breusch–Pagan, and report robust standard errors alongside classical ones by default; the coefficients never change, only the precision claims. And I'd cross-check the whole table against statsmodels with HC1 before trusting either — agreement between a hand-rolled pipeline and the library is what certifies both."</p>
+
+<h2>Project connection</h2>
+<p>This lesson is the module's project seed: extend the applied example by swapping in a real dataset — for instance a macro or housing series from <a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED</a> — rebuilding the cleaning log, the two-column standard-error table and the Breusch–Pagan verdict, then reproducing the whole report in pandas and statsmodels. The wider catalogue lives on the <a href="../../../projects.html">projects page</a>.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-08-causality-preview.html">Causality preview: RCTs and difference-in-differences intuition</a> — the designs that earn the causal language this project deliberately avoided. Previous: <a href="lesson-06-heteroskedasticity.html">Heteroskedasticity and robust inference</a>. Then return to <a href="../../../plan.html">your main plan</a> to log progress and let the readiness engine update your route.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l07">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

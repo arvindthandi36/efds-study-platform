@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Causality preview: RCTs and difference-in-differences intuition — EFDS Companion</title>
+<meta name="description" content="Potential outcomes and selection bias made precise, why randomisation kills selection bias by design, and the difference-in-differences estimator with its parallel-trends assumption — worked through the minimum-wage evidence.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-08-causality-preview" data-page-title="Causality preview" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html">
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Causality preview: RCTs and difference-in-differences intuition</h1>
+<p class="lesson-meta">Econometrics 1 · Lesson 8 of 8 · ~45 minutes</p>
+
+<h2>Learning objective</h2>
+<p>By the end of this lesson you can write any observed group difference as a causal effect plus selection bias using potential-outcomes notation, explain exactly which term randomisation eliminates and why, compute a difference-in-differences estimate from a two-by-two table and from its regression form, and state — and probe — the parallel-trends assumption that the whole design rests on.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies your <strong>statistics</strong> topic (conditional expectation, differences of sample means and their standard errors) and completes the <strong>econometrics</strong> strand of this module: it makes precise the selection-bias idea that <a href="lesson-01-regression-question.html">Lesson 1</a> introduced informally, and it reuses the interaction machinery of <a href="lesson-05-functional-form.html">Lesson 5</a> — the difference-in-differences estimator is nothing but a coefficient on a dummy interaction.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>This is the door the whole module has been walking towards. Econometrics 2 spends most of its time on causal designs — instrumental variables, regression discontinuity, panel methods — and every one of them is a different answer to the single problem this lesson formalises: treated and untreated units differ for reasons other than the treatment. The stakes are not academic. Whether a minimum-wage rise cost jobs, whether a training scheme raised earnings, whether a trading-venue rule change moved liquidity — each is a difference-in-differences question, and the minimum-wage version reshaped a policy debate that had run for decades. In data-science roles the same logic appears as A/B testing (an RCT by another name) and as "natural experiments" mined from product rollouts; interviewers probe whether a candidate can say precisely why randomisation licenses causal language and what replaces it when you cannot randomise.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-regression-question.html">The regression question: correlation is not causation</a> — the descriptive/predictive/causal taxonomy and confounding.</li>
+<li><a href="lesson-04-inference.html">Inference: standard errors, t-tests and confidence intervals</a> — the standard error of a difference in means.</li>
+<li><a href="lesson-05-functional-form.html">Functional form: logs, dummies and interactions</a> — dummy variables and interaction terms.</li>
+<li>Conditional expectation from your statistics foundations.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l08"></div>
+
+<h2>Intuitive explanation</h2>
+<p>For every person in a job-training study, imagine two parallel lives: earnings <em>with</em> the training, and earnings <em>without</em> it. The causal effect of the training on that person is the gap between the two lives. The fundamental problem of causal inference is that you only ever observe one life per person — the other is a counterfactual, forever missing. Every causal method is a strategy for filling in the missing life with someone else's observed one.</p>
+<p>The naive strategy — compare average earnings of people who took the training with those who did not — fills in the counterfactual with the wrong people. Those who sign up for training differ from those who do not: in motivation, in job prospects, in how badly they needed help. The observed gap therefore mixes two things: the effect of the training on the trained, plus the gap that would have existed anyway. That second term is <strong>selection bias</strong>, and Lesson 1's whole warning compresses into one line of algebra below.</p>
+<p><strong>Randomisation</strong> solves the problem by brute force: if a coin decides who gets the treatment, the treated and untreated groups are statistically identical in every respect — measured and unmeasured — before treatment. The untreated group's average is then a valid stand-in for the treated group's missing life, and the simple difference in means <em>is</em> the causal effect (up to sampling noise, which Lesson 4's tools quantify).</p>
+<p>When you cannot randomise — no one assigns minimum wages by coin flip — <strong>difference-in-differences</strong> borrows the next best thing: a control group's <em>trend</em>. The treated group's before–after change includes both the treatment effect and whatever would have happened anyway; the control group's change estimates the "anyway" part; subtracting one change from the other isolates the effect. The price of this trick is an assumption you can never fully verify: that without the treatment, both groups would have moved in parallel.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Potential outcomes.</strong> For unit \(i\) with treatment indicator \(D_i \in \{0,1\}\), let \(Y_{1i}\) be the outcome if treated and \(Y_{0i}\) if not. The observed outcome is \(Y_i = Y_{0i} + D_i\,(Y_{1i} - Y_{0i})\); the individual causal effect \(Y_{1i} - Y_{0i}\) is never observed for anyone.</p>
+<p><strong>The decomposition.</strong> The observed difference in group means obeys, exactly and always,</p>
+$$ E[Y \mid D=1] - E[Y \mid D=0] \;=\; \underbrace{E[Y_1 - Y_0 \mid D=1]}_{\text{average effect on the treated}} \;+\; \underbrace{E[Y_0 \mid D=1] - E[Y_0 \mid D=0]}_{\text{selection bias}} . $$
+<p><strong>Randomisation.</strong> If \(D\) is assigned independently of \((Y_0, Y_1)\), then \(E[Y_0 \mid D=1] = E[Y_0 \mid D=0]\): the selection-bias term is zero by design, and the difference in means identifies the average treatment effect.</p>
+<p><strong>Difference-in-differences.</strong> With groups \(T\) (treated) and \(C\) (control) observed before and after treatment,</p>
+$$ \hat\delta_{DiD} \;=\; \big(\bar y_{T,\text{post}} - \bar y_{T,\text{pre}}\big) \;-\; \big(\bar y_{C,\text{post}} - \bar y_{C,\text{pre}}\big) , $$
+<p>identical to the coefficient \(\delta\) on the interaction in the regression</p>
+$$ y \;=\; \beta_0 + \beta_1\,\text{Treat} + \beta_2\,\text{Post} + \delta\,(\text{Treat}\times\text{Post}) + u . $$
+<p><strong>Parallel trends.</strong> The identifying assumption: absent treatment, the treated group's mean outcome would have changed by the same amount as the control group's, \( E[Y_0^{\text{post}} - Y_0^{\text{pre}} \mid T] = E[Y_0^{\text{post}} - Y_0^{\text{pre}} \mid C] \). It is untestable directly (it concerns a counterfactual); pre-treatment trend comparisons make it more or less plausible, never certain.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Match the design to the situation:</p>
+<ul>
+<li>Assignment by explicit randomisation (a trial, an A/B test) → difference in means is causal; your only remaining jobs are balance checks and Lesson 4 inference.</li>
+<li>Units chose their own treatment → the decomposition applies; name the likely sign of \(E[Y_0\mid D=1]-E[Y_0\mid D=0]\) before quoting any gap.</li>
+<li>A policy hits one group at a known date while a comparable group escapes it → difference-in-differences territory; immediately ask "what is the control group, and would its trend have matched?"</li>
+<li>Two periods, one group only ("employment fell after the policy") → not a design at all: the before–after change is effect plus trend, inseparably.</li>
+<li>One period, two groups ("the treated state employs fewer people than the control state") → contaminated by permanent level differences between the groups; DiD exists precisely to remove these.</li>
+</ul>
+
+<h2>Formula / method</h2>
+<div class="box method">
+<p><strong>Interrogating a causal claim — the routine:</strong></p>
+<ol>
+<li>Write the two potential outcomes and the decomposition for the comparison being quoted.</li>
+<li>If randomised: check balance on pre-treatment variables (differences should be small relative to their standard errors), then compute the difference in means and its standard error \( \sqrt{s_1^2/n_1 + s_0^2/n_0} \), and test with Lesson 4's machinery.</li>
+<li>If not randomised: sign the selection bias with a concrete story, as in Lesson 1.</li>
+<li>For DiD: lay out the two-by-two table of group means; compute both within-group changes; subtract. Map the four cells onto \(\beta_0,\ \beta_0+\beta_1,\ \beta_0+\beta_2,\ \beta_0+\beta_1+\beta_2+\delta\) and confirm the interaction coefficient reproduces the table calculation.</li>
+<li>Probe parallel trends: plot or tabulate pre-treatment periods; run a placebo DiD on years when nothing happened; ask what shocks hit one group only.</li>
+<li>Report the estimate with a robust standard error (Lesson 6) and language matched to the design's strength.</li>
+</ol>
+</div>
+
+<h2>Simple example: decomposing an observed gap</h2>
+<p><strong>Question.</strong> Workers who chose a training programme earn £520 a week on average afterwards; non-participants earn £500. A survey of pre-programme circumstances convinces you that, had they not trained, participants would have earned about £515 anyway (they were more experienced and better connected). Decompose the observed gap.</p>
+<p><strong>Step 1 — the observed difference.</strong> \( E[Y\mid D=1] - E[Y\mid D=0] = 520 - 500 = 20 \).</p>
+<p><strong>Step 2 — the selection-bias term.</strong> \( E[Y_0\mid D=1] - E[Y_0\mid D=0] = 515 - 500 = 15 \).</p>
+<p><strong>Step 3 — the effect on the treated, by subtraction.</strong> \( E[Y_1 - Y_0 \mid D=1] = 20 - 15 = 5 \).</p>
+<p><strong>Check.</strong> Effect plus bias: \( 5 + 15 = 20 \) ✓ — the decomposition is an identity, so the pieces must reassemble exactly.</p>
+<p><strong>Interpretation.</strong> Three-quarters of the advertised £20 gap is selection: the programme attracted people who were going to do better anyway. The causal effect on participants is about £5 a week. Notice what made the decomposition computable here: an outside estimate of the counterfactual \(E[Y_0\mid D=1]\). That number is exactly what data on \((Y, D)\) alone can never supply — which is why designs, not sample sizes, are the currency of causal work.</p>
+
+<h2>Intermediate example: a randomised experiment, start to finish</h2>
+<p><strong>Question.</strong> A university randomises 200 struggling students: 100 are offered weekly tutoring (treatment), 100 are not (control). After one term, exam scores give: treated mean 72, control mean 69, each group with sample standard deviation 10. Ages at baseline: treated mean 34.8, control mean 35.1, sd 8 in each group. Analyse the trial.</p>
+<p><strong>Step 1 — balance check on a pre-treatment variable.</strong> Age difference \( = 34.8 - 35.1 = -0.3 \); its standard error is \( \sqrt{8^2/100 + 8^2/100} = \sqrt{1.28} = 1.131 \), so \( t = -0.3/1.131 = -0.27 \). Far below 2: the groups look as alike as coin flips should make them. (Balance checks can only ever fail to alarm; they are a smoke detector, not a proof.)</p>
+<p><strong>Step 2 — the treatment effect estimate.</strong> Because assignment was random, selection bias is zero by design and the difference in means is the estimate: \( 72 - 69 = 3 \) points.</p>
+<p><strong>Step 3 — its standard error.</strong></p>
+$$ \operatorname{SE} = \sqrt{\frac{s_1^2}{n_1} + \frac{s_0^2}{n_0}} = \sqrt{\frac{100}{100} + \frac{100}{100}} = \sqrt{2} = 1.414 . $$
+<p><strong>Step 4 — test and interval.</strong> \( t = 3/1.414 = 2.12 &gt; 1.96 \): reject a zero effect at the 5% level. The 95% confidence interval is \( 3 \pm 1.96\times1.414 = [0.23,\ 5.77] \) points.</p>
+<p><strong>Step 5 — interpret with Lesson 4's discipline.</strong> The design earns the causal verb — tutoring <em>raised</em> scores by about 3 points on average — but the interval is wide: anything from a trivial quarter-point to a hefty six points is compatible with the data. Statistical significance settled the sign, not the size; a report should say both. One more caution survives even randomisation: the estimate applies to students who <em>were offered</em> tutoring in this population — generalising beyond them is an extra step, not a free one.</p>
+
+<h2>Difficult example: difference-in-differences three ways</h2>
+<p><strong>Question.</strong> A region introduces a hiring subsidy; a neighbouring region does not. Average new hires per firm:</p>
+<table>
+  <thead><tr><th></th><th>Before</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>Treated region</td><td>12.0</td><td>15.5</td></tr>
+    <tr><td>Control region</td><td>11.0</td><td>13.0</td></tr>
+  </tbody>
+</table>
+<p>Estimate the subsidy's effect, and show the regression that produces the same number.</p>
+<p><strong>Step 1 — the two naive answers, and their diseases.</strong> Before–after on the treated region alone: \( 15.5 - 12.0 = 3.5 \) — but hiring was rising everywhere (the control went up too), so 3.5 bundles the effect with the common trend. Post-period cross-section: \( 15.5 - 13.0 = 2.5 \) — but the regions differed before the policy existed (12.0 versus 11.0), so 2.5 bundles the effect with a permanent level gap.</p>
+<p><strong>Step 2 — the double difference removes both.</strong></p>
+$$ \hat\delta_{DiD} = (15.5 - 12.0) - (13.0 - 11.0) = 3.5 - 2.0 = 1.5 . $$
+<p>The control's change (2.0) estimates the common trend; subtracting it from the treated change (3.5) leaves 1.5 extra hires per firm attributable to the subsidy — <em>if</em> trends would have been parallel.</p>
+<p><strong>Step 3 — the regression form.</strong> Fit \( y = \beta_0 + \beta_1\text{Treat} + \beta_2\text{Post} + \delta\,(\text{Treat}\times\text{Post}) + u \) on the firm-level data. The four cell means map onto the coefficients exactly:</p>
+<ul>
+<li>Control, before: \( \beta_0 = 11.0 \)</li>
+<li>Treated, before: \( \beta_0 + \beta_1 = 12.0 \Rightarrow \beta_1 = 1.0 \) (the permanent level gap)</li>
+<li>Control, after: \( \beta_0 + \beta_2 = 13.0 \Rightarrow \beta_2 = 2.0 \) (the common trend)</li>
+<li>Treated, after: \( \beta_0 + \beta_1 + \beta_2 + \delta = 15.5 \Rightarrow \delta = 15.5 - 11.0 - 1.0 - 2.0 = 1.5 \) ✓</li>
+</ul>
+<p><strong>Step 4 — why the regression is the better vehicle.</strong> Identical point estimate, but the regression also delivers a standard error for \(\delta\) (robust, per Lesson 6), accepts additional controls, and extends to many periods and many regions. Note the reading discipline from Lesson 5: \(\delta\) — the interaction coefficient — is the effect; \(\beta_1\) is a pre-existing difference and \(\beta_2\) is the trend, and quoting either of those as "the effect" reproduces exactly the two naive answers of Step 1.</p>
+
+<h2>Applied EFDS example: the minimum-wage debate</h2>
+<p><strong>Question.</strong> In April 1992 New Jersey raised its minimum wage from $4.25 to $5.05; neighbouring eastern Pennsylvania did not. Card and Krueger surveyed fast-food restaurants in both states before and after. Full-time-equivalent employment per store (their figures rounded to one decimal): New Jersey 20.4 before, 21.0 after; Pennsylvania 23.3 before, 21.2 after. Textbook theory predicted the wage rise should cut New Jersey's employment. What do the data say?</p>
+<p><strong>Step 1 — the naive readings first.</strong> Cross-section after the change: New Jersey stores employ \( 21.0 - 21.2 = -0.2 \) fewer workers than Pennsylvania's — but they also employed \( 20.4 - 23.3 = -2.9 \) fewer <em>before</em> the law changed, so levels tell you about the states, not the policy. Before–after on New Jersey alone: \( +0.6 \) — but Pennsylvania shows the period's common shock: \( 21.2 - 23.3 = -2.1 \), a general downturn in fast-food employment.</p>
+<p><strong>Step 2 — difference-in-differences.</strong></p>
+$$ \hat\delta_{DiD} = (21.0 - 20.4) - (21.2 - 23.3) = 0.6 - (-2.1) = 2.7 . $$
+<p>Relative to the trend its neighbour experienced, New Jersey's employment <em>rose</em> by about 2.7 full-time-equivalent jobs per store after the minimum-wage increase — the opposite sign to the textbook prediction. Card and Krueger's regression-adjusted estimate was essentially the same, about 2.76 with a standard error of about 1.36: a t-statistic of \( 2.76/1.36 \approx 2.03 \), just clearing the 5% bar. The magnitude is modest and the precision limited; the finding's force was never "employment boomed" but "the predicted fall is not there".</p>
+<p><strong>Step 3 — interrogate the assumption, because everything rests on it.</strong> Parallel trends here says: had New Jersey not raised its wage, its fast-food employment would have fallen by the same 2.1 jobs per store as Pennsylvania's. Supporting arguments: neighbouring labour markets, same industry, same period, similar demand conditions. Threats: any New Jersey-specific shock in 1992 (a state recession ending, a demand shift) would masquerade as a policy effect. This is why the design's credibility work — pre-period trends, placebo comparisons, alternative control groups — occupies most of the original paper and of the thirty years of replication that followed.</p>
+<p><strong>Step 4 — what this example is doing in a finance-and-data-science degree.</strong> The identical template evaluates a trading-venue rule change against unaffected venues, a platform feature rolled out in some regions, a regulation hitting some banks and not others. The two-by-two table, the interaction regression, the parallel-trends interrogation: transferable without modification. The <a href="../../../projects.html#did-policy-evaluation">module's capstone project</a> re-runs this very study on the original store-level data.</p>
+
+<h2>Common mistake</h2>
+<div class="box trap">
+<p><strong>Reading a before–after change as the causal effect.</strong> "Employment rose 0.6 after the minimum-wage increase, so the policy created jobs" — or, symmetrically, "the patient improved after the drug, so the drug worked". A single group's change over time is the treatment effect <em>plus everything else that happened in between</em>: seasonality, macro shocks, regression to the mean, ageing. The counterfactual "what would have happened anyway" has been silently filled in with "nothing", which is an assumption, not a fact — and usually a false one. The twin error at the two-group, one-period margin: reading a cross-sectional gap as an effect while ignoring pre-existing level differences. Both are the <code>causal-misinterpretation</code> pattern; DiD exists precisely because each single difference is contaminated in a different way.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>Why does this mistake feel so natural? Because time order mimics causation: the change came after the policy, and narrative instinct converts "after" into "because". The pattern id to log is <code>causal-misinterpretation</code>, and the self-checks extend Lesson 1's list to designs:</p>
+<ul>
+<li><strong>Name the counterfactual out loud.</strong> Every causal sentence implies one; if yours is "things would have stayed exactly as they were", justify that against a control group's actual change.</li>
+<li><strong>Count your differences.</strong> One difference (over time, or across groups) almost never identifies an effect in observational data; ask what the second difference would be, and what assumption makes it sufficient.</li>
+<li><strong>Attack your own parallel trends.</strong> List shocks that hit the treated group only, in the treatment window. If you cannot rule the list down to implausibility, the estimate is an argument, not a measurement.</li>
+</ul>
+
+<h2>Universal checklist</h2>
+<ol>
+<li>Write the decomposition: observed gap \(=\) effect on treated \(+\) selection bias.</li>
+<li>Randomised? → balance check, difference in means, SE \( \sqrt{s_1^2/n_1 + s_0^2/n_0} \), Lesson 4 inference.</li>
+<li>Not randomised? → sign the selection bias with a concrete story before quoting the gap.</li>
+<li>Policy with a control group? → two-by-two table; \(\hat\delta_{DiD} = \Delta_T - \Delta_C\); map cells to the interaction regression.</li>
+<li>Probe parallel trends: pre-trends, placebos, treated-only shocks.</li>
+<li>Robust standard errors on \(\delta\); verbs matched to design strength.</li>
+</ol>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Gym members have average resting heart rate 62; non-members average 70. Suppose that, without the gym, members would have averaged 65 (they were fitter to begin with). Compute the observed gap, the selection bias, and the average effect of membership on members, and verify the decomposition reassembles.</li>
+<li>An A/B test randomises 128 users: 64 see a new checkout page (mean spend £54, sd £8), 64 see the old one (mean £50, sd £8). Compute the estimated effect, its standard error, the t-statistic and the 95% confidence interval (critical value 1.96), and state the causal conclusion the design licenses.</li>
+<li>A city introduces a congestion charge; average bus speeds (km/h) are: treated city 30 before, 38 after; comparable untreated city 31 before, 35 after. Compute the difference-in-differences estimate, the two naive estimates, and name the contamination each naive number carries.</li>
+<li>A fitted DiD regression reports \( \hat y = 14 + 3\,\text{Treat} + 2\,\text{Post} + 1.5\,(\text{Treat}\times\text{Post}) \). Reconstruct all four group means, identify the estimated effect, the common trend and the permanent group gap, and state which coefficient answers the causal question.</li>
+<li>Explain (a) why matching pre-treatment trends across the two groups supports but cannot prove parallel trends, and (b) design one placebo test for the congestion-charge study of question 3, stating what result would strengthen the design and what result would undermine it.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+<details class="solution"><summary>Solution 1</summary>
+<p><strong>Observed gap.</strong> \( E[Y\mid D=1] - E[Y\mid D=0] = 62 - 70 = -8 \) beats per minute.</p>
+<p><strong>Selection bias.</strong> \( E[Y_0\mid D=1] - E[Y_0\mid D=0] = 65 - 70 = -5 \): members would have had lower heart rates anyway.</p>
+<p><strong>Effect on the treated.</strong> \( E[Y_1 - Y_0\mid D=1] = 62 - 65 = -3 \): membership itself lowers members' resting rate by about 3 bpm.</p>
+<p><strong>Reassembly.</strong> Effect plus bias: \( -3 + (-5) = -8 \) ✓. Note the signs: here selection <em>flatters</em> the gym (both terms negative), so the naive gap of 8 overstates the causal 3 — the same arithmetic as the lesson's training example, with everything negated because lower is better for this outcome.</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<p><strong>Effect estimate.</strong> Randomisation makes the difference in means the estimate: \( 54 - 50 = 4 \) pounds.</p>
+<p><strong>Standard error.</strong> \( \operatorname{SE} = \sqrt{8^2/64 + 8^2/64} = \sqrt{1 + 1} = \sqrt{2} = 1.414 \).</p>
+<p><strong>Test.</strong> \( t = 4/1.414 = 2.83 &gt; 1.96 \): reject a zero effect at the 5% level.</p>
+<p><strong>Interval.</strong> \( 4 \pm 1.96 \times 1.414 = 4 \pm 2.772 = [\,1.23,\ 6.77\,] \) pounds.</p>
+<p><strong>Conclusion the design licenses.</strong> The new page <em>caused</em> average spend among these users to rise by about £4 (plausibly £1.2 to £6.8). The causal verb is earned by the coin flip, not by the sample size; what remains uncertain is magnitude, and — as ever — whether the effect persists beyond this population and period.</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<p><strong>DiD estimate.</strong> \( (38 - 30) - (35 - 31) = 8 - 4 = 4 \) km/h.</p>
+<p><strong>Naive before–after (treated only).</strong> \( 38 - 30 = 8 \). Contamination: the common trend — bus speeds rose 4 km/h in the untreated city too (new buses, lower fuel prices, whatever moved everyone) — so 8 credits the charge with improvements it did not cause.</p>
+<p><strong>Naive cross-section (after only).</strong> \( 38 - 35 = 3 \). Contamination: the permanent level gap — the treated city was already 1 km/h <em>slower</em> before the policy (30 versus 31), so the post-period comparison understates the change the policy coincided with.</p>
+<p><strong>Assembly check.</strong> DiD can be read either way: treated change minus control change (\(8 - 4\)), or post-gap minus pre-gap (\(3 - (-1) = 4\)) — the same number, as the algebra guarantees.</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p><strong>The four cells.</strong> Control–before: \( 14 \). Treated–before: \( 14 + 3 = 17 \). Control–after: \( 14 + 2 = 16 \). Treated–after: \( 14 + 3 + 2 + 1.5 = 20.5 \).</p>
+<p><strong>The pieces.</strong> Permanent group gap: \( \beta_1 = 3 \) (treated units sat 3 higher before anything happened). Common trend: \( \beta_2 = 2 \) (both groups drift up 2). Estimated effect: \( \delta = 1.5 \), and only \(\delta\) answers the causal question.</p>
+<p><strong>Verification from the cells.</strong> \( (20.5 - 17) - (16 - 14) = 3.5 - 2 = 1.5 \) ✓. Quoting \(\beta_1 = 3\) as "the effect" repeats the cross-section error; quoting \( \beta_1 + \delta = 4.5 \) (the post-period gap) mixes the effect with the pre-existing difference — Lesson 5's rule that interaction models must be read coefficient by coefficient, at full strength.</p>
+</details>
+<details class="solution"><summary>Solution 5</summary>
+<p><strong>(a)</strong> Parallel <em>pre</em>-trends are evidence about observed history; the assumption is about an unobserved future counterfactual — what the treated group <em>would have done</em> in the treatment window without treatment. Groups can track each other for years and then diverge for a reason unrelated to the policy (a local shock landing in exactly the treatment window). Matching pre-trends raises the plausibility that no such divergence was brewing; it cannot exclude one. The assumption is untestable in the same way \(E[u\mid x] = 0\) was in Lesson 3 — which is why credibility work, not proof, is the standard.</p>
+<p><strong>(b)</strong> A placebo: re-run the DiD on two <em>pre-policy</em> periods (say, two years before versus one year before), when no charge existed in either city. A placebo estimate near zero strengthens the design — the two cities were moving in parallel when nothing was happening. A large placebo "effect" undermines it: the cities' speeds were already diverging, so the real estimate of 4 km/h likely includes that divergence rather than the policy alone. (Other valid placebos: an outcome the charge should not affect, such as overnight bus speeds, or a third, unaffected city as an alternative control.)</p>
+</details>
+
+<p>Optional: check the two-by-two arithmetic of any DiD table in the runner below (pure Python, no libraries).</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="12"># Difference-in-differences from a 2x2 table of group means
+treated_pre, treated_post = 20.4, 21.0
+control_pre, control_post = 23.3, 21.2   # edit these
+
+d_treated = treated_post - treated_pre     # effect + common trend
+d_control = control_post - control_pre     # common trend
+did = d_treated - d_control                # effect
+print(f"treated change {d_treated:+.2f}   control change {d_control:+.2f}")
+print(f"difference-in-differences: {did:+.2f}")
+# same number the other way: post-gap minus pre-gap
+print(f"cross-check: {(treated_post - control_post) - (treated_pre - control_pre):+.2f}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l08-check",
+  "title": "Confidence check: RCTs and difference-in-differences",
+  "questions": [
+    { "type": "mc",
+      "q": "Why does randomising the treatment eliminate selection bias?",
+      "choices": ["It increases the sample size until the bias averages away",
+                  "It makes \\(E[Y_0 \\mid D=1] = E[Y_0 \\mid D=0]\\): treated and untreated units would have had the same average outcome without treatment",
+                  "It guarantees every individual treatment effect is identical",
+                  "It removes the need for standard errors, because the comparison is exact"],
+      "answer": 1,
+      "patterns": ["probability-misinterpretation", null, "causal-misinterpretation", "probability-misinterpretation"],
+      "explain": "Selection bias is \\(E[Y_0\\mid D=1]-E[Y_0\\mid D=0]\\). When a coin assigns \\(D\\), treatment status is independent of the potential outcomes, so the two conditional means coincide and the bias term is zero by design. Sample size shrinks sampling noise, not bias; effects may still differ across individuals (the design identifies the average); and sampling variation remains, so Lesson 4's standard errors are still required." },
+    { "type": "numeric",
+      "q": "Treated group: 45 before, 52 after. Control group: 44 before, 48 after. Compute the difference-in-differences estimate.",
+      "answer": 3, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "\\((52-45)-(48-44) = 7-4 = 3\\). The treated group's raw change (7) includes the common trend; the control's change (4) estimates that trend; the difference isolates the effect — under parallel trends." },
+    { "type": "mc",
+      "q": "The parallel-trends assumption states that:",
+      "choices": ["The two groups had equal outcome levels before the treatment",
+                  "Absent the treatment, the treated group's outcome would have changed by the same amount as the control group's",
+                  "The treated and control groups are identical in all pre-treatment characteristics",
+                  "The pre-treatment trends of the two groups were measured without error"],
+      "answer": 1,
+      "patterns": ["notation-misread", null, "conditions-ignored", "notation-misread"],
+      "explain": "DiD tolerates permanent level differences (the group dummy absorbs them) and does not need identical units — it needs the counterfactual changes to match. That is a statement about an unobserved trajectory, which is why it is supported with pre-trend evidence and placebos rather than tested directly." },
+    { "type": "numeric",
+      "q": "Programme participants average 30 on the outcome; non-participants average 24. You credibly estimate \\(E[Y_0\\mid D=1] = 27\\). Compute the selection-bias term \\(E[Y_0\\mid D=1]-E[Y_0\\mid D=0]\\).",
+      "answer": 3, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "Selection bias \\(= 27 - 24 = 3\\): half of the observed 6-point gap. The effect on the treated is the remainder, \\(30 - 27 = 3\\), and the decomposition reassembles: \\(3 + 3 = 6\\)." },
+    { "type": "mc",
+      "q": "In \\(y = \\beta_0 + \\beta_1\\text{Treat} + \\beta_2\\text{Post} + \\delta(\\text{Treat}\\times\\text{Post}) + u\\), the difference-in-differences effect estimate is:",
+      "choices": ["\\(\\beta_1\\), the coefficient on the treated-group dummy",
+                  "\\(\\beta_2\\), the coefficient on the post-period dummy",
+                  "\\(\\delta\\), the coefficient on the interaction",
+                  "\\(\\beta_1 + \\delta\\), the post-period gap between the groups"],
+      "answer": 2,
+      "patterns": ["causal-misinterpretation", "causal-misinterpretation", null, "notation-misread"],
+      "explain": "\\(\\beta_1\\) is the permanent pre-existing gap between the groups; \\(\\beta_2\\) is the common trend; \\(\\beta_1+\\delta\\) mixes the effect with the pre-existing gap. Only \\(\\delta\\) — how much more the treated group changed than the control — is the DiD estimate, exactly reproducing the two-by-two table arithmetic." }
+  ]
+}
+</script>
+</div>
+
+<h2>How to explain it in an interview</h2>
+<p>"Any observed gap between treated and untreated groups decomposes into the causal effect on the treated plus selection bias — the difference in how the groups would have fared with no treatment at all. Randomisation kills the bias term by construction, which is why an A/B test's difference in means is causal and the only remaining work is inference and balance checks. When I can't randomise but a policy hits one group at a known date, I reach for difference-in-differences: the control group's change estimates the trend that would have happened anyway, and subtracting it from the treated group's change isolates the effect — it's the interaction coefficient in a two-dummy regression, which also hands me robust standard errors. The whole design stands on parallel trends, which is untestable, so I'd show pre-trends, run a placebo on pre-policy years, and flag any shock that hit the treated group alone. Card and Krueger's minimum-wage study is the canonical example — and the reason I'd never quote a raw before–after change as an effect."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#did-policy-evaluation">difference-in-differences policy evaluation project</a> takes this lesson's design to the original Card–Krueger store-level data: rebuild the two-by-two table, estimate the interaction regression with robust standard errors using your <a href="lesson-07-python-implementation.html">Lesson 7</a> pipeline, and run the placebo checks that Solution 5 sketches. The wider catalogue lives on the <a href="../../../projects.html">projects page</a>.</p>
+
+<h2>Next action</h2>
+<p>This is the final lesson of the module — return to the <a href="../econometrics-1.html">Econometrics 1 module hub</a> for the end-of-module quiz, the problem set and the timed assessment. Previous: <a href="lesson-07-python-implementation.html">Implementation: an end-to-end regression project in Python</a>. The causal designs previewed here — and their siblings, instrumental variables, regression discontinuity and panel methods — get their full treatment in Econometrics 2. Then return to <a href="../../../plan.html">your main plan</a> to log progress and let the readiness engine update your route.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l08">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

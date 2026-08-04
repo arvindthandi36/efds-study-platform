@@ -1,0 +1,72 @@
+/* module-y2-microeconomics-2.js — lesson registry, flashcards and question bank
+   for the "Microeconomics 2" module overview page (market power, welfare,
+   information and auctions). Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+EFDS.moduleData = EFDS.moduleData || {};
+EFDS.moduleData["y2-microeconomics-2"] = {
+  lessons: [
+    { id: "y2-microeconomics-2-overview",
+      title: "Microeconomics 2 — module overview & core lessons",
+      url: "content/year-2/microeconomics-2.html",
+      type: "reinforcement", estMinutes: 60, difficulty: "intermediate",
+      required: [{ topic: "partial-derivatives", level: 3 }, { topic: "constrained-optimisation", level: 2 }],
+      recommended: [],
+      appliesTopics: ["constrained-optimisation"],
+      domains: ["economics", "mathematics"],
+      stretch: false,
+      summary: "Overview and core mini-lessons for Microeconomics 2: Cournot oligopoly, externalities and Pigouvian taxes, and adverse selection, with verified worked examples and a demand-estimation case study." }
+  ],
+  flashcards: [
+    { front: "Nash equilibrium",
+      back: "A profile of strategies, one per player, such that no player can raise their own payoff by deviating unilaterally. Found where best-response functions intersect.",
+      type: "definition", subject: "economics" },
+    { front: "Cournot equilibrium quantity — n symmetric firms, \\(P = a - bQ\\), marginal cost \\(c\\)",
+      back: "\\(q_i^* = \\dfrac{a-c}{(n+1)b}\\), so total output \\(Q^* = \\dfrac{n}{n+1}\\cdot\\dfrac{a-c}{b}\\). \\(n=1\\) gives monopoly; as \\(n \\to \\infty\\) output approaches the competitive level \\((a-c)/b\\).",
+      type: "formula", subject: "economics" },
+    { front: "Lerner index — formula and Cournot version",
+      back: "\\(\\dfrac{P - MC}{P} = \\dfrac{s_i}{|\\varepsilon|}\\) for a Cournot firm with market share \\(s_i\\); for a monopolist \\(s_i = 1\\), giving \\(1/|\\varepsilon|\\). Markup capability falls with competition and with demand elasticity.",
+      type: "formula", subject: "economics" },
+    { front: "Adverse selection vs moral hazard — the one-line test",
+      back: "Adverse selection: hidden TYPE decides who enters the contract (before signing) — smokers select into life insurance. Moral hazard: hidden ACTION after the contract — insured drivers take less care. Ask WHEN the information problem bites.",
+      type: "definition", subject: "economics" },
+    { front: "Pigouvian tax",
+      back: "\\(t^* = \\) marginal external damage evaluated at the socially optimal quantity. It raises the private marginal cost curve to the social one (\\(MPC + t = MSC\\)), so the market equilibrium lands on the social optimum.",
+      type: "formula", subject: "economics" },
+    { front: "Public good and the Samuelson condition",
+      back: "A public good is non-rival and non-excludable. Efficient provision satisfies \\(\\sum_i MRS_i = MRT\\) — the SUM of marginal valuations equals marginal cost, because everyone consumes the same unit simultaneously.",
+      type: "definition", subject: "economics" },
+    { front: "Grim-trigger collusion condition — formula",
+      back: "Collusion is sustainable iff \\(\\delta \\ge \\dfrac{\\pi_D - \\pi_C}{\\pi_D - \\pi_N}\\), where \\(\\pi_C\\) is the per-period collusive profit, \\(\\pi_D\\) the one-off deviation profit and \\(\\pi_N\\) the punishment (Nash) profit. For Bertrand duopoly this reduces to \\(\\delta \\ge 1/2\\).",
+      type: "formula", subject: "economics" },
+    { front: "Bertrand paradox",
+      back: "With homogeneous goods, identical constant marginal costs and one-shot price competition, two firms suffice for the competitive outcome: any price above MC invites profitable undercutting, so the equilibrium is \\(P = MC\\) with zero profits.",
+      type: "definition", subject: "economics" }
+  ],
+  questions: [
+    { q: "Inverse demand is \\(P = 100 - Q\\) and both Cournot duopolists have marginal cost 10. Each firm's equilibrium quantity is:",
+      choices: ["20", "30", "45", "90"],
+      answer: 1,
+      explain: "Firm 1's first-order condition: \\(100 - 2q_1 - q_2 - 10 = 0\\), so \\(q_1 = (90 - q_2)/2\\). Symmetry gives \\(3q = 90\\), hence \\(q^* = 30\\) each (total 60, price 40, profit \\((40-10)\\times 30 = 900\\) each). 45 is the monopoly output; 90 is the competitive industry output.",
+      subject: "economics" },
+    { q: "In a second-price sealed-bid auction with private values, your (weakly) dominant strategy is to bid:",
+      choices: ["Slightly below your value, to keep some surplus", "Exactly your value", "Slightly above your value, to win more often", "Half your value"],
+      answer: 1,
+      explain: "Your bid determines only WHETHER you win — the price you pay is the second-highest bid. Bidding below your value can only lose you auctions you would have profited from winning; bidding above can only win you auctions at a price exceeding your value. Bidding exactly your value is weakly dominant regardless of what others do.",
+      subject: "economics" },
+    { q: "Demand is \\(P = 100 - Q\\), marginal private cost is \\(20 + Q\\), and each unit causes external damage of 20. The socially optimal quantity is:",
+      choices: ["40", "30", "25", "20"],
+      answer: 1,
+      explain: "Marginal social cost is \\(MPC + 20 = 40 + Q\\). Setting demand equal to MSC: \\(100 - Q = 40 + Q\\), so \\(60 = 2Q\\) and \\(Q^* = 30\\). The unregulated market instead solves \\(100 - Q = 20 + Q\\), giving \\(Q_m = 40\\) — overproduction of 10 units, with deadweight loss \\(\\tfrac{1}{2}\\times 10 \\times 20 = 100\\).",
+      subject: "economics" },
+    { q: "Used cars are lemons (worth 1200 to buyers) with probability 0.25 and peaches (worth 2400 to buyers) otherwise; sellers value peaches at 2000. If both types trade, competitive buyers pay the expected value. The pooled price is:",
+      choices: ["1800", "2000", "2100", "2400"],
+      answer: 2,
+      explain: "Pooled price \\(= 0.25 \\times 1200 + 0.75 \\times 2400 = 300 + 1800 = 2100\\). Since \\(2100 \\ge 2000\\), peach owners are willing to sell and the pooling equilibrium survives. At lemon shares above \\(1/3\\) the pooled price would drop below 2000, peaches would exit, and only lemons would trade — Akerlof's unravelling.",
+      subject: "economics" },
+    { q: "Which pair of properties defines a public good?",
+      choices: ["Non-rival and non-excludable", "Non-rival and excludable", "Rival and non-excludable", "Provided by the government"],
+      answer: 0,
+      explain: "Non-rival: one person's consumption does not reduce another's. Non-excludable: non-payers cannot be kept out. Together they create the free-rider problem that pushes private provision below the Samuelson-efficient level. Government provision is a common RESPONSE, not part of the definition — lighthouses and national defence would be public goods under any provider.",
+      subject: "economics" }
+  ]
+};

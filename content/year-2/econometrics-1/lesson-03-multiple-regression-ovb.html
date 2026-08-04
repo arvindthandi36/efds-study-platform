@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multiple regression and omitted-variable bias — EFDS Companion</title>
+<meta name="description" content="Multiple OLS regression: matrix form, the Frisch–Waugh–Lovell theorem, and a complete treatment of omitted-variable bias with worked wage and fund-performance examples.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-03-multiple-regression-ovb" data-page-title="Multiple regression and OVB" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html">
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Multiple regression and omitted-variable bias</h1>
+<p class="lesson-meta">Econometrics 1 · Lesson 3 of 8 · ~55 minutes</p>
+
+<h2>Learning objective</h2>
+<p>By the end of this lesson you can run and interpret a multiple regression, state the Frisch–Waugh–Lovell theorem, and derive, sign and quantify the bias that arises when a relevant variable is left out of the model.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies your <strong>linear-algebra</strong> work (matrix multiplication, invertibility, linear independence) and builds directly on the <strong>econometrics</strong> and <strong>statistics</strong> strands of your plan: the OLS estimator is now a vector, and bias is a statement about the expectation of that vector. If your linear-algebra topic sits below level 2 (understand with help), review matrix products and rank before the formal definition section.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Multiple regression is the workhorse of the entire econometrics sequence: every technique you meet later — robust inference, panel methods, instrumental variables, difference-in-differences — is a repair job for some failure of the multiple regression assumptions. Omitted-variable bias (OVB) is the single most common such failure, and it is the standard first question any examiner, referee or interviewer asks about a regression: <em>what is not in your model, and which way does it push your estimate?</em> In quant finance the identical algebra explains why a fund's &ldquo;alpha&rdquo; can evaporate when you add a missing risk factor — a calculation you will do in this lesson.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+  <li><a href="../../../content/year-2/econometrics-1/lesson-02-simple-ols.html">Simple OLS: derivation and interpretation</a> — the one-regressor estimator \(\hat\beta_1 = S_{xy}/S_{xx}\) and its algebra.</li>
+  <li><a href="../../../content/year-2/econometrics-1/lesson-01-regression-question.html">The regression question</a> — the difference between a conditional mean and a causal effect.</li>
+  <li><a href="../../../subject-mathematics.html">Linear algebra</a> at level 2 or above — matrix multiplication, transpose, inverse, and what linear dependence of columns means.</li>
+  <li><a href="../../../subject-statistics.html">Statistics</a> at level 3 or above — expectation, variance, covariance, and the meaning of an unbiased estimator.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l03"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Suppose you regress hourly wages on years of education and find that each extra year is associated with £3 more per hour. Before reading that as the payoff to education, ask what else drives wages and also moves with education. Work experience is a strong candidate: people who stayed in education longer have had fewer years to accumulate experience. If experience raises wages and is negatively correlated with education, the simple regression mixes two channels: the genuine education effect, plus a penalty because high-education people in your sample happen to be low-experience people. The single coefficient silently absorbs both.</p>
+<p>Multiple regression separates the channels. Putting education <em>and</em> experience in the model asks a sharper question: comparing two people with the <em>same</em> experience, what is the wage difference per extra year of education? The coefficient on education is now a comparison within experience levels, not across them. Omitted-variable bias is the name for what happens when you fail to make that separation: the included variable picks up credit (or blame) for the excluded one, in proportion to how strongly the two move together.</p>
+<p>The remarkable fact — the Frisch–Waugh–Lovell theorem — is that the multiple-regression coefficient on education equals a simple regression of wages on the part of education that is <em>uncorrelated</em> with experience. Multiple regression is repeated purging: strip each regressor of what the other regressors can explain, then run a familiar one-variable regression on the residue. Every formula in this lesson is that idea in symbols.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Multiple linear regression model.</strong> For observations \(i = 1, \dots, n\) and regressors \(x_{i1}, \dots, x_{ik}\):</p>
+$$ y_i = \beta_0 + \beta_1 x_{i1} + \beta_2 x_{i2} + \cdots + \beta_k x_{ik} + u_i . $$
+<p>In matrix form, stack the observations: \(y = X\beta + u\), where \(y\) is \(n \times 1\), \(X\) is the \(n \times (k+1)\) matrix whose first column is all ones, \(\beta\) is \((k+1) \times 1\) and \(u\) is \(n \times 1\). The OLS estimator minimises the sum of squared residuals \((y - Xb)'(y - Xb)\) over \(b\), giving</p>
+$$ \hat\beta = (X'X)^{-1} X' y , $$
+<p>which exists provided \(X'X\) is invertible — equivalently, provided no column of \(X\) is an exact linear combination of the others (<em>no perfect multicollinearity</em>).</p>
+<p><strong>Key assumption for unbiasedness (zero conditional mean).</strong> \( \mathbb{E}[u \mid X] = 0 \): the unobserved term is mean-independent of every regressor. Under this and random sampling, \( \mathbb{E}[\hat\beta \mid X] = \beta \).</p>
+<p><strong>Omitted-variable bias.</strong> Let the correct model be \( y = \beta_0 + \beta_1 x_1 + \beta_2 x_2 + u \) with \(\mathbb{E}[u \mid x_1, x_2] = 0\), but suppose you estimate the <em>short</em> regression of \(y\) on \(x_1\) alone, obtaining slope \(\tilde\beta_1\). Let \(\hat\delta_1\) be the slope from the <em>auxiliary</em> regression of \(x_2\) on \(x_1\). Then, as an exact algebraic identity in any sample,</p>
+$$ \tilde\beta_1 \;=\; \hat\beta_1 + \hat\beta_2\,\hat\delta_1 , $$
+<p>where \(\hat\beta_1, \hat\beta_2\) come from the long regression. Taking expectations under the assumptions above,</p>
+$$ \mathbb{E}\big[\tilde\beta_1\big] \;=\; \beta_1 + \beta_2\,\delta_1 , \qquad \text{Bias}\big(\tilde\beta_1\big) = \beta_2\,\delta_1 , $$
+<p>with \(\delta_1\) the population slope of \(x_2\) on \(x_1\). The bias is zero only if \(\beta_2 = 0\) (the omitted variable is irrelevant) or \(\delta_1 = 0\) (it is uncorrelated with the included regressor).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for the OVB framework whenever <em>any</em> of these appear:</p>
+<ul>
+  <li>A coefficient is being given a causal reading, and you can name a variable that (a) affects the outcome and (b) is correlated with the regressor of interest. Both conditions must hold — check them separately.</li>
+  <li>A coefficient changes noticeably when a control is added or removed. The change equals \(\hat\beta_2 \hat\delta_1\) by the identity above, so the movement itself measures the confounding.</li>
+  <li>An exam or interview question says &ldquo;a researcher regresses \(y\) on \(x_1\) but the true model also contains \(x_2\)&rdquo; — you are being asked for \(\beta_2 \delta_1\), its sign, or both.</li>
+</ul>
+<p>Recognition of the <em>direction</em> of bias: it is the product of two signs. Sign of the omitted variable's effect on \(y\), times sign of its correlation with the included regressor:</p>
+<table>
+  <thead><tr><th></th><th>\(\operatorname{corr}(x_1, x_2) &gt; 0\)</th><th>\(\operatorname{corr}(x_1, x_2) &lt; 0\)</th></tr></thead>
+  <tbody>
+    <tr><td>\(\beta_2 &gt; 0\)</td><td>upward bias</td><td>downward bias</td></tr>
+    <tr><td>\(\beta_2 &lt; 0\)</td><td>downward bias</td><td>upward bias</td></tr>
+  </tbody>
+</table>
+
+<h2>Formula / method</h2>
+<div class="box method">
+<p><strong>Estimating a two-regressor model by hand (Frisch–Waugh–Lovell route), and auditing for OVB:</strong></p>
+<ol>
+  <li>Compute the means \(\bar y, \bar x_1, \bar x_2\) and the deviation sums \(S_{11} = \sum (x_{i1}-\bar x_1)^2\), \(S_{22} = \sum (x_{i2}-\bar x_2)^2\), \(S_{12} = \sum (x_{i1}-\bar x_1)(x_{i2}-\bar x_2)\), \(S_{1y}\), \(S_{2y}\).</li>
+  <li>To get \(\hat\beta_1\): regress \(x_1\) on \(x_2\) (slope \(S_{12}/S_{22}\)), save the residuals \(r_i\), then \(\hat\beta_1 = \sum r_i y_i \big/ \sum r_i^2\). (Equivalently use the closed form in step 3.)</li>
+  <li>Closed forms: \(\displaystyle \hat\beta_1 = \frac{S_{22} S_{1y} - S_{12} S_{2y}}{S_{11} S_{22} - S_{12}^2}, \qquad \hat\beta_2 = \frac{S_{11} S_{2y} - S_{12} S_{1y}}{S_{11} S_{22} - S_{12}^2}.\)</li>
+  <li>Intercept: \(\hat\beta_0 = \bar y - \hat\beta_1 \bar x_1 - \hat\beta_2 \bar x_2\).</li>
+  <li>OVB audit: run the short regression (slope \(\tilde\beta_1 = S_{1y}/S_{11}\)) and the auxiliary regression of \(x_2\) on \(x_1\) (slope \(\hat\delta_1 = S_{12}/S_{11}\)); verify the identity \(\tilde\beta_1 = \hat\beta_1 + \hat\beta_2 \hat\delta_1\).</li>
+  <li>Sign the bias using the two-sign table before you compute; the arithmetic must agree with the signs or one of them is wrong.</li>
+  <li>State the interpretation: each \(\hat\beta_j\) is the association between \(x_j\) and \(y\) <em>holding the other regressors fixed</em>, causal only if the zero-conditional-mean assumption is credible.</li>
+</ol>
+</div>
+
+<h2>Simple example</h2>
+<p><strong>Returns to education with ability omitted.</strong> Suppose the correct wage model (log hourly wage) is</p>
+$$ \log(w) = \beta_0 + 0.06\,\text{educ} + 0.04\,\text{abil} + u , $$
+<p>so a year of education raises wages by 6% holding ability fixed, and a one-point ability score is worth 4%. Ability is unobserved. In the population, regressing ability on education gives a slope of \(\delta_1 = 0.5\): people with an extra year of education average half a point more ability. What does the short regression of \(\log(w)\) on education alone estimate?</p>
+<p><em>Step 1 — write the OVB formula.</em> \( \mathbb{E}[\tilde\beta_1] = \beta_1 + \beta_2 \delta_1 \).</p>
+<p><em>Step 2 — substitute.</em> \( \mathbb{E}[\tilde\beta_1] = 0.06 + 0.04 \times 0.5 \).</p>
+<p><em>Step 3 — evaluate the product.</em> \( 0.04 \times 0.5 = 0.02 \).</p>
+<p><em>Step 4 — evaluate the sum.</em> \( 0.06 + 0.02 = 0.08 \).</p>
+<p>The short regression converges to \(0.08\): an apparent 8% return to education, of which \(2\) percentage points are ability masquerading as education. The bias is \(+0.02\), an overstatement of \(0.02/0.06 = 1/3 \approx 33.3\%\). The sign check agrees with the table: \(\beta_2 &gt; 0\) and \(\operatorname{corr}(\text{educ}, \text{abil}) &gt; 0\), so the bias had to be upward.</p>
+
+<h2>Intermediate example</h2>
+<p><strong>Frisch–Waugh–Lovell by hand.</strong> Five workers; \(x_1\) is years of post-16 education, \(x_2\) is a test score, and \(y\) is hourly wage in pounds. The data were constructed to satisfy \(y = 2 + 3x_1 + 4x_2\) exactly, so you can verify every intermediate number against the known answer.</p>
+<table>
+  <thead><tr><th>\(i\)</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
+  <tbody>
+    <tr><td>\(x_1\)</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr>
+    <tr><td>\(x_2\)</td><td>1</td><td>1</td><td>2</td><td>3</td><td>3</td></tr>
+    <tr><td>\(y\)</td><td>9</td><td>12</td><td>19</td><td>26</td><td>29</td></tr>
+  </tbody>
+</table>
+<p><em>Step 1 — means.</em> \(\bar x_1 = (1+2+3+4+5)/5 = 3\); \(\bar x_2 = (1+1+2+3+3)/5 = 10/5 = 2\); \(\bar y = (9+12+19+26+29)/5 = 95/5 = 19\).</p>
+<p><em>Step 2 — auxiliary regression of \(x_1\) on \(x_2\).</em> Deviations of \(x_2\): \((-1,-1,0,1,1)\); deviations of \(x_1\): \((-2,-1,0,1,2)\).</p>
+$$ S_{22} = (-1)^2 + (-1)^2 + 0^2 + 1^2 + 1^2 = 4, $$
+$$ S_{21} = (-1)(-2) + (-1)(-1) + 0 + (1)(1) + (1)(2) = 2 + 1 + 0 + 1 + 2 = 6. $$
+<p>Slope \( = S_{21}/S_{22} = 6/4 = 1.5\); intercept \( = \bar x_1 - 1.5\,\bar x_2 = 3 - 3 = 0\). Fitted \(x_1\) values: \(1.5 x_2 = (1.5, 1.5, 3, 4.5, 4.5)\).</p>
+<p><em>Step 3 — purge.</em> Residuals \(r_i = x_{i1} - 1.5 x_{i2}\):</p>
+$$ r = (1 - 1.5,\; 2 - 1.5,\; 3 - 3,\; 4 - 4.5,\; 5 - 4.5) = (-0.5,\; 0.5,\; 0,\; -0.5,\; 0.5). $$
+<p>Check: \(\sum r_i = -0.5 + 0.5 + 0 - 0.5 + 0.5 = 0\), as regression residuals must.</p>
+<p><em>Step 4 — regress \(y\) on the purged regressor.</em> Because \(r\) has mean zero, \(\hat\beta_1 = \sum r_i y_i \big/ \sum r_i^2\).</p>
+$$ \textstyle\sum r_i^2 = 0.25 + 0.25 + 0 + 0.25 + 0.25 = 1, $$
+$$ \textstyle\sum r_i y_i = (-0.5)(9) + (0.5)(12) + 0 + (-0.5)(26) + (0.5)(29) = -4.5 + 6 - 13 + 14.5 = 3. $$
+<p>So \(\hat\beta_1 = 3/1 = 3\) — the true coefficient, recovered by partialling out.</p>
+<p><em>Step 5 — the symmetric computation for \(\hat\beta_2\).</em> Regress \(x_2\) on \(x_1\): \(S_{11} = 4+1+0+1+4 = 10\), slope \( = 6/10 = 0.6\), intercept \( = 2 - 0.6 \times 3 = 0.2\). Residuals \(s_i = x_{i2} - 0.2 - 0.6 x_{i1} = (0.2, -0.4, 0, 0.4, -0.2)\). Then</p>
+$$ \textstyle\sum s_i^2 = 0.04 + 0.16 + 0 + 0.16 + 0.04 = 0.4, $$
+$$ \textstyle\sum s_i y_i = (0.2)(9) + (-0.4)(12) + 0 + (0.4)(26) + (-0.2)(29) = 1.8 - 4.8 + 10.4 - 5.8 = 1.6, $$
+<p>so \(\hat\beta_2 = 1.6/0.4 = 4\). <em>Step 6 — intercept.</em> \(\hat\beta_0 = 19 - 3(3) - 4(2) = 19 - 9 - 8 = 2\). All three coefficients match the construction \(y = 2 + 3x_1 + 4x_2\).</p>
+
+<h2>Difficult example</h2>
+<p><strong>Short versus long regression on noisy data, with the identity verified.</strong> Five workers; \(x_1\) is years of post-16 education, \(x_2\) is years of work experience, \(y\) is hourly wage (£). Note the realistic pattern: education and experience move in <em>opposite</em> directions.</p>
+<table>
+  <thead><tr><th>\(i\)</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
+  <tbody>
+    <tr><td>educ \(x_1\)</td><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+    <tr><td>exper \(x_2\)</td><td>8</td><td>6</td><td>6</td><td>2</td><td>3</td></tr>
+    <tr><td>wage \(y\)</td><td>12</td><td>11</td><td>14.4</td><td>14.2</td><td>18.4</td></tr>
+  </tbody>
+</table>
+<p><em>Step 1 — means.</em> \(\bar x_1 = 10/5 = 2\); \(\bar x_2 = 25/5 = 5\); \(\bar y = 70/5 = 14\).</p>
+<p><em>Step 2 — deviations.</em></p>
+$$ x_1 - \bar x_1 = (-2, -1, 0, 1, 2), \quad x_2 - \bar x_2 = (3, 1, 1, -3, -2), \quad y - \bar y = (-2, -3, 0.4, 0.2, 4.4). $$
+<p><em>Step 3 — deviation sums, term by term.</em></p>
+$$ S_{11} = 4 + 1 + 0 + 1 + 4 = 10, \qquad S_{22} = 9 + 1 + 1 + 9 + 4 = 24, $$
+$$ S_{12} = (-2)(3) + (-1)(1) + (0)(1) + (1)(-3) + (2)(-2) = -6 - 1 + 0 - 3 - 4 = -14, $$
+$$ S_{1y} = (-2)(-2) + (-1)(-3) + (0)(0.4) + (1)(0.2) + (2)(4.4) = 4 + 3 + 0 + 0.2 + 8.8 = 16, $$
+$$ S_{2y} = (3)(-2) + (1)(-3) + (1)(0.4) + (-3)(0.2) + (-2)(4.4) = -6 - 3 + 0.4 - 0.6 - 8.8 = -18. $$
+<p><em>Step 4 — long-regression coefficients from the closed forms.</em> Denominator first:</p>
+$$ S_{11}S_{22} - S_{12}^2 = (10)(24) - (-14)^2 = 240 - 196 = 44. $$
+$$ \hat\beta_1 = \frac{S_{22}S_{1y} - S_{12}S_{2y}}{44} = \frac{(24)(16) - (-14)(-18)}{44} = \frac{384 - 252}{44} = \frac{132}{44} = 3, $$
+$$ \hat\beta_2 = \frac{S_{11}S_{2y} - S_{12}S_{1y}}{44} = \frac{(10)(-18) - (-14)(16)}{44} = \frac{-180 + 224}{44} = \frac{44}{44} = 1. $$
+<p><em>Step 5 — intercept.</em> \(\hat\beta_0 = 14 - 3(2) - 1(5) = 14 - 6 - 5 = 3\). Long regression: \(\widehat{\text{wage}} = 3 + 3\,\text{educ} + 1\,\text{exper}\).</p>
+<p><em>Step 6 — fit quality.</em> Fitted values \(3 + 3x_1 + x_2 = (11, 12, 15, 14, 18)\); residuals \(y - \hat y = (1, -1, -0.6, 0.2, 0.4)\). Sum of squared residuals: \(1 + 1 + 0.36 + 0.04 + 0.16 = 2.56\). Total sum of squares: \(4 + 9 + 0.16 + 0.04 + 19.36 = 32.56\). So \(R^2 = 1 - 2.56/32.56 \approx 0.921\).</p>
+<p><em>Step 7 — the short regression.</em> \(\tilde\beta_1 = S_{1y}/S_{11} = 16/10 = 1.6\), intercept \(14 - 1.6(2) = 10.8\). The short regression says a year of education is worth £1.60; the long regression says £3.00.</p>
+<p><em>Step 8 — the auxiliary regression and the identity.</em> Regressing experience on education: \(\hat\delta_1 = S_{12}/S_{11} = -14/10 = -1.4\) (each extra year of education comes with 1.4 fewer years of experience). Now verify:</p>
+$$ \hat\beta_1 + \hat\beta_2\hat\delta_1 = 3 + (1)(-1.4) = 1.6 = \tilde\beta_1 . \checkmark $$
+<p><em>Step 9 — interpret.</em> Experience raises wages (\(\hat\beta_2 = 1 &gt; 0\)) and is negatively correlated with education (\(\hat\delta_1 &lt; 0\)), so the table predicts downward bias — and indeed the short regression understates the education coefficient by £1.40, nearly half its value. Omitting a variable does not always flatter your headline effect; here it buries it.</p>
+
+<h2>Applied EFDS example</h2>
+<p><strong>Fund alpha and the missing factor.</strong> A fund reports monthly excess returns \(r\) (% per month). You have the market excess return \(m\) and a size-factor return \(s\). Six months of data, constructed from the exact two-factor model \(r = 0.1 + 0.9m + 0.4s\) so that the truth is known: true alpha \(= 0.1\)% per month, market beta \(0.9\), size loading \(0.4\).</p>
+<table>
+  <thead><tr><th>month</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr></thead>
+  <tbody>
+    <tr><td>\(m\)</td><td>2</td><td>−1</td><td>3</td><td>0</td><td>−2</td><td>4</td></tr>
+    <tr><td>\(s\)</td><td>1</td><td>0</td><td>2</td><td>−1</td><td>0</td><td>4</td></tr>
+    <tr><td>\(r\)</td><td>2.3</td><td>−0.8</td><td>3.6</td><td>−0.3</td><td>−1.7</td><td>5.3</td></tr>
+  </tbody>
+</table>
+<p>An analyst runs the <em>short</em> regression of \(r\) on \(m\) alone (a plain CAPM-style regression). What beta and alpha do they report?</p>
+<p><em>Step 1 — means.</em> \(\bar m = (2 - 1 + 3 + 0 - 2 + 4)/6 = 6/6 = 1\); \(\bar s = (1 + 0 + 2 - 1 + 0 + 4)/6 = 6/6 = 1\); \(\bar r = (2.3 - 0.8 + 3.6 - 0.3 - 1.7 + 5.3)/6 = 8.4/6 = 1.4\).</p>
+<p><em>Step 2 — deviations.</em> \(m - \bar m = (1, -2, 2, -1, -3, 3)\); \(s - \bar s = (0, -1, 1, -2, -1, 3)\); \(r - \bar r = (0.9, -2.2, 2.2, -1.7, -3.1, 3.9)\).</p>
+<p><em>Step 3 — sums.</em></p>
+$$ S_{mm} = 1 + 4 + 4 + 1 + 9 + 9 = 28, $$
+$$ S_{mr} = (1)(0.9) + (-2)(-2.2) + (2)(2.2) + (-1)(-1.7) + (-3)(-3.1) + (3)(3.9) = 0.9 + 4.4 + 4.4 + 1.7 + 9.3 + 11.7 = 32.4, $$
+$$ S_{ms} = (1)(0) + (-2)(-1) + (2)(1) + (-1)(-2) + (-3)(-1) + (3)(3) = 0 + 2 + 2 + 2 + 3 + 9 = 18. $$
+<p><em>Step 4 — short-regression beta.</em> \(\tilde\beta = S_{mr}/S_{mm} = 32.4/28 \approx 1.157\).</p>
+<p><em>Step 5 — short-regression alpha.</em> \(\tilde\alpha = \bar r - \tilde\beta\,\bar m = 1.4 - 1.157(1) \approx 0.243\)% per month.</p>
+<p><em>Step 6 — reconcile with OVB.</em> The auxiliary regression of \(s\) on \(m\) has slope \(\hat\delta_1 = S_{ms}/S_{mm} = 18/28 \approx 0.643\). The identity predicts</p>
+$$ \tilde\beta = 0.9 + 0.4 \times \tfrac{18}{28} = 0.9 + \tfrac{9}{35} \approx 0.9 + 0.257 = 1.157 . \checkmark $$
+<p><em>Step 7 — interpret like a quant.</em> The one-factor regression reports beta \(1.16\) and alpha \(0.24\)% per month, but the true alpha is \(0.1\)%: more than half the reported &ldquo;skill&rdquo; is a size-factor loading in disguise, because the size factor was positive on average and positively correlated with the market in this sample. This is exactly why performance attribution regressions add factors: alpha is only as credible as the factor model behind it. Interviewers phrase this as &ldquo;alpha is omitted-variable bias you have not found yet.&rdquo;</p>
+
+<h2>Common mistake</h2>
+<div class="box trap">
+<p><strong>Reading the short-regression coefficient as the effect &ldquo;controlling for nothing else changing&rdquo;.</strong> Students compute \(\tilde\beta_1 = 1.6\) in the wage example and say &ldquo;a year of education raises wages by £1.60, holding other things equal&rdquo;. It does not: nothing was held equal. The short coefficient is the education effect <em>plus</em> the experience effect times how experience co-moves with education. The &ldquo;holding fixed&rdquo; language is earned only by putting the variable in the model (or by a design that breaks the correlation, such as an experiment). This is mistake pattern <code>causal-misinterpretation</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>Why does this mistake happen? Because regression output looks the same whether the assumption \(\mathbb{E}[u \mid X] = 0\) holds or not — the software prints a coefficient either way, and the phrase <em>ceteris paribus</em> gets attached out of habit. Self-detection routine: every time you interpret a coefficient, (1) name the most plausible omitted variable out loud; (2) sign \(\beta_2\) and \(\operatorname{corr}(x_1, x_2)\); (3) state the implied bias direction before you defend the estimate. If you cannot name a candidate omitted variable, you have not thought hard enough; if you can, your interpretation must carry the caveat. When you catch yourself writing &ldquo;holding all else equal&rdquo; about a regression with two regressors, that is the <code>causal-misinterpretation</code> pattern firing — log it in your mistake tracker so the platform can surface revision material.</p>
+
+<h2>Universal checklist</h2>
+<ol>
+  <li>Write the long model you believe in; list what is observed and what is omitted.</li>
+  <li>Compute means and the five deviation sums \(S_{11}, S_{22}, S_{12}, S_{1y}, S_{2y}\).</li>
+  <li>Coefficients: closed forms or FWL partialling out; intercept from the means.</li>
+  <li>Sign the bias of any short regression with the two-sign table <em>before</em> computing.</li>
+  <li>Verify \(\tilde\beta_1 = \hat\beta_1 + \hat\beta_2\hat\delta_1\) numerically.</li>
+  <li>Interpret with the correct conditioning language; flag omitted variables explicitly.</li>
+</ol>
+
+<h2>Practice questions</h2>
+<ol>
+  <li>House prices are regressed on floor area (m²) alone. Larger houses in this city tend to be further from the centre, and distance from the centre lowers price holding size fixed. State the sign of the bias in the floor-area coefficient and explain it with the OVB formula.</li>
+  <li>Using the data \(x_1 = (1,2,3,4,5)\), \(x_2 = (0,1,1,2,1)\), \(y = (3,8,10,15,14)\), compute the multiple-regression coefficient \(\hat\beta_1\) on \(x_1\) by the Frisch–Waugh–Lovell route: regress \(x_1\) on \(x_2\), save residuals, and regress \(y\) on those residuals. Show every sum.</li>
+  <li>A training programme's wage regression (log wage on training hours) gives a short-regression slope of \(0.12\). You learn that the long regression would include motivation, whose coefficient is \(0.20\), and that regressing motivation on training hours gives slope \(0.30\). What does the long-regression training coefficient equal? What fraction of the short coefficient was bias?</li>
+  <li>A researcher regresses wages on a male dummy, a female dummy, and an intercept (every worker is coded into exactly one dummy). OLS fails. Explain precisely why, using the invertibility condition on \(X'X\), and give two different ways to fix the specification.</li>
+  <li>Prove that adding a regressor can never reduce \(R^2\), and explain why adjusted \(R^2\), \(\bar R^2 = 1 - \frac{SSR/(n-k-1)}{SST/(n-1)}\), can nonetheless fall.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution">
+<summary>Solution 1 — sign of the bias</summary>
+<p><em>Step 1.</em> Long model: \(\text{price} = \beta_0 + \beta_1\,\text{area} + \beta_2\,\text{distance} + u\), with \(\beta_2 &lt; 0\) (distance lowers price holding size fixed).</p>
+<p><em>Step 2.</em> Auxiliary relation: larger houses are further out, so the slope \(\delta_1\) of distance on area is positive.</p>
+<p><em>Step 3.</em> OVB formula: \(\mathbb{E}[\tilde\beta_1] = \beta_1 + \beta_2\delta_1\). The product \(\beta_2\delta_1\) is (negative) × (positive) = negative.</p>
+<p><em>Step 4.</em> Conclusion: the short regression is biased <strong>downwards</strong> — it understates the value of floor area, because part of each extra square metre's value is cancelled by the distance penalty that travels with it in the data. A buyer using the short coefficient would underprice size.</p>
+</details>
+
+<details class="solution">
+<summary>Solution 2 — FWL computation</summary>
+<p><em>Step 1 — means.</em> \(\bar x_1 = 15/5 = 3\); \(\bar x_2 = 5/5 = 1\); \(\bar y = 50/5 = 10\).</p>
+<p><em>Step 2 — auxiliary regression of \(x_1\) on \(x_2\).</em> Deviations of \(x_2\): \((-1, 0, 0, 1, 0)\); deviations of \(x_1\): \((-2, -1, 0, 1, 2)\).</p>
+$$ S_{22} = 1 + 0 + 0 + 1 + 0 = 2, \qquad S_{21} = (-1)(-2) + 0 + 0 + (1)(1) + 0 = 3. $$
+<p>Slope \(= 3/2 = 1.5\); intercept \(= \bar x_1 - 1.5 \bar x_2 = 3 - 1.5 = 1.5\).</p>
+<p><em>Step 3 — residuals.</em> \(r_i = x_{i1} - 1.5 - 1.5 x_{i2}\):</p>
+$$ r = (1 - 1.5 - 0,\; 2 - 1.5 - 1.5,\; 3 - 1.5 - 1.5,\; 4 - 1.5 - 3,\; 5 - 1.5 - 1.5) = (-0.5, -1, 0, -0.5, 2). $$
+<p>Check: \(\sum r_i = -0.5 - 1 + 0 - 0.5 + 2 = 0\). ✓</p>
+<p><em>Step 4 — final regression.</em> \(r\) has mean zero, so</p>
+$$ \textstyle\sum r_i^2 = 0.25 + 1 + 0 + 0.25 + 4 = 5.5, $$
+$$ \textstyle\sum r_i y_i = (-0.5)(3) + (-1)(8) + 0 + (-0.5)(15) + (2)(14) = -1.5 - 8 - 7.5 + 28 = 11. $$
+$$ \hat\beta_1 = 11/5.5 = 2. $$
+<p><em>Step 5 — verification.</em> The data satisfy \(y = 1 + 2x_1 + 3x_2\) exactly (check observation 1: \(1 + 2(1) + 3(0) = 3\) ✓), so \(\hat\beta_1 = 2\) is correct.</p>
+</details>
+
+<details class="solution">
+<summary>Solution 3 — recovering the long coefficient</summary>
+<p><em>Step 1.</em> The identity: \(\tilde\beta_1 = \hat\beta_1 + \hat\beta_2\hat\delta_1\), so \(\hat\beta_1 = \tilde\beta_1 - \hat\beta_2\hat\delta_1\).</p>
+<p><em>Step 2.</em> Substitute: \(\hat\beta_1 = 0.12 - (0.20)(0.30)\).</p>
+<p><em>Step 3.</em> Product: \(0.20 \times 0.30 = 0.06\).</p>
+<p><em>Step 4.</em> Difference: \(0.12 - 0.06 = 0.06\).</p>
+<p><em>Step 5.</em> Interpretation: the long-regression coefficient on training is \(0.06\); the bias was \(0.06\), which is \(0.06/0.12 = 50\%\) of the short coefficient. Half of the apparent return to training was motivated people selecting into training.</p>
+</details>
+
+<details class="solution">
+<summary>Solution 4 — the dummy-variable trap</summary>
+<p><em>Step 1.</em> For every worker, \(\text{male}_i + \text{female}_i = 1\), which is the intercept column. So the three columns of \(X\) (intercept, male, female) satisfy the exact linear relation \(\mathbf{1} - \text{male} - \text{female} = \mathbf{0}\): the columns are linearly dependent.</p>
+<p><em>Step 2.</em> Linear dependence of columns means \(\operatorname{rank}(X) &lt; 3\), and \(\operatorname{rank}(X'X) = \operatorname{rank}(X)\), so \(X'X\) is singular: \((X'X)^{-1}\) does not exist and the normal equations \(X'X\hat\beta = X'y\) have infinitely many solutions rather than one. Intuitively, adding a constant \(c\) to both dummy coefficients and subtracting \(c\) from the intercept leaves every fitted value unchanged, so the data cannot choose between these parameterisations.</p>
+<p><em>Step 3.</em> Fix (a): drop one dummy — keep the intercept and, say, the female dummy; its coefficient becomes the female–male wage differential and the intercept becomes the male mean. Fix (b): drop the intercept and keep both dummies; each coefficient becomes its group's mean. Either way the model spans the same column space with linearly independent columns.</p>
+</details>
+
+<details class="solution">
+<summary>Solution 5 — \(R^2\) never falls; adjusted \(R^2\) can</summary>
+<p><em>Step 1.</em> Let \(SSR_k = \min_{b_0,\dots,b_k} \sum_i \big(y_i - b_0 - b_1 x_{i1} - \cdots - b_k x_{ik}\big)^2\) be the minimised sum of squared residuals with \(k\) regressors.</p>
+<p><em>Step 2.</em> The model with \(k+1\) regressors can reproduce any candidate fit of the \(k\)-regressor model by setting \(b_{k+1} = 0\). Therefore the feasible set of fitted values with \(k+1\) regressors contains the feasible set with \(k\); minimising over a larger set cannot give a larger minimum:</p>
+$$ SSR_{k+1} \le SSR_k . $$
+<p><em>Step 3.</em> Since \(R^2 = 1 - SSR/SST\) and \(SST\) does not depend on the regressors, \(SSR_{k+1} \le SSR_k \implies R^2_{k+1} \ge R^2_k\). Equality holds only when the new regressor's coefficient estimate is exactly zero.</p>
+<p><em>Step 4.</em> Adjusted \(R^2\) replaces \(SSR\) with \(SSR/(n-k-1)\). Adding a regressor lowers \(SSR\) (or leaves it equal) but also lowers \(n - k - 1\) by one, raising the divisor's denominator. If the fall in \(SSR\) is proportionally smaller than the fall in degrees of freedom, \(SSR/(n-k-1)\) rises and \(\bar R^2\) falls. That is the design intent: \(\bar R^2\) charges a price for each parameter, so an irrelevant regressor — whose expected contribution to fit is only chance — typically lowers it.</p>
+</details>
+
+<p>Optional: check the difficult example yourself in the runner below (pure Python, no libraries).</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="14"># Verify the wage example: long, short and auxiliary regressions
+x1 = [0, 1, 2, 3, 4]            # education
+x2 = [8, 6, 6, 2, 3]            # experience
+y  = [12, 11, 14.4, 14.2, 18.4] # wage
+n = len(y)
+m1, m2, my = sum(x1)/n, sum(x2)/n, sum(y)/n
+S11 = sum((a-m1)**2 for a in x1)
+S22 = sum((b-m2)**2 for b in x2)
+S12 = sum((a-m1)*(b-m2) for a, b in zip(x1, x2))
+S1y = sum((a-m1)*(c-my) for a, c in zip(x1, y))
+S2y = sum((b-m2)*(c-my) for b, c in zip(x2, y))
+den = S11*S22 - S12**2
+b1 = (S22*S1y - S12*S2y)/den
+b2 = (S11*S2y - S12*S1y)/den
+short = S1y/S11
+d1 = S12/S11
+print("long b1 =", b1, " long b2 =", b2)
+print("short =", short, " b1 + b2*d1 =", b1 + b2*d1)</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l03-check",
+  "title": "Confidence check: multiple regression and OVB",
+  "questions": [
+    { "type": "mc",
+      "q": "Test scores are regressed on class size with no controls. In this district, smaller classes occur in wealthier schools, so class size is positively correlated with the share of low-income students, and a higher low-income share is associated with lower scores (\\(\\beta_2 < 0\\)). Relative to the effect holding income composition fixed, the class-size coefficient is biased…",
+      "choices": ["Downwards (more negative): small classes look more beneficial than they are", "Upwards (less negative): small classes look less beneficial than they are", "It is unbiased, because class size is what the study measures", "The direction cannot be determined from this information"],
+      "answer": 0,
+      "patterns": [null, "sign-error", "causal-misinterpretation", null],
+      "explain": "The bias is \\(\\beta_2\\delta_1\\): the omitted variable's effect on the outcome (\\(\\beta_2 < 0\\)) times its slope on the included regressor (\\(\\delta_1 > 0\\)). Negative times positive is negative, so the short coefficient sits below the long one — class size picks up extra blame that belongs to income composition, making small classes look better. Both pieces of information were given, so the direction is determined." },
+    { "type": "numeric",
+      "q": "True model: \\(y = \\beta_0 + 0.5 x_1 + 0.8 x_2 + u\\). The population regression of \\(x_2\\) on \\(x_1\\) has slope \\(0.25\\). To what value does the slope from the short regression of \\(y\\) on \\(x_1\\) converge?",
+      "answer": 0.7, "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "The short slope converges to \\(\\beta_1 + \\beta_2\\delta_1 = 0.5 + 0.8 \\times 0.25\\). The product term is \\(0.8 \\times 0.25 = 0.2\\), so the limit is \\(0.5 + 0.2 = 0.7\\)." },
+    { "type": "mc",
+      "q": "Omitting \\(x_2\\) from the regression of \\(y\\) on \\(x_1\\) leaves the slope estimate unbiased when…",
+      "choices": ["\\(x_2\\) has a small variance", "\\(\\beta_2 = 0\\), or \\(x_2\\) is uncorrelated with \\(x_1\\)", "the sample is large enough that bias averages out", "\\(R^2\\) of the short regression is high"],
+      "answer": 1,
+      "patterns": [null, null, "causal-misinterpretation", null],
+      "explain": "The bias is the product \\(\\beta_2\\delta_1\\), which is zero exactly when either factor is zero: the omitted variable is irrelevant to \\(y\\) (\\(\\beta_2 = 0\\)) or unrelated to the included regressor (\\(\\delta_1 = 0\\)). Bias does not shrink with sample size — a larger sample converges more tightly to the wrong number — and neither the variance of \\(x_2\\) nor a high \\(R^2\\) removes it." },
+    { "type": "mc",
+      "q": "According to the Frisch–Waugh–Lovell theorem, the multiple-regression coefficient on \\(x_1\\) equals the slope from a simple regression of \\(y\\) on…",
+      "choices": ["the residuals from regressing \\(x_1\\) on the other regressors", "the fitted values from regressing \\(x_1\\) on the other regressors", "\\(x_1\\) itself, provided \\(n\\) is large", "the residuals from regressing \\(y\\) on \\(x_1\\)"],
+      "answer": 0,
+      "patterns": [null, null, "causal-misinterpretation", "notation-misread"],
+      "explain": "FWL: purge \\(x_1\\) of the other regressors by taking the residuals from the auxiliary regression, then regress \\(y\\) on that purged variable. The residual is the part of \\(x_1\\) orthogonal to the other regressors, which is why the resulting slope 'holds them fixed'. Using \\(x_1\\) itself is the short regression, which differs by the omitted-variable term whatever the sample size." },
+    { "type": "numeric",
+      "q": "In a sample, the long regression gives \\(\\hat\\beta_1 = 2.0\\) on \\(x_1\\) and \\(\\hat\\beta_2 = 0.5\\) on \\(x_2\\), and the auxiliary regression of \\(x_2\\) on \\(x_1\\) has slope \\(-0.8\\). What slope does the short regression of \\(y\\) on \\(x_1\\) produce?",
+      "answer": 1.6, "tolerance": 0.001,
+      "pattern": "sign-error",
+      "explain": "The identity \\(\\tilde\\beta_1 = \\hat\\beta_1 + \\hat\\beta_2\\hat\\delta_1\\) holds exactly in every sample. Substituting: \\(2.0 + (0.5)(-0.8) = 2.0 - 0.4 = 1.6\\). Keep the sign of \\(\\hat\\delta_1\\): a negative auxiliary slope pulls the short coefficient below the long one." }
+  ]
+}
+</script>
+</div>
+
+<h2>How to explain it in an interview</h2>
+<p>How to say it aloud in two breaths: &ldquo;Omitted-variable bias appears when a variable that affects the outcome and is correlated with my regressor is left out — the included coefficient absorbs the omitted one's effect, in proportion to their correlation. The bias equals the omitted variable's coefficient times the slope from regressing the omitted variable on the included one, so I can sign it with two signs and often bound its size. In finance the classic case is fund alpha: leave a priced factor out of the performance regression and its premium shows up as skill. That is why my first question about any regression is what is missing and which way it pushes the estimate.&rdquo;</p>
+
+<h2>Project connection</h2>
+<p>You will estimate short and long regressions on real data — and watch coefficients move as controls enter — in <a href="../../../content/year-2/econometrics-1/lesson-07-python-implementation.html">Lesson 7: an end-to-end regression project in Python</a>. Keep this lesson's identity to hand there: whenever a coefficient shifts as you add a control, compute \(\hat\beta_2\hat\delta_1\) and confirm the shift matches it.</p>
+
+<h2>Next action</h2>
+<p>Coefficients are estimates, and estimates come with uncertainty — the next lesson builds standard errors, t-tests and confidence intervals so you can say how sure you are: <a href="../../../content/year-2/econometrics-1/lesson-04-inference.html">Lesson 4: Inference — standard errors, t-tests and confidence intervals</a>. Then <a href="../../../plan.html">return to your main plan</a> to log this session and let the readiness engine update your econometrics and linear-algebra levels.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l03">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Complexity analysis and big-O in practice — EFDS Companion</title>
+<meta name="description" content="Counting operations exactly, the formal definitions of big-O, big-Omega and big-Theta with the limit test, best, average and worst case, the amortised cost of Python's list append derived from the doubling argument, the real cost of the operations a data analyst uses every day, recurrences for binary search and merge sort, space complexity, and a runnable experiment that recovers the empirical growth exponent by fitting a line to log-log timings.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-1/data-structures-and-algorithms/lesson-01-complexity-big-o" data-page-title="Complexity and big-O" data-crumbs="EFDS Year 1|year1.html;Data Structures and Algorithms|content/year-1/data-structures-and-algorithms.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Complexity analysis and big-O in practice</h1>
+
+<h2>Learning objective</h2>
+<p>Acquire the measuring instrument the rest of the module uses. You will count the basic operations of a routine exactly and confirm the count by instrumenting the code; state the formal definitions of \(O\), \(\Omega\) and \(\Theta\) and decide which applies using the limit test rather than by inspection; separate best, average and worst case and say which one a claim refers to; derive the <em>amortised</em> \(O(1)\) cost of Python's <code>list.append</code> from the doubling argument and verify it by timing; quote and justify the cost of the operations a data analyst actually performs — list membership against set membership, dictionary lookup, sorting, a pandas join; solve the two recurrences behind divide-and-conquer, \(T(n)=T(n/2)+1\) for binary search and \(T(n)=2T(n/2)+n\) for merge sort; account for space as well as time; and run an experiment that recovers the empirical growth exponent by fitting a straight line to log-log timings, so that a claimed complexity can be tested rather than believed.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops the plan topic <strong>python</strong> at the level the rest of the Data Structures and Algorithms module assumes, and it is the analytical half of the module hub's first mini-lesson made systematic. It leans on <a href="../../foundation-companion/exponents-logs.html">Exponents and logarithms</a> — the whole subject is written in logarithms, and the log-log fitting experiment is <a href="../../foundation-companion/exponents-logs/lesson-01-log-linearisation-elasticities.html">log-linearisation</a> applied to running times rather than to economic data. It feeds every later lesson in this module (searching, sorting, data structures, graphs) and every module that processes data at scale, since "will this finish?" is a complexity question before it is a hardware question.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Complexity analysis is the difference between code that works on your laptop with a sample and code that works on the real dataset. The gap is not a matter of degree. An \(O(n^2)\) routine on a million rows needs about \(10^{12}\) operations, which at a hundred million operations per second is roughly 2.8 hours; the \(O(n\log n)\) alternative needs about \(2 \times 10^7\) operations, or 0.2 seconds. No faster machine closes a gap of that size — a computer a hundred times faster still takes a hundred seconds on the first — and the only fix is a different algorithm.</p>
+<p>The situation arises constantly in this degree. <strong>Econometrics</strong> on panel data joins tables of firm-years and merges price series to event dates: done with a loop and a list scan, a merge that should take a second takes an afternoon. <strong>Machine learning</strong> lives inside complexity constraints — a kernel method that forms an \(n \times n\) matrix is \(O(n^2)\) in space before it is anything in time, which is precisely why kernel methods are absent from large-scale problems. <strong>Financial engineering</strong> chooses between a closed-form price, a binomial tree with \(O(N^2)\) nodes and a Monte Carlo simulation whose error falls as \(1/\sqrt{m}\), and the choice is an explicit cost-accuracy trade-off in the vocabulary of this lesson. And in interviews, "what is the complexity of your solution, and can you do better?" is asked in essentially every quantitative technical screen, usually immediately after you produce working code.</p>
+<p>There is a second, quieter benefit. Complexity language makes performance a property you can reason about at the whiteboard, before writing anything. A programmer who can say "that inner membership test makes the loop quadratic" has diagnosed a problem in one sentence that profiling would take twenty minutes to localise — and, more usefully, has avoided writing it in the first place.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../../foundation-companion/python.html">Python essentials</a> at level 2 — lists, dictionaries, sets, loops, functions, and reading a function definition.</li>
+<li><a href="../../foundation-companion/exponents-logs.html">Exponents and logarithms</a> — \(\log_2\), the law \(\log(ab)=\log a + \log b\), and the fact that \(y = cn^p\) becomes a straight line of slope \(p\) in log-log coordinates.</li>
+<li><a href="../data-structures-and-algorithms.html">The module hub</a> — the linear-versus-binary search comparison and the merge-sort trace, which this lesson analyses rather than repeats.</li>
+<li>Helpful: <a href="../../foundation-companion/sequences-series.html">Sequences and series</a> — the geometric-series sum used in the amortisation argument.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y1-data-structures-and-algorithms-l01"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Ask the wrong question and you get an unstable answer. "How long does this code take?" depends on the machine, the language, the compiler, what else is running, and how warm the cache is — and it changes when any of those change. Ask instead "how does the time <em>grow</em> when the input gets bigger?" and the answer is a property of the algorithm alone, stable across machines and languages, and it is the one that determines whether the program finishes.</p>
+<p>So the unit of account is not seconds but <em>basic operations counted as a function of input size</em>, and even that count is deliberately blurred. If one routine performs \(3n^2 + 5n + 7\) operations and another performs \(n^2\), we call both quadratic, because for large \(n\) the \(n^2\) term dominates everything else and the leading constant is a matter of hardware. Discarding constants and lower-order terms is not sloppiness; it is what makes the remaining statement portable.</p>
+<p>Three symbols carry three different claims, and the difference matters. Big-O is an upper bound — "grows no faster than" — so it is a promise about the worst that can happen. Big-Omega is a lower bound — "grows at least as fast as" — used for statements such as "no comparison sort can beat \(n\log n\)". Big-Theta is both at once — "grows exactly like" — and it is what you should state when you know it, because \(O\) alone is technically satisfied by any looser bound: a linear algorithm is honestly \(O(n^2)\), and saying so, while true, is unhelpful.</p>
+<p>Two refinements save a great deal of confusion later. The first is <em>which case</em> you are describing: the same algorithm can be fast on lucky inputs and slow on nasty ones, and "quicksort is \(O(n\log n)\)" is a statement about the average case that becomes false in the worst case. The second is <em>amortised</em> cost: an operation that is usually cheap and occasionally expensive can still be cheap on average across a sequence of operations. Appending to a Python list is the standard example — most appends write into spare capacity and cost nothing extra, and the occasional append that triggers a resize copies the whole list, yet the total cost of \(n\) appends is proportional to \(n\), so the per-append cost is constant when it is properly accounted for.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p>Let \(T(n)\) be the number of basic operations an algorithm performs on an input of size \(n\), and let \(g\) be a positive function.</p>
+<p><strong>Big-O (upper bound).</strong> \(T(n) = O(g(n))\) if there exist constants \(c &gt; 0\) and \(n_0\) with</p>
+$$T(n) \leq c\,g(n) \qquad \text{for all } n \geq n_0 .$$
+<p><strong>Big-Omega (lower bound).</strong> \(T(n) = \Omega(g(n))\) if there exist \(c &gt; 0\) and \(n_0\) with \(T(n) \geq c\,g(n)\) for all \(n \geq n_0\).</p>
+<p><strong>Big-Theta (tight bound).</strong> \(T(n) = \Theta(g(n))\) if both hold: there are \(c_1, c_2 &gt; 0\) and \(n_0\) with \(c_1 g(n) \leq T(n) \leq c_2 g(n)\) for all \(n \geq n_0\).</p>
+<p><strong>The limit test.</strong> Suppose \(L = \lim_{n\to\infty} \dfrac{T(n)}{g(n)}\) exists in \([0,\infty]\). Then</p>
+<ul>
+<li>\(L\) finite (including 0) \(\Rightarrow T = O(g)\);</li>
+<li>\(L &gt; 0\) (including \(\infty\)) \(\Rightarrow T = \Omega(g)\);</li>
+<li>\(0 &lt; L &lt; \infty \Rightarrow T = \Theta(g)\);</li>
+<li>\(L = 0 \Rightarrow T = O(g)\) but not \(\Theta(g)\) — strictly smaller growth;</li>
+<li>\(L = \infty \Rightarrow T = \Omega(g)\) but not \(O(g)\) — strictly larger growth.</li>
+</ul>
+<p><strong>Cases.</strong> <em>Best case</em> is the smallest \(T(n)\) over inputs of size \(n\); <em>worst case</em> the largest; <em>average case</em> the expectation of \(T(n)\) under a stated input distribution — and the distribution must be stated, since "average" is meaningless without it.</p>
+<p><strong>Amortised cost.</strong> For a sequence of \(m\) operations with total cost \(C\), the amortised cost per operation is \(C/m\). An operation has amortised cost \(O(f)\) if every sequence of \(m\) such operations costs \(O(m f)\) in total. This is a worst-case statement about sequences, not an average over random inputs.</p>
+<p><strong>Space complexity.</strong> The same accounting applied to memory. <em>Auxiliary</em> space excludes the input itself and is the number usually quoted.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Read complexity off the control flow, not off the line count. A single loop over \(n\) items whose body costs \(O(1)\) is \(O(n)\). Two nested loops each running to \(n\) give \(O(n^2)\), and this is the shape to hunt for. A loop that <em>halves</em> the problem each pass — index arithmetic like <code>mid = (lo+hi)//2</code>, or repeated division — is \(O(\log n)\), because halving \(n\) down to 1 takes \(\log_2 n\) steps. A routine that splits into two halves, recurses on both, and does \(O(n)\) work to combine is \(O(n\log n)\); that is merge sort's signature.</p>
+<p>The costly reading errors are the invisible loops. <code>x in some_list</code> is a loop: it scans until it finds \(x\), so it is \(O(n)\) even though it occupies no indentation. <code>list.insert(0, x)</code> shifts every element, so it is \(O(n)\). String concatenation in a loop rebuilds the string each time, so it is \(O(n^2)\) in total. Slicing copies, so <code>data[1:]</code> inside a recursion turns an \(O(n)\) algorithm into \(O(n^2)\). Any of these placed inside a loop over \(n\) items produces a quadratic routine that looks linear on the page — the single most common performance defect in analytical code, and the subject of the debugging task below.</p>
+<p>When the question is which symbol to use: say \(\Theta\) when the bound is tight and you can defend both directions; say \(O\) when you are bounding the worst case and do not claim tightness; say \(\Omega\) when you are proving that no algorithm of a given kind can do better. And when someone quotes a complexity without naming a case, ask which case — the answer changes the claim.</p>
+
+<h2>Formula / method — analysing a routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Name the input size</strong> \(n\) explicitly, and say what it counts (rows? characters? nodes? both \(n\) and \(m\)?). Two-parameter costs such as \(O(nm)\) for a join are common and collapsing them to one letter hides the problem.</li>
+<li><strong>Identify the basic operation</strong> whose count dominates: comparisons for searching and sorting, arithmetic operations for numerical work, row visits for data processing.</li>
+<li><strong>Count from the inside out.</strong> Work out the cost of the innermost statement, then multiply by the number of times each enclosing loop runs.</li>
+<li><strong>Expand hidden loops.</strong> Replace every library call by its documented cost — membership in a list is \(O(n)\), in a set \(O(1)\) average; <code>sort</code> is \(O(n\log n)\); <code>insert(0,·)</code> is \(O(n)\); a slice is \(O(k)\) in the slice length.</li>
+<li><strong>Add and discard.</strong> Sum the costs of sequential blocks, then keep only the fastest-growing term and drop constants.</li>
+<li><strong>State the case</strong> — best, average, worst — and, for randomised or amortised claims, state the assumption or the sequence the claim is about.</li>
+<li><strong>Account for space</strong> separately: how much auxiliary memory grows with \(n\), including recursion-stack depth.</li>
+<li><strong>Verify empirically.</strong> Time the routine at several sizes, fit \(\log(\text{time})\) against \(\log n\), and check the slope against the exponent you predicted. Agreement confirms the analysis; disagreement means a hidden cost was missed.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Give the complexity in \(\Theta\) notation, and name the input size, for each: (a) <code>for i in range(n): total += data[i]</code>; (b) <code>for i in range(n):</code> <code>for j in range(n): grid[i][j] = 0</code>; (c) <code>while n &gt; 1: n = n // 2</code>; (d) <code>for row in rows:</code> <code>if row.id in id_list:</code> ..., where <code>rows</code> has \(n\) entries and <code>id_list</code> is a list of \(m\).</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\Theta(n)\), with \(n\) the length of <code>data</code>: one loop, constant-cost body.</p>
+<p>(b) \(\Theta(n^2)\): the inner loop runs \(n\) times for each of the \(n\) outer passes, so the body executes \(n \times n\) times.</p>
+<p>(c) \(\Theta(\log n)\): each pass halves \(n\), and the number of halvings from \(n\) to 1 is \(\lfloor\log_2 n\rfloor\). For \(n = 10^6\) that is 19 passes.</p>
+<p>(d) \(\Theta(nm)\) in the worst case. The membership test is a hidden loop over the \(m\) entries of <code>id_list</code>, performed once per row. If \(m\) grows with \(n\) this is quadratic. Converting <code>id_list</code> to a set before the loop costs \(\Theta(m)\) once and reduces each test to \(\Theta(1)\) on average, giving \(\Theta(n+m)\) overall — the single most valuable one-line change in this lesson.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Counting operations exactly, and confirming the count</h2>
+<p>Complexity claims are claims about counts, and the counts can be checked. The block below instruments two routines with an explicit operation counter, so the printed numbers can be compared against the closed forms \(n\) and \(n(n-1)/2\). The second routine counts <em>inversions</em> — pairs out of order — which is a genuinely useful statistic (it measures how far a list is from sorted, and it is what insertion sort's running time is proportional to).</p>
+<pre><code>def count_ops_linear(data):
+    """Sum a list by hand, counting the additions."""
+    ops, total = 0, 0
+    for value in data:
+        total += value
+        ops += 1
+    return total, ops
+
+def count_ops_quadratic(data):
+    """Count ordered pairs (i, j) with i &lt; j and data[i] &gt; data[j] — inversions."""
+    ops, inversions = 0, 0
+    n = len(data)
+    for i in range(n):
+        for j in range(i + 1, n):
+            ops += 1
+            if data[i] &gt; data[j]:
+                inversions += 1
+    return inversions, ops
+
+print(f"{'n':&gt;8}{'linear ops':&gt;14}{'predicted n':&gt;14}{'quad ops':&gt;12}{'predicted n(n-1)/2':&gt;22}")
+for n in [10, 100, 500, 1000]:
+    data = list(range(n, 0, -1))                 # reversed: the worst case for inversions
+    _, lin_ops = count_ops_linear(data)
+    inv, quad_ops = count_ops_quadratic(data)
+    print(f"{n:&gt;8}{lin_ops:&gt;14}{n:&gt;14}{quad_ops:&gt;12}{n*(n-1)//2:&gt;22}")
+print("\nfor a fully reversed list every pair is an inversion:")
+for n in [10, 100]:
+    inv, ops = count_ops_quadratic(list(range(n, 0, -1)))
+    print(f"  n={n:&lt;5} inversions={inv:&lt;8} pairs examined={ops:&lt;8} equal? {inv == ops}")</code></pre>
+<pre class="expected-output">       n    linear ops   predicted n    quad ops    predicted n(n-1)/2
+      10            10            10          45                    45
+     100           100           100        4950                  4950
+     500           500           500      124750                124750
+    1000          1000          1000      499500                499500
+
+for a fully reversed list every pair is an inversion:
+  n=10    inversions=45       pairs examined=45       equal? True
+  n=100   inversions=4950     pairs examined=4950     equal? True</pre>
+<p><em>Read the output.</em> These counts are exact and machine-independent: they would be identical on any computer, because they count operations rather than measure time. The linear column matches \(n\) exactly. The quadratic column matches</p>
+$$\sum_{i=0}^{n-1}(n - 1 - i) = (n-1) + (n-2) + \dots + 1 + 0 = \frac{n(n-1)}{2} ,$$
+<p>which is the standard sum of the first \(n-1\) integers. At \(n=1000\) that is \(1000 \times 999/2 = 499{,}500\), as printed. Note the shape of the closed form: \(\frac{n^2 - n}{2}\) is \(\Theta(n^2)\) with leading constant \(\tfrac12\), and the constant is exactly the kind of detail big-\(\Theta\) is designed to discard — doubling \(n\) from 500 to 1000 multiplies the count by \(499500/124750 = 4.004\), essentially 4, which is the fingerprint of quadratic growth regardless of the constant.</p>
+<p>The second panel makes a different point: the reversed list is the worst case for inversions, since every one of the \(n(n-1)/2\) pairs is out of order. On an already-sorted list the same routine examines exactly as many pairs but finds zero inversions — the <em>work</em> is worst-case-identical while the <em>answer</em> differs, which is a reminder that best and worst case describe the operation count, not the output.</p>
+
+<h2>Big-O, big-Omega and big-Theta by the limit test</h2>
+<p>Deciding which symbol applies by staring at two functions is unreliable. The limit test turns the question into a calculation.</p>
+<p><strong>Example 1: \(T(n) = 3n^2 + 5n + 7\) against \(g(n) = n^2\).</strong> Divide top and bottom by \(n^2\):</p>
+$$\lim_{n\to\infty}\frac{3n^2+5n+7}{n^2} = \lim_{n\to\infty}\left(3 + \frac{5}{n} + \frac{7}{n^2}\right) = 3 .$$
+<p>The limit is finite and strictly positive, so \(T = \Theta(n^2)\) — the tight answer. It is also true that \(T = O(n^3)\) and \(T = \Omega(n)\), and both statements are weaker; report the \(\Theta\) when you have it.</p>
+<p><strong>Example 2: \(T(n) = n\log n\) against \(g(n) = n^2\).</strong> The ratio is \(\dfrac{n\log n}{n^2} = \dfrac{\log n}{n} \to 0\), since logarithms grow more slowly than any positive power. So \(T = O(n^2)\) but <em>not</em> \(\Theta(n^2)\): merge sort is honestly \(O(n^2)\), and quoting it that way would be true and misleading.</p>
+<p><strong>Example 3: \(T(n) = 2^n\) against \(g(n) = n^{10}\).</strong> The ratio tends to \(\infty\), so \(2^n = \Omega(n^{10})\) and is not \(O(n^{10})\). Exponential beats every polynomial eventually, and "eventually" arrives sooner than intuition suggests: \(2^{100} \approx 1.27 \times 10^{30}\), which is why an exponential algorithm is a design failure rather than a performance problem.</p>
+<p><strong>Example 4: \(T(n) = \log n\) against \(g(n) = \sqrt{n}\).</strong> The ratio tends to 0, so \(\log n = O(\sqrt n)\) and not \(\Theta(\sqrt n)\). The standard hierarchy, each strictly slower-growing than the next:</p>
+$$1 \ \prec \ \log n \ \prec \ \sqrt{n} \ \prec \ n \ \prec \ n\log n \ \prec \ n^2 \ \prec \ n^3 \ \prec \ 2^n \ \prec \ n! $$
+<p><strong>What the growth rates cost in practice.</strong> Assume a machine performing \(10^8\) basic operations per second — a realistic order of magnitude for interpreted Python.</p>
+<table>
+<thead><tr><th>\(n\)</th><th>\(\log_2 n\)</th><th>\(n\)</th><th>\(n\log_2 n\)</th><th>\(n^2\)</th><th>Time for \(n^2\)</th></tr></thead>
+<tbody>
+<tr><td>10</td><td>3.32</td><td>10</td><td>33.2</td><td>100</td><td>1 µs</td></tr>
+<tr><td>100</td><td>6.64</td><td>100</td><td>664</td><td>10,000</td><td>0.1 ms</td></tr>
+<tr><td>1,000</td><td>9.97</td><td>1,000</td><td>9,966</td><td>1,000,000</td><td>0.01 s</td></tr>
+<tr><td>1,000,000</td><td>19.93</td><td>1,000,000</td><td>19,931,569</td><td>\(10^{12}\)</td><td>2.78 hours</td></tr>
+</tbody>
+</table>
+<p>At a million rows, the \(n\log n\) routine needs about \(2\times10^7\) operations — 0.2 seconds — and the \(n^2\) routine needs \(10^{12}\), which is 10,000 seconds or 2.78 hours. That single row is the practical content of this lesson.</p>
+
+<h2>Best, average and worst case</h2>
+<p>Take linear search for a target in an unsorted list of \(n\) items.</p>
+<ul>
+<li><strong>Best case:</strong> the target is first — 1 comparison, \(\Theta(1)\).</li>
+<li><strong>Worst case:</strong> the target is last or absent — \(n\) comparisons, \(\Theta(n)\).</li>
+<li><strong>Average case,</strong> assuming the target is present and equally likely to be in any position: the expected number of comparisons is</li>
+</ul>
+$$\frac{1}{n}\sum_{k=1}^{n} k = \frac{1}{n}\cdot\frac{n(n+1)}{2} = \frac{n+1}{2} ,$$
+<p>which at \(n = 1000\) is 500.5 comparisons — still \(\Theta(n)\), and only a factor of two better than the worst case. Note the assumption doing the work: change the distribution (say the target is nearly always near the front, as with a cache of recent trades) and the average changes, which is why the distribution must be stated.</p>
+<p>Two examples where the gap between cases is the whole story. <strong>Quicksort</strong> is \(\Theta(n\log n)\) on average and \(\Theta(n^2)\) in the worst case — the worst case being an already-sorted input with a naive pivot choice, which is the input most likely to arrive in practice. <strong>Hash lookup</strong> is \(\Theta(1)\) on average and \(\Theta(n)\) in the worst case, when every key collides into one bucket; the average holds because the hash function scatters keys, and it can be defeated on purpose, which is the basis of a real class of denial-of-service attack.</p>
+
+<h2>Amortised cost: why appending to a Python list is free</h2>
+<p>A Python list is a dynamic array: a contiguous block of memory with some spare capacity. An append writes into the spare capacity — constant work — unless the block is full, in which case a larger block is allocated and every existing element is copied across. That copy is \(\Theta(n)\), so the worst-case cost of a single append is linear. Yet the standard claim is that appending is \(O(1)\). Both are true, and the reconciliation is amortisation.</p>
+<p><strong>The doubling argument.</strong> Suppose the capacity doubles on each resize, starting from 1. Building a list of \(n\) elements triggers resizes at capacities \(1, 2, 4, \dots, 2^k\) where \(2^k &lt; n \leq 2^{k+1}\), and the resize from capacity \(c\) copies \(c\) elements. The total copying work is therefore</p>
+$$1 + 2 + 4 + \dots + 2^{k} = 2^{k+1} - 1 &lt; 2n ,$$
+<p>using the geometric-series sum \(\sum_{i=0}^{k} 2^i = 2^{k+1}-1\). Adding the \(n\) constant-cost writes, the total cost of \(n\) appends is below \(3n\) — that is, \(\Theta(n)\) for the whole sequence, hence \(\Theta(1)\) <em>amortised</em> per append.</p>
+<p>The argument depends on the growth factor being multiplicative. Grow the capacity by a fixed <em>increment</em> of 100 instead, and the resizes happen at \(100, 200, 300, \dots\), copying \(100 + 200 + \dots + n \approx n^2/200\) elements in total — quadratic, and the amortised cost per append becomes \(\Theta(n)\). The choice of doubling rather than adding is the whole difference, and the same argument explains why <code>str += piece</code> in a loop is quadratic while <code>"".join(pieces)</code> is linear.</p>
+<p><strong>What amortised does not mean.</strong> It is not an average over random inputs — it is a worst-case guarantee about the total cost of any sequence of operations. And it says nothing about individual latency: one unlucky append still copies a million elements, which matters for a real-time system even though it does not matter for a batch job. Amortised analysis answers "how long will the whole loop take?" and refuses to answer "how long will this one call take?".</p>
+
+<h2>Recurrences: where \(\log n\) and \(n\log n\) come from</h2>
+<p>Divide-and-conquer algorithms describe their own cost in terms of themselves, and two recurrences cover most of what this module needs.</p>
+<p><strong>Binary search: \(T(n) = T(n/2) + 1\), \(T(1) = 1\).</strong> Each step performs one comparison and continues on half the array. Unrolling:</p>
+$$T(n) = T(n/2) + 1 = T(n/4) + 2 = T(n/8) + 3 = \dots = T(n/2^k) + k .$$
+<p>The recursion stops when \(n/2^k = 1\), that is \(k = \log_2 n\), giving \(T(n) = 1 + \log_2 n = \Theta(\log n)\). The interpretation is worth keeping: the cost is the number of times \(n\) can be halved, so doubling the data adds <em>one</em> comparison. Going from a thousand items to a million adds ten.</p>
+<p><strong>Merge sort: \(T(n) = 2T(n/2) + n\), \(T(1) = 0\).</strong> Sorting splits into two halves, sorts each, and merges in \(n\) comparisons. Draw the recursion tree: the root does \(n\) units of work; its two children do \(n/2\) each, totalling \(n\); their four children do \(n/4\) each, totalling \(n\); and so on. Every level costs \(n\) in total, and the number of levels is the number of halvings, \(\log_2 n\). Hence</p>
+$$T(n) = n \times \log_2 n = \Theta(n\log n) .$$
+<p>At \(n = 2^{20} = 1{,}048{,}576\) that is 20 levels of about a million units each, roughly \(2.1 \times 10^7\) operations — against \(10^{12}\) for a quadratic sort on the same input, a ratio of about fifty thousand.</p>
+<p><strong>The pattern.</strong> For \(T(n) = a\,T(n/b) + f(n)\), compare the work created by the recursion, \(n^{\log_b a}\), against the work done combining, \(f(n)\); the larger dominates, and they tie when the two are equal, adding a \(\log n\) factor. Binary search has \(a=1, b=2\), so \(n^{\log_2 1} = n^0 = 1\), tying with \(f(n)=1\) and giving \(\log n\). Merge sort has \(a=2, b=2\), so \(n^{\log_2 2} = n\), tying with \(f(n)=n\) and giving \(n\log n\). This is the master theorem in outline; the formal statement belongs to a later lesson, and the recursion-tree picture is enough to get the two answers above right.</p>
+
+<h2>Space complexity</h2>
+<p>Time is not the only budget, and on large data it is often not the binding one. The accounting is identical: how does auxiliary memory grow with \(n\)?</p>
+<table>
+<thead><tr><th>Routine</th><th>Time</th><th>Auxiliary space</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Linear search</td><td>\(\Theta(n)\)</td><td>\(\Theta(1)\)</td><td>A few counters only.</td></tr>
+<tr><td>Binary search (iterative)</td><td>\(\Theta(\log n)\)</td><td>\(\Theta(1)\)</td><td>Two indices.</td></tr>
+<tr><td>Binary search (recursive)</td><td>\(\Theta(\log n)\)</td><td>\(\Theta(\log n)\)</td><td>One stack frame per level.</td></tr>
+<tr><td>Merge sort</td><td>\(\Theta(n\log n)\)</td><td>\(\Theta(n)\)</td><td>A scratch array for merging.</td></tr>
+<tr><td>Quicksort (in place)</td><td>\(\Theta(n\log n)\) average</td><td>\(\Theta(\log n)\) average</td><td>Recursion stack only.</td></tr>
+<tr><td>Building a set from a list</td><td>\(\Theta(n)\)</td><td>\(\Theta(n)\)</td><td>A hash table holding every key.</td></tr>
+<tr><td>Pairwise distance matrix</td><td>\(\Theta(n^2)\)</td><td>\(\Theta(n^2)\)</td><td>\(n^2\) numbers stored.</td></tr>
+</tbody>
+</table>
+<p>The last row is the one that bites in practice. A pairwise distance or covariance matrix on 100,000 observations holds \(10^{10}\) numbers, which at 8 bytes each is 80 gigabytes — the computation fails before it is slow. This is exactly why kernel methods and hierarchical clustering are absent from large-scale machine learning, and the diagnosis is a space argument made in one line before any code is written.</p>
+<p>The recursion rows carry the other practical lesson: recursion depth is memory. Python's default recursion limit is around 1,000 frames, so a recursive routine that descends \(n\) levels (rather than \(\log n\)) fails on moderate inputs with a <code>RecursionError</code> — which is a space limit announcing itself as a crash.</p>
+</div>
+
+<h2>Central worked example — the true cost of the operations a data analyst uses</h2>
+<p><strong>You have a table of \(n\) trades and a collection of \(m\) settled trade identifiers, and you must list the unsettled trades. Analyse the cost of the natural implementation, the cost of the repaired one, and the cost of doing the same job with a sort, a dictionary and a pandas join.</strong></p>
+<p><em>Step 1 — the natural implementation and its cost.</em> Written directly from the specification:</p>
+$$\texttt{[t for t in trades if t.id not in settled\_list]}$$
+<p>The comprehension runs \(n\) times. Each iteration performs <code>not in</code> against a <em>list</em>, which scans until a match is found and, when there is no match, examines all \(m\) entries. So the worst-case operation count is \(n \times m\), giving \(\Theta(nm)\) — and when \(m\) grows in proportion to \(n\), \(\Theta(n^2)\). The routine occupies one line and contains two loops, only one of which is visible.</p>
+<p><em>Step 2 — the repair, and its cost.</em> Build a hash set once, then test against it:</p>
+$$\texttt{settled = set(settled\_list)} \quad \text{then} \quad \texttt{[t for t in trades if t.id not in settled]}$$
+<p>Constructing the set inserts \(m\) keys at \(\Theta(1)\) average each, so \(\Theta(m)\). Each membership test hashes the key and inspects one bucket, \(\Theta(1)\) on average. Total: \(\Theta(m) + \Theta(n) = \Theta(n+m)\), linear instead of quadratic. At \(n = m = 10^6\), that is the difference between about \(2\times10^6\) operations and \(10^{12}\).</p>
+<p><em>Step 3 — the reference table of costs.</em> Every one of these is a documented cost, and knowing them is what makes step 2 automatic rather than clever.</p>
+<table>
+<thead><tr><th>Operation</th><th>Average</th><th>Worst</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td><code>x in list</code> (length \(n\))</td><td>\(\Theta(n)\)</td><td>\(\Theta(n)\)</td><td>A scan. The hidden loop.</td></tr>
+<tr><td><code>x in set</code> / <code>x in dict</code></td><td>\(\Theta(1)\)</td><td>\(\Theta(n)\)</td><td>Hashing; worst case is total collision.</td></tr>
+<tr><td><code>d[k]</code>, <code>d[k] = v</code></td><td>\(\Theta(1)\)</td><td>\(\Theta(n)\)</td><td>Same mechanism.</td></tr>
+<tr><td><code>list.append(x)</code></td><td>\(\Theta(1)\) amortised</td><td>\(\Theta(n)\) single call</td><td>Occasional resize; see the doubling argument.</td></tr>
+<tr><td><code>list.insert(0, x)</code>, <code>list.pop(0)</code></td><td>\(\Theta(n)\)</td><td>\(\Theta(n)\)</td><td>Every element shifts. Use <code>collections.deque</code>.</td></tr>
+<tr><td><code>list[i]</code></td><td>\(\Theta(1)\)</td><td>\(\Theta(1)\)</td><td>Contiguous memory, direct address.</td></tr>
+<tr><td><code>sorted(list)</code></td><td>\(\Theta(n\log n)\)</td><td>\(\Theta(n\log n)\)</td><td>Timsort; near-linear on nearly-sorted input.</td></tr>
+<tr><td>Binary search on a sorted list</td><td>\(\Theta(\log n)\)</td><td>\(\Theta(\log n)\)</td><td><code>bisect</code>; the sort must be paid for first.</td></tr>
+<tr><td><code>df1.merge(df2, on=key)</code></td><td>\(\Theta(n+m)\) hash join</td><td>\(\Theta(nm)\) if keys duplicate</td><td>Output size is the real risk on many-to-many keys.</td></tr>
+<tr><td><code>df.groupby(k).agg(...)</code></td><td>\(\Theta(n)\)</td><td>\(\Theta(n)\)</td><td>Hash-based grouping.</td></tr>
+<tr><td><code>df.sort_values(k)</code></td><td>\(\Theta(n\log n)\)</td><td>\(\Theta(n\log n)\)</td><td>Required before <code>merge_asof</code>.</td></tr>
+</tbody>
+</table>
+<p><em>Step 4 — the same job three other ways, and when each wins.</em></p>
+<ul>
+<li><strong>Sort both and merge.</strong> Sorting costs \(\Theta(n\log n + m\log m)\) and the merge pass is \(\Theta(n+m)\). Worse than the set approach asymptotically, but it wins when the data are already sorted, when the output must be ordered anyway, or when the data are too large for a hash table to fit in memory — which is exactly why database engines keep both a hash join and a sort-merge join and choose between them.</li>
+<li><strong>Dictionary instead of set.</strong> Identical cost, and it also carries a value per key, so use a dictionary the moment you need to look something up rather than merely test presence.</li>
+<li><strong>pandas merge.</strong> \(\Theta(n+m)\) for a one-to-one key with a hash join, and it moves the loop into compiled code, so the constant factor is far smaller than a Python loop. The caution is the output: joining on a key with duplicates on both sides produces up to \(n \times m\) rows, and a "slow merge" is far more often an accidental many-to-many explosion than an algorithmic problem. Check the row count of the result against the row count of the inputs before blaming the library.</li>
+</ul>
+<p><em>Step 5 — the verdict.</em> The unsettled-trade job is \(\Theta(n+m)\) with a set or a pandas merge, \(\Theta(n\log n + m\log m)\) with a sort, and \(\Theta(nm)\) with the natural one-liner. All four produce the same answer; three of them finish.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A colleague builds a result list with <code>results.insert(0, row)</code> inside a loop over \(n\) rows, so that the newest row is first. (a) What is the total cost? (b) Give two repairs and their costs. (c) A second colleague builds a report with <code>text = text + line</code> inside the same loop. What is the cost, and what is the repair?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) <code>insert(0, ·)</code> shifts every element already present, so the \(k\)-th insertion costs \(\Theta(k)\). Total: \(1 + 2 + \dots + n = n(n+1)/2 = \Theta(n^2)\).</p>
+<p>(b) Repair 1: append and reverse once at the end — \(\Theta(1)\) amortised per append plus \(\Theta(n)\) for one reversal, total \(\Theta(n)\). Repair 2: use <code>collections.deque</code> and <code>appendleft</code>, which is \(\Theta(1)\) per call by design, total \(\Theta(n)\). Both give the same result; the first needs no import, the second keeps the order correct at every intermediate step.</p>
+<p>(c) Python strings are immutable, so <code>text + line</code> builds a new string and copies everything accumulated so far: the \(k\)-th concatenation copies \(\Theta(k)\) characters and the total is \(\Theta(n^2)\) in the number of lines. The repair is to collect the pieces in a list and call <code>"".join(pieces)</code> once, which is \(\Theta(\text{total length})\). This is the same doubling-versus-incrementing distinction that makes <code>append</code> cheap.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Measuring the growth exponent: fitting a line to log-log timings</h2>
+<p>A complexity claim makes a testable prediction. If running time behaves like \(t = c\,n^{p}\), then taking logarithms of both sides gives</p>
+$$\log t = \log c + p \log n ,$$
+<p>a straight line of slope \(p\) in log-log coordinates. So timing a routine at several input sizes and fitting a line to \((\log n, \log t)\) recovers the exponent empirically — the same log-linearisation trick used on growth rates in economics, applied to running times. The block below times three routines and fits each with <code>numpy.polyfit</code>.</p>
+<p><strong>The timings below are machine-dependent.</strong> They were produced on the machine that authored this lesson; the absolute seconds will differ on yours, and will differ between two runs on the same machine. The reproducible content is the <em>pattern</em>: the ratio between successive rows, and the fitted exponents, which should land near 1, near 1.1, and near 2 respectively.</p>
+<pre><code>import time, random
+import numpy as np
+
+random.seed(20260804)
+
+def alg_linear(data):                 # O(n): one pass
+    total = 0
+    for v in data:
+        total += v
+    return total
+
+def alg_sort(data):                   # O(n log n): Timsort
+    return sorted(data)
+
+def alg_quadratic(data):              # O(n^2): every pair examined
+    n, count = len(data), 0
+    for i in range(n):
+        for j in range(i + 1, n):
+            if data[i] &gt; data[j]:
+                count += 1
+    return count
+
+def timed(fn, data, min_seconds=0.05):
+    """Repeat fn until at least min_seconds have elapsed; return seconds per call."""
+    reps = 1
+    while True:
+        start = time.perf_counter()
+        for _ in range(reps):
+            fn(data)
+        elapsed = time.perf_counter() - start
+        if elapsed &gt;= min_seconds:
+            return elapsed / reps
+        reps *= 2
+
+sizes = [500, 1000, 2000, 4000]
+results = {}
+print("elapsed seconds per call — MACHINE-DEPENDENT, and different on every run")
+print(f"{'n':&gt;7}{'linear':&gt;15}{'sorted':&gt;15}{'quadratic':&gt;15}")
+for n in sizes:
+    data = [random.random() for _ in range(n)]
+    row = [timed(alg_linear, data), timed(alg_sort, data), timed(alg_quadratic, data)]
+    results[n] = row
+    print(f"{n:&gt;7}{row[0]:&gt;14.6f}s{row[1]:&gt;14.6f}s{row[2]:&gt;14.6f}s")
+
+print("\nempirical exponent p from a straight-line fit of log(time) against log(n):")
+logn = np.log(np.array(sizes, dtype=float))
+theory = {"linear": "1.0", "sorted": "~1.05-1.15 for n log n", "quadratic": "2.0"}
+for k, name in enumerate(["linear", "sorted", "quadratic"]):
+    logt = np.log(np.array([results[n][k] for n in sizes]))
+    p, c = np.polyfit(logn, logt, 1)
+    print(f"  {name:&lt;10} fitted p = {p:.3f}   (elapsed-time fit; theory: {theory[name]})")</code></pre>
+<pre class="expected-output">elapsed seconds per call — MACHINE-DEPENDENT, and different on every run
+      n         linear         sorted      quadratic
+    500      0.000007s      0.000021s      0.004512s
+   1000      0.000015s      0.000045s      0.018938s
+   2000      0.000028s      0.000098s      0.075081s
+   4000      0.000061s      0.000226s      0.303072s
+
+empirical exponent p from a straight-line fit of log(time) against log(n):
+  linear     fitted p = 1.024   (elapsed-time fit; theory: 1.0)
+  sorted     fitted p = 1.144   (elapsed-time fit; theory: ~1.05-1.15 for n log n)
+  quadratic  fitted p = 2.020   (elapsed-time fit; theory: 2.0)</pre>
+<p><em>Read the output.</em> Take the ratios down each column, since those are what survive a change of machine. Linear: \(0.000015/0.000007 = 2.14\), then \(0.000028/0.000015 = 1.87\), then \(0.000061/0.000028 = 2.18\) — doubling \(n\) doubles the time, with a percent or two of measurement noise. Quadratic: \(0.018938/0.004512 = 4.20\), then \(0.075081/0.018938 = 3.96\), then \(0.303072/0.075081 = 4.04\) — doubling \(n\) quadruples the time, the signature of \(n^2\). Sorted sits between, at ratios of about 2.1 to 2.3, slightly above doubling, because \(n\log n\) grows a little faster than \(n\).</p>
+<p>The fitted exponents make the same point in one number each: 1.024, 1.144 and 2.020 against theoretical 1, "slightly above 1", and 2. Two honest caveats. First, \(n\log n\) is not a power of \(n\), so the fitted \(p\) for <code>sorted</code> is an approximation whose value drifts with the range of \(n\) tested — over this range \(\log_2 n\) runs from 9 to 12, and \(n\log n\) locally resembles \(n^{1.1}\). Second, two further runs of the identical script gave \((0.955,\ 1.155,\ 2.025)\) and \((1.003,\ 1.133,\ 2.002)\): the second and third digits are noise, and any conclusion that depends on them is unsupported. What the experiment establishes reliably is which of the three growth classes a routine belongs to — and that is the question complexity analysis was asked.</p>
+<p><em>Why do this at all, given the theory?</em> Because the theory describes the algorithm you think you wrote. Fitting the exponent to the code you actually wrote is how you discover the hidden \(O(n)\) inside a loop: a routine you predicted to be linear that fits \(p \approx 2\) contains a scan you did not account for, and the fit localises the problem to a growth class before you open a profiler.</p>
+
+<h2>The cost of membership, and the amortisation of append, measured</h2>
+<p>The next block measures three of the table's rows directly. Its timings are again <strong>machine-dependent</strong>; the reproducible content is the pattern across rows.</p>
+<pre><code>import time, random, sys
+random.seed(7)
+
+def timed(fn, min_seconds=0.05):
+    reps = 1
+    while True:
+        start = time.perf_counter()
+        for _ in range(reps):
+            fn()
+        elapsed = time.perf_counter() - start
+        if elapsed &gt;= min_seconds:
+            return elapsed / reps
+        reps *= 2
+
+print("elapsed seconds for ONE membership test, averaged — MACHINE-DEPENDENT")
+print(f"{'n':&gt;9}{'list':&gt;15}{'set':&gt;15}{'dict':&gt;15}{'list/set':&gt;12}")
+for n in [1000, 10000, 100000, 1000000]:
+    keys = list(range(n))
+    as_list, as_set = keys, set(keys)
+    as_dict = {k: 0 for k in keys}
+    miss = -1                                   # absent: forces the worst case for the list
+    t_list = timed(lambda: miss in as_list)
+    t_set  = timed(lambda: miss in as_set)
+    t_dict = timed(lambda: as_dict.get(miss))
+    print(f"{n:&gt;9}{t_list:&gt;14.9f}s{t_set:&gt;14.9f}s{t_dict:&gt;14.9f}s{t_list/t_set:&gt;12.0f}")
+
+print("\nelapsed seconds for n appends, and per append — MACHINE-DEPENDENT")
+print(f"{'n':&gt;9}{'total':&gt;15}{'per append':&gt;19}")
+for n in [10**4, 10**5, 10**6, 10**7]:
+    start = time.perf_counter()
+    out = []
+    for i in range(n):
+        out.append(i)
+    total = time.perf_counter() - start
+    print(f"{n:&gt;9}{total:&gt;14.6f}s{total/n:&gt;18.10f}s")
+
+print("\nover-allocation: capacity grows geometrically, so most appends are free")
+prev, out = None, []
+for i in range(0, 40):
+    size = sys.getsizeof(out)
+    if size != prev:
+        print(f"  length {len(out):&gt;3}: {size:&gt;5} bytes  &lt;- the list grew here")
+        prev = size
+    out.append(i)</code></pre>
+<pre class="expected-output">elapsed seconds for ONE membership test, averaged — MACHINE-DEPENDENT
+        n           list            set           dict    list/set
+     1000   0.000005741s   0.000000032s   0.000000036s         180
+    10000   0.000058004s   0.000000032s   0.000000035s        1824
+   100000   0.000588354s   0.000000032s   0.000000036s       18496
+  1000000   0.005903081s   0.000000032s   0.000000036s      184072
+
+elapsed seconds for n appends, and per append — MACHINE-DEPENDENT
+        n          total         per append
+    10000      0.000373s      0.0000000373s
+   100000      0.002988s      0.0000000299s
+  1000000      0.032873s      0.0000000329s
+ 10000000      0.334926s      0.0000000335s
+
+over-allocation: capacity grows geometrically, so most appends are free
+  length   0:    56 bytes  &lt;- the list grew here
+  length   1:    88 bytes  &lt;- the list grew here
+  length   5:   120 bytes  &lt;- the list grew here
+  length   9:   184 bytes  &lt;- the list grew here
+  length  17:   248 bytes  &lt;- the list grew here
+  length  25:   312 bytes  &lt;- the list grew here
+  length  33:   376 bytes  &lt;- the list grew here</pre>
+<p><em>Read the three panels against the three claims.</em> In the first, the list column rises by a factor of about ten for every tenfold rise in \(n\) — 5.7 µs, 58 µs, 588 µs, 5,903 µs — which is \(\Theta(n)\) written in measurements. The set and dict columns do not move at all across three orders of magnitude, which is \(\Theta(1)\) written in measurements. The final column is the price of the wrong container: at a million keys, one membership test costs roughly 184,000 times more against a list than against a set. That factor is not a micro-optimisation; it is the difference between a script that returns and one that does not.</p>
+<p>The second panel tests amortisation. If appending were \(\Theta(n)\), the time per append would grow with \(n\); instead it sits at roughly 30 to 37 nanoseconds across four orders of magnitude, so the total time for \(n\) appends is linear in \(n\) and the amortised per-append cost is constant — the doubling argument confirmed by measurement rather than asserted. (Ten million appends taking about a third of a second on this machine is a useful figure to carry around.)</p>
+<p>The third panel shows the mechanism. The reported object size jumps at lengths 0, 1, 5, 9, 17, 25, 33 — the points where CPython reallocated — and the gaps between jumps widen as the list grows, so the number of reallocations up to length \(n\) grows like \(\log n\) while the work per reallocation grows like \(n\). CPython's growth factor is closer to 1.125 than to 2, which is a memory-versus-copying trade-off, but the analysis is unchanged: any multiplicative growth factor above 1 gives geometric series and \(\Theta(1)\) amortised appends.</p>
+
+<h2>Joins: the same analysis on a table</h2>
+<p>The pandas row of the cost table deserves its own measurement, because it also demonstrates that asymptotics are not the whole story at small \(n\). The block compares a nested-loop join written in Python against <code>DataFrame.merge</code>. Timings are <strong>machine-dependent</strong>.</p>
+<pre><code>import time
+import pandas as pd
+
+def naive_join(left_rows, right_index):
+    """Nested-loop join: for every left row, scan the right table."""
+    out = []
+    for key, value in left_rows:
+        for rkey, rvalue in right_index:
+            if rkey == key:
+                out.append((key, value, rvalue))
+                break
+    return out
+
+print("elapsed seconds joining n rows to a lookup table of n rows — MACHINE-DEPENDENT")
+print(f"{'n':&gt;7}{'nested loop':&gt;18}{'pandas merge':&gt;18}{'ratio':&gt;10}")
+for n in [200, 500, 1000, 2000, 4000]:
+    keys = list(range(n))
+    left_rows  = [(k, k * 2) for k in keys]
+    right_index = [(k, k * 3) for k in reversed(keys)]     # worst order for the naive scan
+    left  = pd.DataFrame({"key": keys, "value": [k * 2 for k in keys]})
+    right = pd.DataFrame({"key": list(reversed(keys)), "other": [k * 3 for k in reversed(keys)]})
+
+    t0 = time.perf_counter(); naive_join(left_rows, right_index); t_naive = time.perf_counter() - t0
+    t0 = time.perf_counter(); merged = left.merge(right, on="key"); t_pd = time.perf_counter() - t0
+    print(f"{n:&gt;7}{t_naive:&gt;17.6f}s{t_pd:&gt;17.6f}s{t_naive/t_pd:&gt;10.1f}")
+print(f"\nrows returned by the last pandas merge: {len(merged)} (one match per key, as expected)")</code></pre>
+<pre class="expected-output">elapsed seconds joining n rows to a lookup table of n rows — MACHINE-DEPENDENT
+      n       nested loop      pandas merge     ratio
+    200         0.000311s         0.001397s       0.2
+    500         0.002039s         0.001083s       1.9
+   1000         0.007539s         0.001012s       7.4
+   2000         0.030195s         0.001039s      29.1
+   4000         0.118388s         0.001046s     113.2
+
+rows returned by the last pandas merge: 4000 (one match per key, as expected)
+</pre>
+<p><em>Read the output carefully, including the first row.</em> The nested loop quadruples with each doubling of \(n\) — 0.002039, 0.007539, 0.030195, 0.118388, giving ratios 3.70, 4.01 and 3.92 — which is \(\Theta(n^2)\). The pandas merge barely moves across a twentyfold change in \(n\), spending most of its time on fixed overhead rather than on the join itself, which is \(\Theta(n)\) work in compiled code. The ratio between the two therefore grows without bound.</p>
+<p>The first row is the honest part. At \(n = 200\) the nested loop is roughly five times <em>faster</em> — a ratio of 0.2 — because pandas pays a constant setup cost of about a millisecond that the asymptotic analysis deliberately discards, and the crossover falls between \(n = 200\) and \(n = 500\) on this machine. Big-\(\Theta\) is a statement about large \(n\), and the crossover is real: for tiny inputs the simpler code often wins, which is why library sorts switch to insertion sort on short subarrays. The discipline is to know both facts — that the constant dominates below the crossover and is irrelevant above it — and to size the input before choosing.</p>
+<p>The final line is a habit worth forming: after any join, compare the output row count with the input row counts. Here 4,000 rows in and 4,000 rows out confirms a one-to-one key. A merge on a key with duplicates on both sides silently produces up to \(n \times m\) rows, and that row-count explosion — not the join algorithm — is the usual cause of a merge that "hangs".</p>
+
+<h2>Debugging task</h2>
+<p>This is a <strong>debugging task</strong>: the first function below contains a real performance defect of the kind described in the recognition rule, and the block runs both the broken and the repaired version so the difference can be measured. Read the slow function, identify the hidden loop, and predict the growth class before reading the output.</p>
+<pre><code>import time, random
+random.seed(11)
+
+def unsettled_slow(trade_ids, settled_ids):
+    """BROKEN FOR SCALE: 'in settled_ids' scans a list on every iteration."""
+    out = []
+    for tid in trade_ids:
+        if tid not in settled_ids:          # O(m) each time -&gt; O(n*m) overall
+            out.append(tid)
+    return out
+
+def unsettled_fast(trade_ids, settled_ids):
+    """The repair: hash the lookup side once, then every test is O(1) on average."""
+    settled = set(settled_ids)              # O(m) once
+    return [tid for tid in trade_ids if tid not in settled]   # O(n) tests
+
+print(f"{'n':&gt;8}{'slow (s)':&gt;12}{'fast (s)':&gt;12}{'speed-up':&gt;12}{'same answer?':&gt;15}")
+for n in [1000, 2000, 4000, 8000]:
+    trade_ids  = list(range(n))
+    settled_ids = random.sample(range(n), n // 2)
+    t0 = time.perf_counter(); slow = unsettled_slow(trade_ids, settled_ids); t_slow = time.perf_counter() - t0
+    t0 = time.perf_counter(); fast = unsettled_fast(trade_ids, settled_ids); t_fast = time.perf_counter() - t0
+    print(f"{n:&gt;8}{t_slow:&gt;12.6f}{t_fast:&gt;12.6f}{t_slow/t_fast:&gt;12.1f}{str(slow == fast):&gt;15}")</code></pre>
+<pre class="expected-output">       n    slow (s)    fast (s)    speed-up   same answer?
+    1000    0.002245    0.000068        33.2           True
+    2000    0.010191    0.000117        87.2           True
+    4000    0.038919    0.000231       168.8           True
+    8000    0.154058    0.000452       340.7           True</pre>
+<details class="solution"><summary>The defect, the reasoning and the fix</summary>
+<p><strong>The defect.</strong> <code>tid not in settled_ids</code> is a membership test against a <em>list</em>. A list has no index over its contents, so Python scans it element by element; for an absent element it examines all \(m\) entries, and for a present one it examines \(m/2\) on average. That scan sits inside a loop that runs \(n\) times, so the total is \(\Theta(nm)\) — and here \(m = n/2\), making it \(\Theta(n^2)\). The defect is invisible in the indentation: the file shows one loop and the machine runs two.</p>
+<p><strong>The evidence in the output.</strong> The slow column quadruples with each doubling of \(n\): \(0.010191/0.002245 = 4.54\), \(0.038919/0.010191 = 3.82\), \(0.154058/0.038919 = 3.96\). Quadrupling on doubling is the definition of quadratic growth. The fast column roughly doubles: \(0.000117/0.000068 = 1.72\), \(0.000231/0.000117 = 1.97\), \(0.000452/0.000231 = 1.96\) — linear. The speed-up therefore grows with \(n\) rather than staying fixed, which is the fingerprint of an <em>asymptotic</em> improvement rather than a constant-factor one, and it is why the last column matters: 340× at \(n = 8{,}000\) would be roughly 340,000× at \(n = 8{,}000{,}000\).</p>
+<p><strong>The fix.</strong> Convert the lookup side to a <code>set</code> (or a <code>dict</code>, if a value is needed alongside the key) once, before the loop. Construction is \(\Theta(m)\) and each subsequent test is \(\Theta(1)\) on average, so the whole routine becomes \(\Theta(n+m)\). The <code>same answer? True</code> column is part of the fix, not decoration: a performance change that alters the result is not an optimisation, and the equality check is the cheapest possible regression test.</p>
+<p><strong>The general rule.</strong> Any container used only for "is this present?" or "what is the value for this key?" should be a set or a dictionary, and the conversion belongs <em>outside</em> the loop. Converting inside the loop — <code>if tid not in set(settled_ids)</code> — rebuilds the hash table on every iteration and is <em>worse</em> than the original, which is the classic incorrect repair and worth trying once to see the timing get slower.</p>
+</details>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="16">import time, random
+random.seed(11)
+
+# the incorrect "repair": the set is rebuilt on every iteration
+def unsettled_worse(trade_ids, settled_ids):
+    return [t for t in trade_ids if t not in set(settled_ids)]
+
+def unsettled_fast(trade_ids, settled_ids):
+    settled = set(settled_ids)
+    return [t for t in trade_ids if t not in settled]
+
+for n in [1000, 2000, 4000]:
+    trades = list(range(n))
+    settled = random.sample(range(n), n // 2)
+    t0 = time.perf_counter(); a = unsettled_worse(trades, settled); tw = time.perf_counter() - t0
+    t0 = time.perf_counter(); b = unsettled_fast(trades, settled);  tf = time.perf_counter() - t0
+    print(f"n={n:<6} rebuild-inside={tw:.6f}s  build-once={tf:.6f}s  same? {a == b}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>You must find, for each of 200,000 trades, the most recent quoted price at or before its timestamp, from a table of 5,000,000 quotes. (a) What is the cost of the naive approach (scan the quotes for each trade)? (b) Design an approach that is \(O(n\log m)\) and name the tool. (c) What must be true of the quote table first, and what does establishing it cost? (d) Is the total worth it?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Scanning \(m = 5\times10^6\) quotes for each of \(n = 2\times10^5\) trades is \(\Theta(nm) = 10^{12}\) operations — hours, on the growth-table arithmetic.</p>
+<p>(b) Sort the quotes by timestamp and binary-search for each trade's timestamp, taking the last quote at or before it. Each search is \(\Theta(\log m)\), so the searches cost \(\Theta(n\log m)\); Python's <code>bisect</code> module does this in the standard library, and pandas packages the whole operation as <code>merge_asof</code>.</p>
+<p>(c) The quote table must be sorted by timestamp — binary search's precondition. Sorting costs \(\Theta(m\log m)\), which is about \(5\times10^6 \times 22.3 \approx 1.1\times10^8\) operations, and it is a one-off if the sorted table is kept.</p>
+<p>(d) Comfortably. The searches cost \(2\times10^5 \times \log_2(5\times10^6) \approx 2\times10^5 \times 22.3 \approx 4.5\times10^6\) operations, so sorting dominates at about \(1.1\times10^8\) — a total four orders of magnitude below the naive \(10^{12}\). And the sort is amortised across every future query against the same table, which is precisely why market-data systems store quotes in timestamp order.</p>
+</div></details>
+</div>
+</div>
+
+<h2>Which structure should I use — a decision checklist</h2>
+<div class="box method">
+<ol>
+<li><strong>Do I need to test membership or look up by key?</strong> Use a <code>set</code> (presence only) or a <code>dict</code> (key to value). \(\Theta(1)\) average. Never a list.</li>
+<li><strong>Do I need to keep order and index by position?</strong> Use a <code>list</code>. Indexing and appending are \(\Theta(1)\); inserting or removing at the front is \(\Theta(n)\).</li>
+<li><strong>Do I add and remove at both ends?</strong> Use <code>collections.deque</code>: \(\Theta(1)\) at either end, which a list gives only at the right-hand end.</li>
+<li><strong>Do I need the smallest (or largest) item repeatedly?</strong> Use a heap via <code>heapq</code>: \(\Theta(\log n)\) to push or pop the extreme, against \(\Theta(n)\) to rescan a list each time.</li>
+<li><strong>Do I need "the value at or before this key"?</strong> Sort once and binary-search with <code>bisect</code> — \(\Theta(m\log m)\) once, then \(\Theta(\log m)\) per query. In pandas this is <code>merge_asof</code>.</li>
+<li><strong>Do I need counts by category?</strong> Use <code>collections.Counter</code> or a <code>defaultdict(int)</code> — one \(\Theta(n)\) pass, no sorting.</li>
+<li><strong>Am I joining two tables?</strong> Use a dictionary keyed on the join column, or <code>DataFrame.merge</code>. Then check the output row count against the inputs.</li>
+<li><strong>Am I doing arithmetic across a whole column?</strong> Use NumPy or pandas vectorised operations rather than a Python loop: the complexity class is the same, the constant factor is one to two orders of magnitude smaller.</li>
+<li><strong>Will an \(n \times n\) object be created?</strong> Stop and compute the memory first. At \(n = 10^5\) a dense square matrix of 8-byte numbers is 80 GB.</li>
+</ol>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Counting the lines you wrote instead of the operations the machine performs.</strong> The characteristic error is a membership test or a slice inside a loop: <code>if x in some_list</code> reads as one step and executes as \(n\), so a single visible loop becomes quadratic. The same family includes <code>list.insert(0, x)</code> and <code>list.pop(0)</code> in a loop (each shifts every element), <code>text = text + line</code> in a loop (strings are immutable, so each concatenation copies everything so far), and <code>data[1:]</code> inside a recursion (each slice copies). Every one of these turns \(\Theta(n)\) into \(\Theta(n^2)\) with no change to the indentation. The detection habit: for every library call inside a loop, write its documented cost in the margin before counting. Mistake-pattern id: <code>code-syntax</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Quoting a complexity without its case, its assumption, or its units.</strong> Four versions. (i) "Quicksort is \(O(n\log n)\)" — true on average, false in the worst case, which is \(\Theta(n^2)\) and is triggered by already-sorted input under a naive pivot rule. (ii) "Dictionary lookup is \(O(1)\)" — true on average under a good hash, \(\Theta(n)\) when keys collide. (iii) "Appending is \(O(1)\)" — true amortised, \(\Theta(n)\) for the individual call that triggers a resize, which matters if latency rather than throughput is the constraint. (iv) Optimising a constant factor while leaving the growth class alone: making a quadratic loop twice as fast postpones the failure by one doubling of the data and no further. And the mirror-image error is optimising asymptotics on data that will never be large — the pandas join above is slower than a nested loop at \(n=500\). State the case, state the assumption, and size the input. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The first trap, <code>code-syntax</code>, is a reading habit rather than a knowledge gap: nearly everyone who makes it can recite that list membership is \(O(n)\) and still fails to see it in their own code, because the cost is not visible in the layout. Two habits fix it. Annotate as you write — beside every call inside a loop, note its cost, and treat any \(O(n)\) call inside an \(O(n)\) loop as a defect to be repaired immediately rather than measured later. And when something is slower than expected, time it at two input sizes before opening a profiler: if doubling the input quadruples the time, you are looking for a hidden loop, and the log-log fit of the code section will name the exponent in one number.</p>
+<p>The second trap, <code>conditions-ignored</code>, matters most in interviews and in code review, where an unqualified claim is the thing that gets challenged. The repair is a fixed sentence form: "this is \(\Theta(\cdot)\) in the <em>worst / average / amortised</em> case, where \(n\) is <em>the number of …</em>, assuming <em>…</em>". Saying it that way makes the missing piece visible while you are speaking. The self-check on the mirror-image error is to write down the actual input size before optimising anything: a routine that runs on 500 rows and takes a millisecond does not need an asymptotic improvement, and the effort is better spent on the routine handling five million. When a quiz on this page diagnoses <code>code-syntax</code> or <code>conditions-ignored</code>, the pattern accumulates on your dashboard, which is how a recurring blind spot becomes visible.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Input size named explicitly, and separately for each input (\(n\) rows, \(m\) keys) rather than collapsed into one letter.</li>
+<li>Basic operation identified; count taken from the inside of the loops outwards.</li>
+<li>Every library call inside a loop replaced by its documented cost — membership, insert, slice, sort, join.</li>
+<li>Sequential blocks added, then only the fastest-growing term kept and constants dropped.</li>
+<li>Case named: best, average (with the distribution stated) or worst; amortised claims stated as claims about sequences.</li>
+<li>\(\Theta\) reported when the bound is tight; \(O\) when only an upper bound is claimed; \(\Omega\) reserved for lower-bound arguments.</li>
+<li>Limit test used when comparing two growth rates rather than an impression.</li>
+<li>Recurrences solved by unrolling or by the recursion tree: \(T(n)=T(n/2)+1 \Rightarrow \Theta(\log n)\); \(T(n)=2T(n/2)+n \Rightarrow \Theta(n\log n)\).</li>
+<li>Space accounted for separately, including recursion depth and any \(n \times n\) object.</li>
+<li>Container chosen from the decision checklist; every "is it present?" question answered by a set or dict.</li>
+<li>Prediction tested: time at several sizes, fit \(\log t\) against \(\log n\), compare the slope with the predicted exponent.</li>
+<li>After any join or merge, output row count compared with input row counts.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Give the exact operation count and the \(\Theta\) class for each: (a) <code>for i in range(n): for j in range(i+1, n): ...</code>; (b) <code>for i in range(n): for j in range(10): ...</code>; (c) <code>k = n</code> then <code>while k &gt; 1: k //= 3</code>; (d) a loop over \(n\) items whose body calls <code>sorted</code> on a list of length \(n\).</li>
+<li>Use the limit test to classify each pair as \(O\), \(\Omega\), \(\Theta\) or none: (a) \(T=4n^3+100n^2\) against \(g=n^3\); (b) \(T=n\log n\) against \(g=n\); (c) \(T=\sqrt n\) against \(g=\log n\); (d) \(T=2^n\) against \(g=3^n\).</li>
+<li>For linear search on \(n\) items: (a) give the best, worst and average number of comparisons, stating the assumption behind the average; (b) compute all three for \(n=1000\); (c) how do the three change if the target is absent?</li>
+<li>Building a list of \(n\) elements by repeated appending, with the capacity doubling from 1: (a) how many reallocations occur for \(n = 1000\)? (b) how many element copies in total? (c) express the total as a bound in \(n\); (d) what would the total be if the capacity grew by a fixed increment of 100 instead?</li>
+<li>For each task, name the structure and the resulting complexity: (a) test whether each of \(n\) tickers appears in a watchlist of \(m\); (b) maintain the ten largest losses seen so far in a stream of \(n\) trades; (c) for each of \(n\) trades find the most recent quote at or before its timestamp, from \(m\) quotes; (d) count how many trades occurred per venue; (e) repeatedly add and remove at both ends of a rolling window.</li>
+<li>A colleague reports that a routine takes 1.2 s on 10,000 rows and 19.6 s on 40,000 rows. (a) Estimate the growth exponent from the two measurements. (b) Predict the time on 1,000,000 rows. (c) Name the two most likely defects. (d) If the defect is repaired to \(\Theta(n)\) with the same constant as the 10,000-row measurement, what is the predicted time on 1,000,000 rows?</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> The inner loop runs \(n-1-i\) times for each \(i\), so the total is</p>
+<p>\(\sum_{i=0}^{n-1}(n-1-i) = (n-1)+(n-2)+\dots+1+0 = \dfrac{n(n-1)}{2}\).</p>
+<p>At \(n=1000\) that is \(1000\times999/2 = 499{,}500\), which the instrumented code above prints. Class: \(\Theta(n^2)\), since \(\dfrac{n(n-1)/2}{n^2} \to \tfrac12\), a finite positive limit.</p>
+<p><em>(b)</em> The inner loop runs exactly 10 times regardless of \(n\), so the body executes \(10n\) times. Class: \(\Theta(n)\) — the constant 10 is discarded. Nesting alone does not make a routine quadratic; only a loop whose length grows with \(n\) does.</p>
+<p><em>(c)</em> Each pass divides \(k\) by 3, so the number of passes is the number of times \(n\) can be divided by 3 before reaching 1, which is \(\lfloor\log_3 n\rfloor\). Class: \(\Theta(\log n)\). The base is irrelevant to the class, since \(\log_3 n = \log_2 n / \log_2 3\) differs from \(\log_2 n\) by the constant factor \(1/\log_2 3 = 0.6309\).</p>
+<p><em>(d)</em> Each call to <code>sorted</code> on a length-\(n\) list costs \(\Theta(n\log n)\), and it happens \(n\) times, so the total is \(\Theta(n^2\log n)\). This is the general shape of the hidden-cost error: the visible loop is linear and the invisible cost per iteration is \(n\log n\).</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(\dfrac{4n^3+100n^2}{n^3} = 4 + \dfrac{100}{n} \to 4\), finite and strictly positive, so \(T = \Theta(n^3)\) — and therefore also \(O(n^3)\) and \(\Omega(n^3)\). Note that the coefficient 100 on the \(n^2\) term dominates numerically until \(n = 25\) and is irrelevant asymptotically; big-\(\Theta\) is a statement about large \(n\) and says nothing about \(n = 10\).</p>
+<p><em>(b)</em> \(\dfrac{n\log n}{n} = \log n \to \infty\), so \(T = \Omega(n)\) and \(T \neq O(n)\): sorting grows strictly faster than a single pass, which is why "sort then scan" is asymptotically worse than "hash then scan".</p>
+<p><em>(c)</em> \(\dfrac{\sqrt n}{\log n} \to \infty\), since every positive power of \(n\) beats every power of \(\log n\). So \(\sqrt n = \Omega(\log n)\) and is not \(O(\log n)\). (Check the direction with numbers: at \(n=10^6\), \(\sqrt n = 1000\) while \(\log_2 n = 19.93\).)</p>
+<p><em>(d)</em> \(\dfrac{2^n}{3^n} = \left(\dfrac23\right)^n \to 0\), so \(2^n = O(3^n)\) but not \(\Theta(3^n)\). Two exponentials with different bases are in different classes, which is why "exponential" is not a single category when the base can be reduced — an algorithm improved from \(3^n\) to \(2^n\) has gained a genuine and enormous factor while remaining unusable at large \(n\).</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a) The three cases.</em> Best: 1 comparison, when the target is the first element — \(\Theta(1)\). Worst: \(n\) comparisons, when the target is last — \(\Theta(n)\). Average: assuming the target is present and equally likely to occupy any of the \(n\) positions, the expected count is</p>
+<p>\(\dfrac1n\sum_{k=1}^{n}k = \dfrac1n\cdot\dfrac{n(n+1)}{2} = \dfrac{n+1}{2}\), which is \(\Theta(n)\).</p>
+<p>The assumption is doing real work: it is the uniform distribution over positions. If recently-used items are moved to the front (a "move to front" heuristic) and queries are skewed towards recent items, the average falls dramatically while the worst case is unchanged.</p>
+<p><em>(b) At \(n = 1000\).</em> Best 1; worst 1,000; average \((1000+1)/2 = 500.5\).</p>
+<p><em>(c) Absent target.</em> All three collapse to \(n\): the scan cannot stop early, because stopping requires a match. So an absent target costs 1,000 comparisons every time — best, average and worst alike. This is why the membership timings in the code section used an absent key: it removes the variance and measures the honest worst case.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a) Reallocations.</em> Starting from capacity 1 and doubling, the capacities are \(1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024\). Reaching \(n = 1000\) requires capacity at least 1000, so the sequence stops at 1024, and the number of reallocations (each a step from one capacity to the next) is 10. In general it is \(\lceil \log_2 n\rceil\), which is \(\Theta(\log n)\).</p>
+<p><em>(b) Total copies.</em> The reallocation from capacity \(c\) copies \(c\) elements, so the total is</p>
+<p>\(1 + 2 + 4 + \dots + 512 = 2^{10} - 1 = 1023\) element copies.</p>
+<p><em>(c) The bound.</em> By the geometric-series sum, \(\sum_{i=0}^{k}2^i = 2^{k+1}-1\), and since \(2^k &lt; n\) we get a total below \(2n\). Here \(1023 &lt; 2000\) ✓. Adding the \(n\) constant-cost writes gives a total below \(3n\), so \(n\) appends cost \(\Theta(n)\) and each append costs \(\Theta(1)\) amortised.</p>
+<p><em>(d) Fixed increment of 100.</em> Reallocations happen at capacities \(100, 200, 300, \dots, n\), so there are \(n/100\) of them and the copies total</p>
+<p>\(100 + 200 + \dots + n = 100\left(1 + 2 + \dots + \dfrac{n}{100}\right) = 100\cdot\dfrac{(n/100)(n/100+1)}{2} \approx \dfrac{n^2}{200}\).</p>
+<p>That is \(\Theta(n^2)\) in total and \(\Theta(n)\) amortised per append. At \(n = 10^6\) it is \(5\times10^9\) copies against fewer than \(2\times10^6\) under doubling — a factor of 2,500. The multiplicative growth factor is the entire reason appending is cheap, and the identical argument explains why accumulating a string with <code>+=</code> is quadratic while <code>"".join(...)</code> is linear.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a) Membership of \(n\) tickers in a watchlist of \(m\).</em> Convert the watchlist to a <code>set</code> once — \(\Theta(m)\) — then test each ticker in \(\Theta(1)\) average. Total \(\Theta(n+m)\). Against a list it would be \(\Theta(nm)\).</p>
+<p><em>(b) Ten largest losses in a stream of \(n\) trades.</em> Use a min-heap of fixed size 10 via <code>heapq</code>: push each loss and, whenever the heap exceeds 10 items, pop the smallest. Each operation is \(\Theta(\log 10)\), a constant, so the total is \(\Theta(n)\). Sorting the whole stream would be \(\Theta(n\log n)\) and would also require holding all \(n\) values, whereas the heap holds 10 — a space saving of \(\Theta(n)\) to \(\Theta(1)\), which matters when the stream does not fit in memory.</p>
+<p><em>(c) As-of quote lookup.</em> Sort the quotes by timestamp once, \(\Theta(m\log m)\), then binary-search per trade with <code>bisect</code>, \(\Theta(\log m)\) each, for \(\Theta(m\log m + n\log m)\) in total. In pandas this is <code>merge_asof</code>, which requires both frames sorted on the key. The naive scan would be \(\Theta(nm)\).</p>
+<p><em>(d) Trades per venue.</em> One pass with <code>collections.Counter</code> or <code>defaultdict(int)</code>: \(\Theta(n)\) time and \(\Theta(v)\) space for \(v\) distinct venues. Sorting by venue first would be \(\Theta(n\log n)\) and buys nothing unless ordered output is also required.</p>
+<p><em>(e) Adding and removing at both ends.</em> <code>collections.deque</code>: \(\Theta(1)\) for <code>append</code>, <code>appendleft</code>, <code>pop</code> and <code>popleft</code>. A list gives \(\Theta(1)\) only at the right-hand end; <code>pop(0)</code> is \(\Theta(n)\), so maintaining a rolling window with a list is \(\Theta(n)\) per step and \(\Theta(n^2)\) over the stream.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a) The exponent.</em> Assume \(t = cn^p\). Taking the ratio of the two measurements eliminates \(c\):</p>
+<p>\(\dfrac{19.6}{1.2} = \left(\dfrac{40000}{10000}\right)^p = 4^p\), so \(16.333 = 4^p\).</p>
+<p>Taking logarithms of both sides: \(p = \dfrac{\ln 16.333}{\ln 4} = \dfrac{2.793}{1.386} = 2.015\). The routine is quadratic.</p>
+<p><em>(b) Prediction at a million rows.</em> From the 10,000-row anchor, \(c = 1.2/10000^{2.015}\), so</p>
+<p>\(t(10^6) = 1.2 \times \left(\dfrac{10^6}{10^4}\right)^{2.015} = 1.2 \times 100^{2.015} = 1.2 \times 10^{4.0298} = 1.2 \times 10709 = 12{,}851\) seconds,</p>
+<p>about 3.57 hours. (Using the exact exponent 2 instead gives \(1.2\times10^4 = 12{,}000\) s, or 3.3 hours — the conclusion does not depend on the third digit.)</p>
+<p><em>(c) The two likely defects.</em> First, a membership test or lookup against a list inside a loop over the rows — the defect measured in the debugging task. Second, a nested loop over the rows, most often an accidental row-by-row join or a "for each row, search the other table" pattern. A third candidate worth checking is repeated <code>DataFrame.append</code> or <code>pd.concat</code> inside a loop, which copies the accumulated frame every time and is quadratic for the same reason string concatenation is.</p>
+<p><em>(d) After repair.</em> If the routine becomes \(\Theta(n)\) with the constant implied by the 10,000-row measurement, then \(c = 1.2/10^4 = 1.2\times10^{-4}\) seconds per row and</p>
+<p>\(t(10^6) = 1.2\times10^{-4}\times10^{6} = 120\) seconds.</p>
+<p>Two minutes against 3.57 hours — a factor of about 107, and the factor grows with the data, since it is \(n/10^4\) at \(n\) rows. Buying a machine ten times faster would instead have reduced 3.6 hours to 21 minutes and would have to be bought again at every doubling of the data.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y1-data-structures-and-algorithms" data-subject="programming">
+<script type="application/json">
+{
+  "id": "y1-data-structures-and-algorithms-l01-check",
+  "title": "Confidence check: complexity and big-O",
+  "questions": [
+    { "type": "mc",
+      "q": "\\(T(n) = 3n^2 + 5n + 7\\). Which is the most informative correct statement?",
+      "choices": ["\\(T(n) = \\Theta(n^2)\\), because \\(T(n)/n^2 \\to 3\\), a finite positive limit", "\\(T(n) = O(n^3)\\), because the cubic bound holds", "\\(T(n) = \\Theta(3n^2)\\), keeping the leading constant", "\\(T(n) = \\Omega(n)\\), because it grows at least linearly"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "conditions-ignored"],
+      "explain": "All four statements are TRUE; the question asks which is most informative. \\(\\Theta\\) pins the growth from both sides, and the limit test confirms it: \\((3n^2+5n+7)/n^2 = 3 + 5/n + 7/n^2 \\to 3\\), finite and strictly positive. \\(O(n^3)\\) and \\(\\Omega(n)\\) are true but loose. Writing \\(\\Theta(3n^2)\\) is not wrong but is non-standard: constant factors are deliberately absorbed, since they depend on hardware." },
+    { "type": "numeric",
+      "q": "How many times does the body execute in: for i in range(n): for j in range(i+1, n): ..., with n = 1000?",
+      "answer": 499500, "tolerance": 1,
+      "pattern": "algebra-slip",
+      "explain": "The inner loop runs \\(n-1-i\\) times for each \\(i\\), so the total is \\(\\sum_{i=0}^{n-1}(n-1-i) = n(n-1)/2\\). At \\(n=1000\\): \\(1000 \\times 999/2 = 499{,}500\\). Answering 1,000,000 uses \\(n^2\\), the count for two full nested loops; answering 999,000 forgets the division by 2. Either way the class is \\(\\Theta(n^2)\\) — the constant \\(\\tfrac12\\) is what big-Theta discards." },
+    { "type": "mc",
+      "q": "A loop over 100,000 rows contains the test `if row_id in id_list`, where id_list is a Python list of 100,000 ids. What is the complexity, and what is the fix?",
+      "choices": ["\\(\\Theta(nm)\\) — the membership test is a hidden scan; convert id_list to a set once before the loop, giving \\(\\Theta(n+m)\\)", "\\(\\Theta(n)\\) — membership is a single operation, so the loop is linear and no fix is needed", "\\(\\Theta(n\\log m)\\) — Python keeps lists indexed internally, so membership is a binary search", "\\(\\Theta(n^2)\\), and the fix is to sort id_list, which makes membership \\(\\Theta(1)\\)"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "code-syntax", "conditions-ignored"],
+      "explain": "`x in some_list` scans the list element by element — \\(\\Theta(m)\\), and \\(\\Theta(m)\\) exactly when the item is absent. Performed once per row, the total is \\(\\Theta(nm)\\), here \\(10^{10}\\) operations. Converting to a set costs \\(\\Theta(m)\\) once and makes each test \\(\\Theta(1)\\) on average, for \\(\\Theta(n+m)\\) overall. Sorting the list does NOT make membership constant: it enables binary search at \\(\\Theta(\\log m)\\), which is better than scanning but still worse than hashing, and `in` would not use it anyway." },
+    { "type": "numeric",
+      "q": "A dynamic array starts with capacity 1 and doubles on each resize. Building a list of 1000 elements, how many element COPIES are performed in total by the resizes?",
+      "answer": 1023, "tolerance": 1,
+      "pattern": "algebra-slip",
+      "explain": "Resizes occur at capacities 1, 2, 4, …, 512, growing to 1024 (the first capacity of at least 1000). The resize from capacity \\(c\\) copies \\(c\\) elements, so the total is \\(1+2+4+\\dots+512 = 2^{10}-1 = 1023\\) — below \\(2n = 2000\\), as the geometric-series bound \\(\\sum_{i=0}^{k}2^i = 2^{k+1}-1 < 2n\\) guarantees. This is why append is \\(\\Theta(1)\\) AMORTISED even though one individual append copies the whole list. With a fixed increment of 100 instead, the total would be \\(100+200+\\dots+1000 = 5{,}500\\) copies at \\(n=1000\\) and about \\(5\\times10^9\\) at \\(n=10^6\\)." },
+    { "type": "mc",
+      "q": "A routine takes 1.2 s on 10,000 rows and 19.6 s on 40,000 rows. What does this indicate?",
+      "choices": ["Roughly quadratic growth: the input quadrupled and the time rose about 16-fold, so \\(4^p \\approx 16.3\\) gives \\(p \\approx 2.0\\)", "Linear growth, since 19.6/1.2 is close to 4 times the input ratio", "Logarithmic growth, because the times are small in absolute terms", "Nothing — timings are machine-dependent, so no complexity conclusion can be drawn"],
+      "answer": 0,
+      "patterns": [null, "algebra-slip", "notation-misread", "conditions-ignored"],
+      "explain": "Assume \\(t = cn^p\\); the ratio of two measurements removes \\(c\\): \\(19.6/1.2 = 16.333 = 4^p\\), so \\(p = \\ln(16.333)/\\ln 4 = 2.793/1.386 = 2.015\\). Quadratic. Absolute timings ARE machine-dependent, but RATIOS between input sizes on the same machine are exactly what identifies the growth class — which is why the fitting experiment in this lesson works despite the caveat on the raw seconds. The prediction at \\(10^6\\) rows is about 3.6 hours; repaired to linear with the same constant it is about 120 seconds." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Complexity answers how cost grows with input size, not how many seconds something takes, because the growth rate is a property of the algorithm while the seconds are a property of the machine. I count basic operations as a function of \(n\), keep the fastest-growing term and discard constants, and I try to state \(\Theta\) rather than \(O\), since \(O\) alone only claims an upper bound — a linear routine is honestly \(O(n^2)\), which is true and useless. I also name the case: quicksort is \(n\log n\) on average and \(n^2\) in the worst case, dictionary lookup is constant on average and linear if everything collides, and appending to a Python list is constant <em>amortised</em> because the array doubles, so \(n\) appends copy fewer than \(2n\) elements in total even though one individual append copies everything. The mistake I actively look for in my own code is a hidden loop: a membership test against a list, an insert at position zero, or string concatenation inside a loop, each of which turns a linear routine into a quadratic one with no visible nesting — the fix is usually one line, converting the lookup side to a set before the loop. And I verify rather than assume: timing at several input sizes and fitting the slope of log time against log \(n\) recovers the exponent, so if I predicted linear and measure a slope near 2, I know there is a scan I did not account for. The reason it matters is arithmetic: at a million rows, \(n\log n\) is about twenty million operations and \(n^2\) is \(10^{12}\), which is the difference between a fraction of a second and several hours, and no hardware closes that gap."</p>
+
+<h2>Project connection</h2>
+<p>On the <a href="../../../projects.html">projects page</a>, any build that processes a real market-data or panel dataset meets this lesson at the point where the sample becomes the full file. The as-of price-lookup case study on the <a href="../data-structures-and-algorithms.html">module hub</a> is the canonical instance: the naive version scans the quote table once per trade and is \(\Theta(nm)\), while the professional version sorts once and binary-searches per trade for \(\Theta(m\log m + n\log m)\) — the same design decision that market-data systems make when they store quotes in timestamp order. The habit worth carrying into every project is the two-point timing check: run at two input sizes before scaling up, and if quadrupling the input quadruples the time, find the hidden loop before running the full job.</p>
+
+<h2>Next action</h2>
+<ul>
+<li><strong>Module hub:</strong> <a href="../data-structures-and-algorithms.html">Data Structures and Algorithms</a> — the linear-versus-binary search comparison, the merge-sort trace, Dijkstra's algorithm, the topic checklist and the module confidence check.</li>
+<li><strong>Prerequisite refresher:</strong> <a href="../../foundation-companion/python.html">Python essentials</a> if the comprehensions, sets or dictionaries above needed re-reading, and <a href="../../foundation-companion/exponents-logs/lesson-01-log-linearisation-elasticities.html">log-linearisation</a> for the algebra behind the log-log fit.</li>
+<li><strong>Then</strong> <a href="../../../plan.html">return to your main plan</a> and update your level on the <em>python</em> topic — level 4 here means you can state the complexity of your own code without running it, and repair a quadratic loop on sight.</li>
+<li><strong>Further drill:</strong> <a href="https://docs.python.org/3/tutorial/" target="_blank" rel="noopener">The Python Tutorial (official)</a> documents the container types used above, <a href="https://allendowney.github.io/ThinkPython/" target="_blank" rel="noopener">Think Python</a> covers algorithm analysis with exercises, and <a href="https://aeturrell.github.io/coding-for-economists/" target="_blank" rel="noopener">Coding for Economists</a> applies the same performance thinking to pandas workflows.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y1-data-structures-and-algorithms-l01">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

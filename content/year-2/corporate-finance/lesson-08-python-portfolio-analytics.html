@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python: portfolio analytics end-to-end — EFDS Companion</title>
+<meta name="description" content="A complete portfolio analytics pipeline in pure Python: prices to returns, sample moments, correlation, portfolio risk, the minimum-variance portfolio by Gaussian elimination, Sharpe ratios, annualisation and maximum drawdown — every output verified.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/corporate-finance/lesson-08-python-portfolio-analytics" data-page-title="Portfolio analytics in Python" data-crumbs="EFDS Year 2|year2.html;Corporate Finance and Capital Markets|content/year-2/corporate-finance-and-capital-markets.html">
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Python: portfolio analytics end-to-end</h1>
+<p class="lesson-meta">Corporate Finance and Capital Markets · Lesson 8 of 8 · ~75 minutes · coding lesson</p>
+
+<h2>Learning objective</h2>
+<p>By the end of this lesson you can build, in plain Python you have verified line by line, the full pipeline from a price series to a portfolio report: simple and log returns, sample means and covariances, correlation, portfolio mean and volatility, the global minimum-variance portfolio via a linear solve, annualised Sharpe ratios and maximum drawdown.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies your <strong>python</strong> topic (functions, loops, dictionaries, f-strings — level 3 assumed) and your <strong>data-analysis</strong> topic (computing and sanity-checking summary statistics on real-shaped data). Everything financial in it was derived in <a href="lesson-04-risk-and-return.html">Lesson 4</a> and <a href="lesson-05-portfolio-theory.html">Lesson 5</a>; here those formulas become code you can test. If a formula surprises you, fix the finance first — the Python is deliberately plain.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Every quantitative finance role — and every empirical project in this degree — begins with exactly this pipeline: raw prices in, risk-and-return report out. Writing it once in pure Python, with no libraries, forces you to own each formula: which divisor the sample covariance uses, why volatility annualises with a square root while means annualise with a factor of 12, why drawdown needs the compounded wealth path rather than the returns themselves. Later you will do all of this in two lines of pandas — and you should — but the two lines are only safe once you can reproduce them by hand, because library defaults (degrees of freedom, alignment, missing data) silently decide your numbers. This lesson is also the module's capstone: lessons 1–7 supplied the theory, and here it runs.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-04-risk-and-return.html">Risk and return</a> — sample mean, variance, covariance and correlation of returns.</li>
+<li><a href="lesson-05-portfolio-theory.html">Diversification and portfolio theory</a> — portfolio mean and variance, the minimum-variance idea.</li>
+<li><a href="lesson-06-capm-beta.html">The CAPM and beta</a> — Sharpe ratios and betas as regression quantities.</li>
+<li>Python fundamentals: functions, loops, lists and dictionaries — the <a href="https://docs.python.org/3/tutorial/">official Python tutorial</a> covers everything used here.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-cf-l08"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Think of portfolio analytics as a factory line with five stations. Station 1 turns prices into returns, because returns — not prices — are comparable across assets and across time. Station 2 compresses each return series into two numbers, a mean and a spread, and each <em>pair</em> of series into one number, a covariance: from here on, the entire dataset is a vector and a matrix. Station 3 combines assets: a portfolio's mean is the weighted mean, but its risk is <em>not</em> the weighted risk — the covariances interfere, and that interference is diversification. Station 4 standardises units so strategies can be compared: everything is annualised, and return is quoted per unit of risk (the Sharpe ratio). Station 5 asks the question statistics alone misses: along the way, how bad did it get? That is drawdown, and it lives on the compounded wealth path, not on any average.</p>
+<p>The discipline of the lesson is that every station is a short Python function you can test on data small enough to check by hand. When the hand calculation and the code agree to four decimal places, and only then, you scale up.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p>Given prices \( P_0, P_1, \dots, P_T \):</p>
+<ul>
+<li><strong>Simple return:</strong> \( r_t = P_t / P_{t-1} - 1 \). Aggregates across a portfolio (weighted average) and compounds across time: \( 1 + r_{0 \to T} = \prod_t (1 + r_t) \).</li>
+<li><strong>Log return:</strong> \( \ell_t = \ln(P_t / P_{t-1}) \). Adds across time: \( \sum_t \ell_t = \ln(P_T / P_0) \), but does <em>not</em> aggregate across a portfolio by weighted average.</li>
+</ul>
+<p>For return series \( x, y \) of length \(n\): sample mean \( \bar x = \frac{1}{n}\sum x_t \); sample covariance \( s_{xy} = \frac{1}{n-1} \sum_t (x_t - \bar x)(y_t - \bar y) \) (the \(n - 1\) makes it unbiased); sample variance \( s_x^2 = s_{xx} \); correlation \( \hat\rho = s_{xy}/(s_x s_y) \).</p>
+<p>For weights \( \mathbf{w} \) (summing to 1), mean vector \( \boldsymbol\mu \) and covariance matrix \( \Sigma \):</p>
+$$ \mu_p = \mathbf{w}^\top \boldsymbol\mu, \qquad \sigma_p^2 = \mathbf{w}^\top \Sigma\, \mathbf{w} . $$
+<p>The <strong>global minimum-variance (GMV) portfolio</strong> solves \( \min_{\mathbf w} \mathbf{w}^\top \Sigma \mathbf{w} \) subject to \( \mathbf{1}^\top \mathbf{w} = 1 \), giving</p>
+$$ \mathbf{w}_{\text{GMV}} = \frac{\Sigma^{-1}\mathbf{1}}{\mathbf{1}^\top \Sigma^{-1} \mathbf{1}}, \qquad \sigma^2_{\text{GMV}} = \frac{1}{\mathbf{1}^\top \Sigma^{-1} \mathbf{1}} . $$
+<p><strong>Annualisation</strong> from monthly data (assuming independent months): mean \( \times 12 \), standard deviation \( \times \sqrt{12} \). <strong>Sharpe ratio:</strong> \( \text{SR} = (\mu_p - r_f)/\sigma_p \), annualised by \( \times\sqrt{12} \) when computed from monthly moments. <strong>Maximum drawdown:</strong> with wealth \( W_t = \prod_{s \le t}(1 + r_s) \) and running peak \( M_t = \max_{s \le t} W_s \), \( \text{MDD} = \max_t (1 - W_t / M_t) \).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Knowing <em>which</em> formula a situation needs is most of the skill:</p>
+<ul>
+<li>Compounding one asset over time, or reporting to a client → <strong>simple returns</strong>. Summing over time, statistical modelling, or anything involving logs of prices → <strong>log returns</strong>. Portfolio arithmetic (weighted averages) → simple returns only.</li>
+<li>Estimating from a sample of history → divisor \( n - 1 \). Describing a complete known population (rare in finance) → divisor \( n \). Library default check: pandas uses \( n-1 \), NumPy's <code>np.std</code> uses \( n \) unless told otherwise — a classic source of silently different numbers.</li>
+<li>Comparing assets measured at different frequencies → annualise first; means scale with time, standard deviations with its square root.</li>
+<li>Asked "how risky?" → volatility <em>and</em> drawdown: the first is a per-period spread, the second is the worst peak-to-trough experience, and two strategies can match on one while differing badly on the other.</li>
+</ul>
+
+<h2>Formula / method</h2>
+<div class="box method">
+<p><strong>Universal pipeline checklist:</strong></p>
+<ol>
+<li>Load prices; confirm ordering (oldest first) and units (a "5" that means 5 per cent must become 0.05 before anything else).</li>
+<li>Convert to returns: \( r_t = P_t/P_{t-1} - 1 \); a series of \(T + 1\) prices yields \(T\) returns.</li>
+<li>Compute per-asset sample means and standard deviations (divisor \( n-1 \)); sanity-check magnitudes against intuition (monthly equity vol of 60 per cent means a units bug, not a wild market).</li>
+<li>Compute the covariance matrix, then the correlation matrix; check the diagonal is exactly 1 and every off-diagonal entry lies in \([-1, 1]\).</li>
+<li>Form portfolio series or moments: \( \mu_p = \mathbf w^\top \boldsymbol\mu \), \( \sigma_p^2 = \mathbf w^\top \Sigma \mathbf w \); confirm weights sum to 1.</li>
+<li>Annualise (mean \( \times 12 \), sd \( \times\sqrt{12} \) for monthly data) and compute Sharpe ratios with a stated risk-free rate.</li>
+<li>Compound the portfolio return series into a wealth path; extract final wealth and maximum drawdown.</li>
+<li>Verify one number per station by hand before believing any of them at scale.</li>
+</ol>
+</div>
+
+<h2>Simple example: prices to returns</h2>
+<p>Five monthly closing prices, and both return definitions side by side. Hand-check the first entry before running: \( 102/100 - 1 = 0.02 \) and \( \ln(1.02) = 0.019803 \).</p>
+<pre><code>import math
+
+prices = [100.0, 102.0, 99.0, 105.0, 104.0]
+
+simple_returns = []
+log_returns = []
+for t in range(1, len(prices)):
+    gross = prices[t] / prices[t - 1]       # P_t / P_{t-1}
+    simple_returns.append(gross - 1)        # simple return
+    log_returns.append(math.log(gross))     # log return
+
+for t, (r, lr) in enumerate(zip(simple_returns, log_returns), start=1):
+    print(f"month {t}:  simple {r:+.6f}   log {lr:+.6f}")
+
+total_simple = prices[-1] / prices[0] - 1   # from first and last price
+print(f"\nTotal simple return : {total_simple:+.6f}")
+print(f"Sum of log returns  : {sum(log_returns):+.6f}")
+print(f"log(1 + total)      : {math.log(1 + total_simple):+.6f}")</code></pre>
+<pre class="expected-output">month 1:  simple +0.020000   log +0.019803
+month 2:  simple -0.029412   log -0.029853
+month 3:  simple +0.060606   log +0.058841
+month 4:  simple -0.009524   log -0.009569
+
+Total simple return : +0.040000
+Sum of log returns  : +0.039221
+log(1 + total)      : +0.039221</pre>
+<p>Read the punchline in the last three lines: the simple returns do <em>not</em> sum to the total (\(0.02 - 0.029412 + 0.060606 - 0.009524 = 0.04167 \neq 0.04\)) — they compound instead — while the log returns sum exactly to \( \ln(1.04) = 0.039221 \). Additivity over time is the log return's defining convenience.</p>
+<p><strong>Try it live.</strong> Change the price path and confirm the two identities survive: compounded simple returns always recover \(P_T/P_0\), and summed log returns always recover \( \ln(P_T/P_0) \).</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="16">import math
+
+prices = [100.0, 102.0, 99.0, 105.0, 104.0]   # edit these
+
+simple_returns = []
+log_returns = []
+for t in range(1, len(prices)):
+    gross = prices[t] / prices[t - 1]
+    simple_returns.append(gross - 1)
+    log_returns.append(math.log(gross))
+
+total_simple = prices[-1] / prices[0] - 1
+print(f"Total simple return : {total_simple:+.6f}")
+print(f"Sum of log returns  : {sum(log_returns):+.6f}")
+print(f"log(1 + total)      : {math.log(1 + total_simple):+.6f}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<h2>Intermediate example: two assets, moments and a portfolio</h2>
+<p>Six monthly returns (per cent) for assets A and B. First the hand calculation, then the code that must agree with it.</p>
+<p><strong>Hand calculation.</strong> \( \bar r_A = (2 - 1 + 3 + 1 - 2 + 3)/6 = 6/6 = 1 \); \( \bar r_B = (1 + 0.5 - 0.5 + 2 + 1.5 - 1.5)/6 = 3/6 = 0.5 \). Deviations for A: \( (1, -2, 2, 0, -3, 2) \), squares \( 1, 4, 4, 0, 9, 4 \), sum 22, so \( s_A^2 = 22/5 = 4.4 \) and \( s_A = 2.0976 \). Deviations for B: \( (0.5, 0, -1, 1.5, 1, -2) \), squares \( 0.25, 0, 1, 2.25, 1, 4 \), sum 8.5, so \( s_B^2 = 8.5/5 = 1.7 \) and \( s_B = 1.3038 \). Cross-products: \( (1)(0.5) + (-2)(0) + (2)(-1) + (0)(1.5) + (-3)(1) + (2)(-2) = 0.5 + 0 - 2 + 0 - 3 - 4 = -8.5 \), so \( s_{AB} = -8.5/5 = -1.7 \) and \( \hat\rho = -1.7/(2.0976 \times 1.3038) = -0.6216 \). For \( \mathbf w = (0.6, 0.4) \): mean \( 0.6 \times 1 + 0.4 \times 0.5 = 0.8 \); variance \( 0.36 \times 4.4 + 0.16 \times 1.7 + 2 \times 0.6 \times 0.4 \times (-1.7) = 1.584 + 0.272 - 0.816 = 1.04 \); sd \( \sqrt{1.04} = 1.0198 \).</p>
+<pre><code>import math
+
+r_A = [2.0, -1.0, 3.0, 1.0, -2.0, 3.0]   # monthly returns, %
+r_B = [1.0, 0.5, -0.5, 2.0, 1.5, -1.5]
+
+def mean(xs):
+    return sum(xs) / len(xs)
+
+def sample_cov(xs, ys):
+    mx, my = mean(xs), mean(ys)
+    n = len(xs)
+    return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / (n - 1)
+
+mu_A, mu_B = mean(r_A), mean(r_B)
+var_A = sample_cov(r_A, r_A)             # covariance of a series with itself
+var_B = sample_cov(r_B, r_B)
+cov_AB = sample_cov(r_A, r_B)
+sd_A, sd_B = math.sqrt(var_A), math.sqrt(var_B)
+corr = cov_AB / (sd_A * sd_B)
+
+print(f"mean A {mu_A:.4f}   sd A {sd_A:.4f}")
+print(f"mean B {mu_B:.4f}   sd B {sd_B:.4f}")
+print(f"cov {cov_AB:.4f}   corr {corr:.4f}")
+
+w_A, w_B = 0.6, 0.4
+port_mean = w_A * mu_A + w_B * mu_B
+port_var = w_A**2 * var_A + w_B**2 * var_B + 2 * w_A * w_B * cov_AB
+print(f"portfolio mean {port_mean:.4f}   sd {math.sqrt(port_var):.4f}")
+print(f"weighted average of sds: {w_A * sd_A + w_B * sd_B:.4f}")</code></pre>
+<pre class="expected-output">mean A 1.0000   sd A 2.0976
+mean B 0.5000   sd B 1.3038
+cov -1.7000   corr -0.6216
+portfolio mean 0.8000   sd 1.0198
+weighted average of sds: 1.7801</pre>
+<p>Code and hand agree everywhere. The last two lines are Lesson 5 made concrete: the portfolio's volatility (1.0198) is far below the weighted average of the assets' volatilities (1.7801), because the negative correlation of −0.62 makes the two assets hedge each other. Diversification is not a slogan; it is that subtraction.</p>
+
+<h2>Difficult example: the minimum-variance portfolio by Gaussian elimination</h2>
+<p>Three assets with monthly covariance matrix (units: %²)</p>
+$$ \Sigma = \begin{pmatrix} 4 &amp; 1 &amp; 0 \\ 1 &amp; 9 &amp; 2 \\ 0 &amp; 2 &amp; 16 \end{pmatrix} . $$
+<p>Find the global minimum-variance weights. From the definition box, \( \mathbf{w}_{\text{GMV}} = \Sigma^{-1}\mathbf 1 / (\mathbf 1^\top \Sigma^{-1} \mathbf 1) \). (Where that comes from: minimising \( \mathbf w^\top \Sigma \mathbf w \) subject to \( \mathbf 1^\top \mathbf w = 1 \) with a Lagrange multiplier gives first-order condition \( 2\Sigma \mathbf w = \lambda \mathbf 1 \), so \( \mathbf w \propto \Sigma^{-1}\mathbf 1 \), and the constraint fixes the scale — your constrained-optimisation topic at work.) So the computational task is: solve \( \Sigma \mathbf z = \mathbf 1 \), then normalise \( \mathbf z \).</p>
+<p><strong>Hand solve of \( \Sigma \mathbf z = \mathbf 1 \).</strong> The equations are</p>
+$$ 4z_1 + z_2 = 1, \qquad z_1 + 9z_2 + 2z_3 = 1, \qquad 2z_2 + 16z_3 = 1 . $$
+<p><strong>Step 1.</strong> From the first equation, \( z_1 = (1 - z_2)/4 \).</p>
+<p><strong>Step 2.</strong> Substitute into the second and multiply through by 4: \( (1 - z_2) + 36 z_2 + 8 z_3 = 4 \), which rearranges to \( 35 z_2 + 8 z_3 = 3 \).</p>
+<p><strong>Step 3.</strong> From the third equation, \( 16 z_3 = 1 - 2 z_2 \), so \( 8 z_3 = (1 - 2z_2)/2 \). Substitute into Step 2 and multiply by 2:</p>
+$$ 70 z_2 + 1 - 2 z_2 = 6 \;\Rightarrow\; 68 z_2 = 5 \;\Rightarrow\; z_2 = \tfrac{5}{68} . $$
+<p><strong>Step 4.</strong> Back-substitute: \( z_3 = \frac{1}{16}\left(1 - \tfrac{10}{68}\right) = \frac{1}{16}\cdot\tfrac{58}{68} = \tfrac{29}{544} \), and \( z_1 = \frac{1}{4}\left(1 - \tfrac{5}{68}\right) = \frac{1}{4}\cdot\tfrac{63}{68} = \tfrac{63}{272} \).</p>
+<p><strong>Step 5 — normalise.</strong> Over the common denominator 544: \( z_1 = \tfrac{126}{544},\; z_2 = \tfrac{40}{544},\; z_3 = \tfrac{29}{544} \), summing to \( \tfrac{195}{544} \). Dividing each by the sum:</p>
+$$ \mathbf w_{\text{GMV}} = \left( \tfrac{126}{195},\; \tfrac{40}{195},\; \tfrac{29}{195} \right) = (0.6462,\; 0.2051,\; 0.1487), $$
+<p>and the minimised variance is \( 1/(\mathbf 1^\top \mathbf z) = \tfrac{544}{195} = 2.7897 \) %², i.e. a monthly sd of \( \sqrt{2.7897} = 1.6703 \) per cent — below the least-volatile single asset (\( \sqrt{4} = 2 \) per cent). Now the same computation in code, with a general 3×3 solver:</p>
+<pre><code>import math
+
+# Monthly covariance matrix in %^2 (assets: A, B, C)
+Sigma = [[4.0, 1.0, 0.0],
+         [1.0, 9.0, 2.0],
+         [0.0, 2.0, 16.0]]
+
+def solve3(A, b):
+    """Solve a 3x3 linear system by Gaussian elimination."""
+    M = [row[:] + [rhs] for row, rhs in zip(A, b)]   # augmented matrix
+    for col in range(3):                             # forward elimination
+        pivot = max(range(col, 3), key=lambda r: abs(M[r][col]))
+        M[col], M[pivot] = M[pivot], M[col]
+        for row in range(col + 1, 3):
+            factor = M[row][col] / M[col][col]
+            for k in range(col, 4):
+                M[row][k] -= factor * M[col][k]
+    x = [0.0, 0.0, 0.0]
+    for row in range(2, -1, -1):                     # back substitution
+        x[row] = (M[row][3] - sum(M[row][k] * x[k] for k in range(row + 1, 3))) / M[row][row]
+    return x
+
+z = solve3(Sigma, [1.0, 1.0, 1.0])                   # z = Sigma^{-1} 1
+total = sum(z)
+w = [zi / total for zi in z]                         # normalise to sum to 1
+gmv_var = 1 / total                                  # w' Sigma w at the GMV
+
+print("z =", [round(zi, 6) for zi in z])
+print("weights:", [round(wi, 6) for wi in w])
+print(f"sum of weights: {sum(w):.6f}")
+print(f"GMV variance {gmv_var:.6f} %^2   sd {math.sqrt(gmv_var):.6f} % per month")
+print(f"annualised sd {math.sqrt(gmv_var) * math.sqrt(12):.4f} %")</code></pre>
+<pre class="expected-output">z = [0.231618, 0.073529, 0.053309]
+weights: [0.646154, 0.205128, 0.148718]
+sum of weights: 1.000000
+GMV variance 2.789744 %^2   sd 1.670253 % per month
+annualised sd 5.7859 %</pre>
+<p>The code reproduces the hand fractions: \( 63/272 = 0.231618 \), \( 5/68 = 0.073529 \), \( 29/544 = 0.053309 \), \( 126/195 = 0.646154 \), \( 544/195 = 2.789744 \). Two structural checks are printed deliberately: weights sum to one (the constraint), and the GMV variance equals \(1/\mathbf 1^\top \mathbf z\) (the theory). At three assets a hand solve is feasible; at five hundred, the same algorithm runs inside <code>numpy.linalg.solve</code> — the point of doing it once by hand is knowing what that call does.</p>
+
+<h2>Applied EFDS example: a twelve-month, three-asset report</h2>
+<p>The full pipeline on a year of monthly returns for an equity fund, a bond fund and a commodity index, with a monthly risk-free rate of 0.2 per cent. The data are inlined; in a real project they would be read from a CSV of prices and converted by station 1.</p>
+<pre><code>import math
+
+# Twelve monthly total returns (decimals). In practice these would be read
+# from a CSV of prices; they are inlined so the script is self-contained.
+returns = {
+    "Equity":    [0.051, -0.060, 0.003, 0.058, 0.026, -0.011,
+                  -0.005, -0.008, 0.031, 0.020, 0.046, -0.036],
+    "Bond":      [0.009, 0.007, -0.011, -0.014, 0.006, 0.003,
+                  0.000, 0.011, 0.008, 0.012, 0.000, 0.004],
+    "Commodity": [-0.014, 0.005, -0.011, 0.038, 0.029, 0.042,
+                  -0.032, 0.032, 0.026, 0.007, -0.023, -0.017],
+}
+rf_monthly = 0.002                      # risk-free rate, per month
+
+def mean(xs):
+    return sum(xs) / len(xs)
+
+def sample_cov(xs, ys):
+    mx, my = mean(xs), mean(ys)
+    return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / (len(xs) - 1)
+
+def sd(xs):
+    return math.sqrt(sample_cov(xs, xs))
+
+names = list(returns)
+
+print("Per-asset statistics (annualised):")
+for name in names:
+    r = returns[name]
+    mu_a = 12 * mean(r)                 # annualise the mean: multiply by 12
+    sd_a = sd(r) * math.sqrt(12)        # annualise the sd: multiply by sqrt(12)
+    sharpe = (mean(r) - rf_monthly) / sd(r) * math.sqrt(12)
+    print(f"  {name:&lt;9}  mean {mu_a:7.2%}   sd {sd_a:7.2%}   Sharpe {sharpe:5.2f}")
+
+print("\nCorrelation matrix:")
+for a in names:
+    row = "  ".join(f"{sample_cov(returns[a], returns[b]) / (sd(returns[a]) * sd(returns[b])):6.3f}"
+                    for b in names)
+    print(f"  {a:&lt;9} {row}")
+
+# Equal-weight portfolio, rebalanced monthly
+ew = [mean([returns[n][t] for n in names]) for t in range(12)]
+mu_ew, sd_ew = mean(ew), sd(ew)
+sharpe_ew = (mu_ew - rf_monthly) / sd_ew * math.sqrt(12)
+print(f"\nEqual weight: mean {12 * mu_ew:.2%}  sd {sd_ew * math.sqrt(12):.2%}  Sharpe {sharpe_ew:.2f}")
+
+# Maximum drawdown of the equal-weight portfolio
+wealth, peak, max_dd = 1.0, 1.0, 0.0
+for r in ew:
+    wealth *= 1 + r                     # compound the wealth path
+    peak = max(peak, wealth)            # running maximum so far
+    max_dd = max(max_dd, 1 - wealth / peak)
+print(f"Final wealth of £1: £{wealth:.4f}   maximum drawdown {max_dd:.2%}")</code></pre>
+<pre class="expected-output">Per-asset statistics (annualised):
+  Equity     mean  11.50%   sd  12.42%   Sharpe  0.73
+  Bond       mean   3.50%   sd   2.83%   Sharpe  0.39
+  Commodity  mean   8.20%   sd   9.00%   Sharpe  0.64
+
+Correlation matrix:
+  Equity     1.000  -0.237   0.104
+  Bond      -0.237   1.000   0.058
+  Commodity  0.104   0.058   1.000
+
+Equal weight: mean 7.73%  sd 5.30%  Sharpe 1.01
+Final wealth of £1: £1.0788   maximum drawdown 2.22%</pre>
+<p>Reading the report like an analyst: the individual Sharpe ratios sit between 0.39 and 0.73, yet the equal-weight portfolio reaches 1.01 — better than every ingredient, courtesy of low and negative correlations (equity–bond at −0.24). Its annualised volatility, 5.30 per cent, is about a third below the naive average of the three volatilities (8.08 per cent). The wealth path ends at £1.0788 (a 7.88 per cent year — a touch above the 7.73 per cent sum of monthly means, because the cross-products of monthly returns that compounding introduces happen to be positive on net here) with a worst peak-to-trough loss of 2.22 per cent. One honest caveat belongs in any such report: with \( n = 12 \) observations every statistic is noisy. The standard error of an annualised mean estimated from \(k\) years of data is \( \sigma_{\text{annual}}/\sqrt{k} \); with one year of data that is the entire annualised volatility — 12.4 percentage points for the equity fund — so this pipeline earns its authority only when run on longer histories.</p>
+<p><strong>Production note.</strong> At scale you would replace the hand-rolled functions with <a href="https://numpy.org/doc/stable/">NumPy</a> arrays and <a href="https://pandas.pydata.org/docs/">pandas</a> DataFrames (<a href="https://wesmckinney.com/book/">McKinney's book</a> is the standard route in), keeping this pure-Python version as the ground truth your library code must reproduce.</p>
+
+<h2>Common mistake</h2>
+<div class="box trap">
+<p><strong>Annualising volatility with 12 instead of \( \sqrt{12} \) — and its cousin, mixing percentages with decimals.</strong> A student computes a monthly standard deviation of 3 per cent and reports "36 per cent annual volatility". Variances of independent periods add, so over 12 months the <em>variance</em> scales by 12 — and the standard deviation, its square root, scales by \( \sqrt{12} \approx 3.46 \): the right answer is \( 3 \times 3.46 = 10.39 \) per cent. Multiplying by 12 overstates risk by a factor of \( \sqrt{12} \), wrecking every Sharpe ratio built on it (the mean <em>does</em> scale by 12, so the error does not cancel). The same lesson's other classic: feeding "5" (per cent) where the code expects "0.05" (decimal), which inflates variances by \(100^2\). Both are unit errors: the formula is fine, the number fed into it is in the wrong units.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>This is the <strong>units-scaling</strong> mistake pattern: applying a correct formula to a quantity measured in units the formula does not expect, or scaling a quantity with the wrong power of time. It thrives in portfolio code because returns pass through many hands — per cent here, decimal there, monthly here, annual there — and Python will multiply any two floats without complaint. Self-detection: (i) annotate every variable's units in a comment the moment it is created (<code># decimal, monthly</code>); (ii) memorise the scaling table — mean \( \propto T \), variance \( \propto T \), standard deviation \( \propto \sqrt T \), Sharpe \( \propto \sqrt T \); (iii) run the plausibility check from the method box: annualised equity volatility should land near 10–25 per cent, so 36 per cent from calm monthly data, or 300 per cent from a per-cent/decimal mix-up, is a bug alarm, not a discovery.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Prices oldest-first → \(T+1\) prices give \(T\) returns → units fixed to decimals at the door.</li>
+<li>Sample moments with divisor \( n-1 \); correlation diagonal exactly 1.</li>
+<li>Portfolio: \( \mu_p = \mathbf w^\top \boldsymbol\mu \), \( \sigma_p^2 = \mathbf w^\top \Sigma \mathbf w \); weights sum to 1.</li>
+<li>Annualise: mean \( \times 12 \), sd \( \times\sqrt{12} \); Sharpe \( \times\sqrt{12} \) from monthly moments.</li>
+<li>GMV: solve \( \Sigma \mathbf z = \mathbf 1 \), normalise; variance \( = 1/\mathbf 1^\top\mathbf z \).</li>
+<li>Drawdown on the compounded wealth path, never on raw returns.</li>
+<li>One hand-checked number per pipeline station before scaling up.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Prices are 20.00, 21.50, 20.64. Compute both simple returns and both log returns, the total simple return over the two periods, and verify numerically that the log returns sum to \( \ln(P_2/P_0) \).</li>
+<li>Assets A and B have monthly standard deviations 5 and 2 (per cent) with correlation 0.3. For weights \( (0.5, 0.5) \), compute the portfolio variance and standard deviation, and compare the latter with the weighted average of the standard deviations.</li>
+<li>For the same two assets, compute the global minimum-variance weight on A, \( w^* = (\sigma_B^2 - \sigma_{AB}) / (\sigma_A^2 + \sigma_B^2 - 2\sigma_{AB}) \), and the portfolio standard deviation at \( w^* \). Comment on how close it lies to \( \sigma_B \), and why.</li>
+<li>A portfolio's monthly mean return is 0.9 per cent, the monthly risk-free rate is 0.1 per cent, and the monthly standard deviation is 2.5 per cent. Compute the monthly and annualised Sharpe ratios.</li>
+<li>Over a sample, \( \operatorname{Cov}(r_p, r_m) = 0.0006 \) and \( \operatorname{Var}(r_m) = 0.0004 \) (decimals, monthly). Compute the portfolio's beta, and state in one sentence what the number means.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+<details class="solution"><summary>Solution 1</summary>
+<p><strong>Simple returns.</strong> \( r_1 = 21.50/20.00 - 1 = 1.075 - 1 = 0.075 \). \( r_2 = 20.64/21.50 - 1 = 0.96 - 1 = -0.04 \).</p>
+<p><strong>Log returns.</strong> \( \ell_1 = \ln(1.075) = 0.072321 \). \( \ell_2 = \ln(0.96) = -0.040822 \).</p>
+<p><strong>Total simple return.</strong> \( 20.64/20.00 - 1 = 1.032 - 1 = 0.032 \), i.e. 3.2 per cent. As a check via compounding: \( (1.075)(0.96) = 1.032 \) ✓. Note the naive sum \( 0.075 - 0.04 = 0.035 \neq 0.032 \): simple returns do not add over time.</p>
+<p><strong>Log additivity.</strong> \( \ell_1 + \ell_2 = 0.072321 - 0.040822 = 0.031499 \), and \( \ln(20.64/20.00) = \ln(1.032) = 0.031499 \) ✓ — equal, as the algebra \( \ln(P_1/P_0) + \ln(P_2/P_1) = \ln(P_2/P_0) \) (logs turn products into sums) guarantees.</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<p><strong>Covariance first.</strong> \( \sigma_{AB} = \rho\,\sigma_A \sigma_B = 0.3 \times 5 \times 2 = 3 \) (%²).</p>
+<p><strong>Variance.</strong> Using \( \sigma_p^2 = w_A^2\sigma_A^2 + w_B^2\sigma_B^2 + 2 w_A w_B \sigma_{AB} \):</p>
+$$ \sigma_p^2 = 0.25 \times 25 + 0.25 \times 4 + 2 \times 0.5 \times 0.5 \times 3 = 6.25 + 1 + 1.5 = 8.75 . $$
+<p><strong>Standard deviation.</strong> \( \sigma_p = \sqrt{8.75} = 2.958 \) per cent.</p>
+<p><strong>Comparison.</strong> The weighted average of standard deviations is \( 0.5 \times 5 + 0.5 \times 2 = 3.5 \) per cent. The portfolio achieves 2.958 — lower because with \( \rho = 0.3 &lt; 1 \) the assets do not move in lockstep, so some of their fluctuations offset. Equality with 3.5 would require \( \rho = 1 \) exactly.</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<p><strong>Weight.</strong> With \( \sigma_A^2 = 25 \), \( \sigma_B^2 = 4 \), \( \sigma_{AB} = 3 \):</p>
+$$ w^* = \frac{4 - 3}{25 + 4 - 2 \times 3} = \frac{1}{23} = 0.0435 . $$
+<p><strong>Variance at \( w^* \).</strong> With \( w^* = 1/23 \) and \( 1 - w^* = 22/23 \):</p>
+$$ \sigma_p^2 = \frac{1}{529}\times 25 + \frac{484}{529} \times 4 + 2 \times \frac{1}{23}\times\frac{22}{23} \times 3 = \frac{25 + 1936 + 132}{529} = \frac{2093}{529} = 3.9565, $$
+<p>so \( \sigma_p = \sqrt{3.9565} = 1.989 \) per cent.</p>
+<p><strong>Comment.</strong> The GMV portfolio holds a mere 4.3 per cent in the volatile asset and its risk, 1.989, sits only marginally below \( \sigma_B = 2 \). Reason: A is much riskier than B <em>and</em> positively correlated with it, so A is nearly useless as a hedge — the best variance-reducer available is essentially "hold B", with a small pinch of A whose benefit comes from imperfect correlation. Diversification's power depends on correlations, not on the number of names held.</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p><strong>Monthly.</strong> \( \text{SR}_{\text{m}} = (\mu_p - r_f)/\sigma_p = (0.9 - 0.1)/2.5 = 0.8/2.5 = 0.32 \).</p>
+<p><strong>Annualised.</strong> The excess mean scales by 12 and the sd by \( \sqrt{12} \), so the ratio scales by \( 12/\sqrt{12} = \sqrt{12} \):</p>
+$$ \text{SR}_{\text{a}} = 0.32 \times \sqrt{12} = 0.32 \times 3.4641 = 1.109 . $$
+<p>Check by annualising numerator and denominator separately: \( (12 \times 0.8) / (2.5\sqrt{12}) = 9.6/8.6603 = 1.109 \) ✓. (Both routes must agree; if they ever do not, a units error has crept in.)</p>
+</details>
+<details class="solution"><summary>Solution 5</summary>
+<p><strong>Beta.</strong></p>
+$$ \beta = \frac{\operatorname{Cov}(r_p, r_m)}{\operatorname{Var}(r_m)} = \frac{0.0006}{0.0004} = 1.5 . $$
+<p><strong>Meaning.</strong> When the market's return is 1 percentage point above its mean, this portfolio's return is on average 1.5 points above its own mean — it amplifies market movements, and in a CAPM world would therefore be required to earn 1.5 times the market's excess return. This is exactly the slope of the regression of \( r_p \) on \( r_m \) from Lesson 6, computed here directly from the moment definitions.</p>
+</details>
+
+<h2>Coding tasks</h2>
+<p><strong>Small task.</strong> Write a function <code>simple_returns(prices)</code> that returns the list of simple returns, and test it on <code>[50.0, 52.0, 51.0, 54.0]</code>. Then verify the compounding identity: the product of gross returns must equal \( P_T/P_0 \).</p>
+<details class="solution"><summary>Small task — solution</summary>
+<pre><code>def simple_returns(prices):
+    """Return the list of simple returns implied by a price series."""
+    returns = []
+    for t in range(1, len(prices)):
+        returns.append(prices[t] / prices[t - 1] - 1)
+    return returns
+
+prices = [50.0, 52.0, 51.0, 54.0]
+rets = simple_returns(prices)
+for t, r in enumerate(rets, start=1):
+    print(f"period {t}: {r:+.6f}")
+
+# check: compounding the returns must recover the total price relative
+gross = 1.0
+for r in rets:
+    gross *= 1 + r
+print(f"compounded gross return {gross:.6f}  vs  P_T/P_0 = {prices[-1] / prices[0]:.6f}")</code></pre>
+<pre class="expected-output">period 1: +0.040000
+period 2: -0.019231
+period 3: +0.058824
+compounded gross return 1.080000  vs  P_T/P_0 = 1.080000</pre>
+<p>The loop starts at 1 because return \(t\) needs price \(t-1\); three prices of history produce two returns, four produce three. The final check catching \(1.08 = 54/50\) is the station-1 verification from the method box.</p>
+</details>
+<p><strong>Medium task.</strong> Using the applied example's <code>returns</code> dictionary and <code>rf_monthly = 0.002</code>, compute the monthly mean, monthly standard deviation, annualised mean and sd, and annualised Sharpe ratio of a portfolio holding 50 per cent equity, 40 per cent bonds and 10 per cent commodities, rebalanced monthly. (Hint: build the portfolio's monthly return series first, then reuse the moment functions.)</p>
+<details class="solution"><summary>Medium task — solution</summary>
+<pre><code>import math
+returns = {
+    "Equity":    [0.051, -0.060, 0.003, 0.058, 0.026, -0.011,
+                  -0.005, -0.008, 0.031, 0.020, 0.046, -0.036],
+    "Bond":      [0.009, 0.007, -0.011, -0.014, 0.006, 0.003,
+                  0.000, 0.011, 0.008, 0.012, 0.000, 0.004],
+    "Commodity": [-0.014, 0.005, -0.011, 0.038, 0.029, 0.042,
+                  -0.032, 0.032, 0.026, 0.007, -0.023, -0.017],
+}
+rf_monthly = 0.002
+weights = {"Equity": 0.5, "Bond": 0.4, "Commodity": 0.1}
+
+def mean(xs): return sum(xs) / len(xs)
+def sample_sd(xs):
+    m = mean(xs)
+    return math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1))
+
+port = [sum(weights[n] * returns[n][t] for n in weights) for t in range(12)]
+mu, s = mean(port), sample_sd(port)
+sharpe = (mu - rf_monthly) / s * math.sqrt(12)
+print(f"monthly mean {mu:.4%}   monthly sd {s:.4%}")
+print(f"annualised mean {12 * mu:.2%}   annualised sd {s * math.sqrt(12):.2%}")
+print(f"annualised Sharpe {sharpe:.2f}")</code></pre>
+<pre class="expected-output">monthly mean 0.6642%   monthly sd 1.7932%
+annualised mean 7.97%   annualised sd 6.21%
+annualised Sharpe 0.90</pre>
+<p>Because the portfolio is rebalanced monthly, its return each month is the weighted average of that month's asset returns — so building the portfolio <em>series</em> and taking its moments is correct, and also automatically captures all the covariances (no covariance matrix needed). The 50/40/10 mix earns a Sharpe of 0.90: below the equal-weight portfolio's 1.01, because it concentrates in equity and holds less of the diversifying commodity sleeve.</p>
+</details>
+<p><strong>Challenge task.</strong> For the two assets of the intermediate example (\( \sigma_A^2 = 4.4 \), \( \sigma_B^2 = 1.7 \), \( \sigma_{AB} = -1.7 \)), scan weights \( w_A = 0, 0.05, \dots, 1 \), find the weight with the lowest portfolio standard deviation, and compare with the closed-form GMV weight \( w^* = (\sigma_B^2 - \sigma_{AB})/(\sigma_A^2 + \sigma_B^2 - 2\sigma_{AB}) \). Try it in the runner below, then check against the solution.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="12">import math
+var_A, var_B, cov_AB = 4.4, 1.7, -1.7
+
+def port_sd(w):
+    var = w**2 * var_A + (1 - w)**2 * var_B + 2 * w * (1 - w) * cov_AB
+    return math.sqrt(var)
+
+# your scan here: loop w over 0, 0.05, ..., 1 and track the minimum
+print(port_sd(0.5))   # a first data point to build on</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<details class="solution"><summary>Challenge task — solution</summary>
+<pre><code>import math
+var_A, var_B, cov_AB = 4.4, 1.7, -1.7    # from the intermediate example
+
+def port_sd(w):
+    """Standard deviation of a portfolio with weight w in asset A."""
+    var = w**2 * var_A + (1 - w)**2 * var_B + 2 * w * (1 - w) * cov_AB
+    return math.sqrt(var)
+
+best_w, best_sd = None, float("inf")
+w = 0.0
+while w &lt;= 1.0000001:
+    s = port_sd(w)
+    if s &lt; best_sd:
+        best_w, best_sd = w, s
+    w += 0.05
+
+w_star = (var_B - cov_AB) / (var_A + var_B - 2 * cov_AB)   # closed form
+print(f"grid search : w_A = {best_w:.2f}  sd = {best_sd:.4f}")
+print(f"closed form : w_A = {w_star:.6f}  sd = {port_sd(w_star):.4f}")</code></pre>
+<pre class="expected-output">grid search : w_A = 0.35  sd = 0.6955
+closed form : w_A = 0.357895  sd = 0.6951</pre>
+<p>Details worth noticing: the loop bound is <code>1.0000001</code>, not <code>1.0</code>, because accumulating <code>0.05</code> twenty times in floating point can land at 0.9999999999999999 and silently skip the final gridpoint. The grid finds \( w_A = 0.35 \) (sd 0.6955); the calculus answer \( w^* = 3.4/9.5 = 0.357895 \) does slightly better (0.6951) — the grid can only ever be as good as its resolution. With correlation −0.62, the GMV sd of 0.70 sits far below <em>both</em> assets' sds (2.10 and 1.30): with strongly negatively correlated assets, the mix is safer than either ingredient.</p>
+</details>
+
+<h2>Debugging task</h2>
+<p>This script is meant to print four monthly returns and the annualised volatility, but it crashes — and even once the crash is fixed, the volatility it prints is wrong. Find both bugs, fix them, and state the correct output.</p>
+<pre><code>import math
+
+prices = [100.0, 104.0, 101.0, 108.0, 110.0]
+
+def monthly_returns(prices):
+    returns = []
+    for t in range(len(prices)):
+        returns.append(prices[t + 1] / prices[t] - 1)
+    return returns
+
+def annualised_sd(monthly):
+    m = sum(monthly) / len(monthly)
+    var = sum((r - m) ** 2 for r in monthly) / (len(monthly) - 1)
+    return math.sqrt(var) * 12
+
+rets = monthly_returns(prices)
+print(f"monthly returns: {[round(r, 4) for r in rets]}")
+print(f"annualised volatility: {annualised_sd(rets):.2%}")</code></pre>
+<details class="solution"><summary>Debugging task — solution</summary>
+<p><strong>Bug 1 — the crash.</strong> The loop runs <code>t</code> from 0 to <code>len(prices) - 1</code> and reads <code>prices[t + 1]</code>; on the final iteration <code>t + 1</code> equals <code>len(prices)</code>, which is past the end of the list, raising <code>IndexError: list index out of range</code>. Off-by-one errors in return loops are endemic because \(T+1\) prices yield only \(T\) returns. Fix: iterate <code>for t in range(1, len(prices))</code> and use <code>prices[t] / prices[t - 1] - 1</code>, so every index touched is valid.</p>
+<p><strong>Bug 2 — the wrong scale.</strong> <code>annualised_sd</code> multiplies the monthly standard deviation by 12. Variance scales with time; standard deviation scales with \( \sqrt{\text{time}} \). The factor must be <code>math.sqrt(12)</code> — the lesson's common mistake, hiding in plain sight.</p>
+<pre><code>import math
+
+prices = [100.0, 104.0, 101.0, 108.0, 110.0]
+
+def monthly_returns(prices):
+    returns = []
+    for t in range(1, len(prices)):              # start at 1: fixes the crash
+        returns.append(prices[t] / prices[t - 1] - 1)
+    return returns
+
+def annualised_sd(monthly):
+    m = sum(monthly) / len(monthly)
+    var = sum((r - m) ** 2 for r in monthly) / (len(monthly) - 1)
+    return math.sqrt(var) * math.sqrt(12)        # sqrt(12), not 12
+
+rets = monthly_returns(prices)
+print(f"monthly returns: {[round(r, 4) for r in rets]}")
+print(f"annualised volatility: {annualised_sd(rets):.2%}")</code></pre>
+<pre class="expected-output">monthly returns: [0.04, -0.0288, 0.0693, 0.0185]
+annualised volatility: 14.32%</pre>
+<p>Sanity checks on the corrected numbers: the four returns compound to \( 110/100 = 1.10 \) ✓, the monthly sd works out to 4.13 per cent so the annual figure is \( 4.13 \times \sqrt{12} = 14.32 \) per cent — a plausible equity-like volatility, whereas the buggy version's \( 4.13 \times 12 = 49.6 \) per cent should have triggered the plausibility alarm from the method box.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-corporate-finance-and-capital-markets" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y2-cf-l08-check",
+  "title": "Confidence check: portfolio analytics in Python",
+  "questions": [
+    { "type": "numeric",
+      "q": "A price moves from 80 to 86 over one month. Compute the simple return as a decimal.",
+      "answer": 0.075, "tolerance": 0.0005,
+      "pattern": "algebra-slip",
+      "explain": "\\(r = 86/80 - 1 = 1.075 - 1 = 0.075\\), i.e. 7.5 per cent. Entering 7.5 rather than 0.075 is the per-cent/decimal units slip this lesson warns about — state the units before the number." },
+    { "type": "mc",
+      "q": "Monthly volatility is 3 per cent. Assuming independent months, the annualised volatility is closest to:",
+      "choices": ["3 per cent — volatility does not depend on horizon",
+                  "10.39 per cent",
+                  "36 per cent",
+                  "108 per cent"],
+      "answer": 1,
+      "patterns": ["units-scaling", null, "units-scaling", "algebra-slip"],
+      "explain": "Variances of independent months add, so annual variance is \\(12 \\times 3^2 = 108\\) %² and annual sd is \\(\\sqrt{108} = 3\\sqrt{12} = 10.39\\) per cent. Choosing 36 multiplies the sd itself by 12; choosing 108 reports the annual variance as if it were a standard deviation; volatility certainly grows with horizon, at rate \\(\\sqrt{T}\\)." },
+    { "type": "mc",
+      "q": "In the lesson's sample_cov function the sum of products of deviations is divided by \\(n - 1\\). Why?",
+      "choices": ["To correct for autocorrelation in the returns",
+                  "Because one degree of freedom is used estimating the sample means, and \\(n-1\\) makes the estimator unbiased for the population covariance",
+                  "Because a series of \\(n\\) prices only yields \\(n-1\\) returns",
+                  "It is an arbitrary convention with no statistical content"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "notation-misread", "conditions-ignored"],
+      "explain": "Deviations are measured from the estimated means rather than the true ones, which makes the raw average of products systematically too small; dividing by \\(n-1\\) instead of \\(n\\) exactly undoes that bias. The prices-versus-returns count is a true fact but a different one — the divisor question arises after the returns already exist. Beware library defaults: pandas uses \\(n-1\\), NumPy's std uses \\(n\\) unless ddof=1 is passed." },
+    { "type": "numeric",
+      "q": "Two assets have \\(\\sigma_A = 4\\), \\(\\sigma_B = 6\\) (per cent) and correlation \\(\\rho = 0.5\\). Compute the standard deviation (in per cent) of the 50/50 portfolio.",
+      "answer": 4.36, "tolerance": 0.02,
+      "pattern": "algebra-slip",
+      "explain": "Covariance: \\(\\sigma_{AB} = 0.5 \\times 4 \\times 6 = 12\\). Variance: \\(0.25 \\times 16 + 0.25 \\times 36 + 2 \\times 0.5 \\times 0.5 \\times 12 = 4 + 9 + 6 = 19\\). Standard deviation: \\(\\sqrt{19} = 4.359\\) per cent — below the weighted average of 5, the diversification gap. Forgetting the factor 2 on the covariance term (getting 16, sd 4) is the standard slip." },
+    { "type": "mc",
+      "q": "Which return concept adds up across time, so that the sum over months equals the value for the whole period?",
+      "choices": ["Simple returns",
+                  "Log returns",
+                  "Both simple and log returns",
+                  "Neither — returns never aggregate across time"],
+      "answer": 1,
+      "patterns": ["compounding-convention", null, "compounding-convention", "compounding-convention"],
+      "explain": "\\(\\sum_t \\ln(P_t/P_{t-1})\\) telescopes to \\(\\ln(P_T/P_0)\\): log returns add over time. Simple returns compound — \\(1 + r_{0\\to T} = \\prod (1+r_t)\\) — and adding them overstates or understates the truth whenever returns vary. The mirror-image fact: across a portfolio at a point in time, simple returns average correctly and log returns do not." }
+  ]
+}
+</script>
+</div>
+
+<h2>How to explain it in an interview</h2>
+<p>"Given raw prices I'd build the pipeline in stages, verifying one number per stage by hand: prices to simple returns; sample moments with the \(n-1\) divisor; then the covariance matrix, which is where all portfolio risk lives — the portfolio mean is w-transpose-mu but the variance is w-transpose-sigma-w, and the gap between portfolio volatility and the weighted average of individual volatilities is the diversification benefit. I'd annualise means by 12 and volatilities by root-12, quote Sharpe ratios against a stated risk-free rate, and report maximum drawdown from the compounded wealth path because averages hide the worst stretch. For the minimum-variance portfolio, the weights are proportional to sigma-inverse times ones — in practice one linalg solve — and I'd cross-check the closed form against a brute-force grid before trusting either."</p>
+
+<h2>Project connection</h2>
+<p>This lesson <em>is</em> the module's project seed: extend the applied example by downloading real factor and portfolio returns from the <a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html">Ken French data library</a>, rebuilding the report on 30+ years of monthly data, and adding the beta regression from <a href="lesson-06-capm-beta.html">Lesson 6</a> and the alpha tests from <a href="lesson-07-market-efficiency-factors.html">Lesson 7</a>. The wider catalogue lives on the <a href="../../../projects.html">projects page</a>.</p>
+
+<h2>Next action</h2>
+<p>This is the final lesson of the module — return to the <a href="../corporate-finance-and-capital-markets.html">Corporate Finance and Capital Markets hub</a> for the problem set, formula sheet and timed assessment. Previous: <a href="lesson-07-market-efficiency-factors.html">Market efficiency and factor models</a>. Then return to <a href="../../../plan.html">your main plan</a> to log progress and let the readiness engine update your route.</p>
+
+<p><button class="btn" data-lesson-complete="y2-cf-l08">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hypothesis testing and power — EFDS Companion</title>
+<meta name="description" content="Null and alternative hypotheses, test statistics and rejection regions built from the sampling distribution, Type I and Type II errors, the power function derived and plotted, sample-size calculations, one- versus two-sided tests, the Neyman–Pearson lemma, and the exact duality between tests and confidence intervals.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/statistical-inference/lesson-05-hypothesis-testing-power" data-page-title="Hypothesis testing and power" data-crumbs="Foundation companion|foundation.html;Statistical inference|content/foundation-companion/statistical-inference.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Hypothesis testing and power</h1>
+
+<h2>Learning objective</h2>
+<p>Set up a hypothesis test as a decision rule rather than a ritual: state the null and alternative, build the test statistic from the sampling distribution, and derive the rejection region from a chosen error rate. Distinguish the two errors, derive the power function algebraically and evaluate it, turn that function into a sample-size calculation you can defend before collecting data, decide honestly between one- and two-sided alternatives, and prove the duality that makes a two-sided test at level \(\alpha\) identical to asking whether the null value lies outside the \(1-\alpha\) confidence interval of <a href="lesson-04-confidence-intervals.html">lesson 4</a>.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson deepens the plan topic <strong>statistics</strong> and uses <strong>probability</strong> on every line — a rejection region is an event, a significance level is its probability under one model, and power is its probability under another. <a href="lesson-01-sampling-distributions-clt.html">Lesson 1</a> supplies the sampling distribution that makes the test statistic computable; <a href="lesson-04-confidence-intervals.html">lesson 4</a> supplies the interval that turns out to be the same object seen from the other side. The material feeds directly into <strong>econometrics</strong>, where every reported \(t\)-statistic is an instance of this construction. The <a href="../statistical-inference.html">module hub</a> holds the overview and formula sheet.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Hypothesis testing is the most-used and most-misused piece of machinery in the degree. In econometrics every coefficient arrives with a \(t\)-statistic and a decision attached; in <a href="../../year-2/machine-learning.html">machine learning</a> the question "is model A better than model B?" is a test with a badly-behaved null; in risk management the regulator's VaR backtest is a formal test whose properties determine whether a bank is penalised. Two upgrades matter most for your work. First, <em>power</em>: undergraduate statistics teaches the Type I error obsessively and the Type II error in a sentence, with the result that students conclude "no significant effect" from studies incapable of detecting an effect of any plausible size. The VaR example below shows a standard one-year backtest with only 59.6% power against a model whose true exception rate is two and a half times the promised one — the test would miss that failure four times in ten. Second, <em>design</em>: the sample-size formula derived here is what turns "we should collect more data" into "we need 126 months, and here is the arithmetic", which is the single most valuable sentence in a project proposal. Third, and running underneath both, the duality with confidence intervals means you are not learning a second method — you are learning to read the interval you already know as a set of hypotheses the data cannot reject, which is also the honest way to report a test in a dissertation.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-04-confidence-intervals.html">Lesson 4: confidence intervals</a> — pivots, standard errors, the \(z\)-versus-\(t\) branch rule and the correct frequentist interpretation. Assumed throughout.</li>
+<li><a href="lesson-01-sampling-distributions-clt.html">Lesson 1: sampling distributions and the CLT</a> — the distribution of \(\bar{X}\), on which every test statistic here is built.</li>
+<li><a href="lesson-03-maximum-likelihood.html">Lesson 3: maximum likelihood</a> — the likelihood ratio appears in the optimality section.</li>
+<li><a href="../probability.html">Probability foundations</a> at level 2 or better — the binomial distribution is used untranslated in the applied example.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-statistical-inference-l05"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A hypothesis test is a rule for acting under uncertainty, designed in advance so that one specific kind of mistake happens at a rate you have chosen. The structure is that of a criminal trial, and the analogy is exact enough to be worth keeping. The defendant is presumed innocent: that is the <em>null hypothesis</em>, the boring, status-quo, "nothing is happening" statement. The prosecution must produce evidence so unlikely under innocence that the presumption becomes untenable: that is the <em>test statistic</em> exceeding a threshold. The threshold is chosen so that innocent defendants are convicted only rarely — say once in twenty — which is the <em>significance level</em> \(\alpha\). Acquittal does not establish innocence; it records that the evidence fell short. And a court that convicts one innocent person in twenty may still acquit almost every guilty one, if the evidence it demands is beyond what real investigations produce: that is <em>low power</em>, and it is the failure mode nobody notices, because it produces no visible errors — only silence.</p>
+<p>Turn that into statistics. You observe a sample mean. Under the null hypothesis you know, from lesson 1, exactly how sample means behave: centred at \(\mu_0\) with standard error \(\sigma/\sqrt{n}\), approximately normal. So you can ask how far out in that distribution your observation sits, measured in standard errors — the test statistic. If it sits somewhere the null distribution rarely reaches, one of two things happened: a rare event, or the null is false. The test declares the second. The significance level is the rate at which you are willing to be wrong about that when the null is in fact true.</p>
+<p>The part that requires care is what happens on the other side. To ask how often the test <em>catches</em> a false null, you must say <em>how</em> false — a null can be wrong by a hair or by a mile, and the probability of detection depends on which. That function, detection probability as a function of the true parameter value, is the power function. It starts at \(\alpha\) when the null is true, rises as the truth moves away, and approaches 1 far out. Everything practical about designing a study — how many observations, one tail or two, what effect size is worth chasing — is a statement about where on that curve you are willing to sit.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Hypotheses.</strong> A <strong>null hypothesis</strong> \(H_0\) specifies a value or set of values for the parameter, conventionally the status quo (\(\mu = \mu_0\), "no effect", "no skill"). The <strong>alternative</strong> \(H_1\) is what you are prepared to conclude instead: two-sided \(\mu \neq \mu_0\), or one-sided \(\mu > \mu_0\) or \(\mu < \mu_0\). A hypothesis is <em>simple</em> if it pins the distribution down completely, <em>composite</em> otherwise. Both hypotheses must be stated <strong>before</strong> the data are examined.</p>
+<p><strong>Test statistic and rejection region.</strong> A test statistic \(T\) is a function of the data whose distribution under \(H_0\) is known. The <strong>rejection region</strong> \(R\) is the set of values of \(T\) for which \(H_0\) is rejected. The test is the pair \((T, R)\).</p>
+<p><strong>The two errors.</strong></p>
+<table>
+<thead><tr><th></th><th>\(H_0\) true</th><th>\(H_0\) false</th></tr></thead>
+<tbody>
+<tr><th>Reject \(H_0\)</th><td>Type I error (probability \(\alpha\))</td><td>Correct detection (probability \(1-\beta\))</td></tr>
+<tr><th>Do not reject \(H_0\)</th><td>Correct (probability \(1-\alpha\))</td><td>Type II error (probability \(\beta\))</td></tr>
+</tbody>
+</table>
+<p><strong>Size and level.</strong> The <strong>size</strong> of a test is \(\mathbb{P}(T \in R \mid H_0)\); the <strong>significance level</strong> \(\alpha\) is the size you have chosen to permit. For a composite null the size is the supremum of that probability over all parameter values in \(H_0\).</p>
+<p><strong>Power function.</strong> For each possible true parameter value \(\theta\),</p>
+$$\pi(\theta) = \mathbb{P}\bigl(T \in R \;\big|\; \theta\bigr) .$$
+<p>At \(\theta = \mu_0\) this equals the size \(\alpha\); for \(\theta\) in the alternative it is the <strong>power</strong>, and \(\beta(\theta) = 1 - \pi(\theta)\) is the Type II error rate at that \(\theta\). Power is a <em>function</em>, not a number: quoting "the power of the test" without naming an effect size is incomplete.</p>
+<p><strong>The one-sample \(z\) and \(t\) tests.</strong> For \(H_0: \mu = \mu_0\) with data of standard deviation \(\sigma\) (known) or \(s\) (estimated),</p>
+$$Z = \frac{\bar{X}-\mu_0}{\sigma/\sqrt{n}} \sim N(0,1) \text{ under } H_0, \qquad T = \frac{\bar{X}-\mu_0}{s/\sqrt{n}} \sim t_{n-1} \text{ under } H_0 .$$
+<p>Two-sided rejection region at level \(\alpha\): \(|Z| > z_{1-\alpha/2}\), or \(|T| > t_{n-1,\,1-\alpha/2}\). One-sided upper: \(Z > z_{1-\alpha}\).</p>
+<p><strong>Duality (proved below).</strong> The two-sided level-\(\alpha\) test rejects \(H_0: \mu = \mu_0\) if and only if \(\mu_0\) falls outside the \(100(1-\alpha)\%\) confidence interval for \(\mu\) built from the same data with the same pivot.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>A testing question announces itself with a comparison against a fixed benchmark: "does this fund beat its index?", "is the exception rate 1%?", "did the policy change the mean?", "is this coefficient zero?". Then work through four decisions in order. <strong>(1) What is the null?</strong> The statement you would act on by default and would need evidence to abandon — usually the boring one; if you find yourself hoping the null is true, check that you have not set up the test backwards, because the machinery protects the null, not the alternative. <strong>(2) One- or two-sided?</strong> Decided by the science before the data: use one-sided only when a deviation in the other direction would lead to the same action as no deviation at all, and never after seeing which tail the data fell in. <strong>(3) Which sampling distribution?</strong> The same branch rule as lesson 4 — \(\sigma\) known gives \(z\), \(\sigma\) estimated gives \(t_{n-1}\), a count gives the binomial, and dependence through time invalidates all three until the standard error is corrected. <strong>(4) What effect size matters?</strong> Ask this before collecting data, because it is the only input that converts a level into a sample size. Alarm signals that a test is the wrong tool: the question is about how big the effect is (report an interval instead), the data have already been searched for the most testable pattern (see <a href="lesson-06-p-values-abuse-replication.html">lesson 6</a>), or the sample is so large that any deviation whatsoever will be detected — in which case significance has stopped carrying information and only the effect size speaks.</p>
+
+<h2>Formula and method — the testing routine</h2>
+<div class="box method">
+<ol>
+<li><strong>State \(H_0\) and \(H_1\)</strong> in the parameter's own units, before looking at the data, and record whether the alternative is one- or two-sided.</li>
+<li><strong>Choose \(\alpha\)</strong> and say why. The conventional 0.05 is a convention, not a law; the right level depends on the relative cost of the two errors.</li>
+<li><strong>Choose the test statistic</strong> and establish its distribution under \(H_0\) — exactly (normal data) or approximately (CLT), and name which.</li>
+<li><strong>Derive the rejection region</strong> from \(\alpha\) and that distribution, in the units of the statistic <em>and</em> in the units of the original data. The second form is what makes a test interpretable.</li>
+<li><strong>Compute the statistic</strong> from the data. Report the p-value alongside the decision — the smallest \(\alpha\) at which this data would reject (defined precisely in <a href="lesson-06-p-values-abuse-replication.html">lesson 6</a>).</li>
+<li><strong>Decide, and phrase the decision correctly:</strong> "reject \(H_0\) at the 5% level" or "fail to reject \(H_0\)" — never "accept \(H_0\)", never "prove".</li>
+<li><strong>Report power or the interval, or both.</strong> If you failed to reject, state the effect size you had a reasonable chance of detecting; if you rejected, report the confidence interval so the reader sees the magnitude, not only the verdict.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A process is claimed to have mean \(\mu_0 = 100\) with known \(\sigma = 12\). A sample of \(n = 36\) gives \(\bar{x} = 104.5\). Test \(H_0: \mu = 100\) against \(H_1: \mu \neq 100\) at the 5% level: give the rejection region in the units of \(\bar{x}\), the statistic, and the decision.</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Standard error.</em> \(\sigma/\sqrt{n} = 12/\sqrt{36} = 12/6 = 2.0\).</p>
+<p><em>Rejection region.</em> Reject when \(|Z| > 1.95996\), that is when \(|\bar{x} - 100| > 1.95996 \times 2.0 = 3.91993\) — so \(\bar{x} < 96.080\) or \(\bar{x} > 103.920\).</p>
+<p><em>Statistic.</em> \(z = (104.5 - 100)/2.0 = 2.25\).</p>
+<p><em>Decision.</em> \(2.25 > 1.95996\), and equivalently \(104.5 > 103.920\), so reject \(H_0\) at the 5% level. The two-sided p-value is \(2\bigl(1 - \Phi(2.25)\bigr) = 0.02445\). Note that the same data would not reject at the 1% level, where the critical value is \(2.57583\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Where the rejection region comes from — the construction, not the recipe</h2>
+<p>The rejection region looks arbitrary until you see it constructed, so build it once from the definition. Take \(H_0: \mu = \mu_0\) against the one-sided alternative \(H_1: \mu > \mu_0\), with \(\sigma\) known.</p>
+<p><em>Step 1 — decide what "evidence against \(H_0\)" means.</em> The alternative points upwards, so large values of \(\bar{X}\) count as evidence and small ones do not. The rejection region therefore has the form \(\{\bar{X} > c\}\) for some cutoff \(c\) yet to be determined. This shape is a modelling decision, and it is the step where one- and two-sided tests diverge.</p>
+<p><em>Step 2 — impose the error rate.</em> Demand that the probability of landing in \(R\) when \(H_0\) is true equals \(\alpha\):</p>
+$$\mathbb{P}\bigl(\bar{X} > c \mid \mu = \mu_0\bigr) = \alpha .$$
+<p><em>Step 3 — standardise, using the null sampling distribution.</em> Under \(H_0\), \(\bar{X} \sim N(\mu_0, \sigma^2/n)\), so subtracting \(\mu_0\) and dividing by \(\sigma/\sqrt{n}\) turns the event into a standard-normal event:</p>
+$$\mathbb{P}\left(\frac{\bar{X}-\mu_0}{\sigma/\sqrt{n}} > \frac{c - \mu_0}{\sigma/\sqrt{n}}\right) = \alpha \qquad \Longrightarrow \qquad \frac{c-\mu_0}{\sigma/\sqrt{n}} = z_{1-\alpha} ,$$
+<p>because \(z_{1-\alpha}\) is by definition the value with probability \(\alpha\) above it.</p>
+<p><em>Step 4 — solve for the cutoff.</em> Multiplying both sides by the positive quantity \(\sigma/\sqrt{n}\) and adding \(\mu_0\):</p>
+$$\boxed{\;c = \mu_0 + z_{1-\alpha}\,\frac{\sigma}{\sqrt{n}}\;}$$
+<p>The cutoff is not a mysterious table entry: it is "the null mean, plus enough standard errors that only a fraction \(\alpha\) of null samples get there". For the two-sided alternative the same argument runs twice with \(\alpha/2\) in each tail, giving \(c_\pm = \mu_0 \pm z_{1-\alpha/2}\,\sigma/\sqrt{n}\) — and this is precisely why the two-sided critical value is larger: the same total error budget has been split between two doors.</p>
+
+<h2>The power function, derived</h2>
+<p>With the rejection region in hand, power is a probability computed under a <em>different</em> distribution: the one that holds if the true mean is some value \(\mu\) in the alternative. Everything follows from re-standardising with the correct mean.</p>
+<p><em>Step 1 — write the definition.</em> For the one-sided test above,</p>
+$$\pi(\mu) = \mathbb{P}\bigl(\bar{X} > c \;\big|\; \text{true mean } \mu\bigr) .$$
+<p><em>Step 2 — standardise under the truth, not under the null.</em> If the true mean is \(\mu\) then \(\bar{X} \sim N(\mu,\ \sigma^2/n)\), so subtract \(\mu\) — not \(\mu_0\) — and divide by \(\sigma/\sqrt{n}\):</p>
+$$\pi(\mu) = \mathbb{P}\left(\frac{\bar{X}-\mu}{\sigma/\sqrt{n}} > \frac{c-\mu}{\sigma/\sqrt{n}}\right) = 1 - \Phi\!\left(\frac{c-\mu}{\sigma/\sqrt{n}}\right) .$$
+<p><em>Step 3 — substitute the cutoff from the previous section.</em> Replacing \(c = \mu_0 + z_{1-\alpha}\sigma/\sqrt{n}\) and splitting the fraction:</p>
+$$\frac{c - \mu}{\sigma/\sqrt{n}} = \frac{\mu_0 - \mu}{\sigma/\sqrt{n}} + z_{1-\alpha} = z_{1-\alpha} - \frac{\mu-\mu_0}{\sigma/\sqrt{n}} .$$
+<p><em>Step 4 — use the symmetry \(1 - \Phi(x) = \Phi(-x)\)</em> to write the result in its standard form:</p>
+$$\boxed{\;\pi(\mu) = \Phi\!\left(\frac{\mu - \mu_0}{\sigma/\sqrt{n}} - z_{1-\alpha}\right)\;}$$
+<p>Read the formula rather than memorising it. The quantity \(\delta = \mu - \mu_0\) is the effect size in the data's own units; dividing by the standard error converts it into "how many standard errors from the null the truth actually sits", and \(z_{1-\alpha}\) is "how many standard errors the test demands". Power is the normal cdf of the difference — the surplus of truth over threshold. Three consequences drop out with no further work: power increases in \(|\delta|\) (bigger effects are easier to catch), increases in \(n\) through the \(\sqrt{n}\) in the denominator of the standard error, and <em>decreases</em> as \(\alpha\) shrinks, since a smaller \(\alpha\) means a larger \(z_{1-\alpha}\). At \(\mu = \mu_0\) the formula returns \(\Phi(-z_{1-\alpha}) = \alpha\) ✓, the promised size.</p>
+<p><em>The two-sided version.</em> Rejection now happens in either tail, and the two events are disjoint, so their probabilities add:</p>
+$$\pi(\mu) = \Phi\!\left(\frac{\mu-\mu_0}{\sigma/\sqrt{n}} - z_{1-\alpha/2}\right) + \Phi\!\left(-\frac{\mu-\mu_0}{\sigma/\sqrt{n}} - z_{1-\alpha/2}\right) .$$
+<p>The second term is the probability of rejecting in the <em>wrong</em> tail — concluding \(\mu < \mu_0\) when in truth \(\mu > \mu_0\). It is usually negligible: in the worked example below it contributes \(0.0000375\) against a first term of \(0.5160\). It is not always negligible, and it is never negative, which is why the two-sided power curve has its minimum exactly at \(\mu_0\) rather than approaching zero.</p>
+
+<h2>Sample size — turning power into a design</h2>
+<p>The power formula has four quantities: \(\alpha\), \(\pi\), \(n\) and \(\delta\). Fix any three and solve for the fourth. Fixing \(\alpha\), the target power \(1-\beta\), and the effect size \(\delta\) worth detecting, and solving for \(n\), is the calculation that should precede every study.</p>
+<p><em>Step 1 — set the power equal to its target</em> in the one-sided formula:</p>
+$$\Phi\!\left(\frac{\delta}{\sigma/\sqrt{n}} - z_{1-\alpha}\right) = 1 - \beta .$$
+<p><em>Step 2 — apply \(\Phi^{-1}\) to both sides.</em> Since \(\Phi\) is strictly increasing, this is reversible and preserves the equality:</p>
+$$\frac{\delta}{\sigma/\sqrt{n}} - z_{1-\alpha} = z_{1-\beta} \qquad \Longrightarrow \qquad \frac{\delta\sqrt{n}}{\sigma} = z_{1-\alpha} + z_{1-\beta} .$$
+<p><em>Step 3 — solve for \(n\)</em> by multiplying by \(\sigma/\delta\) and squaring both sides (both sides are positive, so squaring is order-preserving):</p>
+$$\boxed{\;n = \left(\frac{\bigl(z_{1-\alpha} + z_{1-\beta}\bigr)\,\sigma}{\delta}\right)^{2}\;}$$
+<p>with \(z_{1-\alpha}\) replaced by \(z_{1-\alpha/2}\) for a two-sided test, and the answer always rounded <strong>up</strong>. The structure repays attention: \(n\) grows with the square of the noise-to-signal ratio \(\sigma/\delta\), so halving the effect size you wish to detect quadruples the required sample. This is the same punishing arithmetic as lesson 4's interval-width formula, and for the same reason — both are the \(1/\sqrt{n}\) law read backwards. The two conventional targets, \(\alpha = 0.05\) and power \(0.80\), give \(z_{1-\alpha/2} + z_{1-\beta} = 1.95996 + 0.84162 = 2.80158\) two-sided, so \(n \approx 7.849\,(\sigma/\delta)^2\) — a number worth carrying in your head.</p>
+<p><em>Why 0.80 and not 0.95?</em> Convention, and cost. Note the asymmetry it encodes: the conventional design tolerates a 5% chance of a false positive and a 20% chance of missing a real effect, which is a considered statement that false discoveries are four times worse than missed ones. Whether that ratio matches your problem is a question the formula cannot answer. In a VaR backtest, missing a broken risk model is plainly worse than an unnecessary model review, and the conventional levels are the wrong way round.</p>
+</div>
+
+<h2>Central worked example — does this strategy have an edge?</h2>
+<p><strong>A systematic strategy has produced \(n = 64\) monthly excess returns with sample mean \(\bar{x} = 1.1\) percentage points. A long history of similar strategies makes \(\sigma = 4.0\) percentage points a defensible known value. Test whether the strategy's true mean excess return is zero, at the 5% level, two-sided. Then report the confidence interval and check that the two agree.</strong></p>
+<p><em>Step 1 — hypotheses.</em> \(H_0: \mu = 0\) (no edge) against \(H_1: \mu \neq 0\). Two-sided, because a strategy with a reliably negative excess return is a discovery too — you would trade it in reverse — so both directions lead to different actions from "do nothing".</p>
+<p><em>Step 2 — level.</em> \(\alpha = 0.05\), stated in advance.</p>
+<p><em>Step 3 — test statistic and its null distribution.</em> \(\sigma\) is known independently of this sample, so the pivot from lesson 4 becomes the test statistic:</p>
+$$Z = \frac{\bar{X} - 0}{\sigma/\sqrt{n}} \sim N(0,1) \text{ under } H_0, \qquad \frac{\sigma}{\sqrt{n}} = \frac{4.0}{\sqrt{64}} = \frac{4.0}{8} = 0.5 .$$
+<p><em>Step 4 — rejection region, in both units.</em> In statistic units, reject when \(|Z| > z_{0.975} = 1.95996\). In the units of the data, reject when</p>
+$$|\bar{x} - 0| > 1.95996 \times 0.5 = 0.97998 ,$$
+<p>that is, whenever the average month exceeds \(0.98\) percentage points in magnitude. Stating the region this way is worth the extra line: it tells you immediately that the test is asking whether the strategy earns about 11.8 percentage points a year, which is a question a practitioner can judge.</p>
+<p><em>Step 5 — compute.</em></p>
+$$z = \frac{1.1 - 0}{0.5} = 2.2 , \qquad p = 2\bigl(1 - \Phi(2.2)\bigr) = 2 \times 0.013903 = 0.027807 .$$
+<p><em>Step 6 — decide, and phrase it correctly.</em> \(2.2 > 1.95996\), so reject \(H_0\) at the 5% level: the data are inconsistent with a zero mean at that level. Note what happens at the 1% level, where the critical value is \(2.57583\): \(2.2 < 2.57583\), so the same data would not reject. A single dataset can be "significant" and "not significant" depending on a threshold chosen by the analyst, which is the first hint that the threshold is not where the information lives.</p>
+<p><em>Step 7 — report the interval, and observe the duality.</em> From lesson 4, the 95% interval is</p>
+$$1.1 \pm 1.95996 \times 0.5 = 1.1 \pm 0.97998 = (0.12002,\ 2.07998) ,$$
+<p>which excludes 0 — matching the rejection. The 99% interval is \(1.1 \pm 2.57583 \times 0.5 = (-0.18791,\ 2.38791)\), which contains 0 — matching the non-rejection at the 1% level. The two calculations are not two pieces of evidence; they are one calculation reported two ways.</p>
+<p><em>Step 8 — what the test does not say.</em> The interval runs from \(0.12\) to \(2.08\) percentage points per month. A strategy earning \(0.12\) points a month before costs is not investable; one earning \(2.08\) is extraordinary. "Significant at 5%" is compatible with both, so the verdict alone is nearly useless for the decision at hand — the width is what matters, exactly as in lesson 4.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>For the strategy above (\(\sigma = 4.0\), \(n = 64\), \(\alpha = 0.05\) two-sided), compute the power to detect a true mean of \(\mu = 1.5\) percentage points per month, using \(\pi(\mu) = \Phi\bigl(\delta/\mathrm{se} - z_{1-\alpha/2}\bigr) + \Phi\bigl(-\delta/\mathrm{se} - z_{1-\alpha/2}\bigr)\).</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Standard error and standardised effect.</em> \(\mathrm{se} = 0.5\), so \(\delta/\mathrm{se} = 1.5/0.5 = 3.0\).</p>
+<p><em>Main term.</em> \(\Phi(3.0 - 1.95996) = \Phi(1.04004) = 0.85084\).</p>
+<p><em>Wrong-tail term.</em> \(\Phi(-3.0 - 1.95996) = \Phi(-4.95996) = 0.00000035\) — negligible but non-zero.</p>
+<p><em>Power.</em> \(0.85084\) to 5 d.p. So a strategy truly earning 1.5 points a month would be detected about 85% of the time by this 64-month test; it would be missed about 15% of the time. Compare the same calculation at \(\mu = 0.5\): \(\Phi(1.0 - 1.95996) = \Phi(-0.95996) = 0.17008\) — a genuinely profitable strategy earning 6 points a year would be missed five times in six.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The power curve, tabulated and read</h2>
+<p>Power is a function, so tabulate it. For the worked example (\(\sigma = 4.0\), \(n = 64\), \(\mathrm{se} = 0.5\), \(\alpha = 0.05\) two-sided), evaluating \(\pi(\mu) = \Phi(\mu/0.5 - 1.95996) + \Phi(-\mu/0.5 - 1.95996)\) at a grid of true means:</p>
+<table>
+<thead><tr><th>True \(\mu\) (points/month)</th><th>\(\delta/\mathrm{se}\)</th><th>Power \(\pi(\mu)\)</th><th>Type II rate \(\beta\)</th></tr></thead>
+<tbody>
+<tr><td>0.00</td><td>0.0</td><td>0.0500</td><td>—</td></tr>
+<tr><td>0.25</td><td>0.5</td><td>0.0791</td><td>0.9209</td></tr>
+<tr><td>0.50</td><td>1.0</td><td>0.1701</td><td>0.8299</td></tr>
+<tr><td>0.75</td><td>1.5</td><td>0.3230</td><td>0.6770</td></tr>
+<tr><td>1.00</td><td>2.0</td><td>0.5160</td><td>0.4840</td></tr>
+<tr><td>1.25</td><td>2.5</td><td>0.7054</td><td>0.2946</td></tr>
+<tr><td>1.50</td><td>3.0</td><td>0.8508</td><td>0.1492</td></tr>
+<tr><td>2.00</td><td>4.0</td><td>0.9793</td><td>0.0207</td></tr>
+<tr><td>2.50</td><td>5.0</td><td>0.9988</td><td>0.0012</td></tr>
+</tbody>
+</table>
+<p>Three readings. <em>First</em>, at \(\mu = 0\) the power equals \(\alpha\) exactly: the power function passes through the significance level at the null, which is a useful arithmetic check on any power calculation you do. <em>Second</em>, the curve is S-shaped and its steep region is narrow — power runs from 17% to 85% as the true mean moves from 0.5 to 1.5 points, so the test is nearly blind below 0.5 and nearly infallible above 2.0, with a thin band of genuine uncertainty between. <em>Third</em>, and most useful in practice: at \(\mu = 1.0\), the power is 0.5160. A strategy earning a full percentage point a month — 12 points a year, an excellent return — would be missed by this test almost half the time. Any "we found no significant edge" conclusion drawn from 64 months is therefore close to uninformative for effects of that size, and reporting it without the power calculation misleads the reader.</p>
+
+<h2>Sample size in practice, and the cost of one tail versus two</h2>
+<p><strong>How many months would be needed to detect \(\delta = 1.0\) percentage point per month with 80% power at the 5% level?</strong> Using the boxed formula with \(\sigma = 4.0\):</p>
+<p><em>Two-sided.</em> \(z_{0.975} + z_{0.80} = 1.95996 + 0.84162 = 2.80158\), so</p>
+$$n = \left(\frac{2.80158 \times 4.0}{1.0}\right)^2 = (11.20633)^2 = 125.58 \Longrightarrow 126 \text{ months.}$$
+<p>Verification, which is compulsory rather than optional: at \(n = 126\), \(\mathrm{se} = 4/\sqrt{126} = 0.35635\), \(\delta/\mathrm{se} = 2.80624\), and \(\pi = \Phi(2.80624 - 1.95996) + \Phi(-2.80624 - 1.95996) = \Phi(0.84628) + \Phi(-4.76620) = 0.80130\) ✓ — a shade above the 0.80 target, as rounding up guarantees. At \(n = 125\) the power is \(0.79818\), below target, which is why the rounding rule points upwards.</p>
+<p><em>One-sided.</em> \(z_{0.95} + z_{0.80} = 1.64485 + 0.84162 = 2.48647\), so \(n = (2.48647 \times 4)^2 = (9.94590)^2 = 98.92 \Rightarrow 99\) months (achieved power \(0.80028\)). The one-sided test needs 27 fewer months — a 21% saving — for the same power against the same effect. That saving is the entire temptation behind one-sided testing, and the reason the choice must be made before the data are seen: choosing the tail after looking converts a 5% test into a 10% one, because you have implicitly allowed yourself either tail.</p>
+<p><em>The lever that is not available.</em> Note what does not appear in the formula: the population size, the number of strategies you tried, or how confident you feel. What does appear is \(\sigma/\delta\), squared. In finance \(\sigma/\delta\) is brutal — a strategy with a monthly Sharpe ratio of 0.25 has \(\delta/\sigma = 0.25\), so detecting it at 80% power two-sided needs \(n = (2.80158/0.25)^2 = 125.6 \Rightarrow 126\) months regardless of the units chosen. Sample-size calculations in finance almost always return "more history than exists", which is the quantitative statement of why the field is hard.</p>
+
+<h2>One-sided or two? And the temptation to decide late</h2>
+<p>The mechanical difference is one line: the two-sided test splits \(\alpha\) between two tails and uses \(z_{1-\alpha/2}\), the one-sided test spends it all in one and uses \(z_{1-\alpha}\), which at \(\alpha = 0.05\) means \(1.95996\) against \(1.64485\). The one-sided test is therefore more powerful <em>against the direction it was pointed at</em> and has zero power against the other — a deviation in the unwatched direction, however extreme, cannot be detected at all.</p>
+<p><em>The legitimate case.</em> One-sided testing is honest when a deviation in one direction leads to the same action as no deviation. A regulator checking whether a bank's VaR model produces <em>too many</em> exceptions has this structure: too few exceptions means an over-conservative model, which is not the regulator's concern. Similarly, a drug trial testing whether a treatment is <em>non-inferior</em> to an existing one is one-sided by design.</p>
+<p><em>The dishonest case, quantified.</em> Suppose you compute the two-sided statistic, see \(z = 1.8\), and then decide the alternative was one-sided all along in the direction the data happened to point. Your realised procedure is: reject if \(z > 1.645\) <em>or</em> \(z < -1.645\), whichever tail the data chose. That procedure has size \(\mathbb{P}(|Z| > 1.645) = 0.1\) — twice what you claim. You are running a 10% test and reporting it as a 5% test, and no calculation on the page reveals this because the arithmetic is all correct; only the timeline is wrong. This is the smallest member of the family of practices dissected in <a href="lesson-06-p-values-abuse-replication.html">lesson 6</a>, and the defence against all of them is the same: write the hypotheses down before the data arrive, and keep the file.</p>
+
+<h2>The duality of tests and confidence intervals, proved</h2>
+<p>The worked example noticed an agreement between the test and the interval. It is not a coincidence but an identity, and the two-line proof is worth knowing because it lets you convert every interval you can build into a test, and vice versa.</p>
+<p><strong>Claim.</strong> The two-sided level-\(\alpha\) \(z\)-test of \(H_0: \mu = \mu_0\) fails to reject if and only if \(\mu_0\) lies inside the \(100(1-\alpha)\%\) confidence interval for \(\mu\) computed from the same data.</p>
+<p><em>Proof.</em> The test fails to reject exactly when</p>
+$$\left|\frac{\bar{X} - \mu_0}{\sigma/\sqrt{n}}\right| \le z_{1-\alpha/2} .$$
+<p>Multiply both sides by the positive quantity \(\sigma/\sqrt{n}\) (direction preserved), which gives \(|\bar{X}-\mu_0| \le z_{1-\alpha/2}\,\sigma/\sqrt{n}\). Removing the modulus turns one inequality into two:</p>
+$$-z_{1-\alpha/2}\frac{\sigma}{\sqrt{n}} \;\le\; \bar{X}-\mu_0 \;\le\; z_{1-\alpha/2}\frac{\sigma}{\sqrt{n}} ,$$
+<p>and rearranging each for \(\mu_0\) (subtract \(\bar{X}\), multiply by \(-1\), which reverses both) yields</p>
+$$\bar{X} - z_{1-\alpha/2}\frac{\sigma}{\sqrt{n}} \;\le\; \mu_0 \;\le\; \bar{X} + z_{1-\alpha/2}\frac{\sigma}{\sqrt{n}} ,$$
+<p>which is precisely the statement that \(\mu_0\) lies in the \(1-\alpha\) confidence interval. \(\blacksquare\)</p>
+<p><em>What the identity buys you.</em> Three things. First, a reading of the interval that is more informative than any single test: the \(1-\alpha\) confidence interval is exactly <em>the set of null hypotheses this data would not reject at level \(\alpha\)</em>. The worked example's interval \((0.12,\ 2.08)\) says that \(\mu_0 = 0\) is rejected, \(\mu_0 = 1\) is not, \(\mu_0 = 2\) is not, and \(\mu_0 = 2.5\) is — a whole continuum of tests reported in one line. Second, a construction device: whenever you can build an interval by pivoting (lesson 4's method), you have automatically built a test, including in cases where no standard test exists. Third, a reason to prefer intervals in write-ups. A test discards the magnitude and reports one bit; the interval reports the same bit plus the magnitude and the precision. Journals in economics and medicine have converged on requiring intervals for this reason, and examiners of the <a href="../../year-3/final-project-report.html">final project</a> notice the difference.</p>
+<p><em>The same duality with \(t\).</em> Replacing \(\sigma\) by \(s\) and \(z_{1-\alpha/2}\) by \(t_{n-1,\,1-\alpha/2}\) changes nothing in the algebra, so the \(t\)-test and the \(t\)-interval are dual in the same way. This is why a regression coefficient's 95% interval excluding zero and its \(t\)-statistic exceeding the 5% critical value are guaranteed to agree, and why finding them in disagreement in your own output means an arithmetic error, not an interesting finding.</p>
+
+<h2>Which test is best? The Neyman–Pearson lemma</h2>
+<p>So far the test statistic has been produced by intuition — "how far is the sample mean from the null, in standard errors". Is it the <em>right</em> statistic? For the simplest possible problem, there is a theorem.</p>
+<p><strong>Neyman–Pearson lemma.</strong> To test a simple null \(H_0: \theta = \theta_0\) against a simple alternative \(H_1: \theta = \theta_1\), among all tests of size at most \(\alpha\), the most powerful one rejects when the likelihood ratio is large:</p>
+$$\Lambda(\mathbf{x}) = \frac{L(\theta_1;\ \mathbf{x})}{L(\theta_0;\ \mathbf{x})} > k ,$$
+<p>with \(k\) chosen so that the size is exactly \(\alpha\). The likelihood \(L\) is the object from <a href="lesson-03-maximum-likelihood.html">lesson 3</a>: the probability (or density) of the observed data under a given parameter value.</p>
+<p><em>Applying it to the normal mean.</em> Take \(X_i \sim N(\mu, \sigma^2)\) independently with \(\sigma\) known, \(H_0: \mu = 0\) against \(H_1: \mu = \mu_1 > 0\). The likelihood is</p>
+$$L(\mu) = \prod_{i=1}^{n} \frac{1}{\sigma\sqrt{2\pi}}\exp\!\left(-\frac{(x_i-\mu)^2}{2\sigma^2}\right) ,$$
+<p>so the ratio's logarithm — taking logs is legitimate because \(\log\) is strictly increasing, so \(\Lambda > k \iff \log\Lambda > \log k\) — is</p>
+$$\log \Lambda = -\frac{1}{2\sigma^2}\sum_{i=1}^n\Bigl[(x_i-\mu_1)^2 - x_i^2\Bigr] = -\frac{1}{2\sigma^2}\sum_{i=1}^n\Bigl[-2\mu_1 x_i + \mu_1^2\Bigr] = \frac{\mu_1}{\sigma^2}\sum_{i=1}^n x_i - \frac{n\mu_1^2}{2\sigma^2} ,$$
+<p>where the middle step expanded both squares and cancelled the \(x_i^2\) terms. Every quantity except \(\sum x_i\) is a constant, and the coefficient \(\mu_1/\sigma^2\) is positive, so</p>
+$$\log\Lambda > \log k \quad \Longleftrightarrow \quad \sum_i x_i > \text{const} \quad \Longleftrightarrow \quad \bar{x} > c .$$
+<p><em>The conclusion.</em> The most powerful test rejects for large \(\bar{x}\) — exactly the region built by intuition in the construction section — and the cutoff \(c\) that makes the size \(\alpha\) is the one already derived. Two bonuses. First, \(c\) does not depend on \(\mu_1\), so the same test is most powerful against <em>every</em> alternative \(\mu_1 > 0\) at once; a test with that property is called <em>uniformly most powerful</em>, and the one-sided \(z\)-test is the standard example. Second, no uniformly most powerful test exists for the two-sided alternative — the best region for \(\mu_1 > 0\) is the upper tail and for \(\mu_1 < 0\) the lower tail, and no single region is best for both — which is the theoretical reason two-sided testing costs power, and the reason the two-sided test is justified by other criteria (unbiasedness, invariance) rather than by raw power.</p>
+</div>
+
+<h2>Applied EFDS example — backtesting a Value-at-Risk model</h2>
+<p><strong>A bank's 99% one-day VaR model should be exceeded on 1% of days. Over \(n = 250\) trading days — the regulatory standard of one year — the desk records 6 exceptions. Test the model, and then ask the question that matters more: what could this test have detected?</strong></p>
+<p><em>Step 1 — hypotheses and the reason the alternative is one-sided.</em> Let \(p\) be the true exception probability. \(H_0: p = 0.01\) against \(H_1: p > 0.01\). One-sided is legitimate here: a model producing too <em>few</em> exceptions is over-conservative, which costs the bank capital but does not endanger it, and the supervisor's action in that case matches the action under \(H_0\) — nothing. (Note that this is a decision about consequences, made before the data.)</p>
+<p><em>Step 2 — the exact null distribution.</em> Exceptions on different days are, under the model's own assumptions, independent events each of probability \(p\), so the count is</p>
+$$X \sim \mathrm{Binomial}(250,\ 0.01), \qquad \mathbb{E}[X] = 250 \times 0.01 = 2.5, \qquad \mathrm{sd}(X) = \sqrt{250 \times 0.01 \times 0.99} = 1.5732 .$$
+<p>The normal approximation is poor here (\(np = 2.5\), far below the usual threshold of 10), so use the binomial directly rather than a \(z\) statistic — this is the recognition rule's third question answered honestly.</p>
+<p><em>Step 3 — the rejection region at 5%.</em> Because the distribution is discrete, no region has size exactly 0.05; take the largest region whose size does not exceed it. Computing upper-tail probabilities \(\mathbb{P}(X \ge c)\) under \(H_0\):</p>
+<table>
+<thead><tr><th>\(c\)</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead>
+<tbody><tr><th>\(\mathbb{P}(X \ge c \mid p = 0.01)\)</th><td>0.24188</td><td>0.10781</td><td>0.04118</td><td>0.01370</td><td>0.00403</td></tr></tbody>
+</table>
+<p>The rule "reject if \(X \ge 6\)" has size \(0.04118 \le 0.05\); the next-larger region, \(X \ge 5\), has size \(0.10781 > 0.05\). So the level-5% test is <strong>reject if \(X \ge 6\)</strong>, with actual size 4.12% rather than 5% — the discreteness gap, which is why exact tests on counts are mildly conservative.</p>
+<p><em>Step 4 — decide.</em> Observed \(X = 6 \ge 6\): reject \(H_0\) at the 5% level. The p-value is \(\mathbb{P}(X \ge 6 \mid p = 0.01) = 0.04118\). The model's exception rate is higher than advertised, on this evidence.</p>
+<p><em>Step 5 — the power question, which is where the lesson bites.</em> Suppose the model is genuinely broken: its true exception rate is \(p = 0.025\), two and a half times the promise, meaning the bank is running far more risk than it reports. What is the probability that this standard one-year backtest catches it? Power is the same rejection region evaluated under the true \(p\):</p>
+$$\pi(0.025) = \mathbb{P}\bigl(X \ge 6 \mid X \sim \mathrm{Binomial}(250,\ 0.025)\bigr) = 0.59603 .$$
+<p>Under 60%. The regulatory standard backtest misses a model that understates risk by a factor of two and a half <strong>four times in ten</strong>. Worse cases: at \(p = 0.02\) (double the promised rate) the power is \(0.38403\), and at \(p = 0.015\) it is \(0.17574\) — a model half again too optimistic is detected less than one time in five.</p>
+<p><em>Step 6 — how much data would be needed?</em> Repeat the design calculation with the binomial rather than the normal. For \(n = 500\) days (two years), the smallest region with size at most 5% is \(X \ge 10\) (size \(0.03110\)), and its power against \(p = 0.025\) is \(0.80195\) — the conventional 80%, at the cost of two years of data during which the model may have been changed. For \(n = 1000\) (four years), the region \(X \ge 16\) has size \(0.04787\) and power \(0.97893\).</p>
+<p><em>Step 7 — what a risk manager should take away.</em> "The model passed its backtest" is a much weaker statement than it sounds, because the test is designed to control false accusations of banks and not to control missed detections of broken models — the error costs are arguably reversed. This is why supervisory frameworks supplement exception counting with tests of the <em>timing</em> of exceptions (independence tests, since clustered exceptions signal a model that fails exactly when it matters) and why banks run their own higher-frequency diagnostics. The statistical content of that entire practice is the sentence "the standard test has 60% power against a serious failure", and you can now compute it.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Using the same backtest set-up (\(n = 250\), \(H_0: p = 0.01\), reject if \(X \ge 6\)), compute the power against a truly catastrophic model with \(p = 0.04\), given \(\mathbb{P}(X \ge 6 \mid \mathrm{Binomial}(250, 0.04)) = 0.93671\). Then state, in one sentence, what the pair of numbers 0.59603 and 0.93671 tells a supervisor.</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Power.</em> \(\pi(0.04) = 0.93671\), so the Type II error rate is \(1 - 0.93671 = 0.06329\) — a model four times too optimistic escapes detection about 6% of the time in any given year.</p>
+<p><em>The sentence.</em> The one-year backtest reliably catches catastrophic failures (94% power at \(p = 0.04\)) but is close to a coin-flip against the moderate, plausible failures that matter in practice (60% power at \(p = 0.025\)) — so passing the backtest is weak evidence of model adequacy, and the supervisor should either lengthen the window or add diagnostics with more power against moderate misspecification.</p>
+</div></details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>"We failed to reject, therefore the null is true."</strong> A test that does not reject has established that the data are consistent with \(H_0\) — and, usually, with a great many other values as well. In the worked example, failing to reject at the 1% level is compatible with true means anywhere in \((-0.19,\ 2.39)\) points per month. The correct phrasing is always "fail to reject", and the correct accompaniment is either the confidence interval or the power against the effect size you cared about. Absence of evidence is evidence of absence only when the study had the power to produce the evidence. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Choosing the tail, the level, or the hypothesis after seeing the data.</strong> Deciding the alternative is one-sided once you have seen which way the data point converts a nominal 5% test into a real 10% one, because the realised procedure rejects in whichever tail the data chose. The same arithmetic applies to sliding \(\alpha\) from 0.05 to 0.10 when \(p = 0.07\), and to swapping the null for a different benchmark when the first one survives. Each move leaves every individual calculation correct and the error rate wrong, which is what makes the family so hard to detect from the write-up. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Confusing statistical significance with practical importance — in both directions.</strong> With \(n\) large enough, any deviation from \(H_0\), however tiny, is detected: a two-sample comparison with 500,000 observations per group rejects a difference of \(0.004\) standard deviations at \(p = 0.0455\), and no one should care about \(0.004\) standard deviations. With \(n\) small, an effect of enormous practical importance goes undetected: the 64-month strategy test misses a genuine edge of 0.5 points per month five times in six. Significance answers "can we distinguish this from the null?", never "does it matter?". Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The "fail to reject means true" error (<code>conditions-ignored</code>) has a linguistic root and a structural one. Linguistically, "not significant" sounds like a finding, whereas it is the absence of one. Structurally, the machinery is asymmetric by design — it controls the false-rejection rate and says nothing about the false-acceptance rate unless you compute power — and courses that spend a term on \(\alpha\) and a lecture on \(\beta\) transmit the asymmetry as if it were a hierarchy of importance. The reflex to install is a single mandatory sentence after every non-rejection: "this test had power \(\pi\) against an effect of size \(\delta\), which is the smallest effect I would have cared about." If you cannot fill in the numbers, you cannot interpret the non-result, and the honest report is "underpowered". Writing the sentence takes two minutes with the boxed power formula and prevents the most common wrong conclusion in applied work.</p>
+<p>The post-hoc-decision family (<code>probability-misinterpretation</code>) survives because each individual step feels reasonable in the moment: the data really do point one way; 0.07 really is close to 0.05. The self-detection test is temporal, not mathematical — ask "would I have made this same choice if the data had come out the other way?" If the answer is no, the choice was made by the data and the stated error rate is fiction. The practical defence is to write hypotheses, level, sidedness and sample size into a plan document before opening the dataset, and to report any deviation from it as a deviation. <a href="lesson-06-p-values-abuse-replication.html">Lesson 6</a> generalises this into pre-registration and quantifies what the whole family does to a research literature.</p>
+<p>The significance-versus-importance confusion (<code>notation-misread</code>) is diagnosed by units. A test statistic is dimensionless; an effect size has units — pounds, percentage points, standard deviations, months of life. Any conclusion stated in dimensionless quantities alone ("highly significant, \(p < 0.001\)") has discarded the information a decision needs. The habit to build is to report every result as "estimate, interval, and then the test", in that order, so that the magnitude arrives before the verdict. It is also the order examiners and referees prefer, for exactly this reason.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>\(H_0\) and \(H_1\) written in parameter units before the data are opened; sidedness recorded and justified by the consequences of each direction.</li>
+<li>\(\alpha\) chosen and defended by the relative cost of the two errors, not by convention alone.</li>
+<li>Test statistic chosen with its null distribution named as exact or approximate, and the branch rule applied: \(\sigma\) known \(\Rightarrow z\); \(\sigma\) estimated \(\Rightarrow t_{n-1}\); counts \(\Rightarrow\) binomial (exact) unless \(np \ge 10\) and \(n(1-p) \ge 10\).</li>
+<li>Rejection region derived from \(\alpha\), and stated in the units of the raw data as well as of the statistic.</li>
+<li>Decision phrased as "reject at level \(\alpha\)" or "fail to reject" — never "accept", never "prove".</li>
+<li>Power computed against the smallest effect worth detecting, and reported whenever the test does not reject.</li>
+<li>Sample size, when designing, from \(n = \bigl((z_{1-\alpha \text{ or } \alpha/2} + z_{1-\beta})\sigma/\delta\bigr)^2\), rounded up and then verified by evaluating the power at the chosen \(n\).</li>
+<li>Confidence interval reported alongside the test — the duality means it is free, and it carries the magnitude the test discards.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A fund's monthly excess returns have known \(\sigma = 6.0\) percentage points. Over \(n = 36\) months the mean is \(\bar{x} = 1.8\). (a) Test \(H_0: \mu = 0\) against \(H_1: \mu \neq 0\) at the 5% level, giving the rejection region in units of \(\bar{x}\), the statistic and the p-value. (b) Compute the 95% confidence interval and verify the duality. (c) State the conclusion in a sentence an investment committee could act on. Use \(\Phi(1.8) = 0.96407\).</li>
+<li>For the same fund, (a) compute the power of the 5% two-sided test against a true mean of \(\mu = 2.0\) points per month, and (b) find the number of months needed for 80% power against that effect, then verify the achieved power at your answer. Use \(z_{0.975} = 1.95996\), \(z_{0.80} = 0.84162\), \(\Phi(0.04004) = 0.51597\).</li>
+<li>The fund manager, on seeing that \(z = 1.8\), argues that the alternative was one-sided all along because "we only ever wanted to know whether the fund beats zero". (a) Report the one-sided critical value and p-value. (b) Explain precisely what the size of the manager's realised procedure is, and why. (c) Describe the one circumstance in which a one-sided test here would have been legitimate.</li>
+<li>Ten monthly excess returns give \(\bar{x} = 0.60\) and \(s = 1.80\) (the dataset of <a href="lesson-04-confidence-intervals.html">lesson 4</a>). Test \(H_0: \mu = 0\) against a two-sided alternative at the 5% level, stating carefully why the test statistic is \(t\) and not \(z\), and reconcile your conclusion with the confidence interval \((-0.68764,\ 1.88764)\) found in lesson 4. Use \(t_{9,\,0.975} = 2.26216\) and \(\mathbb{P}(|t_9| > 1.05409) = 0.31932\).</li>
+<li>A supervisor backtests a 99% VaR model over \(n = 500\) days and counts 12 exceptions. (a) Test \(H_0: p = 0.01\) against \(H_1: p > 0.01\), given \(\mathbb{P}(X \ge 12 \mid \mathrm{Binomial}(500, 0.01)) = 0.00521\) and \(\mathbb{P}(X \ge 10 \mid \mathrm{Binomial}(500, 0.01)) = 0.03110\). (b) Explain why the 5% rejection region is \(X \ge 10\) rather than a region of size exactly 0.05. (c) Given that this region has power \(0.80195\) against \(p = 0.025\), state what the supervisor may and may not conclude from a model that passes.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a) Set-up.</em> \(H_0: \mu = 0\), \(H_1: \mu \neq 0\), \(\alpha = 0.05\), two-sided. \(\sigma\) is known, so the statistic is \(Z = (\bar{X}-0)/(\sigma/\sqrt{n})\), standard normal under \(H_0\).</p>
+<p>Standard error: \(6.0/\sqrt{36} = 6.0/6 = 1.0\).</p>
+<p>Rejection region in units of \(\bar{x}\): \(|\bar{x}| > 1.95996 \times 1.0 = 1.95996\), that is \(\bar{x} < -1.95996\) or \(\bar{x} > 1.95996\).</p>
+<p>Statistic: \(z = 1.8/1.0 = 1.8\). Since \(1.8 < 1.95996\) — equivalently \(1.8 < 1.95996\) in raw units — <strong>fail to reject</strong> \(H_0\) at the 5% level.</p>
+<p>p-value: \(2\bigl(1 - \Phi(1.8)\bigr) = 2(1 - 0.96407) = 2 \times 0.03593 = 0.07186\).</p>
+<p><em>(b) Interval and duality.</em> \(1.8 \pm 1.95996 \times 1.0 = (-0.15996,\ 3.75996)\). The interval contains 0, matching the failure to reject — as the duality theorem requires, since the test fails to reject exactly the null values inside the interval.</p>
+<p><em>(c) Conclusion.</em> "Three years of monthly data give a point estimate of \(+1.8\) percentage points per month, but the range consistent with the evidence runs from \(-0.16\) to \(+3.76\) points; the data cannot distinguish this fund from one with no edge, and cannot rule out a very large edge either. We should not treat the track record as established performance." Note the honest structure: estimate, interval, then verdict.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a) Power at \(\mu = 2.0\).</em> Standard error \(1.0\), so the standardised effect is \(\delta/\mathrm{se} = 2.0/1.0 = 2.0\). Two-sided power:</p>
+<p>\(\pi(2.0) = \Phi(2.0 - 1.95996) + \Phi(-2.0 - 1.95996) = \Phi(0.04004) + \Phi(-3.95996) = 0.51597 + 0.00004 = 0.51601\).</p>
+<p>So even a fund truly earning 2 percentage points a month — 24 points a year — would be missed by this three-year test about half the time. Any "no significant outperformance" verdict from 36 months is close to uninformative.</p>
+<p><em>(b) Sample size for 80% power.</em> Two-sided formula:</p>
+<p>\(n = \left(\dfrac{(z_{0.975} + z_{0.80})\,\sigma}{\delta}\right)^2 = \left(\dfrac{(1.95996 + 0.84162) \times 6.0}{2.0}\right)^2 = \left(\dfrac{2.80158 \times 6.0}{2.0}\right)^2 = (8.40474)^2 = 70.640\).</p>
+<p>Round up: \(n = 71\) months.</p>
+<p><em>Verification.</em> At \(n = 71\), \(\mathrm{se} = 6.0/\sqrt{71} = 6.0/8.42615 = 0.71207\), so \(\delta/\mathrm{se} = 2.0/0.71207 = 2.80872\), and</p>
+<p>\(\pi = \Phi(2.80872 - 1.95996) + \Phi(-2.80872 - 1.95996) = \Phi(0.84876) + \Phi(-4.76868) = 0.80199 + 0.00000 = 0.80199 \ge 0.80\) ✓.</p>
+<p>(At \(n = 70\) the power would be \(0.79642\), below target — which is why the rounding rule points upwards.)</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a) One-sided figures.</em> Critical value \(z_{0.95} = 1.64485\); the statistic \(z = 1.8\) exceeds it, so a genuine one-sided test would reject at 5%. One-sided p-value: \(1 - \Phi(1.8) = 1 - 0.96407 = 0.03593\).</p>
+<p><em>(b) The size of the realised procedure.</em> The manager did not fix the direction in advance; the direction was chosen after seeing that the sample mean was positive. Had the mean been negative by the same amount, the same argument would have produced a one-sided test in the lower tail. So the procedure actually applied is "reject if \(z > 1.64485\) or \(z < -1.64485\)", whose probability under \(H_0\) is</p>
+<p>\(\mathbb{P}(|Z| > 1.64485) = 2(1 - \Phi(1.64485)) = 2 \times 0.05 = 0.10\).</p>
+<p>The realised test has size 10%, not 5%, and reporting it as a 5% test overstates the strength of the evidence by a factor of two in error rate. Nothing in the arithmetic is wrong; the timeline is.</p>
+<p><em>(c) When it would have been legitimate.</em> If, before the data were examined, the fund's mandate had specified that a negative excess return would trigger exactly the same action as a zero one — for instance, the fund would be redeemed either way, so only the "beats zero" direction affects any decision — then a one-sided alternative pointed upwards would have been the correct design, and the 21% sample-size saving would have been earned honestly. The requirement is not that the manager expects a positive result; it is that the two non-positive cases are actionably identical.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>Why \(t\), not \(z\).</em> The value \(s = 1.80\) was computed from the same ten observations that produced \(\bar{x}\); no external source supplies \(\sigma\). The standardised quantity therefore has an estimated denominator, and under normal sampling \((\bar{X}-\mu)/(s/\sqrt{n})\) follows \(t_{n-1}\), not \(N(0,1)\) — the extra variability of \(s\) fattens the tails. With \(n = 10\) the difference is material: \(t_{9,\,0.975} = 2.26216\) against \(z_{0.975} = 1.95996\), a 15.4% larger critical value. Sample size is irrelevant to this choice; it is decided by whether \(\sigma\) is known.</p>
+<p><em>The test.</em> \(H_0: \mu = 0\) against \(H_1: \mu \neq 0\) at \(\alpha = 0.05\).</p>
+<p>Standard error: \(s/\sqrt{n} = 1.80/\sqrt{10} = 1.80/3.16228 = 0.56921\).</p>
+<p>Statistic: \(t = (0.60 - 0)/0.56921 = 1.05409\).</p>
+<p>Rejection region: \(|t| > 2.26216\). Since \(1.05409 < 2.26216\), <strong>fail to reject</strong> \(H_0\) at the 5% level. The p-value is \(\mathbb{P}(|t_9| > 1.05409) = 0.31932\) — the data are entirely ordinary under a zero-mean model.</p>
+<p><em>Reconciliation with the interval.</em> Lesson 4's 95% interval was \((-0.68764,\ 1.88764)\), which contains 0. By the duality theorem (with \(t\) in place of \(z\)), the test at the 5% level fails to reject exactly those null values inside that interval, and \(\mu_0 = 0\) is one of them. The two results are the same computation: \(|t| \le t_{9,\,0.975}\) if and only if \(0\) lies within \(\bar{x} \pm t_{9,\,0.975}\,s/\sqrt{n}\). The interval carries more information, since it also shows that \(\mu_0 = 1.5\) would not be rejected either — ten months cannot separate "no edge" from "a very good edge".</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a) The test.</em> \(H_0: p = 0.01\), \(H_1: p > 0.01\), one-sided (an over-conservative model prompts no supervisory action). Under \(H_0\) the exception count is \(X \sim \mathrm{Binomial}(500,\ 0.01)\) with mean \(500 \times 0.01 = 5\). The observed \(X = 12\) gives a p-value</p>
+<p>\(\mathbb{P}(X \ge 12 \mid p = 0.01) = 0.00521\),</p>
+<p>which is below 0.05 and also below 0.01, so reject \(H_0\) at the 1% level: the model's exception rate is above 1% on this evidence. Since \(12 \ge 10\), the observation also falls in the 5% rejection region of part (b).</p>
+<p><em>(b) Why \(X \ge 10\).</em> The binomial is discrete, so the attainable upper-tail probabilities form a discrete set; there is no cutoff whose tail probability is exactly 0.05. The convention is to take the largest rejection region whose size does not exceed the nominal level, and here \(\mathbb{P}(X \ge 10) = 0.03110 \le 0.05\) while the next-larger region, \(X \ge 9\), has \(\mathbb{P}(X \ge 9) = 0.06711 > 0.05\). The test's actual size is therefore 3.11%, making it conservative: it rejects true models less often than the nominal 5%, and pays for that with slightly lower power.</p>
+<p><em>(c) What passing does and does not establish.</em> May conclude: if the model were badly broken in the specific sense \(p = 0.025\), this two-year test would have caught it about 80% of the time, so passing is meaningful evidence against that particular failure. May not conclude: that the model is correct. Power against smaller departures is much lower (the same region has far less power against \(p = 0.015\)), the test examines only the <em>number</em> of exceptions and not their <em>timing</em> — a model whose exceptions cluster in crises has exactly the failure that matters and may produce an ordinary annual count — and failing to reject never establishes a null. The supervisory report should state the power against the departures of interest, not merely the verdict.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-statistical-inference" data-subject="statistics">
+<script type="application/json">
+{
+  "id": "fc-statistical-inference-l05-check",
+  "title": "Confidence check: hypothesis testing and power",
+  "questions": [
+    { "type": "mc",
+      "q": "A study reports \\(p = 0.31\\) and concludes there is no effect. What is the essential missing information?",
+      "choices": ["The exact value of the test statistic", "The power of the test against the smallest effect size that would have mattered \u2014 without it, a non-rejection cannot be distinguished from an inability to detect", "Whether the test was one- or two-sided", "The sample mean"],
+      "answer": 1,
+      "patterns": ["notation-misread", null, "conditions-ignored", "notation-misread"],
+      "explain": "Failing to reject means the data are consistent with \\(H_0\\) \u2014 and usually with a wide range of alternatives too. Whether that is informative depends entirely on power. The worked example in this lesson has 51.6% power against a true mean of 1.0 percentage points a month, so a non-rejection there is close to uninformative for effects of that size. Sidedness and the statistic value are worth reporting but neither converts a non-rejection into evidence of absence; the confidence interval, or the power against a named effect, does." },
+    { "type": "numeric",
+      "q": "With \\(\\sigma = 4.0\\) known, \\(n = 64\\) and \\(H_0: \\mu = 0\\) tested two-sided at 5%, the rejection region in units of \\(\\bar{x}\\) is \\(|\\bar{x}| > c\\). Find \\(c\\) to 4 decimal places. Use \\(z_{0.975} = 1.95996\\).",
+      "answer": 0.98, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "Standard error first: \\(\\sigma/\\sqrt{n} = 4.0/\\sqrt{64} = 4.0/8 = 0.5\\). Then \\(c = z_{0.975} \\times \\mathrm{se} = 1.95996 \\times 0.5 = 0.97998\\). Two frequent slips: dividing by \\(n\\) rather than \\(\\sqrt{n}\\) (giving \\(\\mathrm{se} = 0.0625\\) and \\(c = 0.1225\\)), and using the one-sided critical value 1.64485 (giving 0.8224, a region with size 10% rather than 5% when applied to both tails)." },
+    { "type": "mc",
+      "q": "Which change would INCREASE the power of a fixed test against a fixed alternative?",
+      "choices": ["Lowering \\(\\alpha\\) from 0.05 to 0.01", "Switching from a one-sided to a two-sided alternative in the same direction", "Increasing the sample size", "Increasing the population standard deviation \\(\\sigma\\)"],
+      "answer": 2,
+      "patterns": ["inequality-direction", "conditions-ignored", null, "notation-misread"],
+      "explain": "Power is \\(\\Phi\\bigl(\\delta\\sqrt{n}/\\sigma - z_{1-\\alpha}\\bigr)\\) for the one-sided test. Raising \\(n\\) raises \\(\\delta\\sqrt{n}/\\sigma\\) and so raises power. Lowering \\(\\alpha\\) RAISES \\(z_{1-\\alpha}\\) and therefore lowers power \u2014 the two error rates trade off against each other at fixed \\(n\\). Switching to two-sided replaces \\(z_{1-\\alpha}\\) by the larger \\(z_{1-\\alpha/2}\\) and so also lowers power in the watched direction. Raising \\(\\sigma\\) shrinks the standardised effect and lowers power." },
+    { "type": "numeric",
+      "q": "How many observations are needed to detect \\(\\delta = 1.0\\) with 80% power at the 5% level, two-sided, when \\(\\sigma = 4.0\\)? Use \\(z_{0.975} = 1.95996\\) and \\(z_{0.80} = 0.84162\\), and give the smallest adequate integer.",
+      "answer": 126, "tolerance": 0.5,
+      "pattern": "algebra-slip",
+      "explain": "\\(n = \\bigl((z_{1-\\alpha/2} + z_{1-\\beta})\\sigma/\\delta\\bigr)^2 = ((1.95996 + 0.84162) \\times 4.0/1.0)^2 = (11.20633)^2 = 125.58\\), rounded UP to 126. Verification at \\(n = 126\\): \\(\\mathrm{se} = 4/\\sqrt{126} = 0.35635\\), standardised effect \\(2.80624\\), power \\(\\Phi(0.84628) + \\Phi(-4.76620) = 0.80130 \\ge 0.80\\) \u2713, whereas \\(n = 125\\) gives 0.79818, below target. Using the one-sided \\(z_{0.95} = 1.64485\\) instead would give 99, which is the answer to a different question." },
+    { "type": "mc",
+      "q": "A 95% confidence interval for \\(\\mu\\) is \\((0.12,\\ 2.08)\\). Which two-sided null hypotheses does the corresponding 5% test reject?",
+      "choices": ["Only \\(\\mu_0 = 0\\)", "All values of \\(\\mu_0\\) inside the interval", "All values of \\(\\mu_0\\) outside the interval \u2014 the interval is exactly the set of nulls the data do NOT reject at 5%", "None; intervals and tests answer different questions"],
+      "answer": 2,
+      "patterns": ["notation-misread", "inequality-direction", null, "conditions-ignored"],
+      "explain": "The duality theorem: the test fails to reject \\(\\mu_0\\) precisely when \\(|\\bar{x} - \\mu_0| \\le z_{1-\\alpha/2}\\,\\mathrm{se}\\), which rearranges to \\(\\mu_0\\) lying between \\(\\bar{x} \\pm z_{1-\\alpha/2}\\,\\mathrm{se}\\) \u2014 the interval itself. So \\(\\mu_0 = 0\\) and \\(\\mu_0 = 2.5\\) are both rejected, while \\(\\mu_0 = 1\\) and \\(\\mu_0 = 2\\) are not. This is why reporting the interval dominates reporting a single test: it gives the verdict for every null at once, plus the magnitude the test discards." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"A test is a decision rule fixed before the data. You state a null, choose a statistic whose distribution under that null you know, and pick a rejection region whose null probability is the error rate you are prepared to accept — that is the Type I rate. The part people skip is the Type II rate, and its complement, power: the probability of rejecting when a specific alternative is true. For a normal mean the power is \(\Phi(\delta\sqrt{n}/\sigma - z_{1-\alpha})\), which shows immediately that power rises with the effect size and with \(\sqrt{n}\), and falls as you tighten \(\alpha\) — the two errors trade off at fixed sample size, and only more data improves both. Inverting that formula gives the sample size, \(n = ((z_{1-\alpha}+z_{1-\beta})\sigma/\delta)^2\), which is the calculation I would run before collecting anything. Two things I would flag. First, a non-rejection is not evidence for the null unless the study had power against the effect you cared about — a standard one-year VaR backtest has under 60% power against a model whose true exception rate is two and a half times the promise. Second, a two-sided test at level \(\alpha\) is identical to asking whether the null value lies outside the \(1-\alpha\) confidence interval, so the interval is strictly more informative: it reports every test at once, plus the magnitude."</p>
+
+<h2>Project connection</h2>
+<p>The <strong>Value-at-Risk engine with a Kupiec backtest</strong> project on the <a href="../../../projects.html">projects page</a> implements the applied example directly: the Kupiec test is the binomial exception test built above, and the project asks you to report its power, which is the part that separates a description from an evaluation. The <strong>trading-strategy backtest</strong> project needs the sample-size calculation before any claim about edge — with a realistic monthly Sharpe ratio, the required history is usually longer than the data available, and saying so is a finding. The <strong>difference-in-differences policy evaluation</strong> project turns on the same power question in a regression setting: whether a null effect estimate reflects no policy effect or an underpowered design.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-06-p-values-abuse-replication.html">P-values, their abuse, and the replication crisis</a> — the exact definition of the number this lesson has been quoting, the six things it is not, and what happens to a research literature when thousands of these tests are run and only the significant ones are published. Previous lesson: <a href="lesson-04-confidence-intervals.html">Confidence intervals</a>. The <a href="../statistical-inference.html">module hub</a> holds the overview, the formula sheet and the problem sets. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>statistics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="fc-statistical-inference-l05">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

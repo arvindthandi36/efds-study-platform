@@ -1,0 +1,77 @@
+/* module-fc-algebra.js — lesson registry, flashcards and question bank
+   for the "Algebra essentials" support module.
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+EFDS.moduleData = EFDS.moduleData || {};
+EFDS.moduleData["fc-algebra"] = {
+  lessons: [
+    { id: "fc-algebra-main",
+      title: "Algebra essentials",
+      url: "content/foundation-companion/algebra.html",
+      type: "reinforcement", estMinutes: 50, difficulty: "foundation",
+      required: [],
+      recommended: [],
+      appliesTopics: ["algebra"],
+      domains: ["mathematics"],
+      stretch: false,
+      summary: "Rearranging, factorising, quadratics, simultaneous equations, algebraic fractions and surds — with the one-number checking habit — bridged into market equilibrium, portfolio identities and regression rearrangement." }
+  ],
+  flashcards: [
+    { front: "Legal moves on an equation — definition",
+      back: "If \\(A = B\\): add or subtract any quantity on both sides; multiply or divide both sides by any non-zero quantity; apply the same one-to-one function to both sides. Squaring (many-to-one) can create spurious solutions that must be checked in the original equation, and dividing by an expression that could be zero can silently delete solutions.",
+      type: "definition", subject: "mathematics" },
+    { front: "Zero-product principle — definition",
+      back: "If \\(PQ = 0\\) then \\(P = 0\\) or \\(Q = 0\\). This is why factorised form is solved form: setting each factor to zero reads off every root of a quadratic.",
+      type: "definition", subject: "mathematics" },
+    { front: "Quadratic formula — formula",
+      back: "For \\(ax^2 + bx + c = 0\\) with \\(a \\neq 0\\): \\(x = \\dfrac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}\\).",
+      type: "formula", subject: "mathematics" },
+    { front: "Discriminant — formula",
+      back: "\\(b^2 - 4ac\\) counts the real solutions of \\(ax^2+bx+c=0\\): two if positive, one repeated if zero, none if negative.",
+      type: "formula", subject: "mathematics" },
+    { front: "Squaring a sum — formula",
+      back: "\\((x+y)^2 = x^2 + 2xy + y^2\\). The cross term \\(2xy\\) is compulsory: powers, roots and reciprocals do not distribute over addition, only multiplication does. Test with \\(x=y=1\\): \\(4 \\neq 2\\).",
+      type: "formula", subject: "mathematics" },
+    { front: "Difference of two squares — formula",
+      back: "\\(a^2 - b^2 = (a-b)(a+b)\\). Factorises expressions like \\(x^2-9\\) and collapses conjugate products such as \\((\\sqrt7-2)(\\sqrt7+2) = 7 - 4 = 3\\) when rationalising denominators.",
+      type: "formula", subject: "mathematics" },
+    { front: "One-number test — definition",
+      back: "Substitute a small value (say \\(x=1\\) or \\(x=2\\)) into the line you wrote and the line before it. If the two lines disagree numerically, an illegal move sits between them. Ten seconds; catches most algebra-slip and sign-error mistakes before they propagate.",
+      type: "definition", subject: "mathematics" },
+    { front: "Cancelling in algebraic fractions — definition",
+      back: "Only whole factors may be cancelled, never individual terms: factorise numerator and denominator first, then divide both by a common factor (legal only where that factor is non-zero, so the original expression's excluded values travel with the answer).",
+      type: "definition", subject: "mathematics" }
+  ],
+  questions: [
+    { q: "Which is the correct factorisation of \\(x^2 + 2x - 15\\)?",
+      choices: ["\\((x+5)(x-3)\\)", "\\((x-5)(x+3)\\)", "\\((x+15)(x-1)\\)", "\\((x+5)(x+3)\\)"],
+      answer: 0,
+      explain: "Two numbers multiplying to \\(-15\\) and summing to \\(+2\\) are \\(+5\\) and \\(-3\\). Expand to confirm: \\((x+5)(x-3) = x^2 - 3x + 5x - 15 = x^2 + 2x - 15\\). The choice \\((x-5)(x+3)\\) gives \\(x^2 - 2x - 15\\) (middle sign wrong); \\((x+15)(x-1)\\) gives \\(x^2 + 14x - 15\\); \\((x+5)(x+3)\\) gives \\(x^2 + 8x + 15\\).",
+      subject: "mathematics" },
+    { q: "Solve the simultaneous equations \\(2x + 3y = 12\\) and \\(x - y = 1\\).",
+      choices: ["\\(x = 3,\\ y = 2\\)", "\\(x = 2,\\ y = 3\\)", "\\(x = 5,\\ y = 4\\)", "\\(x = 4,\\ y = 3\\)"],
+      answer: 0,
+      explain: "The second equation isolates \\(x\\) cheaply: \\(x = y + 1\\). Substitute into the first: \\(2(y+1) + 3y = 12\\), so \\(2y + 2 + 3y = 12\\), hence \\(5y = 10\\) and \\(y = 2\\), giving \\(x = 3\\). Check in both originals: \\(2(3) + 3(2) = 6 + 6 = 12\\) and \\(3 - 2 = 1\\). The swap \\(x = 2, y = 3\\) fails the second equation: \\(2 - 3 = -1 \\neq 1\\).",
+      subject: "mathematics" },
+    { q: "The larger root of \\(2x^2 + 3x - 2 = 0\\) is:",
+      choices: ["\\(\\tfrac{1}{2}\\)", "\\(2\\)", "\\(-2\\)", "\\(-\\tfrac{1}{2}\\)"],
+      answer: 0,
+      explain: "Here \\(a = 2\\), \\(b = 3\\), \\(c = -2\\). Discriminant: \\(3^2 - 4(2)(-2) = 9 + 16 = 25\\), so \\(\\sqrt{25} = 5\\) and \\(x = \\dfrac{-3 \\pm 5}{4}\\), giving \\(x = \\tfrac{2}{4} = \\tfrac{1}{2}\\) or \\(x = \\tfrac{-8}{4} = -2\\). The larger root is \\(\\tfrac{1}{2}\\). Check: \\(2\\left(\\tfrac{1}{4}\\right) + 3\\left(\\tfrac{1}{2}\\right) - 2 = \\tfrac{1}{2} + \\tfrac{3}{2} - 2 = 0\\).",
+      subject: "mathematics" },
+    { q: "Demand is \\(Q_d = 100 - 2p\\) and supply is \\(Q_s = 3p - 25\\). The market equilibrium is:",
+      choices: ["\\(p = 25,\\ Q = 50\\)", "\\(p = 15,\\ Q = 70\\)", "\\(p = 25,\\ Q = 45\\)", "\\(p = 20,\\ Q = 60\\)"],
+      answer: 0,
+      explain: "Impose market clearing, \\(Q_d = Q_s\\): \\(100 - 2p = 3p - 25\\). Add \\(2p\\) to both sides: \\(100 = 5p - 25\\). Add 25 to both sides: \\(125 = 5p\\). Divide by 5: \\(p = 25\\). Recover quantity from demand: \\(Q = 100 - 2(25) = 50\\); check with supply: \\(3(25) - 25 = 50\\). The pair \\(p = 25, Q = 45\\) has the right price but a quantity arithmetic slip.",
+      subject: "mathematics" },
+    { q: "Simplify \\(\\dfrac{x^2 - 16}{x^2 - x - 12}\\).",
+      choices: ["\\(\\dfrac{x+4}{x+3}\\)", "\\(\\dfrac{x-4}{x+3}\\)", "\\(\\dfrac{x+4}{x-4}\\)", "\\(\\dfrac{x-4}{x-3}\\)"],
+      answer: 0,
+      explain: "Numerator is a difference of two squares: \\(x^2 - 16 = (x-4)(x+4)\\). Denominator: two numbers multiplying to \\(-12\\) and summing to \\(-1\\) are \\(-4\\) and \\(+3\\), so \\(x^2 - x - 12 = (x-4)(x+3)\\). Cancel the whole factor \\((x-4)\\) (legal for \\(x \\neq 4\\)): \\(\\dfrac{x+4}{x+3}\\). One-number test at \\(x = 5\\): original \\(\\tfrac{25-16}{25-5-12} = \\tfrac{9}{8}\\); simplified \\(\\tfrac{9}{8}\\).",
+      subject: "mathematics" },
+    { q: "Rationalise the denominator: \\(\\dfrac{4}{\\sqrt{3} - 1}\\) equals:",
+      choices: ["\\(2\\sqrt{3} + 2\\)", "\\(2\\sqrt{3} - 2\\)", "\\(4\\sqrt{3} + 4\\)", "\\(\\sqrt{3} + 1\\)"],
+      answer: 0,
+      explain: "Multiply top and bottom by the conjugate \\(\\sqrt{3} + 1\\): \\(\\dfrac{4(\\sqrt{3}+1)}{(\\sqrt{3})^2 - 1^2} = \\dfrac{4(\\sqrt{3}+1)}{3 - 1} = \\dfrac{4(\\sqrt{3}+1)}{2} = 2\\sqrt{3} + 2\\). Numerical check: \\(\\sqrt{3} \\approx 1.7321\\), so the original is \\(4/0.7321 \\approx 5.4641\\) and the answer is \\(2(1.7321) + 2 \\approx 5.4641\\). The choice \\(4\\sqrt{3}+4\\) forgets to divide by the collapsed denominator 2.",
+      subject: "mathematics" }
+  ]
+};

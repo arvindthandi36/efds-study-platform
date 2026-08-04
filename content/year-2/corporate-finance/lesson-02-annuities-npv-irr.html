@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annuities, perpetuities, NPV and IRR — EFDS Companion</title>
+<meta name="description" content="Valuing repeated cash flows: the annuity and perpetuity formulas derived from the geometric series, growing perpetuities and their convergence condition, net present value, and the internal rate of return computed by Newton–Raphson.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/corporate-finance/lesson-02-annuities-npv-irr" data-page-title="Annuities, perpetuities, NPV and IRR" data-crumbs="EFDS Year 2|year2.html;Corporate Finance and Capital Markets|content/year-2/corporate-finance-and-capital-markets.html">
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Annuities, perpetuities, NPV and IRR</h1>
+
+<h2>Learning objective</h2>
+<p>Derive the perpetuity, growing-perpetuity and annuity present-value formulas from the geometric series — with their convergence conditions — and use them to value cash-flow streams; compute a project's net present value, and find its internal rate of return numerically with Newton–Raphson.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies two plan topics head-on. <strong>sequences-series</strong> (level 3 assumed): every formula here <em>is</em> the finite or infinite geometric series \(\sum q^t\), and the perpetuity results stand or fall on the convergence condition \(|q| &lt; 1\) from your series work. <strong>newton-raphson</strong>: the internal rate of return has no closed form for streams beyond a few periods, so the applied example computes it exactly the way your calculus block computes roots — iterating \(r_{k+1} = r_k - f(r_k)/f'(r_k)\), here with \(f\) the NPV function.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Almost nothing in finance pays a single cash flow. Bonds pay coupons every period, shares pay dividend streams, loans are repaid in instalments, projects throw off cash for years — and each of these is valued by the annuity and perpetuity formulas of this lesson, or by brute-force NPV when the pattern is irregular. Lesson 3 prices bonds as an annuity plus a lump sum; the dividend-discount models behind equity valuation are growing perpetuities; the cost-of-capital material later in the module feeds discount rates into exactly these formulas. NPV-versus-IRR is also a perennial interview question — the examiner wants the geometric series derived, the timing convention stated, and the cases where IRR misleads. Beyond finance, the same series algebra prices student loans and pensions, and Newton–Raphson on the NPV function is your first serious use of a numerical root-finder on a problem markets actually solve daily.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-time-value-of-money.html">The time value of money</a> — single-payment discounting \(PV = C\,(1+r)^{-t}\) and the compounding conventions; this lesson stacks that primitive into sums.</li>
+<li><strong>Geometric series at level 3</strong> — the finite sum \(\sum_{t=0}^{T-1} a q^{t} = a\,\frac{1-q^{T}}{1-q}\) and its infinite limit for \(|q| &lt; 1\); revise via the sequences-series topic of <a href="../../../plan.html">your main plan</a>.</li>
+<li><strong>Newton–Raphson</strong> — one differentiation and the update rule \(x_{k+1} = x_k - f(x_k)/f'(x_k)\); see the newton-raphson topic in <a href="../../../plan.html">your plan</a> if the update rule is not yet automatic.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-cf-l02"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Value a stream of payments the only way the last lesson allows: discount each payment back to today, one by one, and add. For a payment of \(C\) every year, the terms are \(\frac{C}{1+r}, \frac{C}{(1+r)^2}, \frac{C}{(1+r)^3}, \ldots\) — each term is the previous one multiplied by the constant factor \(\frac{1}{1+r}\). That constant ratio is the signature of a geometric series, and geometric series have closed-form sums. All the famous valuation formulas are that one sum, dressed for different occasions.</p>
+<p>The infinite case first, because it is cleaner. A <em>perpetuity</em> pays \(C\) every year forever. Infinitely many payments, finite value: distant payments are discounted so heavily that they contribute almost nothing, and the sum converges to \(\frac{C}{r}\). There is also a beautiful shortcut to the same answer: to fund £\(C\) a year forever, deposit \(\frac{C}{r}\) in the bank — the interest is exactly \(C\) a year, and the principal never depletes. The deposit that replicates the stream must be its value.</p>
+<p>An <em>annuity</em> — \(C\) a year for \(T\) years — is then a difference of two perpetuities: one starting next year, minus one starting in year \(T+1\). And a <em>growing</em> perpetuity survives the same analysis provided growth loses the race with discounting: the ratio of successive discounted terms is \(\frac{1+g}{1+r}\), and the series converges only when \(g &lt; r\). When the question is whether a project is worth doing at all, discount all its cash flows — outflows included — to get the <em>net present value</em>; the <em>internal rate of return</em> asks the inverse question, namely which discount rate would make that value zero.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Timing convention (state it, always).</strong> Unless said otherwise, an "annuity of \(C\) for \(T\) years" pays at the <em>end</em> of each year: the first payment lands at \(t=1\), the last at \(t=T\). Every formula below prices the stream at \(t=0\), one period <em>before</em> the first payment. Rates are effective per period, constant, with reinvestment at the same rate.</p>
+<p><strong>Perpetuity</strong> (\(C\) per period from \(t=1\), forever; requires \(r &gt; 0\)):</p>
+$$PV = \frac{C}{r} .$$
+<p><strong>Growing perpetuity</strong> (first payment \(C_1\) at \(t=1\), growing at rate \(g\) per period; requires \(g &lt; r\)):</p>
+$$PV = \frac{C_1}{r - g} .$$
+<p><strong>Annuity</strong> (\(C\) per period, \(t = 1,\ldots,T\)):</p>
+$$PV = C \cdot \frac{1 - (1+r)^{-T}}{r} \equiv C \cdot A_{T,r}, \qquad FV_T = PV\,(1+r)^{T} = C\cdot\frac{(1+r)^{T}-1}{r} .$$
+<p><strong>Net present value</strong> of a cash-flow stream \(C_0, C_1, \ldots, C_T\) (signs included, \(C_0\) usually negative) at discount rate \(r\):</p>
+$$NPV(r) = \sum_{t=0}^{T} \frac{C_t}{(1+r)^{t}} .$$
+<p><strong>Internal rate of return.</strong> Any \(r\) solving \(NPV(r) = 0\). <em>Decision rules:</em> invest when \(NPV &gt; 0\) at the appropriate discount rate (the cost of capital); for a conventional stream (one sign change: outflow then inflows), this is equivalent to IRR &gt; cost of capital.</p>
+<p><strong>Derivation of the annuity formula — every step.</strong> The stream's value is the sum of \(T\) discounted payments:</p>
+$$PV = \frac{C}{1+r} + \frac{C}{(1+r)^2} + \cdots + \frac{C}{(1+r)^T} = C\sum_{t=1}^{T} \left(\frac{1}{1+r}\right)^{t} .$$
+<p>This is geometric with first term \(a = \frac{1}{1+r}\) and ratio \(q = \frac{1}{1+r}\). Apply the finite geometric sum \(\sum_{t=1}^{T} a q^{t-1} = a\,\frac{1-q^T}{1-q}\):</p>
+$$PV = C \cdot \frac{1}{1+r}\cdot\frac{1 - (1+r)^{-T}}{1 - \frac{1}{1+r}} .$$
+<p>Multiply numerator and denominator of the fraction by \(1+r\):</p>
+$$\frac{\frac{1}{1+r}\left(1 - (1+r)^{-T}\right)}{\frac{(1+r) - 1}{1+r}} = \frac{1 - (1+r)^{-T}}{r} ,$$
+<p>since \((1+r) - 1 = r\). Hence \(PV = C\,\frac{1-(1+r)^{-T}}{r}\). Let \(T \to \infty\) with \(r &gt; 0\): \((1+r)^{-T} \to 0\), giving the perpetuity \(\frac{C}{r}\). For the growing perpetuity the ratio becomes \(q = \frac{1+g}{1+r}\), and summing the infinite series (valid only when \(q &lt; 1\), i.e. \(g &lt; r\)):</p>
+$$PV = \frac{C_1}{1+r}\cdot\frac{1}{1-\frac{1+g}{1+r}} = \frac{C_1}{1+r}\cdot\frac{1+r}{(1+r)-(1+g)} = \frac{C_1}{r-g} .$$
+</div>
+
+<h2>Recognition rule</h2>
+<p>Spot the pattern of the cash flows, then pick the smallest formula that fits. Equal payments, fixed end date → annuity. Equal payments, no end date ("forever", a perpetual bond, a stable dividend) → perpetuity. Payments growing at a constant rate forever → growing perpetuity, after checking \(g &lt; r\). First payment <em>today</em> rather than in one period → an "annuity-due"; multiply the standard formula by \((1+r)\), or peel off the first payment and value the rest. Irregular cash flows fit no formula: discount term by term, which is what NPV means. And whenever the question is "what return does this stream embed?" — a quoted loan, a project, a bond yield — you are being asked for an IRR, which for more than two periods means a numerical root-finder, not algebra.</p>
+
+<h2>Formula / method</h2>
+<div class="box method">
+<ol>
+<li><strong>Timeline.</strong> Mark every cash flow with its date and sign. Identify the first payment's date — the formulas price streams one period before the first payment.</li>
+<li><strong>Match the rate to the period</strong> (lesson 1): monthly payments need a monthly rate; convert conventions before anything else.</li>
+<li><strong>Classify the stream:</strong> annuity / perpetuity / growing / annuity-due / irregular, and write the matching formula. For growing streams, verify \(g &lt; r\) before using \(\frac{C_1}{r-g}\).</li>
+<li><strong>Compute the discount/annuity factor first</strong> — \(A_{T,r} = \frac{1-(1+r)^{-T}}{r}\) — then multiply by \(C\). Two-stage arithmetic localises errors.</li>
+<li><strong>Shift if needed:</strong> a stream starting at \(t = k+1\) is valued by the formula at \(t = k\); discount that value \(k\) more periods to reach \(t=0\).</li>
+<li><strong>For decisions,</strong> compute \(NPV(r)\) at the cost of capital: accept when positive. For an embedded return, solve \(NPV(r) = 0\) with Newton–Raphson: \(r_{k+1} = r_k - \frac{NPV(r_k)}{NPV'(r_k)}\), where \(NPV'(r) = \sum_t \frac{-t\,C_t}{(1+r)^{t+1}}\).</li>
+<li><strong>Sanity-check:</strong> an annuity is worth less than \(C \times T\) but more than a single payment; a perpetuity's value falls as \(r\) rises; NPV at \(r = 0\) is the raw sum of the cash flows.</li>
+</ol>
+</div>
+
+<h2>Simple example</h2>
+<p><strong>A perpetual bond promises £500 at the end of every year, forever. The appropriate discount rate is 4%. What is it worth today — and why does an infinite stream have a finite price?</strong></p>
+<p><em>Step 1 — classify.</em> Equal payments, no end date, first payment in one year: a level perpetuity with \(C = 500\), \(r = 0.04\).</p>
+<p><em>Step 2 — check the condition.</em> The formula needs \(r &gt; 0\): satisfied.</p>
+<p><em>Step 3 — apply the formula.</em></p>
+$$PV = \frac{C}{r} = \frac{500}{0.04} = £12{,}500 .$$
+<p><em>Step 4 — why finite.</em> The discounted payments \(\frac{500}{1.04}, \frac{500}{1.04^2}, \ldots\) shrink geometrically; by year 50 a payment is worth \(500 \times 1.04^{-50} \approx £70\), and the tail beyond any date contributes a vanishing fraction. Equivalently, the replication argument: £12,500 deposited at 4% yields \(12500 \times 0.04 = £500\) interest every year without touching the principal — the deposit manufactures the promised stream exactly, so arbitrage forces the price to £12,500.</p>
+<p><em>Step 5 — timing check.</em> £12,500 is the value one period before the first £500. If the bond paid its first £500 <em>today</em>, it would be worth \(500 + 12500 = £13{,}000\).</p>
+
+<h2>Intermediate example</h2>
+<p><strong>A contract pays £2,000 at the end of each year for 10 years. At a 6% effective annual rate, find (a) its present value, (b) its value at the end of year 10 (the future value).</strong></p>
+<p><em>Step 1 — classify.</em> Level annuity: \(C = 2000\), \(T = 10\), \(r = 0.06\), first payment at \(t=1\).</p>
+<p><em>Step 2 — compute the annuity factor first.</em> Start with the growth factor: \((1.06)^{10} = 1.7908477\), so</p>
+$$(1.06)^{-10} = \frac{1}{1.7908477} = 0.5583948 .$$
+<p>Then</p>
+$$A_{10,\,0.06} = \frac{1 - 0.5583948}{0.06} = \frac{0.4416052}{0.06} = 7.3600871 .$$
+<p><em>Step 3 — part (a), present value.</em></p>
+$$PV = 2000 \times 7.3600871 = £14{,}720.17 .$$
+<p><em>Step 4 — sanity check.</em> The undiscounted total is \(2000 \times 10 = £20{,}000\); a single £20,000 at \(t=10\) would be worth \(20000 \times 0.5583948 = £11{,}168\). The annuity's value sits between, as spread-out payments must: £14,720.17. ✓</p>
+<p><em>Step 5 — part (b), future value.</em> Compound the \(t=0\) value forward 10 years:</p>
+$$FV_{10} = 14720.174 \times (1.06)^{10} = 14720.174 \times 1.7908477 = £26{,}361.59 .$$
+<p><em>Step 6 — cross-check with the direct formula.</em></p>
+$$FV_{10} = C\cdot\frac{(1.06)^{10}-1}{0.06} = 2000 \times \frac{0.7908477}{0.06} = 2000 \times 13.180795 = £26{,}361.59 . \checkmark$$
+<p>Read as a savings plan: £2,000 a year deposited for 10 years grows to £26,361.59 — of which £20,000 is deposits and £6,361.59 is compound interest.</p>
+
+<h2>Difficult example</h2>
+<p><strong>A £180,000 repayment mortgage runs 25 years at a nominal 4.8% per annum compounded monthly, with equal payments at the end of each month. Find (a) the monthly payment, (b) the total interest paid over the life of the loan, (c) the loan's effective annual rate.</strong></p>
+<p><em>Step 1 — set up with matched units</em> (lesson 1's discipline). Per-month rate: \(r = \frac{0.048}{12} = 0.004\). Number of payments: \(n = 25 \times 12 = 300\). The bank's £180,000 today must equal the present value of the 300 payments — an annuity solved for \(C\):</p>
+$$180000 = C \cdot \frac{1 - (1.004)^{-300}}{0.004} .$$
+<p><em>Step 2 — compute the annuity factor.</em> First the growth factor: \((1.004)^{300} = 3.3121793\), so \((1.004)^{-300} = \frac{1}{3.3121793} = 0.3019160\). Then</p>
+$$A_{300,\,0.004} = \frac{1 - 0.3019160}{0.004} = \frac{0.6980840}{0.004} = 174.5210 .$$
+<p><em>Step 3 — part (a), solve for the payment.</em> Rearranging \(180000 = C \times A_{300,\,0.004}\):</p>
+$$C = \frac{180000 \times 0.004}{0.6980840} = \frac{720}{0.6980840} = £1{,}031.39 \text{ per month.}$$
+<p><em>Step 4 — part (b), total interest.</em> Total paid over 300 months:</p>
+$$300 \times 1031.3945 = £309{,}418.36 ,$$
+<p>of which £180,000 repays principal, so the interest is</p>
+$$309418.36 - 180000 = £129{,}418.36 .$$
+<p>Nearly 72% of the amount borrowed — the price of spreading repayment over 25 years.</p>
+<p><em>Step 5 — part (c), effective annual rate.</em> Twelve months at 0.4%:</p>
+$$r_{\text{EAR}} = (1.004)^{12} - 1 = 4.907\% ,$$
+<p>above the 4.8% headline, as lesson 1's inequality demands.</p>
+<p><em>Step 6 — verify by amortisation.</em> Simulating the balance month by month — multiply by 1.004, subtract the exact payment £1,031.3945 — brings the balance to within 2p of zero at month 300 (with the rounded £1,031.39 the simulation leaves a residual balance of £2.62, the 300 accumulated half-pennies of rounding).</p>
+
+<h2>Applied EFDS example</h2>
+<p><strong>A firm with a 10% cost of capital can buy a machine for £1,000 today. It will generate £400 in one year, £500 in two, £600 in three, then be scrapped for nothing. (a) Should the firm invest? (b) Find the project's IRR by Newton–Raphson, starting from \(r_0 = 0.10\).</strong></p>
+<p><em>Step 1 — part (a), NPV at the cost of capital.</em> Discount each cash flow at 10% and add, signs included:</p>
+$$NPV(0.10) = -1000 + \frac{400}{1.1} + \frac{500}{1.1^2} + \frac{600}{1.1^3} .$$
+<p>Term by term: \(\frac{400}{1.1} = 363.6364\), \(\frac{500}{1.21} = 413.2231\), \(\frac{600}{1.331} = 450.7889\). Hence</p>
+$$NPV(0.10) = -1000 + 363.6364 + 413.2231 + 450.7889 = £227.65 .$$
+<p>Positive → invest: the project creates £227.65 of value over and above a 10% return on the outlay.</p>
+<p><em>Step 2 — part (b), set up Newton–Raphson.</em> Define \(f(r) = NPV(r)\); the IRR is a root of \(f\). Write each term with negative powers, \(f(r) = -1000 + 400(1+r)^{-1} + 500(1+r)^{-2} + 600(1+r)^{-3}\), and differentiate term by term with the power rule \(\frac{d}{dr}(1+r)^{-t} = -t(1+r)^{-t-1}\):</p>
+$$f'(r) = -400(1+r)^{-2} - 1000(1+r)^{-3} - 1800(1+r)^{-4} .$$
+<p>Every term of \(f'\) is negative: for a conventional stream NPV falls as \(r\) rises, so the root is unique — Newton–Raphson is on safe ground.</p>
+<p><em>Step 3 — iteration 1.</em> At \(r_0 = 0.10\): \(f(r_0) = 227.6484\) (from Step 1). For the derivative, \((1.1)^2 = 1.21\), \((1.1)^3 = 1.331\), \((1.1)^4 = 1.4641\):</p>
+$$f'(r_0) = -\frac{400}{1.21} - \frac{1000}{1.331} - \frac{1800}{1.4641} = -330.5785 - 751.3148 - 1229.4242 = -2311.3175 .$$
+<p>Update:</p>
+$$r_1 = r_0 - \frac{f(r_0)}{f'(r_0)} = 0.10 - \frac{227.6484}{-2311.3175} = 0.10 + 0.0984929 = 0.1984929 .$$
+<p><em>Step 4 — iteration 2.</em> Recomputing at \(r_1 = 0.1984929\): \(f(r_1) = 30.3823\), \(f'(r_1) = -1731.7965\):</p>
+$$r_2 = 0.1984929 - \frac{30.3823}{-1731.7965} = 0.1984929 + 0.0175438 = 0.2160367 .$$
+<p><em>Step 5 — iteration 3 and convergence.</em> \(f(r_2) = 0.7274\), \(f'(r_2) = -1649.7715\):</p>
+$$r_3 = 0.2160367 + \frac{0.7274}{1649.7715} = 0.2160367 + 0.0004409 = 0.2164776 ,$$
+<p>and one more step moves only in the seventh decimal place: \(r_4 = 0.2164779\). The residuals \(227.65 \to 30.38 \to 0.73 \to 0.0004\) display Newton's quadratic convergence — roughly squaring the error each step. So</p>
+$$\text{IRR} = 21.65\% \text{ (to 2 d.p.).}$$
+<p><em>Step 6 — interpret, and note the limitations.</em> IRR (21.65%) exceeds the cost of capital (10%), agreeing with the positive NPV — as it must for a conventional stream. The agreement is not general: a stream with more than one sign change can have several IRRs (Descartes' rule allows one root per sign change), and ranking <em>mutually exclusive</em> projects by IRR ignores scale — practice question 4 constructs the conflict. NPV, in pounds at the cost of capital, is the criterion that survives; IRR is a convenient summary of it.</p>
+
+<p>The Python implementation below runs the same Newton iteration — edit the cash flows and watch the convergence table:</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="14">cf = [-1000, 400, 500, 600]        # C_0, C_1, C_2, ... — try your own
+
+def npv(r, cf):
+    return sum(c / (1+r)**t for t, c in enumerate(cf))
+
+def dnpv(r, cf):                   # derivative of NPV with respect to r
+    return sum(-t * c / (1+r)**(t+1) for t, c in enumerate(cf))
+
+r = 0.10                           # starting guess
+for i in range(6):
+    print(f"iteration {i}: r = {r:.6f}   NPV = {npv(r, cf):10.4f}")
+    r = r - npv(r, cf) / dnpv(r, cf)
+
+print(f"IRR = {r:.4%}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>Expected behaviour: the NPV column collapses \(227.6484 \to 30.3823 \to 0.7274 \to 0.0004 \to 0.0000\) and the rate settles at IRR = 21.6478%.</p>
+
+<h2>Common mistake</h2>
+<div class="box trap">
+<p><strong>Using a series formula where its convergence condition fails.</strong> The growing-perpetuity formula \(\frac{C_1}{r-g}\) is the sum of an infinite geometric series with ratio \(\frac{1+g}{1+r}\), valid only when \(g &lt; r\). Plug in a dividend of £4, \(r = 5\%\), \(g = 7\%\) and the formula "prices" the share at \(\frac{4}{-0.02} = -£200\) — a negative price for a stream of positive payments. The formula did not malfunction; it was applied outside its domain: with \(g \ge r\) the discounted payments do not shrink, the series diverges, and the stream has no finite value under those assumptions. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>This is the <code>conditions-ignored</code> pattern: a formula memorised as a fraction rather than as the sum of a series, so the condition that made the sum exist is not carried along with it. It bites hardest in equity valuation, where an analyst pencils in a growth rate above the discount rate "for the next phase" and the model returns nonsense — the economically honest response is that no perpetuity can grow faster than its discount rate forever (the firm would come to outgrow the economy), so high near-term growth must be modelled as a finite phase, then a terminal perpetuity with \(g &lt; r\). Self-detection: (1) whenever you write \(\frac{C_1}{r-g}\), write "\(g &lt; r\)?" beside it and check numerically; (2) a negative or absurdly large price from positive cash flows is a diverged series, not a bargain; (3) watch for the cousin error of timing (<code>compounding-convention</code>): every formula in this lesson prices the stream one period <em>before</em> the first payment, so a stream whose first payment is today is worth \((1+r)\) times the formula value — check which date your answer lives at before moving it anywhere.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Timeline with signs; locate the first payment's date.</li>
+<li>Rate period = payment period (convert first; lesson 1).</li>
+<li>Classify: annuity / perpetuity / growing / due / irregular; write the formula <em>with its condition</em>.</li>
+<li>Growing streams: confirm \(g &lt; r\) or refuse the formula.</li>
+<li>Factor first (\(A_{T,r}\)), then multiply by \(C\); shift deferred streams period by period.</li>
+<li>Decisions by NPV at the cost of capital; embedded returns by Newton–Raphson on \(NPV(r) = 0\).</li>
+<li>Check: answer dated one period before the first payment; NPV(0) equals the raw cash-flow sum; perpetuity value falls as \(r\) rises.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A preference share pays a fixed £6 dividend at the end of every year, forever, and the market discounts it at 5%. (a) Price the share. (b) Price it if the next £6 is paid <em>today</em> instead.</li>
+<li>A utility's dividend, paid in one year, will be £2.40, growing at 3% a year forever; shareholders require 7%. (a) Price the share. (b) Recompute with growth of 5%, and comment on the sensitivity. (c) What goes wrong at \(g = 7\%\)?</li>
+<li>A retiree holds £250,000 earning 5% effective. What equal amount can be withdrawn at the end of each year so the fund is exhausted after exactly 20 withdrawals?</li>
+<li>At an 8% cost of capital, project A costs £500 and returns £320 at \(t=1\) and £320 at \(t=2\); project B costs £5,000 and returns £2,900 at \(t=1\) and £2,900 at \(t=2\). Compute both NPVs and both IRRs (exactly, via a quadratic in \(x = \frac{1}{1+r}\)). If the projects are mutually exclusive, which should be chosen, and what does the disagreement between the two criteria illustrate?</li>
+<li>A scholarship pays £1,000 at the end of each year for 5 years, but the first payment is deferred to the end of year 4 (payments at \(t = 4,5,6,7,8\)). Value it today at 6%.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a) Standard perpetuity.</em> First payment in one year, so the formula applies directly:</p>
+$$PV = \frac{6}{0.05} = £120 .$$
+<p><em>(b) Perpetuity-due.</em> The stream is now £6 at \(t = 0\) plus the standard perpetuity (first payment at \(t=1\)) valued in (a). Peel off the immediate payment:</p>
+$$PV = 6 + \frac{6}{0.05} = 6 + 120 = £126 .$$
+<p><em>Cross-check via the shift rule.</em> Moving every payment one period earlier multiplies value by \(1+r\): \(120 \times 1.05 = £126\). ✓ The £6 difference is exactly the present value gained by receiving each payment a year sooner.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a) Growing perpetuity.</em> Check the condition first: \(g = 0.03 &lt; r = 0.07\). ✓ Then</p>
+$$PV = \frac{C_1}{r-g} = \frac{2.40}{0.07 - 0.03} = \frac{2.40}{0.04} = £60 .$$
+<p><em>(b) Growth at 5%.</em> Condition: \(0.05 &lt; 0.07\). ✓</p>
+$$PV = \frac{2.40}{0.07 - 0.05} = \frac{2.40}{0.02} = £120 .$$
+<p>A 2-percentage-point rise in assumed growth <em>doubles</em> the price. The denominator \(r - g\) is small, so valuations built on growing perpetuities are hypersensitive to the growth assumption — worth remembering whenever a dividend-discount valuation is quoted to the penny.</p>
+<p><em>(c) Growth at 7%.</em> The condition \(g &lt; r\) fails: the discounted dividends \(\frac{2.40(1.07)^{t-1}}{(1.07)^{t}} = \frac{2.40}{1.07}\) no longer shrink with \(t\), the series diverges, and the formula's output \(\frac{2.40}{0}\) is undefined. No finite price exists under these assumptions — the assumptions, not the formula, must change.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>Set up.</em> The £250,000 must equal the present value of 20 end-of-year withdrawals of \(C\) at 5% — an annuity solved for \(C\):</p>
+$$250000 = C \cdot \frac{1 - (1.05)^{-20}}{0.05} .$$
+<p><em>Annuity factor.</em> \((1.05)^{-20} = 0.3768895\), so</p>
+$$A_{20,\,0.05} = \frac{1 - 0.3768895}{0.05} = \frac{0.6231105}{0.05} = 12.4622103 .$$
+<p><em>Solve for \(C\).</em></p>
+$$C = \frac{250000}{12.4622103} = \frac{250000 \times 0.05}{0.6231105} = \frac{12500}{0.6231105} = £20{,}060.65 .$$
+<p><em>Check.</em> Simulating the fund — multiply by 1.05, subtract £20,060.65, twenty times — lands the balance within 11p of zero (exactly zero with the unrounded withdrawal £20,060.6468). Note \(C\) exceeds the £12,500 of interest the fund earns in year 1: the excess draws down principal, which is what exhausts the fund on schedule.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>NPVs at 8%.</em> For A: \(\frac{320}{1.08} = 296.2963\) and \(\frac{320}{1.08^2} = \frac{320}{1.1664} = 274.3484\), so</p>
+$$NPV_A = -500 + 296.2963 + 274.3484 = £70.64 .$$
+<p>For B: \(\frac{2900}{1.08} = 2685.1852\) and \(\frac{2900}{1.1664} = 2486.2826\), so</p>
+$$NPV_B = -5000 + 2685.1852 + 2486.2826 = £171.47 .$$
+<p><em>IRR of A.</em> Set \(x = \frac{1}{1+r}\); then \(NPV_A = 0\) becomes \(-500 + 320x + 320x^2 = 0\). Divide by 20: \(16x^2 + 16x - 25 = 0\). The quadratic formula gives</p>
+$$x = \frac{-16 + \sqrt{16^2 + 4 \times 16 \times 25}}{2 \times 16} = \frac{-16 + \sqrt{256 + 1600}}{32} = \frac{-16 + \sqrt{1856}}{32} = \frac{-16 + 43.0813}{32} = \frac{27.0813}{32} = 0.8462912 ,$$
+<p>taking the positive root since \(x = \frac{1}{1+r} &gt; 0\). Then \(1 + r = \frac{1}{0.8462912} = 1.1816264\), so</p>
+$$\text{IRR}_A = 18.16\% .$$
+<p><em>IRR of B.</em> \(-5000 + 2900x + 2900x^2 = 0\); divide by 100: \(29x^2 + 29x - 50 = 0\):</p>
+$$x = \frac{-29 + \sqrt{29^2 + 4 \times 29 \times 50}}{2\times 29} = \frac{-29 + \sqrt{841 + 5800}}{58} = \frac{-29 + \sqrt{6641}}{58} = \frac{-29 + 81.4923}{58} = \frac{52.4923}{58} = 0.9050402 ,$$
+<p>so \(1 + r = \frac{1}{0.9050402} = 1.1049233\) and</p>
+$$\text{IRR}_B = 10.49\% .$$
+<p><em>The conflict, and the resolution.</em> A wins on IRR (18.16% &gt; 10.49%); B wins on NPV (£171.47 &gt; £70.64). Both criteria are computed correctly — they disagree because IRR is a <em>rate</em>, blind to scale: A earns a high return on a small outlay, B a lower return on ten times the money. Since the firm's objective is wealth in pounds, and both projects clear the 8% hurdle, <strong>choose B</strong>: it adds £171.47 of value against A's £70.64. The example illustrates why NPV is the primary criterion and IRR a summary statistic that can mislead when ranking mutually exclusive projects of different scale.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>Step 1 — value the annuity where the formula puts it.</em> A 5-payment annuity with first payment at \(t=4\) is valued by the standard formula one period before its first payment, i.e. at \(t = 3\). First the factor: \((1.06)^{-5} = 0.7472582\), so</p>
+$$A_{5,\,0.06} = \frac{1 - 0.7472582}{0.06} = \frac{0.2527418}{0.06} = 4.2123638 ,$$
+<p>giving a value at \(t=3\) of</p>
+$$V_3 = 1000 \times 4.2123638 = £4{,}212.36 .$$
+<p><em>Step 2 — discount from \(t=3\) to today.</em> Three more years at 6%: \((1.06)^{-3} = 0.8396193\), so</p>
+$$PV = 4212.364 \times 0.8396193 = £3{,}536.78 .$$
+<p><em>Step 3 — check the timing.</em> The most common error here is discounting by \((1.06)^{-4}\) on the grounds that the first payment is at \(t=4\) — but the formula has already discounted one period; \(V_3\) lives at \(t=3\), so only three further years remain. A term-by-term check: \(\sum_{t=4}^{8} 1000(1.06)^{-t} = 3536.78\). ✓</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-corporate-finance-and-capital-markets" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y2-cf-l02-check",
+  "title": "Confidence check: annuities, perpetuities, NPV and IRR",
+  "questions": [
+    { "type": "mc",
+      "q": "The perpetuity formula \\(PV = \\tfrac{C}{r}\\) gives the value of the stream at which date?",
+      "choices": ["The date of the first payment", "One period before the first payment", "One period after the first payment", "It is independent of dates"],
+      "answer": 1,
+      "patterns": ["compounding-convention", null, "compounding-convention", "notation-misread"],
+      "explain": "The derivation discounts the first payment by one full period — the series starts at \\(\\tfrac{C}{1+r}\\) — so \\(\\tfrac{C}{r}\\) is the value one period before the first payment. A perpetuity whose first payment arrives today is worth \\(C + \\tfrac{C}{r}\\), equivalently \\((1+r)\\tfrac{C}{r}\\)." },
+    { "type": "numeric",
+      "q": "Find the present value in pounds of £300 at the end of each year for 8 years, discounted at 5% (2 decimal places).",
+      "answer": 1938.96, "tolerance": 0.5,
+      "pattern": "compounding-convention",
+      "explain": "Annuity factor first: \\((1.05)^{-8} = 0.6768394\\), so \\(A_{8,0.05} = \\tfrac{1 - 0.6768394}{0.05} = \\tfrac{0.3231606}{0.05} = 6.4632128\\). Then \\(PV = 300 \\times 6.4632128 = £1{,}938.96\\). Multiplying by \\(1.05\\) as if payments started today gives £2,035.91; treating the stream as a perpetuity gives £6,000 — both timing errors." },
+    { "type": "mc",
+      "q": "A share's next dividend (in one year) is £4, expected to grow at 7% forever; the discount rate is 5%. What does the growing-perpetuity formula tell you?",
+      "choices": ["The share is worth \\(\\tfrac{4}{0.05-0.07} = -£200\\)", "The formula does not apply: with \\(g \\ge r\\) the series diverges and no finite value exists", "The share is worth \\(\\tfrac{4}{0.07} = £57.14\\)", "The share is worth \\(\\tfrac{4}{0.05} = £80\\)"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "conditions-ignored", "conditions-ignored"],
+      "explain": "\\(\\tfrac{C_1}{r-g}\\) is the sum of a geometric series with ratio \\(\\tfrac{1+g}{1+r}\\), which converges only when \\(g < r\\). Here \\(g = 7\\% > r = 5\\%\\): each discounted dividend exceeds the last, the series diverges, and the formula's output (−£200) is meaningless. Dividing by \\(g\\) alone or by \\(r\\) alone misreads the formula." },
+    { "type": "numeric",
+      "q": "A project costs £100 today and pays £60 at the end of each of years 1 and 2. Find its IRR as a percentage (2 decimal places).",
+      "answer": 13.07, "tolerance": 0.05,
+      "pattern": "algebra-slip",
+      "explain": "Set \\(x = \\tfrac{1}{1+r}\\): \\(-100 + 60x + 60x^2 = 0\\). Divide by 20: \\(3x^2 + 3x - 5 = 0\\), so \\(x = \\tfrac{-3 + \\sqrt{9 + 60}}{6} = \\tfrac{-3 + \\sqrt{69}}{6} = \\tfrac{-3 + 8.3066}{6} = 0.8844373\\) (positive root). Then \\(1 + r = \\tfrac{1}{0.8844373} = 1.1306624\\), so IRR \\(= 13.07\\%\\). Check: \\(\\tfrac{60}{1.130662} + \\tfrac{60}{1.130662^2} = 53.07 + 46.93 = 100.00\\)." },
+    { "type": "mc",
+      "q": "Two mutually exclusive projects both clear the cost of capital, but the NPV and IRR rankings disagree. Which ranking should decide, and why?",
+      "choices": ["IRR, because a rate of return is comparable across projects of any size", "NPV, because it measures wealth added in pounds at the cost of capital", "Neither: compute the payback period as a tie-break", "The disagreement is impossible for conventional cash flows"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "conditions-ignored", "conditions-ignored"],
+      "explain": "The firm's objective is value in pounds, which is what NPV measures; IRR is scale-free, so a small project with a spectacular rate can rank above a large project adding far more wealth. Payback ignores discounting and post-cutoff cash flows entirely. And the conflict is entirely possible for conventional streams — practice question 4 is a worked instance (IRRs 18.16% vs 10.49%, NPVs £70.64 vs £171.47)." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"An annuity formula is a finite geometric series: discounting a level payment gives terms with common ratio \(\frac{1}{1+r}\), and summing yields \(C\,\frac{1-(1+r)^{-T}}{r}\); send \(T\) to infinity and you get the perpetuity \(\frac{C}{r}\), and with growth the ratio becomes \(\frac{1+g}{1+r}\), giving \(\frac{C_1}{r-g}\) — valid only when \(g &lt; r\), or the series diverges. Both formulas price the stream one period before the first payment, which is the timing detail people miss. NPV discounts all cash flows at the cost of capital and accepts positive projects; IRR is the rate making NPV zero — I'd compute it with Newton–Raphson since there's no closed form — but I'd rank mutually exclusive projects by NPV, because IRR is blind to scale and can be multiple when cash flows change sign more than once."</p>
+
+<h2>Project connection</h2>
+<p>No dedicated project targets this lesson yet — see the <a href="../../../projects.html">projects page</a> for the current list — but the machinery is used there: the credit-risk scorecard project discounts expected recovery cash flows, and the climate-finance project rests on exactly the NPV-at-which-discount-rate question this lesson formalises. The Newton–Raphson implementation in the runner above is also the template for any root-finding you will do in the Python portfolio-analytics lesson at the end of this module.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-03-bonds-duration.html">Bond pricing, yield, duration and convexity</a> — where the annuity formula prices coupon bonds, and the IRR of a bond acquires its market name: the yield to maturity. If you came here from your main plan, <a href="../../../plan.html">return to the plan</a> and log this session against <strong>sequences-series</strong> and <strong>newton-raphson</strong>. Previous lesson: <a href="lesson-01-time-value-of-money.html">The time value of money</a>.</p>
+
+<p><button class="btn" data-lesson-complete="y2-cf-l02">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

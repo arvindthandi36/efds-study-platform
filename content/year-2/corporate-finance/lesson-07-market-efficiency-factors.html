@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market efficiency and factor models — EFDS Companion</title>
+<meta name="description" content="The efficient-market hypothesis in its three forms, the joint hypothesis problem, testing return predictability, alpha in factor regressions, and a fully worked two-factor regression and event study.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/corporate-finance/lesson-07-market-efficiency-factors" data-page-title="Market efficiency and factors" data-crumbs="EFDS Year 2|year2.html;Corporate Finance and Capital Markets|content/year-2/corporate-finance-and-capital-markets.html">
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Market efficiency and factor models</h1>
+<p class="lesson-meta">Corporate Finance and Capital Markets · Lesson 7 of 8 · ~60 minutes</p>
+
+<h2>Learning objective</h2>
+<p>By the end of this lesson you can state the three forms of the efficient-market hypothesis with their information sets, explain why every efficiency test is a joint test of a pricing model, run and interpret a factor regression — including a full two-factor regression computed by hand — and test an announcement effect with an event study.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies your <strong>statistics</strong> topic throughout: every claim about efficiency or alpha ends in a hypothesis test, a standard error and a t-statistic. It also reinforces your <strong>econometrics</strong> topic — the factor regressions here are the market-model regressions of <a href="lesson-06-capm-beta.html">Lesson 6</a> extended to several regressors, and the inference machinery is the one built in <a href="../econometrics-1/lesson-04-inference.html">Econometrics 1, Lesson 4</a>. Statistics below level 3 will make the testing logic feel abrupt; the algebra itself needs nothing beyond careful arithmetic.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Market efficiency is the organising question of empirical asset pricing: if prices already reflect available information, then predictable excess returns should not survive, and any fund manager's performance claim must be measured <em>after</em> controlling for the risks they took. Factor models are the measuring instrument. They appear across the degree — in econometrics as multiple regression on factor returns, in portfolio theory as the structure behind covariance matrices, and in every discussion of "does this strategy actually add value?". Professionally, this is the vocabulary of quantitative asset management: alpha, factor exposure, data-snooping, event study. A quant interview that starts with "what is beta?" usually continues with "so what would convince you a strategy has alpha?" — and this lesson is the answer to that question.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-04-risk-and-return.html">Risk and return: expected return, volatility, covariance</a> — sample moments of returns.</li>
+<li><a href="lesson-06-capm-beta.html">The CAPM and beta</a> — the market-model regression and the meaning of \(\alpha\) and \(\beta\).</li>
+<li><a href="../econometrics-1/lesson-02-simple-ols.html">Simple OLS</a> and <a href="../econometrics-1/lesson-04-inference.html">inference with standard errors and t-tests</a> — the estimation and testing machinery used on every page of this lesson.</li>
+<li>From your statistics foundations: sampling distributions, the 1.96 critical value, and the difference between statistical and economic significance.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-cf-l07"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Suppose a pattern existed: shares that rose on Monday tended to rise again on Tuesday. Anyone who spotted it would buy on Monday afternoon, pushing Monday's price up until Tuesday's expected gain had shrunk to nothing. The act of exploiting a pattern erases it. Run that logic on every pattern, every scrap of public news, every analyst report, and you reach the efficient-market hypothesis (EMH): competition among profit-seeking investors drives prices to reflect available information, leaving price <em>changes</em> driven only by genuinely new information — which is, by definition, unpredictable. That is why a good first model of a share price is a random walk: not because markets are random-minded, but because they are attentive.</p>
+<p>Efficiency does not say returns are unearnable. It says returns are <em>compensation</em>, not free money: an asset that loses value in bad times must offer a higher average return to find holders. So before calling any average return "outperformance", you must subtract the part that is payment for risk. A <strong>factor model</strong> does the subtraction. It proposes that a small number of common forces — the market, the value–growth spread, the size spread — move all assets at once, measures each asset's exposure (beta) to each force, and calls whatever average return is left over <strong>alpha</strong>. Under the EMH with a correct factor model, alpha should be zero for everyone. A measured alpha therefore always faces two suspects: genuine inefficiency, or a wrong risk model. Telling them apart is the deepest problem in the field, and it has a name — the joint hypothesis problem.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Efficient-market hypothesis.</strong> A market is efficient with respect to an information set \( \Omega_t \) if prices fully reflect \( \Omega_t \): no trading rule based on \( \Omega_t \) earns expected returns above the fair compensation for risk. The three classical forms differ only in \( \Omega_t \):</p>
+<ul>
+<li><strong>Weak form:</strong> \( \Omega_t \) = past prices and returns. Implication: technical analysis of past price charts should not generate abnormal returns; returns should be (close to) serially uncorrelated.</li>
+<li><strong>Semi-strong form:</strong> \( \Omega_t \) = all publicly available information (accounts, announcements, news). Implication: prices adjust to public news rapidly and without subsequent drift.</li>
+<li><strong>Strong form:</strong> \( \Omega_t \) = all information, including private information. Implication: even insiders could not profit — a form generally regarded as false (and insider-trading law exists precisely because private information is profitable).</li>
+</ul>
+<p><strong>Factor model.</strong> With \(K\) factors \( F_{1t}, \dots, F_{Kt} \) (each a traded portfolio's excess return), asset \(i\)'s excess return obeys</p>
+$$ R_{it} - r_{ft} \;=\; \alpha_i + \beta_{i1} F_{1t} + \beta_{i2} F_{2t} + \cdots + \beta_{iK} F_{Kt} + \varepsilon_{it}, $$
+<p>where \( \operatorname{E}[\varepsilon_{it}] = 0 \) and \( \varepsilon_{it} \) is uncorrelated with every factor. The CAPM is the case \(K = 1\) with the market factor; the Fama–French three-factor model adds SMB (small-minus-big, the size spread) and HML (high-minus-low book-to-market, the value spread). If the factors price assets correctly, \( \alpha_i = 0 \) for every asset; \( \hat\alpha_i \) significantly different from zero signals either mispricing or a missing factor.</p>
+<p><strong>Joint hypothesis problem</strong> (Fama): any test of efficiency requires a model of what expected returns <em>should</em> be, so the test examines "efficiency <em>and</em> the model" as a package. A rejection can never be attributed to inefficiency alone.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for this lesson's toolkit when a question contains any of these signals:</p>
+<ul>
+<li>"Can past returns predict future returns?" → weak-form test: autocorrelation of returns, \( \text{SE}(\hat\rho_k) \approx 1/\sqrt{n} \).</li>
+<li>"Did the market react correctly to an announcement?" → semi-strong test: event study with abnormal returns.</li>
+<li>"Does this fund/strategy have skill?" → factor regression; the test statistic is \( \hat\alpha / \text{SE}(\hat\alpha) \), never the raw average return.</li>
+<li>"Small/value stocks earn more — anomaly or risk?" → factor-model debate; check whether the premium survives factor adjustment and out-of-sample data.</li>
+<li>"We scanned many signals and found one that works" → data-snooping alarm: with enough tests, some clear any t-statistic hurdle by chance.</li>
+</ul>
+
+<h2>Formula / method</h2>
+<div class="box method">
+<p><strong>Universal checklist for an efficiency or performance claim:</strong></p>
+<ol>
+<li><strong>Name the information set.</strong> Past prices → weak form; public news → semi-strong; private → strong. The claim's form determines the test.</li>
+<li><strong>Name the pricing model.</strong> Raw returns test nothing; you need a benchmark for fair compensation (CAPM, three-factor, …). This choice is half of the joint hypothesis.</li>
+<li><strong>Estimate exposures.</strong> Regress the asset's excess returns on the factor excess returns over an estimation window; read off \( \hat\beta \)s and \( \hat\alpha \).</li>
+<li><strong>Test.</strong> For predictability: \( t = \hat\rho_1 / (1/\sqrt{n}) \). For performance: \( t = \hat\alpha / \text{SE}(\hat\alpha) \). For an announcement: \( t = \text{CAR} / (s\sqrt{m}) \) over an \(m\)-day event window with estimation-window residual standard deviation \(s\).</li>
+<li><strong>Separate statistical from economic significance.</strong> A significant \( \hat\rho_1 = -0.08 \) explains \( \rho^2 = 0.64 \) per cent of return variance — usually less than trading costs.</li>
+<li><strong>Audit the data for leakage.</strong> Only information available at the trade date may enter the rule: beware survivorship bias (today's index members projected into the past) and look-ahead bias (accounting data used before its publication date).</li>
+<li><strong>Demand out-of-sample confirmation.</strong> An effect discovered by scanning many candidates must work on data it was not fitted to before it deserves belief — or capital.</li>
+</ol>
+</div>
+
+<h2>Simple example: is there momentum in daily returns?</h2>
+<p>A year of daily returns on an index (\(n = 250\)) gives a first-order sample autocorrelation of \( \hat\rho_1 = 0.06 \): days tend, very mildly, to be followed by days of the same sign. Is this evidence against weak-form efficiency?</p>
+<p><strong>Step 1 — null hypothesis.</strong> Under weak-form efficiency (with constant expected returns), returns are serially uncorrelated: \( H_0: \rho_1 = 0 \) against \( H_1: \rho_1 \neq 0 \).</p>
+<p><strong>Step 2 — standard error.</strong> For a sample autocorrelation under the null, \( \text{SE}(\hat\rho_1) \approx 1/\sqrt{n} = 1/\sqrt{250} = 0.0632 \).</p>
+<p><strong>Step 3 — test statistic.</strong></p>
+$$ t = \frac{\hat\rho_1}{1/\sqrt{n}} = \frac{0.06}{0.0632} = 0.949 . $$
+<p><strong>Step 4 — decision.</strong> \( |0.949| &lt; 1.96 \): fail to reject at the 5 per cent level. A correlation of 0.06 in a sample of 250 is entirely consistent with pure noise.</p>
+<p><strong>Step 5 — economic reading.</strong> Even taking \( \hat\rho_1 = 0.06 \) at face value, yesterday's return would explain \( R^2 = \hat\rho_1^2 = 0.0036 \), i.e. 0.36 per cent of today's return variance — far too weak to trade on once costs enter. Statistically absent <em>and</em> economically negligible: the weak form survives this test comfortably.</p>
+
+<h2>Intermediate example: does this fund manager have alpha?</h2>
+<p>A fund's monthly excess return (over the risk-free rate) averaged 0.80 per cent over \( n = 60 \) months, while the market's excess return averaged 0.50 per cent. Regressing the fund on the market gives \( \hat\beta = 1.1 \), a reported \( \text{SE}(\hat\alpha) = 0.11 \) (percentage points per month) and residual standard deviation 1.8 per cent per month. Assess the manager.</p>
+<p><strong>Step 1 — the wrong answer first.</strong> "The fund beat the market by \( 0.80 - 0.50 = 0.30 \) per cent per month" ignores risk: with \( \beta = 1.1 \), the fund <em>should</em> beat the market average in a rising market because it holds amplified market exposure.</p>
+<p><strong>Step 2 — alpha as the regression intercept.</strong> The OLS intercept satisfies \( \hat\alpha = \bar R - \hat\beta \bar F \), where \( \bar R \) and \( \bar F \) are the mean excess returns of fund and market:</p>
+$$ \hat\alpha = 0.80 - 1.1 \times 0.50 = 0.80 - 0.55 = 0.25 \text{ per cent per month}. $$
+<p><strong>Step 3 — test it.</strong></p>
+$$ t = \frac{\hat\alpha}{\text{SE}(\hat\alpha)} = \frac{0.25}{0.11} = 2.27 . $$
+<p>With \( n - 2 = 58 \) degrees of freedom the 5 per cent critical value is 2.00, and \( 2.27 &gt; 2.00 \): reject \( H_0: \alpha = 0 \). The point estimate annualises to \( 12 \times 0.25 = 3.0 \) per cent (or \( 1.0025^{12} - 1 = 3.04 \) per cent compounded).</p>
+<p><strong>Step 4 — information ratio.</strong> Skill per unit of active risk: \( \text{IR} = \hat\alpha / s_\varepsilon = 0.25 / 1.8 = 0.139 \) monthly, annualised \( 0.139 \times \sqrt{12} = 0.48 \) — respectable, not spectacular.</p>
+<p><strong>Step 5 — the caveats that make this honest.</strong> (i) Joint hypothesis: the benchmark is the CAPM; if the fund tilts to value or small stocks, a three-factor regression might absorb the 0.25 into factor premia and shrink \( \hat\alpha \) towards zero. (ii) Selection: if this fund was chosen for study <em>because</em> it looked good, the t-statistic overstates the evidence — out of 100 skill-free funds, about 5 clear the 5 per cent hurdle by luck. A single significant alpha, chosen after the fact, is weak evidence.</p>
+
+<h2>Difficult example: a two-factor regression by hand</h2>
+<p>Six months of data (per cent per month): the market excess return \( f_{M} \), a value-factor return \( f_{V} \) (an HML-style long–short spread), and a stock's excess return \(r\):</p>
+<div style="overflow-x:auto">
+<table>
+<tr><th>Month</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr>
+<tr><td>\(f_M\)</td><td>2</td><td>−1</td><td>3</td><td>0</td><td>−2</td><td>4</td></tr>
+<tr><td>\(f_V\)</td><td>−1.5</td><td>−0.5</td><td>1.5</td><td>−0.5</td><td>2.5</td><td>1.5</td></tr>
+<tr><td>\(r\)</td><td>1.5</td><td>−0.9</td><td>5.1</td><td>−0.3</td><td>−0.9</td><td>5.7</td></tr>
+</table>
+</div>
+<p>Estimate \( r_t = \alpha + \beta_M f_{Mt} + \beta_V f_{Vt} + \varepsilon_t \) by OLS, and compute \(R^2\).</p>
+<p><strong>Step 1 — means.</strong> \( \bar f_M = (2 - 1 + 3 + 0 - 2 + 4)/6 = 6/6 = 1 \). \( \bar f_V = (-1.5 - 0.5 + 1.5 - 0.5 + 2.5 + 1.5)/6 = 3/6 = 0.5 \). \( \bar r = (1.5 - 0.9 + 5.1 - 0.3 - 0.9 + 5.7)/6 = 10.2/6 = 1.7 \).</p>
+<p><strong>Step 2 — deviations from means.</strong></p>
+<ul>
+<li>\( d_M = (1,\, -2,\, 2,\, -1,\, -3,\, 3) \)</li>
+<li>\( d_V = (-2,\, -1,\, 1,\, -1,\, 2,\, 1) \)</li>
+<li>\( d_r = (-0.2,\, -2.6,\, 3.4,\, -2.0,\, -2.6,\, 4.0) \)</li>
+</ul>
+<p><strong>Step 3 — sums of squares and cross-products.</strong></p>
+<p>\( S_{MM} = 1 + 4 + 4 + 1 + 9 + 9 = 28 \). \( S_{VV} = 4 + 1 + 1 + 1 + 4 + 1 = 12 \).</p>
+<p>\( S_{MV} = (1)(-2) + (-2)(-1) + (2)(1) + (-1)(-1) + (-3)(2) + (3)(1) = -2 + 2 + 2 + 1 - 6 + 3 = 0 . \)</p>
+<p>The two factors are exactly uncorrelated in this sample. That is a gift: in multiple regression, each slope normally needs the other regressor partialled out, but when \( S_{MV} = 0 \) the normal equations decouple and each multiple-regression slope equals its simple-regression slope. (Real factor data are close to this by construction — factor portfolios are built to be nearly orthogonal — but never exactly, and then the full normal equations are needed.)</p>
+<p><strong>Step 4 — cross-products with \(r\), term by term.</strong></p>
+$$ S_{Mr} = (1)(-0.2) + (-2)(-2.6) + (2)(3.4) + (-1)(-2.0) + (-3)(-2.6) + (3)(4.0) $$
+$$ = -0.2 + 5.2 + 6.8 + 2.0 + 7.8 + 12.0 = 33.6 . $$
+$$ S_{Vr} = (-2)(-0.2) + (-1)(-2.6) + (1)(3.4) + (-1)(-2.0) + (2)(-2.6) + (1)(4.0) $$
+$$ = 0.4 + 2.6 + 3.4 + 2.0 - 5.2 + 4.0 = 7.2 . $$
+<p><strong>Step 5 — slopes.</strong> With orthogonal regressors, \( \hat\beta_M = S_{Mr}/S_{MM} = 33.6/28 = 1.2 \) and \( \hat\beta_V = S_{Vr}/S_{VV} = 7.2/12 = 0.6 \).</p>
+<p><strong>Step 6 — intercept.</strong> The regression plane passes through the point of means:</p>
+$$ \hat\alpha = \bar r - \hat\beta_M \bar f_M - \hat\beta_V \bar f_V = 1.7 - 1.2 \times 1 - 0.6 \times 0.5 = 1.7 - 1.2 - 0.3 = 0.2 . $$
+<p><strong>Step 7 — fitted values and residuals.</strong> \( \hat r_t = 0.2 + 1.2 f_{Mt} + 0.6 f_{Vt} \) gives \( \hat r = (1.7,\, -1.3,\, 4.7,\, -0.1,\, -0.7,\, 5.9) \), so the residuals are</p>
+$$ \hat\varepsilon = (-0.2,\; 0.4,\; 0.4,\; -0.2,\; -0.2,\; -0.2), $$
+<p>which sum to zero, as OLS residuals must. \( \text{SSR} = 0.04 + 0.16 + 0.16 + 0.04 + 0.04 + 0.04 = 0.48 \).</p>
+<p><strong>Step 8 — fit.</strong> \( \text{SST} = \sum d_r^2 = 0.04 + 6.76 + 11.56 + 4.00 + 6.76 + 16.00 = 45.12 \), so</p>
+$$ R^2 = 1 - \frac{\text{SSR}}{\text{SST}} = 1 - \frac{0.48}{45.12} = 0.989 . $$
+<p><strong>Step 9 — interpretation, with a precision check.</strong> The stock is aggressive on the market (\( \hat\beta_M = 1.2 \)) with a clear value tilt (\( \hat\beta_V = 0.6 \)); the factors explain 98.9 per cent of its return variance. Using \( s^2 = \text{SSR}/(n - 3) = 0.48/3 = 0.16 \), the slope standard errors are \( \sqrt{0.16/28} = 0.076 \) and \( \sqrt{0.16/12} = 0.115 \), so both betas are sharply estimated even here (t-statistics 15.9 and 5.2). The intercept \( \hat\alpha = 0.2 \) per cent per month is the candidate "mispricing" — but with three degrees of freedom no serious alpha test is possible; six observations show the anatomy, sixty pay the rent.</p>
+
+<h2>Applied EFDS example: an event study of an earnings announcement</h2>
+<p>A firm announces results after trading on day −1. From a 250-day estimation window ending before the event, the market model gives \( \hat\alpha_d = 0.05 \) per cent per day, \( \hat\beta = 1.2 \), and residual standard deviation \( s = 0.9 \) per cent per day. Around the announcement:</p>
+<div style="overflow-x:auto">
+<table>
+<tr><th>Day</th><th>Market return (%)</th><th>Stock return (%)</th></tr>
+<tr><td>−1</td><td>0.4</td><td>0.9</td></tr>
+<tr><td>0</td><td>−0.6</td><td>3.1</td></tr>
+<tr><td>+1</td><td>0.2</td><td>−0.3</td></tr>
+</table>
+</div>
+<p><strong>Step 1 — expected returns from the market model.</strong> \( \operatorname{E}[r_t] = \hat\alpha_d + \hat\beta\, r_{mt} \):</p>
+<ul>
+<li>Day −1: \( 0.05 + 1.2 \times 0.4 = 0.05 + 0.48 = 0.53 \).</li>
+<li>Day 0: \( 0.05 + 1.2 \times (-0.6) = 0.05 - 0.72 = -0.67 \).</li>
+<li>Day +1: \( 0.05 + 1.2 \times 0.2 = 0.05 + 0.24 = 0.29 \).</li>
+</ul>
+<p><strong>Step 2 — abnormal returns</strong> \( \text{AR}_t = r_t - \operatorname{E}[r_t] \):</p>
+<ul>
+<li>Day −1: \( 0.9 - 0.53 = 0.37 \).</li>
+<li>Day 0: \( 3.1 - (-0.67) = 3.1 + 0.67 = 3.77 \).</li>
+<li>Day +1: \( -0.3 - 0.29 = -0.59 \).</li>
+</ul>
+<p><strong>Step 3 — cumulative abnormal return.</strong> \( \text{CAR} = 0.37 + 3.77 - 0.59 = 3.55 \) per cent over the three-day window.</p>
+<p><strong>Step 4 — test.</strong> Under the null of no announcement effect, each day's AR has standard deviation approximately \(s\), and the ARs are (approximately) independent across days, so \( \text{SE}(\text{CAR}) = s\sqrt{m} = 0.9\sqrt{3} = 1.559 \). Then</p>
+$$ t = \frac{3.55}{1.559} = 2.28 &gt; 1.96 : $$
+<p>reject "no effect" at the 5 per cent level — the announcement moved the price by more than market exposure explains.</p>
+<p><strong>Step 5 — what this says about efficiency.</strong> Notice <em>where</em> the abnormal return sits: almost all of it on day 0, the first trading day after the news. Day +1's abnormal return of −0.59 has \( t = -0.59/0.9 = -0.66 \) — indistinguishable from zero, so there is no exploitable post-announcement drift here. A large, immediate, one-day reaction followed by nothing is exactly the semi-strong-form prediction: the market repriced the news at once. Evidence <em>against</em> semi-strong efficiency would be a CAR that keeps growing for weeks after the announcement — the "post-earnings-announcement drift" documented in some samples, and one of the longest-argued anomalies precisely because the joint hypothesis problem lets both camps read the same data their way.</p>
+
+<h2>Common mistake</h2>
+<div class="box trap">
+<p><strong>Backtesting with tomorrow's information: look-ahead and survivorship bias.</strong> A student tests a value strategy over 1990–2020 by (i) taking the <em>current</em> membership of a stock index as the trading universe and (ii) ranking firms each January on book-to-market using accounts published the following spring. The backtest reports a fat, highly significant alpha. Both design choices leak future information into past decisions: using today's index members means every firm in the sample is one that <em>survived</em> (delisted losers vanish, inflating returns), and using accounts before their publication date means trading on numbers no investor could have seen. The strategy's alpha is an artefact of the research design, not a market inefficiency — and no factor adjustment can repair it, because the contamination is in the data, not the benchmark. This is mistake-pattern <code>data-leakage</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>This is the <strong>data-leakage</strong> mistake pattern: information from the future (or from outside the information set the strategy claims to use) contaminates the training or backtest sample. It happens because datasets are stored in their final, revised, survivor-filtered form, so the leakage is invisible unless you actively reconstruct what was knowable at each date. Self-detection routine: for every variable in a backtest, ask "on the trade date, was this number (a) in existence, (b) published, and (c) attached to this firm in a database an investor could hold?" If any answer is no, the test is invalid. A useful smell test: results that look too good — Sharpe ratios far above those of professional funds — are more often leakage than genius. The same pattern appears in machine learning as training on the test set; econometrics and quant finance inherited it with different names.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Name the information set → weak / semi-strong / strong form.</li>
+<li>Name the pricing model → every test is a joint test.</li>
+<li>Predictability: \( t = \hat\rho_1 \sqrt{n} \); performance: \( t = \hat\alpha/\text{SE}(\hat\alpha) \); events: \( t = \text{CAR}/(s\sqrt{m}) \).</li>
+<li>Statistical significance ≠ economic significance: compare \( \hat\rho_1^2 \) or annualised alpha with trading costs.</li>
+<li>Audit for survivorship and look-ahead leakage before trusting any backtest.</li>
+<li>Many signals tested → some pass by chance; demand out-of-sample evidence.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Classify each finding by the EMH form it challenges (if any), with one sentence of justification: (a) a chart pattern in past prices predicts next week's return; (b) buying firms the day after positive earnings surprises earns abnormal returns for three months; (c) corporate insiders earn abnormal returns on their own-company trades; (d) index funds outperform most active managers after fees; (e) share prices jump within seconds of a takeover announcement.</li>
+<li>Twelve years of weekly returns (\( n = 625 \)) give \( \hat\rho_1 = -0.08 \). Test \( H_0: \rho_1 = 0 \) at the 5 per cent level, compute how much of next week's return variance last week's return explains, and give an economic verdict.</li>
+<li>A fund's monthly excess return averages 0.90 per cent over 120 months; the market's averages 0.55 per cent; the regression gives \( \hat\beta = 1.3 \), \( \text{SE}(\hat\alpha) = 0.12 \) and residual standard deviation 1.5 per cent. Compute \( \hat\alpha \), test it at the 5 per cent level, and compute the annualised information ratio.</li>
+<li>Under a two-factor model, a stock has \( \beta_M = 1.1 \) and \( \beta_{HML} = 0.4 \). With risk-free rate 2 per cent, market premium 5.5 per cent and value premium 3 per cent (all annual), compute the stock's required return.</li>
+<li>An event study uses market-model parameters \( \hat\alpha_d = 0 \), \( \hat\beta = 1.0 \), residual standard deviation \( s = 0.8 \) per cent. Over a two-day window, market returns are 0.2 and −0.5 per cent while the stock returns 1.4 and −0.1 per cent. Compute both abnormal returns, the CAR, and test it at the 5 per cent level.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+<details class="solution"><summary>Solution 1</summary>
+<p><strong>(a) Weak form.</strong> The information set is past prices only; a profitable chart pattern means past prices predict returns beyond fair compensation.</p>
+<p><strong>(b) Semi-strong form.</strong> Earnings announcements are public information; abnormal returns from trading <em>after</em> publication mean prices absorbed the news too slowly (post-earnings-announcement drift).</p>
+<p><strong>(c) Strong form only.</strong> Insider information is private; profits from it contradict the strong form but are consistent with weak and semi-strong efficiency. This is the one form whose violation is well documented and expected.</p>
+<p><strong>(d) None — it supports efficiency.</strong> Active managers failing to beat cheap passive benchmarks after fees is what the EMH predicts: if public information is already in prices, active research cannot recover its own costs on average.</p>
+<p><strong>(e) None — it supports the semi-strong form.</strong> A within-seconds jump is rapid incorporation of public news; the violation would be a slow, continuing drift after the announcement.</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<p><strong>Test.</strong> \( \text{SE}(\hat\rho_1) \approx 1/\sqrt{625} = 1/25 = 0.04 \). Then</p>
+$$ t = \frac{-0.08}{0.04} = -2.0 . $$
+<p>\( |-2.0| = 2.0 &gt; 1.96 \): reject \( H_0 \) at the 5 per cent level — weekly returns show statistically detectable negative autocorrelation (mild mean reversion), though only marginally beyond the critical value.</p>
+<p><strong>Predictive power.</strong> In a first-order autoregression the population \( R^2 \) equals \( \rho_1^2 \): \( (-0.08)^2 = 0.0064 \), i.e. 0.64 per cent of next week's return variance.</p>
+<p><strong>Economic verdict.</strong> A signal explaining 0.64 per cent of variance implies tiny expected trading profits per position, and exploiting weekly reversal means trading every week — costs on that turnover would very plausibly exceed the edge. Statistically significant, economically toothless: a common and important combination, and a reason the weak form survives in practice even when \(H_0\) is formally rejected in large samples.</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<p><strong>Alpha.</strong> \( \hat\alpha = \bar R - \hat\beta \bar F = 0.90 - 1.3 \times 0.55 = 0.90 - 0.715 = 0.185 \) per cent per month.</p>
+<p><strong>Test.</strong> \( t = 0.185 / 0.12 = 1.54 \). With 118 degrees of freedom the 5 per cent critical value is 1.98, and \( 1.54 &lt; 1.98 \): fail to reject \( \alpha = 0 \). Ten years of data cannot distinguish this fund's performance from luck, even though the point estimate annualises to roughly \( 12 \times 0.185 = 2.22 \) per cent.</p>
+<p><strong>Information ratio.</strong> Monthly: \( 0.185/1.5 = 0.123 \). Annualised: \( 0.123 \times \sqrt{12} = 0.43 \).</p>
+<p><strong>Reading.</strong> A positive estimated alpha with an insignificant t-statistic is the norm, not a paradox: alphas are small relative to residual noise, so decades of data are needed for sharp conclusions — one reason fund selection on past performance is so unreliable.</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p>The two-factor pricing equation is \( \operatorname{E}[R] = r_f + \beta_M \lambda_M + \beta_{HML} \lambda_{HML} \), with each beta multiplying its own factor premium.</p>
+<p><strong>Market term.</strong> \( 1.1 \times 5.5 = 6.05 \) per cent.</p>
+<p><strong>Value term.</strong> \( 0.4 \times 3 = 1.2 \) per cent.</p>
+<p><strong>Total.</strong></p>
+$$ \operatorname{E}[R] = 2 + 6.05 + 1.2 = 9.25 \text{ per cent.} $$
+<p>Against the CAPM alone the requirement would be \( 2 + 6.05 = 8.05 \) per cent; the value exposure adds 1.2 points. This is exactly how a factor model can absorb an apparent CAPM alpha: a value stock earning 9.25 per cent has \( \alpha = 1.2 \) under the CAPM and \( \alpha = 0 \) under the two-factor model — same data, different verdict, joint hypothesis in action.</p>
+</details>
+<details class="solution"><summary>Solution 5</summary>
+<p><strong>Expected returns.</strong> Day 1: \( 0 + 1.0 \times 0.2 = 0.2 \). Day 2: \( 0 + 1.0 \times (-0.5) = -0.5 \).</p>
+<p><strong>Abnormal returns.</strong> Day 1: \( 1.4 - 0.2 = 1.2 \). Day 2: \( -0.1 - (-0.5) = -0.1 + 0.5 = 0.4 \).</p>
+<p><strong>CAR.</strong> \( 1.2 + 0.4 = 1.6 \) per cent.</p>
+<p><strong>Test.</strong> \( \text{SE}(\text{CAR}) = s\sqrt{m} = 0.8\sqrt{2} = 1.131 \), so</p>
+$$ t = \frac{1.6}{1.131} = 1.41 &lt; 1.96 : $$
+<p>fail to reject at the 5 per cent level. A 1.6 per cent two-day move looks dramatic, but daily idiosyncratic noise of 0.8 per cent accumulates fast; this "event effect" is statistically indistinguishable from an ordinary noisy pair of trading days. Event studies gain their power from averaging ARs across <em>many</em> events, which shrinks the noise by \( 1/\sqrt{\text{number of events}} \).</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-corporate-finance-and-capital-markets" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y2-cf-l07-check",
+  "title": "Confidence check: market efficiency and factor models",
+  "questions": [
+    { "type": "mc",
+      "q": "A strategy earns abnormal returns by buying shares the day after positive public earnings announcements, and the profits persist for months. Taking the risk model as given, which EMH form does this contradict?",
+      "choices": ["The weak form only",
+                  "The semi-strong form (and the strong form, whose information set contains all public information)",
+                  "The strong form only",
+                  "None — abnormal returns to public news are consistent with every form"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "conditions-ignored", "conditions-ignored"],
+      "explain": "Earnings announcements are public information, so slow price adjustment to them contradicts the semi-strong form, whose information set is all public information. Because the strong form's information set contains the semi-strong set, it falls too. The weak form (past prices only) is not directly tested by this evidence. Matching the violation to the information set is the whole exercise." },
+    { "type": "numeric",
+      "q": "A fund's monthly excess return averages 1.1 per cent; the market's averages 0.6 per cent; the fund's estimated beta is 0.9. Compute \\(\\hat\\alpha\\) in per cent per month, using \\(\\hat\\alpha = \\bar R - \\hat\\beta \\bar F\\).",
+      "answer": 0.56, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\hat\\alpha = 1.1 - 0.9 \\times 0.6 = 1.1 - 0.54 = 0.56\\) per cent per month. The common slip is computing \\(1.1 - 0.6 = 0.5\\) — the raw outperformance — which ignores that a \\(\\beta = 0.9\\) fund is only owed \\(0.9\\) of the market's excess return." },
+    { "type": "mc",
+      "q": "The joint hypothesis problem states that:",
+      "choices": ["Testing two hypotheses at the 5 per cent level each gives an overall size of about 10 per cent",
+                  "Any test of market efficiency is at the same time a test of the assumed model of expected returns, so a rejection cannot be blamed on inefficiency alone",
+                  "\\(\\hat\\alpha\\) and \\(\\hat\\beta\\) are estimated from the same sample, so their standard errors are correlated",
+                  "Efficiency must be tested jointly in all three forms before any conclusion is valid"],
+      "answer": 1,
+      "patterns": ["probability-misinterpretation", null, null, "conditions-ignored"],
+      "explain": "\"Abnormal\" return only means something relative to a model of normal (risk-compensating) return. So when a test rejects, the data are saying: efficiency is false, or the pricing model is wrong, or both — and the data alone cannot say which. This is why anomalies such as the value premium have been argued over for decades: one camp reads them as mispricing, the other as evidence the CAPM omits a risk factor." },
+    { "type": "numeric",
+      "q": "Daily returns over \\(n = 400\\) days give first-order autocorrelation \\(\\hat\\rho_1 = 0.10\\). Using \\(\\text{SE} \\approx 1/\\sqrt{n}\\), compute the t-statistic for \\(H_0: \\rho_1 = 0\\).",
+      "answer": 2, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\text{SE} = 1/\\sqrt{400} = 1/20 = 0.05\\), so \\(t = 0.10/0.05 = 2.0\\). Since \\(2.0 > 1.96\\), this rejects at the 5 per cent level — but note the economic magnitude: \\(\\hat\\rho_1^2 = 0.01\\), so past returns explain 1 per cent of return variance, which trading costs can swallow entirely." },
+    { "type": "mc",
+      "q": "A researcher scans 200 candidate trading signals, finds one with an in-sample t-statistic of 3.1, and reports a new anomaly. The most serious problem is:",
+      "choices": ["The t-statistic is below the threshold needed for any statistical significance",
+                  "Multiple testing: among 200 skill-free signals, a few will clear high t-statistic hurdles by chance, so one selected winner is weak evidence",
+                  "Returns should have been converted to logs before testing",
+                  "The signal cannot be an anomaly because alpha must be negative under efficiency"],
+      "answer": 1,
+      "patterns": ["probability-misinterpretation", null, "units-scaling", "sign-error"],
+      "explain": "With 200 independent tests at the 5 per cent level, about 10 false positives are expected, and the best of 200 draws will often show an impressive t-statistic even when nothing is real. This is data-snooping: the reported statistic no longer has its nominal distribution once you condition on being the selected maximum. The remedies are higher hurdles for mined signals, and above all out-of-sample confirmation." }
+  ]
+}
+</script>
+</div>
+
+<h2>How to explain it in an interview</h2>
+<p>"Market efficiency says prices reflect available information, so predictable excess returns should be competed away — the three forms differ only in the information set: past prices, public information, all information. Any test of it is a joint test, because 'abnormal' return is defined relative to a pricing model — that's the joint hypothesis problem. Practically, I'd evaluate a strategy with a factor regression: regress its excess returns on market, size and value factors, and call skill only what survives as a statistically significant alpha — after checking the backtest for survivorship and look-ahead bias, and remembering that a signal selected from many candidates needs out-of-sample proof before I'd trust it with capital."</p>
+
+<h2>Project connection</h2>
+<p><a href="lesson-08-python-portfolio-analytics.html">Lesson 8: Python portfolio analytics end-to-end</a> turns this lesson's regressions into code — sample moments, betas and Sharpe ratios computed from raw return series. For factor data to experiment with, the <a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html">Ken French data library</a> publishes the market, SMB and HML factor returns used in the research literature, free; Robert Shiller's Yale course <a href="https://oyc.yale.edu/economics/econ-252">ECON 252</a> devotes a full lecture to the efficiency debate. The wider catalogue lives on the <a href="../../../projects.html">projects page</a>.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-08-python-portfolio-analytics.html">Python: portfolio analytics end-to-end</a> — the module's computational capstone. Previous: <a href="lesson-06-capm-beta.html">The CAPM and beta</a>. Then return to <a href="../../../plan.html">your main plan</a> to log progress and let the readiness engine update your route.</p>
+
+<p><button class="btn" data-lesson-complete="y2-cf-l07">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

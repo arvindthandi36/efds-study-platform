@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matrix OLS and partialling out — EFDS Companion</title>
+<meta name="description" content="OLS in matrix form: the design matrix, the normal equations derived by matrix calculus and by projection geometry, the hat and residual-maker matrices with idempotence proved, Var(b) = sigma^2 (X'X)^-1 derived, and the Frisch-Waugh-Lovell theorem proved, verified numerically and used to explain controls, de-meaning, fixed effects and variance inflation.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-09-matrix-ols-partialling-out" data-page-title="Matrix OLS and partialling out" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Matrix OLS and partialling out</h1>
+
+<h2>Learning objective</h2>
+<p>Rewrite everything this module has done in scalar deviations as matrix algebra, and gain the two things the scalar notation cannot give. First, <em>generality</em>: one formula, \(\hat\beta = (X'X)^{-1}X'y\), derived twice — by matrix calculus and by projection geometry — covering any number of regressors, with the hat matrix and residual maker and their idempotence proved, and \(\operatorname{Var}(\hat\beta) = \sigma^2 (X'X)^{-1}\) derived from the assumptions rather than asserted. Second, <em>insight</em>: the Frisch–Waugh–Lovell theorem, stated and proved, then verified numerically to machine precision, which explains in one sentence what a control variable does, why de-meaning within groups is the same estimator as a full set of group dummies, and why two nearly collinear regressors give each other enormous standard errors.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson deepens the plan topics <strong>econometrics</strong> and <strong>linear-algebra</strong> together, and applies <strong>python</strong> in its verification section. It is the matrix bridge that the earlier lessons deliberately deferred: <a href="lesson-02-simple-ols.html">lesson 2</a> derived OLS with sums and deviations, <a href="lesson-03-multiple-regression-ovb.html">lesson 3</a> introduced partialling out for two regressors by hand, and <a href="lesson-04-inference.html">lesson 4</a> used \(\operatorname{Var}(\hat\beta_1)\) without deriving it. Everything here is those results, generalised and proved. If <strong>linear-algebra</strong> sits below level 3 on <a href="../../../plan.html">your plan</a>, work the <a href="../../foundation-companion/linear-algebra.html">linear algebra companion</a> first — matrix multiplication, transposes, inverses and rank are used from the first line.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Three payoffs, and they arrive at different points in the degree. The <em>immediate</em> one is that every source you meet from here on writes OLS in matrices. Econometrics 2's time-series estimators, Machine Learning's ridge and lasso (which are \((X'X + \lambda I)^{-1}X'y\) and a close cousin), and every textbook proof of anything are stated in this notation, and a student who has only met sums of deviations has to translate before they can read.</p>
+<p>The <em>structural</em> payoff is Frisch–Waugh–Lovell. Applied economics runs on regressions with controls, and FWL says exactly what a control does: the coefficient on your variable of interest is a simple regression run on the part of that variable which the controls cannot explain. That single sentence demystifies "holding other factors constant", explains why adding a control can move a coefficient a long way (it removes a chunk of the regressor's variation), predicts what happens when a control is nearly a copy of the regressor (almost nothing is left, so the standard error explodes), and shows that panel-data fixed effects are not a new estimator at all but de-meaning inside groups. Panel methods, difference-in-differences with unit and time effects, event studies with calendar dummies and factor-model regressions with industry controls are all this one theorem in different costumes.</p>
+<p>The <em>professional</em> payoff is diagnostic. When a regression misbehaves — a coefficient with an implausible sign, a standard error ten times the one you expected, a package refusing to invert a matrix — the explanation is nearly always geometric: the design matrix has columns that are close to linearly dependent, so \(X'X\) is close to singular. Reading a regression as a projection onto the column space of \(X\) turns those failures from mysteries into predictions, and interviewers for quantitative roles ask about exactly this ("what happens if two regressors are highly correlated, and why?").</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-02-simple-ols.html">Lesson 2: simple OLS</a> — the scalar derivation, whose every result reappears here as a special case.</li>
+<li><a href="lesson-03-multiple-regression-ovb.html">Lesson 3: multiple regression and omitted-variable bias</a> — the two-regressor partialling-out computation and the OVB identity, generalised here.</li>
+<li><a href="lesson-04-inference.html">Lesson 4: inference</a> — standard errors and \(t\)-statistics, whose variance formula this lesson derives.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> at level 3: matrix multiplication and transposes, inverses and determinants, rank and linear independence, and — for the geometric derivation — the idea of a column space, which that hub's projection material covers.</li>
+<li>Python at level 2 for the verification section — <code>numpy</code> only.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l09"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Stack the data. Instead of \(n\) separate equations \(y_i = \beta_0 + \beta_1 x_{i1} + \cdots + u_i\), write one: \(y = X\beta + u\), where \(y\) holds the \(n\) outcomes in a column, \(X\) holds the regressors in columns — a column of ones for the intercept, then one column per variable — and \(u\) holds the \(n\) unobserved terms. Nothing has changed except the bookkeeping, but the bookkeeping is where the insight now lives.</p>
+<p>Here is the picture that makes the rest of the lesson feel inevitable. Think of \(y\) as a single point in \(n\)-dimensional space — one dimension per observation, a space in which each <em>variable</em> is a vector, not a scatter of points. The regressors span a flat subspace inside it: the set of all vectors you can build as \(X b\) by choosing coefficients, called the column space of \(X\), with as many dimensions as \(X\) has independent columns. Almost certainly \(y\) does not lie in that flat subspace — that is what "the model does not fit perfectly" means. Least squares asks for the point of the subspace closest to \(y\), and the closest point is found by dropping a perpendicular. Fitted values are the shadow of \(y\) on the subspace; residuals are the vector from the shadow up to \(y\), sticking out perpendicularly. "Perpendicular" is the whole content of the normal equations: the residual vector is orthogonal to every regressor, \(X'e = 0\), which is \(k\) equations in \(k\) unknowns and determines \(\hat\beta\).</p>
+<p>The projection view makes two structural facts obvious. Projecting a vector that already lies in the subspace does nothing — project twice and the second projection is idle, which is <em>idempotence</em>, \(PP = P\). And the residual-making operation \(M = I - P\) annihilates anything in the subspace: \(MX = 0\), because the part of \(X\) that sticks out of its own column space is nothing.</p>
+<p>Frisch–Waugh–Lovell is then a statement about doing the projection in two stages. Suppose the regressors split into a variable of interest \(x_1\) and a block of controls \(W\). Project \(x_1\) onto the controls and keep the leftovers — the part of \(x_1\) the controls cannot explain. Do the same to \(y\). Now regress leftovers on leftovers. FWL says you get <em>precisely</em> the multiple-regression coefficient on \(x_1\), not an approximation. A control variable therefore does one thing: it deletes from your regressor (and from your outcome) the variation the control accounts for, and the coefficient is computed from the remainder. If a control explains almost all of the regressor's movement, almost no remainder survives, the estimate rests on a sliver of data, and the standard error reports that honestly. Multicollinearity stops being a mysterious ailment and becomes arithmetic: the denominator got small.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>The linear model in matrix form.</strong> With \(n\) observations and \(k\) regressors including the intercept,</p>
+$$y = X\beta + u, \qquad y \in \mathbb{R}^{n\times1}, \quad X \in \mathbb{R}^{n\times k}, \quad \beta \in \mathbb{R}^{k\times1}, \quad u \in \mathbb{R}^{n\times1},$$
+<p>where the first column of the <strong>design matrix</strong> \(X\) is a column of ones (so that \(\beta_1\) is the intercept) and row \(i\) of \(X\) is observation \(i\)'s regressor values.</p>
+<p><strong>The OLS estimator.</strong> \(\hat\beta\) minimises the sum of squared residuals \(S(b) = (y - Xb)'(y - Xb)\) and solves the <strong>normal equations</strong></p>
+$$X'X\,\hat\beta = X'y \qquad\Longrightarrow\qquad \hat\beta = (X'X)^{-1}X'y ,$$
+<p>which requires \(X'X\) to be invertible, equivalently \(\operatorname{rank}(X) = k\), equivalently no column of \(X\) is an exact linear combination of the others (<em>no perfect multicollinearity</em>). A necessary condition is \(n \geq k\).</p>
+<p><strong>Hat matrix and residual maker.</strong></p>
+$$P = X(X'X)^{-1}X' \quad (\hat y = Py), \qquad M = I_n - P \quad (e = My = y - \hat y).$$
+<p>Both are symmetric and idempotent: \(P' = P\), \(PP = P\), \(M' = M\), \(MM = M\); and \(PX = X\), \(MX = 0\), \(PM = 0\). Their traces are \(\operatorname{tr}(P) = k\) and \(\operatorname{tr}(M) = n - k\).</p>
+<p><strong>The classical assumptions.</strong> (A1) linearity, \(y = X\beta + u\); (A2) \(\operatorname{rank}(X) = k\); (A3) strict exogeneity, \(\mathbb{E}[u \mid X] = 0\); (A4) spherical errors, \(\operatorname{Var}(u \mid X) = \sigma^2 I_n\) — homoskedastic and mutually uncorrelated. Under (A1)–(A3), \(\mathbb{E}[\hat\beta\mid X] = \beta\); adding (A4),</p>
+$$\operatorname{Var}(\hat\beta \mid X) = \sigma^2 (X'X)^{-1}, \qquad s^2 = \frac{e'e}{n-k} \ \text{ is unbiased for } \sigma^2,$$
+<p>and \(\widehat{\operatorname{Var}}(\hat\beta) = s^2 (X'X)^{-1}\), whose \(j\)-th diagonal entry's square root is the reported standard error of \(\hat\beta_j\). (A4) is exactly what <a href="lesson-06-heteroskedasticity.html">lesson 6</a> relaxes.</p>
+<p><strong>Frisch–Waugh–Lovell.</strong> Partition \(X = [\,X_1 \ \ X_2\,]\) with coefficient blocks \(\beta_1, \beta_2\), and let \(M_2 = I - X_2(X_2'X_2)^{-1}X_2'\) be the residual maker for \(X_2\). Then</p>
+$$\hat\beta_1 = \bigl(\tilde X_1' \tilde X_1\bigr)^{-1}\tilde X_1'\,\tilde y, \qquad \tilde X_1 = M_2 X_1, \quad \tilde y = M_2 y ,$$
+<p>and the residuals from that short regression are numerically identical to the residuals of the full regression. The estimate is exact, not approximate; only the degrees of freedom must be supplied from the full model.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for the matrix form whenever any of the following is true: there are more than two regressors and scalar deviation formulas would become unmanageable; the question asks for a <em>proof</em> rather than a number (unbiasedness, Gauss–Markov, the variance formula and FWL are all one-line matrix arguments and half-page scalar ones); the model includes a block of variables treated together, such as a full set of dummies, industry controls or time effects; or the software is complaining — singular matrices, "matrix not positive definite", absurd standard errors.</p>
+<p>Reach for FWL specifically when: a question asks what happens to a coefficient as controls are added or removed; a design contains many nuisance parameters you do not want to estimate (unit fixed effects in panel data — thousands of dummies replaced by de-meaning); you want to plot a partial relationship honestly (an added-variable plot is \(\tilde y\) against \(\tilde x_1\), and its slope is the multiple-regression coefficient); or you want to understand a variance inflation factor, which is FWL's denominator in disguise.</p>
+
+<h2>Formula / method</h2>
+<div class="box method">
+<p><strong>Running and reading a regression in matrix form.</strong></p>
+<ol>
+<li><strong>Build \(X\) deliberately.</strong> Column of ones first, then one column per regressor. For a categorical variable with \(g\) categories include \(g - 1\) dummies alongside the intercept — including all \(g\) makes the columns add up to the ones column and \(X'X\) singular (the dummy-variable trap).</li>
+<li><strong>Check the rank condition</strong> before anything else: no column an exact combination of the others, and \(n \geq k\) with room to spare.</li>
+<li><strong>Form \(X'X\) (a \(k\times k\) matrix of cross-products) and \(X'y\)</strong>, then <em>solve</em> \(X'X\hat\beta = X'y\) rather than computing an inverse — numerically more stable, and the inverse is needed only for standard errors.</li>
+<li><strong>Residuals and \(s^2\).</strong> \(e = y - X\hat\beta\); check \(X'e = 0\) as an arithmetic audit (with an intercept this includes \(\sum e_i = 0\)). Then \(s^2 = e'e/(n-k)\), dividing by degrees of freedom, not by \(n\).</li>
+<li><strong>Standard errors.</strong> \(\widehat{\operatorname{Var}}(\hat\beta) = s^2(X'X)^{-1}\); \(\operatorname{SE}(\hat\beta_j) = \sqrt{s^2 \bigl[(X'X)^{-1}\bigr]_{jj}}\); then \(t_j = \hat\beta_j/\operatorname{SE}(\hat\beta_j)\) as in <a href="lesson-04-inference.html">lesson 4</a>.</li>
+<li><strong>Partialling out, when the question is about one coefficient.</strong> Regress \(x_1\) on all other regressors, keep residuals \(\tilde x_1\); regress \(y\) on those same regressors, keep residuals \(\tilde y\); then \(\hat\beta_1 = \dfrac{\tilde x_1'\tilde y}{\tilde x_1'\tilde x_1}\), with \(\operatorname{SE}(\hat\beta_1) = \sqrt{s^2/(\tilde x_1'\tilde x_1)}\) using \(s^2\) from the <em>full</em> model.</li>
+<li><strong>Diagnose collinearity</strong> with the same denominator: \(\tilde x_1'\tilde x_1 = \mathrm{SST}_1(1 - R_1^2)\), where \(R_1^2\) is from the auxiliary regression of \(x_1\) on the other regressors. The variance inflation factor is \(\mathrm{VIF}_1 = 1/(1-R_1^2)\), and the standard error is \(\sqrt{\mathrm{VIF}_1}\) times what it would be with orthogonal regressors.</li>
+<li><strong>Interpret.</strong> \(\hat\beta_j\) is the association between \(x_j\) and \(y\) after removing from both what the other regressors explain — causal only if (A3) is credible, which no amount of matrix algebra can establish.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>For a simple regression with \(n\) observations, the design matrix is \(X = [\,\mathbf{1} \ \ x\,]\). Write out \(X'X\) and \(X'y\) in terms of \(\sum x_i\), \(\sum x_i^2\), \(\sum y_i\) and \(\sum x_i y_i\), and by inverting the \(2\times2\) matrix recover the familiar slope formula.</p>
+<details><summary>Check your answer</summary><div>
+<p><em>The cross-product matrices.</em> The \((1,1)\) entry is \(\mathbf{1}'\mathbf{1} = n\); the off-diagonals are \(\mathbf{1}'x = \sum x_i\); the \((2,2)\) entry is \(x'x = \sum x_i^2\). So</p>
+$$X'X = \begin{pmatrix} n & \sum x_i \\ \sum x_i & \sum x_i^2\end{pmatrix}, \qquad X'y = \begin{pmatrix}\sum y_i \\ \sum x_i y_i\end{pmatrix}.$$
+<p><em>The inverse.</em> For a \(2\times2\) matrix, swap the diagonal, negate the off-diagonal, divide by the determinant \(\Delta = n\sum x_i^2 - \bigl(\sum x_i\bigr)^2 = n\sum(x_i - \bar x)^2 = n\,\mathrm{SST}_x\):</p>
+$$(X'X)^{-1} = \frac{1}{\Delta}\begin{pmatrix}\sum x_i^2 & -\sum x_i \\ -\sum x_i & n\end{pmatrix}.$$
+<p><em>The slope.</em> The second row of \((X'X)^{-1}X'y\) is \(\dfrac{-\sum x_i \sum y_i + n\sum x_i y_i}{\Delta} = \dfrac{n\bigl(\sum x_iy_i - n\bar x\bar y\bigr)}{n\,\mathrm{SST}_x} = \dfrac{\sum (x_i - \bar x)(y_i - \bar y)}{\sum (x_i - \bar x)^2}\), which is lesson 2's \(\hat\beta_1 = S_{xy}/S_{xx}\). The matrix formula contains the scalar one as the case \(k = 2\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Derivation 1 — the normal equations by matrix calculus</h2>
+<p>Minimise the sum of squared residuals over all coefficient vectors \(b\):</p>
+$$S(b) = (y - Xb)'(y - Xb) = y'y - y'Xb - b'X'y + b'X'Xb = y'y - 2b'X'y + b'X'Xb ,$$
+<p>where the two middle terms were combined because \(y'Xb\) is a \(1\times1\) matrix and therefore equals its own transpose \(b'X'y\). Now differentiate with respect to the vector \(b\), using the two standard results \(\dfrac{\partial (b'a)}{\partial b} = a\) and \(\dfrac{\partial (b'Ab)}{\partial b} = 2Ab\) for symmetric \(A\) (and \(X'X\) is symmetric, since \((X'X)' = X'X\)):</p>
+$$\frac{\partial S}{\partial b} = -2X'y + 2X'Xb .$$
+<p>Setting the gradient to zero gives the normal equations \(X'X\hat\beta = X'y\), and (A2) makes \(X'X\) invertible, so \(\hat\beta = (X'X)^{-1}X'y\).</p>
+<p><em>Second-order condition.</em> The Hessian is \(\partial^2 S/\partial b\,\partial b' = 2X'X\), and \(X'X\) is positive definite whenever \(X\) has full column rank: for any non-zero vector \(c\), \(c'X'Xc = (Xc)'(Xc) = \lVert Xc\rVert^2 &gt; 0\), the inequality being strict because \(Xc = 0\) with \(c \neq 0\) would mean the columns of \(X\) are linearly dependent. A positive definite Hessian makes \(S\) strictly convex, so the stationary point is the unique global minimum — the same convexity licence the <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">optimisation companion</a> issues in one variable.</p>
+<p><em>What the first-order conditions say.</em> Rewrite \(X'X\hat\beta = X'y\) as \(X'(y - X\hat\beta) = X'e = 0\): the residual vector is orthogonal to every column of \(X\). With an intercept, the first of those \(k\) equations is \(\mathbf{1}'e = \sum_i e_i = 0\) — the residuals sum to zero — and the \(j\)-th is \(\sum_i x_{ij}e_i = 0\). Lesson 2's "algebraic properties of OLS" are the normal equations read one row at a time.</p>
+
+<h2>Derivation 2 — the same answer from geometry</h2>
+<p>The calculus derivation is short but tells you nothing about why the answer looks the way it does. Here is the same result with no differentiation at all.</p>
+<p>The set of fitted-value candidates is \(\mathcal{C}(X) = \{Xb : b \in \mathbb{R}^k\}\), the column space of \(X\) — a \(k\)-dimensional flat subspace of \(\mathbb{R}^n\). Least squares seeks the element of \(\mathcal{C}(X)\) closest to \(y\) in Euclidean distance, since \(S(b) = \lVert y - Xb\rVert^2\). Write any candidate as \(Xb\) and split \(y\) around the orthogonal projection \(\hat y = X\hat\beta\), where \(\hat\beta\) is defined by the orthogonality requirement \(X'(y - \hat y) = 0\):</p>
+$$\lVert y - Xb\rVert^{2} = \lVert (y - \hat y) + (\hat y - Xb)\rVert^{2} = \lVert y - \hat y\rVert^{2} + 2(y-\hat y)'(\hat y - Xb) + \lVert \hat y - Xb\rVert^{2}.$$
+<p>The cross term vanishes: \(\hat y - Xb = X(\hat\beta - b)\) lies in \(\mathcal{C}(X)\), and \((y - \hat y)'X = 0\) by construction. Hence</p>
+$$\lVert y - Xb\rVert^{2} = \lVert y - \hat y\rVert^{2} + \lVert \hat y - Xb\rVert^{2} \;\geq\; \lVert y - \hat y\rVert^{2},$$
+<p>with equality only when \(X(\hat\beta - b) = 0\), that is (full rank) when \(b = \hat\beta\). The orthogonal projection is the unique minimiser. ∎</p>
+<p>This is Pythagoras' theorem, and it also delivers the analysis of variance for free: taking \(b\) to be the coefficient vector of the intercept-only model gives \(\mathrm{SST} = \mathrm{SSE} + \mathrm{SSR}\), which is where \(R^2 = \mathrm{SSE}/\mathrm{SST}\) comes from. Two features of the answer are now explicable rather than memorised: \(X'\) appears because the condition is orthogonality to the columns of \(X\), and \((X'X)^{-1}\) appears because those columns are neither unit-length nor mutually perpendicular, so the raw correlations \(X'y\) must be corrected for the geometry of the regressors.</p>
+
+<h2>The hat matrix and the residual maker</h2>
+<p>Substituting \(\hat\beta\) back gives \(\hat y = X(X'X)^{-1}X'y = Py\) and \(e = y - \hat y = (I - P)y = My\). Both matrices are worth knowing by their properties rather than their entries.</p>
+<p><em>\(P\) is symmetric.</em> \(P' = \bigl[X(X'X)^{-1}X'\bigr]' = X\bigl[(X'X)^{-1}\bigr]'X' = X\bigl[(X'X)'\bigr]^{-1}X' = X(X'X)^{-1}X' = P\), using \((ABC)' = C'B'A'\) and the fact that the inverse of a symmetric matrix is symmetric.</p>
+<p><em>\(P\) is idempotent.</em></p>
+$$PP = X(X'X)^{-1}\underbrace{X'X}_{\text{cancels}}(X'X)^{-1}X' = X(X'X)^{-1}X' = P .$$
+<p>Projecting twice is projecting once: the first projection has already landed the vector in \(\mathcal{C}(X)\), and a vector already in the subspace is its own shadow.</p>
+<p><em>\(M\) is symmetric and idempotent.</em> \(M' = (I-P)' = I - P' = M\), and</p>
+$$MM = (I-P)(I-P) = I - P - P + PP = I - 2P + P = I - P = M .$$
+<p><em>The annihilation properties.</em> \(PX = X(X'X)^{-1}X'X = X\), so \(MX = X - PX = 0\), and therefore \(PM = P(I-P) = P - P = 0\). Two immediate consequences: the residuals of a regression contain none of the regressors' variation, and \(Mu\) is what the residuals actually are, since</p>
+$$e = My = M(X\beta + u) = \underbrace{MX}_{=\,0}\beta + Mu = Mu .$$
+<p>Residuals are the errors with their explainable part removed — which is why \(e'e = u'M'Mu = u'Mu\) and why \(\mathbb{E}[e'e] = \sigma^2\operatorname{tr}(M) = \sigma^2(n-k)\), giving the \(n-k\) divisor in \(s^2\) rather than \(n\). (The trace step uses \(\mathbb{E}[u'Au] = \sigma^2\operatorname{tr}(A)\) for a fixed matrix \(A\) under (A4).)</p>
+<p><em>The traces.</em> Using \(\operatorname{tr}(AB) = \operatorname{tr}(BA)\),</p>
+$$\operatorname{tr}(P) = \operatorname{tr}\bigl(X(X'X)^{-1}X'\bigr) = \operatorname{tr}\bigl((X'X)^{-1}X'X\bigr) = \operatorname{tr}(I_k) = k, \qquad \operatorname{tr}(M) = n - k .$$
+<p>The diagonal entries \(h_{ii}\) of \(P\) are the <strong>leverages</strong>: \(h_{ii}\) is the weight observation \(i\) places on its own fitted value, it satisfies \(0 \le h_{ii} \le 1\), and the leverages sum to \(k\), so the average leverage is \(k/n\). An observation with leverage far above \(k/n\) has unusual regressor values and can move the fit on its own — the quantitative version of "check for influential points" that any careful regression report includes.</p>
+
+<h2>Derivation 3 — unbiasedness and Var(β̂) = σ²(X'X)⁻¹</h2>
+<p><em>Step 1 — the sampling-error representation.</em> Substitute \(y = X\beta + u\) into the estimator:</p>
+$$\hat\beta = (X'X)^{-1}X'(X\beta + u) = \underbrace{(X'X)^{-1}X'X}_{=\,I}\beta + (X'X)^{-1}X'u = \beta + (X'X)^{-1}X'u .$$
+<p>Every property of OLS follows from this line: the estimator is the truth plus a linear function of the unobserved errors.</p>
+<p><em>Step 2 — unbiasedness.</em> Conditioning on \(X\) (so that \((X'X)^{-1}X'\) is a constant matrix) and using (A3):</p>
+$$\mathbb{E}[\hat\beta \mid X] = \beta + (X'X)^{-1}X'\,\mathbb{E}[u\mid X] = \beta + 0 = \beta ,$$
+<p>and the law of iterated expectations gives \(\mathbb{E}[\hat\beta] = \beta\) unconditionally. Note what is doing the work: not the size of the sample, but the exogeneity assumption.</p>
+<p><em>Step 3 — the variance.</em> Write \(A = (X'X)^{-1}X'\), so \(\hat\beta - \beta = Au\). For a constant matrix \(A\) and a random vector \(u\), \(\operatorname{Var}(Au) = A\operatorname{Var}(u)A'\). With (A4), \(\operatorname{Var}(u\mid X) = \sigma^2 I\):</p>
+$$\operatorname{Var}(\hat\beta\mid X) = A(\sigma^2 I)A' = \sigma^2 AA' = \sigma^2 (X'X)^{-1}X'\,X(X'X)^{-1} = \sigma^{2}(X'X)^{-1},$$
+<p>where the middle collapse used \((X'X)^{-1}X'X = I\) and the symmetry of \((X'X)^{-1}\). ∎</p>
+<p><em>Step 4 — reading the formula.</em> Three sources of precision are visible at once. More data: every entry of \(X'X\) grows with \(n\), so the inverse shrinks roughly like \(1/n\) and standard errors like \(1/\sqrt n\). More spread in the regressors: a variable with more variation contributes a larger diagonal entry to \(X'X\), hence a smaller variance — an experiment designer's instruction to spread the treatment levels out. And less noise: \(\sigma^2\) multiplies everything. The off-diagonal entries carry the covariances between coefficient estimates, which is why a coefficient can move when another regressor is added, and why joint hypotheses need the whole matrix rather than individual standard errors — the \(F\)-test's machinery.</p>
+<p><em>Step 5 — the simple-regression special case.</em> From the checkpoint above, \(\bigl[(X'X)^{-1}\bigr]_{22} = n/\Delta = 1/\mathrm{SST}_x\), so \(\operatorname{Var}(\hat\beta_1) = \sigma^2/\sum(x_i-\bar x)^2\) — precisely the formula <a href="lesson-04-inference.html">lesson 4</a> used and this lesson has now derived.</p>
+</div>
+
+<h2>Central worked example — a regression in matrices, by hand</h2>
+<p><strong>Five observations, one regressor. \(x = (1,2,3,4,5)\), \(y = (6,6,8,12,13)\). Compute \(\hat\beta\), the residuals, \(s^2\), the standard errors and \(t\)-statistics entirely in matrix form.</strong> The numbers are chosen so that \((X'X)^{-1}\) has exact one-decimal entries and every step can be checked by eye.</p>
+<p><em>Step 1 — the design matrix.</em> Intercept column first:</p>
+$$X = \begin{pmatrix}1&amp;1\\1&amp;2\\1&amp;3\\1&amp;4\\1&amp;5\end{pmatrix}, \qquad y = \begin{pmatrix}6\\6\\8\\12\\13\end{pmatrix}, \qquad n = 5,\ k = 2 .$$
+<p><em>Step 2 — the cross-product matrices.</em> \(X'X\) collects \(n\), \(\sum x_i = 15\) and \(\sum x_i^2 = 1+4+9+16+25 = 55\); \(X'y\) collects \(\sum y_i = 45\) and \(\sum x_iy_i = 6 + 12 + 24 + 48 + 65 = 155\):</p>
+$$X'X = \begin{pmatrix}5&amp;15\\15&amp;55\end{pmatrix}, \qquad X'y = \begin{pmatrix}45\\155\end{pmatrix}.$$
+<p><em>Step 3 — the inverse.</em> Determinant \(= 5\times55 - 15\times15 = 275 - 225 = 50\). Swap the diagonal, negate the off-diagonal, divide:</p>
+$$(X'X)^{-1} = \frac{1}{50}\begin{pmatrix}55&amp;-15\\-15&amp;5\end{pmatrix} = \begin{pmatrix}1.1&amp;-0.3\\-0.3&amp;0.1\end{pmatrix}.$$
+<p><em>Step 4 — the coefficients.</em></p>
+$$\hat\beta = (X'X)^{-1}X'y = \begin{pmatrix}1.1\times45 - 0.3\times155\\ -0.3\times45 + 0.1\times155\end{pmatrix} = \begin{pmatrix}49.5 - 46.5\\ -13.5 + 15.5\end{pmatrix} = \begin{pmatrix}3\\2\end{pmatrix}.$$
+<p>So \(\hat y_i = 3 + 2x_i\): the intercept is \(3\) and each unit of \(x\) is associated with \(2\) more units of \(y\).</p>
+<p><em>Step 5 — residuals and the orthogonality audit.</em> Fitted values \(\hat y = (5, 7, 9, 11, 13)\), so</p>
+$$e = y - \hat y = (1,\, -1,\, -1,\, 1,\, 0)' .$$
+<p>Audit: \(\sum e_i = 1 - 1 - 1 + 1 + 0 = 0\) ✓ and \(\sum x_i e_i = 1 - 2 - 3 + 4 + 0 = 0\) ✓ — the two normal equations, confirmed arithmetically. Any regression whose residuals fail this check has been computed wrongly.</p>
+<p><em>Step 6 — \(s^2\).</em> \(e'e = 1 + 1 + 1 + 1 + 0 = 4\) and \(n - k = 5 - 2 = 3\), so</p>
+$$s^{2} = \frac{e'e}{n-k} = \frac{4}{3} \approx 1.3333 .$$
+<p><em>Step 7 — standard errors.</em> \(\widehat{\operatorname{Var}}(\hat\beta) = s^2(X'X)^{-1} = \tfrac43\begin{pmatrix}1.1&amp;-0.3\\-0.3&amp;0.1\end{pmatrix} = \begin{pmatrix}1.4667&amp;-0.4\\-0.4&amp;0.1333\end{pmatrix}\), so</p>
+$$\operatorname{SE}(\hat\beta_0) = \sqrt{1.4667} = 1.2111, \qquad \operatorname{SE}(\hat\beta_1) = \sqrt{0.1333} = 0.3651 \quad (\text{4 d.p.}).$$
+<p><em>Step 8 — inference and fit.</em> \(t_1 = 2/0.3651 = 5.477\) against a \(t_3\) critical value of \(3.182\) at 5%, so the slope is distinguishable from zero. The negative off-diagonal entry \(-0.4\) says the two estimates are negatively correlated: samples that produce a steeper slope produce a lower intercept, which is what rotating a fitted line about the point \((\bar x, \bar y)\) does. Fit: \(\mathrm{SST} = \sum(y_i - \bar y)^2\) with \(\bar y = 9\) is \(9+9+1+9+16 = 44\), so \(R^2 = 1 - 4/44 = 10/11 = 0.9091\).</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>With \(x = (0,1,2,3)\) and \(y = (2,4,5,9)\), compute \(X'X\), \((X'X)^{-1}\), \(\hat\beta\), the residuals, \(s^2\) and \(\operatorname{SE}(\hat\beta_1)\).</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Cross-products.</em> \(n = 4\), \(\sum x_i = 6\), \(\sum x_i^2 = 0+1+4+9 = 14\), \(\sum y_i = 20\), \(\sum x_iy_i = 0 + 4 + 10 + 27 = 41\). So \(X'X = \begin{pmatrix}4&amp;6\\6&amp;14\end{pmatrix}\) and \(X'y = \begin{pmatrix}20\\41\end{pmatrix}\).</p>
+<p><em>Inverse.</em> \(\det = 56 - 36 = 20\), so \((X'X)^{-1} = \frac{1}{20}\begin{pmatrix}14&amp;-6\\-6&amp;4\end{pmatrix} = \begin{pmatrix}0.7&amp;-0.3\\-0.3&amp;0.2\end{pmatrix}\).</p>
+<p><em>Coefficients.</em> \(\hat\beta_0 = 0.7(20) - 0.3(41) = 14 - 12.3 = 1.7\); \(\hat\beta_1 = -0.3(20) + 0.2(41) = -6 + 8.2 = 2.2\).</p>
+<p><em>Residuals.</em> Fitted \((1.7,\ 3.9,\ 6.1,\ 8.3)\), so \(e = (0.3,\ 0.1,\ -1.1,\ 0.7)\); check \(\sum e_i = 0\) ✓ and \(\sum x_ie_i = 0 + 0.1 - 2.2 + 2.1 = 0\) ✓.</p>
+<p><em>Variance.</em> \(e'e = 0.09 + 0.01 + 1.21 + 0.49 = 1.8\), \(n - k = 2\), so \(s^2 = 0.9\). Then \(\operatorname{Var}(\hat\beta_1) = 0.9 \times 0.2 = 0.18\) and \(\operatorname{SE}(\hat\beta_1) = \sqrt{0.18} = 0.4243\) (4 d.p.), giving \(t = 2.2/0.4243 = 5.19\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Frisch–Waugh–Lovell, proved</h2>
+<p><strong>Statement.</strong> Partition \(X = [\,X_1\ \ X_2\,]\) so that \(y = X_1\beta_1 + X_2\beta_2 + u\), and let \(M_2 = I - X_2(X_2'X_2)^{-1}X_2'\). Then the OLS estimate of \(\beta_1\) from the full regression equals the OLS estimate from regressing \(M_2y\) on \(M_2X_1\), and the two regressions have identical residuals.</p>
+<p><strong>Proof.</strong> Write the fitted decomposition of the full regression:</p>
+$$y = X_1\hat\beta_1 + X_2\hat\beta_2 + e, \qquad X_1'e = 0, \quad X_2'e = 0 ,$$
+<p>the two orthogonality conditions being the normal equations of the full regression, split by block. Premultiply the whole equation by \(M_2\):</p>
+$$M_2y = M_2X_1\hat\beta_1 + \underbrace{M_2X_2}_{=\,0}\hat\beta_2 + M_2e .$$
+<p>The middle term vanishes because \(M_2\) annihilates the columns of \(X_2\). The last term simplifies: \(M_2 e = e - X_2(X_2'X_2)^{-1}\underbrace{X_2'e}_{=\,0} = e\). So</p>
+$$\tilde y = \tilde X_1\hat\beta_1 + e, \qquad \tilde y = M_2y, \ \ \tilde X_1 = M_2X_1 .$$
+<p>This says \(\hat\beta_1\) and \(e\) satisfy the fitted equation of a regression of \(\tilde y\) on \(\tilde X_1\). It remains to check that \(e\) is orthogonal to \(\tilde X_1\), which makes \(\hat\beta_1\) that regression's OLS estimate by the uniqueness of the normal equations:</p>
+$$\tilde X_1'e = (M_2X_1)'e = X_1'M_2'e = X_1'M_2e = X_1'e = 0 ,$$
+<p>using the symmetry of \(M_2\) and \(M_2e = e\) again. Therefore \(\hat\beta_1 = (\tilde X_1'\tilde X_1)^{-1}\tilde X_1'\tilde y\), and the residuals of the two-step regression are the \(e\) of the full regression, identically. ∎</p>
+<p><strong>Three corollaries worth stating.</strong></p>
+<ul>
+<li><em>Residualising \(y\) is optional.</em> Since \(\tilde X_1'\tilde y = X_1'M_2'M_2 y = X_1'M_2y = \tilde X_1'y\) (idempotence again), regressing the <em>raw</em> \(y\) on \(\tilde X_1\) gives the same coefficient. Residualising both is what makes the added-variable <em>plot</em> honest, since it puts the fitted line through the origin with the right slope.</li>
+<li><em>Standard errors need the full model's degrees of freedom.</em> The two-step regression's SSR is right (it equals \(e'e\)), but its apparent degrees of freedom are wrong: it has not "spent" the parameters used up by \(X_2\). Use \(s^2 = e'e/(n-k)\) with \(k\) counting <em>all</em> regressors, then \(\operatorname{SE}(\hat\beta_1) = \sqrt{s^2/(\tilde X_1'\tilde X_1)}\). A two-step regression run naively in software reports standard errors that are too small, by the factor \(\sqrt{(n-k)/(n-k_1)}\) — negligible with three controls, serious with three hundred fixed effects.</li>
+<li><em>The omitted-variable-bias identity is FWL rearranged.</em> Regressing \(y\) on \(X_1\) alone gives \(\tilde\beta_1 = (X_1'X_1)^{-1}X_1'y\); substituting \(y = X_1\hat\beta_1 + X_2\hat\beta_2 + e\) and using \(X_1'e = 0\) gives \(\tilde\beta_1 = \hat\beta_1 + (X_1'X_1)^{-1}X_1'X_2\,\hat\beta_2 = \hat\beta_1 + \hat\delta\,\hat\beta_2\), where \(\hat\delta\) is the coefficient matrix from regressing the omitted \(X_2\) on the included \(X_1\). That is <a href="lesson-03-multiple-regression-ovb.html">lesson 3</a>'s formula \(\tilde\beta_1 = \hat\beta_1 + \hat\beta_2\hat\delta_1\), now proved for any number of variables on either side.</li>
+</ul>
+</div>
+
+<h2>Worked example — FWL, de-meaning and fixed effects in one calculation</h2>
+<p><strong>Six observations from two firms. \(x_1\) is a firm-level input (say advertising spend, in £100k), \(D\) indicates firm B, and \(y\) is sales. The data are \(x_1 = (1,2,3\,|\,5,6,7)\), \(D = (0,0,0\,|\,1,1,1)\), \(y = (13,12,17\,|\,26,25,30)\). Estimate \(y = \beta_0 + \beta_1 x_1 + \beta_2 D + u\) three ways: by solving the normal equations, by partialling out, and by de-meaning within firms.</strong></p>
+<p><em>Step 1 — the design matrix and the cross-products.</em> \(X = [\,\mathbf{1}\ \ x_1\ \ D\,]\), \(n = 6\), \(k = 3\). The entries of \(X'X\) are: \(\mathbf{1}'\mathbf{1} = 6\); \(\mathbf{1}'x_1 = 1+2+3+5+6+7 = 24\); \(\mathbf{1}'D = 3\); \(x_1'x_1 = 1+4+9+25+36+49 = 124\); \(x_1'D = 5+6+7 = 18\); \(D'D = 3\). And \(X'y\): \(\mathbf{1}'y = 123\); \(x_1'y = 13+24+51+130+150+210 = 578\); \(D'y = 26+25+30 = 81\).</p>
+$$X'X = \begin{pmatrix}6&amp;24&amp;3\\24&amp;124&amp;18\\3&amp;18&amp;3\end{pmatrix}, \qquad X'y = \begin{pmatrix}123\\578\\81\end{pmatrix}.$$
+<p><em>Step 2 — solve the normal equations by elimination</em> (a \(3\times3\) inverse is not needed to get coefficients). The three equations are</p>
+$$6b_0 + 24b_1 + 3b_2 = 123, \qquad 24b_0 + 124b_1 + 18b_2 = 578, \qquad 3b_0 + 18b_1 + 3b_2 = 81 .$$
+<p>Subtract the third from the first: \(3b_0 + 6b_1 = 42\), so \(b_0 + 2b_1 = 14\). Multiply the third by \(8\) and subtract from the second: \((24-24)b_0 + (124-144)b_1 + (18-24)b_2 = 578 - 648\), that is \(-20b_1 - 6b_2 = -70\), so \(10b_1 + 3b_2 = 35\). Divide the third equation by \(3\): \(b_0 + 6b_1 + b_2 = 27\); subtracting \(b_0 + 2b_1 = 14\) gives \(4b_1 + b_2 = 13\), hence \(b_2 = 13 - 4b_1\). Substituting into \(10b_1 + 3b_2 = 35\): \(10b_1 + 39 - 12b_1 = 35\), so \(-2b_1 = -4\) and</p>
+$$\hat\beta_1 = 2, \qquad \hat\beta_2 = 13 - 8 = 5, \qquad \hat\beta_0 = 14 - 4 = 10 .$$
+<p><em>Step 3 — residuals and \(s^2\).</em> Fitted values are \(10 + 2x_1 + 5D\). Firm A (\(D=0\)): \(10+2 = 12\), \(10+4 = 14\), \(10+6 = 16\). Firm B (\(D=1\)): \(10+10+5 = 25\), \(10+12+5 = 27\), \(10+14+5 = 29\). Then</p>
+$$e = (13-12,\ 12-14,\ 17-16,\ 26-25,\ 25-27,\ 30-29) = (1,\, -2,\, 1,\, 1,\, -2,\, 1)' .$$
+<p>Audit: \(\sum e_i = 0\) ✓; \(\sum x_{1i}e_i = 1 - 4 + 3 + 5 - 12 + 7 = 0\) ✓; \(\sum D_ie_i = 1 - 2 + 1 = 0\) ✓. All three normal equations hold. \(e'e = 1+4+1+1+4+1 = 12\), \(n-k = 3\), so \(s^2 = 4\).</p>
+<p><em>Step 4 — the same \(\hat\beta_1\) by partialling out.</em> Take \(X_2 = [\,\mathbf{1}\ \ D\,]\) as the block to remove. Regressing any variable on a constant and a group dummy fits the <em>group mean</em>, so \(M_2\) subtracts group means — de-meaning within firms.</p>
+<ul>
+<li>Firm means of \(x_1\): \((1+2+3)/3 = 2\) and \((5+6+7)/3 = 6\). Residuals \(\tilde x_1 = (-1, 0, 1\,|\,-1, 0, 1)\).</li>
+<li>Firm means of \(y\): \((13+12+17)/3 = 14\) and \((26+25+30)/3 = 27\). Residuals \(\tilde y = (-1, -2, 3\,|\,-1, -2, 3)\).</li>
+</ul>
+<p>Now the one-variable regression through the origin:</p>
+$$\hat\beta_1 = \frac{\tilde x_1'\tilde y}{\tilde x_1'\tilde x_1} = \frac{(-1)(-1) + 0 + (1)(3) + (-1)(-1) + 0 + (1)(3)}{1 + 0 + 1 + 1 + 0 + 1} = \frac{1 + 3 + 1 + 3}{4} = \frac{8}{4} = 2 \ \checkmark$$
+<p>Identical to Step 2, as FWL promises — and obtained without touching the intercept or the firm effect.</p>
+<p><em>Step 5 — the residuals match too.</em> Second-stage residuals are \(\tilde y - 2\tilde x_1 = (-1+2,\ -2-0,\ 3-2,\ -1+2,\ -2-0,\ 3-2) = (1, -2, 1, 1, -2, 1)\), which is exactly the \(e\) of Step 3 ✓.</p>
+<p><em>Step 6 — the standard error, with the degrees-of-freedom trap.</em> The correct standard error uses the full model's \(s^2 = 4\):</p>
+$$\operatorname{SE}(\hat\beta_1) = \sqrt{\frac{s^2}{\tilde x_1'\tilde x_1}} = \sqrt{\frac{4}{4}} = 1 .$$
+<p>A naive second-stage regression would divide \(e'e = 12\) by its own apparent degrees of freedom \(6 - 1 = 5\), giving \(s^2 = 2.4\) and \(\operatorname{SE} = \sqrt{2.4/4} = 0.7746\) — understated by 23%, because the two-step procedure has quietly used up two more parameters (the intercept and the firm effect) than it admits to.</p>
+<p><em>Step 7 — what this says about panel data.</em> The firm dummy \(D\) is a fixed effect. FWL has now shown that estimating it explicitly and de-meaning within firms give the identical slope. With two firms the choice is cosmetic; with 5,000 firms it is the difference between inverting a \(5{,}002 \times 5{,}002\) matrix and subtracting 5,000 group means, which is why every panel-data package implements the within transformation. The cost is also visible: only <em>within-firm</em> variation identifies \(\hat\beta_1\), since between-firm differences were removed with the means. A regressor that never changes within a firm — an industry code, a country of incorporation — becomes exactly zero after de-meaning, its coefficient is not identified, and no software can rescue it. That is the standard limitation of fixed-effects estimation, and FWL makes it arithmetic rather than folklore.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two firms again: \(x = (2,4,6\,|\,3,5,7)\), \(D = (0,0,0\,|\,1,1,1)\), \(y = (12,15,24\,|\,19,22,31)\). Use de-meaning to find \(\hat\beta_1\), then find \(\operatorname{SE}(\hat\beta_1)\) given that the full-model residual sum of squares is \(12\).</p>
+<details><summary>Check your answer</summary><div>
+<p><em>De-mean.</em> Firm means of \(x\): \(4\) and \(5\); of \(y\): \((12+15+24)/3 = 17\) and \((19+22+31)/3 = 24\). So \(\tilde x = (-2, 0, 2\,|\,-2, 0, 2)\) and \(\tilde y = (-5, -2, 7\,|\,-5, -2, 7)\).</p>
+<p><em>Slope.</em> \(\tilde x'\tilde y = 10 + 0 + 14 + 10 + 0 + 14 = 48\) and \(\tilde x'\tilde x = 4+0+4+4+0+4 = 16\), so \(\hat\beta_1 = 48/16 = 3\).</p>
+<p><em>Standard error.</em> \(k = 3\) (intercept, \(x\), \(D\)), so \(s^2 = 12/(6-3) = 4\) and \(\operatorname{SE}(\hat\beta_1) = \sqrt{4/16} = 0.5\). The \(t\)-statistic is \(3/0.5 = 6\) on 3 degrees of freedom.</p>
+<p><em>Check the rest if you wish.</em> The full model is \(\hat y = 5 + 3x + 4D\), with residuals \((1,-2,1,1,-2,1)\) summing to zero within each firm.</p>
+</div></details>
+</div>
+
+<h2>Multicollinearity, read through FWL</h2>
+<p>The variance formula and FWL together explain the most common practical complaint about regression output. Apply FWL to a single regressor \(x_j\), partialling out everything else, so that \(\hat\beta_j\) is a one-variable regression on the residuals \(\tilde x_j\). Its variance is therefore the simple-regression variance with \(\tilde x_j\) in place of \(x_j\):</p>
+$$\operatorname{Var}(\hat\beta_j) = \frac{\sigma^{2}}{\tilde x_j'\tilde x_j} = \frac{\sigma^{2}}{\mathrm{SST}_j\,\bigl(1 - R_j^{2}\bigr)} ,$$
+<p>where \(\mathrm{SST}_j = \sum_i (x_{ij}-\bar x_j)^2\) and \(R_j^2\) is the \(R^2\) of the auxiliary regression of \(x_j\) on all the other regressors — the step from \(\tilde x_j'\tilde x_j\) to \(\mathrm{SST}_j(1-R_j^2)\) being the definition of \(R^2\) applied to that auxiliary regression (residual sum of squares equals total times one minus \(R^2\)).</p>
+<p>Read it. The precision of \(\hat\beta_j\) depends on how much of \(x_j\) is <em>left over</em> after the other regressors have taken their share. The multiplier</p>
+$$\mathrm{VIF}_j = \frac{1}{1-R_j^{2}}$$
+<p>is the <strong>variance inflation factor</strong>, and \(\sqrt{\mathrm{VIF}_j}\) is the factor by which the standard error exceeds what it would have been had \(x_j\) been orthogonal to the others. Some benchmarks, each a direct calculation: \(R_j^2 = 0.5\) gives \(\mathrm{VIF} = 2\) and a standard error \(1.41\) times larger; \(R_j^2 = 0.9\) gives \(\mathrm{VIF} = 10\) and a factor of \(3.16\); \(R_j^2 = 0.99\) gives \(\mathrm{VIF} = 100\) and a factor of \(10\). The rule of thumb that a VIF above 10 deserves attention is the point at which standard errors have tripled.</p>
+<p>Three consequences follow, and none of them is that multicollinearity is a violation of an assumption. <em>Nothing is biased</em>: (A1)–(A4) say nothing about correlation among regressors, so \(\hat\beta\) remains unbiased and the reported standard errors remain correct — they are honestly large. <em>Predictions are unaffected</em>: the fitted values live in the column space, which is unchanged by how its spanning columns are correlated, so a collinear model forecasts as well as any other. <em>Only individual coefficients suffer</em>: the data cannot separate the effects of variables that move together, and a joint \(F\)-test of both may reject decisively while neither \(t\)-statistic does — the classic symptom. Perfect collinearity is the different, fatal case: \(R_j^2 = 1\), the denominator is exactly zero, \(X'X\) is singular, and the coefficients do not exist as unique numbers. That is what the dummy-variable trap produces, and it is a modelling error rather than a data problem.</p>
+
+<h2>Python: OLS from the matrix formula, FWL verified, and collinearity in action</h2>
+<p>Four blocks, executed in page order; later blocks may use names from earlier ones. The library check here is <code>numpy.linalg.lstsq</code>, which solves the least-squares problem by singular-value decomposition rather than by forming the normal equations — an independent route to the same estimate, so agreement is genuine confirmation. If you have <code>statsmodels</code> installed, <code>sm.OLS(y, X).fit().params</code> solves the identical minimisation problem and must agree to numerical precision; nothing below depends on it, so every output on this page reproduces with <code>numpy</code> alone.</p>
+<p><strong>Block 1 — OLS from the formula, on the hand-computed data.</strong></p>
+<pre><code>import numpy as np
+
+def ols(X, y):
+    """OLS by the matrix formula: b = (X'X)^-1 X'y, with residuals, s^2 and
+    the classical covariance matrix s^2 (X'X)^-1."""
+    XtX = X.T @ X
+    b = np.linalg.solve(XtX, X.T @ y)     # solve the normal equations; do not form the inverse
+    resid = y - X @ b
+    n, k = X.shape
+    s2 = resid @ resid / (n - k)
+    V = s2 * np.linalg.inv(XtX)
+    return b, resid, s2, V
+
+x1 = np.array([1.0, 2, 3, 5, 6, 7])
+D  = np.array([0.0, 0, 0, 1, 1, 1])          # group dummy: the "firm B" indicator
+y  = np.array([13.0, 12, 17, 26, 25, 30])
+X  = np.column_stack([np.ones(6), x1, D])    # design matrix, intercept column first
+
+b, resid, s2, V = ols(X, y)
+print("coefficients    :", np.round(b, 10))
+print("residuals       :", np.round(resid, 10))
+print("SSR =", round(resid @ resid, 6), "  df =", X.shape[0] - X.shape[1], "  s^2 =", round(s2, 6))
+print("standard errors :", np.round(np.sqrt(np.diag(V)), 6))
+
+# Independent cross-check: numpy's least-squares solver uses an SVD rather than
+# the normal equations, so agreement is confirmation, not a tautology.
+b_svd = np.linalg.lstsq(X, y, rcond=None)[0]
+print("agrees with np.linalg.lstsq to 1e-10 :", bool(np.max(np.abs(b - b_svd)) &lt; 1e-10))
+
+print("X'X =\n", X.T @ X)
+print("X'y =", X.T @ y)
+print("residual orthogonality X'e :", np.round(X.T @ resid, 10))</code></pre>
+<pre class="expected-output">coefficients    : [10.  2.  5.]
+residuals       : [ 1. -2.  1.  1. -2.  1.]
+SSR = 12.0   df = 3   s^2 = 4.0
+standard errors : [2.309401 1.       4.320494]
+agrees with np.linalg.lstsq to 1e-10 : True
+X'X =
+ [[  6.  24.   3.]
+ [ 24. 124.  18.]
+ [  3.  18.   3.]]
+X'y = [123. 578.  81.]
+residual orthogonality X'e : [0. 0. 0.]</pre>
+<p>Every number matches the hand computation above: the coefficients \((10, 2, 5)\), the residual vector, \(s^2 = 4\), and \(\operatorname{SE}(\hat\beta_1) = 1\) exactly as the FWL route gave. The final line is the orthogonality audit performed in code, and it is the single cheapest regression diagnostic there is.</p>
+<p><strong>Block 2 — FWL on a larger, noisy design.</strong> The six-observation example is too tidy to be persuasive. Here the theorem is checked on 200 observations with three correlated controls, where nothing cancels by construction.</p>
+<pre><code>rng = np.random.default_rng(20260804)
+
+na = 200
+xa = rng.normal(size=na)                              # the regressor of interest
+Ca = rng.normal(size=(na, 3)) + 0.5 * xa[:, None]     # three controls, correlated with xa
+ua = rng.normal(scale=2.0, size=na)
+ya = 1.0 + 2.0 * xa + Ca @ np.array([0.5, -1.0, 0.3]) + ua
+
+Xa = np.column_stack([np.ones(na), xa, Ca])
+b_full = np.linalg.solve(Xa.T @ Xa, Xa.T @ ya)
+print("full regression, coefficient on xa :", round(b_full[1], 12))
+
+# Frisch-Waugh-Lovell: partial the OTHER regressors out of both y and xa,
+# then run the one-variable regression on what is left.
+Wa = np.column_stack([np.ones(na), Ca])               # everything except xa
+
+def residualise(v, W):
+    return v - W @ np.linalg.lstsq(W, v, rcond=None)[0]
+
+xa_t = residualise(xa, Wa)
+ya_t = residualise(ya, Wa)
+b_fwl = (xa_t @ ya_t) / (xa_t @ xa_t)
+print("FWL two-step estimate              :", round(b_fwl, 12))
+print("identical to 1e-10                 :", bool(abs(b_full[1] - b_fwl) &lt; 1e-10))
+
+# FWL also says the residuals agree, which is why SSR and R^2 are preserved.
+resid_full = ya - Xa @ b_full
+resid_fwl  = ya_t - b_fwl * xa_t
+print("residual vectors agree to 1e-10    :", bool(np.max(np.abs(resid_full - resid_fwl)) &lt; 1e-10))
+
+# Residualising y is optional: raw y on residualised xa gives the same slope.
+print("raw y on residualised xa           :", round((xa_t @ ya) / (xa_t @ xa_t), 12))
+
+# Standard errors: the second stage must borrow the FULL model's degrees of freedom.
+ka = Xa.shape[1]
+s2_correct = resid_full @ resid_full / (na - ka)
+se_correct = np.sqrt(s2_correct / (xa_t @ xa_t))
+se_naive = np.sqrt((resid_fwl @ resid_fwl / (na - 1)) / (xa_t @ xa_t))
+print(f"correct SE (df = n - k = {na-ka}) : {se_correct:.6f}")
+print(f"naive   SE (df = n - 1 = {na-1}) : {se_naive:.6f}   -&gt; understated by {100*(1-se_naive/se_correct):.2f}%")</code></pre>
+<pre class="expected-output">full regression, coefficient on xa : 2.047035949995
+FWL two-step estimate              : 2.047035949995
+identical to 1e-10                 : True
+residual vectors agree to 1e-10    : True
+raw y on residualised xa           : 2.047035949995
+correct SE (df = n - k = 195) : 0.187071
+naive   SE (df = n - 1 = 199) : 0.185181   -&gt; understated by 1.01%</pre>
+<p>The two estimates agree to all twelve printed digits — this is an identity, not an approximation, and the only thing standing between the two-step route and the full regression is the degrees-of-freedom correction, worth 1.01% here with three controls and worth a great deal more with hundreds of fixed effects, since the ratio is \(\sqrt{(n-1)/(n-k)}\).</p>
+<p><strong>Block 3 — the variance formula, checked by Monte Carlo.</strong> \(\operatorname{Var}(\hat\beta) = \sigma^2(X'X)^{-1}\) is a claim about repeated samples, so the honest check is to take repeated samples: hold the design fixed, redraw the errors 40,000 times, and compare the measured covariance matrix of the estimates with the formula.</p>
+<pre><code>rng3 = np.random.default_rng(11)
+
+n3, sigma = 50, 3.0
+X3 = np.column_stack([np.ones(n3), rng3.normal(size=n3), rng3.uniform(0, 4, n3)])
+beta = np.array([1.0, 2.0, -0.5])
+XtX_inv = np.linalg.inv(X3.T @ X3)
+
+reps = 40000
+draws = np.empty((reps, 3))
+for r in range(reps):
+    yr = X3 @ beta + rng3.normal(scale=sigma, size=n3)
+    draws[r] = np.linalg.solve(X3.T @ X3, X3.T @ yr)
+
+print("mean of b over 40,000 samples :", np.round(draws.mean(axis=0), 4), " (true beta =", beta, ")")
+print()
+print("Var(b) from the formula sigma^2 (X'X)^-1 :")
+print(np.round(sigma ** 2 * XtX_inv, 5))
+print("Var(b) measured across the 40,000 samples :")
+print(np.round(np.cov(draws, rowvar=False), 5))</code></pre>
+<pre class="expected-output">mean of b over 40,000 samples : [ 1.0034  2.002  -0.5008]  (true beta = [ 1.   2.  -0.5] )
+
+Var(b) from the formula sigma^2 (X'X)^-1 :
+[[ 0.57434 -0.04787 -0.22452]
+ [-0.04787  0.26453  0.0452 ]
+ [-0.22452  0.0452   0.12908]]
+Var(b) measured across the 40,000 samples :
+[[ 0.57797 -0.04536 -0.22491]
+ [-0.04536  0.2665   0.04503]
+ [-0.22491  0.04503  0.12912]]</pre>
+<p>The average estimate sits on the true \(\beta\) to three decimal places (unbiasedness), and every entry of the measured covariance matrix agrees with \(\sigma^2(X'X)^{-1}\) to within Monte Carlo error of order \(1/\sqrt{40{,}000}\) — including the off-diagonal covariances, which are the part a scalar treatment never shows you.</p>
+<p><strong>Block 4 — collinearity, VIF and the condition number.</strong> Two regressors are generated with a controlled correlation; everything else is held fixed.</p>
+<pre><code>rng4 = np.random.default_rng(2026)
+
+n4, sigma4 = 200, 1.0
+z1 = rng4.normal(size=n4)
+
+print("  corr(x1,x2)      VIF    SE(b1)   SE ratio vs independent   cond(X'X)")
+base = None
+for rho in [0.0, 0.5, 0.9, 0.99, 0.9999]:
+    z2 = rho * z1 + np.sqrt(1 - rho ** 2) * rng4.normal(size=n4)
+    Xc = np.column_stack([np.ones(n4), z1, z2])
+    yc = Xc @ np.array([1.0, 2.0, 1.0]) + rng4.normal(scale=sigma4, size=n4)
+    bc = np.linalg.solve(Xc.T @ Xc, Xc.T @ yc)
+    ec = yc - Xc @ bc
+    Vc = (ec @ ec / (n4 - 3)) * np.linalg.inv(Xc.T @ Xc)
+    se1 = np.sqrt(Vc[1, 1])
+    # R^2 of the auxiliary regression of x1 on the others -- FWL's own quantity
+    Wc = np.column_stack([np.ones(n4), z2])
+    r = z1 - Wc @ np.linalg.lstsq(Wc, z1, rcond=None)[0]
+    R2_aux = 1 - (r @ r) / ((z1 - z1.mean()) @ (z1 - z1.mean()))
+    vif = 1 / (1 - R2_aux)
+    if base is None:
+        base = se1
+    print(f"{np.corrcoef(z1, z2)[0,1]:&gt;12.4f} {vif:&gt;8.2f} {se1:&gt;9.4f} {se1/base:&gt;21.2f} {np.linalg.cond(Xc.T @ Xc):&gt;14.3e}")</code></pre>
+<pre class="expected-output">  corr(x1,x2)      VIF    SE(b1)   SE ratio vs independent   cond(X'X)
+      0.0416     1.00    0.0696                  1.00      1.272e+00
+      0.5292     1.39    0.0797                  1.15      3.381e+00
+      0.9292     7.32    0.1791                  2.57      2.747e+01
+      0.9917    60.43    0.5343                  7.68      2.413e+02
+      0.9999  7133.74    5.3950                 77.50      2.875e+04</pre>
+<p>The standard error on \(\hat\beta_1\) rises from \(0.0696\) to \(5.3950\) — a factor of 77 — while nothing about the true model has changed. The predicted factor is \(\sqrt{\mathrm{VIF}}\), and \(\sqrt{7133.74} = 84.5\) against the realised \(77.5\): the two differ because \(s^2\) and the sample variance of \(z_1\) also fluctuate from design to design, but the mechanism is unmistakable. The condition number of \(X'X\) rises in step and is the diagnostic a numerical analyst would quote — a large condition number means the matrix is close to singular, so its inverse is both enormous and delicately dependent on the data.</p>
+<p><strong>A debugging task.</strong> The function below is meant to reproduce the six-observation fixed-effects regression, but it returns a slope of \(5.75\) and a "firm B effect" of \(-7.5\), and its residuals do not sum to zero. It contains one bug. Find it before reading the answer, and predict which of the printed diagnostics would have exposed it first.</p>
+<pre><code>def ols_broken(x1, D, y):
+    X = np.column_stack([x1, D])          # build the design matrix
+    b = np.linalg.solve(X.T @ X, X.T @ y)
+    e = y - X @ b
+    return b, e, e.sum()
+
+b_bad, e_bad, s_bad = ols_broken(x1, D, y)
+print("coefficients:", b_bad)
+print("SSR:", e_bad @ e_bad, "  sum of residuals:", s_bad)</code></pre>
+<details class="solution"><summary>The bug, and what it costs</summary>
+<p><strong>The bug:</strong> the design matrix has no intercept column. The line should be <code>X = np.column_stack([np.ones(len(y)), x1, D])</code>. Everything else in the function is correct, which is what makes the failure hard to see: no exception is raised and the output looks like a regression.</p>
+<p><strong>What it costs.</strong> Forcing the fitted plane through the origin gives \(\hat\beta_1 = 5.75\) instead of \(2\), a "firm B effect" of \(-7.5\) instead of \(+5\) — the wrong sign as well as the wrong size — and a residual sum of squares printed as \(87.00000000000004\) against the correct \(12\). The intercept was carrying a level of \(10\), and with no column to hold it the slope is dragged upwards to make the line pass near the origin.</p>
+<p><strong>Which diagnostic exposes it.</strong> The residual sum, printed as \(7.5\) (to floating-point precision, <code>7.499999999999995</code>) rather than \(0\). With an intercept in the model the first normal equation is \(\mathbf{1}'e = 0\), so residuals that do not sum to zero prove that no intercept was fitted (or that the arithmetic is wrong). This is why the orthogonality audit \(X'e = 0\) belongs in every regression routine you write: it is three lines, it costs nothing, and it catches the most common design-matrix error there is.</p>
+<p><strong>The mirror-image error</strong> is the <em>dummy-variable trap</em>: including an intercept <em>and</em> dummies for every category. With <code>D_A = 1 - D</code> added as a fourth column, the columns satisfy \(\mathbf{1} = D + D_A\) exactly, \(X'X\) is singular (its determinant is zero to machine precision), and <code>np.linalg.solve</code> raises <code>LinAlgError: Singular matrix</code>. Notably <code>np.linalg.lstsq</code> does <em>not</em> raise: it returns the minimum-norm solution \((8.3333,\ 2,\ 6.6667,\ 1.6667)\), in which the slope on \(x_1\) is still exactly \(2\) — because the slope is identified even though the intercepts are not — while the three level terms are one arbitrary choice from infinitely many that fit equally well. A package that silently returns numbers where the model is unidentified is a good reason to check the rank condition yourself.</p>
+</details>
+
+<h2>Common mistake</h2>
+<div class="box trap">
+<p><strong>Treating "controlling for" as a causal guarantee.</strong> FWL says precisely what a control does: it strips from your regressor the variation the control explains, and the coefficient is computed from the remainder. It does not say that the remaining variation is as-good-as-random. If an unobserved confounder still moves with the leftover part of \(x_1\), the estimate is still biased — the omitted-variable-bias identity derived above quantifies by how much. Adding controls can also make matters worse: conditioning on a variable that is itself an <em>outcome</em> of the treatment removes part of the effect you are trying to measure (over-controlling), and conditioning on a common consequence of the treatment and the outcome creates a spurious association where none existed (collider bias, foreshadowed in <a href="lesson-08-causality-preview.html">lesson 8</a>). Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reporting the second-stage standard error from a partialling-out regression.</strong> The FWL coefficient is exact; the FWL standard error, taken naively from a second-stage regression, is too small, because that regression does not know it has already spent \(k - k_1\) parameters. Use \(s^2 = e'e/(n-k)\) from the full model. The same arithmetic explains why the "within" estimator in panel data must count the group means it removed as estimated parameters — de-meaning \(g\) groups costs \(g\) degrees of freedom, and packages that forget this report standard errors that are too small by \(\sqrt{(n-k_1)/(n-k)}\). Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Computing \((X'X)^{-1}\) when you wanted to solve a linear system.</strong> Mathematically \(\hat\beta = (X'X)^{-1}X'y\); numerically, forming the inverse and multiplying loses accuracy, and on an ill-conditioned design it can lose a great deal. Solve \(X'X\hat\beta = X'y\) instead (<code>np.linalg.solve</code>), or bypass the normal equations altogether with a least-squares solver (<code>np.linalg.lstsq</code>, which uses the SVD and is the more accurate route when \(X'X\) is close to singular). Keep the explicit inverse for the covariance matrix, where the whole matrix is genuinely wanted. Mistake-pattern id: <code>code-syntax</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The causal misreading is the deepest of the three, and it happens because the algebra is so satisfying. FWL gives a precise, provable statement — the coefficient is a regression on the leftover variation — and precision in one place is readily mistaken for authority in another. The habit that fixes it is to keep the matrix results and the identification argument in separate paragraphs: matrix algebra determines <em>what number the estimator produces</em>; only an argument about \(\mathbb{E}[u \mid X]\) determines <em>what that number means</em>. When you write up a regression, force yourself to name the assumption in a sentence beginning "this coefficient is causal only if…", and see whether you believe the sentence.</p>
+<p>The degrees-of-freedom slip is a bookkeeping error with a memorable cause: the two-step procedure looks like one regression to the software and two to the mathematics. Self-detection is direct — compare your standard error with the one from the full regression on a small example, as the worked example above does (1 versus 0.7746), and if you cannot run the full regression because there are too many fixed effects, count the parameters by hand and apply the correction explicitly.</p>
+<p>The numerical mistake is the least consequential and the easiest to fix, but it has a diagnostic value beyond itself: if forming the inverse and solving the system give visibly different answers, the design matrix is ill-conditioned, and that is worth knowing regardless of which answer you keep. Make the condition number of \(X'X\), or equivalently the largest VIF, a standard line of your regression output. Mistake-pattern ids to log: <code>causal-misinterpretation</code>, <code>conditions-ignored</code> and <code>code-syntax</code> respectively.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Design matrix built with an intercept column first; \(g-1\) dummies per \(g\)-category variable; rank condition checked (\(n \ge k\), no exact linear dependence).</li>
+<li>Coefficients from solving \(X'X\hat\beta = X'y\), not from an explicit inverse; the inverse kept for the covariance matrix.</li>
+<li>Orthogonality audit run: \(X'e = 0\), which with an intercept includes \(\sum e_i = 0\).</li>
+<li>\(s^2 = e'e/(n-k)\) with \(k\) counting every column of \(X\); standard errors from \(\sqrt{s^2[(X'X)^{-1}]_{jj}}\).</li>
+<li>For a single coefficient, FWL available as a route and as an explanation: partial the others out of \(x_j\) and of \(y\), regress leftovers on leftovers, then borrow \(s^2\) from the full model.</li>
+<li>De-meaning within groups recognised as a full set of group dummies; the loss of between-group variation stated, and time-invariant regressors acknowledged as unidentified.</li>
+<li>Collinearity diagnosed with \(\mathrm{VIF}_j = 1/(1-R_j^2)\) or the condition number of \(X'X\); reported as imprecision, not as bias.</li>
+<li>Interpretation sentence written with its identification assumption attached.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>For \(x = (0,1,2,3)\) and \(y = (2,4,5,9)\): construct \(X\), compute \(X'X\), \((X'X)^{-1}\), \(\hat\beta\), the residual vector, \(s^2\), both standard errors and \(R^2\), and verify the two normal equations arithmetically.</li>
+<li>Prove that \(M = I - X(X'X)^{-1}X'\) is symmetric and idempotent, that \(MX = 0\), and hence that the OLS residuals satisfy \(e = Mu\). Deduce \(e'e = u'Mu\) and explain in one sentence why \(\mathbb{E}[e'e] = \sigma^2(n-k)\) rather than \(\sigma^2 n\).</li>
+<li>Two firms, three observations each: \(x = (2,4,6\,|\,3,5,7)\), \(D = (0,0,0\,|\,1,1,1)\), \(y = (12,15,24\,|\,19,22,31)\). (a) Estimate \(\beta_1\) by de-meaning within firms. (b) Given that the full-model residual vector is \((1,-2,1,1,-2,1)\), compute \(s^2\) and \(\operatorname{SE}(\hat\beta_1)\). (c) State what would happen to a regressor that took the same value for all three observations of each firm, and why.</li>
+<li>A researcher regresses \(y\) on \(x_1\) and \(x_2\) with \(n = 100\). The auxiliary regression of \(x_1\) on \(x_2\) has \(R_1^2 = 0.96\), and \(\mathrm{SST}_1 = 250\) with \(s^2 = 4\). (a) Compute \(\tilde x_1'\tilde x_1\), \(\operatorname{Var}(\hat\beta_1)\), \(\operatorname{SE}(\hat\beta_1)\) and \(\mathrm{VIF}_1\). (b) What would the standard error have been had \(x_1\) been orthogonal to \(x_2\)? (c) The researcher proposes dropping \(x_2\) to "fix the multicollinearity". Give the argument for and against, in terms of the OVB identity.</li>
+<li>Prove the Frisch–Waugh–Lovell theorem for the special case \(X_2 = \mathbf{1}\) (a constant only), and interpret the result. Then use it to show that the simple-regression slope can be written \(\hat\beta_1 = \dfrac{\tilde x'y}{\tilde x'\tilde x}\) with \(\tilde x = x - \bar x\mathbf{1}\).</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1 — a full regression in matrices</summary>
+<p><em>Design and cross-products.</em> \(X = \begin{pmatrix}1&amp;0\\1&amp;1\\1&amp;2\\1&amp;3\end{pmatrix}\), so \(X'X = \begin{pmatrix}4&amp;6\\6&amp;14\end{pmatrix}\) (entries \(n = 4\), \(\sum x_i = 6\), \(\sum x_i^2 = 14\)) and \(X'y = \begin{pmatrix}20\\41\end{pmatrix}\) (entries \(\sum y_i = 2+4+5+9 = 20\), \(\sum x_iy_i = 0+4+10+27 = 41\)).</p>
+<p><em>Inverse.</em> \(\det = 4(14) - 6(6) = 56 - 36 = 20\); \((X'X)^{-1} = \frac{1}{20}\begin{pmatrix}14&amp;-6\\-6&amp;4\end{pmatrix} = \begin{pmatrix}0.7&amp;-0.3\\-0.3&amp;0.2\end{pmatrix}\).</p>
+<p><em>Coefficients.</em> \(\hat\beta_0 = 0.7(20) + (-0.3)(41) = 14 - 12.3 = 1.7\); \(\hat\beta_1 = (-0.3)(20) + 0.2(41) = -6 + 8.2 = 2.2\). Fitted line \(\hat y = 1.7 + 2.2x\).</p>
+<p><em>Residuals and audit.</em> Fitted \((1.7, 3.9, 6.1, 8.3)\); \(e = (0.3, 0.1, -1.1, 0.7)\). Normal equation 1: \(\sum e_i = 0.3+0.1-1.1+0.7 = 0\) ✓. Normal equation 2: \(\sum x_ie_i = 0(0.3) + 1(0.1) + 2(-1.1) + 3(0.7) = 0 + 0.1 - 2.2 + 2.1 = 0\) ✓.</p>
+<p><em>\(s^2\) and standard errors.</em> \(e'e = 0.09+0.01+1.21+0.49 = 1.8\); \(n-k = 2\); \(s^2 = 0.9\). Then \(\widehat{\operatorname{Var}}(\hat\beta) = 0.9\begin{pmatrix}0.7&amp;-0.3\\-0.3&amp;0.2\end{pmatrix} = \begin{pmatrix}0.63&amp;-0.27\\-0.27&amp;0.18\end{pmatrix}\), so \(\operatorname{SE}(\hat\beta_0) = \sqrt{0.63} = 0.7937\) and \(\operatorname{SE}(\hat\beta_1) = \sqrt{0.18} = 0.4243\) (4 d.p.). The slope's \(t\)-statistic is \(2.2/0.4243 = 5.19\) on 2 degrees of freedom.</p>
+<p><em>Fit.</em> \(\bar y = 5\), \(\mathrm{SST} = 9 + 1 + 0 + 16 = 26\), so \(R^2 = 1 - 1.8/26 = 0.9308\) (4 d.p.).</p>
+</details>
+
+<details class="solution"><summary>Solution 2 — properties of the residual maker</summary>
+<p><em>Symmetry.</em> \(M' = (I - P)' = I' - P'\). And \(P' = \bigl[X(X'X)^{-1}X'\bigr]' = (X')'\bigl[(X'X)^{-1}\bigr]'X' = X\bigl[(X'X)'\bigr]^{-1}X'\), using \((ABC)' = C'B'A'\) and the fact that transposing an inverse is inverting a transpose. Since \((X'X)' = X'(X')' = X'X\), this is \(X(X'X)^{-1}X' = P\). Hence \(M' = I - P = M\).</p>
+<p><em>Idempotence.</em> \(MM = (I-P)(I-P) = I - P - P + PP\). And \(PP = X(X'X)^{-1}(X'X)(X'X)^{-1}X' = X(X'X)^{-1}X' = P\), the inner \(X'X\) cancelling one inverse. So \(MM = I - 2P + P = I - P = M\).</p>
+<p><em>\(MX = 0\).</em> \(PX = X(X'X)^{-1}X'X = X\,I = X\), so \(MX = X - PX = X - X = 0\).</p>
+<p><em>\(e = Mu\).</em> The residuals are \(e = y - X\hat\beta = y - Py = My\). Substituting \(y = X\beta + u\): \(e = M(X\beta + u) = (MX)\beta + Mu = 0 + Mu = Mu\).</p>
+<p><em>\(e'e = u'Mu\).</em> \(e'e = (Mu)'(Mu) = u'M'Mu = u'MMu = u'Mu\), using symmetry then idempotence.</p>
+<p><em>Why \(n-k\).</em> Taking expectations, \(\mathbb{E}[u'Mu] = \sigma^2\operatorname{tr}(M) = \sigma^2(n-k)\), because \(\operatorname{tr}(M) = \operatorname{tr}(I_n) - \operatorname{tr}(P) = n - k\). In words: the residual vector is not free to point anywhere in \(\mathbb{R}^n\) — it is confined to the \((n-k)\)-dimensional space orthogonal to the columns of \(X\), having been forced to satisfy \(k\) linear constraints \(X'e = 0\). Dividing \(e'e\) by \(n\) would therefore understate \(\sigma^2\); dividing by \(n - k\) restores unbiasedness.</p>
+</details>
+
+<details class="solution"><summary>Solution 3 — de-meaning within firms</summary>
+<p><em>(a) De-mean.</em> Firm A means: \(\bar x_A = (2+4+6)/3 = 4\), \(\bar y_A = (12+15+24)/3 = 51/3 = 17\). Firm B means: \(\bar x_B = (3+5+7)/3 = 5\), \(\bar y_B = (19+22+31)/3 = 72/3 = 24\). Deviations: \(\tilde x = (-2, 0, 2, -2, 0, 2)\), \(\tilde y = (-5, -2, 7, -5, -2, 7)\).</p>
+<p>Slope: \(\tilde x'\tilde y = (-2)(-5) + 0 + (2)(7) + (-2)(-5) + 0 + (2)(7) = 10 + 14 + 10 + 14 = 48\); \(\tilde x'\tilde x = 4 + 0 + 4 + 4 + 0 + 4 = 16\). Hence \(\hat\beta_1 = 48/16 = 3\). (Check against the full model: \(\hat y = 5 + 3x + 4D\) reproduces \(\hat y = (11, 17, 23\,|\,18, 24, 30)\) and residuals \((1,-2,1,1,-2,1)\) as given.)</p>
+<p><em>(b) Standard error.</em> The full model has \(k = 3\) parameters (intercept, \(x\), \(D\)), so \(s^2 = \dfrac{e'e}{n-k} = \dfrac{1+4+1+1+4+1}{6-3} = \dfrac{12}{3} = 4\). Then \(\operatorname{SE}(\hat\beta_1) = \sqrt{s^2/(\tilde x'\tilde x)} = \sqrt{4/16} = 0.5\), and \(t = 3/0.5 = 6\) on 3 degrees of freedom. Using the second-stage regression's own apparent degrees of freedom (\(6-1 = 5\)) would give \(s^2 = 2.4\) and \(\operatorname{SE} = 0.3873\), understating the uncertainty by 23%.</p>
+<p><em>(c) A firm-invariant regressor.</em> If a variable takes the same value for all three observations within each firm, its within-firm deviations are all zero, so de-meaning turns the column into a column of zeros. Its coefficient cannot be estimated: in the dummy formulation the column is an exact linear combination of the two firm indicators, \(X'X\) is singular, and no unique solution exists. Substantively, a fixed-effects estimator identifies effects only from variation <em>within</em> units, so it can say nothing about characteristics that never change within a unit — the standard price paid for eliminating unobserved unit-level confounders.</p>
+</details>
+
+<details class="solution"><summary>Solution 4 — variance inflation</summary>
+<p><em>(a) The leftover variation.</em> \(\tilde x_1'\tilde x_1 = \mathrm{SST}_1(1 - R_1^2) = 250 \times (1 - 0.96) = 250 \times 0.04 = 10\). Then</p>
+$$\widehat{\operatorname{Var}}(\hat\beta_1) = \frac{s^2}{\tilde x_1'\tilde x_1} = \frac{4}{10} = 0.4, \qquad \operatorname{SE}(\hat\beta_1) = \sqrt{0.4} = 0.6325 \ (\text{4 d.p.}),$$
+<p>and \(\mathrm{VIF}_1 = 1/(1-0.96) = 25\).</p>
+<p><em>(b) The orthogonal benchmark.</em> With \(R_1^2 = 0\) the denominator would be the full \(\mathrm{SST}_1 = 250\), giving \(\operatorname{Var} = 4/250 = 0.016\) and \(\operatorname{SE} = 0.1265\). The ratio is \(0.6325/0.1265 = 5 = \sqrt{25} = \sqrt{\mathrm{VIF}_1}\) ✓ — the standard error is five times larger because 96% of \(x_1\)'s variation has been claimed by \(x_2\).</p>
+<p><em>(c) Dropping \(x_2\).</em> <em>For:</em> the short regression's slope has variance \(\sigma^2/\mathrm{SST}_1\), twenty-five times smaller, so the estimate would be far more precise, and if \(x_2\) genuinely belongs to neither the outcome equation nor the causal story, dropping it costs nothing. <em>Against:</em> by the OVB identity \(\tilde\beta_1 = \hat\beta_1 + \hat\beta_2\hat\delta_1\), omitting \(x_2\) biases the estimate by \(\beta_2\delta_1\) whenever \(x_2\) affects \(y\) and is correlated with \(x_1\) — and \(R_1^2 = 0.96\) makes \(\delta_1\) large, so any non-zero \(\beta_2\) produces a large bias. The choice is the bias–variance trade-off in its original habitat: a precise estimate of the wrong quantity is not an improvement. The honest responses are to report the imprecision as it stands, to seek data with more independent variation in \(x_1\) (a larger or better-designed sample), or to change the question to one the data can answer — for example the joint effect of \(x_1\) and \(x_2\), which is estimated precisely even when the individual coefficients are not.</p>
+</details>
+
+<details class="solution"><summary>Solution 5 — FWL with a constant, and the origin of the deviation formula</summary>
+<p><em>The projection onto a constant.</em> With \(X_2 = \mathbf{1}\) (the \(n\)-vector of ones), \(X_2'X_2 = n\) and \(X_2'v = \sum_i v_i\) for any vector \(v\). Hence</p>
+$$P_2 v = \mathbf{1}\,(\mathbf{1}'\mathbf{1})^{-1}\mathbf{1}'v = \mathbf{1}\cdot\frac{\sum_i v_i}{n} = \bar v\,\mathbf{1},$$
+<p>so \(M_2 v = v - \bar v\mathbf{1}\): the residual maker for a constant is the de-meaning operator. (Check the two properties directly: \(M_2\) is symmetric, and de-meaning an already-de-meaned vector changes nothing, which is idempotence.)</p>
+<p><em>Apply the theorem.</em> FWL with \(X_1 = x\) and \(X_2 = \mathbf{1}\) says the slope from regressing \(y\) on a constant and \(x\) equals the slope from regressing \(M_2y\) on \(M_2x\) through the origin:</p>
+$$\hat\beta_1 = \frac{(M_2x)'(M_2y)}{(M_2x)'(M_2x)} = \frac{\sum_i (x_i-\bar x)(y_i-\bar y)}{\sum_i (x_i - \bar x)^2} = \frac{S_{xy}}{S_{xx}} ,$$
+<p>which is lesson 2's formula, now derived as a corollary rather than by completing squares.</p>
+<p><em>Residualising \(y\) is optional.</em> Using idempotence and symmetry, \((M_2x)'(M_2y) = x'M_2'M_2y = x'M_2y = (M_2x)'y\), so \(\hat\beta_1 = \dfrac{\tilde x'y}{\tilde x'\tilde x}\) with \(\tilde x = x - \bar x\mathbf{1}\) — the raw \(y\) works because \(\tilde x\) already has mean zero, so the \(\bar y\) term contributes \(\bar y\sum_i \tilde x_i = 0\).</p>
+<p><em>Interpretation.</em> Including an intercept <em>is</em> partialling out a constant. Every "deviation from the mean" formula in this module is the FWL theorem applied to the simplest possible control, and the general theorem is that idea with \(\mathbf{1}\) replaced by an arbitrary block of regressors.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l09-check",
+  "title": "Confidence check: matrix OLS and partialling out",
+  "questions": [
+    { "type": "mc",
+      "q": "The OLS normal equations \\(X'X\\hat\\beta = X'y\\) can be rewritten as \\(X'e = 0\\). What does that say?",
+      "choices": ["The residual vector is orthogonal to every column of \\(X\\), including the intercept column, so the residuals sum to zero", "The residuals are all zero", "The regressors are uncorrelated with each other", "The model is correctly specified"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "notation-misread", "causal-misinterpretation"],
+      "explain": "Substituting \\(\\hat\\beta\\) into \\(X'X\\hat\\beta = X'y\\) gives \\(X'(y - X\\hat\\beta) = X'e = 0\\): each of the \\(k\\) equations says the residual vector is perpendicular to one column of \\(X\\). With an intercept the first of these is \\(\\mathbf{1}'e = \\sum e_i = 0\\). It is a property of the FITTED residuals, guaranteed by construction — it says nothing about the residuals being zero (they are not), nothing about correlations AMONG the regressors, and nothing about whether the model is right: \\(X'e = 0\\) holds even for a badly misspecified regression, which is why it is an arithmetic audit rather than a specification test." },
+    { "type": "numeric",
+      "q": "For a design with \\(X'X = \\begin{pmatrix}5 & 15\\\\15 & 55\\end{pmatrix}\\) and \\(X'y = \\begin{pmatrix}45\\\\155\\end{pmatrix}\\), find the slope coefficient \\(\\hat\\beta_1\\).",
+      "answer": 2, "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "The determinant is \\(5(55) - 15(15) = 275 - 225 = 50\\), so \\((X'X)^{-1} = \\frac{1}{50}\\begin{pmatrix}55 & -15\\\\-15 & 5\\end{pmatrix} = \\begin{pmatrix}1.1 & -0.3\\\\-0.3 & 0.1\\end{pmatrix}\\). The second row of \\((X'X)^{-1}X'y\\) gives \\(\\hat\\beta_1 = -0.3(45) + 0.1(155) = -13.5 + 15.5 = 2\\). (The first row gives the intercept \\(1.1(45) - 0.3(155) = 3\\).) The commonest slip is forgetting to negate the off-diagonal entries when inverting a 2x2 matrix." },
+    { "type": "mc",
+      "q": "Frisch-Waugh-Lovell says the multiple-regression coefficient on \\(x_1\\) equals the coefficient from regressing:",
+      "choices": ["the residuals of \\(y\\) on the other regressors, against the residuals of \\(x_1\\) on the other regressors", "\\(y\\) on \\(x_1\\) alone", "the residuals of \\(y\\) on the other regressors, against \\(x_1\\) itself, with the other regressors still included", "\\(x_1\\) on \\(y\\), inverted"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "notation-misread", "notation-misread"],
+      "explain": "Partial the other regressors out of BOTH variables, then run the one-variable regression on what is left: \\(\\hat\\beta_1 = (\\tilde x_1'\\tilde x_1)^{-1}\\tilde x_1'\\tilde y\\) with tildes denoting residuals from regressions on the remaining regressors. The equality is exact and the residuals of the two regressions are identical. Regressing \\(y\\) on \\(x_1\\) alone is the SHORT regression, which differs by the omitted-variable-bias term. (One refinement: residualising \\(y\\) is not strictly necessary — regressing raw \\(y\\) on \\(\\tilde x_1\\) gives the same slope, because \\(\\tilde x_1'\\tilde y = \\tilde x_1'y\\) by idempotence — but both are residualised for the added-variable plot.)" },
+    { "type": "numeric",
+      "q": "The auxiliary regression of \\(x_1\\) on the other regressors gives \\(R_1^2 = 0.75\\). By what factor is \\(\\operatorname{SE}(\\hat\\beta_1)\\) larger than it would be if \\(x_1\\) were orthogonal to the others?",
+      "answer": 2, "tolerance": 0.01,
+      "pattern": "units-scaling",
+      "explain": "\\(\\operatorname{Var}(\\hat\\beta_1) = \\sigma^2/[\\mathrm{SST}_1(1-R_1^2)]\\), so the variance is inflated by \\(\\mathrm{VIF}_1 = 1/(1-0.75) = 4\\) and the STANDARD ERROR by \\(\\sqrt{4} = 2\\). Answering 4 reports the variance inflation rather than the standard-error inflation — the standard error is a square root, and confusing the two is the classic scaling slip here. Note that nothing is biased: multicollinearity costs precision, not unbiasedness." },
+    { "type": "mc",
+      "q": "In a panel with 500 firms, an analyst de-means every variable within firms and runs the regression on the de-meaned data. Which statement is correct?",
+      "choices": ["The slope equals that from including 499 firm dummies, but the residual variance must be computed with the degrees of freedom the dummies would have consumed", "De-meaning gives a different, less efficient estimator than firm dummies", "De-meaning removes the need for any degrees-of-freedom adjustment", "The coefficient on a firm-level constant such as industry can still be estimated"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "conditions-ignored", "conditions-ignored"],
+      "explain": "By FWL, regressing on de-meaned data reproduces the dummy-variable estimator exactly — that is why panel packages use the within transformation instead of inverting a 500-column design. But the two-step route does not know it has spent 500 parameters, so \\(s^2\\) must be computed as \\(e'e/(n-k)\\) with \\(k\\) counting the fixed effects, otherwise standard errors are understated. And a regressor that is constant within a firm becomes exactly zero after de-meaning, so its coefficient is not identified — the standard price of a fixed-effects design." }
+  ]
+}
+</script>
+</div>
+
+<h2>How to explain it in an interview</h2>
+<p>"In matrix form OLS is \(\hat\beta = (X'X)^{-1}X'y\), and the fastest way to see why is geometric: stack the data so each variable is a vector in \(n\)-dimensional space, and the fitted values are the orthogonal projection of \(y\) onto the space spanned by the regressors. The first-order condition is the requirement that the residual vector be perpendicular to every regressor, \(X'e = 0\), which is \(k\) equations in \(k\) unknowns. Substituting \(y = X\beta + u\) gives \(\hat\beta = \beta + (X'X)^{-1}X'u\), so unbiasedness comes straight from exogeneity, and under spherical errors the variance is \(\sigma^2(X'X)^{-1}\). The result I find most useful in practice is Frisch–Waugh–Lovell: the coefficient on one regressor is exactly what you get by partialling the other regressors out of both it and the outcome and running a one-variable regression on the leftovers. That tells you what a control actually does, it shows that panel fixed effects amount to de-meaning within units, and it explains multicollinearity in a line — the variance is \(\sigma^2\) over the leftover variation, so if a regressor is 96% explained by the others, only 4% of its variation is doing the work and the standard error is five times larger. Nothing is biased in that case; the estimate is honestly imprecise."</p>
+
+<h2>Project connection</h2>
+<p>The <strong>consumer-demand estimation</strong> project on the <a href="../../../projects.html">projects page</a> is where this becomes routine work: its specification contains a price variable, income and a block of controls, and every coefficient it reports is an FWL statement about leftover variation. Writing the estimator yourself with the <code>ols</code> function from Block 1 — rather than calling a library — is the version of that project worth doing, because the orthogonality audit and the condition number become part of your output instead of someone else's. <a href="lesson-07-python-implementation.html">Lesson 7's</a> end-to-end pipeline is the natural place to slot the matrix implementation in.</p>
+
+<h2>Next action</h2>
+<p>Previous lesson: <a href="lesson-08-causality-preview.html">Causality preview: RCTs and difference-in-differences</a>, whose fixed-effect and control-variable arguments this lesson has now given an algebraic backbone. This is the module's final lesson: return to the <a href="../econometrics-1.html">module hub</a> for the formula sheet, the two module quizzes and the problem-set ladder, then sit the cumulative module test on the <a href="../../../assessments.html">assessments page</a>, which samples all nine lessons. After that, <a href="../../../plan.html">return to your main plan</a> and update <strong>econometrics</strong> and <strong>linear-algebra</strong> — the matrix material here is the entry ticket to Econometrics 2 and to the penalised-regression estimators in Machine Learning, both of which are \((X'X)^{-1}X'y\) with a modification.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l09">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

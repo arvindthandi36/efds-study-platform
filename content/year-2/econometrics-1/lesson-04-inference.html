@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inference: standard errors, t-tests and confidence intervals — EFDS Companion</title>
+<meta name="description" content="Sampling distributions of OLS estimators, standard errors from first principles, t-tests against any null, confidence intervals, p-values, F-tests, and statistical versus economic significance.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-04-inference" data-page-title="Inference: SEs, t-tests, CIs" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html">
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Inference: standard errors, t-tests and confidence intervals</h1>
+<p class="lesson-meta">Econometrics 1 · Lesson 4 of 8 · ~50 minutes</p>
+
+<h2>Learning objective</h2>
+<p>By the end of this lesson you can compute a standard error from raw data, test any hypothesis about a regression coefficient with a t-statistic, build and correctly interpret a confidence interval, run a joint F-test, and distinguish statistical from economic significance.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson is where the <strong>statistics</strong> strand of your plan (sampling distributions, expectation and variance of estimators, the normal and t distributions) is put to work inside the <strong>econometrics</strong> strand. Everything here presumes you can treat an estimator as a random variable; if that idea is below level 3 (mostly confident) in your plan, revisit sampling distributions first.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Every empirical claim in the degree — a treatment effect, a risk premium, a demand elasticity — arrives with a standard error attached, and examiners test whether you can read it. In quant finance the stakes are direct: a backtest's Sharpe ratio, a fund's alpha and a factor premium are all regression coefficients, and the difference between &ldquo;statistically indistinguishable from zero&rdquo; and &ldquo;significant&rdquo; is the difference between no trade and a mandate. Interviews probe this constantly: <em>your alpha has a t-statistic of 1.7 — do you invest?</em> This lesson gives you the machinery and the judgement to answer.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+  <li><a href="../../../content/year-2/econometrics-1/lesson-02-simple-ols.html">Simple OLS: derivation and interpretation</a> — where \(\hat\beta_1 = S_{xy}/S_{xx}\) comes from.</li>
+  <li><a href="../../../content/year-2/econometrics-1/lesson-03-multiple-regression-ovb.html">Multiple regression and omitted-variable bias</a> — the model whose coefficients we now test.</li>
+  <li><a href="../../../subject-statistics.html">Statistics</a> at level 3 or above — sampling distributions, the normal and t distributions, and the logic of hypothesis testing.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l04"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Your regression slope is one number computed from one sample. Imagine rerunning history: draw a fresh sample of the same size from the same population, re-estimate, and record the slope; repeat thousands of times. The slopes would scatter around the truth — sometimes high, sometimes low — tracing out a distribution. That imagined scatter is the <em>sampling distribution</em> of the estimator, and its standard deviation is the <em>standard error</em>: a ruler for how far a typical estimate sits from the truth by luck of the draw.</p>
+<p>Once you have that ruler, testing is measurement. A t-statistic asks: how many standard errors separate my estimate from the value the null hypothesis claims? An estimate two rulers away from the null is surprising if the null is true — sampling luck of that size happens rarely — so you doubt the null. A confidence interval runs the same logic in reverse: it collects every null value that would <em>not</em> be surprising, an honest menu of parameter values compatible with your data.</p>
+<p>Two warnings shape everything that follows. First, the standard error shrinks with \(\sqrt{n}\): quadruple the data and the ruler halves, so with enough data every coefficient becomes &ldquo;significant&rdquo; — significance is a statement about precision, never about importance. Second, all of today's formulas assume the error variance is constant across observations (homoskedasticity); <a href="../../../content/year-2/econometrics-1/lesson-06-heteroskedasticity.html">Lesson 6</a> repairs them when it is not.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Sampling variance of the OLS slope (simple regression).</strong> Under random sampling, zero conditional mean and homoskedasticity \(\operatorname{Var}(u_i \mid x_i) = \sigma^2\):</p>
+$$ \operatorname{Var}\!\big(\hat\beta_1 \mid x\big) = \frac{\sigma^2}{S_{xx}}, \qquad S_{xx} = \sum_{i=1}^n (x_i - \bar x)^2 . $$
+<p><strong>Standard error.</strong> \(\sigma^2\) is unknown; estimate it from the residuals with a degrees-of-freedom correction, then plug in:</p>
+$$ s^2 = \frac{SSR}{n-2} = \frac{\sum_i \hat u_i^2}{n-2}, \qquad \operatorname{SE}\!\big(\hat\beta_1\big) = \sqrt{\frac{s^2}{S_{xx}}} . $$
+<p>In multiple regression with \(k\) regressors the divisor becomes \(n - k - 1\), and \(S_{xx}\) is replaced by the residual variation in \(x_j\) after partialling out the other regressors.</p>
+<p><strong>t-statistic.</strong> For the null \(H_0\!: \beta_j = b_0\),</p>
+$$ t = \frac{\hat\beta_j - b_0}{\operatorname{SE}(\hat\beta_j)} \;\sim\; t_{\,n-k-1} \quad \text{under } H_0 , $$
+<p>exactly if the errors are normal, and approximately in large samples by the central limit theorem. Reject at significance level \(\alpha\) (two-sided) when \(|t| &gt; t_{n-k-1,\,\alpha/2}\).</p>
+<p><strong>Confidence interval.</strong> A \(100(1-\alpha)\%\) interval for \(\beta_j\):</p>
+$$ \hat\beta_j \;\pm\; t_{\,n-k-1,\,\alpha/2} \times \operatorname{SE}(\hat\beta_j) . $$
+<p><strong>p-value.</strong> The probability, computed under \(H_0\), of a t-statistic at least as extreme as the one observed. It is <em>not</em> the probability that \(H_0\) is true.</p>
+<p><strong>F-statistic for \(q\) joint restrictions.</strong> With \(R^2_{ur}\) from the unrestricted model (\(k\) regressors) and \(R^2_{r}\) from the restricted model:</p>
+$$ F = \frac{\big(R^2_{ur} - R^2_{r}\big)/q}{\big(1 - R^2_{ur}\big)/(n - k - 1)} \;\sim\; F_{q,\,n-k-1} \quad \text{under } H_0 . $$
+</div>
+
+<h2>Recognition rule</h2>
+<ul>
+  <li><strong>One coefficient, null of zero</strong> — the printed t-statistic and p-value answer it directly.</li>
+  <li><strong>One coefficient, non-zero null</strong> (is beta 1? is the elasticity −1? is the forecast coefficient 1?) — build the t-statistic yourself: \((\hat\beta - b_0)/\operatorname{SE}\). Software defaults to \(b_0 = 0\), so this is a classic exam trap.</li>
+  <li><strong>Several coefficients at once</strong> (&ldquo;do these three lags matter jointly?&rdquo;) — an F-test; separate t-tests do not answer a joint question, because estimates are correlated.</li>
+  <li><strong>&ldquo;Give a range of plausible values&rdquo;</strong> — a confidence interval, which also settles any two-sided test by inspection: reject exactly the nulls outside the interval.</li>
+  <li>A directional claim stated in advance (&ldquo;the premium is positive&rdquo;) permits a one-sided test; when in doubt, stay two-sided.</li>
+</ul>
+
+<h2>Formula / method</h2>
+<div class="box method">
+<p><strong>Complete testing routine:</strong></p>
+<ol>
+  <li>State \(H_0\) and \(H_1\) (with direction if one-sided) <em>before</em> looking at the estimate.</li>
+  <li>Choose the significance level \(\alpha\) (convention: 0.05).</li>
+  <li>Compute the estimate; compute \(SSR\), then \(s^2 = SSR/(n-k-1)\), then the standard error.</li>
+  <li>Form \(t = (\hat\beta_j - b_0)/\operatorname{SE}(\hat\beta_j)\), using the <em>null's</em> value \(b_0\), not zero by default.</li>
+  <li>Degrees of freedom \(= n - k - 1\); look up the critical value (table below).</li>
+  <li>Decide: reject if \(|t|\) exceeds the critical value (two-sided), or report the p-value.</li>
+  <li>Report the confidence interval \(\hat\beta_j \pm t_{crit} \times \operatorname{SE}\) in the units of the problem.</li>
+  <li>Interpret magnitude separately from significance: is the estimate <em>economically</em> large?</li>
+</ol>
+<p>Two-sided 5% critical values of the t-distribution used in this lesson (all recomputed for this page): </p>
+<table>
+  <thead><tr><th>df</th><th>2</th><th>3</th><th>23</th><th>25</th><th>40</th><th>58</th><th>60</th><th>\(\infty\)</th></tr></thead>
+  <tbody><tr><td>\(t_{crit}\)</td><td>4.303</td><td>3.182</td><td>2.069</td><td>2.060</td><td>2.021</td><td>2.002</td><td>2.000</td><td>1.960</td></tr></tbody>
+</table>
+</div>
+
+<h2>Simple example</h2>
+<p><strong>Reading regression output.</strong> A regression of savings rate on income growth across \(n = 25\) countries returns \(\hat\beta_1 = 0.5\) with \(\operatorname{SE}(\hat\beta_1) = 0.2\). Test \(H_0\!:\beta_1 = 0\) against a two-sided alternative at 5%, and give the 95% confidence interval.</p>
+<p><em>Step 1 — hypotheses.</em> \(H_0\!: \beta_1 = 0\); \(H_1\!: \beta_1 \neq 0\); \(\alpha = 0.05\).</p>
+<p><em>Step 2 — t-statistic.</em> \( t = (0.5 - 0)/0.2 = 2.5 \).</p>
+<p><em>Step 3 — degrees of freedom and critical value.</em> Simple regression: \(df = n - 2 = 25 - 2 = 23\), so \(t_{crit} = 2.069\).</p>
+<p><em>Step 4 — decision.</em> \(|2.5| = 2.5 &gt; 2.069\), so reject \(H_0\) at the 5% level. The p-value is \(2\,\Pr(T_{23} &gt; 2.5) \approx 0.020\): under the null, an estimate this many standard errors from zero occurs in about 2% of samples.</p>
+<p><em>Step 5 — confidence interval.</em> Margin: \(2.069 \times 0.2 = 0.4138\). Interval:</p>
+$$ 0.5 \pm 0.4138 = [\,0.086,\; 0.914\,]. $$
+<p><em>Step 6 — interpret.</em> The data are compatible with a growth coefficient anywhere from about 0.09 to 0.91 — significant, but far from precisely pinned down. Zero lies outside the interval, which is the same statement as rejecting \(H_0\!:\beta_1=0\) at 5%.</p>
+
+<h2>Intermediate example</h2>
+<p><strong>A standard error from raw data, every step.</strong> Five weeks of data: \(x\) is advertising spend (£000), \(y\) is sales (£000).</p>
+<table>
+  <thead><tr><th>\(i\)</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
+  <tbody>
+    <tr><td>\(x\)</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr>
+    <tr><td>\(y\)</td><td>2</td><td>3</td><td>5</td><td>4</td><td>6</td></tr>
+  </tbody>
+</table>
+<p><em>Step 1 — means.</em> \(\bar x = 15/5 = 3\); \(\bar y = 20/5 = 4\).</p>
+<p><em>Step 2 — deviation sums.</em> Deviations of \(x\): \((-2,-1,0,1,2)\); of \(y\): \((-2,-1,1,0,2)\).</p>
+$$ S_{xx} = 4 + 1 + 0 + 1 + 4 = 10, $$
+$$ S_{xy} = (-2)(-2) + (-1)(-1) + (0)(1) + (1)(0) + (2)(2) = 4 + 1 + 0 + 0 + 4 = 9. $$
+<p><em>Step 3 — coefficients.</em> \(\hat\beta_1 = S_{xy}/S_{xx} = 9/10 = 0.9\); \(\hat\beta_0 = \bar y - \hat\beta_1 \bar x = 4 - 0.9 \times 3 = 4 - 2.7 = 1.3\).</p>
+<p><em>Step 4 — residuals.</em> Fitted values \(\hat y_i = 1.3 + 0.9 x_i = (2.2,\, 3.1,\, 4.0,\, 4.9,\, 5.8)\). Residuals \(\hat u_i = y_i - \hat y_i\):</p>
+$$ \hat u = (2 - 2.2,\; 3 - 3.1,\; 5 - 4.0,\; 4 - 4.9,\; 6 - 5.8) = (-0.2,\; -0.1,\; 1.0,\; -0.9,\; 0.2). $$
+<p>Check: \(\sum \hat u_i = -0.2 - 0.1 + 1.0 - 0.9 + 0.2 = 0\). ✓</p>
+<p><em>Step 5 — residual variance.</em></p>
+$$ SSR = 0.04 + 0.01 + 1.00 + 0.81 + 0.04 = 1.90, \qquad s^2 = \frac{1.90}{5 - 2} = \frac{1.90}{3} \approx 0.6333 . $$
+<p><em>Step 6 — standard error.</em></p>
+$$ \operatorname{SE}(\hat\beta_1) = \sqrt{\frac{s^2}{S_{xx}}} = \sqrt{\frac{0.6333}{10}} = \sqrt{0.06333} \approx 0.2517 . $$
+<p><em>Step 7 — test \(H_0\!:\beta_1 = 0\).</em> \( t = 0.9/0.2517 \approx 3.576\). With \(df = 3\), \(t_{crit} = 3.182\); since \(3.576 &gt; 3.182\), reject at 5%. The p-value is \(2\,\Pr(T_{3} &gt; 3.576) \approx 0.037\).</p>
+<p><em>Step 8 — confidence interval.</em> Margin: \(3.182 \times 0.2517 \approx 0.801\). Interval: \(0.9 \pm 0.801 = [\,0.099,\; 1.701\,]\). With three degrees of freedom the interval is enormous — a £1,000 advertising increase is compatible with anything from £99 to £1,701 of extra sales. Tiny samples buy significance at 5% yet tell you almost nothing about magnitude; say so when you report.</p>
+
+<h2>Difficult example</h2>
+<p><strong>Part A — a non-zero null.</strong> A CAPM regression of a fund's excess returns on the market over \(n = 62\) months gives \(\hat\beta = 1.18\), \(\operatorname{SE}(\hat\beta) = 0.08\). The claim to test is not whether beta is zero (no one doubts market exposure) but whether the fund is riskier than the market: test \(H_0\!:\beta = 1\) against \(H_1\!:\beta \neq 1\) at 5%.</p>
+<p><em>Step 1 — t-statistic against the correct null.</em></p>
+$$ t = \frac{1.18 - 1}{0.08} = \frac{0.18}{0.08} = 2.25 . $$
+<p><em>Step 2 — critical value.</em> \(df = 62 - 2 = 60\), \(t_{crit} = 2.000\). Since \(2.25 &gt; 2.000\), reject: beta is statistically distinguishable from 1. The p-value is \(2\,\Pr(T_{60} &gt; 2.25) \approx 0.028\).</p>
+<p><em>Step 3 — confidence interval, same conclusion.</em> Margin: \(2.000 \times 0.08 = 0.160\); interval \(1.18 \pm 0.160 = [\,1.02,\; 1.34\,]\), which excludes 1 — the interval and the test must agree, and do.</p>
+<p><em>Step 4 — the one-sided variant.</em> Had the hypothesis been declared in advance as \(H_1\!:\beta &gt; 1\), the 5% one-sided critical value is \(t_{60,\,0.05} = 1.671\) and the p-value halves to \(\approx 0.014\). Note what the software would have printed by default: \(t = 1.18/0.08 = 14.75\) against a null of zero — a correct answer to a question nobody asked.</p>
+<p><strong>Part B — a joint F-test.</strong> A researcher regresses stock returns on a valuation ratio plus two momentum terms: \(n = 30\), \(k = 3\) regressors, \(R^2_{ur} = 0.40\). Dropping both momentum terms gives \(R^2_{r} = 0.22\). Do the momentum terms matter jointly at 5%?</p>
+<p><em>Step 1 — set-up.</em> \(H_0\): both momentum coefficients are zero; \(q = 2\) restrictions; \(df_2 = n - k - 1 = 30 - 3 - 1 = 26\).</p>
+<p><em>Step 2 — numerator.</em> \(\big(R^2_{ur} - R^2_r\big)/q = (0.40 - 0.22)/2 = 0.18/2 = 0.09\).</p>
+<p><em>Step 3 — denominator.</em> \(\big(1 - R^2_{ur}\big)/df_2 = 0.60/26 \approx 0.023077\).</p>
+<p><em>Step 4 — F-statistic.</em></p>
+$$ F = \frac{0.09}{0.60/26} = \frac{0.09 \times 26}{0.60} = \frac{2.34}{0.60} = 3.90 . $$
+<p><em>Step 5 — decision.</em> The 5% critical value of \(F_{2,26}\) is 3.369; since \(3.90 &gt; 3.369\), reject: the momentum terms are jointly significant (p-value \(\approx 0.033\)). This can happen even when each term's individual t-test fails — correlated regressors share explanatory power, and the F-test evaluates them as a pair.</p>
+
+<h2>Applied EFDS example</h2>
+<p><strong>Is the fund's alpha real?</strong> A performance regression over \(n = 60\) months estimates a monthly alpha of \(\hat\alpha = 0.30\)% with \(\operatorname{SE}(\hat\alpha) = 0.18\)%. The marketing deck says &ldquo;3.7% annualised alpha&rdquo;. Assess the claim.</p>
+<p><em>Step 1 — the annualised figure checks out.</em> \((1.003)^{12} - 1 \approx 0.0366\), so 3.66% \(\approx\) 3.7% annualised. Arithmetic is not the issue.</p>
+<p><em>Step 2 — test \(H_0\!:\alpha = 0\).</em></p>
+$$ t = \frac{0.30}{0.18} \approx 1.667 . $$
+<p><em>Step 3 — critical value.</em> \(df = 60 - 2 = 58\), \(t_{crit} = 2.002\). Since \(1.667 &lt; 2.002\), fail to reject: the alpha is statistically indistinguishable from zero at 5%. The p-value is \(2\,\Pr(T_{58} &gt; 1.667) \approx 0.101\).</p>
+<p><em>Step 4 — confidence interval.</em> Margin: \(2.002 \times 0.18 \approx 0.360\); interval \(0.30 \pm 0.360 = [-0.060,\; 0.660]\)% per month. The data are compatible with a monthly alpha anywhere from \(-0.06\)% to \(+0.66\)% — including zero and including values below zero.</p>
+<p><em>Step 5 — economic versus statistical significance.</em> The point estimate is economically meaningful (3.66% a year compounds into serious money), but five years of monthly data cannot distinguish it from luck. Holding the point estimate and residual volatility fixed, the standard error shrinks like \(1/\sqrt{n}\): to reach \(t = 2\) you would need \(\operatorname{SE} \le 0.15\), i.e. \((0.18/0.15)^2 = 1.44\) times the data — roughly \(60 \times 1.44 \approx 86\) months, a little over seven years. This is the honest interview answer: &ldquo;the estimate is attractive, the evidence is not yet sufficient, and here is how much more track record would settle it.&rdquo;</p>
+<p><em>Step 6 — the reverse error.</em> The mirror-image trap: with 40 years of daily data, a fee-sized alpha of 0.02% per month can carry \(t = 5\). Statistically overwhelming, economically irrelevant. Significance and importance are separate axes; report both, every time.</p>
+
+<h2>Common mistake</h2>
+<div class="box trap">
+<p><strong>Treating the p-value as the probability that the null is true</strong> (and its twin: reading a 95% confidence interval as &ldquo;there is a 95% probability that \(\beta\) lies in \([a, b]\)&rdquo;). A p-value of 0.02 means: <em>if</em> the null were true, data this extreme would occur in 2% of samples. It conditions on the null; it cannot tell you the probability <em>of</em> the null. Likewise the true \(\beta\) is a fixed number, not a random one — it is the <em>interval</em> that varies from sample to sample, covering the truth in 95% of repetitions. This is mistake pattern <code>probability-misinterpretation</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The mistake happens because the wrong reading is the one people actually want: everyone would like \(\Pr(H_0 \mid \text{data})\), but frequentist tests deliver \(\Pr(\text{data at least this extreme} \mid H_0)\), and the mind swaps the conditioning without noticing. Self-detection: every time you write or say a probability about a test, ask &ldquo;what is on the right of the conditioning bar?&rdquo; If your sentence puts probability on the <em>hypothesis</em> or on the <em>parameter</em>, you have swapped them — rewrite the sentence to put probability on the <em>data</em> or on the <em>procedure</em>. A reliable template: &ldquo;in repeated samples under the null, results this extreme arise \(p\) of the time&rdquo; and &ldquo;intervals built this way cover the truth 95% of the time&rdquo;. When a quiz here diagnoses <code>probability-misinterpretation</code>, revisit conditional probability in your statistics plan before returning.</p>
+
+<h2>Universal checklist</h2>
+<ol>
+  <li>Hypotheses and \(\alpha\) first, estimate second.</li>
+  <li>\(SSR \to s^2 = SSR/(n-k-1) \to \operatorname{SE}\).</li>
+  <li>\(t = (\hat\beta - b_0)/\operatorname{SE}\) with the null's \(b_0\).</li>
+  <li>Correct df, correct one- or two-sided critical value.</li>
+  <li>Decision, p-value, and confidence interval in problem units.</li>
+  <li>Joint claims need an F-test, not a bundle of t-tests.</li>
+  <li>Comment on economic magnitude separately from significance.</li>
+</ol>
+
+<h2>Practice questions</h2>
+<ol>
+  <li>A demand regression on \(n = 27\) observations gives a price coefficient of \(-1.9\) with standard error \(0.8\). Test \(H_0\!:\beta = 0\) against a two-sided alternative at 5% (critical value for the relevant df: 2.060) and construct the 95% confidence interval.</li>
+  <li>From the data \(x = (1, 2, 3, 4)\), \(y = (3, 4, 6, 7)\), estimate the simple regression, compute the standard error of the slope from the residuals, test \(H_0\!:\beta_1 = 0\) at 5% (critical value for 2 df: 4.303), and give the 95% confidence interval. Show every sum.</li>
+  <li>A forecast-efficiency regression of outcomes on forecasts gives a slope of \(0.85\) with standard error \(0.06\) and \(df = 40\). Efficient forecasts imply a slope of 1. Test \(H_0\!:\beta = 1\) at 5% (critical value 2.021). Why would the software's printed t-statistic mislead here?</li>
+  <li>An analysis reports &ldquo;p = 0.03, so there is a 97% probability our strategy works.&rdquo; Write the correct interpretation of \(p = 0.03\), then explain in two sentences what is wrong with the quoted claim.</li>
+  <li>Adding three industry dummies to a returns regression raises \(R^2\) from 0.10 to 0.15, with \(n = 105\) and \(k = 4\) regressors in the unrestricted model. Test whether the dummies are jointly significant at 5% (critical value of \(F_{3,100}\): 2.696).</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution">
+<summary>Solution 1 — t-test and confidence interval from output</summary>
+<p><em>Step 1.</em> \(H_0\!:\beta = 0\), \(H_1\!:\beta \neq 0\), \(\alpha = 0.05\), \(df = 27 - 2 = 25\).</p>
+<p><em>Step 2.</em> \( t = (-1.9 - 0)/0.8 = -2.375 \).</p>
+<p><em>Step 3.</em> \(|t| = 2.375 &gt; 2.060\), so reject \(H_0\) at 5%: the price effect is statistically significant (p-value \(\approx 0.026\)).</p>
+<p><em>Step 4.</em> Margin: \(2.060 \times 0.8 = 1.648\).</p>
+<p><em>Step 5.</em> Interval: \(-1.9 \pm 1.648 = [\,-3.548,\; -0.252\,]\).</p>
+<p><em>Step 6.</em> Interpretation: the data support a price coefficient anywhere from \(-3.55\) to \(-0.25\) — significantly negative, but the magnitude is poorly pinned down; a demand curve nearly flat and one steeply sloped are both compatible with this sample.</p>
+</details>
+
+<details class="solution">
+<summary>Solution 2 — full computation from raw data</summary>
+<p><em>Step 1 — means.</em> \(\bar x = (1+2+3+4)/4 = 10/4 = 2.5\); \(\bar y = (3+4+6+7)/4 = 20/4 = 5\).</p>
+<p><em>Step 2 — deviation sums.</em> Deviations of \(x\): \((-1.5, -0.5, 0.5, 1.5)\); of \(y\): \((-2, -1, 1, 2)\).</p>
+$$ S_{xx} = 2.25 + 0.25 + 0.25 + 2.25 = 5, $$
+$$ S_{xy} = (-1.5)(-2) + (-0.5)(-1) + (0.5)(1) + (1.5)(2) = 3 + 0.5 + 0.5 + 3 = 7. $$
+<p><em>Step 3 — coefficients.</em> \(\hat\beta_1 = 7/5 = 1.4\); \(\hat\beta_0 = 5 - 1.4 \times 2.5 = 5 - 3.5 = 1.5\).</p>
+<p><em>Step 4 — residuals.</em> Fitted: \(1.5 + 1.4x = (2.9, 4.3, 5.7, 7.1)\); residuals: \((3-2.9,\, 4-4.3,\, 6-5.7,\, 7-7.1) = (0.1, -0.3, 0.3, -0.1)\); their sum is \(0.1 - 0.3 + 0.3 - 0.1 = 0\). ✓</p>
+<p><em>Step 5 — residual variance.</em> \(SSR = 0.01 + 0.09 + 0.09 + 0.01 = 0.2\); \(s^2 = 0.2/(4-2) = 0.1\).</p>
+<p><em>Step 6 — standard error.</em> \(\operatorname{SE}(\hat\beta_1) = \sqrt{0.1/5} = \sqrt{0.02} \approx 0.1414\).</p>
+<p><em>Step 7 — test.</em> \( t = 1.4/0.1414 \approx 9.90 \). With \(df = 2\), \(t_{crit} = 4.303\); \(9.90 &gt; 4.303\), so reject \(H_0\) at 5% (p-value \(\approx 0.010\)).</p>
+<p><em>Step 8 — interval.</em> Margin: \(4.303 \times 0.1414 \approx 0.609\); interval \(1.4 \pm 0.609 = [\,0.791,\; 2.009\,]\). Two degrees of freedom force a wide interval even with a huge t-statistic.</p>
+</details>
+
+<details class="solution">
+<summary>Solution 3 — testing a null of one</summary>
+<p><em>Step 1.</em> \(H_0\!:\beta = 1\), \(H_1\!:\beta \neq 1\), \(\alpha = 0.05\), \(df = 40\).</p>
+<p><em>Step 2.</em> \( t = (0.85 - 1)/0.06 = -0.15/0.06 = -2.5 \).</p>
+<p><em>Step 3.</em> \(|t| = 2.5 &gt; 2.021\): reject. The slope is statistically below 1 (p-value \(\approx 0.017\)); the forecasts are inefficient — outcomes move less than one-for-one with them, so forecasts are systematically too extreme.</p>
+<p><em>Step 4.</em> The software's default statistic tests \(\beta = 0\): \(t = 0.85/0.06 \approx 14.2\), enormously significant — but that only says forecasts contain information, not that they are efficient. Reading the printed t-statistic would answer the wrong hypothesis; the null must come from the economics, and here the economics says the benchmark is 1, not 0.</p>
+</details>
+
+<details class="solution">
+<summary>Solution 4 — what a p-value is and is not</summary>
+<p><em>Step 1 — correct statement.</em> \(p = 0.03\) means: if the strategy in truth had no effect (the null), then in repeated samples a test statistic at least as extreme as the one observed would arise about 3% of the time.</p>
+<p><em>Step 2 — first error in the claim.</em> It converts \(\Pr(\text{data} \mid H_0) = 0.03\) into \(\Pr(H_1 \mid \text{data}) = 0.97\), silently swapping what is being conditioned on. Converting between the two requires prior probabilities (Bayes' rule); the test alone cannot supply them — with a sceptical enough prior, most small-p strategies are still likelier to be noise than skill.</p>
+<p><em>Step 3 — second error.</em> &ldquo;Works&rdquo; smuggles in economic significance: a p-value measures incompatibility with the null, not the size or profitability of the effect. A tiny, unprofitable edge can produce \(p = 0.03\) with enough data. This is the <code>probability-misinterpretation</code> pattern; the repair is to restate the sentence with probability attached to the data-generating procedure, then discuss magnitude separately.</p>
+</details>
+
+<details class="solution">
+<summary>Solution 5 — joint F-test</summary>
+<p><em>Step 1 — set-up.</em> \(H_0\): all three dummy coefficients are zero; \(q = 3\); \(df_2 = n - k - 1 = 105 - 4 - 1 = 100\).</p>
+<p><em>Step 2 — numerator.</em> \((0.15 - 0.10)/3 = 0.05/3 \approx 0.016667\).</p>
+<p><em>Step 3 — denominator.</em> \((1 - 0.15)/100 = 0.85/100 = 0.0085\).</p>
+<p><em>Step 4 — statistic.</em> \( F = 0.016667/0.0085 \approx 1.961 \).</p>
+<p><em>Step 5 — decision.</em> \(1.961 &lt; 2.696\): fail to reject at 5% (p-value \(\approx 0.125\)). The five-point rise in \(R^2\) is within what three extra parameters could achieve by chance at this sample size; the dummies are not jointly significant. Note the discipline: an \(R^2\) increase alone is never evidence — it must be scaled by restrictions and degrees of freedom, which is exactly what \(F\) does.</p>
+</details>
+
+<p>Optional: reproduce the intermediate example in the runner below (pure Python, no libraries).</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="14"># Standard error and t-statistic from first principles
+x = [1, 2, 3, 4, 5]
+y = [2, 3, 5, 4, 6]
+n = len(x)
+mx, my = sum(x)/n, sum(y)/n
+Sxx = sum((a-mx)**2 for a in x)
+Sxy = sum((a-mx)*(b-my) for a, b in zip(x, y))
+b1 = Sxy/Sxx
+b0 = my - b1*mx
+resid = [b - (b0 + b1*a) for a, b in zip(x, y)]
+ssr = sum(e**2 for e in resid)
+s2 = ssr/(n-2)
+se = (s2/Sxx)**0.5
+print("b1 =", b1, " b0 =", b0)
+print("SSR =", ssr, " s2 =", round(s2, 4), " SE(b1) =", round(se, 4))
+print("t =", round(b1/se, 3), " 95% CI:", round(b1-3.182*se, 3), "to", round(b1+3.182*se, 3))</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l04-check",
+  "title": "Confidence check: standard errors, t-tests and confidence intervals",
+  "questions": [
+    { "type": "numeric",
+      "q": "A regression gives \\(\\hat\\beta_1 = 0.24\\) with \\(\\operatorname{SE}(\\hat\\beta_1) = 0.10\\). Compute the t-statistic for \\(H_0\\!:\\beta_1 = 0\\).",
+      "answer": 2.4, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "The t-statistic is the estimate minus the null value, divided by the standard error: \\(t = (0.24 - 0)/0.10 = 2.4\\). It counts how many standard errors the estimate sits from the null." },
+    { "type": "mc",
+      "q": "A test of \\(H_0\\!:\\beta = 0\\) returns \\(p = 0.03\\). Which statement is correct?",
+      "choices": ["If \\(\\beta\\) were truly zero, a t-statistic at least this extreme would occur in about 3% of samples", "There is a 3% probability that \\(\\beta = 0\\)", "There is a 97% probability that the alternative hypothesis is true", "The estimated effect is economically large"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "probability-misinterpretation", null],
+      "explain": "The p-value conditions on the null: it is \\(\\Pr(\\text{data at least this extreme} \\mid H_0)\\), here 3%. It is not the probability that the null (or the alternative) is true — converting to those requires prior probabilities via Bayes' rule — and it says nothing about the size of the effect, only about its incompatibility with the null." },
+    { "type": "numeric",
+      "q": "With \\(\\hat\\beta = 1.5\\), \\(\\operatorname{SE} = 0.5\\) and critical value \\(1.96\\), compute the upper bound of the 95% confidence interval.",
+      "answer": 2.48, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "Upper bound \\(= \\hat\\beta + t_{crit} \\times \\operatorname{SE} = 1.5 + 1.96 \\times 0.5\\). The margin is \\(1.96 \\times 0.5 = 0.98\\), so the bound is \\(1.5 + 0.98 = 2.48\\)." },
+    { "type": "mc",
+      "q": "Holding the data-generating process fixed, quadrupling the sample size does what, approximately, to the standard error of a regression coefficient?",
+      "choices": ["Halves it, because \\(\\operatorname{SE}\\) shrinks like \\(1/\\sqrt{n}\\)", "Divides it by four, because \\(\\operatorname{SE}\\) shrinks like \\(1/n\\)", "Leaves it unchanged, because \\(\\sigma^2\\) is a population constant", "Doubles it, because more data means more residual variation"],
+      "answer": 0,
+      "patterns": [null, "algebra-slip", null, "sign-error"],
+      "explain": "\\(\\operatorname{Var}(\\hat\\beta_1) = \\sigma^2/S_{xx}\\), and \\(S_{xx}\\) grows roughly in proportion to \\(n\\), so the variance falls like \\(1/n\\) and the standard error — its square root — falls like \\(1/\\sqrt{n}\\). Quadrupling \\(n\\) multiplies the SE by \\(1/\\sqrt{4} = 1/2\\). This is also why significance alone cannot measure importance: any nonzero effect becomes significant for large enough \\(n\\)." },
+    { "type": "mc",
+      "q": "The 95% confidence interval for a fund's beta is \\([1.02, 1.34]\\). The correct reading is:",
+      "choices": ["Intervals constructed by this procedure cover the true beta in 95% of repeated samples; this one runs from 1.02 to 1.34", "There is a 95% probability that the true beta lies between 1.02 and 1.34", "95% of the fund's monthly betas fall between 1.02 and 1.34", "The estimate of beta is significant at the 95% level"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "notation-misread", null],
+      "explain": "The true beta is a fixed number; the interval is the random object. The 95% describes the procedure's long-run coverage across repeated samples, not a probability about this particular interval — after the data are drawn, the realised interval either contains beta or it does not. The interval also does not describe the spread of monthly observations, and 'significant at the 95% level' conflates confidence level with a test's significance level." }
+  ]
+}
+</script>
+</div>
+
+<h2>How to explain it in an interview</h2>
+<p>How to say it aloud: &ldquo;A standard error is the standard deviation of my estimate across hypothetical repeated samples — a ruler for sampling noise. The t-statistic counts how many rulers separate the estimate from the null, and past roughly two I start doubting the null at conventional levels; the confidence interval is the set of nulls I cannot reject. Two disciplines matter in practice: test against the null the economics dictates, which is not always zero — beta against one, forecast slope against one — and never confuse significance with magnitude, because standard errors shrink with \(\sqrt{n}\) while effect sizes do not. For an alpha with a t of 1.7, I would say the evidence is suggestive but consistent with luck, and quantify how much more track record would decide it.&rdquo;</p>
+
+<h2>Project connection</h2>
+<p>In <a href="../../../content/year-2/econometrics-1/lesson-07-python-implementation.html">Lesson 7: an end-to-end regression project in Python</a> you will compute these standard errors, t-statistics and confidence intervals on a real dataset and check your hand arithmetic against library output — including rerunning this lesson's alpha test with robust standard errors after <a href="../../../content/year-2/econometrics-1/lesson-06-heteroskedasticity.html">Lesson 6</a>.</p>
+
+<h2>Next action</h2>
+<p>With estimation and inference in place, the next step is making models speak the right language — logs for elasticities, dummies for categories, interactions for &ldquo;it depends&rdquo; effects: <a href="../../../content/year-2/econometrics-1/lesson-05-functional-form.html">Lesson 5: Functional form — logs, dummies and interactions</a>. Then <a href="../../../plan.html">return to your main plan</a> to log this session and update your statistics and econometrics readiness levels.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

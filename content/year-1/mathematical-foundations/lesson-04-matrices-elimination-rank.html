@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matrices, elimination, independence and rank — EFDS Companion</title>
+<meta name="description" content="Matrix algebra and inverses, Gaussian elimination as the existence-and-uniqueness machine, span, subspaces, basis and dimension, rank read off the pivots, a full proof that row rank equals column rank, rank-nullity, and perfect multicollinearity in a regression design matrix.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-1/mathematical-foundations/lesson-04-matrices-elimination-rank" data-page-title="Matrices, elimination, independence and rank" data-crumbs="EFDS Year 1|year1.html;Mathematical Foundations|content/year-1/mathematical-foundations.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Matrices, elimination, independence and rank</h1>
+
+<h2>Learning objective</h2>
+<p>Turn a matrix from a block of numbers into an instrument you can interrogate. By the end of this lesson you should be able to multiply and invert matrices with the rules justified rather than memorised; run Gaussian elimination on a system and read off, from the echelon form alone, whether it has no solution, exactly one, or an infinite family with a stated number of free parameters; use the vocabulary of span, subspace, basis and dimension precisely; compute rank by elimination and <em>prove</em> — not assert — that the number of independent rows equals the number of independent columns; state the rank–nullity theorem and see where it comes from; and diagnose perfect multicollinearity in a regression design matrix as the statement that its rank is deficient, which is why the software refuses to report coefficients.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson deepens the plan topic <strong>linear-algebra</strong> and feeds directly into <strong>econometrics</strong> and <strong>data-analysis</strong>. It is the mechanical foundation the module hub's first mini-lesson stood on: the hub tested independence by inspection and asserted that row and column counts of independence agree; here elimination replaces inspection and a proof replaces the assertion. The geometry of vectors — arrows, dot products, projections, the column picture of \(A\mathbf{x}\) — belongs to the <a href="../../foundation-companion/linear-algebra.html">Linear algebra companion module</a> and to <a href="../../foundation-companion/vectors-matrices.html">Vectors and matrices</a>; this lesson assumes that picture and builds the algebra on top of it rather than repeating it.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Three reasons, in increasing order of consequence. First, <em>every</em> estimator you will meet in this degree is a solved linear system. Ordinary least squares is \(\hat{\boldsymbol\beta} = (X^{\top}X)^{-1}X^{\top}\mathbf{y}\) — a matrix inverse applied to a vector, computed in practice by elimination rather than by inversion, for reasons this lesson makes precise. Instrumental variables, seemingly unrelated regressions, vector autoregressions and the normal equations of a neural network's final layer are the same object with different letters.</p>
+<p>Second, the questions that break applied work are rank questions wearing other clothes. "Why does my regression drop a variable?" "Why are my coefficients enormous with the wrong sign and yet the fit is fine?" "Why does the covariance matrix refuse to invert?" "Why does adding one more factor to the model change every other coefficient?" Each is answered by counting independent columns. A researcher who can compute a rank can debug a model; one who cannot is reduced to superstition about the software.</p>
+<p>Third, the proof in the middle of this lesson — row rank equals column rank — is the kind of result that separates a technician from a mathematician in an interview. The statement sounds like bookkeeping; the proof is four lines and produces, as a by-product, the factorisation \(A = CR\) that underlies matrix approximation, recommender systems and every low-rank method in modern data science. <a href="../../year-2/econometrics-1.html">Econometrics 1</a> assumes rank conditions in its first week, and <a href="../../year-2/machine-learning.html">Machine Learning</a> spends much of its time managing near-rank-deficiency under the name <em>regularisation</em>.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-logic-sets-proof.html">Lesson 1: logic, sets and the language of proof</a> — the definitions here are quantified statements ("for all coefficients … only the zero solution"), and the rank proof is a two-sided inequality argument.</li>
+<li><a href="lesson-02-number-systems-reals.html">Lesson 2: number systems and the real line</a> — the scalars throughout are real numbers, and field arithmetic is what makes row operations reversible.</li>
+<li><a href="../../foundation-companion/vectors-matrices.html">Vectors and matrices</a> — vector addition, scalar multiplication, the dot product and the shape rules for matrix products.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra (foundation companion)</a> — the column picture of \(A\mathbf{x}\) as a combination of the columns of \(A\), assumed and used constantly below.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>; this lesson expects <strong>linear-algebra</strong> at level 2 or better.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y1-mathematical-foundations-l04"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Start with the thing a matrix is for. A system of linear equations is a list of demands on unknown quantities: put £10m to work, earn £0.18m of expected profit, hold a stated exposure to interest rates. Each demand is one equation; the unknowns are the amounts you allocate. Written as \(A\mathbf{x} = \mathbf{b}\), the matrix \(A\) holds the technology (how each choice contributes to each demand), \(\mathbf{x}\) holds the choices, and \(\mathbf{b}\) holds the targets.</p>
+<p>Now the central question: <em>can the demands be met, and in how many ways?</em> Three answers are possible, and they correspond to three geometric pictures. If the columns of \(A\) — the effects of the individual choices — between them reach the target vector \(\mathbf{b}\), the system has at least one solution. If the columns are all pulling in genuinely different directions, there is exactly one recipe that reaches \(\mathbf{b}\). If two or more columns duplicate each other's effect, then reaching \(\mathbf{b}\) at all becomes a lottery — either \(\mathbf{b}\) happens to lie in the smaller set of reachable points and there are infinitely many recipes, or it does not and there are none.</p>
+<p>Gaussian elimination is the procedure that decides which case you are in, by systematically removing variables from equations until the structure is naked. Its output — the echelon form — has a staircase of leading entries called <em>pivots</em>. The number of pivots is the <em>rank</em>: the count of genuinely independent demands, equivalently of genuinely independent choice-effects. Everything else in this lesson is bookkeeping around that single number: whether a solution exists (does the target introduce a new pivot?), how many solutions there are (how many variables escape a pivot?), whether a matrix can be inverted (does every column carry a pivot?), and — the punchline for statistics — whether a regression can be estimated at all.</p>
+<p>The one genuinely surprising fact is that the rank counts the same thing whichever way you look at the matrix. Independent columns and independent rows are, on their face, different questions about different objects living in different spaces: columns live in \(\mathbb{R}^m\), rows in \(\mathbb{R}^n\). That they always agree is a theorem, and it is proved below rather than waved at.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Matrix operations.</strong> For \(A = [a_{ij}]\) of size \(m \times n\) and \(B = [b_{jk}]\) of size \(n \times p\), the product \(AB\) is the \(m \times p\) matrix with entries \((AB)_{ik} = \sum_{j=1}^{n} a_{ij} b_{jk}\). The inner dimensions must agree. The transpose \(A^{\top}\) is the \(n \times m\) matrix with \((A^{\top})_{ji} = a_{ij}\). The identity \(I_n\) has ones on the diagonal and zeros elsewhere, and satisfies \(I_m A = A I_n = A\).</p>
+<p><strong>Inverse.</strong> A square matrix \(A\) (\(n \times n\)) is <em>invertible</em> (equivalently <em>non-singular</em>) if there exists \(A^{-1}\) with \(AA^{-1} = A^{-1}A = I_n\). The inverse, when it exists, is unique.</p>
+<p><strong>Linear combination, span, subspace.</strong> A <em>linear combination</em> of \(\mathbf{v}_1, \dots, \mathbf{v}_k \in \mathbb{R}^n\) is any vector \(c_1\mathbf{v}_1 + \dots + c_k\mathbf{v}_k\) with real coefficients. Their <em>span</em>, \(\operatorname{span}\{\mathbf{v}_1, \dots, \mathbf{v}_k\}\), is the set of all such combinations. A non-empty set \(S \subseteq \mathbb{R}^n\) is a <em>subspace</em> if it is closed under addition and scalar multiplication: \(\mathbf{u}, \mathbf{v} \in S\) and \(\alpha \in \mathbb{R}\) imply \(\mathbf{u} + \mathbf{v} \in S\) and \(\alpha\mathbf{u} \in S\). Every span is a subspace, and every subspace contains \(\mathbf{0}\).</p>
+<p><strong>Independence, basis, dimension.</strong> The vectors are <em>linearly independent</em> if \(c_1\mathbf{v}_1 + \dots + c_k\mathbf{v}_k = \mathbf{0}\) forces \(c_1 = \dots = c_k = 0\); otherwise <em>dependent</em>. A <em>basis</em> of a subspace \(S\) is an independent set that spans \(S\); every basis of \(S\) has the same number of elements, and that number is the <em>dimension</em> \(\dim S\).</p>
+<p><strong>The four counts attached to \(A\) (\(m \times n\)).</strong> The <em>column space</em> \(\operatorname{col}(A) = \operatorname{span}\{\text{columns of } A\} \subseteq \mathbb{R}^m\); the <em>row space</em> \(\operatorname{row}(A) \subseteq \mathbb{R}^n\); the <em>null space</em> \(\ker(A) = \{\mathbf{x} \in \mathbb{R}^n : A\mathbf{x} = \mathbf{0}\} \subseteq \mathbb{R}^n\). The <em>rank</em> is \(\operatorname{rank}(A) = \dim \operatorname{col}(A)\), and the <em>nullity</em> is \(\dim \ker(A)\).</p>
+<p><strong>Row operations and echelon form.</strong> The three elementary row operations are: swap two rows; multiply a row by a non-zero scalar; add a multiple of one row to another. A matrix is in <em>row echelon form</em> when every non-zero row starts further right than the one above it; the leading non-zero entry of each row is a <em>pivot</em>, and its column is a <em>pivot column</em>.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for elimination whenever a question is about a linear system, a rank, an independence claim or an invertibility claim — these are one question in four costumes. Concretely: "solve \(A\mathbf{x} = \mathbf{b}\)" (elimination then back substitution); "are these vectors independent?" (stack them as columns, eliminate, count pivots against the number of vectors); "is this matrix invertible?" (square, eliminate, check for \(n\) pivots — equivalently \(\det A \neq 0\), though for anything larger than \(3 \times 3\) the determinant is the slower route); "does \(\mathbf{b}\) lie in the span of these vectors?" (solve the system; consistency <em>is</em> membership of the span); "why did my regression fail?" (rank of the design matrix against its number of columns). Signals that rank deficiency is about to bite: a variable that is a linear rescaling of another (metres and centimetres, years and months), a set of category dummies that sums to the intercept column, an accounting identity among regressors (assets = liabilities + equity), or more regressors than observations. Reach for the determinant only for \(2 \times 2\) and \(3 \times 3\) matrices or for theoretical arguments; reach for an explicit inverse almost never — solving is faster and numerically safer than inverting and then multiplying.</p>
+
+<h2>Formula / method — the elimination routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Write the augmented matrix</strong> \([A \mid \mathbf{b}]\), one row per equation, one column per unknown in a fixed order, and the right-hand side in the final column.</li>
+<li><strong>Choose the first pivot</strong>: the leading entry of the first row (swap rows if that entry is zero, and swap to the largest available entry if computing numerically).</li>
+<li><strong>Clear below it</strong>: for each lower row, subtract (its entry in the pivot column ÷ pivot) times the pivot row. Record each multiplier — it is the audit trail.</li>
+<li><strong>Move down and right</strong> and repeat on the remaining submatrix until no non-zero entries are left below the staircase. You now have row echelon form.</li>
+<li><strong>Read the verdict off the form</strong>, with \(r = \) number of pivots in the coefficient part and \(n = \) number of unknowns:
+  <ul>
+    <li>a row reading \((0\ 0 \dots 0 \mid c)\) with \(c \neq 0\) means \(0 = c\): <strong>no solution</strong>;</li>
+    <li>otherwise \(r = n\): <strong>exactly one solution</strong>;</li>
+    <li>otherwise \(r &lt; n\): <strong>infinitely many solutions</strong>, with \(n - r\) free parameters.</li>
+  </ul></li>
+<li><strong>Back-substitute</strong> from the bottom row upwards, assigning a parameter to each non-pivot (free) variable, to obtain the solution in the form <em>particular solution + combination of null-space vectors</em>.</li>
+<li><strong>Check</strong> by substituting back into the <em>original</em> equations — not the reduced ones, which share any arithmetic slip you have made.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Use elimination to decide whether \(x + y + z = 6\), \(2x + 2y + 2z = 12\), \(x - y + z = 2\) has no solution, exactly one, or infinitely many — and if infinitely many, describe the whole solution set.</p>
+<details><summary>Check your answer</summary><div>
+<p>Augmented matrix and first sweep: \(R_2 \to R_2 - 2R_1\) turns \((2, 2, 2 \mid 12)\) into \((0, 0, 0 \mid 0)\), and \(R_3 \to R_3 - R_1\) turns \((1, -1, 1 \mid 2)\) into \((0, -2, 0 \mid -4)\). Swapping the two lower rows gives the echelon form</p>
+$$\begin{pmatrix}1 &amp; 1 &amp; 1 &amp; \mid &amp; 6\\ 0 &amp; -2 &amp; 0 &amp; \mid &amp; -4\\ 0 &amp; 0 &amp; 0 &amp; \mid &amp; 0\end{pmatrix}.$$
+<p>Two pivots, three unknowns, and no row of the form \((0\,0\,0 \mid c \neq 0)\): the system is consistent with \(3 - 2 = 1\) free parameter, so there are <strong>infinitely many</strong> solutions. The second row gives \(y = 2\); the first gives \(x + z = 4\). Setting \(z = t\), the solution set is</p>
+$$(x, y, z) = (4 - t,\; 2,\; t) = (4, 2, 0) + t\,(-1, 0, 1), \qquad t \in \mathbb{R},$$
+<p>a line in \(\mathbb{R}^3\): one particular solution plus the null-space direction \((-1, 0, 1)\). Check in the original equations: \(x + y + z = (4-t) + 2 + t = 6\) ✓ and \(x - y + z = (4 - t) - 2 + t = 2\) ✓. The second equation was the first one doubled — it demanded nothing new, which is exactly what the vanished row records.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Matrix algebra, with the rules earned</h2>
+<p>Three facts about matrix arithmetic get used constantly and misremembered constantly. Each has a one-line reason, and knowing the reason is what stops the slip.</p>
+<p><strong>1. Multiplication is composition, which is why it is not commutative.</strong> A matrix \(A\) acts on vectors by \(\mathbf{x} \mapsto A\mathbf{x}\). If \(B\) acts first and \(A\) second, the combined action is \(\mathbf{x} \mapsto A(B\mathbf{x})\), and the matrix of the combined action is defined to be \(AB\). Composition of operations is order-sensitive in ordinary life — rotate then reflect is not reflect then rotate — so \(AB \neq BA\) in general. A two-line witness:</p>
+$$A = \begin{pmatrix}1 &amp; 1\\ 0 &amp; 1\end{pmatrix}, \quad B = \begin{pmatrix}1 &amp; 0\\ 1 &amp; 1\end{pmatrix}, \qquad AB = \begin{pmatrix}2 &amp; 1\\ 1 &amp; 1\end{pmatrix}, \quad BA = \begin{pmatrix}1 &amp; 1\\ 1 &amp; 2\end{pmatrix}.$$
+<p>Associativity, by contrast, does hold — \((AB)C = A(BC)\), because both sides describe the same composed action — and this is what licenses regrouping in derivations such as the OLS algebra.</p>
+<p><strong>2. Transposition and inversion reverse order.</strong> For conformable \(A, B\):</p>
+$$(AB)^{\top} = B^{\top}A^{\top}, \qquad (AB)^{-1} = B^{-1}A^{-1} \ \text{ (when both inverses exist)}.$$
+<p>The transpose rule follows entry by entry: \(\bigl((AB)^{\top}\bigr)_{ki} = (AB)_{ik} = \sum_j a_{ij}b_{jk} = \sum_j (B^{\top})_{kj}(A^{\top})_{ji} = (B^{\top}A^{\top})_{ki}\). The inverse rule follows by verification: \((AB)(B^{-1}A^{-1}) = A(BB^{-1})A^{-1} = AIA^{-1} = I\), and the same computation on the other side. Read it as undressing: shoes on after socks, so socks off after shoes.</p>
+<p><strong>3. The \(2 \times 2\) inverse, derived.</strong> Seek the inverse of \(A = \begin{pmatrix}a &amp; b \\ c &amp; d\end{pmatrix}\) by solving \(A X = I\) for \(X = \begin{pmatrix}x_1 &amp; x_2 \\ y_1 &amp; y_2\end{pmatrix}\). The first column of \(X\) must satisfy \(ax_1 + by_1 = 1\) and \(cx_1 + dy_1 = 0\). Multiply the first equation by \(d\), the second by \(b\), and subtract: \((ad - bc)x_1 = d\). Similarly, multiplying the second by \(a\), the first by \(c\), and subtracting gives \((ad - bc)y_1 = -c\). Repeating for the second column yields \((ad-bc)x_2 = -b\) and \((ad-bc)y_2 = a\). Provided \(ad - bc \neq 0\) we may divide, and</p>
+$$A^{-1} = \frac{1}{ad - bc}\begin{pmatrix}d &amp; -b\\ -c &amp; a\end{pmatrix}.$$
+<p>The derivation also proves the converse direction: if \(ad - bc = 0\), the equations demand \(0 = d\) and \(0 = -c\) and \(0 = -b\) and \(0 = a\) at once, so unless \(A\) is the zero matrix no \(X\) exists and \(A\) is singular. The determinant is not an incantation; it is the quantity you are forced to divide by.</p>
+<p><strong>Why row operations preserve the solution set.</strong> Each elementary row operation is left-multiplication by an invertible <em>elementary matrix</em> \(E\) (the identity with the same operation applied to it). If \(A\mathbf{x} = \mathbf{b}\) then \(EA\mathbf{x} = E\mathbf{b}\); and since \(E^{-1}\) exists, the implication runs backwards too. So the reduced system has exactly the solutions the original had — no more, no fewer. That reversibility is the licence for the whole method, and it is why multiplying a row by <em>zero</em> is not on the list of permitted operations: that operation has no inverse and would destroy information.</p>
+</div>
+
+<h2>Central worked example — three demands, three funds</h2>
+<p><strong>An analyst must place £10m across three funds. Fund A returns 2% expected, fund B 3%, fund C 1%; the mandate requires total expected profit of £0.18m. The funds carry interest-rate betas of \(1\), \(-1\) and \(2\), and the mandate requires a net beta-weighted exposure of 9 (in £m of beta-units). How much goes in each fund, and is the answer unique?</strong></p>
+<p><em>Step 1 — set up.</em> Let \(x, y, z\) be the £m placed in funds A, B and C. The three demands are</p>
+$$\begin{aligned}x + y + z &amp;= 10 &amp;&amp;\text{(capital)}\\ 0.02x + 0.03y + 0.01z &amp;= 0.18 &amp;&amp;\text{(profit)}\\ x - y + 2z &amp;= 9 &amp;&amp;\text{(exposure)}\end{aligned}$$
+<p>Multiply the profit equation by 100 to clear decimals — a legitimate row operation (scaling by a non-zero constant) that also improves the arithmetic:</p>
+$$[A \mid \mathbf{b}] = \begin{pmatrix}1 &amp; 1 &amp; 1 &amp; \mid &amp; 10\\ 2 &amp; 3 &amp; 1 &amp; \mid &amp; 18\\ 1 &amp; -1 &amp; 2 &amp; \mid &amp; 9\end{pmatrix}.$$
+<p><em>Step 2 — first pivot.</em> The pivot is the \(1\) in position \((1,1)\). Clear the column below it: \(R_2 \to R_2 - 2R_1\) and \(R_3 \to R_3 - R_1\). Row 2 becomes \((2-2,\ 3-2,\ 1-2 \mid 18-20) = (0,\ 1,\ -1 \mid -2)\); row 3 becomes \((1-1,\ -1-1,\ 2-1 \mid 9-10) = (0,\ -2,\ 1 \mid -1)\):</p>
+$$\begin{pmatrix}1 &amp; 1 &amp; 1 &amp; \mid &amp; 10\\ 0 &amp; 1 &amp; -1 &amp; \mid &amp; -2\\ 0 &amp; -2 &amp; 1 &amp; \mid &amp; -1\end{pmatrix}.$$
+<p><em>Step 3 — second pivot.</em> The pivot is now the \(1\) in position \((2,2)\). Clear below: \(R_3 \to R_3 + 2R_2\) gives \((0,\ -2+2,\ 1-2 \mid -1-4) = (0,\ 0,\ -1 \mid -5)\):</p>
+$$\begin{pmatrix}1 &amp; 1 &amp; 1 &amp; \mid &amp; 10\\ 0 &amp; 1 &amp; -1 &amp; \mid &amp; -2\\ 0 &amp; 0 &amp; -1 &amp; \mid &amp; -5\end{pmatrix}.$$
+<p><em>Step 4 — read the verdict.</em> Three pivots (in columns 1, 2 and 3) and three unknowns, with no inconsistent row. By step 5 of the method box: exactly one solution. The rank of \(A\) is 3 — the three mandate conditions carry three genuinely different pieces of information.</p>
+<p><em>Step 5 — back-substitute.</em> Bottom row: \(-z = -5\), so \(z = 5\). Middle row: \(y - z = -2\), so \(y = -2 + 5 = 3\). Top row: \(x + y + z = 10\), so \(x = 10 - 3 - 5 = 2\).</p>
+<p><em>Step 6 — check in the original equations</em> (not the reduced ones): capital \(2 + 3 + 5 = 10\) ✓; profit \(0.02(2) + 0.03(3) + 0.01(5) = 0.04 + 0.09 + 0.05 = 0.18\) ✓; exposure \(2 - 3 + 2(5) = 9\) ✓. The mandate is met by <strong>£2m in fund A, £3m in fund B and £5m in fund C</strong>, and by no other allocation.</p>
+<p><em>Step 7 — the inverse route, for contrast.</em> Because \(A\) is square with three pivots it is invertible, and here the inverse happens to be integer-valued:</p>
+$$A^{-1} = \begin{pmatrix}-7 &amp; 3 &amp; 2\\ 3 &amp; -1 &amp; -1\\ 5 &amp; -2 &amp; -1\end{pmatrix}, \qquad A^{-1}\mathbf{b} = \begin{pmatrix}-70 + 54 + 18\\ 30 - 18 - 9\\ 50 - 36 - 9\end{pmatrix} = \begin{pmatrix}2\\ 3\\ 5\end{pmatrix} \ \checkmark$$
+<p>The same answer, more work: computing \(A^{-1}\) means solving three systems (one per column of \(I\)) and then doing a multiplication, where elimination solved one. Use the inverse when you need the <em>object</em> — in a formula such as \((X^{\top}X)^{-1}\), or to reason about sensitivity — and elimination when you need the <em>answer</em>.</p>
+
+<div class="full-only">
+<h2>Existence and uniqueness: when a demand is redundant</h2>
+<p>Change one number in the story and the mathematics changes character. Suppose the third mandate condition is not an independent exposure requirement but an aggregate check imposed by a risk committee: total capital plus total profit contribution, which is the sum of the first two rows. The coefficient matrix becomes</p>
+$$A_2 = \begin{pmatrix}1 &amp; 1 &amp; 1\\ 2 &amp; 3 &amp; 1\\ 3 &amp; 4 &amp; 2\end{pmatrix}, \qquad \text{row}_3 = \text{row}_1 + \text{row}_2 .$$
+<p><em>Case (i): the aggregate is consistent.</em> Take \(\mathbf{b} = (10, 18, 28)\), where \(28 = 10 + 18\). Elimination: \(R_2 \to R_2 - 2R_1\) gives \((0, 1, -1 \mid -2)\); \(R_3 \to R_3 - 3R_1\) gives \((0, 1, -1 \mid -2)\); then \(R_3 \to R_3 - R_2\) gives \((0, 0, 0 \mid 0)\). Two pivots, three unknowns, no contradiction: infinitely many solutions with \(3 - 2 = 1\) free parameter. Reducing further (\(R_1 \to R_1 - R_2\)) gives the reduced row echelon form</p>
+$$\begin{pmatrix}1 &amp; 0 &amp; 2 &amp; \mid &amp; 12\\ 0 &amp; 1 &amp; -1 &amp; \mid &amp; -2\\ 0 &amp; 0 &amp; 0 &amp; \mid &amp; 0\end{pmatrix} \;\Longrightarrow\; \begin{cases}x = 12 - 2t\\ y = -2 + t\\ z = t\end{cases} \quad\text{i.e.}\quad \mathbf{x} = \begin{pmatrix}12\\ -2\\ 0\end{pmatrix} + t\begin{pmatrix}-2\\ 1\\ 1\end{pmatrix}.$$
+<p>Check the direction vector is in the null space: \(A_2(-2, 1, 1)^{\top} = (-2+1+1,\ -4+3+1,\ -6+4+2)^{\top} = \mathbf{0}\) ✓. Every solution is a particular solution plus something invisible to \(A_2\). Note that most of this infinite family is economically inadmissible — \(t = 0\) demands a short position of £2m in fund B, and \(t &lt; 2\) leaves \(y\) negative — which is the honest lesson that mathematics answers the question you asked, and side conditions such as \(x, y, z \geq 0\) must be imposed explicitly. That is precisely the boundary discipline of constrained optimisation in <a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">the Lagrange lesson</a>.</p>
+<p><em>Case (ii): the aggregate is inconsistent.</em> Take \(\mathbf{b} = (10, 18, 30)\) — the committee's check demands 30 where the first two rows imply 28. The same elimination now ends with</p>
+$$\begin{pmatrix}1 &amp; 1 &amp; 1 &amp; \mid &amp; 10\\ 0 &amp; 1 &amp; -1 &amp; \mid &amp; -2\\ 0 &amp; 0 &amp; 0 &amp; \mid &amp; 2\end{pmatrix},$$
+<p>whose last row asserts \(0x + 0y + 0z = 2\): <strong>no solution</strong>. Nothing is wrong with the funds; the demands contradict each other.</p>
+<p><em>The rank statement of the trichotomy.</em> Write \(r = \operatorname{rank}(A)\) and \(\tilde{r} = \operatorname{rank}([A \mid \mathbf{b}])\) for the augmented matrix, with \(n\) unknowns. Then:</p>
+$$\tilde{r} &gt; r \iff \text{no solution}; \qquad \tilde{r} = r = n \iff \text{unique}; \qquad \tilde{r} = r &lt; n \iff \text{an } (n - r)\text{-parameter family}.$$
+<p>The first equivalence says something worth stating in words: \(\mathbf{b}\) adds a new pivot exactly when \(\mathbf{b}\) lies outside \(\operatorname{col}(A)\), and "\(A\mathbf{x} = \mathbf{b}\) is solvable" means precisely "\(\mathbf{b} \in \operatorname{col}(A)\)". Consistency is membership of a span. In case (i) above, \(r = \tilde{r} = 2 &lt; 3\); in case (ii), \(r = 2\) but \(\tilde{r} = 3\).</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Are \(\mathbf{v}_1 = (1, 1, 2)\), \(\mathbf{v}_2 = (3, 0, 1)\) and \(\mathbf{v}_3 = (5, 2, 5)\) independent? If not, exhibit an explicit dependence and state the rank of the matrix with these columns.</p>
+<details><summary>Check your answer</summary><div>
+<p>Test whether \(\mathbf{v}_3\) is a combination of the other two: seek \(a, b\) with \(a\mathbf{v}_1 + b\mathbf{v}_2 = \mathbf{v}_3\). The second coordinate involves only \(a\) (since \(\mathbf{v}_2\) has a zero there): \(a(1) + b(0) = 2\), so \(a = 2\). The first coordinate then gives \(2 + 3b = 5\), so \(b = 1\). Check the third coordinate: \(2(2) + 1(1) = 5\) ✓, which matches. Therefore</p>
+$$2\mathbf{v}_1 + \mathbf{v}_2 - \mathbf{v}_3 = \mathbf{0},$$
+<p>a combination with coefficients \((2, 1, -1)\) — not all zero — equal to the zero vector, so the set is <strong>dependent</strong> by definition. Since \(\mathbf{v}_1\) and \(\mathbf{v}_2\) are not multiples of one another (no scalar sends \(1 \mapsto 3\) and \(1 \mapsto 0\) at once), they are independent, so the column space has dimension 2 and the rank is <strong>2</strong>. The vector \((2, 1, -1)\) is a basis of the null space, and \(3 - 2 = 1\) is its dimension — rank–nullity, met before it is stated.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Span, subspace, basis, dimension — the vocabulary, used</h2>
+<p>These four words are one idea seen from four angles, and imprecision about them is the commonest source of confusion in a first linear algebra course. Work with the matrix</p>
+$$B = \begin{pmatrix}1 &amp; 2 &amp; 3 &amp; 4\\ 2 &amp; 4 &amp; 6 &amp; 8\\ 1 &amp; 2 &amp; 4 &amp; 5\end{pmatrix}$$
+<p>and answer every question about it by elimination. Sweep 1: \(R_2 \to R_2 - 2R_1\) annihilates the second row entirely, giving \((0,0,0,0)\); \(R_3 \to R_3 - R_1\) gives \((0, 0, 1, 1)\). Swapping the last two rows produces the echelon form</p>
+$$\begin{pmatrix}1 &amp; 2 &amp; 3 &amp; 4\\ 0 &amp; 0 &amp; 1 &amp; 1\\ 0 &amp; 0 &amp; 0 &amp; 0\end{pmatrix},$$
+<p>with pivots in columns 1 and 3. Now read everything off.</p>
+<ul>
+<li><strong>Rank.</strong> Two pivots, so \(\operatorname{rank}(B) = 2\).</li>
+<li><strong>Column space.</strong> \(\operatorname{col}(B) \subseteq \mathbb{R}^3\) is spanned by the <em>original</em> columns in the pivot positions: \(\{(1,2,1)^{\top}, (3,6,4)^{\top}\}\). It is a plane through the origin in \(\mathbb{R}^3\), of dimension 2. (Take the pivot columns of \(B\) itself, not of the echelon form: elimination changes the columns but preserves which sets of them are independent.)</li>
+<li><strong>Row space.</strong> \(\operatorname{row}(B) \subseteq \mathbb{R}^4\) is spanned by the non-zero rows of the echelon form, \(\{(1,2,3,4), (0,0,1,1)\}\) — row operations do not change the row space, since each new row is a combination of old ones and the process is reversible. Dimension 2, in a different ambient space from the column space.</li>
+<li><strong>Null space.</strong> Free variables are those in non-pivot columns, \(x_2\) and \(x_4\). Setting \((x_2, x_4) = (1, 0)\): the second echelon row gives \(x_3 = 0\), the first gives \(x_1 = -2\), producing \((-2, 1, 0, 0)\). Setting \((x_2, x_4) = (0, 1)\): the second row gives \(x_3 + 1 = 0\), so \(x_3 = -1\); the first gives \(x_1 + 3(-1) + 4 = 0\), so \(x_1 = -1\), producing \((-1, 0, -1, 1)\). These two vectors are independent (look at their last two coordinates) and span \(\ker(B)\), so the nullity is 2. Verify the first: \(B(-2,1,0,0)^{\top} = (-2+2,\ -4+4,\ -2+2)^{\top} = \mathbf{0}\) ✓.</li>
+<li><strong>Dimension arithmetic.</strong> \(\operatorname{rank} + \operatorname{nullity} = 2 + 2 = 4 = \) the number of columns.</li>
+</ul>
+<p><strong>Subspace, checked properly.</strong> Is \(S = \{(x, y) \in \mathbb{R}^2 : x + 2y = 0\}\) a subspace? Yes: it contains \(\mathbf{0}\); if \(x_1 + 2y_1 = 0\) and \(x_2 + 2y_2 = 0\) then \((x_1 + x_2) + 2(y_1 + y_2) = 0\); and \(\alpha x_1 + 2\alpha y_1 = \alpha \cdot 0 = 0\). Is \(T = \{(x,y) : x + 2y = 1\}\) a subspace? No: it fails at the first hurdle, since \(\mathbf{0} \notin T\). The distinction is exactly the distinction between the null space of a matrix (always a subspace) and the solution set of an inhomogeneous system (a shifted copy of one — an <em>affine</em> set, as in case (i) above, which is a line not through the origin).</p>
+
+<h2>The rank theorem — row rank equals column rank, proved</h2>
+<p>The module hub asserted that "the maximum number of independent columns equals the maximum number of independent rows — the two counts always agree". Here is why, in a proof that fits on a postcard and pays a dividend.</p>
+<div class="box def">
+<p><strong>Theorem.</strong> For any \(m \times n\) real matrix \(A\), \(\dim \operatorname{col}(A) = \dim \operatorname{row}(A)\).</p>
+</div>
+<p><strong>Proof.</strong> Write \(r = \dim \operatorname{col}(A)\), the column rank, and choose a basis \(\mathbf{c}_1, \dots, \mathbf{c}_r\) of the column space; assemble it as the \(m \times r\) matrix \(C = [\,\mathbf{c}_1 \ \cdots \ \mathbf{c}_r\,]\).</p>
+<p><em>Step 1 — factorise.</em> Every column \(\mathbf{a}_k\) of \(A\) lies in \(\operatorname{col}(A)\), hence is a combination of the basis: \(\mathbf{a}_k = \sum_{i=1}^{r} R_{ik}\,\mathbf{c}_i\) for some coefficients \(R_{ik}\). Collecting those coefficients into the \(r \times n\) matrix \(R = [R_{ik}]\), the \(n\) statements above are precisely the single matrix statement</p>
+$$A = C\,R .$$
+<p><em>Step 2 — read the rows.</em> Take the \(j\)-th row of both sides. By the definition of matrix multiplication, the \(j\)-th row of \(CR\) is \(\sum_{i=1}^{r} C_{ji}\,(\text{$i$-th row of } R)\). So every row of \(A\) is a linear combination of the \(r\) rows of \(R\). Therefore \(\operatorname{row}(A) \subseteq \operatorname{span}\{\text{rows of } R\}\), a space spanned by \(r\) vectors, and a subspace of a space spanned by \(r\) vectors has dimension at most \(r\):</p>
+$$\dim \operatorname{row}(A) \;\leq\; r \;=\; \dim \operatorname{col}(A).$$
+<p><em>Step 3 — swap the roles.</em> The inequality holds for <em>every</em> matrix, so apply it to \(A^{\top}\), whose rows are the columns of \(A\) and whose columns are the rows of \(A\):</p>
+$$\dim \operatorname{col}(A) = \dim \operatorname{row}(A^{\top}) \;\leq\; \dim \operatorname{col}(A^{\top}) = \dim \operatorname{row}(A).$$
+<p>Two inequalities in opposite directions force equality. \(\blacksquare\)</p>
+<p><strong>The factorisation, made concrete.</strong> For the matrix \(B\) above, the pivot columns \((1,2,1)^{\top}\) and \((3,6,4)^{\top}\) form a basis of the column space, so</p>
+$$C = \begin{pmatrix}1 &amp; 3\\ 2 &amp; 6\\ 1 &amp; 4\end{pmatrix}, \qquad R = \begin{pmatrix}1 &amp; 2 &amp; 0 &amp; 1\\ 0 &amp; 0 &amp; 1 &amp; 1\end{pmatrix}, \qquad CR = B .$$
+<p>Check the fourth column: \(1 \times (1,2,1)^{\top} + 1 \times (3,6,4)^{\top} = (4, 8, 5)^{\top}\) ✓, which is indeed column 4 of \(B\). Notice what \(R\) is: the non-zero rows of the reduced row echelon form of \(B\). So elimination hands you the factorisation for free — and \(A = CR\) with \(C\) of width \(r\) says that a rank-\(r\) matrix, however large, is really \(r(m + n)\) numbers rather than \(mn\). That observation is the whole basis of low-rank approximation: image compression, latent-factor recommender systems, and the factor models of asset pricing, where a covariance matrix of hundreds of assets is represented by a handful of common factors.</p>
+<p><strong>Why elimination computes the rank.</strong> Two supporting facts complete the picture. Row operations do not change the row space (each new row is a combination of old rows, and reversibility gives the other inclusion), so the row rank of the echelon form equals that of \(A\). In an echelon form, the non-zero rows are independent: a combination equal to zero must have zero coefficient on the topmost row involved, by looking at that row's pivot column where all lower rows have zeros, and then the argument repeats downwards. So the number of pivots is the row rank — and by the theorem, the column rank too. This is why one sweep of elimination answers questions about columns.</p>
+
+<h2>Rank–nullity, and what it forbids</h2>
+<div class="box def">
+<p><strong>Rank–nullity theorem.</strong> For any \(m \times n\) matrix \(A\),</p>
+$$\operatorname{rank}(A) + \dim \ker(A) = n \qquad (\text{the number of \emph{columns}}).$$
+</div>
+<p><em>Why, from the echelon form.</em> Reduce \(A\) and count columns in two ways. Each of the \(n\) columns either carries a pivot or does not. The pivot columns number \(\operatorname{rank}(A)\) by the previous section. Each non-pivot column corresponds to one free variable, and setting that free variable to 1 with the other free variables at 0 produces one null-space vector; those vectors are independent (each has a 1 in a coordinate where the others have 0) and every null-space element is a combination of them (back substitution constructs it). So the nullity equals the number of free columns, and pivot columns plus free columns is \(n\). \(\blacksquare\)</p>
+<p>Three consequences worth carrying around. (i) <em>More unknowns than equations forces a null space larger than \(\{\mathbf{0}\}\)</em>: if \(n &gt; m\) then \(\operatorname{rank}(A) \leq m &lt; n\), so the nullity is positive and \(A\mathbf{x} = \mathbf{0}\) has solutions other than \(\mathbf{0}\) — which is why more than \(n\) vectors in \(\mathbb{R}^n\) are always dependent, and why a regression with more regressors than observations can never have unique coefficients. (ii) <em>A square matrix is invertible exactly when its nullity is zero</em>, since \(\operatorname{rank} = n\) and nullity \(= 0\) are the same statement; the null space is the exact measure of the information a matrix destroys. (iii) <em>Solution sets have a predictable shape</em>: if \(A\mathbf{x} = \mathbf{b}\) is consistent, its solution set is \(\mathbf{x}_p + \ker(A)\), a shifted copy of a subspace of dimension \(n - r\), which is what "one free parameter" meant in the checkpoint.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A design matrix \(X\) has 200 rows (observations) and 12 columns (an intercept plus 11 regressors), and \(\operatorname{rank}(X) = 10\). (a) What is \(\dim \ker(X)\)? (b) Is \(X^{\top}X\) invertible? (c) How many distinct coefficient vectors give the minimum sum of squared residuals?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Rank–nullity applies to the number of <em>columns</em>: \(\dim\ker(X) = 12 - 10 = 2\).</p>
+<p>(b) No. \(X^{\top}X\) is \(12 \times 12\), and any \(\mathbf{v} \in \ker(X)\) satisfies \(X^{\top}X\mathbf{v} = X^{\top}\mathbf{0} = \mathbf{0}\), so \(X^{\top}X\) has a null space of dimension at least 2 and cannot be invertible. (In fact \(\ker(X^{\top}X) = \ker(X)\) exactly — see practice question 6.)</p>
+<p>(c) Infinitely many: a two-parameter family. If \(\hat{\boldsymbol\beta}\) minimises the sum of squares then so does \(\hat{\boldsymbol\beta} + \mathbf{v}\) for every \(\mathbf{v} \in \ker(X)\), because \(X(\hat{\boldsymbol\beta} + \mathbf{v}) = X\hat{\boldsymbol\beta}\) gives identical fitted values and therefore identical residuals. The <em>fit</em> is unique; the <em>coefficients</em> are not identified. Note that 200 observations do not help at all — the deficiency is among the columns, and no amount of extra data repairs a definitional redundancy.</p>
+</div></details>
+</div>
+
+<h2>Applied EFDS example — perfect multicollinearity is rank deficiency</h2>
+<p>A researcher models graduate salary on work experience and includes, through carelessness, both <em>years</em> of experience and <em>months</em> of experience. The design matrix for eight workers is \(X = [\,\mathbf{1} \ \ \text{years} \ \ \text{months}\,]\) with \(\text{months} = 12 \times \text{years}\).</p>
+<p><em>The rank statement.</em> The third column is 12 times the second, so the columns satisfy the relation (with coefficients not all zero) \(0\cdot\mathbf{1} + 12\cdot\text{years} - 1\cdot\text{months} = \mathbf{0}\). The set is dependent; \(\operatorname{rank}(X) = 2 &lt; 3\). By the checkpoint's argument, \(X^{\top}X\) is a \(3 \times 3\) matrix with a null space of dimension \(3 - 2 = 1\), so \(\det(X^{\top}X) = 0\) and the OLS formula \((X^{\top}X)^{-1}X^{\top}\mathbf{y}\) does not exist. That is the whole content of "perfect multicollinearity": <strong>a regressor set is perfectly collinear precisely when the design matrix is rank deficient.</strong></p>
+<p><em>What is and is not lost.</em> Fitted values are unaffected — the model still knows everything it knew about experience. What is lost is the ability to attribute the effect between the two columns, because there is no fact of the matter to recover. If a year of experience is worth £3,000, then the coefficient triple \((\beta_0, \beta_{\text{yrs}}, \beta_{\text{mth}}) = (21, 3, 0)\) and the triple \((21, 0, 0.25)\) and the triple \((21, 1.5, 0.125)\) all describe the identical fitted line, in £000s. The data cannot choose between them, and neither can any estimator.</p>
+<p>The code below builds the example, confirms the rank, watches the normal equations fail, and checks that three different coefficient vectors leave the residual sum of squares untouched. It is a fresh script: the numbers it prints are for the exactly collinear design described above.</p>
+<pre><code>import numpy as np
+
+years  = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0])
+months = 12.0 * years                       # the redundant regressor
+wage   = np.array([25.0, 26.0, 30.0, 33.0, 36.0, 39.0, 41.0, 46.0])
+
+X = np.column_stack([np.ones(8), years, months])
+print("shape of X      :", X.shape)
+print("rank(X)         :", np.linalg.matrix_rank(X))
+print("det(X'X)        :", round(float(np.linalg.det(X.T @ X)), 6))
+
+try:
+    np.linalg.solve(X.T @ X, X.T @ wage)
+except np.linalg.LinAlgError as err:
+    print("normal equations: LinAlgError -", err)
+
+# three DIFFERENT coefficient vectors, one identical fitted line
+cands = {"(21, 3, 0)     ": np.array([21.0, 3.0, 0.0]),
+         "(21, 0, 0.25)  ": np.array([21.0, 0.0, 0.25]),
+         "(21, 1.5, 0.125)": np.array([21.0, 1.5, 0.125])}
+for name, b in cands.items():
+    print(f"beta = {name}  RSS = {np.sum((wage - X @ b)**2):.4f}")
+print("max |X b1 - X b3|:", float(np.max(np.abs(X @ cands["(21, 3, 0)     "]
+                                                - X @ cands["(21, 1.5, 0.125)"]))))</code></pre>
+<pre class="expected-output">shape of X      : (8, 3)
+rank(X)         : 2
+det(X'X)        : 0.0
+normal equations: LinAlgError - Singular matrix
+beta = (21, 3, 0)       RSS = 4.0000
+beta = (21, 0, 0.25)    RSS = 4.0000
+beta = (21, 1.5, 0.125)  RSS = 4.0000
+max |X b1 - X b3|: 0.0</pre>
+<p><em>Read the output.</em> The rank is 2 where the matrix has 3 columns; the determinant of \(X^{\top}X\) is exactly zero; NumPy raises <code>LinAlgError: Singular matrix</code> rather than returning nonsense; and the three candidate coefficient vectors produce a residual sum of squares of 4.0000 apiece with fitted values agreeing to the last bit. Statistical packages differ in how they respond: R's <code>lm</code> silently reports <code>NA</code> for one coefficient (it drops a column), Python's <code>statsmodels</code> may return a generalised-inverse solution, and <code>numpy.linalg.lstsq</code> returns the minimum-norm member of the infinite family. None of them is wrong; all of them are choosing a representative from a set the data cannot narrow down, and a researcher who does not know that will report a number as though it had been estimated.</p>
+
+<div class="full-only">
+<h2>Near-collinearity — the version that actually bites</h2>
+<p>Exact dependence is the visible case and the harmless one, because the software refuses to proceed. The dangerous case is <em>near</em> dependence, where the columns are independent by a whisker: rank is technically full, the software returns coefficients with confident-looking decimal places, and those coefficients are meaningless.</p>
+<p>Suppose the "months" variable had been recorded with a small rounding wobble, so that it is \(12 \times \text{years} + \varepsilon\) with \(|\varepsilon| \leq 0.02\). Now the columns are independent and everything runs. The script below (a continuation of the same example, with the wobble added) fits the three-column model, then re-fits after moving one single wage observation by ten pence.</p>
+<pre><code>import numpy as np
+
+years  = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0])
+wage   = np.array([25.0, 26.0, 30.0, 33.0, 36.0, 39.0, 41.0, 46.0])
+wobble = np.array([0.01, -0.01, 0.02, -0.02, 0.01, -0.01, 0.02, -0.02])
+months_rounded = 12.0 * years + wobble       # near-, not exactly, collinear
+
+Xn = np.column_stack([np.ones(8), years, months_rounded])
+print("rank(Xn)          :", np.linalg.matrix_rank(Xn))
+print("condition number  : %.3e" % np.linalg.cond(Xn))
+
+beta = np.linalg.solve(Xn.T @ Xn, Xn.T @ wage)
+print("beta              :", np.round(beta, 4))
+
+wage2 = wage.copy(); wage2[0] += 0.1         # move ONE wage by 10p
+beta2 = np.linalg.solve(Xn.T @ Xn, Xn.T @ wage2)
+print("beta after +0.1   :", np.round(beta2, 4))
+print("change in beta    :", np.round(beta2 - beta, 4))
+
+# the honest 2-column model, for comparison
+Xs = np.column_stack([np.ones(8), years])
+bs = np.linalg.solve(Xs.T @ Xs, Xs.T @ wage)
+print("2-column beta     :", np.round(bs, 4))
+print("max |fit3 - fit2| :", round(float(np.max(np.abs(Xn @ beta - Xs @ bs))), 4))
+print("RSS 3-col, 2-col  : %.4f  %.4f" % (np.sum((wage - Xn @ beta)**2),
+                                          np.sum((wage - Xs @ bs)**2)))</code></pre>
+<pre class="expected-output">rank(Xn)          : 3
+condition number  : 4.733e+04
+beta              : [ 21.0672 128.3582 -10.4478]
+beta after +0.1   : [ 21.1155 125.2159 -10.1866]
+change in beta    : [ 0.0483 -3.1423  0.2612]
+2-column beta     : [21.  3.]
+max |fit3 - fit2| : 0.2463
+RSS 3-col, 2-col  : 3.7910  4.0000</pre>
+<p><em>Read the output, carefully.</em> The rank is 3 — full — so every formula is legal. The condition number is \(4.7 \times 10^4\), a warning that the matrix is nearly singular. The estimated return to a year of experience is <strong>£128,358</strong>, offset by a coefficient of \(-£10{,}448\) per month; the honest two-column model says <strong>£3,000</strong> per year. Moving a single worker's wage by ten pence changes the experience coefficient by £3,142 — larger than the entire true effect. And the reward for this nonsense is a fall in the residual sum of squares from 4.0000 to 3.7910: the model fits the sample slightly better while describing the world not at all.</p>
+<p>Three diagnostics follow. (i) Compute \(\operatorname{cond}(X)\), the ratio of the largest to the smallest singular value: values above roughly \(10^3\) deserve suspicion, above \(10^6\) alarm. (ii) Watch for large coefficients of opposite sign on related regressors — the signature of two columns cancelling each other. (iii) Perturb the data (drop an observation, jitter a value) and refit: coefficients that move by more than their own size are not identified in any useful sense. The remedies are structural, not computational: drop one of the duplicated columns, combine them into a single index, or shrink the coefficients with a penalty — ridge regression solves \((X^{\top}X + \lambda I)\hat{\boldsymbol\beta} = X^{\top}\mathbf{y}\), and the added \(\lambda I\) is precisely a device to move every eigenvalue away from zero, as <a href="../../year-2/machine-learning.html">Machine Learning</a> develops. The <a href="lesson-05-eigenvalues-quadratic-forms.html">next lesson</a> explains why that addition works.</p>
+
+<h2>Elimination in code, step by step</h2>
+<p>Reading the multipliers out loud is the fastest way to internalise the routine, so here is elimination performed in exact arithmetic with <code>fractions.Fraction</code> — no floating-point rounding to obscure the algebra. It reproduces, line for line, the hand computation of the central worked example. Edit the matrix and watch the pivots move.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="22">from fractions import Fraction as F
+
+def eliminate(rows):
+    """Row-reduce an augmented matrix of Fractions, printing every step."""
+    m, n = len(rows), len(rows[0])
+    piv = 0
+    for col in range(n - 1):
+        r = next((i for i in range(piv, m) if rows[i][col] != 0), None)
+        if r is None:
+            continue
+        rows[piv], rows[r] = rows[r], rows[piv]
+        for i in range(piv + 1, m):
+            if rows[i][col] != 0:
+                f = rows[i][col] / rows[piv][col]
+                rows[i] = [a - f * b for a, b in zip(rows[i], rows[piv])]
+                print(f"R{i+1} -> R{i+1} - ({f}) R{piv+1}:", [str(x) for x in rows[i]])
+        piv += 1
+    return rows, piv
+
+M = [[F(1), F(1), F(1), F(10)],
+     [F(2), F(3), F(1), F(18)],
+     [F(1), F(-1), F(2), F(9)]]
+rows, rank = eliminate([r[:] for r in M])
+print("row echelon form:", [[str(x) for x in r] for r in rows])
+print("rank of the coefficient matrix:", rank)</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<pre class="expected-output">R2 -> R2 - (2) R1: ['0', '1', '-1', '-2']
+R3 -> R3 - (1) R1: ['0', '-2', '1', '-1']
+R3 -> R3 - (-2) R2: ['0', '0', '-1', '-5']
+row echelon form: [['1', '1', '1', '10'], ['0', '1', '-1', '-2'], ['0', '0', '-1', '-5']]
+rank of the coefficient matrix: 3</pre>
+<p>The three printed multipliers are \(2\), \(1\) and \(-2\) — the same numbers written by hand in steps 2 and 3 of the worked example — and the echelon form matches to the entry. Two remarks on practice. First, this routine has no pivoting strategy beyond "take the first non-zero entry", which is fine in exact arithmetic and dangerous in floating point: production code swaps in the largest available pivot to control rounding, which is what <code>numpy.linalg.solve</code> does through LAPACK. Second, the rank returned here is the count of pivots in the coefficient columns; comparing it with the rank of the full augmented matrix is what implements the trichotomy.</p>
+<pre><code>import numpy as np
+
+A = np.array([[1.0, 1.0, 1.0],      # budget: x + y + z = 10
+              [2.0, 3.0, 1.0],      # profit (x100): 2x + 3y + z = 18
+              [1.0, -1.0, 2.0]])    # exposure: x - y + 2z = 9
+b = np.array([10.0, 18.0, 9.0])
+
+print("rank(A)      =", np.linalg.matrix_rank(A))
+print("det(A)       =", round(np.linalg.det(A), 10))
+print("solution     =", np.linalg.solve(A, b))
+print("A @ x - b    =", A @ np.linalg.solve(A, b) - b)
+
+# the dependent variant: the third constraint is the sum of the first two
+A2 = np.array([[1.0, 1.0, 1.0],
+               [2.0, 3.0, 1.0],
+               [3.0, 4.0, 2.0]])
+for rhs in ([10.0, 18.0, 28.0], [10.0, 18.0, 30.0]):
+    aug = np.column_stack([A2, rhs])
+    print(f"rhs={rhs}  rank(A2)={np.linalg.matrix_rank(A2)}  "
+          f"rank([A2|b])={np.linalg.matrix_rank(aug)}")</code></pre>
+<pre class="expected-output">rank(A)      = 3
+det(A)       = -1.0
+solution     = [2. 3. 5.]
+A @ x - b    = [0. 0. 0.]
+rhs=[10.0, 18.0, 28.0]  rank(A2)=2  rank([A2|b])=2
+rhs=[10.0, 18.0, 30.0]  rank(A2)=2  rank([A2|b])=3</pre>
+<p>This block prints the machine's verdict on both stories from the worked example and its redundant variant. The residual \(A\mathbf{x} - \mathbf{b}\) is exactly zero here because the arithmetic happens to be exact in binary; in general expect residuals of order \(10^{-16}\) and never test a numerical solution with <code>==</code>. The last two lines are the trichotomy in machine form: equal ranks (2 and 2) mean the consistent under-determined case, unequal ranks (2 and 3) mean no solution. A word of warning about <code>matrix_rank</code>: it counts singular values above a tolerance, so it answers "what is the rank, to within numerical noise?" — for a matrix whose smallest singular value is \(10^{-9}\) it will report full rank while every conclusion drawn from that rank is fragile. Rank is a discontinuous function of the entries; the condition number is its continuous cousin, and in applied work the condition number is what you should report.</p>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Dividing by a pivot that could be zero, or cancelling a variable out of the system.</strong> Elimination requires a non-zero pivot; if the entry is zero you must <em>swap rows</em>, not divide. The same reflex causes a subtler error in independence questions: writing \(\mathbf{v}_3 = a\mathbf{v}_1 + b\mathbf{v}_2\) and dividing by a coordinate that might vanish loses a case. Worse, in a parameterised system such as practice question 2, dividing by \(k - 10\) to "solve" for \(z\) silently assumes \(k \neq 10\) and throws away the two interesting cases. Keep divisors symbolic, state the condition under which you divide, and treat the divisor-zero branch separately. Mistake-pattern id: <code>algebra-slip</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reading rank as a property of size, or of the number of non-zero entries.</strong> A \(3 \times 3\) matrix of ones has nine non-zero entries and rank 1. A \(100 \times 5\) matrix has rank at most 5, however many rows it has, because \(\operatorname{rank}(A) \leq \min(m, n)\) always. And a matrix can have every entry non-zero and still be singular. Rank counts <em>independent directions</em>, not numbers on the page — which is why 200 observations do not rescue a rank-10 design matrix with 12 columns. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Concluding "no solution" from a zero row, or "unique solution" from having as many equations as unknowns.</strong> A row of zeros in the coefficient part means nothing on its own: with a zero on the right it signals a redundant equation (infinitely many solutions), and with a non-zero on the right it signals a contradiction (none). The whole augmented row must be read. Equally, "three equations, three unknowns" guarantees nothing — the redundant variant \(A_2\) above is \(3 \times 3\) with no unique solution at all. Only pivot counts decide. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The first trap, <code>algebra-slip</code>, arises because school algebra rewards fluent cancellation, and elimination punishes it. The tell is a solution that "loses" a case: a parameterised problem answered with a single formula and no mention of exceptional values, or an independence argument with one branch. Self-detection is procedural — every time you divide, write the condition beside the line, and at the end reread the page for divisions performed without a stated condition. The second, <code>notation-misread</code>, comes from treating rank as a size statistic; it is detected by asking "which vectors are the independent ones?" — if you cannot name them, you have counted rather than understood, and the fix is to identify the pivot columns explicitly. The third, <code>conditions-ignored</code>, is the habit of stopping at the coefficient matrix; the reflex to build is to always carry the augmented column through elimination and to state the two rank numbers, \(r\) and \(\tilde{r}\), before pronouncing a verdict. In applied work the same discipline appears as "always check the rank of the design matrix and the condition number before interpreting a single coefficient", which would prevent a large fraction of the regression errors in circulation.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Augmented matrix written with a fixed variable order; the right-hand side carried through every operation.</li>
+<li>Row operations restricted to the three legal moves; every multiplier recorded; no division by a possibly-zero quantity without a stated condition.</li>
+<li>Echelon form reached; pivots identified; \(r = \operatorname{rank}(A)\) and \(\tilde{r} = \operatorname{rank}([A \mid \mathbf{b}])\) both stated.</li>
+<li>Verdict from the trichotomy: \(\tilde{r} &gt; r\) none; \(r = \tilde{r} = n\) unique; \(r = \tilde{r} &lt; n\) an \((n - r)\)-parameter family.</li>
+<li>Solution presented as particular solution plus null-space combination when \(r &lt; n\); free variables named.</li>
+<li>Answer substituted back into the <strong>original</strong> equations.</li>
+<li>Economic side conditions (non-negativity, budget shares, integrality) imposed separately — the algebra does not know about them.</li>
+<li>For data work: rank of the design matrix compared with its column count, and the condition number reported alongside any coefficient.</li>
+</ul>
+
+<h2>Formula and fact summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Matrix product</td><td>\((AB)_{ik} = \sum_{j} a_{ij}b_{jk}\)</td><td>\((m\times n)(n \times p) = (m \times p)\); not commutative</td></tr>
+<tr><td>Order reversal</td><td>\((AB)^{\top} = B^{\top}A^{\top}\), \((AB)^{-1} = B^{-1}A^{-1}\)</td><td>socks-and-shoes; both need conformability</td></tr>
+<tr><td>\(2\times2\) inverse</td><td>\(\begin{pmatrix}a&amp;b\\c&amp;d\end{pmatrix}^{-1} = \dfrac{1}{ad-bc}\begin{pmatrix}d&amp;-b\\-c&amp;a\end{pmatrix}\)</td><td>exists exactly when \(ad - bc \neq 0\)</td></tr>
+<tr><td>Solvability</td><td>\(A\mathbf{x} = \mathbf{b}\) is consistent \(\iff \mathbf{b} \in \operatorname{col}(A) \iff \operatorname{rank}[A\mid\mathbf{b}] = \operatorname{rank}A\)</td><td>consistency is membership of a span</td></tr>
+<tr><td>Trichotomy</td><td>\(\tilde r &gt; r\): none; \(r = \tilde r = n\): unique; \(r = \tilde r &lt; n\): \((n-r)\)-parameter family</td><td>\(n\) = number of unknowns</td></tr>
+<tr><td>Rank</td><td>\(\operatorname{rank}(A) = \) number of pivots \(= \dim\operatorname{col}(A) = \dim\operatorname{row}(A)\)</td><td>\(\leq \min(m,n)\); proved by \(A = CR\)</td></tr>
+<tr><td>Rank–nullity</td><td>\(\operatorname{rank}(A) + \dim\ker(A) = n\)</td><td>columns, not rows; \(n &gt; m \Rightarrow\) null space larger than \(\{\mathbf{0}\}\)</td></tr>
+<tr><td>Invertibility (square \(n\times n\))</td><td>invertible \(\iff \operatorname{rank} = n \iff \det \neq 0 \iff \ker = \{\mathbf{0}\} \iff\) columns independent</td><td>one condition in five languages</td></tr>
+<tr><td>Solution structure</td><td>\(\{\mathbf{x} : A\mathbf{x} = \mathbf{b}\} = \mathbf{x}_p + \ker(A)\) when consistent</td><td>a shifted subspace (affine set)</td></tr>
+<tr><td>OLS normal equations</td><td>\(X^{\top}X\hat{\boldsymbol\beta} = X^{\top}\mathbf{y}\); solvable uniquely \(\iff \operatorname{rank}(X) = \) number of columns</td><td>rank deficiency \(=\) perfect multicollinearity</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Solve by Gaussian elimination, showing every multiplier and then back-substituting: \(x + 2y + z = 4\), \(2x + 5y + 3z = 11\), \(3x + 8y + 6z = 21\). State the rank of the coefficient matrix and check your answer in the original equations.</li>
+<li>Consider \(x + 2y + 3z = 1\), \(2x + 5y + 7z = 4\), \(3x + 7y + kz = c\), where \(k\) and \(c\) are constants. Determine, with elimination, the values of \(k\) and \(c\) for which the system has (i) a unique solution, (ii) no solution, (iii) infinitely many solutions — and in case (iii) give the complete solution set in the form particular \(+\) parameter \(\times\) direction.</li>
+<li>Let \(B = \begin{pmatrix}1 &amp; 2 &amp; 0 &amp; 3\\ 2 &amp; 4 &amp; 1 &amp; 7\\ 3 &amp; 6 &amp; 1 &amp; 10\end{pmatrix}\). Find \(\operatorname{rank}(B)\) by elimination, give a basis for \(\operatorname{col}(B)\) and a basis for \(\ker(B)\), and verify the rank–nullity theorem. State the dimension of the ambient space each basis lives in.</li>
+<li>Let \(C = \begin{pmatrix}2 &amp; 1 &amp; 1\\ 1 &amp; 2 &amp; 1\\ 1 &amp; 1 &amp; 2\end{pmatrix}\). Show that \(C\) is invertible, compute \(C^{-1}\), and use it to solve \(C\mathbf{x} = (7, 8, 9)^{\top}\). Then solve the same system by elimination and comment on which route you would use for a \(50 \times 50\) system.</li>
+<li>A researcher regresses hourly wage on an intercept, years of experience, a dummy \(M\) equal to 1 for men and 0 otherwise, and a dummy \(F\) equal to 1 for women and 0 otherwise, using a sample in which every respondent is recorded as exactly one of the two. (a) Exhibit the exact linear dependence among the columns of the design matrix. (b) If the sample has 6 observations, state the shape and rank of \(X\) and the dimension of \(\ker(X)\). (c) Give two standard repairs and say precisely what each estimated coefficient means afterwards.</li>
+<li>Let \(A\) be \(m \times n\) with linearly independent columns. Prove that \(A^{\top}A\) is invertible. (Hint: show \(\ker(A^{\top}A) = \ker(A)\) by considering \(\mathbf{x}^{\top}A^{\top}A\mathbf{x}\).) Then state what this proves about the existence of the OLS estimator, and what fails when the columns are dependent.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>Augmented matrix.</em> \(\begin{pmatrix}1 &amp; 2 &amp; 1 &amp; \mid &amp; 4\\ 2 &amp; 5 &amp; 3 &amp; \mid &amp; 11\\ 3 &amp; 8 &amp; 6 &amp; \mid &amp; 21\end{pmatrix}\).</p>
+<p><em>First pivot</em> is the \(1\) at \((1,1)\). \(R_2 \to R_2 - 2R_1\): \((2-2,\ 5-4,\ 3-2 \mid 11-8) = (0,\ 1,\ 1 \mid 3)\). \(R_3 \to R_3 - 3R_1\): \((3-3,\ 8-6,\ 6-3 \mid 21-12) = (0,\ 2,\ 3 \mid 9)\). Multipliers: \(2\) and \(3\).</p>
+<p><em>Second pivot</em> is the \(1\) at \((2,2)\). \(R_3 \to R_3 - 2R_2\): \((0,\ 2-2,\ 3-2 \mid 9-6) = (0,\ 0,\ 1 \mid 3)\). Multiplier: \(2\). Echelon form:</p>
+$$\begin{pmatrix}1 &amp; 2 &amp; 1 &amp; \mid &amp; 4\\ 0 &amp; 1 &amp; 1 &amp; \mid &amp; 3\\ 0 &amp; 0 &amp; 1 &amp; \mid &amp; 3\end{pmatrix}.$$
+<p><em>Verdict.</em> Three pivots, three unknowns, no inconsistent row: a unique solution, and \(\operatorname{rank} = 3\) (so the coefficient matrix is invertible).</p>
+<p><em>Back substitution.</em> Row 3: \(z = 3\). Row 2: \(y + z = 3\), so \(y = 3 - 3 = 0\). Row 1: \(x + 2y + z = 4\), so \(x = 4 - 2(0) - 3 = 1\). Solution \((x, y, z) = (1, 0, 3)\).</p>
+<p><em>Check in the originals.</em> \(1 + 0 + 3 = 4\) ✓; \(2(1) + 5(0) + 3(3) = 2 + 9 = 11\) ✓; \(3(1) + 8(0) + 6(3) = 3 + 18 = 21\) ✓.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>Elimination with the parameters carried.</em> Augmented matrix \(\begin{pmatrix}1 &amp; 2 &amp; 3 &amp; \mid &amp; 1\\ 2 &amp; 5 &amp; 7 &amp; \mid &amp; 4\\ 3 &amp; 7 &amp; k &amp; \mid &amp; c\end{pmatrix}\). Apply \(R_2 \to R_2 - 2R_1\): \((0,\ 5-4,\ 7-6 \mid 4-2) = (0,\ 1,\ 1 \mid 2)\). Apply \(R_3 \to R_3 - 3R_1\): \((0,\ 7-6,\ k-9 \mid c-3) = (0,\ 1,\ k-9 \mid c-3)\). Then \(R_3 \to R_3 - R_2\):</p>
+$$\begin{pmatrix}1 &amp; 2 &amp; 3 &amp; \mid &amp; 1\\ 0 &amp; 1 &amp; 1 &amp; \mid &amp; 2\\ 0 &amp; 0 &amp; k - 10 &amp; \mid &amp; c - 5\end{pmatrix}.$$
+<p>No division by \(k - 10\) has been performed, which is what keeps all three cases visible.</p>
+<p><em>(i) Unique solution.</em> If \(k \neq 10\), the third row has a pivot, giving three pivots for three unknowns: a unique solution for <strong>every</strong> \(c\). (Explicitly \(z = \frac{c-5}{k-10}\), then \(y = 2 - z\) and \(x = 1 - 2y - 3z\).)</p>
+<p><em>(ii) No solution.</em> If \(k = 10\) and \(c \neq 5\), the third row reads \(0 = c - 5 \neq 0\): a contradiction, so no solution. Here \(\operatorname{rank}(A) = 2\) while \(\operatorname{rank}[A \mid \mathbf{b}] = 3\).</p>
+<p><em>(iii) Infinitely many.</em> If \(k = 10\) and \(c = 5\), the third row vanishes entirely: two pivots, three unknowns, so a one-parameter family. Set \(z = t\). Row 2: \(y = 2 - t\). Row 1: \(x = 1 - 2(2 - t) - 3t = 1 - 4 + 2t - 3t = -3 - t\). Hence</p>
+$$(x, y, z) = (-3 - t,\ 2 - t,\ t) = (-3,\ 2,\ 0) + t\,(-1,\ -1,\ 1), \qquad t \in \mathbb{R}.$$
+<p>Check in the original equations at general \(t\): \(x + 2y + 3z = (-3-t) + (4-2t) + 3t = 1\) ✓; \(2x + 5y + 7z = (-6-2t) + (10-5t) + 7t = 4\) ✓; \(3x + 7y + 10z = (-9-3t) + (14-7t) + 10t = 5 = c\) ✓. The direction \((-1,-1,1)\) spans \(\ker(A)\), and rank–nullity confirms its dimension: \(3 - 2 = 1\).</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>Elimination.</em> \(R_2 \to R_2 - 2R_1\): \((0,\ 0,\ 1,\ 1)\). \(R_3 \to R_3 - 3R_1\): \((0,\ 0,\ 1,\ 1)\). Then \(R_3 \to R_3 - R_2\): \((0,0,0,0)\). Echelon form</p>
+$$\begin{pmatrix}1 &amp; 2 &amp; 0 &amp; 3\\ 0 &amp; 0 &amp; 1 &amp; 1\\ 0 &amp; 0 &amp; 0 &amp; 0\end{pmatrix},$$
+<p>with pivots in columns 1 and 3, so \(\operatorname{rank}(B) = 2\).</p>
+<p><em>Basis for \(\operatorname{col}(B)\).</em> Take the corresponding columns of the <em>original</em> \(B\): \(\{(1, 2, 3)^{\top},\ (0, 1, 1)^{\top}\}\). These live in \(\mathbb{R}^3\) and span a plane through the origin. (Column 2 is twice column 1, and column 4 is \(3 \times\) column 1 \(+\ 1 \times\) column 3: check \(3(1,2,3) + (0,1,1) = (3, 7, 10)\) ✓, which is column 4.)</p>
+<p><em>Basis for \(\ker(B)\).</em> Free variables are \(x_2\) and \(x_4\). Put \((x_2, x_4) = (1, 0)\): row 2 gives \(x_3 = 0\); row 1 gives \(x_1 + 2 = 0\), so \(x_1 = -2\), yielding \((-2, 1, 0, 0)\). Put \((x_2, x_4) = (0, 1)\): row 2 gives \(x_3 + 1 = 0\), so \(x_3 = -1\); row 1 gives \(x_1 + 0 + 3 = 0\), so \(x_1 = -3\), yielding \((-3, 0, -1, 1)\). These live in \(\mathbb{R}^4\). Verification: \(B(-2,1,0,0)^{\top} = (-2 + 2,\ -4 + 4,\ -6 + 6)^{\top} = \mathbf{0}\) ✓ and \(B(-3,0,-1,1)^{\top} = (-3 + 0 + 3,\ -6 - 1 + 7,\ -9 - 1 + 10)^{\top} = \mathbf{0}\) ✓.</p>
+<p><em>Rank–nullity.</em> \(\operatorname{rank} + \text{nullity} = 2 + 2 = 4\), which equals the number of columns ✓. Note the two bases inhabit different spaces — \(\operatorname{col}(B) \subseteq \mathbb{R}^3\) (one per row of \(B\)) and \(\ker(B) \subseteq \mathbb{R}^4\) (one per column) — a distinction worth stating aloud every time.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>Invertibility by elimination.</em> \(R_2 \to R_2 - \tfrac12 R_1\) gives \((0,\ \tfrac32,\ \tfrac12)\); \(R_3 \to R_3 - \tfrac12 R_1\) gives \((0,\ \tfrac12,\ \tfrac32)\); then \(R_3 \to R_3 - \tfrac13 R_2\) gives \((0,\ 0,\ \tfrac32 - \tfrac16) = (0, 0, \tfrac43)\). Three pivots \(\Rightarrow\) rank 3 \(\Rightarrow\) invertible. (Determinant cross-check by cofactor expansion along the first row: \(2(4 - 1) - 1(2 - 1) + 1(1 - 2) = 6 - 1 - 1 = 4 \neq 0\), and note \(2 \times \tfrac32 \times \tfrac43 = 4\), the product of the pivots.)</p>
+<p><em>The inverse.</em> Solving \(C X = I\) (or applying the cofactor formula) gives</p>
+$$C^{-1} = \frac{1}{4}\begin{pmatrix}3 &amp; -1 &amp; -1\\ -1 &amp; 3 &amp; -1\\ -1 &amp; -1 &amp; 3\end{pmatrix}.$$
+<p>Check one entry of \(CC^{-1}\): row 1 of \(C\) times column 1 of \(C^{-1}\) is \(\tfrac14\bigl(2(3) + 1(-1) + 1(-1)\bigr) = \tfrac14(4) = 1\) ✓; row 1 times column 2 is \(\tfrac14\bigl(2(-1) + 1(3) + 1(-1)\bigr) = 0\) ✓.</p>
+<p><em>Solve with the inverse.</em> \(\mathbf{x} = C^{-1}(7,8,9)^{\top} = \tfrac14\bigl(21 - 8 - 9,\ -7 + 24 - 9,\ -7 - 8 + 27\bigr)^{\top} = \tfrac14(4, 8, 12)^{\top} = (1, 2, 3)^{\top}\).</p>
+<p><em>Solve by elimination.</em> Augment and sweep: \(\begin{pmatrix}2&amp;1&amp;1&amp;\mid&amp;7\\1&amp;2&amp;1&amp;\mid&amp;8\\1&amp;1&amp;2&amp;\mid&amp;9\end{pmatrix} \to \begin{pmatrix}2&amp;1&amp;1&amp;\mid&amp;7\\0&amp;\tfrac32&amp;\tfrac12&amp;\mid&amp;\tfrac92\\0&amp;\tfrac12&amp;\tfrac32&amp;\mid&amp;\tfrac{11}{2}\end{pmatrix} \to \begin{pmatrix}2&amp;1&amp;1&amp;\mid&amp;7\\0&amp;\tfrac32&amp;\tfrac12&amp;\mid&amp;\tfrac92\\0&amp;0&amp;\tfrac43&amp;\mid&amp;4\end{pmatrix}\). Back-substitute: \(z = 3\); then \(\tfrac32 y + \tfrac32 = \tfrac92\), so \(y = 2\); then \(2x + 2 + 3 = 7\), so \(x = 1\). Same answer ✓ (check in the originals: \(2+2+3 = 7\), \(1+4+3 = 8\), \(1+2+6 = 9\) ✓).</p>
+<p><em>Which route at scale.</em> Elimination. Inverting a \(50 \times 50\) matrix means solving 50 systems and then performing a matrix–vector product; elimination solves one system directly, at roughly a third of the cost, and accumulates less rounding error. Compute an inverse only when the inverse itself is the object of interest — for instance the covariance matrix of the OLS estimator, \(\sigma^2 (X^{\top}X)^{-1}\), whose diagonal entries supply the standard errors.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a) The dependence.</em> Every respondent is exactly one of the two categories, so \(M_i + F_i = 1\) for every \(i\). In column terms, with \(\mathbf{1}\) the intercept column,</p>
+$$\mathbf{M} + \mathbf{F} - \mathbf{1} = \mathbf{0},$$
+<p>a linear combination with coefficients \((-1, 0, 1, 1)\) on (intercept, experience, \(M\), \(F\)) that is not all zero: the columns are dependent. This is the <em>dummy variable trap</em>, and note that it involves the intercept — the two dummies alone are perfectly fine together if the intercept is dropped.</p>
+<p><em>(b) Shapes and counts.</em> \(X\) is \(6 \times 4\). Its rank is 3 (the intercept, experience and one of the dummies are independent, provided experience varies and both sexes appear in the sample), so \(\operatorname{rank}(X) = 3 &lt; 4\) and by rank–nullity \(\dim\ker(X) = 4 - 3 = 1\). The null space is spanned by \((-1, 0, 1, 1)^{\top}\) from part (a). \(X^{\top}X\) is \(4 \times 4\) with rank 3: singular, so OLS has no unique solution.</p>
+<p><em>(c) Two repairs.</em> (1) <strong>Drop one dummy.</strong> Keep the intercept and \(M\): the intercept is then the mean wage of the omitted (reference) group, women, at zero experience, and the coefficient on \(M\) is the male–female <em>difference</em> in intercepts, not the male level. (2) <strong>Drop the intercept</strong> and keep both dummies: each dummy's coefficient is now the group's own intercept — the mean for that group at zero experience — and there is no single number to interpret as "the" constant. Both models produce identical fitted values, identical residuals and identical \(R^2\) computed consistently; they differ only in which quantities the coefficients name. A third repair, less common, is to impose a constraint such as \(\beta_M + \beta_F = 0\) (effect coding), which makes the intercept the unweighted average of the two groups. In every case the fix is a modelling decision about what you want to read off, since the data can pin down only the three-dimensional column space, whichever coordinates you choose for it.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>Claim.</em> If the columns of \(A\) (\(m \times n\)) are independent, then \(A^{\top}A\) (\(n \times n\)) is invertible.</p>
+<p><em>Step 1 — the two null spaces coincide.</em> First, \(\ker(A) \subseteq \ker(A^{\top}A)\): if \(A\mathbf{x} = \mathbf{0}\) then \(A^{\top}A\mathbf{x} = A^{\top}\mathbf{0} = \mathbf{0}\). Conversely, suppose \(A^{\top}A\mathbf{x} = \mathbf{0}\). Multiply on the left by \(\mathbf{x}^{\top}\):</p>
+$$0 = \mathbf{x}^{\top}A^{\top}A\mathbf{x} = (A\mathbf{x})^{\top}(A\mathbf{x}) = \|A\mathbf{x}\|^2 ,$$
+<p>using \((A\mathbf{x})^{\top} = \mathbf{x}^{\top}A^{\top}\) (the transpose order-reversal rule). A squared Euclidean norm vanishes only for the zero vector, so \(A\mathbf{x} = \mathbf{0}\), i.e. \(\mathbf{x} \in \ker(A)\). Hence \(\ker(A^{\top}A) = \ker(A)\).</p>
+<p><em>Step 2 — apply independence.</em> Independent columns means \(A\mathbf{x} = \mathbf{0} \Rightarrow \mathbf{x} = \mathbf{0}\) (the definition, since \(A\mathbf{x}\) is the combination of columns with coefficients \(\mathbf{x}\)), so \(\ker(A) = \{\mathbf{0}\}\) and therefore \(\ker(A^{\top}A) = \{\mathbf{0}\}\).</p>
+<p><em>Step 3 — conclude.</em> \(A^{\top}A\) is square (\(n \times n\)) with null space \(\{\mathbf{0}\}\), so by rank–nullity its rank is \(n - 0 = n\): full rank, hence invertible. \(\blacksquare\)</p>
+<p><em>What this proves about OLS.</em> The estimator \(\hat{\boldsymbol\beta} = (X^{\top}X)^{-1}X^{\top}\mathbf{y}\) exists and is unique precisely when the design matrix has independent columns — the "no perfect multicollinearity" assumption of the classical linear model is exactly this rank condition, and nothing more mysterious. When the columns are dependent, step 2 fails: \(\ker(X)\) contains more than the zero vector, \(X^{\top}X\) is singular, and the normal equations \(X^{\top}X\hat{\boldsymbol\beta} = X^{\top}\mathbf{y}\) remain <em>consistent</em> (the right-hand side lies in the column space of \(X^{\top}X\)) but have a whole affine family of solutions, all with identical fitted values. Estimation of the coefficient vector fails; prediction does not.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y1-mathematical-foundations" data-subject="mathematics">
+<script type="application/json">
+{
+  "id": "y1-mathematical-foundations-l04-check",
+  "title": "Confidence check: matrices, elimination, independence and rank",
+  "questions": [
+    { "type": "mc",
+      "q": "Eliminating an augmented matrix for a system in 4 unknowns leaves a bottom row reading \\((0\\ 0\\ 0\\ 0 \\mid 3)\\). What follows?",
+      "choices": ["The system has no solution", "The system has infinitely many solutions", "The system has a unique solution", "The fourth variable equals 3"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "conditions-ignored", "notation-misread"],
+      "explain": "That row asserts \\(0x_1 + 0x_2 + 0x_3 + 0x_4 = 3\\), i.e. \\(0 = 3\\): a contradiction, so no assignment of the unknowns satisfies all the equations. In rank language, the augmented matrix has gained a pivot the coefficient matrix does not have, so \\(\\operatorname{rank}[A\\mid\\mathbf{b}] > \\operatorname{rank}(A)\\) and \\(\\mathbf{b}\\) lies outside the column space of \\(A\\). A row of zeros with ZERO on the right would instead signal a redundant equation and (if the pivot count is below 4) infinitely many solutions — the whole augmented row must be read, not the coefficient part alone." },
+    { "type": "numeric",
+      "q": "Compute the rank of \\(\\begin{pmatrix}1 & 2 & 3\\\\ 2 & 4 & 6\\\\ 1 & 0 & 1\\end{pmatrix}\\).",
+      "answer": 2, "tolerance": 0.001,
+      "pattern": "notation-misread",
+      "explain": "Row 2 is exactly twice row 1 (\\(2,4,6 = 2\\times(1,2,3)\\)), so \\(R_2 \\to R_2 - 2R_1\\) annihilates it. Row 3 is not a multiple of row 1: a multiple \\(c(1,2,3)\\) with first entry 1 forces \\(c = 1\\), but then the second entry would be 2, not 0. So \\(R_3 \\to R_3 - R_1\\) gives \\((0, -2, -2)\\), a non-zero row, and the echelon form has pivots in columns 1 and 2: rank 2. Answering 3 confuses rank with matrix size; answering 1 notices the dependence of row 2 but overlooks that row 3 is independent of row 1." },
+    { "type": "numeric",
+      "q": "A matrix \\(A\\) has 9 columns, 40 rows and rank 6. Compute \\(\\dim \\ker(A)\\).",
+      "answer": 3, "tolerance": 0.001,
+      "pattern": "notation-misread",
+      "explain": "Rank–nullity is stated in terms of the number of COLUMNS: \\(\\operatorname{rank}(A) + \\dim\\ker(A) = n = 9\\), so the nullity is \\(9 - 6 = 3\\). The 40 rows are irrelevant to this count — they bound the rank from above (\\(\\operatorname{rank} \\le \\min(m,n) = 9\\)) but do not enter the identity. Answering 34 uses the row count; answering 6 repeats the rank." },
+    { "type": "mc",
+      "q": "A regression includes an intercept, income measured in pounds, and the SAME income measured in thousands of pounds. Which statement is correct?",
+      "choices": ["The design matrix has rank 2, \\(X^{\\top}X\\) is singular, and the coefficients are not identified although the fitted values are unique", "The design matrix has full rank because the two income columns contain different numbers", "The two income coefficients will be estimated as equal", "Adding more observations will eventually make the coefficients estimable"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "algebra-slip", "conditions-ignored"],
+      "explain": "The third column is \\(\\tfrac{1}{1000}\\) times the second, so the columns satisfy a linear relation with coefficients not all zero and the design matrix has rank 2 with three columns. By rank–nullity, \\(\\ker(X)\\) has dimension 1, so \\(X^{\\top}X\\) is singular and infinitely many coefficient vectors give exactly the same fitted values and the same residual sum of squares. Different NUMBERS in a column do not make it independent — independence is about linear relations, not distinctness. And extra observations add rows, never repairing a dependence among columns, which is definitional rather than statistical." },
+    { "type": "mc",
+      "q": "Why does elimination compute the number of independent COLUMNS even though it operates on rows?",
+      "choices": ["Because row rank equals column rank — proved via the factorisation \\(A = CR\\), where \\(C\\) holds a basis of the column space", "Because row operations do not change the columns of the matrix", "Because every matrix is symmetric after elimination", "Because the number of pivots always equals the number of rows"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "notation-misread", "conditions-ignored"],
+      "explain": "The pivot count is directly the ROW rank (row operations preserve the row space, and the non-zero rows of an echelon form are independent). It reports the column rank only because of the theorem that the two are equal, proved by writing \\(A = CR\\) with \\(C\\) an \\(m\\times r\\) basis of the column space: every row of \\(A\\) is then a combination of the \\(r\\) rows of \\(R\\), giving row rank \\(\\le\\) column rank, and applying the same inequality to \\(A^{\\top}\\) gives the reverse. Row operations certainly DO change the columns (they change every entry) — what they preserve is which sets of columns are independent. And the pivot count is at most \\(\\min(m, n)\\), not automatically the number of rows." }
+  ]
+}
+</script>
+</div>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/" target="_blank" rel="noopener">MIT OCW 18.06 Linear Algebra (Gilbert Strang)</a> — lectures 2–10 cover elimination, column and null spaces, rank and independence in exactly this order, with problem sets and exams.</li>
+<li><a href="https://www.3blue1brown.com/topics/linear-algebra" target="_blank" rel="noopener">3Blue1Brown: Essence of Linear Algebra</a> — the visual companion; the episodes on linear combinations, span and the determinant make rank deficiency something you can picture (a transformation flattening space).</li>
+<li><a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> — chapter 2 treats systems, elimination, rank and the four subspaces with the data-science applications this lesson previews.</li>
+</ul>
+<p>The <a href="../mathematical-foundations.html">module hub</a> lists the module's full verified resource set and the recommended textbooks.</p>
+
+<h2>Interview explanation</h2>
+<p>"Rank is the number of genuinely independent directions in a matrix, and elimination computes it by counting pivots. That single number answers three questions at once: a square matrix is invertible exactly when its rank is full; a system \(A\mathbf{x} = \mathbf{b}\) is solvable exactly when adding \(\mathbf{b}\) does not raise the rank, because solvability means \(\mathbf{b}\) lies in the column space; and the solution is unique exactly when the rank equals the number of unknowns, with rank–nullity saying the shortfall is the dimension of the family of solutions. The theorem worth knowing is that row rank equals column rank: write \(A = CR\) where the columns of \(C\) are a basis of the column space, note that every row of \(A\) is then a combination of the \(r\) rows of \(R\), so row rank is at most column rank, and apply the same argument to the transpose. In practice this is how I think about multicollinearity: perfect collinearity means the design matrix is rank deficient, so \(X^{\top}X\) is singular and the coefficients are not identified even though the fitted values are. Near-collinearity is worse in a way, because everything runs — the honest diagnostic is the condition number, not the rank."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#uk-housing">UK housing hedonic-pricing project</a> is where this lesson stops being abstract: floor area in square metres and in square feet, room counts that nearly determine total area, and dummy sets for property type and region are exactly the columns that collide. Before interpreting a single coefficient there, compute \(\operatorname{rank}(X)\), compare it with the column count, and report the condition number — the workflow of the applied section above, applied to real data. The <a href="../../../projects.html#credit-risk">credit-risk scorecard project</a> raises the same question in a different guise, since scorecard features are often engineered from one another.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-05-eigenvalues-quadratic-forms.html">Eigenvalues, diagonalisation and quadratic forms</a> — which asks what a <em>square</em> matrix does along its own special directions, and answers the question this lesson left open about why adding \(\lambda I\) repairs a nearly singular matrix. Previous lesson: <a href="lesson-03-sequences-series-taylor.html">Sequences, series, convergence and Taylor's Theorem</a>. The <a href="../mathematical-foundations.html">module hub</a> holds the overview, the topic checklist and the problem sets. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>linear-algebra</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y1-mathematical-foundations-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

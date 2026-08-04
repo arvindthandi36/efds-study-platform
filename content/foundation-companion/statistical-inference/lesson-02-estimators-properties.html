@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estimators and their properties — EFDS Companion</title>
+<meta name="description" content="Bias, variance and the mean-squared-error decomposition derived in full; consistency separated from unbiasedness with all four combinations exhibited; a complete proof that the sample variance divides by n−1, demonstrated by enumeration; efficiency, the best linear unbiased estimator and the Cramér–Rao floor; and estimator comparisons worked from uniform ranges to shrinkage.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/statistical-inference/lesson-02-estimators-properties" data-page-title="Estimators and their properties" data-crumbs="Foundation companion|foundation.html;Statistical inference|content/foundation-companion/statistical-inference.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Estimators and their properties</h1>
+
+<h2>Learning objective</h2>
+<p>Turn "which formula should I use to estimate this?" into a question with a defensible answer. You will define bias, variance and mean squared error for an estimator, derive the decomposition \(\mathrm{MSE} = \text{variance} + \text{bias}^2\) line by line, separate consistency from unbiasedness and exhibit all four combinations, prove that \(E[S^2] = \sigma^2\) when the divisor is \(n-1\) and demonstrate the result by enumerating every sample of a tiny population, define efficiency and prove that the sample mean is the best of all linear unbiased estimators, and compare rival estimators numerically — including one case where a deliberately biased estimator wins.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops the plan topic <strong>statistics</strong> and applies <strong>probability</strong> (expectation and variance algebra) throughout; the optimisation step that proves the sample mean is the best linear unbiased estimator uses <strong>constrained-optimisation</strong> from <a href="../optimisation/lesson-05-lagrange-multipliers.html">Optimisation lesson 5</a>. It follows directly from <a href="lesson-01-sampling-distributions-clt.html">lesson 1</a>: sampling distributions were the object, and this lesson grades them. It feeds <a href="lesson-03-maximum-likelihood.html">lesson 3</a>, where maximum likelihood manufactures estimators wholesale and their properties have to be checked with exactly these tools.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Every applied module in the degree hands you a formula and expects you to know what is being claimed for it. In <strong>Econometrics</strong> the entire Gauss–Markov theorem is the statement that OLS is the best <em>linear unbiased</em> estimator, and the qualifier does all the work — dropping "linear" or dropping "unbiased" opens the door to estimators that beat it, which is precisely what ridge regression does. In <strong>Machine learning</strong> the bias–variance decomposition derived here reappears as the central diagram of the course, with model complexity on the horizontal axis; understanding that the decomposition is an identity about expectations, not a heuristic, is what makes regularisation make sense rather than seem like cheating. In <strong>finance</strong> the sample covariance matrix used in portfolio optimisation is famously unbiased and famously terrible, and the standard repairs (Ledoit–Wolf shrinkage, factor models, Black–Litterman) all trade bias for variance in the manner of this lesson's applied example.</p>
+<p>There is a smaller, more immediate payoff. The \(n-1\) in the sample variance is the most-asked and least-explained detail in first-year statistics. After this lesson you will be able to prove it in five lines, demonstrate it by enumeration on a population of three numbers, and say exactly which claim it does <em>not</em> support — that \(s\) is an unbiased estimate of \(\sigma\), which is false.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-sampling-distributions-clt.html">Lesson 1: sampling distributions and the CLT</a> — the sampling distribution, \(E[\bar{X}] = \mu\), \(\operatorname{Var}(\bar{X}) = \sigma^2/n\) and the standard error.</li>
+<li><a href="../probability.html">Probability foundations</a> at level 3 — expectation, variance, independence, and the identity \(\operatorname{Var}(Y) = E[Y^2] - (E[Y])^2\).</li>
+<li><a href="../descriptive-statistics.html">Descriptive statistics</a> — the sample variance as a computation; here it becomes an estimator with a property to prove.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-statistical-inference-l02"></div>
+
+<h2>Intuitive explanation</h2>
+<p>An estimator is a recipe: give it data, it returns a number meant to stand in for an unknown parameter. Several recipes usually compete. To estimate the centre of a population you could average everything, take the middle value, average the largest and smallest, or take the first observation and go home. All four are legitimate recipes. Choosing between them requires a scoring system, and the scoring system has to be about the recipe rather than about any single number it produced, because you never learn whether a particular estimate was close.</p>
+<p>The standard image is a dartboard whose bullseye is the true parameter. Throw many darts — that is, imagine many samples — and the pattern of holes is the sampling distribution of the estimator. Two things can be wrong with the pattern. It might be centred somewhere other than the bullseye: that is <strong>bias</strong>, a systematic error that more darts do not fix. Or it might be centred correctly but scattered widely: that is <strong>variance</strong>, a random error that averaging can reduce. A good estimator is centred and tight, and when it cannot be both, you need a currency that converts one into the other. That currency is <strong>mean squared error</strong>, and the exchange rate between the two is the identity \(\mathrm{MSE} = \text{variance} + \text{bias}^2\).</p>
+<p>The identity carries a message that surprises most students: unbiasedness is not the goal. A tightly clustered pattern sitting slightly off-centre can be closer to the bullseye <em>on average</em> than a correctly centred but sprawling one. Accepting a little bias to buy a lot of variance reduction is not a compromise of principle, it is the principle behind ridge regression, shrinkage estimators of covariance matrices, and most of modern machine learning.</p>
+<p>Finally, there is a property about what happens as data accumulate. An estimator is <strong>consistent</strong> if it homes in on the truth as \(n\) grows without bound. Consistency is a much weaker demand than unbiasedness in one direction and a much stronger one in another: the first observation \(X_1\) is unbiased and never improves, while the maximum-likelihood variance estimator is biased at every finite \(n\) and still converges to the truth. Practising statisticians will surrender unbiasedness without a fight and will not surrender consistency.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Estimator and estimate.</strong> An <em>estimator</em> \(\hat{\theta} = t(X_1, \dots, X_n)\) is a statistic used to approximate a parameter \(\theta\); it is a random variable. An <em>estimate</em> is the number it takes on for the data actually observed. Properties belong to estimators; estimates have no properties.</p>
+<p><strong>Bias.</strong> \(\operatorname{Bias}(\hat{\theta}) = E[\hat{\theta}] - \theta\). The estimator is <em>unbiased</em> if the bias is zero for every possible value of \(\theta\), and <em>asymptotically unbiased</em> if \(\operatorname{Bias}(\hat{\theta}_n) \to 0\) as \(n \to \infty\).</p>
+<p><strong>Variance and standard error.</strong> \(\operatorname{Var}(\hat{\theta}) = E\bigl[(\hat{\theta} - E[\hat{\theta}])^2\bigr]\), with \(\operatorname{SE}(\hat{\theta}) = \sqrt{\operatorname{Var}(\hat{\theta})}\).</p>
+<p><strong>Mean squared error.</strong> \(\mathrm{MSE}(\hat{\theta}) = E\bigl[(\hat{\theta} - \theta)^2\bigr]\), which decomposes (proved below) as</p>
+$$\mathrm{MSE}(\hat{\theta}) = \operatorname{Var}(\hat{\theta}) + \bigl[\operatorname{Bias}(\hat{\theta})\bigr]^2 .$$
+<p><strong>Consistency.</strong> \(\hat{\theta}_n\) is consistent for \(\theta\) if \(\hat{\theta}_n \xrightarrow{\;p\;} \theta\), that is \(P(|\hat{\theta}_n - \theta| &gt; \varepsilon) \to 0\) for every \(\varepsilon &gt; 0\). A sufficient condition, used constantly: \(\mathrm{MSE}(\hat{\theta}_n) \to 0\).</p>
+<p><strong>Relative efficiency.</strong> For two estimators of the same parameter, \(\operatorname{eff}(\hat{\theta}_1, \hat{\theta}_2) = \dfrac{\mathrm{MSE}(\hat{\theta}_2)}{\mathrm{MSE}(\hat{\theta}_1)}\); a value above 1 favours \(\hat{\theta}_1\). Among unbiased estimators the comparison reduces to variances, and an unbiased estimator attaining the smallest possible variance is <em>efficient</em>; the floor itself is the Cramér–Rao bound.</p>
+<p><strong>The sample variance.</strong></p>
+$$S^2 = \frac{1}{n-1}\sum_{i=1}^n (X_i - \bar{X})^2 \quad \text{satisfies} \quad E[S^2] = \sigma^2 ,$$
+<p>whereas the divisor \(n\) gives \(E[\hat{\sigma}^2] = \frac{n-1}{n}\sigma^2\), biased downwards. Note carefully: \(E[S] \neq \sigma\) — unbiasedness does not survive the square root.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for this machinery whenever a question compares formulas rather than computing one: "which of these two estimators is better?", "is this estimator unbiased?", "why \(n-1\)?", "does this method still work with lots of data?". Also whenever a result looks systematically off — a volatility estimate that is always a little low, a regression coefficient that is always a little attenuated — because a systematic direction of error is the signature of bias, not of noise.</p>
+<p>Choosing which property to lead with follows the question. If the estimator will be used once, on the data you have, and errors of either sign hurt equally, <strong>MSE</strong> is the criterion, and bias is negotiable. If the estimate will be averaged over many independent applications — many firms, many periods, many assets — bias accumulates while variance cancels, so <strong>unbiasedness</strong> earns its keep. If the sample is large and growing, <strong>consistency</strong> is the minimum standard and an inconsistent estimator should be discarded whatever its small-sample charm. And if the estimator is a nonlinear function of another one, expect unbiasedness to be lost in transit: \(E[g(\hat{\theta})] \neq g(E[\hat{\theta}])\) unless \(g\) is linear, which is why \(S\) is not unbiased for \(\sigma\) even though \(S^2\) is unbiased for \(\sigma^2\).</p>
+
+<h2>Formula / method — grading an estimator</h2>
+<div class="box method">
+<ol>
+<li><strong>Write the estimator as a function of the sample</strong> and state the parameter it targets. Confirm it is computable — no unknown parameters inside it.</li>
+<li><strong>Compute \(E[\hat{\theta}]\)</strong> using linearity of expectation; subtract \(\theta\) to get the bias. Keep it as a function of \(\theta\) and \(n\).</li>
+<li><strong>Compute \(\operatorname{Var}(\hat{\theta})\)</strong> using the scaling rule \(\operatorname{Var}(aY) = a^2\operatorname{Var}(Y)\) and, where the observations are independent, additivity of variance.</li>
+<li><strong>Assemble the MSE</strong> as variance plus squared bias, and simplify.</li>
+<li><strong>Check consistency:</strong> does \(\mathrm{MSE} \to 0\) as \(n \to \infty\)? If yes, the estimator is consistent. If the MSE tends to a positive constant, it is not.</li>
+<li><strong>Compare rivals on the same footing:</strong> same parameter, same \(n\), MSE against MSE. Where the ranking depends on the unknown parameter, say so explicitly and identify the region of parameter space in which each estimator wins.</li>
+<li><strong>Report in the problem's units,</strong> and state which criterion decided the choice. "Lower MSE at all plausible values of \(p\)" is an answer; "unbiased" on its own is not.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>An estimator of \(\theta\) satisfies \(E[\hat{\theta}] = 1.02\theta\) and \(\operatorname{SD}(\hat{\theta}) = 0.1\theta\). (a) State its bias. (b) Compute its MSE. (c) What fraction of the MSE comes from bias? (d) Would halving the bias to \(0.01\theta\) at the cost of raising the standard deviation to \(0.12\theta\) be worthwhile?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\operatorname{Bias} = E[\hat{\theta}] - \theta = 1.02\theta - \theta = 0.02\theta\) — a 2% systematic overstatement.</p>
+<p>(b) \(\mathrm{MSE} = \operatorname{Var} + \operatorname{Bias}^2 = (0.1\theta)^2 + (0.02\theta)^2 = 0.01\theta^2 + 0.0004\theta^2 = 0.0104\theta^2\).</p>
+<p>(c) \(0.0004/0.0104 = 0.0385\), that is 3.85% — the bias is almost irrelevant here, because squaring a small number makes it smaller still. This is the usual state of affairs at moderate sample sizes and the reason variance deserves the first look.</p>
+<p>(d) New MSE \(= (0.12\theta)^2 + (0.01\theta)^2 = 0.0144\theta^2 + 0.0001\theta^2 = 0.0145\theta^2\), which is 39% worse. The trade goes the wrong way: bias was cheap and variance was expensive.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The mean-squared-error decomposition, derived</h2>
+<p>The identity is proved by adding and subtracting the estimator's own mean — the same completing-the-square manoeuvre that proves \(\operatorname{Var}(Y) = E[Y^2] - (E[Y])^2\). Write \(m = E[\hat{\theta}]\) and \(b = m - \theta\) for the bias, both fixed numbers.</p>
+$$\mathrm{MSE}(\hat{\theta}) = E\bigl[(\hat{\theta} - \theta)^2\bigr] = E\Bigl[\bigl((\hat{\theta} - m) + (m - \theta)\bigr)^2\Bigr] = E\Bigl[(\hat{\theta} - m)^2 + 2(\hat{\theta} - m)(m - \theta) + (m - \theta)^2\Bigr] .$$
+<p>Expand the expectation term by term using linearity:</p>
+<ul>
+<li>\(E\bigl[(\hat{\theta} - m)^2\bigr] = \operatorname{Var}(\hat{\theta})\) by the definition of variance.</li>
+<li>The cross term: \(m - \theta = b\) is a constant, so it comes out of the expectation, leaving \(2b\,E[\hat{\theta} - m] = 2b\,(E[\hat{\theta}] - m) = 2b \times 0 = 0\). <em>This is the step that makes the decomposition exact</em> — the deviation of an estimator from its own mean has expectation zero by construction, so the cross term vanishes identically rather than approximately.</li>
+<li>\(E\bigl[(m - \theta)^2\bigr] = b^2\), the expectation of a constant.</li>
+</ul>
+<p>Collecting the three pieces:</p>
+$$\mathrm{MSE}(\hat{\theta}) = \operatorname{Var}(\hat{\theta}) + b^2 = \operatorname{Var}(\hat{\theta}) + \bigl[\operatorname{Bias}(\hat{\theta})\bigr]^2 . \qquad \blacksquare$$
+<p><strong>Three readings of the identity.</strong> First, it is an <em>identity</em>, not an approximation or a modelling assumption: it holds for every estimator with a finite second moment. Second, the bias enters <em>squared</em>, so small biases are heavily discounted — a bias of a tenth of a standard deviation adds 1% to the MSE, which is why a modest bias is worth accepting for a modest variance reduction. Third, it defines the trade-off surface: any change to an estimator that lowers variance by more than it raises squared bias is an improvement under this criterion, and the machine-learning bias–variance picture is this identity plotted against model complexity.</p>
+<p><strong>A warning about the criterion itself.</strong> MSE is a choice, not a law. It punishes errors quadratically, so it cares disproportionately about large misses; mean absolute error, or an asymmetric loss (under-forecasting a bank's capital requirement is not equally bad as over-forecasting it), would rank estimators differently. Say which loss you are using, especially when the answer is close.</p>
+
+<h2>Consistency — and the four combinations</h2>
+<p><strong>The workhorse sufficient condition.</strong> If \(\mathrm{MSE}(\hat{\theta}_n) \to 0\) then \(\hat{\theta}_n \xrightarrow{p} \theta\). The proof is Chebyshev's inequality in the form applied to the deviation from \(\theta\) rather than from the mean: for any \(\varepsilon &gt; 0\),</p>
+$$P\bigl(|\hat{\theta}_n - \theta| \geq \varepsilon\bigr) = P\bigl((\hat{\theta}_n - \theta)^2 \geq \varepsilon^2\bigr) \leq \frac{E\bigl[(\hat{\theta}_n - \theta)^2\bigr]}{\varepsilon^2} = \frac{\mathrm{MSE}(\hat{\theta}_n)}{\varepsilon^2} \to 0 ,$$
+<p>where the inequality is Markov's inequality applied to the non-negative random variable \((\hat{\theta}_n - \theta)^2\). Since MSE splits into variance and squared bias, the practical test is: <em>does the variance go to zero and does the bias go to zero?</em> Both, and the estimator is consistent.</p>
+<p><strong>The four combinations, each with a concrete example.</strong> Let \(X_1, \dots, X_n\) be iid with mean \(\mu\) and variance \(\sigma^2\).</p>
+<table>
+<thead><tr><th></th><th>Consistent</th><th>Not consistent</th></tr></thead>
+<tbody>
+<tr><td><strong>Unbiased</strong></td><td>\(\bar{X}\): bias 0, variance \(\sigma^2/n \to 0\).</td><td>\(X_1\): bias 0, variance \(\sigma^2\) for ever — more data never helps, because the recipe throws the extra data away.</td></tr>
+<tr><td><strong>Biased</strong></td><td>\(\hat{\sigma}^2 = \frac1n\sum (X_i - \bar{X})^2\): bias \(-\sigma^2/n \to 0\), variance \(\to 0\). Also \(\bar{X} + \frac{5}{n}\), whose bias \(5/n\) vanishes.</td><td>\(\bar{X} + 5\): bias 5 at every \(n\); the estimator converges, but to the wrong number.</td></tr>
+</tbody>
+</table>
+<p>The table settles a common confusion. Unbiasedness is a statement about a fixed sample size; consistency is a statement about a sequence of sample sizes. Neither implies the other. What practitioners insist on is the bottom-right cell being empty: an estimator that misses the target even with unlimited data is not an estimator of that parameter at all.</p>
+<p><strong>Asymptotic unbiasedness is weaker than consistency.</strong> Bias vanishing is not enough on its own — the variance must also vanish. The estimator \(T_n = X_1\) has zero bias and is not consistent; an estimator whose bias goes to zero while its variance grows would be asymptotically unbiased and inconsistent too. The pair of conditions is what does the work.</p>
+
+<h2>Why the sample variance divides by \(n - 1\) — proved, then demonstrated</h2>
+<p><strong>The intuition first.</strong> The deviations \(X_i - \bar{X}\) are measured from the sample's own centre, and the sample mean sits, by construction, in the middle of the sample rather than at \(\mu\). It is the number that <em>minimises</em> \(\sum_i (X_i - c)^2\) over all \(c\) — so \(\sum_i (X_i - \bar{X})^2 \leq \sum_i (X_i - \mu)^2\) for every sample, with equality only in the measure-zero event \(\bar{X} = \mu\). The raw sum of squared deviations is therefore systematically too small, and by an amount that can be computed exactly.</p>
+<p><strong>The identity that does the work.</strong> Add and subtract \(\mu\) inside each deviation:</p>
+$$\sum_{i=1}^n (X_i - \bar{X})^2 = \sum_{i=1}^n \bigl((X_i - \mu) - (\bar{X} - \mu)\bigr)^2 = \sum_{i=1}^n (X_i - \mu)^2 - 2(\bar{X} - \mu)\sum_{i=1}^n (X_i - \mu) + n(\bar{X} - \mu)^2 .$$
+<p>The middle sum is \(\sum_i (X_i - \mu) = n\bar{X} - n\mu = n(\bar{X} - \mu)\), so the middle term equals \(-2n(\bar{X} - \mu)^2\) and combines with the last:</p>
+$$\sum_{i=1}^n (X_i - \bar{X})^2 = \sum_{i=1}^n (X_i - \mu)^2 - n(\bar{X} - \mu)^2 . \tag{$\ast$}$$
+<p>This is an algebraic identity — true sample by sample, no expectations yet, and it makes the intuition precise: the sum of squares about \(\bar{X}\) falls short of the sum about \(\mu\) by exactly \(n(\bar{X} - \mu)^2\).</p>
+<p><strong>Take expectations.</strong> Term one: each \(E[(X_i - \mu)^2] = \sigma^2\) by definition, and there are \(n\) of them, giving \(n\sigma^2\). Term two: \(E[(\bar{X} - \mu)^2] = \operatorname{Var}(\bar{X}) = \sigma^2/n\) from <a href="lesson-01-sampling-distributions-clt.html">lesson 1</a>, so the term contributes \(n \times \sigma^2/n = \sigma^2\). Hence</p>
+$$E\left[\sum_{i=1}^n (X_i - \bar{X})^2\right] = n\sigma^2 - \sigma^2 = (n-1)\sigma^2 .$$
+<p>Dividing by \(n-1\) therefore produces an unbiased estimator, and dividing by \(n\) produces one biased downwards by the factor \(\frac{n-1}{n}\):</p>
+$$E\left[\frac{1}{n-1}\sum_i (X_i - \bar{X})^2\right] = \sigma^2, \qquad E\left[\frac{1}{n}\sum_i (X_i - \bar{X})^2\right] = \frac{n-1}{n}\,\sigma^2 . \qquad \blacksquare$$
+<p><strong>The degrees-of-freedom reading.</strong> The \(n\) deviations \(X_i - \bar{X}\) satisfy one exact linear constraint — they sum to zero, since \(\sum_i (X_i - \bar{X}) = n\bar{X} - n\bar{X} = 0\) — so only \(n-1\) of them are free to vary: knowing any \(n-1\) determines the last. Dividing a sum of squares by the number of <em>free</em> quantities rather than the number of terms is the general rule, and it recurs everywhere: in regression with \(k\) estimated coefficients the residual variance divides by \(n - k\), for the identical reason that the residuals satisfy \(k\) linear constraints.</p>
+<p><strong>Now demonstrate it by brute force.</strong> Take the population \(\{1, 2, 3\}\), each value equally likely, so \(\mu = 2\) and</p>
+$$\sigma^2 = \frac{(1-2)^2 + (2-2)^2 + (3-2)^2}{3} = \frac{1 + 0 + 1}{3} = \frac{2}{3} = 0.6667 \ (4 \text{ d.p.}) .$$
+<p>Enumerate all \(3^2 = 9\) samples of size 2 drawn with replacement. For \(n = 2\) the two competing statistics simplify: with observations \(a, b\), the mean is \(\frac{a+b}{2}\), each deviation is \(\pm\frac{a-b}{2}\), and the sum of squared deviations is \(2\left(\frac{a-b}{2}\right)^2 = \frac{(a-b)^2}{2}\). So the \(n-1\) version is \(s^2 = \frac{(a-b)^2}{2}\) and the \(n\) version is \(\hat{\sigma}^2 = \frac{(a-b)^2}{4}\).</p>
+<table>
+<thead><tr><th>sample</th><th>(1,1)</th><th>(1,2)</th><th>(1,3)</th><th>(2,1)</th><th>(2,2)</th><th>(2,3)</th><th>(3,1)</th><th>(3,2)</th><th>(3,3)</th></tr></thead>
+<tbody>
+<tr><td>\(s^2\) (divide by \(n-1\))</td><td>0</td><td>0.5</td><td>2</td><td>0.5</td><td>0</td><td>0.5</td><td>2</td><td>0.5</td><td>0</td></tr>
+<tr><td>\(\hat{\sigma}^2\) (divide by \(n\))</td><td>0</td><td>0.25</td><td>1</td><td>0.25</td><td>0</td><td>0.25</td><td>1</td><td>0.25</td><td>0</td></tr>
+</tbody>
+</table>
+<p>Averaging over the nine equally likely samples:</p>
+$$E[S^2] = \frac{0 + 0.5 + 2 + 0.5 + 0 + 0.5 + 2 + 0.5 + 0}{9} = \frac{6}{9} = \frac{2}{3} = \sigma^2 \ \checkmark$$
+$$E[\hat{\sigma}^2] = \frac{3}{9} = \frac{1}{3} = \frac{n-1}{n}\sigma^2 = \frac{1}{2} \times \frac{2}{3} \ \checkmark$$
+<p>The theorem is not a convention or a fudge factor: over all the samples that could have occurred, one divisor hits \(\sigma^2\) on average and the other is short by half at \(n = 2\). Notice also how badly individual samples miss — three of the nine report a variance of exactly zero — which is a reminder that unbiasedness is a property of the average, not a promise about any one estimate.</p>
+<p><strong>What the theorem does not say.</strong> Three riders, each worth a mark in an exam.</p>
+<ol>
+<li><em>\(S\) is not unbiased for \(\sigma\).</em> The square root is a concave function, so Jensen's inequality gives \(E[S] = E\bigl[\sqrt{S^2}\bigr] &lt; \sqrt{E[S^2]} = \sigma\) whenever \(S^2\) is genuinely random. For a normal population the exact correction is \(E[S] = c_4\sigma\) with \(c_4 = \sqrt{\frac{2}{n-1}}\,\frac{\Gamma(n/2)}{\Gamma((n-1)/2)}\): at \(n = 5\), \(c_4 = 0.9400\), so the sample standard deviation understates \(\sigma\) by about 6% on average; at \(n = 12\), \(c_4 = 0.9776\) (2.2% low); at \(n = 30\), \(c_4 = 0.9914\) (0.9% low). Reported volatilities from short samples are systematically a little too small, and no amount of \(n-1\) fixes it because the correction applies to a different quantity.</li>
+<li><em>\(S^2\) is not the minimum-MSE estimator of \(\sigma^2\).</em> For a normal population the divisor \(n+1\) beats both \(n\) and \(n-1\) on mean squared error. Unbiasedness was the criterion that selected \(n-1\), and a different criterion selects a different divisor.</li>
+<li><em>The correction is irrelevant for a census.</em> If the data are the whole population — every employee, every trade in a completed day — then no estimation is happening and the population formula with divisor \(n\) is the correct descriptive statistic. The \(n-1\) belongs to inference, not to arithmetic.</li>
+</ol>
+</div>
+
+<h2>Central worked example — four estimators of a population mean</h2>
+<p><strong>Observations \(X_1, \dots, X_5\) are iid with mean \(\mu\) and variance \(\sigma^2 = 4\). Compare four estimators of \(\mu\): \(T_1 = \bar{X}\); \(T_2 = X_1\); \(T_3 = \frac{X_1 + X_5}{2}\); and the shrunken estimator \(T_4 = 0.9\bar{X}\). Grade all four by bias, variance and MSE, and say which you would use.</strong></p>
+<p><em>Step 1 — biases, from linearity of expectation.</em></p>
+$$E[T_1] = \mu, \qquad E[T_2] = \mu, \qquad E[T_3] = \tfrac12(\mu + \mu) = \mu, \qquad E[T_4] = 0.9\,E[\bar{X}] = 0.9\mu .$$
+<p>So \(T_1, T_2, T_3\) are unbiased, and \(T_4\) has bias \(0.9\mu - \mu = -0.1\mu\) — it systematically shrinks the estimate towards zero by a tenth.</p>
+<p><em>Step 2 — variances, from the scaling and additivity rules.</em></p>
+$$\operatorname{Var}(T_1) = \frac{\sigma^2}{5} = \frac{4}{5} = 0.8, \qquad \operatorname{Var}(T_2) = \sigma^2 = 4 ,$$
+$$\operatorname{Var}(T_3) = \frac{1}{4}\bigl(\operatorname{Var}(X_1) + \operatorname{Var}(X_5)\bigr) = \frac{1}{4}(4 + 4) = 2, \qquad \operatorname{Var}(T_4) = 0.9^2 \times 0.8 = 0.81 \times 0.8 = 0.648 .$$
+<p>The \(\frac14\) in \(T_3\) is the square from \(\operatorname{Var}(aY) = a^2\operatorname{Var}(Y)\) with \(a = \frac12\); the independence of \(X_1\) and \(X_5\) licenses adding the two variances.</p>
+<p><em>Step 3 — mean squared errors.</em> For the three unbiased estimators the MSE equals the variance: \(0.8\), \(4\) and \(2\). For \(T_4\),</p>
+$$\mathrm{MSE}(T_4) = 0.648 + (0.1\mu)^2 = 0.648 + 0.01\mu^2 ,$$
+<p>which depends on the unknown \(\mu\) — a crucial feature, not a defect of the calculation.</p>
+<p><em>Step 4 — the ranking, stated honestly.</em> Among the unbiased three, \(T_1\) wins outright: \(0.8\) against \(2\) and \(4\). The relative efficiency of \(\bar{X}\) against the two-point average is \(2/0.8 = 2.5\), and against a single observation it is \(4/0.8 = 5\) — which is exactly the ratio of sample sizes 5 to 1, as \(\sigma^2/n\) requires. \(T_4\) is a different matter:</p>
+<ul>
+<li>at \(\mu = 2\): \(\mathrm{MSE}(T_4) = 0.648 + 0.01(4) = 0.688 &lt; 0.8\) — the biased estimator wins;</li>
+<li>at \(\mu = 6\): \(\mathrm{MSE}(T_4) = 0.648 + 0.01(36) = 1.008 &gt; 0.8\) — the biased estimator loses.</li>
+</ul>
+<p>The break-even point solves \(0.81 \times 0.8 + 0.01\mu^2 = 0.8\), that is \(0.01\mu^2 = 0.19 \times 0.8 = 0.152\), so \(\mu^2 = 15.2\) and \(|\mu| = 3.8987\). Shrinkage helps whenever the true mean is small relative to the noise — precisely the situation in which the data cannot distinguish \(\mu\) from zero anyway.</p>
+<p><em>Step 5 — what to use.</em> Without prior information about \(\mu\), use \(T_1 = \bar{X}\): it is unbiased, consistent (\(\operatorname{Var} = \sigma^2/n \to 0\)), and — as proved in the efficiency section — the best of all linear unbiased estimators. \(T_2\) and \(T_3\) discard data and are not consistent as stated (their variances do not fall with \(n\)). \(T_4\) is the interesting one: it beats \(\bar{X}\) over a genuine range of \(\mu\), which is why shrinkage is used in practice, but the winning range depends on the parameter you are trying to estimate, so the estimator cannot be adopted on evidence from the data alone without further argument. The applied example below carries that argument through.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>The six monthly returns of a small fund (in %) are \(3, -1, 4, 0, -2, 2\). (a) Compute \(\bar{x}\). (b) Compute \(\sum (x_i - \bar{x})^2\) using the shortcut \(\sum x_i^2 - n\bar{x}^2\). (c) Give both variance estimates, with divisors \(n-1\) and \(n\), and say which estimates \(\sigma^2\). (d) Report the sample standard deviation and its annualised value.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\sum x_i = 3 - 1 + 4 + 0 - 2 + 2 = 6\), so \(\bar{x} = 6/6 = 1\).</p>
+<p>(b) \(\sum x_i^2 = 9 + 1 + 16 + 0 + 4 + 4 = 34\), so \(\sum (x_i - \bar{x})^2 = 34 - 6(1)^2 = 28\). (Direct check from deviations \(2, -2, 3, -1, -3, 1\): \(4 + 4 + 9 + 1 + 9 + 1 = 28\) ✓, and the deviations sum to \(2-2+3-1-3+1 = 0\) ✓ as they must.)</p>
+<p>(c) \(s^2 = 28/5 = 5.6\) and \(\hat{\sigma}^2 = 28/6 = 4.6667\). The first is the unbiased estimate of \(\sigma^2\); the second is short by the factor \(\frac{n-1}{n} = \frac56\).</p>
+<p>(d) \(s = \sqrt{5.6} = 2.3664\%\) per month; annualising by \(\sqrt{12}\) gives \(2.3664 \times 3.4641 = 8.1976\%\) — with the rider that \(s\) itself is a slightly low estimate of \(\sigma\) (at \(n = 6\) the normal-theory factor is about 0.95), so the annualised figure inherits that downward pull.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Intermediate example — estimating the top of a uniform range</h2>
+<p><strong>Observations \(X_1, \dots, X_n\) are iid Uniform\((0, \theta)\) and \(\theta\) is unknown — a stylised version of estimating a ceiling: the highest bid a bidder would have made, the capacity of a machine, the notorious German-tank problem. Compare \(\hat{\theta}_A = 2\bar{X}\), \(\hat{\theta}_B = M = \max_i X_i\) and \(\hat{\theta}_C = \frac{n+1}{n}M\).</strong> This example is chosen because the three estimators differ in kind rather than in constants, and the unbiased-versus-MSE distinction bites.</p>
+<p><em>Estimator A, the method of moments.</em> A Uniform\((0,\theta)\) variable has \(E[X] = \theta/2\) and \(\operatorname{Var}(X) = \theta^2/12\) (standard results for the uniform density). Setting the sample mean equal to the population mean and solving gives \(\hat{\theta}_A = 2\bar{X}\). Its properties follow immediately:</p>
+$$E[2\bar{X}] = 2 \times \frac{\theta}{2} = \theta \ \ (\text{unbiased}), \qquad \operatorname{Var}(2\bar{X}) = 4 \times \frac{\theta^2/12}{n} = \frac{\theta^2}{3n} = \mathrm{MSE}(\hat{\theta}_A) .$$
+<p><em>Estimator B, the sample maximum.</em> Its distribution comes from a one-line argument: all \(n\) observations are below \(x\) exactly when the maximum is, and by independence</p>
+$$P(M \leq x) = \prod_{i=1}^n P(X_i \leq x) = \left(\frac{x}{\theta}\right)^n \ \ (0 \leq x \leq \theta), \qquad \text{so the density is } f_M(x) = \frac{n x^{n-1}}{\theta^n} .$$
+<p>Integrating, \(E[M] = \int_0^\theta x \cdot \frac{nx^{n-1}}{\theta^n}\,dx = \frac{n}{\theta^n}\left[\frac{x^{n+1}}{n+1}\right]_0^\theta = \frac{n}{n+1}\theta\), and similarly \(E[M^2] = \frac{n}{n+2}\theta^2\). Hence</p>
+$$\operatorname{Bias}(M) = \frac{n}{n+1}\theta - \theta = -\frac{\theta}{n+1}, \qquad \operatorname{Var}(M) = \frac{n}{n+2}\theta^2 - \frac{n^2}{(n+1)^2}\theta^2 = \frac{n\,\theta^2}{(n+1)^2(n+2)} ,$$
+$$\mathrm{MSE}(M) = \frac{n\theta^2}{(n+1)^2(n+2)} + \frac{\theta^2}{(n+1)^2} = \frac{2\theta^2}{(n+1)(n+2)} .$$
+<p>The bias is negative and unavoidable: the largest observation cannot exceed \(\theta\), so \(M\) understates by construction — an estimator can be structurally biased for reasons of support, not of arithmetic.</p>
+<p><em>Estimator C, the corrected maximum.</em> Since \(E[M] = \frac{n}{n+1}\theta\), multiplying by \(\frac{n+1}{n}\) removes the bias exactly, and the scaling rule gives the variance:</p>
+$$E[\hat{\theta}_C] = \theta, \qquad \mathrm{MSE}(\hat{\theta}_C) = \operatorname{Var}(\hat{\theta}_C) = \left(\frac{n+1}{n}\right)^2 \frac{n\theta^2}{(n+1)^2(n+2)} = \frac{\theta^2}{n(n+2)} .$$
+<p><em>The comparison at \(n = 5\), taking \(\theta = 1\).</em></p>
+<table>
+<thead><tr><th>Estimator</th><th>Bias</th><th>Variance</th><th>MSE</th></tr></thead>
+<tbody>
+<tr><td>\(2\bar{X}\)</td><td>0</td><td>\(\theta^2/15 = 0.066667\)</td><td>0.066667</td></tr>
+<tr><td>\(M\)</td><td>\(-\theta/6 = -0.166667\)</td><td>\(5/(36 \times 7) = 0.019841\)</td><td>\(2/42 = 0.047619\)</td></tr>
+<tr><td>\(\frac{6}{5}M\)</td><td>0</td><td>\(1/35 = 0.028571\)</td><td>0.028571</td></tr>
+</tbody>
+</table>
+<p>Both maximum-based estimators beat the method-of-moments estimator, and the corrected maximum beats it by a factor of \(0.066667/0.028571 = 2.333\) at \(n = 5\). The gap widens with \(n\): at \(n = 10\) the MSEs are \(0.033333\) against \(0.008333\), a factor of 4. The reason is structural — \(\mathrm{MSE}(\hat{\theta}_C)\) falls like \(1/n^2\) while \(\mathrm{MSE}(\hat{\theta}_A)\) falls like \(1/n\), so the maximum extracts information about \(\theta\) at a fundamentally faster rate. It is also the maximum-likelihood estimator, as <a href="lesson-03-maximum-likelihood.html">lesson 3</a> shows, and this is the standard illustration that the CLT's \(1/\sqrt{n}\) is not a universal speed limit.</p>
+<p><em>A worked numeric instance.</em> Five observations: \(0.42, 0.17, 0.83, 0.61, 0.29\). Then \(\bar{x} = \frac{2.32}{5} = 0.464\), so \(\hat{\theta}_A = 0.928\); \(M = 0.83\), so \(\hat{\theta}_B = 0.83\) and \(\hat{\theta}_C = \frac65(0.83) = 0.996\). And a sanity check that exposes \(\hat{\theta}_A\)'s deeper flaw: had the sample been \(0.42, 0.17, 0.83, 0.11, 0.09\), then \(\bar{x} = 0.324\) and \(\hat{\theta}_A = 0.648\) — an estimated ceiling <em>below an observation that was actually seen</em>, which is not merely inaccurate but logically impossible. An unbiased estimator can produce estimates outside the parameter space; unbiasedness constrains the average, not each answer.</p>
+
+<h2>Difficult example — efficiency, the best linear unbiased estimator, and the Cramér–Rao floor</h2>
+<p><strong>Question: among all estimators of \(\mu\) of the form \(T = \sum_{i=1}^n w_i X_i\) with fixed weights, which has the smallest variance subject to being unbiased?</strong></p>
+<p><em>Step 1 — the unbiasedness constraint.</em> By linearity, \(E[T] = \sum_i w_i E[X_i] = \mu \sum_i w_i\). Requiring \(E[T] = \mu\) for every \(\mu\) forces</p>
+$$\sum_{i=1}^n w_i = 1 .$$
+<p><em>Step 2 — the objective.</em> By independence and the scaling rule, \(\operatorname{Var}(T) = \sum_i w_i^2 \operatorname{Var}(X_i) = \sigma^2 \sum_i w_i^2\). So the problem is to minimise \(\sum_i w_i^2\) subject to \(\sum_i w_i = 1\).</p>
+<p><em>Step 3 — solve it with a Lagrangian</em> (the method of <a href="../optimisation/lesson-05-lagrange-multipliers.html">Optimisation lesson 5</a>). Set \(\mathcal{L} = \sum_i w_i^2 - \lambda\left(\sum_i w_i - 1\right)\). The first-order conditions are \(2w_i - \lambda = 0\) for each \(i\), so every weight equals \(\lambda/2\) — all weights are equal. The constraint then gives \(n \times \frac{\lambda}{2} = 1\), so \(w_i = \frac1n\) for all \(i\), and</p>
+$$T = \frac1n\sum_i X_i = \bar{X}, \qquad \operatorname{Var}(\bar{X}) = \sigma^2 \times n \times \frac{1}{n^2} = \frac{\sigma^2}{n} .$$
+<p>The objective \(\sum w_i^2\) is a strictly convex function and the constraint is linear, so this stationary point is the global minimum (the licence from <a href="../optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a>). <strong>The sample mean is the best linear unbiased estimator of \(\mu\)</strong> — the one-parameter ancestor of the Gauss–Markov theorem for regression, proved with the same Lagrangian in the same three steps.</p>
+<p><em>Step 4 — the qualifiers matter.</em> Two words are load-bearing. Drop "linear" and better estimators can exist for particular populations: for a uniform population the midrange \(\frac{\min + \max}{2}\) beats the sample mean, and for heavy-tailed populations the median does. Drop "unbiased" and the shrinkage estimators of the applied example enter. Every celebrated optimality theorem in statistics is optimality <em>within a stated class</em>, and reading the class is how you know what the theorem is worth.</p>
+<p><strong>The mean versus the median.</strong> For a normal population with large \(n\), the sample median has approximate variance \(\frac{\pi}{2}\frac{\sigma^2}{n} = 1.5708\frac{\sigma^2}{n}\), so its efficiency relative to the mean is \(\frac{2}{\pi} = 0.6366\): the median throws away about 36% of the information, and needs roughly \(n = 157\) observations to match the mean's precision at \(n = 100\). That is the case for the mean under normality. The case against arrives with contamination: for heavy-tailed populations the median's variance is far smaller than the mean's (for a Cauchy population the mean has no variance at all, while the median converges perfectly well), and a single mis-keyed observation moves the mean without limit and the median by at most one order statistic. Efficiency comparisons are conditional on the population, and robustness is a property the MSE criterion does not price.</p>
+<p><strong>The floor: the Cramér–Rao bound.</strong> The variance of any unbiased estimator cannot fall below a limit determined by how sharply the data's distribution responds to the parameter:</p>
+$$\operatorname{Var}(\hat{\theta}) \;\geq\; \frac{1}{n\,I(\theta)}, \qquad I(\theta) = E\left[\left(\frac{\partial}{\partial\theta}\ln f(X;\theta)\right)^2\right] ,$$
+<p>where \(I(\theta)\) is the Fisher information in a single observation. An unbiased estimator attaining the bound is <em>efficient</em>. Two remarks that keep it honest: the bound applies to unbiased estimators only, so biased estimators are free to sit below it (shrinkage estimators do); and it requires regularity conditions that fail when the support depends on the parameter — which is why the Uniform\((0,\theta)\) example above achieves an MSE of order \(1/n^2\), apparently beating a \(1/n\) floor. <a href="lesson-03-maximum-likelihood.html">Lesson 3</a> computes \(I(\theta)\) for the standard families and shows that maximum-likelihood estimators attain the bound asymptotically.</p>
+
+<h2>Applied EFDS example — shrinkage: buying variance reduction with bias</h2>
+<p><strong>You are estimating a fund's expected monthly return from \(n = 60\) months. The sample mean is the obvious estimator; consider instead \(\hat{\mu}_c = c\,\bar{X}\) for a constant \(c \in [0, 1]\), which pulls the estimate towards zero. With \(\sigma = 4.5\%\) per month and a true mean of \(\mu = 0.8\%\), find the best \(c\), quantify the gain, and state the catch.</strong></p>
+<p><em>Step 1 — bias, variance, MSE as functions of \(c\).</em> Using linearity and the scaling rule:</p>
+$$E[\hat{\mu}_c] = c\mu \ \Rightarrow \ \operatorname{Bias} = (c-1)\mu, \qquad \operatorname{Var}(\hat{\mu}_c) = c^2\frac{\sigma^2}{n}, \qquad \mathrm{MSE}(c) = c^2\frac{\sigma^2}{n} + (1-c)^2\mu^2 .$$
+<p><em>Step 2 — minimise over \(c\).</em> Differentiate and set to zero (the function is a quadratic in \(c\) with positive leading coefficient, so the stationary point is the minimum):</p>
+$$\frac{d\,\mathrm{MSE}}{dc} = 2c\frac{\sigma^2}{n} - 2(1-c)\mu^2 = 0 \qquad \Longrightarrow \qquad c^* = \frac{\mu^2}{\mu^2 + \sigma^2/n} .$$
+<p>The formula reads as a signal-to-noise ratio: shrink hard when the squared signal \(\mu^2\) is small relative to the estimator's variance, shrink little when the signal is strong. As \(n \to \infty\), \(c^* \to 1\) and the shrinkage disappears — with enough data the sample mean needs no help.</p>
+<p><em>Step 3 — the numbers.</em> \(\sigma^2/n = \frac{4.5^2}{60} = \frac{20.25}{60} = 0.3375\) and \(\mu^2 = 0.64\) (both in units of \(\%^2\)), so</p>
+$$c^* = \frac{0.64}{0.64 + 0.3375} = \frac{0.64}{0.9775} = 0.654731 .$$
+<p>Substituting back, the minimised MSE simplifies to \(\dfrac{\mu^2\sigma^2/n}{\mu^2 + \sigma^2/n} = \dfrac{0.64 \times 0.3375}{0.9775} = 0.220972\), against \(\mathrm{MSE}(\bar{X}) = \sigma^2/n = 0.3375\). The reduction is</p>
+$$1 - \frac{0.220972}{0.3375} = 0.345269 , \qquad \text{a 34.5\% cut in mean squared error.}$$
+<p><em>Step 4 — the catch, stated plainly.</em> The optimal \(c^*\) depends on \(\mu\), the very quantity being estimated, so this calculation is a benchmark rather than a recipe. Three honest responses exist, and all three are used in practice. (i) <em>Empirical Bayes:</em> estimate the shrinkage factor from a cross-section — with hundreds of funds, the spread of their sample means relative to the average sampling noise identifies how much of the observed dispersion is signal, which is the logic of the James–Stein estimator and of Ledoit–Wolf covariance shrinkage. (ii) <em>Prior information:</em> economic theory says that the expected excess return on a typical active fund is close to zero after costs, which is an argument for shrinking towards zero that does not come from the data. (iii) <em>Cross-validation:</em> choose \(c\) by out-of-sample performance, the machine-learning route, where the same trade-off appears as the ridge penalty \(\lambda\).</p>
+<p><em>Step 5 — the moral for the degree.</em> The unbiased estimator is the honest default when a single number must stand for a parameter and no external information is available. The moment you have many parameters to estimate at once — expected returns for 500 stocks, coefficients on 50 regressors, the entries of a covariance matrix — pooling information across them and accepting bias reduces total mean squared error, sometimes dramatically. That is not a trick; it is the decomposition of this lesson taken seriously, and it is the intellectual content of regularisation.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Repeat the shrinkage calculation for a fund with the same \(\sigma = 4.5\%\) but a stronger true mean \(\mu = 1.5\%\), still with \(n = 60\). (a) Find \(c^*\). (b) Find the percentage MSE reduction. (c) Explain in one sentence why the gain is smaller than in the worked example.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\sigma^2/n = 0.3375\) as before and \(\mu^2 = 2.25\), so \(c^* = \dfrac{2.25}{2.25 + 0.3375} = \dfrac{2.25}{2.5875} = 0.869565\) — much less shrinkage.</p>
+<p>(b) Minimised MSE \(= \dfrac{2.25 \times 0.3375}{2.5875} = 0.293478\), against \(0.3375\), a reduction of \(1 - 0.293478/0.3375 = 0.130435\), that is 13.0%.</p>
+<p>(c) A stronger signal relative to the same sampling noise means the sample mean is already carrying more information than noise, so there is less to gain from pulling it towards zero — and pulling a genuinely large mean towards zero costs real squared bias.</p>
+</div></details>
+</div>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating unbiasedness as the objective.</strong> "This estimator is unbiased, therefore it is the right one" skips the comparison that matters. Unbiased estimators can be dreadful: \(X_1\) is unbiased for \(\mu\) and ignores the rest of the sample; \(2\bar{X}\) is unbiased for a uniform ceiling and can return a value below an observed data point. Meanwhile biased estimators frequently win on mean squared error — the shrinkage example above cuts MSE by 34.5% precisely <em>by</em> introducing bias. The related slip is assuming unbiasedness survives transformation: \(S^2\) is unbiased for \(\sigma^2\), yet \(S\) is biased low for \(\sigma\) (by about 6% at \(n = 5\)), and \(1/\bar{X}\) is biased for \(1/\mu\), because expectation commutes with linear functions only. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Misplacing the \(n - 1\).</strong> Four versions, in ascending order of subtlety. (i) Using \(n-1\) when the data are the entire population — a census needs no correction, because nothing is being estimated. (ii) Using \(n\) when the data are a sample and then reporting the result as an estimate of \(\sigma^2\), which understates by the factor \(\frac{n-1}{n}\) — noticeable at \(n = 6\) (17% too small in variance terms) and immaterial at \(n = 500\). (iii) Believing the correction makes \(s\) unbiased for \(\sigma\), which it does not. (iv) Forgetting that the general rule is "divide by the number of free deviations": with \(k\) estimated coefficients in a regression the divisor is \(n - k\), and using \(n-1\) there is the same error in different clothing. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The first trap, <code>conditions-ignored</code>, is taught into people: unbiasedness is the first property most courses define, it has a virtuous-sounding name, and it is checkable in one line, so it acquires an authority the theory never grants it. The corrective habit is to finish every claim with its criterion — "unbiased, and with the lowest variance among linear unbiased estimators" is a complete statement; "unbiased" alone is half a sentence. A second detector is to ask what happens when the estimator is used for what it is actually for: if the estimate feeds a decision where being wrong by 2 in either direction costs the same, MSE is the right currency and bias is negotiable. A third is the transformation check: whenever you see \(E[g(\hat{\theta})]\) claimed to equal \(g(\theta)\), test it on a case you can compute — for a variable taking values 1 and 3 with equal probability, \(E[\sqrt{X}] = \frac{1 + 1.7321}{2} = 1.3660\) while \(\sqrt{E[X]} = \sqrt{2} = 1.4142\), and the gap is Jensen's inequality in miniature.</p>
+<p>The second trap, <code>notation-misread</code>, comes from learning \(n-1\) as a rule rather than as a consequence. The repair is the degrees-of-freedom sentence: <em>the deviations sum to zero, so only \(n-1\) of them are free.</em> Anyone holding that sentence can regenerate the correct divisor in any new situation — \(n-1\) for one estimated mean, \(n-2\) for a fitted line, \(n-k\) for \(k\) coefficients — instead of memorising three separate rules. Self-detection when reading software output: check the documentation for the divisor rather than guessing. NumPy's <code>var</code> and <code>std</code> default to \(\mathtt{ddof=0}\), the divisor \(n\), while pandas' <code>.var()</code> and <code>.std()</code> default to \(\mathtt{ddof=1}\), the divisor \(n-1\) — the same data can therefore yield two different volatilities in one notebook, and the discrepancy is the ratio \(\sqrt{n/(n-1)}\), which is a fast way to identify which convention produced a number you did not compute yourself.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Estimator written as a function of the data; parameter it targets named; no unknown parameters inside it.</li>
+<li>\(E[\hat{\theta}]\) computed by linearity; bias reported as a function of \(\theta\) and \(n\).</li>
+<li>\(\operatorname{Var}(\hat{\theta})\) computed with the squared scaling constant and, where independence holds, additivity.</li>
+<li>MSE assembled as variance plus squared bias — an identity, not an approximation.</li>
+<li>Consistency checked by \(\mathrm{MSE} \to 0\) (both bias and variance must vanish).</li>
+<li>Rivals compared at the same \(n\) on the same criterion; parameter-dependent rankings stated with the region where each wins.</li>
+<li>Sample variance divided by \(n-1\) for inference, \(n\) for a census, \(n-k\) after estimating \(k\) parameters.</li>
+<li>Unbiasedness never assumed to survive a nonlinear transformation.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>For an iid Bernoulli\((p)\) sample of size \(n\) with total \(X = \sum_i X_i\), consider \(\hat{p} = X/n\) and the Laplace-style estimator \(\tilde{p} = \dfrac{X + 1}{n + 2}\). (a) Show \(\hat{p}\) is unbiased and give its variance. (b) Derive the bias and variance of \(\tilde{p}\). (c) With \(n = 10\), compute both MSEs at \(p = 0.5\) and at \(p = 0.05\), and state which estimator you would use in each case and why. (d) Is \(\tilde{p}\) consistent?</li>
+<li>Estimator \(A\) of a parameter has bias \(0.5\) and standard deviation \(1.2\); estimator \(B\) is unbiased with standard deviation \(1.4\). (a) Compute both MSEs and choose between them. (b) At what bias would \(A\) become the worse of the two, holding its standard deviation fixed? (c) Give one realistic circumstance in which \(B\) should nevertheless be preferred.</li>
+<li>(a) Prove that \(\sum_i (X_i - \bar{X})^2 = \sum_i (X_i - \mu)^2 - n(\bar{X} - \mu)^2\), stating each algebraic step. (b) Take expectations to show \(E[S^2] = \sigma^2\). (c) A sample of \(n = 6\) has \(\sum x_i = 6\) and \(\sum x_i^2 = 34\). Compute \(\bar{x}\), \(s^2\) and the divisor-\(n\) variance. (d) By what percentage does the divisor-\(n\) figure understate the unbiased estimate of \(\sigma^2\), and by what percentage does the corresponding standard deviation understate \(s\)?</li>
+<li>For an iid Uniform\((0, \theta)\) sample, use \(\mathrm{MSE}(2\bar{X}) = \dfrac{\theta^2}{3n}\), \(\mathrm{MSE}(M) = \dfrac{2\theta^2}{(n+1)(n+2)}\) and \(\mathrm{MSE}\!\left(\tfrac{n+1}{n}M\right) = \dfrac{\theta^2}{n(n+2)}\). (a) Evaluate all three at \(n = 8\) with \(\theta = 1\) and rank them. (b) A sample of 8 has \(\bar{x} = 2.6\) and \(\max = 4.7\); report the three estimates. (c) Which estimators can produce a value below the observed maximum, and why is that a defect? (d) Explain why the maximum-based estimators improve at rate \(1/n^2\) rather than \(1/n\).</li>
+<li>Classify each of the following estimators of \(\mu\) (or of \(\sigma^2\), where indicated) as unbiased or biased, and as consistent or inconsistent, with a one-line justification for each: (a) \(X_1\); (b) \(\dfrac{X_1 + X_2}{2}\); (c) \(\bar{X} + \dfrac{5}{n}\); (d) \(\bar{X} + 5\); (e) \(\hat{\sigma}^2 = \dfrac1n\sum_i (X_i - \bar{X})^2\) for \(\sigma^2\); (f) \(\dfrac{1}{n-1}\sum_i (X_i - \bar{X})^2\) for \(\sigma\) — note the target.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a) The sample proportion.</em> \(X = \sum_i X_i\) is a sum of \(n\) independent Bernoulli\((p)\) variables, so \(E[X] = np\) and \(\operatorname{Var}(X) = np(1-p)\). Hence</p>
+<p>\(E[\hat{p}] = \dfrac{E[X]}{n} = \dfrac{np}{n} = p\) (unbiased), and \(\operatorname{Var}(\hat{p}) = \dfrac{\operatorname{Var}(X)}{n^2} = \dfrac{np(1-p)}{n^2} = \dfrac{p(1-p)}{n}\), which is also its MSE.</p>
+<p><em>(b) The Laplace estimator.</em> By linearity, \(E[\tilde{p}] = \dfrac{E[X] + 1}{n+2} = \dfrac{np + 1}{n + 2}\), so</p>
+<p>\(\operatorname{Bias}(\tilde{p}) = \dfrac{np + 1}{n+2} - p = \dfrac{np + 1 - p(n+2)}{n+2} = \dfrac{1 - 2p}{n + 2}\).</p>
+<p>The bias is positive for \(p &lt; 0.5\), zero at \(p = 0.5\) and negative for \(p &gt; 0.5\): the estimator pulls towards \(\tfrac12\). Its variance uses the scaling rule with the constant \(\frac{1}{n+2}\) (adding 1 shifts and does not affect variance):</p>
+<p>\(\operatorname{Var}(\tilde{p}) = \dfrac{\operatorname{Var}(X)}{(n+2)^2} = \dfrac{np(1-p)}{(n+2)^2}\).</p>
+<p><em>(c) Numbers at \(n = 10\).</em> At \(p = 0.5\): bias \(= \dfrac{1 - 1}{12} = 0\); variance \(= \dfrac{10 \times 0.25}{144} = \dfrac{2.5}{144} = 0.017361\); so \(\mathrm{MSE}(\tilde{p}) = 0.017361\). Meanwhile \(\mathrm{MSE}(\hat{p}) = \dfrac{0.25}{10} = 0.025\). Ratio \(0.017361/0.025 = 0.694\): the Laplace estimator is 30% better.</p>
+<p>At \(p = 0.05\): bias \(= \dfrac{1 - 0.1}{12} = 0.075\); variance \(= \dfrac{10 \times 0.0475}{144} = 0.003299\); so \(\mathrm{MSE}(\tilde{p}) = 0.003299 + 0.075^2 = 0.003299 + 0.005625 = 0.008924\). Meanwhile \(\mathrm{MSE}(\hat{p}) = \dfrac{0.0475}{10} = 0.00475\). Now \(\tilde{p}\) is worse by a factor of 1.879.</p>
+<p><em>Which to use.</em> Near \(p = 0.5\) the shrinkage towards \(\tfrac12\) costs no bias and buys variance, so \(\tilde{p}\) wins; for rare events the pull towards \(\tfrac12\) is a large systematic error relative to \(p\) itself, so \(\hat{p}\) wins. The practical argument for \(\tilde{p}\) is different from MSE: it never returns 0 or 1, so it cannot assert that an event is impossible after ten observations — which matters when the estimate is fed into a log-odds or a log-likelihood.</p>
+<p><em>(d) Consistency.</em> As \(n \to \infty\) the bias \(\dfrac{1-2p}{n+2} \to 0\) and the variance \(\dfrac{np(1-p)}{(n+2)^2} \approx \dfrac{p(1-p)}{n} \to 0\), so the MSE tends to zero and \(\tilde{p}\) is consistent — the two estimators become indistinguishable in large samples.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a) Both MSEs.</em> \(\mathrm{MSE}(A) = \operatorname{Var} + \operatorname{Bias}^2 = 1.2^2 + 0.5^2 = 1.44 + 0.25 = 1.69\). \(\mathrm{MSE}(B) = 1.4^2 + 0 = 1.96\). Estimator \(A\) is preferred on mean squared error, by \(1.96/1.69 = 1.16\) — a 14% reduction in MSE despite the bias, because squaring discounts a bias smaller than the standard deviation.</p>
+<p><em>(b) Break-even bias.</em> Solve \(1.44 + b^2 = 1.96\), so \(b^2 = 0.52\) and \(|b| = 0.721110\). Any bias exceeding about 0.72 — roughly 0.6 of \(A\)'s own standard deviation — tips the comparison to \(B\).</p>
+<p><em>(c) When \(B\) is still preferable.</em> If the estimate will be aggregated over many independent applications — the same estimator applied to 200 firms and the results averaged, or used as an input that is summed across a portfolio — biases add coherently while variances cancel at rate \(1/\sqrt{k}\), so the bias comes to dominate. (Two further circumstances: when the estimate feeds a legal, regulatory or accounting requirement where systematic error is treated differently from random error, and when the loss function is asymmetric so that a consistent direction of error is costly.)</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a) The algebraic identity.</em> Write each deviation about \(\bar{X}\) as a difference of deviations about \(\mu\):</p>
+<p>\(X_i - \bar{X} = (X_i - \mu) - (\bar{X} - \mu)\).</p>
+<p>Square and sum, expanding \((u - v)^2 = u^2 - 2uv + v^2\) with \(v = \bar{X} - \mu\) constant across the sum:</p>
+<p>\(\sum_i (X_i - \bar{X})^2 = \sum_i (X_i - \mu)^2 - 2(\bar{X} - \mu)\sum_i (X_i - \mu) + n(\bar{X} - \mu)^2\).</p>
+<p>The middle sum is \(\sum_i (X_i - \mu) = n\bar{X} - n\mu = n(\bar{X} - \mu)\) by the definition of \(\bar{X}\), so the middle term is \(-2n(\bar{X}-\mu)^2\) and combining with \(+n(\bar{X}-\mu)^2\) leaves</p>
+<p>\(\sum_i (X_i - \bar{X})^2 = \sum_i (X_i - \mu)^2 - n(\bar{X} - \mu)^2\) ✓.</p>
+<p><em>(b) Expectations.</em> \(E\bigl[\sum_i (X_i - \mu)^2\bigr] = \sum_i E[(X_i - \mu)^2] = n\sigma^2\) by the definition of variance and linearity. \(E\bigl[(\bar{X} - \mu)^2\bigr] = \operatorname{Var}(\bar{X}) = \sigma^2/n\), so the second term has expectation \(n \times \sigma^2/n = \sigma^2\). Therefore</p>
+<p>\(E\bigl[\sum_i (X_i - \bar{X})^2\bigr] = n\sigma^2 - \sigma^2 = (n-1)\sigma^2\), and dividing by \(n-1\) gives \(E[S^2] = \sigma^2\) ✓.</p>
+<p><em>(c) The numbers.</em> \(\bar{x} = 6/6 = 1\). Using the computational shortcut, \(\sum (x_i - \bar{x})^2 = \sum x_i^2 - n\bar{x}^2 = 34 - 6(1)^2 = 28\). Then</p>
+<p>\(s^2 = \dfrac{28}{5} = 5.6\) and \(\hat{\sigma}^2 = \dfrac{28}{6} = 4.666667\).</p>
+<p><em>(d) The percentages.</em> In variance terms the divisor-\(n\) figure is \(\dfrac{4.666667}{5.6} = 0.833333\) of the unbiased one, that is 16.67% too small — exactly the factor \(\frac{n-1}{n} = \frac56\). In standard-deviation terms, \(\sqrt{4.666667} = 2.160247\) against \(s = \sqrt{5.6} = 2.366432\), a shortfall of \(1 - 2.160247/2.366432 = 0.087129\), that is 8.71% — approximately half the variance percentage, as the square root of a ratio close to 1 implies.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a) At \(n = 8\), \(\theta = 1\).</em></p>
+<p>\(\mathrm{MSE}(2\bar{X}) = \dfrac{1}{3 \times 8} = \dfrac{1}{24} = 0.041667\).</p>
+<p>\(\mathrm{MSE}(M) = \dfrac{2}{9 \times 10} = \dfrac{2}{90} = 0.022222\).</p>
+<p>\(\mathrm{MSE}\!\left(\tfrac98 M\right) = \dfrac{1}{8 \times 10} = \dfrac{1}{80} = 0.0125\).</p>
+<p>Ranking, best first: the corrected maximum, then the raw maximum, then the method-of-moments estimator — which is beaten by a factor of \(0.041667/0.0125 = 3.33\).</p>
+<p><em>(b) The estimates.</em> \(2\bar{x} = 2 \times 2.6 = 5.2\); \(M = 4.7\); \(\tfrac98 \times 4.7 = 5.2875\).</p>
+<p><em>(c) Estimates below the observed maximum.</em> Both \(2\bar{X}\) and \(M\) can fall below the largest observation — \(M\) always equals it, and \(2\bar{X}\) does so whenever the sample is left-heavy (for instance \(0.42, 0.17, 0.83, 0.11, 0.09\) gives \(2\bar{x} = 0.648 &lt; 0.83\)). This is a defect because \(\theta\) must be at least as large as every observation: the estimate then asserts something the data have already refuted. The corrected maximum \(\frac{n+1}{n}M &gt; M\) never does this.</p>
+<p><em>(d) The rate.</em> Information about \(\theta\) is concentrated at the upper edge of the support, and the largest observation approaches that edge at rate \(1/n\): \(E[\theta - M] = \frac{\theta}{n+1}\), so the typical distance shrinks like \(1/n\) and the squared error like \(1/n^2\). By contrast the sample mean aggregates information from the whole distribution and inherits the \(\sigma^2/n\) variance, so its squared error shrinks like \(1/n\). The regularity conditions behind the Cramér–Rao bound and the usual \(1/\sqrt{n}\) rate require the support not to depend on the parameter — which is exactly what fails here.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p>(a) \(X_1\): <strong>unbiased</strong> (\(E[X_1] = \mu\)) but <strong>inconsistent</strong> — its variance is \(\sigma^2\) at every \(n\), so the MSE does not tend to zero and extra data are discarded.</p>
+<p>(b) \(\frac{X_1 + X_2}{2}\): <strong>unbiased</strong> (\(\frac12(\mu + \mu) = \mu\)) and <strong>inconsistent</strong> — variance \(\frac{\sigma^2}{2}\) fixed for all \(n\), a smaller constant than in (a) but still a constant.</p>
+<p>(c) \(\bar{X} + \frac5n\): <strong>biased</strong>, with bias \(\frac5n \neq 0\) at any finite \(n\), and <strong>consistent</strong> — the MSE is \(\frac{\sigma^2}{n} + \frac{25}{n^2} \to 0\). It is also asymptotically unbiased.</p>
+<p>(d) \(\bar{X} + 5\): <strong>biased</strong> with a bias of 5 that never shrinks, and <strong>inconsistent</strong> — it converges in probability to \(\mu + 5\), a number that is not the parameter. Convergence to the wrong place is not consistency.</p>
+<p>(e) \(\hat{\sigma}^2 = \frac1n\sum_i (X_i - \bar{X})^2\) for \(\sigma^2\): <strong>biased</strong>, since \(E[\hat{\sigma}^2] = \frac{n-1}{n}\sigma^2\), a bias of \(-\sigma^2/n\); and <strong>consistent</strong>, because the bias vanishes and the variance does too. (It is the maximum-likelihood estimator under normality, met in <a href="lesson-03-maximum-likelihood.html">lesson 3</a>.)</p>
+<p>(f) \(S^2 = \frac{1}{n-1}\sum_i (X_i - \bar{X})^2\) <em>as an estimator of \(\sigma\)</em> — note the target is the standard deviation, not the variance. It is <strong>biased</strong> for two separate reasons: it estimates \(\sigma^2\) rather than \(\sigma\) (a dimensional mismatch — the units are wrong), so it is not even the right kind of object. If the intended estimator is \(S = \sqrt{S^2}\), then \(S\) is still <strong>biased</strong> for \(\sigma\) — by Jensen's inequality \(E[S] &lt; \sigma\), with the normal-theory factor \(c_4 = 0.9400\) at \(n = 5\) — and <strong>consistent</strong>, since \(S^2 \to \sigma^2\) in probability and the square root is continuous.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-statistical-inference" data-subject="statistics">
+<script type="application/json">
+{
+  "id": "fc-statistical-inference-l02-check",
+  "title": "Confidence check: estimators and their properties",
+  "questions": [
+    { "type": "numeric",
+      "q": "An estimator has bias 0.4 and variance 0.09. What is its mean squared error?",
+      "answer": 0.25, "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\mathrm{MSE} = \\operatorname{Var} + \\operatorname{Bias}^2 = 0.09 + 0.4^2 = 0.09 + 0.16 = 0.25\\). Answering 0.49 adds the bias without squaring it; answering 0.4681 squares the variance as well. The bias is squared and the variance is not, because the variance is already an expectation of a square." },
+    { "type": "mc",
+      "q": "Why does the unbiased sample variance divide by \\(n - 1\\) rather than \\(n\\)?",
+      "choices": ["Because \\(E\\left[\\sum_i (X_i-\\bar{X})^2\\right] = (n-1)\\sigma^2\\): deviations are taken about \\(\\bar{X}\\), which sits closer to the data than \\(\\mu\\) does, and the shortfall is exactly \\(n(\\bar{X}-\\mu)^2\\) in expectation \\(\\sigma^2\\)", "Because it makes the sample standard deviation an unbiased estimate of \\(\\sigma\\)", "Because small samples are unreliable, so a larger answer is safer", "Because the sample mean uses up one observation, leaving \\(n-1\\) to compute with"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "conditions-ignored", "notation-misread"],
+      "explain": "The identity \\(\\sum_i (X_i-\\bar{X})^2 = \\sum_i (X_i-\\mu)^2 - n(\\bar{X}-\\mu)^2\\) has expectation \\(n\\sigma^2 - \\sigma^2 = (n-1)\\sigma^2\\), so dividing by \\(n-1\\) gives an unbiased estimator of \\(\\sigma^2\\) — a theorem, demonstrable by enumerating all nine size-2 samples from {1,2,3}. It does NOT make \\(S\\) unbiased for \\(\\sigma\\) (Jensen's inequality leaves \\(E[S] < \\sigma\\)), it is not a safety margin, and no observation is 'used up' — all \\(n\\) observations enter every deviation; what is lost is one degree of freedom, because the deviations sum to zero." },
+    { "type": "mc",
+      "q": "Which estimator of \\(\\mu\\) is unbiased but NOT consistent?",
+      "choices": ["\\(X_1\\), the first observation", "\\(\\bar{X}\\), the sample mean", "\\(\\bar{X} + 5/n\\)", "\\(\\frac{1}{n}\\sum_i (X_i-\\bar{X})^2\\)"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "notation-misread", "notation-misread"],
+      "explain": "\\(E[X_1] = \\mu\\), so it is unbiased at every sample size; but its variance stays at \\(\\sigma^2\\) however much data arrive, so it never concentrates on \\(\\mu\\) and is not consistent. \\(\\bar{X}\\) is both unbiased and consistent; \\(\\bar{X}+5/n\\) is biased at finite \\(n\\) yet consistent (bias and variance both vanish); the last option estimates \\(\\sigma^2\\), not \\(\\mu\\), and is biased but consistent." },
+    { "type": "numeric",
+      "q": "For an iid Uniform\\((0,\\theta)\\) sample with \\(n = 5\\) and \\(\\theta = 1\\), the estimator \\(\\frac{n+1}{n}M\\) (corrected sample maximum) has MSE \\(\\theta^2/[n(n+2)]\\). Compute it to 4 decimal places.",
+      "answer": 0.0286, "tolerance": 0.002,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\mathrm{MSE} = \\dfrac{1}{5 \\times 7} = \\dfrac{1}{35} = 0.028571\\). Compare with \\(2\\bar{X}\\), whose MSE is \\(\\theta^2/(3n) = 1/15 = 0.066667\\): the corrected maximum is better by a factor of \\(35/15 = 2.33\\), and the advantage grows with \\(n\\) because its MSE falls like \\(1/n^2\\) rather than \\(1/n\\)." },
+    { "type": "mc",
+      "q": "A biased estimator has variance 0.648 and squared bias 0.04; the unbiased alternative has variance 0.8. Which is preferred under mean squared error, and what is the general lesson?",
+      "choices": ["The biased one (MSE 0.688 against 0.800) — bias enters squared, so a small bias bought with a large variance reduction lowers total error", "The unbiased one, because unbiasedness is a necessary property of a usable estimator", "Neither can be compared, because they estimate the same parameter differently", "The biased one, but only if the sample size exceeds 30"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "conditions-ignored"],
+      "explain": "\\(0.648 + 0.04 = 0.688 < 0.8\\), so the biased estimator wins on MSE. This is the shrinkage principle: because bias enters the decomposition squared while variance enters linearly, accepting a modest systematic error to cut variance reduces expected squared error — the logic behind ridge regression, James–Stein estimation and covariance shrinkage in portfolio construction. Unbiasedness is a property, not a requirement, and nothing here depends on a sample-size threshold." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"An estimator is a random variable, so it has a distribution, and we grade it by where that distribution sits and how wide it is. Bias is the gap between its expectation and the parameter; variance is its spread; and mean squared error decomposes exactly into variance plus bias squared — you prove it by adding and subtracting the estimator's own mean, and the cross term dies because a deviation from its own mean has expectation zero. Because bias enters squared, unbiasedness is not the goal: shrinkage estimators deliberately introduce bias to cut variance and win on MSE, which is what ridge regression and covariance shrinkage do in practice. Consistency is a separate property about behaviour as \(n\) grows, and neither implies the other — the first observation alone is unbiased and never improves, while the maximum-likelihood variance estimator is biased at every \(n\) and still converges. As for the \(n-1\): the identity \(\sum(X_i - \bar{X})^2 = \sum(X_i - \mu)^2 - n(\bar{X}-\mu)^2\) has expectation \(n\sigma^2 - \sigma^2\), so dividing by \(n-1\) is what makes the sample variance unbiased — and equivalently, the deviations sum to zero, so only \(n-1\) of them are free. The correction does not make \(s\) an unbiased estimate of \(\sigma\); the square root is concave, so \(s\) runs about 6% low at \(n = 5\)."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#portfolio-optimisation">portfolio optimisation</a> project runs straight into this lesson's central trade-off: the sample covariance matrix it needs is unbiased and, with a few years of monthly data on many assets, so noisy that the optimiser chases estimation error rather than risk. The standard repairs — shrinking the sample covariance towards a constant-correlation or identity target, or replacing it with a factor model — are the applied example's arithmetic applied to a matrix, and implementing one of them turns the project from a formula exercise into a piece of research. The <a href="../../../projects.html#volatility-forecasting">volatility-forecasting</a> project supplies the other half: comparing forecast models by their mean squared error is exactly the criterion derived here, with the bias–variance decomposition available to explain why the more flexible model does not always win.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-03-maximum-likelihood.html">Maximum likelihood</a> — a general engine for manufacturing estimators, derived for the Bernoulli, Poisson and normal families, with invariance, asymptotic normality and the numerical case where no closed form exists. Previous lesson: <a href="lesson-01-sampling-distributions-clt.html">Sampling distributions and the CLT</a>. The <a href="../statistical-inference.html">module hub</a> holds the overview, the checklist and the problem sets. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>statistics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="fc-statistical-inference-l02">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

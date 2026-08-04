@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Descriptive statistics — EFDS Companion</title>
+<meta name="description" content="Mean, median, variance, IQR, skewness, covariance and correlation — computed by hand and in Python on a real-feel two-fund dataset, with a full section on how summaries mislead.">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/descriptive-statistics" data-page-title="Descriptive stats" data-crumbs="Foundation companion|foundation.html">
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+      <div class="prose">
+
+      <h1>Descriptive statistics</h1>
+      <div class="badge-row">
+        <span class="badge core">Core</span>
+        <span class="badge">EFDS application</span>
+        <span class="badge status-reviewed">Content: reviewed</span>
+        <span class="badge diff-foundation">Foundation</span>
+        <span class="badge">Statistics</span>
+        <span class="badge">Data science</span>
+        <span class="badge">≈ 5 hours</span>
+      </div>
+
+      <div data-readiness-module="fc-descriptive-statistics"></div>
+
+      <p>Before any model is fitted, a dataset has to be looked at — and a dataset of ten thousand returns cannot be looked at raw. Descriptive statistics is the craft of compressing data into a handful of honest numbers: where the values sit (location), how far they wander (spread), whether they lean (shape), and how two variables move together (correlation). The <a href="probability.html">probability page</a> built \(E[X]\) and \(\operatorname{Var}(X)\) for models; this page builds their sample counterparts \(\bar{x}\) and \(s^2\) for data. It ends where every applied statistics course should start: a catalogue of the standard ways summaries mislead, because in finance and economics the summary that flatters is usually the summary that gets reported.</p>
+
+      <h2>Topic checklist</h2>
+      <ul class="topic-list">
+        <li class="topic-item"><label><input type="checkbox" class="topic-check" data-topic="fc-descriptive-statistics/location-spread"> Mean, median, variance, IQR</label></li>
+        <li class="topic-item"><label><input type="checkbox" class="topic-check" data-topic="fc-descriptive-statistics/shape"> Skewness, kurtosis and outliers</label></li>
+        <li class="topic-item"><label><input type="checkbox" class="topic-check" data-topic="fc-descriptive-statistics/correlation"> Covariance and correlation</label></li>
+        <li class="topic-item"><label><input type="checkbox" class="topic-check" data-topic="fc-descriptive-statistics/misleading"> How summaries mislead</label></li>
+        <li class="topic-item"><label><input type="checkbox" class="topic-check" data-topic="fc-descriptive-statistics/efds-bridge"> Bridge: return distributions in practice</label></li>
+      </ul>
+      <div class="progressbar" data-progress-module="fc-descriptive-statistics"><span></span></div>
+
+      <h2>Learning objective</h2>
+      <p>Compute and interpret the mean, median, mode, sample variance, sample standard deviation, quartiles and interquartile range of a dataset by hand and in Python; measure the direction and strength of a linear association with sample covariance and correlation; read skewness and kurtosis as statements about tails; choose the summary that suits the shape of the data; and name, on sight, the five standard ways a summary statistic can misrepresent the data that produced it.</p>
+
+      <h2>Connection to your current plan</h2>
+      <div class="box connect">
+      <p>This page opens two plan topics at once: <strong>statistics</strong> and <strong>data-analysis</strong>. Its readiness gate asks for <strong>algebra</strong> at level 3 (mostly confident), because every formula here is arithmetic on sums — deviations, squares, square roots — and the working collapses if fraction and surd manipulation is shaky; the <a href="algebra.html">algebra page</a> is the repair shop if the gate shows red. The <a href="probability.html">probability page</a> is the natural companion rather than a hard prerequisite: expectation and variance there are the population objects that the sample statistics here estimate, and reading the two pages against each other is the fastest way to make both stick.</p>
+      </div>
+
+      <h2>Why this matters in EFDS</h2>
+      <ul>
+        <li><strong>Finance:</strong> a fund factsheet is descriptive statistics — annualised mean return, volatility (a standard deviation), maximum drawdown, correlation with the benchmark. Reading one critically requires knowing exactly how each number was computed and what it hides.</li>
+        <li><strong>Econometrics:</strong> the OLS slope coefficient is built from a sample covariance divided by a sample variance. Regression is descriptive statistics with ambition, and every diagnostic you will meet — \(R^2\) included — is a ratio of the quantities defined on this page.</li>
+        <li><strong>Economics:</strong> "average earnings rose 4%" and "the typical household is worse off" can both be true of the same data. Mean-versus-median under skew is the single most common statistical dispute in economic policy reporting.</li>
+        <li><strong>Data science:</strong> exploratory data analysis — the first hour with any new dataset — is location, spread, shape and correlation, computed and plotted before any model is allowed near the data. Skipping it is how data errors become model errors.</li>
+      </ul>
+
+      <h2>Prerequisites</h2>
+      <ul>
+        <li><a href="algebra.html">Algebra</a> at level 3 or above — manipulating sums, squaring binomials and simplifying fractions must be routine, because sample variance working is nothing but that.</li>
+        <li><a href="probability.html">Probability foundations</a> — recommended, not required. The definitions of \(E[X]\) and \(\operatorname{Var}(X)\) there explain <em>why</em> the sample formulas here take the shapes they do; this page can be read first, but the pair reads best together.</li>
+      </ul>
+
+      <h2>Readiness</h2>
+      <div data-readiness-lesson="fc-descriptive-statistics-main"></div>
+
+      <h2>Intuitive explanation</h2>
+      <p>Imagine twelve monthly returns written on twelve cards. <strong>Location</strong> answers "where is the middle of this pile?" — and there are two honest middles. The <strong>mean</strong> is the balance point: put the cards on a ruler at their values and the mean is where the ruler balances, so a single extreme card drags it hard, the way a child at the far end of a seesaw outweighs three near the pivot. The <strong>median</strong> is the halfway count: line the cards up and take the middle one, so it does not care how extreme the extremes are — only how many cards sit either side. When the pile is symmetric the two middles agree; when it has a long tail they split apart, and the direction of the split tells you which tail is long.</p>
+      <p><strong>Spread</strong> answers "how far from the middle do the cards wander?". The <strong>standard deviation</strong> is a typical distance from the mean — computed by squaring each deviation (so left and right cannot cancel), averaging, and square-rooting back into the original units. Squaring makes it exquisitely sensitive to extreme cards: one crash month can contribute half the total. The <strong>interquartile range</strong> is the robust alternative: the width of the box holding the middle half of the cards, indifferent to anything in the tails.</p>
+      <p><strong>Shape</strong> answers "do the cards lean?". <strong>Skewness</strong> measures asymmetry — a long left tail (occasional crashes, the equity signature) gives negative skew and drags the mean below the median. <strong>Kurtosis</strong> measures tail weight — whether extreme cards turn up more often than a bell curve would allow, which for financial returns they reliably do.</p>
+      <p>Finally, <strong>correlation</strong> answers "when one variable's card is above its mean, is the other's usually above or below its own?". Multiply the two deviations month by month: same side of the mean gives a positive product, opposite sides a negative one. Add the products and the sign of the total gives the direction of the association; standardising the total forces it into \([-1,1]\) so that strength can be compared across datasets. It measures straight-line association only — that limitation does real work later on this page.</p>
+
+      <h2>Formal definitions</h2>
+      <div class="box def">
+      <p><strong>Sample mean.</strong> For observations \(x_1,\dots,x_n\),</p>
+      $$\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i.$$
+      <p><strong>Median and quartiles.</strong> Sort the data. The <em>median</em> is the middle value for odd \(n\), and the average of the two middle values for even \(n\). This page computes quartiles by the <em>median-halves</em> convention: split the sorted data at the median (excluding the median itself when \(n\) is odd); the lower quartile \(Q_1\) is the median of the lower half and the upper quartile \(Q_3\) the median of the upper half. The <strong>interquartile range</strong> is \(\mathrm{IQR}=Q_3-Q_1\), and the <strong>1.5 × IQR fences</strong> \(Q_1-1.5\,\mathrm{IQR}\) and \(Q_3+1.5\,\mathrm{IQR}\) flag candidate outliers. Software packages use interpolating conventions that can give slightly different quartiles — always state which convention you used.</p>
+      <p><strong>Mode.</strong> The most frequent value — the only location summary available for categorical data.</p>
+      <p><strong>Sample variance and standard deviation.</strong></p>
+      $$s^2=\frac{1}{n-1}\sum_{i=1}^{n}(x_i-\bar{x})^2,\qquad s=\sqrt{s^2}.$$
+      <p>The divisor is \(n-1\), not \(n\), because the deviations are measured from \(\bar{x}\) rather than the true mean; the data have already been used once to locate themselves, which makes the deviations systematically a little too small, and dividing by \(n-1\) (Bessel's correction) undoes the bias in \(s^2\). Note the units: \(s^2\) carries squared units (%², £²); \(s\) is back in the units of the data.</p>
+      <p><strong>Skewness and kurtosis.</strong> With central moments \(m_k=\frac{1}{n}\sum_i(x_i-\bar{x})^k\), the moment coefficient of skewness is \(g_1=m_3/m_2^{3/2}\) (negative = long left tail, mean below median as a rule of thumb) and excess kurtosis is \(g_2=m_4/m_2^{2}-3\) (positive = heavier tails than the normal distribution, whose value is subtracted as the benchmark). Software applies small-sample adjustment factors to both; the sign and rough size are what matter at this level.</p>
+      <p><strong>Sample covariance and correlation.</strong> For paired observations \((x_1,y_1),\dots,(x_n,y_n)\),</p>
+      $$s_{xy}=\frac{1}{n-1}\sum_{i=1}^{n}(x_i-\bar{x})(y_i-\bar{y}),\qquad r=\frac{s_{xy}}{s_x\,s_y}=\frac{\sum_i (x_i-\bar{x})(y_i-\bar{y})}{\sqrt{\sum_i (x_i-\bar{x})^2\,\sum_i (y_i-\bar{y})^2}}.$$
+      <p>Covariance carries the product of the two units and its size is not interpretable on its own; correlation is unit-free, always lies in \([-1,1]\), and equals \(\pm1\) exactly when the points sit on a straight line with non-zero slope. Both measure <em>linear</em> association only.</p>
+      <p><strong>Effect of linear transformations.</strong> If \(y_i=a x_i+b\) with constants \(a,b\), then \(\bar{y}=a\bar{x}+b\), \(s_y=|a|\,s_x\), and the correlation of \(y\) with any third variable equals that of \(x\) (up to sign flip if \(a&lt;0\)). Shifts move the mean and nothing else; rescaling scales the spread and leaves correlation untouched.</p>
+      </div>
+
+      <h2>Recognition rule</h2>
+      <p>The data's shape chooses the summary. Reach for <strong>mean and standard deviation</strong> when the data are roughly symmetric with no wild values, and whenever later arithmetic needs them — portfolio algebra and regression are built on means and variances, not medians. Reach for <strong>median and IQR</strong> the moment a histogram shows a long tail or a boxplot flags outliers: incomes, house prices, firm sizes, insurance claims, execution times. The word "typical" in a question is a hint towards the median; "total" or "per unit on average" points to the mean, because only the mean times \(n\) recovers the total. Reach for <strong>covariance and correlation</strong> when the question involves two paired variables and asks whether they move together — and the instant you catch yourself reading a correlation as a cause, stop and reread the misleading-summaries section. If the two variables are on different scales or you need to compare strengths across pairs, correlation, not covariance, is the comparable number.</p>
+
+      <h2>Formula / method — the universal routine</h2>
+      <div class="box method">
+      <ol>
+        <li><strong>Sort and stare.</strong> Sort the data, note \(n\), the minimum, the maximum, and any value that looks like it belongs to a different story (a fat-finger entry, a crash month). Summaries computed before this step inherit every data error.</li>
+        <li><strong>Location.</strong> Mean \(\bar{x}=\frac{1}{n}\sum x_i\); median from the sorted list (average the two middle values when \(n\) is even). Report both — their gap is a free skewness diagnostic.</li>
+        <li><strong>Spread.</strong> Tabulate deviations \(x_i-\bar{x}\) and check they sum to 0 (they must, by construction — a failed check means an arithmetic slip). Square, sum, divide by \(n-1\), square-root. For the robust version: quartiles by the median-halves rule, then \(\mathrm{IQR}=Q_3-Q_1\) and the \(1.5\times\mathrm{IQR}\) fences.</li>
+        <li><strong>Shape.</strong> Compare mean with median and eyeball the tails; compute \(g_1\) (and \(g_2\) if tails matter) in software rather than by hand.</li>
+        <li><strong>Association.</strong> For paired data: deviations of each variable, products \((x_i-\bar{x})(y_i-\bar{y})\), then \(r=\sum d_x d_y \big/ \sqrt{\sum d_x^2 \sum d_y^2}\). Plot the scatter before trusting \(r\).</li>
+        <li><strong>Sanity checks, always:</strong> the mean lies between the minimum and maximum; deviations sum to zero; \(s^2\geq 0\) and \(s\) is in data units, not squared units; \(r\in[-1,1]\); quartile convention stated; and every summary re-examined after any outlier is investigated — never silently deleted.</li>
+      </ol>
+      </div>
+
+      <h2>Simple example — one week of café takings</h2>
+      <p><strong>A café records daily takings (£) over seven days: 210, 195, 220, 205, 215, 200, 980 — the last day coincided with a street festival. Find the mean and the median, and decide which describes a typical day.</strong></p>
+      <p><em>Step 1 — sort and stare.</em> Sorted: 195, 200, 205, 210, 215, 220, 980. Six values sit in a tight band around £200; one is nearly five times the rest. The 980 is genuine (the festival happened), so it stays in the data — but it will dominate any square- or sum-based statistic.</p>
+      <p><em>Step 2 — the mean.</em> Sum the values: \(210+195+220+205+215+200+980=2225\). Then</p>
+      $$\bar{x}=\frac{2225}{7}\approx 317.86.$$
+      <p><em>Step 3 — the median.</em> With \(n=7\) the median is the 4th sorted value: \(\text{median}=210\).</p>
+      <p><em>Step 4 — interpret.</em> The mean of £317.86 is £97.86 above <em>every single ordinary day</em> — no non-festival day came within £97 of it. The median of £210 sits in the middle of the ordinary days and describes a typical day honestly. Confirming the diagnosis: drop the festival day and the remaining six values have mean \((210+195+220+205+215+200)/6=1245/6=207.50\) — the median barely moved, the mean fell by £110. Report the median for "typical day"; report the mean only for questions about the <em>total</em> (the mean times 7 recovers the week's takings of £2225, which the median cannot do).</p>
+
+      <h2>Intermediate example — spread of eight exam marks</h2>
+      <p><strong>Eight students score 54, 61, 48, 70, 65, 58, 73, 51. Find the sample standard deviation and the interquartile range.</strong></p>
+      <p><em>Step 1 — the mean.</em> Sum: \(54+61+48+70+65+58+73+51=480\), so \(\bar{x}=480/8=60\).</p>
+      <p><em>Step 2 — deviations, with the zero-sum check.</em></p>
+      <table>
+        <thead><tr><th>\(x_i\)</th><th>54</th><th>61</th><th>48</th><th>70</th><th>65</th><th>58</th><th>73</th><th>51</th><th>Sum</th></tr></thead>
+        <tbody>
+          <tr><td>\(x_i-\bar{x}\)</td><td>−6</td><td>1</td><td>−12</td><td>10</td><td>5</td><td>−2</td><td>13</td><td>−9</td><td>0 ✓</td></tr>
+          <tr><td>\((x_i-\bar{x})^2\)</td><td>36</td><td>1</td><td>144</td><td>100</td><td>25</td><td>4</td><td>169</td><td>81</td><td>560</td></tr>
+        </tbody>
+      </table>
+      <p>The deviations sum to 0, as they must — measuring from the mean guarantees it — so the arithmetic survives its first audit.</p>
+      <p><em>Step 3 — variance and standard deviation.</em> Divide the sum of squares by \(n-1=7\):</p>
+      $$s^2=\frac{560}{7}=80,\qquad s=\sqrt{80}=\sqrt{16\times 5}=4\sqrt{5}\approx 8.94.$$
+      <p>A typical mark sits roughly 9 marks from the mean of 60 — consistent with the sorted list, where most values fall between 51 and 70.</p>
+      <p><em>Step 4 — quartiles by the median-halves rule.</em> Sorted: 48, 51, 54, 58, 61, 65, 70, 73. With \(n=8\), the median is the average of the 4th and 5th values: \((58+61)/2=59.5\). Lower half: 48, 51, 54, 58, whose median is \(Q_1=(51+54)/2=52.5\). Upper half: 61, 65, 70, 73, whose median is \(Q_3=(65+70)/2=67.5\). Therefore</p>
+      $$\mathrm{IQR}=67.5-52.5=15.$$
+      <p><em>Step 5 — the convention caveat.</em> NumPy's default interpolating rule gives \(Q_1=53.25\), \(Q_3=66.25\), \(\mathrm{IQR}=13\) for the same eight marks. Neither answer is wrong; they are different conventions, and the difference shrinks as \(n\) grows. In any written work, state the rule — here, median-halves.</p>
+
+      <h2>Difficult example — does risk pay? Correlation by hand</h2>
+      <p><strong>Five portfolios are ranked by a risk score \(x\) (1 = most cautious, 5 = most aggressive), and their average annual returns \(y\) (%) are recorded:</strong> \((1,2),(2,3),(3,5),(4,4),(5,6)\). <strong>Compute the sample covariance and the correlation coefficient, and interpret both.</strong></p>
+      <p><em>Step 1 — means.</em> \(\bar{x}=(1+2+3+4+5)/5=15/5=3\) and \(\bar{y}=(2+3+5+4+6)/5=20/5=4\).</p>
+      <p><em>Step 2 — the deviation table.</em> Both deviation rows must sum to 0; the products row is the object of interest.</p>
+      <table>
+        <thead><tr><th>Portfolio</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>Sum</th></tr></thead>
+        <tbody>
+          <tr><td>\(d_x=x_i-3\)</td><td>−2</td><td>−1</td><td>0</td><td>1</td><td>2</td><td>0 ✓</td></tr>
+          <tr><td>\(d_y=y_i-4\)</td><td>−2</td><td>−1</td><td>1</td><td>0</td><td>2</td><td>0 ✓</td></tr>
+          <tr><td>\(d_x d_y\)</td><td>4</td><td>1</td><td>0</td><td>0</td><td>4</td><td>9</td></tr>
+          <tr><td>\(d_x^2\)</td><td>4</td><td>1</td><td>0</td><td>1</td><td>4</td><td>10</td></tr>
+          <tr><td>\(d_y^2\)</td><td>4</td><td>1</td><td>1</td><td>0</td><td>4</td><td>10</td></tr>
+        </tbody>
+      </table>
+      <p>Reading the products row: portfolios 1 and 2 sit below both means (negative times negative = positive products), portfolio 5 sits above both (positive times positive) — four of five months of evidence point the same way, and no pair pulls strongly against.</p>
+      <p><em>Step 3 — covariance.</em> Divide the product sum by \(n-1=4\):</p>
+      $$s_{xy}=\frac{9}{4}=2.25\ \text{(risk-score × \%)}.$$
+      <p>Positive, so risk and return move together in this sample — but 2.25 of <em>what</em>? The units (risk-score-points times percentage points) have no natural scale, which is exactly why covariance alone cannot measure strength.</p>
+      <p><em>Step 4 — correlation.</em> Standardise using the sums already tabulated:</p>
+      $$r=\frac{\sum d_x d_y}{\sqrt{\sum d_x^2 \sum d_y^2}}=\frac{9}{\sqrt{10\times 10}}=\frac{9}{10}=0.9.$$
+      <p><em>Step 5 — interpret, carefully.</em> In this sample, riskier portfolios earned more, with a strong, nearly linear association — though not a perfect one: portfolio 3 out-earned portfolio 4 despite its lower risk score, which is why \(r&lt;1\). What \(r=0.9\) does <em>not</em> say: that risk causes return, that the pattern will hold next year, or anything at all beyond these five data points. Five observations produce a correlation, not a conclusion.</p>
+
+      <h2>Applied EFDS example — twelve months, two funds, every summary</h2>
+      <p><strong>An equity fund E and a bond fund B post the following monthly returns (%) over the same year:</strong></p>
+      <table>
+        <thead><tr><th>Month</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th></tr></thead>
+        <tbody>
+          <tr><td>E</td><td>2.1</td><td>−1.4</td><td>3.0</td><td>0.8</td><td>−5.6</td><td>1.9</td><td>2.4</td><td>−0.7</td><td>1.2</td><td>3.5</td><td>−2.2</td><td>1.6</td></tr>
+          <tr><td>B</td><td>0.6</td><td>0.9</td><td>−0.3</td><td>0.4</td><td>1.1</td><td>0.2</td><td>−0.5</td><td>0.7</td><td>0.3</td><td>−0.2</td><td>0.8</td><td>0.6</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Work each fund through the full routine — mean, median, standard deviation, quartiles — then compute the correlation between them.</strong></p>
+      <p><em>Step 1 — sort and stare.</em> Sorted equity returns: −5.6, −2.2, −1.4, −0.7, 0.8, 1.2, 1.6, 1.9, 2.1, 2.4, 3.0, 3.5. Month 5 (−5.6) is a crash month, far below the next-worst value; note also that in that same month the bond fund posted its <em>best</em> return (+1.1) — a flight-to-quality month. Sorted bond returns: −0.5, −0.3, −0.2, 0.2, 0.3, 0.4, 0.6, 0.6, 0.7, 0.8, 0.9, 1.1 — a far tighter band.</p>
+      <p><em>Step 2 — location.</em> Equity: the returns sum to 6.6, so \(\bar{e}=6.6/12=0.55\). The median is the average of the 6th and 7th sorted values: \((1.2+1.6)/2=1.4\). Bond: the returns sum to 4.6, so \(\bar{b}=4.6/12\approx 0.38\); median \((0.4+0.6)/2=0.5\). For the equity fund the mean (0.55) sits well below the median (1.4): the classic signature of a left-skewed return series, where one bad month drags the balance point down while the halfway count barely notices.</p>
+      <p><em>Step 3 — spread.</em> Equity: the sum of squared deviations from 0.55 is \(\sum(e_i-\bar{e})^2=74.69\), so</p>
+      $$s_E^2=\frac{74.69}{11}=6.79\ \%^2,\qquad s_E=\sqrt{6.79}\approx 2.61\%.$$
+      <p>Bond: \(\sum(b_i-\bar{b})^2\approx 2.7767\), so \(s_B^2\approx 0.2524\ \%^2\) and \(s_B\approx 0.50\%\). The equity fund's typical month wanders about five times further from its mean than the bond fund's. Quartiles (median-halves): equity \(Q_1=(-1.4+(-0.7))/2=-1.05\), \(Q_3=(2.1+2.4)/2=2.25\), \(\mathrm{IQR}=3.30\); bond \(Q_1=(-0.2+0.2)/2=0.00\), \(Q_3=(0.7+0.8)/2=0.75\), \(\mathrm{IQR}=0.75\). The lower Tukey fence for equity is \(-1.05-1.5\times 3.30=-6.00\), so the crash month (−5.6) sits <em>inside</em> the fence — extreme months are normal for equities, which is itself a finding.</p>
+      <p><em>Step 4 — shape.</em> Computed in software (the moment coefficient): equity skewness \(g_1\approx -1.12\) (left tail, matching the mean-below-median diagnosis) and excess kurtosis \(g_2\approx +0.52\) (tails a little heavier than a bell curve). One month tells most of this story: the crash month's squared deviation is \((-5.6-0.55)^2=37.8225\), which is 50.6% of the entire sum of squares — half the measured "risk" of the year lives in one month.</p>
+      <p><em>Step 5 — association.</em> Using deviations from \(\bar{e}=0.55\) and \(\bar{b}=0.38\dot{3}\), the sum of cross-products is \(\sum(e_i-\bar{e})(b_i-\bar{b})=-11.72\). The sample covariance is \(-11.72/11\approx -1.065\ \%^2\), and</p>
+      $$r=\frac{-11.72}{\sqrt{74.69\times 2.7767}}=\frac{-11.72}{\sqrt{207.389}}=\frac{-11.72}{14.401}\approx -0.81.$$
+      <p>A strong negative correlation: in months when equities fell below their average, bonds tended to sit above theirs — the flight-to-quality pattern spotted in Step 1, now quantified. This is the number that makes diversification work: a portfolio holding both funds is steadier than either leg's volatility alone would suggest, because the legs lean against each other.</p>
+      <p><em>Step 6 — one more honesty check.</em> Twelve times the mean monthly return suggests \(12\times 0.55=6.6\%\) for the year, but compounding the twelve actual returns gives \(\prod_i(1+e_i/100)=1.0640\), a true annual growth of 6.40%. The gap is volatility drag — the subject of the next section. Verify the whole example in the runner below.</p>
+      <div class="pyrunner">
+<textarea aria-label="Python code" rows="20">E = [2.1, -1.4, 3.0, 0.8, -5.6, 1.9, 2.4, -0.7, 1.2, 3.5, -2.2, 1.6]
+B = [0.6, 0.9, -0.3, 0.4, 1.1, 0.2, -0.5, 0.7, 0.3, -0.2, 0.8, 0.6]
+
+def describe(name, v):
+    n = len(v); mu = sum(v) / n
+    s = sorted(v)
+    med = (s[n//2 - 1] + s[n//2]) / 2          # n is even here
+    sd = (sum((x - mu)**2 for x in v) / (n - 1)) ** 0.5
+    lo, hi = s[:n//2], s[n//2:]                 # median-halves quartiles
+    q1 = (lo[2] + lo[3]) / 2; q3 = (hi[2] + hi[3]) / 2
+    print(f"{name}: mean {mu:.2f}  median {med:.2f}  sd {sd:.2f}"
+          f"  Q1 {q1:.2f}  Q3 {q3:.2f}  IQR {q3-q1:.2f}")
+    return mu
+
+me, mb = describe("Equity", E), describe("Bond  ", B)
+sxy = sum((e - me) * (b - mb) for e, b in zip(E, B))
+sxx = sum((e - me)**2 for e in E); syy = sum((b - mb)**2 for b in B)
+print(f"cov {sxy/11:.3f} %^2   r {sxy / (sxx * syy) ** 0.5:.3f}")
+
+growth = 1.0
+for e in E: growth *= 1 + e/100
+print(f"12 x mean = {12*me:.2f}%   compounded = {(growth-1)*100:.2f}%")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+      </div>
+
+      <h2>How summaries mislead</h2>
+      <p>Every statistic on this page is a compression, and compression loses information. These are the five standard failure modes — learn them as a checklist to run against any summary you are shown, including your own.</p>
+      <ol>
+        <li><strong>The mean follows the tail.</strong> Ten employees earn (in £000): 22, 25, 26, 28, 30, 32, 35, 38, 41 and 190. The mean salary is \(467/10=46.7\), yet nine of the ten people earn less than it; the median of \((30+32)/2=31\) describes the workforce, the mean describes the payroll. "Average earnings" in a press release is usually the mean precisely because it is the larger, more flattering number. Ask which middle is being reported, and why.</li>
+        <li><strong>Identical summaries, different data.</strong> Take \(x=-2,-1,0,1,2\) and \(y=x^2=4,1,0,1,4\): the relationship is perfect — \(y\) is an exact function of \(x\) — yet the cross-product sum is \((-2)(2)+(-1)(-1)+(0)(-2)+(1)(-1)+(2)(2)=-4+1+0-1+4=0\), so \(r=0\). Correlation certifies the absence of <em>linear</em> association and nothing more. Anscombe's quartet makes the same point at scale: four datasets sharing means, variances, correlation and regression line, with four wildly different scatterplots. The defence is one habit: plot before you summarise.</li>
+        <li><strong>Simpson's paradox — aggregation flips the comparison.</strong> Two trading strategies are compared over 200 trades each, split by market regime:
+          <table>
+            <thead><tr><th>Win rate</th><th>Quiet days</th><th>Volatile days</th><th>Overall</th></tr></thead>
+            <tbody>
+              <tr><td>Strategy A</td><td>45/50 = 90%</td><td>60/150 = 40%</td><td>105/200 = 52.5%</td></tr>
+              <tr><td>Strategy B</td><td>130/150 ≈ 86.7%</td><td>15/50 = 30%</td><td>145/200 = 72.5%</td></tr>
+            </tbody>
+          </table>
+          A beats B in <em>both</em> regimes, yet B wins overall by twenty percentage points — because B took most of its trades on quiet days, where everyone wins, while A traded mostly into volatility. The overall rate mixes skill with regime exposure. Whenever groups differ in size and in base rate, demand the disaggregated table before trusting the total.</li>
+        <li><strong>Arithmetic means of returns overstate growth.</strong> A fund returns +50% then −50%. The mean return is \((50-50)/2=0\%\), yet £100 becomes \(100\times 1.5\times 0.5=£75\) — a 25% loss. The per-period growth rate that actually compounds is the geometric mean, \(\sqrt{1.5\times 0.5}-1=\sqrt{0.75}-1\approx -13.4\%\). The gap between arithmetic and geometric means grows with volatility (the applied example's 6.6% versus 6.40% is the same effect at realistic scale), and performance marketing lives in that gap. This is mistake-pattern <code>compounding-convention</code>.</li>
+        <li><strong>Outliers manufacture — and camouflage — everything.</strong> In the applied example, one month holds 50.6% of the equity fund's sum of squared deviations: delete it and the mean rises from 0.55 to 1.11, the standard deviation falls from 2.61 to 1.83, and the fund's factsheet looks transformed. A single outlying point can equally create a strong correlation between two otherwise unrelated variables, because its deviation products dwarf everyone else's. The discipline: investigate outliers, report summaries with and without them when they are influential, and never delete one silently — the crash month is not an error, it is the risk.</li>
+      </ol>
+
+      <h2>Common mistake</h2>
+      <div class="box trap">
+      <p><strong>Dividing by \(n\) instead of \(n-1\), then reporting the variance as if it were the standard deviation.</strong> Both halves of this error appeared in real submissions. On the eight exam marks above, dividing the sum of squares by \(n=8\) gives \(560/8=70\) instead of \(560/7=80\) — an answer 12.5% too small, with the shortfall worst in exactly the small samples where hand calculation happens. And reporting "\(s=80\)" confuses squared marks with marks: the standard deviation is \(\sqrt{80}\approx 8.94\), and a claimed spread of 80 marks on a dataset whose entire range is \(73-48=25\) should have failed the sanity check on sight. The same units slip in finance reads a variance of 6.79 %² as "6.79% volatility" when the volatility is 2.61%.</p>
+      </div>
+
+      <h2>Diagnosis</h2>
+      <p>The divisor error is mistake-pattern <code>conditions-ignored</code>: the formula's condition — sample data, mean estimated from the same observations — is what forces \(n-1\), and quoting the population formula ignores it. Self-detection: if software (NumPy's <code>std</code> defaults to the population divisor <code>ddof=0</code>; the <code>statistics</code> module's <code>stdev</code> uses \(n-1\)) disagrees with your hand working, suspect the divisor first. The units error is mistake-pattern <code>units-scaling</code>: variance lives in squared units, so any spread number should be compared against the data's range before it is written down — a spread larger than the range is impossible. Related habits worth drilling: reading \(r\) as a causal claim is <code>causal-misinterpretation</code>, and multiplying a monthly mean return by 12 without compounding is <code>compounding-convention</code>; both have dedicated entries in the section above.</p>
+
+      <h2>Universal checklist</h2>
+      <ul>
+        <li>Sort; note \(n\), min, max, and suspicious values.</li>
+        <li>Mean and median; a gap between them flags skew.</li>
+        <li>Deviations sum to zero — verify before squaring.</li>
+        <li>Sum of squares \(\div\ (n-1)\); square-root back to data units.</li>
+        <li>Quartiles by a stated convention; IQR; \(1.5\times\mathrm{IQR}\) fences.</li>
+        <li>Paired data: deviation products, then \(r=\sum d_x d_y/\sqrt{\sum d_x^2\sum d_y^2}\); scatterplot before trusting it.</li>
+        <li>Final audit: mean within range, \(s\) below range, \(r\in[-1,1]\), outliers investigated not deleted, and the five misleading modes checked.</li>
+      </ul>
+
+      <h2>Practice questions</h2>
+      <ol>
+        <li>A trading desk logs the number of client orders processed on each of seven days: 8, 12, 9, 8, 45, 10, 13 (the 45 was a contract-expiry day). Find the mean, median and mode, and state — with a one-line justification — which best describes a routine day.</li>
+        <li>Six measurements of a bond's yield spread (basis points): 4, 7, 6, 9, 5, 8. Compute the sample variance and sample standard deviation, showing the deviation table and the zero-sum check.</li>
+        <li>Eleven delivery times (minutes): 12, 15, 16, 18, 19, 21, 22, 24, 26, 28, 45. Find the median, the quartiles (median-halves convention), the IQR, and the \(1.5\times\mathrm{IQR}\) fences, and determine whether any observation is flagged as an outlier.</li>
+        <li>Four analysts have \(x\) = years of experience 1, 3, 5, 7 and \(y\) = errors per 100 trades 10, 8, 9, 5. Compute the sample correlation coefficient by hand and interpret its sign and size in one sentence.</li>
+        <li>A fund's monthly returns have mean 2.5% and standard deviation 1.2%. A leveraged version doubles every return and then subtracts a 0.1 percentage-point monthly fee, i.e. \(y_i = 2x_i - 0.1\). Without touching the raw data, find the new mean and new standard deviation, and state what happens to the leveraged fund's correlation with the market.</li>
+        <li>A fund returns +10%, −10%, +10%, −10% in four successive months. (a) Compute the arithmetic mean of the four returns. (b) Compute the actual four-month growth factor and the total percentage change. (c) Compute the geometric mean monthly return. (d) Explain in one sentence why (a) and (c) differ.</li>
+      </ol>
+
+      <h2>Complete solutions</h2>
+      <details class="solution"><summary>Solution 1 — orders per day</summary>
+        <p><em>Mean.</em> Sum: \(8+12+9+8+45+10+13=105\), so \(\bar{x}=105/7=15\) orders.</p>
+        <p><em>Median.</em> Sorted: 8, 8, 9, 10, 12, 13, 45. With \(n=7\) the median is the 4th value: 10 orders.</p>
+        <p><em>Mode.</em> The value 8 appears twice, every other value once: mode = 8.</p>
+        <p><em>Which describes a routine day?</em> The median, 10. The mean of 15 exceeds every value in the dataset except the expiry-day spike — six of the seven days processed fewer orders than the "average" day, which is the mean-follows-the-tail failure mode. Confirmation: excluding the 45, the remaining six days have mean \((8+12+9+8+10+13)/6=60/6=10\), agreeing with the median. The mean earns its keep only for capacity questions, since \(15\times 7=105\) recovers the week's total workload.</p>
+      </details>
+      <details class="solution"><summary>Solution 2 — yield-spread variance</summary>
+        <p><em>Mean.</em> Sum: \(4+7+6+9+5+8=39\), so \(\bar{x}=39/6=6.5\) bp.</p>
+        <p><em>Deviation table.</em></p>
+        <table>
+          <thead><tr><th>\(x_i\)</th><th>4</th><th>7</th><th>6</th><th>9</th><th>5</th><th>8</th><th>Sum</th></tr></thead>
+          <tbody>
+            <tr><td>\(x_i-6.5\)</td><td>−2.5</td><td>0.5</td><td>−0.5</td><td>2.5</td><td>−1.5</td><td>1.5</td><td>0 ✓</td></tr>
+            <tr><td>\((x_i-6.5)^2\)</td><td>6.25</td><td>0.25</td><td>0.25</td><td>6.25</td><td>2.25</td><td>2.25</td><td>17.5</td></tr>
+          </tbody>
+        </table>
+        <p>The deviations sum to 0, so the mean and subtractions check out.</p>
+        <p><em>Variance and standard deviation.</em> Divide by \(n-1=5\):</p>
+        $$s^2=\frac{17.5}{5}=3.5\ \text{bp}^2,\qquad s=\sqrt{3.5}\approx 1.87\ \text{bp}.$$
+        <p>Audit: 1.87 bp is comfortably below the range \(9-4=5\) bp, and the units are basis points, not squared basis points — both sanity checks pass.</p>
+      </details>
+      <details class="solution"><summary>Solution 3 — delivery-time quartiles and fences</summary>
+        <p>The data arrive sorted: 12, 15, 16, 18, 19, 21, 22, 24, 26, 28, 45. With \(n=11\), the median is the 6th value: 21 minutes.</p>
+        <p><em>Quartiles.</em> Median-halves convention with odd \(n\): exclude the median itself. Lower half: 12, 15, 16, 18, 19, whose median (3rd value) is \(Q_1=16\). Upper half: 22, 24, 26, 28, 45, whose median is \(Q_3=26\). So \(\mathrm{IQR}=26-16=10\).</p>
+        <p><em>Fences.</em> Lower: \(Q_1-1.5\,\mathrm{IQR}=16-15=1\). Upper: \(Q_3+1.5\,\mathrm{IQR}=26+15=41\).</p>
+        <p><em>Outlier check.</em> Every observation from 12 to 28 sits inside \([1,41]\); the value 45 exceeds the upper fence of 41 and is flagged. Flagged means <em>investigate</em> — a genuine traffic-jam delivery stays in the data and gets reported alongside the robust summaries (median 21, IQR 10), which it barely affects.</p>
+      </details>
+      <details class="solution"><summary>Solution 4 — experience versus errors</summary>
+        <p><em>Means.</em> \(\bar{x}=(1+3+5+7)/4=16/4=4\); \(\bar{y}=(10+8+9+5)/4=32/4=8\).</p>
+        <p><em>Deviation table.</em></p>
+        <table>
+          <thead><tr><th>Analyst</th><th>1</th><th>2</th><th>3</th><th>4</th><th>Sum</th></tr></thead>
+          <tbody>
+            <tr><td>\(d_x\)</td><td>−3</td><td>−1</td><td>1</td><td>3</td><td>0 ✓</td></tr>
+            <tr><td>\(d_y\)</td><td>2</td><td>0</td><td>1</td><td>−3</td><td>0 ✓</td></tr>
+            <tr><td>\(d_x d_y\)</td><td>−6</td><td>0</td><td>1</td><td>−9</td><td>−14</td></tr>
+            <tr><td>\(d_x^2\)</td><td>9</td><td>1</td><td>1</td><td>9</td><td>20</td></tr>
+            <tr><td>\(d_y^2\)</td><td>4</td><td>0</td><td>1</td><td>9</td><td>14</td></tr>
+          </tbody>
+        </table>
+        <p><em>Correlation.</em></p>
+        $$r=\frac{-14}{\sqrt{20\times 14}}=\frac{-14}{\sqrt{280}}\approx\frac{-14}{16.733}\approx -0.84.$$
+        <p><em>Interpretation.</em> A strong negative linear association in this sample: more experienced analysts made fewer errors — though with only four observations, and with analyst 3 running against the trend (more experienced than analyst 2, yet more errors), this is a description of these four people, not evidence that experience causes accuracy.</p>
+      </details>
+      <details class="solution"><summary>Solution 5 — the leveraged fund</summary>
+        <p>The transformation is linear: \(y_i=a x_i+b\) with \(a=2\) and \(b=-0.1\).</p>
+        <p><em>Mean.</em> By the transformation rule \(\bar{y}=a\bar{x}+b\) (linearity of the sum: multiplying every term by 2 doubles the sum, subtracting 0.1 from every term subtracts 0.1 from the mean):</p>
+        $$\bar{y}=2\times 2.5-0.1=5.0-0.1=4.9\%.$$
+        <p><em>Standard deviation.</em> The shift \(b\) moves every observation and the mean by the same amount, so deviations \(y_i-\bar{y}=2(x_i-\bar{x})\) are unaffected by it; each deviation doubles, so by \(s_y=|a|s_x\):</p>
+        $$s_y=2\times 1.2=2.4\%.$$
+        <p><em>Correlation with the market.</em> Unchanged. Correlation is unit-free: rescaling by a positive constant multiplies both the covariance and the standard deviation by 2, and the factors cancel in the ratio \(r=s_{xy}/(s_x s_y)\); the shift term drops out of every deviation. Leverage doubles the fund's risk and roughly doubles its excess return, but cannot change what the fund is correlated with.</p>
+      </details>
+      <details class="solution"><summary>Solution 6 — volatility drag</summary>
+        <p><em>(a) Arithmetic mean.</em> \((10-10+10-10)/4=0/4=0\%\).</p>
+        <p><em>(b) Actual growth.</em> Multiply the growth factors in order:</p>
+        $$1.10\times 0.90\times 1.10\times 0.90=(1.10\times 0.90)^2=0.99^2=0.9801,$$
+        <p>a total change of \(0.9801-1=-0.0199\), i.e. −1.99%: the fund <em>lost</em> money over a period whose average return was zero.</p>
+        <p><em>(c) Geometric mean.</em> The constant monthly rate with the same endpoint satisfies \((1+g)^4=0.9801\), so</p>
+        $$1+g=0.9801^{1/4}=\left(0.99^2\right)^{1/4}=0.99^{1/2}\approx 0.99499,\qquad g\approx -0.50\%\ \text{per month}.$$
+        <p><em>(d) Why they differ.</em> A loss of 10% needs a gain of 11.1% to repair, not 10% — compounding is multiplicative, so symmetric percentage swings are not symmetric in money, and the arithmetic mean (which averages the swings, not the money) overstates growth by more the more volatile the series. This is the <code>compounding-convention</code> pattern.</p>
+      </details>
+
+      <h2>Confidence check</h2>
+      <div class="quiz" data-module="fc-descriptive-statistics" data-subject="statistics">
+      <script type="application/json">
+      {
+        "id": "fc-descriptive-statistics-check",
+        "title": "Confidence check: location, spread, correlation, honest summaries",
+        "questions": [
+          { "type": "mc",
+            "q": "Four daily returns (%): 3, 8, 5, 12. What is the median?",
+            "choices": ["6.5", "7", "8", "5"],
+            "answer": 0,
+            "patterns": [null, "notation-misread", "algebra-slip", "algebra-slip"],
+            "explain": "Sort first: 3, 5, 8, 12. With an even number of observations the median is the average of the two middle values: \\((5+8)/2=6.5\\). The answer 7 is the mean \\((3+8+5+12)/4=28/4\\) — a different location summary. Answers 8 and 5 each pick one middle value instead of averaging the pair." },
+          { "type": "mc",
+            "q": "A sample of four fund returns (%): 2, 4, 6, 8. What is the sample variance \\(s^2\\)?",
+            "choices": ["6.67", "5", "2.58", "20"],
+            "answer": 0,
+            "patterns": [null, "conditions-ignored", "notation-misread", "algebra-slip"],
+            "explain": "Mean \\(=(2+4+6+8)/4=5\\). Deviations: −3, −1, 1, 3 (sum 0 ✓). Squares: 9, 1, 1, 9, summing to 20. Sample variance divides by \\(n-1=3\\): \\(s^2=20/3\\approx 6.67\\). Dividing by \\(n=4\\) gives 5 — the population formula, which ignores that the mean was estimated from the same data. 2.58 is the standard deviation \\(\\sqrt{20/3}\\), not the variance; 20 is the undivided sum of squares." },
+          { "type": "numeric",
+            "q": "A fund returns +20% in year 1 and −10% in year 2. What is the total percentage change over the two years? (One decimal place.)",
+            "answer": 8, "tolerance": 0.1,
+            "pattern": "compounding-convention",
+            "explain": "Growth factors multiply: \\(1.20\\times 0.90=1.08\\), a total change of +8.0%. The arithmetic shortcut \\(20-10=10\\%\\) fails because the −10% applies to the already-grown balance: percentages compound, they do not add." },
+          { "type": "mc",
+            "q": "The sample correlation between two variables is exactly 0. Which statement is correct?",
+            "choices": ["There is no linear association in the sample; a strong nonlinear relationship is still possible", "The two variables are unrelated", "Neither variable can cause the other", "The scatterplot must be a flat horizontal band"],
+            "answer": 0,
+            "patterns": [null, "probability-misinterpretation", "causal-misinterpretation", "notation-misread"],
+            "explain": "Correlation measures straight-line association only. The dataset \\(y=x^2\\) on \\(x=-2,-1,0,1,2\\) has \\(r=0\\) with a perfect deterministic relationship — the positive and negative deviation products cancel exactly. So \\(r=0\\) rules out linear association in the sample and nothing else: it says nothing about nonlinear dependence and nothing in either direction about causation." },
+          { "type": "mc",
+            "q": "Every return in a dataset is multiplied by 3 (a leveraged version of the fund). What happens to the standard deviation, and to the correlation with the market index?",
+            "choices": ["Standard deviation triples; correlation is unchanged", "Standard deviation is multiplied by 9; correlation is unchanged", "Both are multiplied by 3", "Both are unchanged"],
+            "answer": 0,
+            "patterns": [null, "units-scaling", "units-scaling", "notation-misread"],
+            "explain": "For \\(y_i=3x_i\\), every deviation from the mean triples, so \\(s_y=3s_x\\) — it is the variance, built from squared deviations, that is multiplied by \\(9\\). Correlation is unit-free: the covariance with the index also triples, and the factor 3 cancels in \\(r=s_{xy}/(s_x s_y)\\). Scaling a variable can never manufacture or destroy correlation." }
+        ]
+      }
+      </script>
+      </div>
+
+      <h2>The EFDS bridge: return distributions in practice</h2>
+      <p>Set this page beside the <a href="probability.html">probability page</a> and the correspondence is one-to-one: \(\bar{x}\) estimates \(E[X]\), \(s^2\) estimates \(\operatorname{Var}(X)\), \(r\) estimates the population correlation — every descriptive statistic is a sample answer to a population question, and the whole of Year 1 statistics is about how good those answers are. In finance the dictionary is immediate. A fund's quoted <strong>volatility</strong> is a sample standard deviation of returns, conventionally annualised by \(\sqrt{12}\) from monthly data — the applied example's equity fund advertises \(2.61\times\sqrt{12}\approx 9.0\%\) annualised. Its advertised annual return will be the compounded 6.40%, or the arithmetic 6.6%, depending on which flatters — you now know to ask. The <strong>negative skewness</strong> (−1.12) and <strong>excess kurtosis</strong> (+0.52) of the equity series are not quirks of an invented dataset; they are the documented signature of real equity returns, and they are precisely what mean–variance summaries suppress — two funds with identical means and standard deviations can carry entirely different crash risk. The measured <strong>correlation</strong> of −0.81 between the equity and bond funds is the raw material of portfolio construction: diversification's benefit is a function of \(r\), the two-asset variance formula in the Year 2 <a href="../year-2/corporate-finance/lesson-05-portfolio-theory.html">portfolio-theory lesson</a> consumes exactly the covariance computed here, and the CAPM beta of the <a href="../year-2/corporate-finance/lesson-06-capm-beta.html">CAPM lesson</a> is a sample covariance divided by a sample variance. And econometrics begins on the same square: the OLS slope estimate is \(\hat{\beta}=s_{xy}/s_x^2\) — the difficult example's deviation table, with one extra division.</p>
+
+      <h2>Interview explanation</h2>
+      <p>If an interviewer asks how you would summarise a year of fund returns, an answer worth saying aloud: "Mean and standard deviation first, because portfolio arithmetic runs on them — but I'd report the median alongside the mean, since return series are usually left-skewed and the gap between the two is a free skew diagnostic. I'd compound the returns rather than multiply the monthly mean by twelve, because volatility drag makes the arithmetic figure overstate growth. And before quoting any correlation with another asset I'd plot the scatter and check whether one crash month is doing the work — in a dataset I worked through recently, a single month held over half the sum of squared deviations, so the honest report gives the summaries with and without it and never deletes it."</p>
+
+      <h2>Project connection</h2>
+      <p>The <a href="../../projects.html#portfolio-optimisation">portfolio-optimisation project</a> is this page industrialised: its inputs are exactly the sample means, standard deviations and correlations computed here, and its central lesson — that estimated weights are fragile because sample moments are noisy — is the population-versus-sample distinction made expensive. The <a href="../../projects.html#strategy-backtest">trading-strategy backtest project</a> depends on the honest-summaries section: arithmetic-versus-geometric returns, outlier months and regime mixing (Simpson's paradox in time series clothing) are the difference between a backtest and a fiction. The full catalogue is on the <a href="../../projects.html">projects page</a>.</p>
+
+      <h2>Further resources</h2>
+      <ul>
+        <li><a href="https://seeing-theory.brown.edu/" target="_blank" rel="noopener">Seeing Theory (Brown University)</a> — the Basic Probability and Regression Analysis chapters animate mean, variance and correlation; watching points drag the mean around makes the seesaw intuition physical.</li>
+        <li><a href="https://www.khanacademy.org/math/statistics-probability" target="_blank" rel="noopener">Khan Academy: Statistics and Probability</a> — instant-feedback drill on every computation on this page; the "Summarizing quantitative data" unit maps directly onto the first two topics.</li>
+        <li><a href="https://www.openintro.org/book/os/" target="_blank" rel="noopener">OpenIntro Statistics</a> — a free, complete textbook; chapters 1–2 cover this page's material with real datasets and honest treatment of robust statistics.</li>
+        <li><a href="https://statquest.org/" target="_blank" rel="noopener">StatQuest with Josh Starmer</a> — short videos that explain the \(n-1\) divisor and the covariance-to-correlation step better than most textbooks manage.</li>
+        <li><a href="https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/" target="_blank" rel="noopener">MIT OCW 18.05 Introduction to Probability and Statistics</a> — the bridge from this page to formal inference: the same statistics, now with sampling distributions attached.</li>
+      </ul>
+
+      <h2>Next action</h2>
+      <p>The next module in the foundation sequence is Python foundations, which is not yet published, so continue via the <a href="../../foundation.html">foundation companion hub</a>. Previous page: <a href="probability.html">Probability foundations</a>. If you came here from your main plan, <a href="../../plan.html">return to the plan</a> and log this session against the <strong>statistics</strong> and <strong>data-analysis</strong> topics; then attempt the three statistics problem sets on the <a href="../../assessments.html">assessments page</a>, in order — they are built on exactly this page's methods.</p>
+
+      <p><button class="btn" data-lesson-complete="fc-descriptive-statistics-main">Mark lesson as completed</button></p>
+
+      </div>
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../data/current-plan.js"></script>
+<script src="../../data/mistake-patterns.js"></script>
+<script src="../../data/subjects.js"></script>
+<script src="../../data/curriculum.js"></script>
+<script src="../../data/curriculum-years.js"></script>
+<script src="../../data/mappings.js"></script>
+<script src="../../data/resources.js"></script>
+<script src="../../data/projects.js"></script>
+<script src="../../data/interview.js"></script>
+<script src="../../data/assessments.js"></script>
+<script src="../../data/generated.js"></script>
+<script src="../../data/sources.js"></script>
+<script src="../../data/uncertainties.js"></script>
+<script src="../../js/core.js"></script>
+<script src="../../js/validate.js"></script>
+<script src="../../js/engine.js"></script>
+<script src="../../js/quiz.js"></script>
+<script src="../../js/render.js"></script>
+<script src="../../js/pyrunner.js"></script>
+</body>
+</html>

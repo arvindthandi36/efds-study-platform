@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sampling distributions and the Central Limit Theorem — EFDS Companion</title>
+<meta name="description" content="The sampling distribution as the key abstraction of inference: statistic versus parameter, the mean and variance of the sample mean derived from linearity and independence, the law of large numbers proved through Chebyshev, the Central Limit Theorem stated precisely with a simulation that watches it happen, and the standard error read correctly.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt" data-page-title="Sampling distributions and the CLT" data-crumbs="Foundation companion|foundation.html;Statistical inference|content/foundation-companion/statistical-inference.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Sampling distributions and the Central Limit Theorem</h1>
+
+<h2>Learning objective</h2>
+<p>Install the one abstraction the whole of statistical inference runs on: a statistic computed from data is itself a random variable, and it has a distribution — the <em>sampling distribution</em>. You will separate parameter from statistic without hesitation, derive \(E[\bar{X}] = \mu\) and \(\operatorname{Var}(\bar{X}) = \sigma^2/n\) line by line from linearity and independence, prove the weak law of large numbers through Chebyshev's inequality, state the Central Limit Theorem with its hypotheses intact and four common misreadings dismantled, watch the theorem happen in a simulation you can rerun, and compute and interpret a standard error in the units of the problem.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson opens the plan topic <strong>statistics</strong> and leans throughout on <strong>probability</strong> — expectation, variance, independence and the scaling rules from <a href="../probability.html">Probability foundations</a>. The summaries you learned to compute in <a href="../descriptive-statistics.html">Descriptive statistics</a> (the sample mean, the sample standard deviation) stop being descriptions here and become <em>estimates</em>, each with a spread of its own. Every later lesson in this module — estimator properties, maximum likelihood, confidence intervals, hypothesis tests, p-values — is a sentence about some sampling distribution, so this page is the grammar for the other five.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Three courses in the degree are built directly on this page. In <strong>Probability and Statistics</strong> (Year 1) every interval and every test is a manipulation of a sampling distribution, and marks are lost far more often for using \(\sigma\) where \(\sigma/\sqrt{n}\) belongs than for any harder error. In <strong>Econometrics</strong> the object of study is the sampling distribution of the OLS estimator \(\hat{\beta}\): the standard errors your regression output prints are estimated standard deviations of that distribution, and "robust", "clustered" and "HAC" standard errors are all repairs to the independence assumption used in the derivation below. In <strong>finance</strong> the \(\sqrt{n}\) law is the reason volatility is quoted annualised by multiplying by \(\sqrt{12}\) or \(\sqrt{252}\), and the reason a fund's average return is far harder to establish than its risk — a fact this lesson quantifies exactly, and one that separates people who understand performance statistics from people who quote them.</p>
+<p>There is also an interview reason. "What is the Central Limit Theorem?" is asked in graduate quantitative interviews at a rate second only to Bayes' rule, and the answer that lands is never the slogan. It names the hypotheses (independent, identically distributed, <em>finite variance</em>), states what converges (the <em>standardised</em> mean, not the data), and knows a case where the theorem fails.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../probability.html">Probability foundations</a> at level 3 — random variables, expectation, variance, independence, and the rules \(E[aX + b] = aE[X] + b\) and \(\operatorname{Var}(aX) = a^2\operatorname{Var}(X)\).</li>
+<li><a href="../descriptive-statistics.html">Descriptive statistics</a> — the sample mean and sample standard deviation as computations; this lesson reinterprets them.</li>
+<li>Comfort with \(\sum\) notation, including pulling constants out of a sum (<a href="../sequences-series.html">Sequences and series</a>).</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-statistical-inference-l01"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Imagine you want the average height of adults in a city. You cannot measure everyone, so you measure 100 people and average them: 172.4 cm. Now ask the question that turns arithmetic into statistics: <em>what would have happened if I had sampled a different 100 people?</em> A different set of people, a different average — 171.8, perhaps, or 173.1. The number 172.4 was not a fact about the city; it was one draw from a lottery whose tickets are all the samples you might have taken.</p>
+<p>That lottery has a distribution. It has a centre, a spread and a shape, and — this is the surprise that makes the subject possible — you can work out all three <em>without ever taking a second sample</em>, using nothing but probability. The centre sits at the true population mean. The spread is the population standard deviation divided by \(\sqrt{n}\), so it shrinks as the sample grows, but only at the pace of a square root: four times the data for half the uncertainty. And the shape, almost regardless of what the population looks like, drifts towards the bell curve as \(n\) grows.</p>
+<p>Those three sentences are the sampling distribution of the mean, and they are the entire content of this lesson. Everything that follows in inference is bookkeeping on top of them. A confidence interval is a statement about the spread of that lottery. A p-value is a statement about where the observed ticket sits within it. A hypothesis test is a rule for acting on that position.</p>
+<p>Keep one image: there are two distributions in every inference problem, and confusing them is the single most expensive mistake in the subject. The <strong>population distribution</strong> describes individual observations — the heights of people, the monthly returns of a fund, the outcomes of a die. The <strong>sampling distribution</strong> describes a summary computed from \(n\) of them. Individual heights might scatter by 10 cm; the average of 100 heights scatters by 1 cm. Same units, different objects, a factor of \(\sqrt{n}\) apart.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Population and parameter.</strong> The population is described by a distribution \(F\). A <em>parameter</em> is a fixed number attached to \(F\) — the mean \(\mu\), the variance \(\sigma^2\), a proportion \(p\), a median. Parameters are unknown but not random: the true mean height of the city is a definite number, it merely happens that you do not know it.</p>
+<p><strong>Random sample.</strong> \(X_1, X_2, \dots, X_n\) are <em>independent and identically distributed</em> (iid) draws from \(F\): each has distribution \(F\), and knowing some of them tells you nothing about the others. Before the data arrive they are random variables; after, they are numbers \(x_1, \dots, x_n\).</p>
+<p><strong>Statistic.</strong> Any quantity \(T = t(X_1, \dots, X_n)\) computed from the sample <em>and containing no unknown parameters</em>. The sample mean \(\bar{X} = \frac1n\sum_i X_i\) is a statistic; the sample variance \(S^2\) is a statistic; \(\bar{X} - \mu\) is not, because you cannot compute it.</p>
+<p><strong>Sampling distribution.</strong> The probability distribution of the statistic \(T\), induced by the randomness of the sample. It is a distribution over "the samples that might have been", not over the population's individual values.</p>
+<p><strong>Standard error.</strong> \(\operatorname{SE}(T) = \sqrt{\operatorname{Var}(T)}\) — the standard deviation of the <em>sampling</em> distribution. For the sample mean of an iid sample, \(\operatorname{SE}(\bar{X}) = \sigma/\sqrt{n}\); when \(\sigma\) is unknown and replaced by the sample standard deviation \(s\), the result \(s/\sqrt{n}\) is the <em>estimated</em> standard error.</p>
+<p><strong>The two facts (derived below).</strong> For an iid sample with mean \(\mu\) and finite variance \(\sigma^2\):</p>
+$$E[\bar{X}] = \mu, \qquad \operatorname{Var}(\bar{X}) = \frac{\sigma^2}{n}, \qquad \operatorname{SD}(\bar{X}) = \frac{\sigma}{\sqrt{n}} .$$
+<p><strong>Weak law of large numbers (WLLN).</strong> For every \(\varepsilon &gt; 0\), \(P\bigl(|\bar{X}_n - \mu| \geq \varepsilon\bigr) \to 0\) as \(n \to \infty\): the sample mean concentrates on the parameter.</p>
+<p><strong>Central Limit Theorem (CLT).</strong> If \(X_1, X_2, \dots\) are iid with mean \(\mu\) and <em>finite</em> variance \(\sigma^2\), then</p>
+$$Z_n = \frac{\bar{X}_n - \mu}{\sigma/\sqrt{n}} \;\xrightarrow{\;d\;}\; N(0, 1), \qquad \text{that is} \qquad P(Z_n \leq z) \to \Phi(z) \ \text{ for every } z .$$
+<p>Equivalently, for large \(n\), \(\bar{X}_n \approx N\!\left(\mu, \sigma^2/n\right)\) and \(\sum_i X_i \approx N(n\mu,\, n\sigma^2)\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>You are in sampling-distribution territory whenever a question is about a <em>summary</em> rather than an <em>observation</em>. The tells: "how precise is this estimate?", "could a difference this size be luck?", "how much data would I need?", "is this fund's track record evidence of skill?". Contrast with population questions — "what fraction of loans default?", "what is the chance next month's return is negative?" — which are answered from \(F\) itself and never involve \(\sqrt{n}\).</p>
+<p>Two habits make the classification automatic. First, <strong>say the words "over repeated samples"</strong> after any claim about a statistic; if the sentence still makes sense, the sampling distribution is the right object. Second, <strong>watch the vocabulary</strong>: "standard deviation" without qualification means the spread of individual observations, whereas "standard error" <em>always</em> means the spread of a statistic across repeated samples. Software reinforces this — the <code>Std. Error</code> column of a regression table is a column of sampling-distribution standard deviations, never of data spreads.</p>
+<p>Then choose the licence for the shape. If the population is normal, \(\bar{X}\) is exactly normal for any \(n\) (a sum of independent normals is normal). If the population is Bernoulli, the sample total is exactly binomial and an exact answer is available. Otherwise the CLT gives an approximation whose quality depends on \(n\) <em>and</em> on how skewed or heavy-tailed the population is — and if the variance is infinite or the observations are dependent, neither route applies and you should say so.</p>
+
+<h2>Formula / method — the sampling-distribution routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Name the parameter and the statistic.</strong> Parameter: fixed, unknown, usually Greek (\(\mu\), \(\sigma\), \(p\)). Statistic: random, computable, usually Roman or hatted (\(\bar{X}\), \(S\), \(\hat{p}\)). Write which one the question asks about.</li>
+<li><strong>Write the sampling model.</strong> \(n\), and the assumption: iid draws from a population with mean \(\mu\) and variance \(\sigma^2\). If the draws are dependent (time series, clustered survey, overlapping windows), stop — the variance formula below changes, and by how much is quantified in the dependence section.</li>
+<li><strong>Centre the sampling distribution:</strong> \(E[\bar{X}] = \mu\).</li>
+<li><strong>Spread it:</strong> \(\operatorname{SE}(\bar{X}) = \sigma/\sqrt{n}\), using \(s\) in place of \(\sigma\) if the population value is unknown. Carry the units.</li>
+<li><strong>Shape it with a stated licence:</strong> exactly normal (normal population), exactly binomial (Bernoulli population — an exact computation is then available), or approximately normal by the CLT (say \(n\), and check the population is not violently skewed or heavy-tailed).</li>
+<li><strong>Standardise and compute:</strong> \(z = \dfrac{\bar{x} - \mu}{\sigma/\sqrt{n}}\), then read \(\Phi\). For counts and proportions on a lattice, apply the continuity correction — work with the half-integer boundary.</li>
+<li><strong>Audit the answer.</strong> Does it respect the support (no negative probabilities, no proportions above 1)? Is the tail being asked about so far out that the approximation is unreliable? Could an exact computation be run as a check? Would the answer change materially if \(n\) were smaller by a factor of two?</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A population has \(\sigma = 15\). (a) What is the standard error of the mean of a sample of 9? (b) How large must \(n\) be to halve that standard error? (c) A colleague reports "the sample mean was 40 with a standard error of 15". What has gone wrong?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\operatorname{SE} = \sigma/\sqrt{n} = 15/\sqrt{9} = 15/3 = 5\).</p>
+<p>(b) Halving \(5\) to \(2.5\) needs \(15/\sqrt{n} = 2.5\), so \(\sqrt{n} = 6\) and \(n = 36\) — four times the data for half the uncertainty, the \(\sqrt{n}\) law in one line.</p>
+<p>(c) The reported "standard error" equals \(\sigma\) itself, so the \(\sqrt{n}\) division has been dropped: the colleague has quoted the spread of the <em>observations</em> and labelled it with the name reserved for the spread of the <em>mean</em>. Unless \(n = 1\), the two cannot coincide.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Deriving the mean and variance of the sample mean</h2>
+<p>Both facts come from two rules of probability and nothing else. Write \(\bar{X} = \frac1n\sum_{i=1}^{n} X_i\) with \(X_1, \dots, X_n\) iid, \(E[X_i] = \mu\), \(\operatorname{Var}(X_i) = \sigma^2\).</p>
+<p><strong>The centre.</strong></p>
+$$E[\bar{X}] = E\!\left[\frac1n \sum_{i=1}^n X_i\right] = \frac1n\,E\!\left[\sum_{i=1}^n X_i\right] = \frac1n \sum_{i=1}^n E[X_i] = \frac1n \times n\mu = \mu .$$
+<p>Step by step: the second equality pulls the constant \(\frac1n\) out by the <em>scaling rule for expectation</em> \(E[aY] = aE[Y]\); the third uses <em>linearity of expectation</em>, that the expectation of a sum is the sum of expectations; the fourth uses <em>identical distribution</em>, so all \(n\) terms equal \(\mu\). Note what was <em>not</em> used: independence. Linearity of expectation holds for any random variables whatsoever, dependent or not — which is why \(\bar{X}\) is centred on \(\mu\) even for badly autocorrelated data. An estimator whose expectation equals the parameter is called <em>unbiased</em>; <a href="lesson-02-estimators-properties.html">lesson 2</a> makes that the first property in a catalogue.</p>
+<p><strong>The spread.</strong></p>
+$$\operatorname{Var}(\bar{X}) = \operatorname{Var}\!\left(\frac1n \sum_{i=1}^n X_i\right) = \frac{1}{n^2}\operatorname{Var}\!\left(\sum_{i=1}^n X_i\right) = \frac{1}{n^2}\sum_{i=1}^n \operatorname{Var}(X_i) = \frac{1}{n^2} \times n\sigma^2 = \frac{\sigma^2}{n} .$$
+<p>Step by step: the second equality uses the <em>scaling rule for variance</em> \(\operatorname{Var}(aY) = a^2\operatorname{Var}(Y)\) — note the square, the reason \(n^2\) appears and the reason the final answer carries \(n\) rather than \(\sqrt{n}\) downstairs; the third uses <em>additivity of variance under independence</em>; the fourth uses identical distribution. Taking the positive square root, \(\operatorname{SD}(\bar{X}) = \sigma/\sqrt{n}\).</p>
+<p><strong>Where independence entered, and what it costs when it fails.</strong> The general identity is</p>
+$$\operatorname{Var}\!\left(\sum_{i=1}^n X_i\right) = \sum_{i=1}^n \operatorname{Var}(X_i) + 2\sum_{i &lt; j} \operatorname{Cov}(X_i, X_j) ,$$
+<p>and independence kills every covariance term. Suppose instead that every pair has the same correlation \(\rho\), so \(\operatorname{Cov}(X_i, X_j) = \rho\sigma^2\) for \(i \neq j\). There are \(\binom{n}{2} = \frac{n(n-1)}{2}\) such pairs, so the sum of covariances contributes \(2 \times \frac{n(n-1)}{2}\rho\sigma^2 = n(n-1)\rho\sigma^2\), and</p>
+$$\operatorname{Var}(\bar{X}) = \frac{n\sigma^2 + n(n-1)\rho\sigma^2}{n^2} = \frac{\sigma^2}{n}\bigl[\,1 + (n-1)\rho\,\bigr] .$$
+<p>The bracket is the <em>variance inflation factor</em>. With \(n = 50\) and a modest \(\rho = 0.3\) it equals \(1 + 49(0.3) = 15.7\): the true standard error is \(\sqrt{15.7} = 3.96\) times the naive one, and the sample of 50 carries as much information as \(50/15.7 = 3.18\) independent observations. This single formula is why econometrics spends whole weeks on clustered and autocorrelation-robust standard errors: ignoring dependence does not bias the estimate, it makes the reported precision fictitious.</p>
+<p><strong>A sanity check with \(n = 1\).</strong> Setting \(n = 1\) gives \(E[\bar{X}] = \mu\) and \(\operatorname{Var}(\bar{X}) = \sigma^2\) — a "sample mean" of one observation is that observation, and both formulas agree. Any derivation that fails this check has an arithmetic error in it.</p>
+
+<h2>The law of large numbers, proved through Chebyshev</h2>
+<p>The variance formula already contains the law of large numbers; extracting it takes one inequality.</p>
+<p><strong>Chebyshev's inequality.</strong> For any random variable \(Y\) with mean \(m\) and finite variance, and any \(k &gt; 0\),</p>
+$$P\bigl(|Y - m| \geq k\bigr) \leq \frac{\operatorname{Var}(Y)}{k^2} .$$
+<p><em>Proof.</em> Start from the definition \(\operatorname{Var}(Y) = E[(Y-m)^2]\). Split the expectation over the event \(A = \{|Y - m| \geq k\}\) and its complement. Since \((Y-m)^2 \geq 0\) everywhere, discarding the contribution from \(A^c\) can only decrease the total:</p>
+$$\operatorname{Var}(Y) = E\bigl[(Y-m)^2 \mathbf{1}_A\bigr] + E\bigl[(Y-m)^2 \mathbf{1}_{A^c}\bigr] \;\geq\; E\bigl[(Y-m)^2 \mathbf{1}_A\bigr] .$$
+<p>On the event \(A\) the integrand satisfies \((Y - m)^2 \geq k^2\) by the definition of \(A\), so replacing it by the constant \(k^2\) can only decrease the expectation again:</p>
+$$E\bigl[(Y-m)^2 \mathbf{1}_A\bigr] \;\geq\; k^2\,E[\mathbf{1}_A] = k^2\,P(A) .$$
+<p>Chaining the two inequalities gives \(\operatorname{Var}(Y) \geq k^2 P(A)\); dividing by \(k^2 &gt; 0\) (a positive divisor, so the inequality direction is preserved) yields the claim. \(\blacksquare\)</p>
+<p><strong>The weak law.</strong> Apply Chebyshev to \(Y = \bar{X}_n\), whose mean is \(\mu\) and whose variance is \(\sigma^2/n\), with \(k = \varepsilon\):</p>
+$$P\bigl(|\bar{X}_n - \mu| \geq \varepsilon\bigr) \;\leq\; \frac{\sigma^2}{n\varepsilon^2} \;\xrightarrow[n \to \infty]{}\; 0 \quad \text{for every fixed } \varepsilon &gt; 0 . \qquad \blacksquare$$
+<p>That is the whole proof: the variance of the mean goes to zero, and a random variable whose variance vanishes around a fixed centre must concentrate there. Notice the hypotheses actually used — identical means, finite variance, and independence (for the variance formula). Notice also what the law does <em>not</em> deliver: a rate you would want to use in practice. With \(\sigma = 1\), \(\varepsilon = 0.5\) and \(n = 100\), Chebyshev gives \(P(|\bar{X} - \mu| \geq 0.5) \leq \frac{1}{100 \times 0.25} = 0.04\), while the CLT approximation for the same quantity is \(2\bigl(1 - \Phi(5)\bigr) = 5.7 \times 10^{-7}\). Chebyshev's bound is honest and assumption-light, and about seventy thousand times too generous. That gap is exactly what the CLT buys: not concentration, but the <em>shape</em> of the concentration.</p>
+
+<h2>The Central Limit Theorem — what it says, and four things it does not</h2>
+<p><strong>The statement, read slowly.</strong> Let \(X_1, X_2, \dots\) be iid with mean \(\mu\) and finite variance \(\sigma^2 &gt; 0\). Then the standardised sample mean converges in distribution to a standard normal:</p>
+$$Z_n = \frac{\bar{X}_n - \mu}{\sigma/\sqrt{n}} = \frac{\sum_{i=1}^n X_i - n\mu}{\sigma\sqrt{n}} \;\xrightarrow{\;d\;}\; N(0,1) .$$
+<p>"Converges in distribution" means the cumulative distribution function converges pointwise: \(P(Z_n \leq z) \to \Phi(z)\) at every \(z\). It does not mean the random variables converge to anything; \(Z_n\) keeps fluctuating forever. What settles down is the <em>rule</em> that assigns probabilities to its values.</p>
+<p><strong>Why the standardisation is not decoration.</strong> Three sequences are competing here. The raw sum \(\sum X_i\) has variance \(n\sigma^2 \to \infty\): it spreads without limit. The sample mean \(\bar{X}_n\) has variance \(\sigma^2/n \to 0\): it collapses to a point, which is the law of large numbers and, as a distributional statement, is degenerate. The CLT finds the exact magnification — divide the deviation \(\bar{X}_n - \mu\) by \(\sigma/\sqrt{n}\), that is, magnify by \(\sqrt{n}\) — at which the collapsing distribution stabilises into a fixed non-degenerate shape. The LLN says the arrow hits the target; the CLT says how the misses scatter once you look at them through a \(\sqrt{n}\) magnifying glass.</p>
+<p><strong>Four misreadings, each fatal.</strong></p>
+<ol>
+<li><em>"With enough data, the data become normal."</em> False. The observations keep the population's distribution whatever \(n\) is — a histogram of a million exponential draws is a beautifully resolved exponential, not a bell. Only the distribution of the <em>average</em> is squeezed towards normality. If a piece of coursework claims the data are approximately normal "because \(n\) is large", the claim is about the wrong object.</li>
+<li><em>"\(n \geq 30\) means the CLT applies."</em> Not a theorem — a folk rule with no hypothesis attached. The honest version is quantitative: the Berry–Esseen theorem bounds the maximum error of the normal approximation by a constant times \(\rho/(\sigma^3\sqrt{n})\), where \(\rho = E|X - \mu|^3\) measures asymmetry and tail weight. Skewness is what determines the required \(n\). For a symmetric population, \(n = 10\) is often ample; for a badly skewed one — insurance claims, firm sizes, defaults — \(n = 30\) can be hopeless, and the simulation below shows the skewness of \(\bar{X}\) fading only as \(\gamma/\sqrt{n}\).</li>
+<li><em>"So I can compute extreme tail probabilities."</em> The convergence is in distribution, which controls the middle of the distribution far better than the extremes; relative errors in the far tail can be enormous while the theorem is perfectly satisfied. Since risk management lives in the 1% tail, this is where CLT-based Value-at-Risk under-reports danger, and why practitioners fit tails directly rather than trusting the bell.</li>
+<li><em>"It always applies."</em> Only with finite variance and independence. Infinite-variance populations (the Cauchy example below) break it outright, and dependence rescales it by the variance inflation factor derived above.</li>
+</ol>
+<p><strong>What makes it plausible.</strong> A full proof uses characteristic functions and is a second-year topic, but the mechanism is visible in one line of algebra: the standardised sum has all its odd structure cancelled by symmetry and averaging, and its moments march term by term towards the moments of the normal. The simulation lab below tracks the honest version of that statement — the skewness of \(\bar{X}\) equals the population skewness divided by \(\sqrt{n}\), so asymmetry drains away at a measurable, predictable pace.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Insurance claim sizes have population skewness \(\gamma = 4\). Using \(\gamma_{\bar{X}} = \gamma/\sqrt{n}\): (a) what is the skewness of the sample mean at \(n = 30\)? (b) How large must \(n\) be before that skewness falls below 0.3? (c) What does the pair of answers say about the "\(n \geq 30\)" rule?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\gamma_{\bar{X}} = 4/\sqrt{30} = 4/5.477226 = 0.730297\) — the sampling distribution is still markedly right-skewed, so a symmetric normal-based interval will misstate the two tails in opposite directions.</p>
+<p>(b) Require \(4/\sqrt{n} &lt; 0.3\), so \(\sqrt{n} &gt; 4/0.3 = 13.333\) and \(n &gt; 177.8\): take \(n = 178\).</p>
+<p>(c) The required sample size is a property of the <em>population</em>, not a universal constant. Thirty observations suffice for a symmetric population and are about six times too few here. The usable rule is to estimate the skewness from the data, divide by \(\sqrt{n}\), and treat the normal approximation as provisional whenever the result is above roughly 0.3.</p>
+</div></details>
+</div>
+</div>
+
+<h2>Central worked example — thirty-six rolls of a fair die</h2>
+<p><strong>A fair six-sided die is rolled 36 times and the results are averaged. Find the mean and standard error of that average, then compute \(P(\bar{X} &gt; 3.8)\) — and audit the answer against the exact value.</strong> The die is chosen because the population is fully known, so every approximation can be graded.</p>
+<p><em>Step 1 — parameter and statistic.</em> The parameter is the population mean of one roll, \(\mu\); the statistic is \(\bar{X}\), the average of 36 rolls. The question is about the statistic, so the sampling distribution is the object.</p>
+<p><em>Step 2 — the population's \(\mu\) and \(\sigma^2\).</em> Each outcome \(1, \dots, 6\) has probability \(\frac16\):</p>
+$$\mu = \frac{1 + 2 + 3 + 4 + 5 + 6}{6} = \frac{21}{6} = 3.5 .$$
+<p>For the variance, use \(\operatorname{Var}(X) = E[(X - \mu)^2]\) with deviations \(-2.5, -1.5, -0.5, 0.5, 1.5, 2.5\):</p>
+$$\sigma^2 = \frac{6.25 + 2.25 + 0.25 + 0.25 + 2.25 + 6.25}{6} = \frac{17.5}{6} = \frac{35}{12} = 2.9167 \ (4\text{ d.p.}), \qquad \sigma = 1.7078 .$$
+<p><em>Step 3 — the sampling model.</em> Rolls of a fair die are independent and identically distributed by construction, so the derivation's hypotheses hold exactly. \(n = 36\).</p>
+<p><em>Step 4 — centre and spread of the sampling distribution.</em></p>
+$$E[\bar{X}] = \mu = 3.5, \qquad \operatorname{Var}(\bar{X}) = \frac{\sigma^2}{n} = \frac{35/12}{36} = \frac{35}{432} = 0.081019, \qquad \operatorname{SE}(\bar{X}) = \sqrt{0.081019} = 0.284638 .$$
+<p>Read the contrast: individual rolls scatter with standard deviation \(1.7078\); the average of 36 scatters with standard deviation \(0.2846\), exactly \(\sqrt{36} = 6\) times smaller.</p>
+<p><em>Step 5 — the shape, with a licence.</em> The population is discrete, bounded and perfectly symmetric about 3.5, so its skewness is zero and the CLT approximation is unusually good even at moderate \(n\); with \(n = 36\) the normal approximation is defensible. State it explicitly: \(\bar{X} \approx N(3.5,\ 0.081019)\).</p>
+<p><em>Step 6 — standardise and compute.</em></p>
+$$z = \frac{3.8 - 3.5}{0.284638} = \frac{0.3}{0.284638} = 1.0540, \qquad P(\bar{X} &gt; 3.8) \approx 1 - \Phi(1.0540) = 0.1459 .$$
+<p><em>Step 7 — audit against the exact answer.</em> Here the exact value is computable: \(\bar{X} &gt; 3.8\) means the total of the 36 rolls exceeds \(36 \times 3.8 = 136.8\), and since the total is an integer that is the event \(\{\text{total} \geq 137\}\). Convolving 36 uniform distributions on \(\{1,\dots,6\}\) (a computation a laptop performs instantly) gives</p>
+$$P(\text{total} \geq 137) = 0.153357 \quad \text{exactly, versus } 0.145948 \text{ from the plain normal approximation.}$$
+<p>The approximation is low by \(0.0074\). The reason is the lattice: a discrete total is being approximated by a continuous curve, and the boundary should be placed <em>between</em> the attainable integers 136 and 137, at 136.5. Redo step 6 with that <em>continuity correction</em>, working with the total (mean \(36 \times 3.5 = 126\), standard deviation \(\sigma\sqrt{n} = 1.7078 \times 6 = 10.2470\)):</p>
+$$z = \frac{136.5 - 126}{10.2470} = 1.024695, \qquad P \approx 1 - \Phi(1.024695) = 0.152754 ,$$
+<p>which misses the exact 0.153357 by 0.0006 — an error twelve times smaller. Three lessons to carry away: the CLT approximation was already decent, the continuity correction is nearly free and materially better for counts, and an exact computation is the best possible audit when one is available.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A quality inspector samples 25 items from a process with defect probability \(p = 0.4\), and \(\hat{p}\) is the sample proportion defective. Find \(E[\hat{p}]\) and \(\operatorname{SE}(\hat{p})\), then approximate \(P(\hat{p} \geq 0.5)\). The exact binomial answer is 0.153768 — how close do you get, and why?</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Population.</em> A single item is Bernoulli(0.4): \(\mu = p = 0.4\) and \(\sigma^2 = p(1-p) = 0.4 \times 0.6 = 0.24\). The sample proportion \(\hat{p}\) is the sample mean of the 0/1 indicators, so the standard formulas apply.</p>
+<p><em>Centre and spread.</em> \(E[\hat{p}] = 0.4\); \(\operatorname{Var}(\hat{p}) = 0.24/25 = 0.0096\), so \(\operatorname{SE}(\hat{p}) = \sqrt{0.0096} = 0.097980\).</p>
+<p><em>Approximation.</em> \(z = (0.5 - 0.4)/0.097980 = 1.020621\), giving \(P(\hat{p} \geq 0.5) \approx 1 - \Phi(1.020621) = 0.153717\) — within 0.00005 of the exact 0.153768.</p>
+<p><em>Why so close at \(n = 25\)?</em> The threshold \(\hat{p} = 0.5\) corresponds to a count of \(25 \times 0.5 = 12.5\), which is <em>already</em> half way between the attainable counts 12 and 13. The continuity correction was therefore applied automatically by the wording of the question. Had the question asked for \(P(\hat{p} \geq 0.48)\) — count \(\geq 12\) — the uncorrected approximation would have been noticeably worse.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Intermediate example — a proportion, and the approximation audited</h2>
+<p><strong>A pre-election poll of \(n = 400\) voters is drawn from a population in which the true support for a party is \(p = 0.6\). Find the sampling distribution of \(\hat{p}\), compute \(P(\hat{p} \geq 0.65)\) by the CLT, and grade the answer against the exact binomial.</strong></p>
+<p><em>Step 1 — the population is Bernoulli.</em> Code each voter as \(X_i = 1\) for support and \(0\) otherwise. Then \(E[X_i] = p = 0.6\) and, using \(E[X_i^2] = E[X_i] = p\) because \(0^2 = 0\) and \(1^2 = 1\),</p>
+$$\operatorname{Var}(X_i) = E[X_i^2] - (E[X_i])^2 = p - p^2 = p(1-p) = 0.6 \times 0.4 = 0.24 .$$
+<p><em>Step 2 — the statistic is a sample mean in disguise.</em> The sample proportion is \(\hat{p} = \frac{1}{n}\sum_i X_i\): an average of 0s and 1s. Every result derived for \(\bar{X}\) therefore applies verbatim:</p>
+$$E[\hat{p}] = p = 0.6, \qquad \operatorname{Var}(\hat{p}) = \frac{p(1-p)}{n} = \frac{0.24}{400} = 0.0006, \qquad \operatorname{SE}(\hat{p}) = \sqrt{0.0006} = 0.024495 .$$
+<p>In polling language that standard error, doubled, is the "margin of error": \(1.96 \times 0.024495 = 0.048\), the familiar "plus or minus about three to five points" of published polls — and the reason polls of 400 and 1,600 people differ in precision by only a factor of two.</p>
+<p><em>Step 3 — CLT probability.</em> The Bernoulli(0.6) population is mildly skewed, and the usual adequacy check \(np = 240 \geq 10\) and \(n(1-p) = 160 \geq 10\) passes comfortably:</p>
+$$z = \frac{0.65 - 0.60}{0.024495} = 2.041241, \qquad P(\hat{p} \geq 0.65) \approx 1 - \Phi(2.041241) = 0.020613 .$$
+<p><em>Step 4 — audit.</em> Exactly, the count \(X = \sum_i X_i\) is Binomial(400, 0.6), and \(\hat{p} \geq 0.65\) means \(X \geq 260\). Summing the binomial mass function gives \(P(X \geq 260) = 0.022654\). The plain normal approximation understates it by about 9% in relative terms. Applying the continuity correction — boundary at \(259.5\), with \(E[X] = 240\) and \(\operatorname{SD}(X) = \sqrt{400 \times 0.24} = \sqrt{96} = 9.79796\):</p>
+$$z = \frac{259.5 - 240}{9.79796} = 1.990210, \qquad P \approx 1 - \Phi(1.990210) = 0.023284 ,$$
+<p>which overshoots the exact value by only 0.0006 rather than undershooting by 0.0020. <em>Moral:</em> for a tail probability of a lattice variable, the correction removes most of the error, and the residual is a reminder that "approximately normal" is a statement with an error bar of its own. When the exact distribution is available — Bernoulli populations always give a binomial total — prefer it and use the CLT as a cross-check rather than the other way round.</p>
+
+<h2>Difficult example — a sampling distribution built by hand, skewness included</h2>
+<p>Nothing makes the abstraction concrete like enumerating every sample that could occur. Two tiny populations, both worked completely.</p>
+<p><strong>(a) Population \(\{1, 2, 3, 4\}\), samples of size \(n = 2\) drawn with replacement.</strong></p>
+<p><em>Population parameters.</em> \(\mu = \frac{1+2+3+4}{4} = 2.5\); deviations \(-1.5, -0.5, 0.5, 1.5\) give</p>
+$$\sigma^2 = \frac{2.25 + 0.25 + 0.25 + 2.25}{4} = \frac{5}{4} = 1.25 .$$
+<p><em>Enumerate.</em> There are \(4^2 = 16\) equally likely ordered samples. Collecting them by their mean:</p>
+<table>
+<thead><tr><th>\(\bar{x}\)</th><th>1.0</th><th>1.5</th><th>2.0</th><th>2.5</th><th>3.0</th><th>3.5</th><th>4.0</th></tr></thead>
+<tbody>
+<tr><td>samples</td><td>1</td><td>2</td><td>3</td><td>4</td><td>3</td><td>2</td><td>1</td></tr>
+<tr><td>probability</td><td>1/16</td><td>2/16</td><td>3/16</td><td>4/16</td><td>3/16</td><td>2/16</td><td>1/16</td></tr>
+</tbody>
+</table>
+<p>That is the sampling distribution of \(\bar{X}\) — complete, exact, no approximation anywhere. Note the shape: the population was flat (each value equally likely) and one round of averaging has already produced a triangle with a peak in the middle. The CLT's machinery is visible in miniature — there are more ways to average to the centre than to the extremes.</p>
+<p><em>Verify the two facts.</em> The mean:</p>
+$$E[\bar{X}] = \frac{1(1) + 2(1.5) + 3(2) + 4(2.5) + 3(3) + 2(3.5) + 1(4)}{16} = \frac{1 + 3 + 6 + 10 + 9 + 7 + 4}{16} = \frac{40}{16} = 2.5 = \mu \ \checkmark$$
+<p>The variance, using deviations from 2.5:</p>
+$$\operatorname{Var}(\bar{X}) = \frac{1(2.25) + 2(1) + 3(0.25) + 4(0) + 3(0.25) + 2(1) + 1(2.25)}{16} = \frac{10}{16} = 0.625 = \frac{1.25}{2} = \frac{\sigma^2}{n} \ \checkmark$$
+<p><strong>(b) A skewed population \(\{1, 1, 1, 5\}\), again \(n = 2\) with replacement — watching asymmetry drain.</strong></p>
+<p><em>Population.</em> \(\mu = \frac{1+1+1+5}{4} = 2\); deviations \(-1, -1, -1, 3\) give \(\sigma^2 = \frac{1+1+1+9}{4} = 3\). Its skewness is the standardised third moment</p>
+$$\gamma = \frac{E[(X - \mu)^3]}{\sigma^3} = \frac{\bigl(3 \times (-1)^3 + 3^3\bigr)/4}{3^{3/2}} = \frac{(-3 + 27)/4}{5.196152} = \frac{6}{5.196152} = 1.154701 ,$$
+<p>a decidedly right-skewed population: three small values and one big one.</p>
+<p><em>Enumerate.</em> Of the 16 ordered pairs, 9 give \((1,1)\) with mean 1, 6 give one 1 and one 5 with mean 3, and 1 gives \((5,5)\) with mean 5. Check the two facts:</p>
+$$E[\bar{X}] = \frac{9(1) + 6(3) + 1(5)}{16} = \frac{9 + 18 + 5}{16} = \frac{32}{16} = 2 = \mu \ \checkmark$$
+$$\operatorname{Var}(\bar{X}) = \frac{9(-1)^2 + 6(1)^2 + 1(3)^2}{16} = \frac{9 + 6 + 9}{16} = \frac{24}{16} = 1.5 = \frac{3}{2} = \frac{\sigma^2}{n} \ \checkmark$$
+<p><em>Now the third moment.</em></p>
+$$E[(\bar{X} - 2)^3] = \frac{9(-1)^3 + 6(1)^3 + 1(3)^3}{16} = \frac{-9 + 6 + 27}{16} = \frac{24}{16} = 1.5 ,$$
+$$\gamma_{\bar{X}} = \frac{1.5}{(1.5)^{3/2}} = \frac{1.5}{1.837117} = 0.816497 = \frac{1.154701}{\sqrt{2}} \ \checkmark$$
+<p>The skewness of the sample mean is the population skewness divided by \(\sqrt{n}\) — exactly, for every \(n\), by the same independence algebra that gave the variance rule. This is the honest quantitative content behind "the CLT kicks in": normality arrives at the pace at which asymmetry drains, and asymmetry drains like \(1/\sqrt{n}\). A population with \(\gamma = 6\) (not unusual for insurance losses or trading profits) still has \(\gamma_{\bar{X}} = 6/\sqrt{30} = 1.10\) at \(n = 30\) — visibly non-normal, and the folk rule has quietly failed.</p>
+
+<h2>Applied EFDS example — how many months does it take to know a fund's average return?</h2>
+<p><strong>A fund has monthly returns with mean \(\mu = 0.8\%\) and standard deviation \(\sigma = 4.5\%\), and you observe \(n = 60\) months. Treat the returns as iid. (a) How precisely is the mean estimated? (b) How much data would pin the mean down to \(\pm 0.1\%\)? (c) How precisely is the volatility estimated by comparison? (d) What does this say about judging fund managers?</strong></p>
+<p><em>(a) The standard error of the average return.</em></p>
+$$\operatorname{SE}(\bar{X}) = \frac{\sigma}{\sqrt{n}} = \frac{4.5\%}{\sqrt{60}} = \frac{4.5}{7.745967} = 0.580948\% \ \text{per month} .$$
+<p>The estimate of the monthly mean is \(0.8\%\) with a standard error of \(0.58\%\) — the signal is \(0.8/0.580948 = 1.377\) standard errors from zero. Anticipating <a href="lesson-04-confidence-intervals.html">lesson 4</a>, an interval of \(\bar{x} \pm 1.96\,\operatorname{SE}\) runs from \(-0.34\%\) to \(+1.94\%\) per month: after five years of data, the evidence does not distinguish this fund from one that earns nothing on average. Nothing about that conclusion depends on the fund being good or bad; it is arithmetic about \(\sqrt{60}\).</p>
+<p><em>(b) The data requirement.</em> Setting \(\sigma/\sqrt{n} = 0.1\%\):</p>
+$$\sqrt{n} = \frac{4.5}{0.1} = 45 \qquad \Longrightarrow \qquad n = 45^2 = 2{,}025 \ \text{months} = 168.75 \ \text{years} .$$
+<p>Pinning a monthly mean return to a tenth of a percent takes nearly seventeen decades of data — during which the fund manager, the strategy and arguably the economy will have been replaced several times over. This is the central practical fact of performance measurement, and it follows from one square root.</p>
+<p><em>(c) Volatility, by contrast.</em> For roughly normal returns the sample standard deviation has approximate standard error \(\sigma/\sqrt{2n}\), so its <em>relative</em> precision is \(1/\sqrt{2n} = 1/\sqrt{120} = 9.13\%\). Numerically, \(\hat{\sigma} = 4.5\%\) carries a standard error of about \(4.5/\sqrt{120} = 0.41\) percentage points. Risk is estimated to within roughly a tenth of its size in five years; the mean is not estimated to within its own size in five years. Second moments are cheap, first moments are expensive — which is why risk models are validated empirically and expected-return models are argued about theoretically.</p>
+<p><em>(d) Annualise, and check the arithmetic is consistent.</em> Under the iid assumption, twelve monthly returns sum to an annual one, so the annualised mean is \(12\mu = 9.6\%\) and the annualised standard deviation is \(\sigma\sqrt{12} = 4.5 \times 3.464102 = 15.588\%\) — the \(\sqrt{\text{time}}\) rule of thumb, which is the variance-additivity step of the derivation above wearing finance clothes. Two consistency checks. The standard error of the <em>annualised</em> mean from 5 years of data is \(15.588/\sqrt{5} = 6.971\) percentage points, and \(12 \times 0.580948 = 6.971\) — the two routes agree, as they must. And the Sharpe ratio (ignoring the risk-free rate) is \(9.6/15.588 = 0.6158\), whose t-statistic is \(0.6158 \times \sqrt{5} = 1.377\) — the same 1.377 as in part (a), because \(\text{Sharpe} \times \sqrt{\text{years}}\) <em>is</em> the mean-over-standard-error ratio rewritten. A well-known consequence: distinguishing a Sharpe ratio of 0.6 from zero at conventional standards needs roughly \((1.96/0.6158)^2 \approx 10\) years of data, and comparing two managers needs far more.</p>
+
+<h2>Simulation lab — watching the CLT happen</h2>
+<p>Theory asserts; simulation demonstrates. The population below is Exponential with rate 1 — sharply right-skewed, with mean 1, standard deviation 1 and skewness exactly 2 — and a draw is generated by the inverse-transform method, \(X = -\ln U\) with \(U\) uniform on \((0,1)\). The code takes 20,000 samples at each of four sample sizes and reports the mean, standard deviation and skewness of the 20,000 sample means, alongside the theoretical predictions \(\mu = 1\), \(\sigma/\sqrt{n} = 1/\sqrt{n}\) and \(\gamma/\sqrt{n} = 2/\sqrt{n}\).</p>
+<pre><code>import random, math
+
+def sample_mean(n):                       # mean of n Exponential(1) draws
+    return sum(-math.log(random.random()) for _ in range(n)) / n
+
+random.seed(20260803)                     # fixed seed: the run is reproducible
+reps = 20000
+print(f"{'n':&gt;3}{'mean':&gt;9}{'sd':&gt;9}{'sd theory':&gt;11}{'skew':&gt;9}{'skew th':&gt;9}{'cover':&gt;8}")
+for n in (1, 2, 5, 30):
+    xs = [sample_mean(n) for _ in range(reps)]
+    m  = sum(xs) / reps                                   # centre of the sampling distribution
+    v  = sum((x - m)**2 for x in xs) / reps               # its variance
+    s  = math.sqrt(v)
+    g  = sum((x - m)**3 for x in xs) / reps / s**3        # its skewness
+    se = 1 / math.sqrt(n)                                 # theory: sigma/sqrt(n)
+    cov = sum(1 for x in xs if abs(x - 1) &lt;= 1.96*se) / reps
+    print(f"{n:&gt;3}{m:&gt;9.4f}{s:&gt;9.4f}{se:&gt;11.4f}{g:&gt;9.3f}{2/math.sqrt(n):&gt;9.3f}{cov:&gt;8.3f}")</code></pre>
+<pre class="expected-output">  n     mean       sd  sd theory     skew  skew th   cover
+  1   0.9939   1.0036     1.0000    2.015    2.000   0.946
+  2   0.9914   0.6989     0.7071    1.395    1.414   0.951
+  5   0.9948   0.4485     0.4472    0.922    0.894   0.956
+ 30   0.9995   0.1809     0.1826    0.374    0.365   0.955</pre>
+<p><em>Read the table.</em> Column by column: the centre stays at 1 for every \(n\), as \(E[\bar{X}] = \mu\) demands, and wobbles only in the third decimal because 20,000 replications themselves carry a standard error of \(\frac{1/\sqrt{n}}{\sqrt{20000}}\) — at \(n = 1\) that is \(0.0071\), and the observed \(0.9939\) sits within one such unit of 1. The simulated standard deviations track \(1/\sqrt{n}\) to three decimals: \(1.0036\) against \(1.0000\), \(0.6989\) against \(0.7071\), \(0.4485\) against \(0.4472\), \(0.1809\) against \(0.1826\). The skewness column is the CLT in progress: \(2.015 \to 1.395 \to 0.922 \to 0.374\), each within simulation noise of the exact \(2/\sqrt{n}\) rule derived in the enumeration example. Normality is not switched on at some threshold; asymmetry drains continuously, and at \(n = 30\) a skewness of \(0.37\) still remains.</p>
+<p><em>A trap visible in the last column.</em> "Coverage" counts how often \(\bar{X}\) lands within \(1.96\) standard errors of the true mean — under a normal sampling distribution this should be 95%, and the simulation reports \(0.946\) even at \(n = 1\), which might suggest the CLT was never needed. It is a coincidence: for a single Exponential(1) draw, the interval \(|X - 1| \leq 1.96\) is the event \(0 &lt; X &lt; 2.96\), whose probability is \(1 - e^{-2.96} = 0.948\). The <em>total</em> probability is right while the <em>shape</em> is entirely wrong — the true distribution cannot fall below 0 at all, so its lower "tail" is truncated and its upper tail is far too long. Symmetric two-sided coverage is a poor diagnostic for normality; skewness, and one-sided tail probabilities, are the honest ones.</p>
+<p><strong>Run it yourself.</strong> Change the sample sizes; replace \(-\ln U\) by \(U\) (uniform: symmetric, skewness 0, so the means look normal almost immediately) or by \(U^{-1/2}\) (a heavy-tailed population — watch the standard-deviation column disagree with theory).</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="17">import random, math
+
+def sample_mean(n):                       # try: return sum(random.random() for _ in range(n)) / n
+    return sum(-math.log(random.random()) for _ in range(n)) / n
+
+random.seed(20260803)
+reps = 20000
+print(f"{'n':&gt;3}{'mean':&gt;9}{'sd':&gt;9}{'sd theory':&gt;11}{'skew':&gt;9}{'skew th':&gt;9}{'cover':&gt;8}")
+for n in (1, 2, 5, 30):
+    xs = [sample_mean(n) for _ in range(reps)]
+    m  = sum(xs) / reps
+    v  = sum((x - m)**2 for x in xs) / reps
+    s  = math.sqrt(v)
+    g  = sum((x - m)**3 for x in xs) / reps / s**3
+    se = 1 / math.sqrt(n)
+    cov = sum(1 for x in xs if abs(x - 1) &lt;= 1.96*se) / reps
+    print(f"{n:&gt;3}{m:&gt;9.4f}{s:&gt;9.4f}{se:&gt;11.4f}{g:&gt;9.3f}{2/math.sqrt(n):&gt;9.3f}{cov:&gt;8.3f}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<h2>When the CLT does not apply</h2>
+<p><strong>Infinite variance.</strong> The theorem's finite-variance hypothesis is not decoration. A Cauchy population (generated by \(\tan(\pi(U - \tfrac12))\), a ratio of two independent normals, or the profile of a randomly aimed spotlight on a wall) has tails so heavy that \(E|X|\) itself diverges: it has no mean, hence no variance. Its sample mean has <em>the same</em> Cauchy distribution as a single observation, no matter how large \(n\) is — averaging a million observations buys nothing at all. The run below tracks a running average of Exponential(1) draws (finite variance) beside a running average of Cauchy draws.</p>
+<pre><code>import random, math
+random.seed(4)
+marks = (10, 100, 1000, 10000, 100000)
+exp_run = cau_run = 0.0
+print(f"{'n':&gt;8}{'mean of Exp(1)':&gt;17}{'mean of Cauchy':&gt;17}")
+for k in range(1, 100001):
+    exp_run += -math.log(random.random())              # finite variance
+    cau_run += math.tan(math.pi*(random.random()-0.5)) # no finite mean at all
+    if k in marks:
+        print(f"{k:&gt;8}{exp_run/k:&gt;17.4f}{cau_run/k:&gt;17.4f}")</code></pre>
+<pre class="expected-output">       n   mean of Exp(1)   mean of Cauchy
+      10           0.9762          -0.4416
+     100           0.9442          -0.3606
+    1000           0.9810          -0.5434
+   10000           0.9850         486.2927
+  100000           0.9939          47.7529</pre>
+<p>The left column converges to 1 in the manner the law of large numbers promises. The right column, after looking deceptively settled near \(-0.5\) for a thousand observations, is hijacked at some point before the ten-thousandth draw by a single monstrous value and reports 486 — then 47.75 at \(n = 100{,}000\), which is not convergence but the same wandering at a different moment. Heavy tails are not a curiosity: daily equity returns, insurance losses and city sizes all have tails heavy enough that convergence is far slower than the folk rule assumes, and portfolio-level averaging is much less stabilising than a naive \(\sqrt{n}\) argument suggests.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="12">import random, math
+random.seed(4)                            # try other seeds: the Cauchy column never settles
+marks = (10, 100, 1000, 10000, 100000)
+exp_run = cau_run = 0.0
+print(f"{'n':&gt;8}{'mean of Exp(1)':&gt;17}{'mean of Cauchy':&gt;17}")
+for k in range(1, 100001):
+    exp_run += -math.log(random.random())
+    cau_run += math.tan(math.pi*(random.random()-0.5))
+    if k in marks:
+        print(f"{k:&gt;8}{exp_run/k:&gt;17.4f}{cau_run/k:&gt;17.4f}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p><strong>Dependence.</strong> The variance inflation factor \(1 + (n-1)\rho\) derived earlier is the price of correlated observations. Overlapping return windows, repeated observations on the same firms, pupils within schools and quarterly macro series all violate independence, and the CLT for dependent sequences requires extra conditions (mixing, stationarity) that <a href="../../year-2/econometrics-2.html">Econometrics 2</a> supplies. The failure mode is silent: the point estimate stays fine, and only the advertised precision is wrong.</p>
+<p><strong>Statistics that are not averages.</strong> The theorem is about sums. Apply it to a sample <em>maximum</em> and it says nothing useful. For \(n\) uniform draws on \((0,1)\), the maximum \(M_n\) has \(P(M_n \leq x) = x^n\), giving \(E[M_n] = \frac{n}{n+1}\) and \(\operatorname{SD}(M_n) = \sqrt{\frac{n}{(n+1)^2(n+2)}}\): at \(n = 10\) that is a mean of \(0.9091\) and a standard deviation of \(0.0830\), and the distribution is sharply left-skewed and pressed against the boundary at 1. Its spread shrinks like \(1/n\), not \(1/\sqrt{n}\), and its limiting shape belongs to extreme-value theory rather than to the normal family. Many statistics are asymptotically normal — sample means, most maximum-likelihood estimators (<a href="lesson-03-maximum-likelihood.html">lesson 3</a>), regression coefficients — but normality is a property to be established for each one, never assumed by analogy.</p>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Quoting \(\sigma\) where \(\sigma/\sqrt{n}\) belongs (and the reverse).</strong> Two symptoms of one confusion between the population distribution and the sampling distribution. Symptom one: "the sample mean was 172 cm with a standard deviation of 10 cm, so about 68% of samples would give a mean within 162–182 cm" — the 10 cm is the spread of <em>people</em>; with \(n = 100\) the spread of <em>means</em> is \(10/\sqrt{100} = 1\) cm, and the interval is a factor of ten too wide. Symptom two, more expensive because it looks careful: "the standard error is 1 cm, so about 68% of individuals are within 171–173 cm" — that predicts a population ten times more uniform than it is. A useful test: an interval about individuals must not shrink when you collect more data, and an interval about a mean must. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Invoking the CLT with the hypotheses unchecked.</strong> Three versions in ascending order of cost. (i) "The data are approximately normal because \(n = 200\)" — the CLT never says that; it speaks about the average, and the observations keep whatever distribution they had. (ii) "\(n \geq 30\), so the normal approximation holds" — with a population skewness of 6 the sample mean at \(n = 30\) still has skewness \(6/\sqrt{30} = 1.10\), and a symmetric interval built on it will miss unequally on the two sides. (iii) Applying it to dependent observations (overlapping windows, panel data) or to heavy-tailed populations without finite variance, where the standard error is understated by the variance inflation factor or the whole scheme collapses. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The first trap is <code>units-scaling</code>, and it survives because both quantities are measured in the units of the data — centimetres, percent, pounds — so dimensional analysis cannot catch it. The reflex to install is verbal: never write "standard deviation" or "standard error" without finishing the phrase. "Standard deviation <em>of monthly returns</em>" and "standard error <em>of the average monthly return</em>" cannot be swapped once the object is named. A second detector is behavioural: ask what happens to the number as \(n\) grows. If it shrinks, it belongs to a statistic; if it settles down to a non-zero constant, it belongs to the population. A third is arithmetic: with \(n = 60\) the two differ by a factor of \(7.75\), so an answer that is out by roughly an order of magnitude in the right direction is nearly always this error rather than an algebra slip.</p>
+<p>The second trap is <code>conditions-ignored</code>, and it is encouraged by the way the CLT is usually taught — as a slogan with a threshold. Convert the slogan into a checklist you actually run: <em>independent?</em> (how were the data collected — overlapping windows, repeat observations on the same units, time series?), <em>identically distributed?</em> (any regime change, any policy break, any change of definition mid-sample?), <em>finite variance?</em> (are the tails plausible — do a few observations dominate the sum?), <em>and how skewed?</em> (compute the sample skewness, divide by \(\sqrt{n}\), and if the result exceeds about 0.3 treat the normal approximation as provisional). Self-detection after the fact is possible too: if a normal-approximation answer disagrees with an exact or simulated computation by more than a few percent in relative terms, the hypotheses deserve re-examination rather than the arithmetic. When in doubt, simulate — the two runnable cells above are the whole technique, and a bootstrap (<a href="lesson-04-confidence-intervals.html">lesson 4</a>) makes it systematic.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Parameter named (fixed, unknown) and statistic named (random, computable) — before any arithmetic.</li>
+<li>Sampling model stated: \(n\), independence, identical distribution; dependence priced with \(1 + (n-1)\rho\) if present.</li>
+<li>Centre: \(E[\bar{X}] = \mu\) — from linearity, and true even under dependence.</li>
+<li>Spread: \(\operatorname{SE}(\bar{X}) = \sigma/\sqrt{n}\), with \(s\) substituted for \(\sigma\) when unknown, and units carried.</li>
+<li>Shape licensed explicitly: exactly normal / exactly binomial / CLT approximation with \(n\) and skewness mentioned / none of these, so simulate.</li>
+<li>Continuity correction applied for counts and proportions on a lattice.</li>
+<li>Answer audited: support respected, tail depth considered, exact or simulated cross-check where feasible.</li>
+<li>Vocabulary discipline: "standard deviation of …" versus "standard error of …", each finished aloud.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A population has mean \(\mu = 70\) and standard deviation \(\sigma = 12\). A random sample of \(n = 36\) is drawn. (a) State the mean and standard error of \(\bar{X}\). (b) Approximate \(P(\bar{X} &gt; 74)\), naming the licence you use. (c) How large must \(n\) be for the standard error to be at most 1? (d) A student answers (b) with \(P(X &gt; 74)\) for a single observation instead. Would the answer be larger or smaller, and why?</li>
+<li>A population consists of the three values \(\{2, 4, 9\}\), each equally likely. Samples of size \(n = 2\) are drawn with replacement. (a) Compute \(\mu\) and \(\sigma^2\). (b) Write out the complete sampling distribution of \(\bar{X}\). (c) Verify \(E[\bar{X}] = \mu\) and \(\operatorname{Var}(\bar{X}) = \sigma^2/2\) from your table. (d) Compute \(P(\bar{X} \geq 6)\) exactly, and comment on whether a normal approximation would be appropriate here.</li>
+<li>A bank's model says each loan in a portfolio of \(n = 500\) defaults independently with probability \(p = 0.02\). (a) Give the mean and standard error of the sample default rate \(\hat{p}\). (b) Use the CLT to approximate \(P(\hat{p} \geq 0.03)\). (c) The exact binomial probability is 0.081357. Explain the size of the discrepancy and recompute with a continuity correction. (d) What does the comparison say about using the CLT for tail risk?</li>
+<li>An analyst reports that a strategy's 40 monthly returns have sample mean \(1.2\%\) and sample standard deviation \(6\%\), and concludes that "the strategy makes 1.2% a month". (a) Compute the estimated standard error of the mean. (b) Express the mean as a multiple of its standard error. (c) How many months would be needed for a standard error of \(0.3\%\)? (d) Write two sentences of honest commentary on the analyst's conclusion.</li>
+<li>Derive \(\operatorname{Var}(\bar{X})\) when the observations are equicorrelated with correlation \(\rho\) and common variance \(\sigma^2\), showing every step. Then, for \(\sigma = 2\), \(n = 50\) and \(\rho = 0.3\): (a) compute the true standard error; (b) compute the standard error an analyst would report if independence were assumed; (c) compute the effective sample size; (d) state what \(\rho \to 1\) implies and why that is intuitively right.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a) Centre and spread.</em> \(E[\bar{X}] = \mu = 70\). The standard error is</p>
+<p>\(\operatorname{SE}(\bar{X}) = \dfrac{\sigma}{\sqrt{n}} = \dfrac{12}{\sqrt{36}} = \dfrac{12}{6} = 2\).</p>
+<p><em>(b) The probability.</em> Licence: the population's shape is unstated, so the CLT is used, with \(n = 36\) and no indication of severe skewness — the approximation is stated as an approximation. Standardising,</p>
+<p>\(z = \dfrac{74 - 70}{2} = 2\), so \(P(\bar{X} &gt; 74) \approx 1 - \Phi(2) = 0.02275\) (to 5 d.p.).</p>
+<p><em>(c) The sample size.</em> Require \(\dfrac{12}{\sqrt{n}} \leq 1\), that is \(\sqrt{n} \geq 12\), so \(n \geq 144\). Four times the sample of part (a) for half the standard error, as the \(\sqrt{n}\) law dictates.</p>
+<p><em>(d) The student's error.</em> For a single observation the relevant spread is \(\sigma = 12\), not \(2\), so \(z = (74 - 70)/12 = 0.3333\) and the probability is \(1 - \Phi(0.3333) = 0.3694\) — roughly sixteen times larger. The reason: one observation exceeding the mean by 4 units is a routine event (a third of a standard deviation), whereas an average of 36 exceeding it by 4 units requires two full standard errors of collective agreement. This is the <code>units-scaling</code> trap with numbers attached.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a) Population parameters.</em> \(\mu = \dfrac{2 + 4 + 9}{3} = \dfrac{15}{3} = 5\). Deviations \(-3, -1, 4\):</p>
+<p>\(\sigma^2 = \dfrac{9 + 1 + 16}{3} = \dfrac{26}{3} = 8.6667\) (4 d.p.).</p>
+<p><em>(b) The sampling distribution.</em> There are \(3^2 = 9\) equally likely ordered samples. Their means: \((2,2) \to 2\); \((2,4)\) and \((4,2) \to 3\); \((2,9)\) and \((9,2) \to 5.5\); \((4,4) \to 4\); \((4,9)\) and \((9,4) \to 6.5\); \((9,9) \to 9\). So</p>
+<p>\(P(\bar{X} = 2) = \tfrac19\), \(P(\bar{X} = 3) = \tfrac29\), \(P(\bar{X} = 4) = \tfrac19\), \(P(\bar{X} = 5.5) = \tfrac29\), \(P(\bar{X} = 6.5) = \tfrac29\), \(P(\bar{X} = 9) = \tfrac19\). The probabilities sum to \(\tfrac{1+2+1+2+2+1}{9} = 1\) ✓.</p>
+<p><em>(c) Verification.</em> The mean:</p>
+<p>\(E[\bar{X}] = \dfrac{1(2) + 2(3) + 1(4) + 2(5.5) + 2(6.5) + 1(9)}{9} = \dfrac{2 + 6 + 4 + 11 + 13 + 9}{9} = \dfrac{45}{9} = 5 = \mu\) ✓.</p>
+<p>The variance, from deviations about 5, namely \(-3, -2, -1, 0.5, 1.5, 4\):</p>
+<p>\(\operatorname{Var}(\bar{X}) = \dfrac{1(9) + 2(4) + 1(1) + 2(0.25) + 2(2.25) + 1(16)}{9} = \dfrac{9 + 8 + 1 + 0.5 + 4.5 + 16}{9} = \dfrac{39}{9} = \dfrac{13}{3} = 4.3333\).</p>
+<p>And \(\dfrac{\sigma^2}{n} = \dfrac{26/3}{2} = \dfrac{13}{3}\) ✓ — the formulas hold exactly, with no appeal to large samples.</p>
+<p><em>(d) The probability and a comment.</em> \(\bar{X} \geq 6\) occurs for \(\bar{X} = 6.5\) (2 samples) and \(\bar{X} = 9\) (1 sample), so</p>
+<p>\(P(\bar{X} \geq 6) = \dfrac{3}{9} = \dfrac13 = 0.3333\).</p>
+<p>A normal approximation would be inappropriate: \(n = 2\), the sampling distribution has six atoms rather than a continuum, and the population is right-skewed (the value 9 sits far above the other two). For reference the normal approximation would give \(z = (6 - 5)/\sqrt{13/3} = 0.4804\) and \(1 - \Phi(0.4804) = 0.3155\) — not disastrous, but arrived at by an argument with no licence behind it, which is the objection.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a) Centre and spread.</em> Each loan is Bernoulli(0.02), so \(\mu = p = 0.02\) and \(\sigma^2 = p(1-p) = 0.02 \times 0.98 = 0.0196\). Hence \(E[\hat{p}] = 0.02\) and</p>
+<p>\(\operatorname{SE}(\hat{p}) = \sqrt{\dfrac{0.0196}{500}} = \sqrt{0.0000392} = 0.0062610\).</p>
+<p><em>(b) CLT approximation.</em> \(z = \dfrac{0.03 - 0.02}{0.0062610} = 1.597191\), so \(P(\hat{p} \geq 0.03) \approx 1 - \Phi(1.597191) = 0.055112\).</p>
+<p><em>(c) The discrepancy and the correction.</em> The exact answer is 0.081357 — the approximation understates it by about a third in relative terms. Two causes. First, the lattice: \(\hat{p} \geq 0.03\) is the event \(X \geq 0.03 \times 500 = 15\) for the integer count \(X\), so the continuous boundary belongs half way between the attainable counts 14 and 15, at 14.5. With \(E[X] = np = 10\) and \(\operatorname{SD}(X) = \sqrt{np(1-p)} = \sqrt{9.8} = 3.130495\):</p>
+<p>\(z = \dfrac{14.5 - 10}{3.130495} = 1.437478\), giving \(P \approx 1 - \Phi(1.437478) = 0.075292\) — most of the gap closed.</p>
+<p>Second, the residual: the Binomial(500, 0.02) distribution is right-skewed, with skewness \(\dfrac{1 - 2p}{\sqrt{np(1-p)}} = \dfrac{0.96}{3.130495} = 0.3067\), so the true upper tail is fatter than the normal's. The usual adequacy rule \(np \geq 10\) is met with nothing to spare (\(np = 10\) exactly), which is precisely the borderline this example was built to expose.</p>
+<p><em>(d) The moral.</em> The CLT approximation was worst where the question mattered most — in the upper tail, which is where credit-risk capital is decided. For rare events with a Bernoulli population the exact binomial (or a Poisson approximation, \(\lambda = np = 10\)) costs one line of code and should be preferred; the normal approximation belongs to the middle of the distribution.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a) Estimated standard error.</em> With \(\sigma\) unknown, substitute \(s = 6\%\):</p>
+<p>\(\widehat{\operatorname{SE}}(\bar{X}) = \dfrac{6}{\sqrt{40}} = \dfrac{6}{6.324555} = 0.948683\%\) per month.</p>
+<p><em>(b) Signal-to-noise.</em> \(\dfrac{1.2}{0.948683} = 1.264911\) standard errors. Under a normal sampling distribution, values at least this far from zero occur with probability \(2(1 - \Phi(1.2649)) = 0.2059\) even when the true mean is zero — around one time in five, which is not evidence of anything.</p>
+<p><em>(c) Sample size.</em> \(\dfrac{6}{\sqrt{n}} = 0.3\) gives \(\sqrt{n} = 20\) and \(n = 400\) months \(= 33.3\) years — and that is precision of \(0.3\%\) per month, still a third of the claimed effect.</p>
+<p><em>(d) Honest commentary.</em> "The point estimate is 1.2% a month, but its standard error is 0.95%, so the data are consistent with anything from roughly \(-0.7\%\) to \(+3.1\%\) a month at conventional confidence — including zero. Forty months cannot distinguish this strategy from luck; a claim of skill would need either far more data, a much larger effect, or evidence from a different source such as an economic mechanism or out-of-sample performance." (The interval quoted is \(1.2 \pm 1.96 \times 0.948683\), that is \(-0.659\) to \(3.059\), rounded.)</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>Derivation.</em> Start from the definition of the sample mean and the scaling rule for variance:</p>
+<p>\(\operatorname{Var}(\bar{X}) = \operatorname{Var}\!\left(\dfrac1n\sum_{i=1}^n X_i\right) = \dfrac{1}{n^2}\operatorname{Var}\!\left(\sum_{i=1}^n X_i\right)\).</p>
+<p>Expand the variance of a sum with the general identity (no independence assumed):</p>
+<p>\(\operatorname{Var}\!\left(\sum_i X_i\right) = \sum_{i} \operatorname{Var}(X_i) + 2\sum_{i&lt;j}\operatorname{Cov}(X_i, X_j)\).</p>
+<p>Under equicorrelation, \(\operatorname{Cov}(X_i, X_j) = \rho\,\sigma_i\sigma_j = \rho\sigma^2\) for every \(i \neq j\), by the definition of correlation \(\rho = \operatorname{Cov}/(\sigma_i\sigma_j)\). The number of unordered pairs is \(\binom{n}{2} = \frac{n(n-1)}{2}\), so</p>
+<p>\(\operatorname{Var}\!\left(\sum_i X_i\right) = n\sigma^2 + 2 \times \dfrac{n(n-1)}{2}\rho\sigma^2 = n\sigma^2\bigl[1 + (n-1)\rho\bigr]\),</p>
+<p>and dividing by \(n^2\): \(\operatorname{Var}(\bar{X}) = \dfrac{\sigma^2}{n}\bigl[1 + (n-1)\rho\bigr]\). Setting \(\rho = 0\) recovers \(\sigma^2/n\) ✓.</p>
+<p><em>(a) True standard error.</em> Inflation factor \(1 + 49(0.3) = 1 + 14.7 = 15.7\). Then</p>
+<p>\(\operatorname{Var}(\bar{X}) = \dfrac{4}{50} \times 15.7 = 0.08 \times 15.7 = 1.256\), so \(\operatorname{SE} = \sqrt{1.256} = 1.120714\).</p>
+<p><em>(b) The naive report.</em> Assuming independence gives \(\dfrac{2}{\sqrt{50}} = 0.282843\) — understating the true standard error by a factor of \(\sqrt{15.7} = 3.962\).</p>
+<p><em>(c) Effective sample size.</em> The \(n\) that would give the true variance under independence solves \(\sigma^2/n_{\text{eff}} = 1.256\), so \(n_{\text{eff}} = 4/1.256 = 3.185\), which equals \(n/[1 + (n-1)\rho] = 50/15.7\) ✓. Fifty correlated observations carry the information of about three independent ones.</p>
+<p><em>(d) The limit \(\rho \to 1\).</em> The factor tends to \(1 + (n-1) = n\), so \(\operatorname{Var}(\bar{X}) \to \sigma^2\) and \(n_{\text{eff}} \to 1\). That is exactly right: perfectly correlated observations are copies of one another, so averaging \(n\) of them removes no noise whatsoever and the sample of \(n\) is worth a single observation. The formula also shows the floor on \(\rho\): for the variance to stay non-negative, \(\rho \geq -1/(n-1)\) — observations cannot all be strongly negatively correlated with each other at once.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-statistical-inference" data-subject="statistics">
+<script type="application/json">
+{
+  "id": "fc-statistical-inference-l01-check",
+  "title": "Confidence check: sampling distributions and the CLT",
+  "questions": [
+    { "type": "mc",
+      "q": "What exactly is a sampling distribution?",
+      "choices": ["The distribution of a statistic across all the samples that might have been drawn", "The distribution of the individual observations in one sample", "The distribution of the population from which the sample was drawn", "The distribution of the errors made when the sample was collected"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "notation-misread", "probability-misinterpretation"],
+      "explain": "A statistic is a function of the data, so before the data arrive it is a random variable; its distribution — induced by the randomness of which sample you happen to get — is the sampling distribution. It is not the histogram of one sample's values (that estimates the population distribution), not the population distribution itself (which describes individual observations), and not a distribution of measurement mistakes. The distinction has teeth: the population spread of the die example was \\(\\sigma = 1.7078\\) while the sampling distribution of the mean of 36 rolls had spread \\(0.2846\\)." },
+    { "type": "numeric",
+      "q": "A population has standard deviation \\(\\sigma = 20\\). What is the standard error of the mean of a random sample of \\(n = 25\\)?",
+      "answer": 4, "tolerance": 0.01,
+      "pattern": "units-scaling",
+      "explain": "\\(\\operatorname{SE}(\\bar{X}) = \\sigma/\\sqrt{n} = 20/\\sqrt{25} = 20/5 = 4\\). Answering 20 quotes the spread of individual observations, which is the units-scaling trap; answering 0.8 divides by \\(n\\) rather than \\(\\sqrt{n}\\), which comes from forgetting that the scaling rule for variance squares the constant: \\(\\operatorname{Var}(\\bar{X}) = \\sigma^2/n = 400/25 = 16\\), and the standard error is its square root." },
+    { "type": "mc",
+      "q": "Which statement is the content of the Central Limit Theorem, as opposed to the law of large numbers?",
+      "choices": ["The standardised sample mean \\((\\bar{X}-\\mu)/(\\sigma/\\sqrt{n})\\) has a distribution converging to \\(N(0,1)\\)", "The sample mean converges to the population mean as \\(n\\) grows", "The observations become normally distributed once \\(n\\) exceeds about 30", "The sample variance converges to the population variance"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "probability-misinterpretation", "notation-misread"],
+      "explain": "The law of large numbers is the statement that \\(\\bar{X}\\) concentrates on \\(\\mu\\) — a claim about location, provable from Chebyshev in two lines. The CLT is a claim about shape at the \\(1/\\sqrt{n}\\) scale: magnify the deviation \\(\\bar{X} - \\mu\\) by \\(\\sqrt{n}/\\sigma\\) and the resulting distribution stabilises at the standard normal. The third option is the most damaging misreading in the subject: the observations keep the population's distribution forever, however large \\(n\\) becomes, and only the average is squeezed towards normality." },
+    { "type": "numeric",
+      "q": "A fair six-sided die (\\(\\mu = 3.5\\), \\(\\sigma^2 = 35/12\\)) is rolled 36 times. What is the standard deviation of the sample mean, to 4 decimal places?",
+      "answer": 0.2846, "tolerance": 0.005,
+      "pattern": "units-scaling",
+      "explain": "\\(\\operatorname{Var}(\\bar{X}) = \\sigma^2/n = (35/12)/36 = 35/432 = 0.081019\\), so the standard deviation is \\(\\sqrt{0.081019} = 0.284638\\). Cross-check by the \\(\\sqrt{n}\\) law: a single roll has \\(\\sigma = \\sqrt{35/12} = 1.707825\\), and \\(1.707825/6 = 0.284638\\) ✓. Answering 1.7078 reports the spread of one roll; answering 0.0810 stops at the variance and forgets to take the square root." },
+    { "type": "mc",
+      "q": "Which situation makes the CLT-based normal approximation for \\(\\bar{X}\\) UNRELIABLE, even with \\(n = 200\\)?",
+      "choices": ["Observations are drawn from a Cauchy-type population with infinite variance, or are strongly positively correlated", "The population is discrete rather than continuous", "The population mean is negative", "The sample happens to contain no repeated values"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "notation-misread"],
+      "explain": "The theorem's hypotheses are independence, identical distribution and FINITE variance. Infinite variance breaks it outright — a Cauchy sample mean has the same distribution as a single observation for every \\(n\\) — and positive correlation inflates the true variance by the factor \\(1 + (n-1)\\rho\\), so the reported precision is fictitious even though the point estimate stays unbiased. Discreteness is no obstacle at all (the die and the binomial are both discrete and both approximate well, with a continuity correction), a negative mean is irrelevant, and repeated values carry no information about the hypotheses." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"A statistic computed from data is a random variable, because a different sample would have produced a different value, and its distribution over repeated samples is the sampling distribution — that object is what every confidence interval and every p-value is a statement about. For the sample mean of independent, identically distributed observations, linearity of expectation gives \(E[\bar{X}] = \mu\) and the scaling and additivity rules for variance give \(\operatorname{Var}(\bar{X}) = \sigma^2/n\), so the standard error is \(\sigma/\sqrt{n}\) — four times the data for half the uncertainty. The law of large numbers follows from that variance formula through Chebyshev's inequality: the spread of the mean goes to zero, so the mean concentrates on the parameter. The Central Limit Theorem is a different and sharper statement — it says that if you magnify the deviation by \(\sqrt{n}/\sigma\), the distribution you see converges to a standard normal, whatever the population's shape, provided the variance is finite. What it does not say is that the data become normal, and it is not licensed by \(n \geq 30\): the skewness of the sample mean is the population skewness over \(\sqrt{n}\), so a heavily skewed population still shows visible asymmetry at \(n = 30\), and a Cauchy population, having no finite variance, never converges at all."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#var-engine">Value-at-Risk engine with a Kupiec backtest</a> project is this lesson applied to risk: the count of days on which losses exceed the VaR threshold is a sum of Bernoulli indicators, its sampling distribution is binomial, and the Kupiec test asks whether the observed count sits plausibly within that distribution — with the normal approximation deliberately avoided in the tail, for the reason set out in practice question 3. The <a href="../../../projects.html#strategy-backtest">trading-strategy backtest</a> project runs into the applied example head on: any backtest reports an average return, and the honest version reports its standard error and admits how many years would be needed to separate the strategy from luck.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-02-estimators-properties.html">Estimators and their properties</a> — bias, variance, the mean-squared-error decomposition derived, consistency, efficiency, and a proof of why the sample variance divides by \(n-1\). The <a href="../statistical-inference.html">module hub</a> holds the overview, the checklist and the problem sets. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>statistics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="fc-statistical-inference-l01">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

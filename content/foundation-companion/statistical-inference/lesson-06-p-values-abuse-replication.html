@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P-values, their abuse, and the replication crisis — EFDS Companion</title>
+<meta name="description" content="The exact definition of a p-value and the six things it is not, why p is uniform under the null, the positive-predictive-value calculation, family-wise error with Bonferroni and Holm, the false discovery rate and Benjamini–Hochberg worked in full, p-hacking and the garden of forking paths simulated, pre-registration, effect sizes, and the factor-zoo cautionary tale in finance.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/statistical-inference/lesson-06-p-values-abuse-replication" data-page-title="P-values, abuse and replication" data-crumbs="Foundation companion|foundation.html;Statistical inference|content/foundation-companion/statistical-inference.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>P-values, their abuse, and the replication crisis</h1>
+
+<h2>Learning objective</h2>
+<p>State the exact definition of a p-value and prove the property that gives it meaning — uniformity under the null — then name and refute the six things it is routinely mistaken for. Quantify what happens when many tests are run: family-wise error rates, the Bonferroni correction derived from the union bound, Holm's improvement, and the false discovery rate with Benjamini–Hochberg worked line by line. Simulate p-hacking and the garden of forking paths, compute how the probability that a "significant" finding is true depends on the prior plausibility and the power, and apply the whole apparatus to the cautionary case that matters most for your degree: the factor zoo and backtest overfitting in finance.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson deepens the plan topic <strong>statistics</strong> at the level where it becomes research practice, and it draws on <strong>probability</strong> for every multiplicity calculation (the union bound, order statistics, the binomial count of false positives). It builds directly on <a href="lesson-05-hypothesis-testing-power.html">lesson 5</a>'s testing machinery and <a href="lesson-04-confidence-intervals.html">lesson 4</a>'s intervals, and it is the statistical foundation of the research-design material in <a href="../../year-3/final-project-questions-and-methods.html">Final Project: Questions and Methods</a> and of every claim you will make in <strong>econometrics</strong> and <strong>quant-finance-applications</strong>. The <a href="../statistical-inference.html">module hub</a> holds the overview and formula sheet.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>The p-value is the most widely reported and most widely misunderstood number in empirical economics and finance. Three concrete reasons to master it rather than to recite it. First, <em>your own project</em>: an examiner who sees a dissertation reporting twenty regressions and celebrating the two that reached \(p < 0.05\) knows, and will say, that the expected number of such results under no effect at all is one. Second, <em>reading the literature</em>: since the mid-2010s replication programmes in psychology, medicine and economics have found that a substantial share of published findings do not reproduce, and the statistical mechanisms behind that — selection on significance, low power, flexible analysis, publication bias — are all computable, not merely deplorable. Third, <em>finance specifically</em>: hundreds of "factors" predicting stock returns have been published, and the multiple-testing arithmetic in this lesson shows why a conventional \(t = 2\) threshold is far too weak a filter when the search has ranged over thousands of candidates. The simulation below finds an in-sample annualised Sharpe ratio of 0.92 with \(t = 2.92\) from 200 strategies that are, by construction, pure noise. If you take one habit from this module, take this one: before believing a number, ask how many numbers were looked at.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-05-hypothesis-testing-power.html">Lesson 5: hypothesis testing and power</a> — rejection regions, size, power and the two error types. Assumed on every line.</li>
+<li><a href="lesson-04-confidence-intervals.html">Lesson 4: confidence intervals</a> — the duality of tests and intervals, and why width carries information the verdict does not.</li>
+<li><a href="../probability.html">Probability foundations</a> at level 3 — conditional probability and Bayes' rule are used directly in the positive-predictive-value calculation.</li>
+<li><a href="lesson-01-sampling-distributions-clt.html">Lesson 1: sampling distributions and the CLT</a> — the null distribution whose tail area a p-value is.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-statistical-inference-l06"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A p-value answers one narrow question: <em>if the null hypothesis were true, how surprising would data like mine be?</em> "Surprising" is made precise as "far out in the tail", and "data like mine" means "at least as extreme as mine, measured by the test statistic". So the p-value is a tail area under the null distribution, and nothing else. A small p-value says the observed data sit somewhere the null model rarely goes.</p>
+<p>What makes this useful is a property worth holding onto: when the null is true, the p-value is equally likely to be anywhere in \([0,1]\). It is uniform. That is the guarantee behind the whole apparatus — it means \(\mathbb{P}(p \le 0.05) = 0.05\) exactly when nothing is going on, which is why \(p \le 0.05\) can serve as a rejection rule with a 5% error rate. It also means that a p-value of 0.04 is not "almost proof"; under a true null it is an ordinary occurrence that arrives once every twenty-five attempts.</p>
+<p>The abuse follows from that last sentence, and it is arithmetic rather than dishonesty. Run twenty independent tests on nothing at all and the chance that at least one comes in under 0.05 is \(1 - 0.95^{20} = 0.6415\) — better than even odds of a "discovery". Analyse one dataset twenty different defensible ways and the same arithmetic applies, even though you only ever ran one test in your own mind: this is the <em>garden of forking paths</em>, and it is why an analysis plan written afterwards feels honest and is not. Add publication: a literature that prints significant findings and files away null ones is a literature reporting the extreme tail of a distribution and calling it the centre. None of this requires anyone to lie. It requires only that decisions were made after the data were seen, and that the successes were counted while the attempts were not.</p>
+<p>The repairs are of three kinds, and this lesson works through all three. Make the threshold stricter when you run many tests (family-wise control: Bonferroni, Holm). Change what you control from "any false positive" to "the share of your discoveries that are false" (false discovery rate: Benjamini–Hochberg). Or remove the flexibility that creates the problem — decide the analysis before the data exist (pre-registration), and report magnitudes with intervals rather than verdicts.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>P-value.</strong> Let \(T\) be a test statistic with observed value \(t_{\text{obs}}\), and let \(T_0\) denote the statistic's distribution under the null hypothesis. The <strong>p-value</strong> is</p>
+$$p = \mathbb{P}\bigl(T_0 \text{ at least as extreme as } t_{\text{obs}}\bigr),$$
+<p>with "extreme" fixed by the alternative: \(\mathbb{P}(T_0 \ge t_{\text{obs}})\) for an upper one-sided alternative, \(\mathbb{P}(T_0 \le t_{\text{obs}})\) for a lower one, and \(\mathbb{P}(|T_0| \ge |t_{\text{obs}}|)\) for a two-sided one. Equivalently: the p-value is the smallest significance level at which the observed data would lead to rejection of \(H_0\).</p>
+<p><strong>Uniformity under the null.</strong> If \(T_0\) has a continuous cumulative distribution function \(F\), then the p-value satisfies \(p \sim \mathrm{Uniform}(0,1)\) when \(H_0\) is true (proved below). Consequently \(\mathbb{P}(p \le \alpha \mid H_0) = \alpha\), which is what licenses "reject when \(p \le \alpha\)" as a level-\(\alpha\) test. For discrete statistics the relation becomes \(\mathbb{P}(p \le \alpha \mid H_0) \le \alpha\) — conservative rather than exact.</p>
+<p><strong>Family-wise error rate (FWER).</strong> For a family of \(m\) tests, \(\mathrm{FWER} = \mathbb{P}(\text{at least one true null is rejected})\). For \(m\) independent tests each at level \(\alpha\) with all nulls true, \(\mathrm{FWER} = 1 - (1-\alpha)^m\).</p>
+<p><strong>False discovery rate (FDR).</strong> Writing \(V\) for the number of true nulls rejected and \(R\) for the total number rejected, \(\mathrm{FDR} = \mathbb{E}\bigl[V/R\bigr]\) (with \(V/R\) defined as 0 when \(R = 0\)): the expected <em>proportion</em> of the declared discoveries that are false, rather than the probability of making any error at all.</p>
+<p><strong>Positive predictive value (PPV).</strong> The probability that a rejected null is actually false. By Bayes' rule, with prior probability \(\pi_1\) that a tested hypothesis is true, power \(1-\beta\) and level \(\alpha\),</p>
+$$\mathrm{PPV} = \mathbb{P}(H_1 \mid \text{reject}) = \frac{\pi_1 (1-\beta)}{\pi_1(1-\beta) + (1-\pi_1)\alpha} .$$
+<p><strong>Effect size.</strong> A measure of magnitude in interpretable units, independent of sample size: a difference in means in the data's own units, a standardised difference \(d = (\bar{x}_1 - \bar{x}_2)/s\), an annualised Sharpe ratio, an \(R^2\). A p-value confounds magnitude with sample size; an effect size does not.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for this lesson's machinery whenever the number of things looked at exceeds the number of things reported. The signals are concrete. <strong>Many tests at once:</strong> a table of twenty coefficients, a screen across hundreds of assets, a grid of model specifications, subgroup analyses ("the effect is present among small firms in the second half of the sample"). <strong>Flexible analysis:</strong> a choice of outcome variable, of winsorisation rule, of lag length, of sample period, of control set, made after seeing what the data do. <strong>Sequential looking:</strong> checking whether the result is significant yet and continuing to collect if not. <strong>Selection at publication:</strong> a literature in which almost every published estimate is significant, which is arithmetically impossible if the studies had realistic power. <strong>Very large \(n\):</strong> where any deviation reaches significance and the p-value has stopped carrying information about importance. When you see any of these, the correct response is not to distrust the field but to compute: how many comparisons, what threshold does that require, and what is the prior plausibility of the claim? Those three numbers usually settle the matter.</p>
+
+<h2>Formula and method — reading and reporting a p-value honestly</h2>
+<div class="box method">
+<ol>
+<li><strong>State the null, the statistic and the tail</strong> before computing anything. A p-value is meaningless without the model whose tail it is.</li>
+<li><strong>Count the comparisons</strong> actually made — including the ones abandoned, the specifications tried, the subgroups examined and the outcomes considered. This number, \(m\), is the one that decides everything that follows.</li>
+<li><strong>Choose the error criterion.</strong> Family-wise (no false positives at all — confirmatory work, regulatory decisions) or false discovery rate (a tolerable share of false leads — screening, exploratory work). Say which, and why.</li>
+<li><strong>Apply the correction:</strong> Bonferroni \(\alpha/m\) as a conservative default; Holm's step-down for uniformly more power at the same FWER; Benjamini–Hochberg for FDR control at level \(q\).</li>
+<li><strong>Report the effect size and its confidence interval first</strong>, the p-value second. The interval carries the magnitude and the precision; the p-value carries one bit.</li>
+<li><strong>Report the power</strong> against the effect size that would have mattered, especially when nothing was significant (lesson 5).</li>
+<li><strong>Declare the search.</strong> State how many specifications were run and how the reported one was chosen; if the analysis was decided after seeing the data, say so and label the finding exploratory.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A researcher runs 20 independent tests on data where every null hypothesis is true, each at the 5% level. (a) What is the expected number of significant results? (b) What is the probability of at least one? (c) What Bonferroni threshold controls the family-wise error rate at 5%, and what family-wise rate does it actually deliver?</p>
+<details><summary>Check your answer</summary><div>
+<p><em>(a) Expected number.</em> Each test rejects with probability 0.05 independently, so the count is \(\mathrm{Binomial}(20,\,0.05)\) with mean \(20 \times 0.05 = 1\). One "discovery" is the <em>expected</em> outcome of running twenty tests on nothing.</p>
+<p><em>(b) At least one.</em> \(1 - \mathbb{P}(\text{none}) = 1 - 0.95^{20} = 1 - 0.358486 = 0.641514\), about 64%.</p>
+<p><em>(c) Bonferroni.</em> Threshold \(\alpha/m = 0.05/20 = 0.0025\) per test. Actual family-wise rate: \(1 - (1 - 0.0025)^{20} = 1 - 0.951170 = 0.048830\), a little under the 5% target — Bonferroni is slightly conservative because the union bound it rests on ignores the overlap between error events.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Why the p-value is uniform under the null — the proof, and what it licenses</h2>
+<p>The uniformity property is quoted more often than proved, and the proof is three lines that explain what a p-value <em>is</em>.</p>
+<p><em>Set-up.</em> Let the test statistic \(T\) have a continuous, strictly increasing cumulative distribution function \(F\) under \(H_0\), and take an upper-tailed test, so \(p = \mathbb{P}(T_0 \ge t) = 1 - F(t)\) when \(t\) is observed. Written as a random variable, \(P = 1 - F(T)\).</p>
+<p><em>Step 1 — compute the cdf of \(P\).</em> For any \(u \in (0,1)\),</p>
+$$\mathbb{P}(P \le u) = \mathbb{P}\bigl(1 - F(T) \le u\bigr) = \mathbb{P}\bigl(F(T) \ge 1 - u\bigr) ,$$
+<p>where the second equality rearranges the inequality and reverses its direction, because multiplying by \(-1\) flips the sense.</p>
+<p><em>Step 2 — invert \(F\).</em> Since \(F\) is strictly increasing it has an inverse and applying \(F^{-1}\) preserves the direction:</p>
+$$\mathbb{P}\bigl(F(T) \ge 1-u\bigr) = \mathbb{P}\bigl(T \ge F^{-1}(1-u)\bigr) = 1 - F\bigl(F^{-1}(1-u)\bigr) = 1 - (1-u) = u .$$
+<p><em>Step 3 — read the conclusion.</em> \(\mathbb{P}(P \le u) = u\) for all \(u \in (0,1)\), which is the definition of the \(\mathrm{Uniform}(0,1)\) distribution. \(\blacksquare\) (This is the probability-integral transform, the same result that makes inverse-transform sampling work.)</p>
+<p><em>What follows.</em> Three consequences, each doing real work later. <strong>(i)</strong> \(\mathbb{P}(p \le 0.05 \mid H_0) = 0.05\), so the rule "reject when \(p \le \alpha\)" is a level-\(\alpha\) test — the p-value's entire claim to authority. <strong>(ii)</strong> Under the null, every value of \(p\) is as likely as every other: \(p = 0.04\) and \(p = 0.94\) are equally ordinary. A p-value near the threshold is therefore not "nearly significant" evidence; it is one of the twenty-five values in a hundred that a true null produces below 0.04. <strong>(iii)</strong> A histogram of p-values from many tests is diagnostic: flat means nothing is going on, a spike near zero means real effects are present, and — the tell-tale of a distorted literature — a bump immediately below 0.05 with a hole above it means selection has been at work.</p>
+<p><em>The discrete caveat.</em> When the statistic is discrete (a binomial count, as in lesson 5's VaR backtest), \(F\) jumps and the argument gives only \(\mathbb{P}(p \le \alpha \mid H_0) \le \alpha\). Tests on counts are therefore conservative: their real size is below the nominal one, which costs power. That is a defect worth knowing about, not a licence to nudge the threshold.</p>
+
+<h2>The six things a p-value is not</h2>
+<p>Each of the following is a claim you will read in published work, sometimes in textbooks. Each is false, and each has a short refutation.</p>
+<p><strong>1. It is not the probability that the null hypothesis is true.</strong> The p-value is computed <em>assuming</em> \(H_0\); it is \(\mathbb{P}(\text{data} \mid H_0)\)-shaped, not \(\mathbb{P}(H_0 \mid \text{data})\)-shaped. Conditional probabilities do not commute — the probability of a positive test given disease is not the probability of disease given a positive test — and converting one to the other requires a prior, which the p-value does not have. The PPV calculation below does the conversion properly and produces answers that are often shocking: at a prior plausibility of 10% and power 0.80, a "significant at 5%" result is true only 64% of the time.</p>
+<p><strong>2. It is not the probability that the result arose by chance.</strong> This phrasing is reading 1 in disguise; "arose by chance" means "the null is true", so the sentence asserts \(\mathbb{P}(H_0 \mid \text{data})\) again. The p-value's conditioning runs the other way.</p>
+<p><strong>3. \(1-p\) is not the probability that the alternative is true</strong>, nor the probability that the effect is real. It is one minus a tail area under one particular model, and it involves no information at all about the alternative — indeed the p-value can be computed without ever specifying what \(H_1\) says, which is precisely why it cannot say anything about \(H_1\)'s probability.</p>
+<p><strong>4. It is not a measure of effect size or of importance.</strong> The p-value confounds magnitude with sample size: \(p\) depends on \(\delta\sqrt{n}/\sigma\), so a negligible \(\delta\) with enormous \(n\) and a large \(\delta\) with small \(n\) can deliver the same p-value. A comparison of two groups of 500,000 observations rejects a difference of \(0.004\) standard deviations at \(p = 0.0455\) — a difference no decision would ever turn on. Conversely, lesson 5's 64-month test misses a genuine 0.5-point-per-month edge five times in six. Report the effect size; the p-value cannot substitute for it.</p>
+<p><strong>5. It is not the probability that the result will replicate.</strong> Replication probability depends on the true effect size and the replication's power, neither of which is in the p-value. A study finding \(p = 0.05\) with low power will typically replicate far less often than intuition suggests, because the original estimate is inflated by the very selection that made it significant — the "winner's curse" of the next section.</p>
+<p><strong>6. A p-value above 0.05 is not evidence that the null is true.</strong> Failing to reject is compatible with a wide range of effects, as lesson 5's duality shows: the 95% interval is exactly the set of nulls not rejected. "No significant difference" from an underpowered study is a statement about the study, not about the world. The correct response to \(p = 0.31\) is to report the interval and the power, not to declare equivalence.</p>
+<p>A seventh confusion is worth naming because it drives publication practice: the threshold 0.05 is a <em>convention</em>, chosen for convenience in the 1920s, and there is nothing in the mathematics that distinguishes 0.049 from 0.051. Treating the boundary as a truth-detector converts a continuous measure of surprise into a binary verdict, and every distortion in this lesson depends on that conversion being taken seriously.</p>
+
+<h2>How often is a "significant" finding true? The PPV calculation</h2>
+<p>The question every reader actually wants answered is not "how surprising are these data under the null?" but "how likely is this claim to be right?" That question has an answer, and it needs one extra input the p-value does not contain: how plausible the claim was beforehand.</p>
+<p><em>Set-up.</em> Imagine a field in which a proportion \(\pi_1\) of the hypotheses tested are genuinely true. Each test has level \(\alpha\) and power \(1-\beta\). Consider 1,000 hypotheses with \(\pi_1 = 0.10\), \(\alpha = 0.05\), \(1-\beta = 0.80\).</p>
+<table>
+<thead><tr><th></th><th>\(H_1\) true (100)</th><th>\(H_0\) true (900)</th><th>Total</th></tr></thead>
+<tbody>
+<tr><th>Significant</th><td>\(100 \times 0.80 = 80\)</td><td>\(900 \times 0.05 = 45\)</td><td>125</td></tr>
+<tr><th>Not significant</th><td>20</td><td>855</td><td>875</td></tr>
+</tbody>
+</table>
+<p><em>The calculation.</em> Among the 125 significant findings, 80 are real:</p>
+$$\mathrm{PPV} = \frac{80}{125} = \frac{\pi_1(1-\beta)}{\pi_1(1-\beta) + (1-\pi_1)\alpha} = \frac{0.10 \times 0.80}{0.10 \times 0.80 + 0.90 \times 0.05} = \frac{0.080}{0.080 + 0.045} = 0.64 .$$
+<p>Even in this well-behaved field — 80% power, an honest 5% level, no p-hacking, no publication bias — <strong>36% of the published significant findings are false</strong>. Now vary the inputs, holding \(\alpha = 0.05\):</p>
+<table>
+<thead><tr><th>Prior \(\pi_1\)</th><th>Power</th><th>PPV</th><th>Reading</th></tr></thead>
+<tbody>
+<tr><td>0.50</td><td>0.80</td><td>0.9412</td><td>Well-motivated hypotheses, well-powered tests</td></tr>
+<tr><td>0.10</td><td>0.80</td><td>0.6400</td><td>Ordinary exploratory field</td></tr>
+<tr><td>0.10</td><td>0.35</td><td>0.4375</td><td>Same field, realistically underpowered</td></tr>
+<tr><td>0.02</td><td>0.80</td><td>0.2462</td><td>Wide screening (genomics, factor mining)</td></tr>
+</tbody>
+</table>
+<p><em>Three readings.</em> <strong>(i)</strong> Low power is not only a Type II problem: it lowers the numerator, so it corrupts the positive findings as well as losing the negative ones. A field of underpowered studies produces mostly false positives even with perfect integrity. <strong>(ii)</strong> Prior plausibility does real work, which is why "surprising" findings should be held to a higher evidential standard, and why the reflexive complaint "you are letting your priors in" misses that the alternative is letting them in silently. <strong>(iii)</strong> To reach a PPV of 0.80 in the \(\pi_1 = 0.05\), power-0.80 field you would need \(\alpha = 0.0105\) — checking: \(0.05 \times 0.8/(0.05 \times 0.8 + 0.95 \times 0.010526) = 0.040/(0.040 + 0.010) = 0.80\) ✓. That is roughly the arithmetic behind proposals to move the default threshold from 0.05 to 0.005.</p>
+<p><em>A bound that needs no prior.</em> There is also a purely evidential answer. For a two-sided test of a point null, the smallest Bayes factor consistent with an observed p-value (over a wide class of alternatives) is \(-e\,p\ln p\) for \(p < 1/e\). At \(p = 0.05\) that bound is \(-2.71828 \times 0.05 \times \ln(0.05) = 0.40716\): even at its most favourable, a \(p = 0.05\) result shifts the odds against the null by a factor of only about 2.5, and starting from even prior odds leaves \(\mathbb{P}(H_0 \mid \text{data}) \ge 0.2893\). At \(p = 0.01\) the bound gives 0.12518 and \(\mathbb{P}(H_0) \ge 0.1113\). "Significant at 5%" is weak evidence by any accounting.</p>
+
+<h2>Multiple testing: family-wise error, Bonferroni and Holm</h2>
+<p>The checkpoint computed the damage: 20 independent tests at 5% on true nulls give a 64% chance of at least one false positive. Tabulating the general formula \(\mathrm{FWER} = 1 - (1-\alpha)^m\):</p>
+<table>
+<thead><tr><th>\(m\) tests</th><th>1</th><th>5</th><th>10</th><th>20</th><th>50</th><th>100</th></tr></thead>
+<tbody><tr><th>\(\mathbb{P}\)(at least one false positive)</th><td>0.0500</td><td>0.2262</td><td>0.4013</td><td>0.6415</td><td>0.9231</td><td>0.9941</td></tr></tbody>
+</table>
+<p>By 100 tests a false positive is close to certain. Two corrections control this.</p>
+<p><strong>Bonferroni, derived.</strong> Test each hypothesis at level \(\alpha/m\). The proof is one application of the union bound (Boole's inequality), and it requires no independence assumption at all. Let \(A_i\) be the event that true null \(i\) is rejected, and let \(m_0 \le m\) be the number of true nulls. Then</p>
+$$\mathrm{FWER} = \mathbb{P}\left(\bigcup_{i=1}^{m_0} A_i\right) \;\le\; \sum_{i=1}^{m_0} \mathbb{P}(A_i) \;=\; m_0 \cdot \frac{\alpha}{m} \;\le\; \alpha . \qquad \blacksquare$$
+<p>The first inequality is the union bound — the probability of a union never exceeds the sum of the probabilities, with equality only when the events are disjoint — and the second uses \(m_0 \le m\). Because the bound ignores overlap, Bonferroni is conservative: at \(m = 20\), \(\alpha = 0.05\), the realised FWER for independent tests is \(1 - (1 - 0.0025)^{20} = 0.04883\) rather than 0.05, and the conservatism grows when the tests are positively correlated (as regression coefficients on overlapping samples always are). The cost is power: a test at level 0.0025 requires \(|z| > 3.02334\) instead of \(1.95996\).</p>
+<p><strong>Holm's step-down, which dominates it.</strong> Order the p-values \(p_{(1)} \le p_{(2)} \le \dots \le p_{(m)}\). Compare \(p_{(1)}\) with \(\alpha/m\), \(p_{(2)}\) with \(\alpha/(m-1)\), and in general \(p_{(k)}\) with \(\alpha/(m-k+1)\); reject in order and stop at the first failure, retaining all remaining hypotheses. Holm controls FWER at \(\alpha\) under the same no-assumptions conditions as Bonferroni and rejects at least as much, always — the first comparison is identical and every later threshold is larger. There is no situation in which Bonferroni should be preferred to Holm on statistical grounds; Bonferroni survives because it is one division.</p>
+
+<h2>The false discovery rate and Benjamini–Hochberg</h2>
+<p>Family-wise control asks for a guarantee against <em>any</em> false positive. For a screening exercise — 5,000 genes, 300 candidate factors, 40 model specifications — that guarantee is far stronger than needed and destroys power. Benjamini and Hochberg's 1995 proposal changed the target: control the expected <em>proportion</em> of the discoveries that are false.</p>
+<p><strong>The procedure.</strong> Order the p-values \(p_{(1)} \le \dots \le p_{(m)}\). Find the largest \(k\) such that</p>
+$$p_{(k)} \;\le\; \frac{k}{m}\,q ,$$
+<p>and reject the hypotheses corresponding to \(p_{(1)}, \dots, p_{(k)}\). This controls the FDR at level \(q\) for independent (and certain positively dependent) test statistics.</p>
+<p><em>Worked example.</em> Ten strategies are tested against a zero-return null, producing these p-values, sorted, with \(q = 0.10\) and \(m = 10\):</p>
+<table>
+<thead><tr><th>\(k\)</th><th>\(p_{(k)}\)</th><th>\(kq/m\)</th><th>\(p_{(k)} \le kq/m\)?</th><th>Bonferroni \(0.05/10 = 0.005\)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.0001</td><td>0.010</td><td>yes</td><td>reject</td></tr>
+<tr><td>2</td><td>0.0042</td><td>0.020</td><td>yes</td><td>reject</td></tr>
+<tr><td>3</td><td>0.0110</td><td>0.030</td><td>yes</td><td>—</td></tr>
+<tr><td>4</td><td>0.0180</td><td>0.040</td><td>yes</td><td>—</td></tr>
+<tr><td>5</td><td>0.0270</td><td>0.050</td><td>yes</td><td>—</td></tr>
+<tr><td>6</td><td>0.0400</td><td>0.060</td><td>yes</td><td>—</td></tr>
+<tr><td>7</td><td>0.0510</td><td>0.070</td><td>yes</td><td>—</td></tr>
+<tr><td>8</td><td>0.1300</td><td>0.080</td><td>no</td><td>—</td></tr>
+<tr><td>9</td><td>0.4200</td><td>0.090</td><td>no</td><td>—</td></tr>
+<tr><td>10</td><td>0.7600</td><td>0.100</td><td>no</td><td>—</td></tr>
+</tbody>
+</table>
+<p>The largest \(k\) passing the test is \(k = 7\), so Benjamini–Hochberg rejects the seven smallest p-values — including \(p_{(7)} = 0.0510\), which is above 0.05 in isolation. Bonferroni at \(\alpha = 0.05\) rejects only two. Holm at \(\alpha = 0.05\) rejects two as well: \(p_{(1)} = 0.0001 \le 0.05/10 = 0.005\) ✓, \(p_{(2)} = 0.0042 \le 0.05/9 = 0.005556\) ✓, \(p_{(3)} = 0.0110 > 0.05/8 = 0.00625\) ✗ — stop.</p>
+<p><em>What the difference means.</em> Bonferroni and Holm are saying "we will tolerate a 5% chance of even one mistake in this whole family". Benjamini–Hochberg is saying "of the strategies we take forward, we expect at most 10% to be duds" — a sensible target when the discoveries are leads to be investigated further rather than final claims. Note also the step-up logic: rejection of \(p_{(7)}\) is licensed by the <em>company it keeps</em>, since six other small p-values make the presence of real effects credible. That is a feature, and it is why FDR methods are standard in genomics and increasingly in quantitative finance research.</p>
+<p><em>Choosing between them.</em> Confirmatory or high-stakes work with few hypotheses — Holm. Screening or exploratory work with many — Benjamini–Hochberg, with \(q\) chosen by how costly a false lead is. Either way, the number \(m\) must be the number of tests actually performed, and that is where the next section's problem begins.</p>
+</div>
+
+<h2>Central worked example — one p-value, correctly read</h2>
+<p><strong>A researcher tests whether a momentum signal earns a non-zero mean monthly excess return. Ten years of data give \(n = 120\), \(\bar{x} = 0.62\) percentage points and \(s = 3.40\) percentage points. Compute the p-value, state precisely what it means, and then state what it does not mean.</strong></p>
+<p><em>Step 1 — the null and the statistic.</em> \(H_0: \mu = 0\) against \(H_1: \mu \neq 0\), two-sided. \(\sigma\) is estimated from the sample, so by the branch rule of <a href="lesson-04-confidence-intervals.html">lesson 4</a> the statistic is \(t\) with \(n - 1 = 119\) degrees of freedom.</p>
+<p><em>Step 2 — compute.</em></p>
+$$\mathrm{se} = \frac{s}{\sqrt{n}} = \frac{3.40}{\sqrt{120}} = \frac{3.40}{10.95445} = 0.31038, \qquad t = \frac{0.62 - 0}{0.31038} = 1.99758 .$$
+$$p = \mathbb{P}\bigl(|t_{119}| \ge 1.99758\bigr) = 0.04804 .$$
+<p><em>Step 3 — what the number means, exactly.</em> If the signal truly had a zero mean monthly return, and if the returns were independent draws from a distribution close enough to normal, then samples of 120 months would produce a \(t\)-statistic at least this far from zero about 4.8% of the time. That is the entire content of \(p = 0.048\).</p>
+<p><em>Step 4 — what it does not mean.</em> It is not a 4.8% probability that the signal is worthless; that would require a prior. It is not a 95.2% probability that the signal works. It says nothing about how large the effect is. And it does not mean the finding will replicate — a fresh decade has its own noise, and this estimate has been selected for being large enough to reach the threshold.</p>
+<p><em>Step 5 — report what the reader needs.</em> The 95% confidence interval, using \(t_{119,\,0.975} = 1.98010\):</p>
+$$0.62 \pm 1.98010 \times 0.31038 = 0.62 \pm 0.61458 = (0.00542,\ 1.23458) \text{ percentage points per month,}$$
+<p>or \((0.065,\ 14.815)\) points per year. The effect size: \(0.62\) points a month is \(7.44\) points a year, a standardised effect of \(0.62/3.40 = 0.1824\) and an annualised Sharpe ratio of \(0.1824\sqrt{12} = 0.6317\). So the honest report is: "a point estimate of 7.4 percentage points a year, with an interval running from essentially nothing to about 15 points; significant at 5% but not at 1%." Everything a decision needs is in that sentence, and the p-value contributed the smallest part of it.</p>
+<p><em>Step 6 — the question that changes the answer.</em> Ask the researcher how many signals were tested before this one. If the answer is "this was the only one, specified in advance", the finding stands as described. If the answer is "twenty variants of momentum, and this was the best", then under a global null of no predictability the probability of seeing at least one \(p \le 0.05\) among twenty is \(0.6415\), the Bonferroni threshold is \(0.0025\), and \(p = 0.048\) is not evidence of anything. The data are identical in both cases. What differs is the search, and no statistic computed from the reported regression can reveal it.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>The momentum result above was in fact selected as the best of 20 candidate signals. (a) What p-value would it need to clear a Bonferroni-corrected 5% family-wise threshold? (b) What \(|t|\) does that correspond to in a large sample? (c) The researcher objects that the 20 signals are highly correlated with one another, so 20 is the wrong \(m\). Is the objection valid?</p>
+<details><summary>Check your answer</summary><div>
+<p><em>(a) Threshold.</em> \(\alpha/m = 0.05/20 = 0.0025\). The observed \(p = 0.048\) is nineteen times too large; the signal does not survive.</p>
+<p><em>(b) Critical value.</em> Two-sided, so the required quantile is \(z_{1 - 0.0025/2} = z_{0.99875} = 3.02334\). The observed \(t = 1.998\) falls well short. Note the practical implication: with a search over 20 candidates, the effective threshold has moved from \(|t| > 2\) to \(|t| > 3\).</p>
+<p><em>(c) Is the objection valid?</em> Partly, and in the direction of making Bonferroni conservative rather than wrong. Bonferroni controls FWER at or below \(\alpha\) for any dependence structure (the union bound assumes nothing), so it never fails to control; with positively correlated tests the effective number of independent comparisons is below 20 and the correction over-penalises. The honest responses are to use a method that accounts for dependence — Holm, Benjamini–Hochberg, or a bootstrap/permutation distribution of the maximum statistic across the 20 signals — not to abandon correction. Note also that "the signals are correlated" cuts the other way for interpretation: correlated signals are not 20 independent pieces of evidence either.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>P-hacking and the garden of forking paths, simulated</h2>
+<p>The multiplicity arithmetic above assumed the tests were <em>visible</em>. The serious version of the problem is that they usually are not. Two mechanisms, both simulated below.</p>
+<p><strong>Mechanism 1: many analyses, one report.</strong> Twenty candidate signals are tested; the best is written up. The write-up contains one test, so a reader applying no correction sees \(p = 0.03\) and believes the error rate is 3%. The realised procedure had a false-positive probability of 64%.</p>
+<p><strong>Mechanism 2: optional stopping.</strong> Data are collected, the test is run, and if the result is not yet significant more data are collected and the test is run again. Each look is a fresh opportunity to cross the threshold, and the crossings accumulate.</p>
+<p>Both are simulated below in pure Python, with normal draws built from <code>random.random()</code> by an explicit Box–Muller transform so the output reproduces exactly.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="24">import math, random
+
+def normals(k, rng):
+    out = []
+    while len(out) < k:
+        u1, u2 = rng.random(), rng.random()
+        r = math.sqrt(-2.0 * math.log(u1))
+        out.append(r * math.cos(2 * math.pi * u2))
+        out.append(r * math.sin(2 * math.pi * u2))
+    return out[:k]
+
+TRIALS, Z = 20000, 1.959964
+rng = random.Random(1988)
+
+# (1) Forking paths: 20 useless signals, report the best
+any_hit = 0
+for _ in range(TRIALS):
+    hit = False
+    for _ in range(20):                       # each signal: n = 100 observations, H0 true
+        s = normals(100, rng)
+        zstat = (sum(s) / 100) * math.sqrt(100)   # sigma known = 1
+        if abs(zstat) > Z: hit = True
+    if hit: any_hit += 1
+print("P(at least one of 20 useless signals significant) =", any_hit / TRIALS)
+
+# (2) Optional stopping: same data, tested after every 20 observations
+rng = random.Random(1988)
+stopped = 0
+for _ in range(TRIALS):
+    s = normals(100, rng)
+    for n in (20, 40, 60, 80, 100):
+        zstat = (sum(s[:n]) / n) * math.sqrt(n)
+        if abs(zstat) > Z:
+            stopped += 1
+            break
+print("P(reject somewhere while peeking 5 times)        =", stopped / TRIALS)</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>Expected output:</p>
+<pre class="expected-output">P(at least one of 20 useless signals significant) = 0.64285
+P(reject somewhere while peeking 5 times)        = 0.1373</pre>
+<p><em>Reading the results.</em> The first figure, 0.64285, matches the theoretical \(1 - 0.95^{20} = 0.641514\) to within simulation noise (whose standard error here is \(\sqrt{0.6415 \times 0.3585/20000} = 0.0034\)). The second, 0.1373, is the cost of five interim looks: a nominal 5% test has become a 13.7% test, and the researcher who stops as soon as significance appears has tripled the false-positive rate without running a single test incorrectly. Peeking more often makes it worse; peeking continuously with unlimited data makes rejection certain, since a random walk crosses any fixed boundary eventually. Sequential designs handle this properly with spending functions that allocate the error budget across looks — the point is that the correction exists and must be applied, not that interim analysis is forbidden.</p>
+<p><strong>The garden of forking paths.</strong> Both simulations assume the researcher consciously ran many tests. The subtler and more common case, named by Andrew Gelman and Eric Loken, is that the researcher ran <em>one</em> test — but would have run a different one had the data looked different. Winsorise at 1% or 5%? Exclude the crisis period or keep it? Use log returns or simple? Value-weight or equal-weight? Control for size, or size and value? Each fork is defensible, and choosing among them by looking at the data means the realised procedure is "report whichever branch gives \(p < 0.05\)", whose error rate is that of a multiple test even though only one test was ever computed. The researcher's honest report — "I ran one regression" — is true and the inference is still invalid. This is why the defence must be procedural rather than statistical: the branch has to be chosen before the data can influence the choice.</p>
+
+<h2>Pre-registration, and reporting that survives scrutiny</h2>
+<p>If the problem is that decisions are made after seeing the data, the remedy is to make them before. <strong>Pre-registration</strong> means depositing, in a time-stamped public registry, the hypotheses, the primary outcome, the sample size (with the power calculation of <a href="lesson-05-hypothesis-testing-power.html">lesson 5</a>), the inclusion rules, the exact specification and the analysis plan, before the data are collected or, for archival data, before they are examined. A <strong>registered report</strong> goes further: the journal reviews and accepts the design before results exist, so publication cannot depend on the outcome — which removes publication bias at the source rather than correcting for it afterwards.</p>
+<p>Pre-registration does not forbid exploration. It requires labelling. A pre-registered analysis is confirmatory and its p-values mean what they say; anything else is exploratory and is reported as hypothesis-generating, with the number of specifications explored declared. Splitting a paper into "pre-specified" and "exploratory" sections costs nothing and is what a careful referee looks for.</p>
+<p><em>What this looks like in a student project.</em> Four habits, all cheap. <strong>(i)</strong> Write the analysis plan into your project document before downloading the data, and date it — version control gives you the time-stamp for free. <strong>(ii)</strong> Hold out a test period from the start and do not look at it until the specification is fixed; in finance this is the difference between a backtest and a fitting exercise. <strong>(iii)</strong> Report every specification you ran, in an appendix table — a robustness table showing 12 specifications with 3 significant is far more credible than one showing 1 with 1 significant. <strong>(iv)</strong> Report estimates with intervals as the headline, p-values as supporting detail, and the power calculation whenever the conclusion is a null. Examiners of the <a href="../../year-3/final-project-report.html">final project report</a> read for exactly these signals.</p>
+
+<h2>Effect sizes, intervals, and the arithmetic of "significant"</h2>
+<p>A p-value depends on \(\delta\sqrt{n}/\sigma\); an effect size depends on \(\delta/\sigma\) alone. The consequences run in both directions and both are common.</p>
+<p><em>Large \(n\): everything is significant.</em> Compare two groups of 500,000 observations each. The standard error of the difference in standardised units is \(\sqrt{2/n} = \sqrt{2/500000} = 0.002\), so a true difference of \(0.004\) standard deviations gives \(z = 2.0\) and \(p = 0.0455\). With administrative data, transaction records or tick data — all routine in this degree — significance is nearly automatic and carries almost no information. The reader needs the magnitude: \(0.004\) standard deviations is a difference no policy, trade or decision would respond to.</p>
+<p><em>Small \(n\): important effects are invisible.</em> The mirror image, quantified in lesson 5: with \(\sigma = 4\) and \(n = 64\) months, a true edge of 0.5 percentage points a month — 6 points a year — is detected 17% of the time. Reporting "no significant effect" from such a study, without the power figure, actively misleads.</p>
+<p><em>The reporting standard that fixes both.</em> Lead with the estimate and its confidence interval in the units of the problem; give the effect size in a standardised form when comparability matters; give the p-value; give the power against the smallest effect of interest. Four numbers, of which the p-value is the least informative. This ordering is now required by many journals in economics and medicine, and it is the ordering that makes a result usable by someone who has to act on it.</p>
+
+<h2>Applied EFDS example — the factor zoo and backtest overfitting</h2>
+<p>Finance is the field where multiple testing does the most damage, for a structural reason: the same handful of return series is mined by thousands of researchers and practitioners, so the effective number of tests behind any published predictor is enormous and unknowable. Hundreds of factors claiming to explain the cross-section of stock returns have been published; Campbell Harvey, Yan Liu and Heqing Zhu documented the count and argued that, after accounting for the multiplicity of the search, the conventional \(|t| > 2\) hurdle should be raised to roughly \(|t| > 3\) for a newly proposed factor to be credible. The arithmetic of this lesson is exactly why.</p>
+<p><em>The scale of the problem, in one calculation.</em> A strategy's \(t\)-statistic for a non-zero mean return is approximately \(t \approx SR \times \sqrt{T}\), where \(SR\) is the annualised Sharpe ratio and \(T\) the number of years. So a genuinely good strategy with \(SR = 0.5\) over ten years produces \(t = 0.5\sqrt{10} = 1.581\) — not significant even at the conventional threshold. To clear \(|t| > 3\) over ten years requires \(SR > 3/\sqrt{10} = 0.949\), which is exceptional. Meanwhile a search across hundreds of noise strategies produces maximum \(t\)-statistics near 3 by chance alone: for \(m\) independent standard normals, the largest is around \(\Phi^{-1}(1 - 1/m)\), which is \(2.576\) for \(m = 200\) and \(2.730\) for \(m = 316\). Real skill and pure search produce statistics of the same size.</p>
+<p><em>The simulation.</em> Two hundred candidate strategies are generated with <strong>true mean zero</strong> — none has any edge whatsoever — over ten years of monthly returns with a 4% monthly standard deviation. The best in-sample performer is selected and then evaluated on a fresh decade.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="24">import math, random
+
+def normals(k, rng):
+    out = []
+    while len(out) < k:
+        u1, u2 = rng.random(), rng.random()
+        r = math.sqrt(-2.0 * math.log(u1))
+        out.append(r * math.cos(2 * math.pi * u2))
+        out.append(r * math.sin(2 * math.pi * u2))
+    return out[:k]
+
+def tstat(xs):                      # one-sample t for H0: mean = 0
+    n = len(xs); m = sum(xs) / n
+    s = math.sqrt(sum((v - m) ** 2 for v in xs) / (n - 1))
+    return m / (s / math.sqrt(n)), m, s
+
+M, T = 200, 120                     # 200 candidate rules, 10 years of monthly returns
+rng = random.Random(2026)
+inss = [[4.0 * v for v in normals(T, rng)] for _ in range(M)]   # ALL have true mean 0
+tstats = [tstat(r)[0] for r in inss]
+best = max(range(M), key=lambda i: tstats[i])
+t_in, m_in, s_in = tstat(inss[best])
+print("candidates tested            :", M)
+print("in-sample t of the winner    :", round(t_in, 3))
+print("its in-sample monthly mean   :", round(m_in, 3), "%")
+print("annualised Sharpe (in-sample):", round(m_in / s_in * math.sqrt(12), 3))
+print("how many of 200 had p < 0.05 :", sum(1 for t in tstats if abs(t) > 1.98))
+oos = [4.0 * v for v in normals(T, rng)]        # same rule, fresh decade
+t_out, m_out, s_out = tstat(oos)
+print("out-of-sample t              :", round(t_out, 3))
+print("out-of-sample monthly mean   :", round(m_out, 3), "%")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>Expected output:</p>
+<pre class="expected-output">candidates tested            : 200
+in-sample t of the winner    : 2.921
+its in-sample monthly mean   : 0.969 %
+annualised Sharpe (in-sample): 0.924
+how many of 200 had p < 0.05 : 9
+out-of-sample t              : -0.857
+out-of-sample monthly mean   : -0.28 %</pre>
+<p><em>Reading the output.</em> The winning strategy shows an annualised Sharpe ratio of 0.924 and \(t = 2.921\) — a result that would pass the conventional \(|t| > 2\) hurdle comfortably, look outstanding in a pitch deck, and be published. It has no edge at all: it was constructed with a true mean of zero. Out of sample it earns \(-0.28\%\) a month with \(t = -0.857\). And the count of 9 significant results among 200 is close to the \(200 \times 0.05 = 10\) expected under the global null, which is the diagnostic that should have been run first.</p>
+<p><em>Three lessons for your own backtests.</em> <strong>(i) The winner's curse.</strong> Selecting the maximum of many noisy estimates guarantees an upward-biased estimate, because the selection favours strategies whose noise was favourable. The reported in-sample performance of any strategy chosen by search is an overestimate, and the more strategies searched, the worse the bias. <strong>(ii) Out-of-sample testing is a partial defence, not a complete one.</strong> If the held-out period is consulted repeatedly — "that specification failed out of sample, try the next" — the held-out data have become in-sample data and the protection is gone. One look, at the end. <strong>(iii) Report the search.</strong> The single most useful line in a backtest report is "we evaluated \(m\) specifications", because it lets a reader apply the correction. Practitioner literature formalises this as the deflated Sharpe ratio, which discounts a reported Sharpe by the number of trials and the length of the sample; the underlying idea is the maximum-statistic distribution used above.</p>
+<p><em>Connecting back.</em> Note the PPV calculation in this setting. If the prior probability that a randomly proposed trading rule has genuine edge is 2% and the test has 80% power at 5%, the positive predictive value is \(0.2462\) — three-quarters of "significant" backtests are noise, before any of the p-hacking mechanisms are added. That single number explains more about the history of quantitative finance than any amount of narrative.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A fund reports an annualised Sharpe ratio of 0.8 over 8 years, and claims significance using \(t \approx SR\sqrt{T}\). (a) Compute \(t\) and its two-sided large-sample p-value. (b) The fund was selected from 300 candidates in a database. What is the Bonferroni-corrected threshold, the corresponding \(|z|\), and the Sharpe ratio that would have been needed? (c) State the conclusion in one sentence.</p>
+<details><summary>Check your answer</summary><div>
+<p><em>(a)</em> \(t = 0.8 \times \sqrt{8} = 0.8 \times 2.82843 = 2.26274\); two-sided \(p = 2\bigl(1 - \Phi(2.26274)\bigr) = 0.02365\). Significant at 5% taken in isolation.</p>
+<p><em>(b)</em> Bonferroni threshold \(= 0.05/300 = 0.00016667\). Two-sided, so the required quantile is \(z_{1 - 0.00016667/2} = z_{0.99991667} = 3.76482\). Required Sharpe: \(SR = 3.76482/\sqrt{8} = 1.33107\).</p>
+<p><em>(c)</em> A Sharpe ratio of 0.8 over eight years is entirely consistent with the best of 300 zero-edge funds; to be credible as the winner of a 300-fund search it would have needed a Sharpe of about 1.33, so the selected track record is not evidence of skill.</p>
+</div></details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Reading \(p\) as the probability that the null is true (or that the result is due to chance).</strong> The p-value conditions on \(H_0\) and reports a property of the data; the reader wants a property of the hypothesis. Converting one to the other requires the prior, and when the conversion is done properly the answers are sobering: at a prior of 10% and power 0.80, 36% of "significant at 5%" findings are false; even at its most favourable interpretation, \(p = 0.05\) leaves \(\mathbb{P}(H_0 \mid \text{data}) \ge 0.289\) from even prior odds. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Counting only the tests you reported.</strong> The multiplicity that matters is the number of comparisons the <em>procedure</em> could have produced, including specifications abandoned, subgroups examined, outcomes considered and forks in the analysis that were resolved by looking at the data. Twenty tests on nothing give a 64% chance of a "discovery"; five interim looks turn a 5% test into a 13.7% one. A write-up reporting one test is not evidence that one test was run. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Treating 0.05 as a boundary between truth and falsehood.</strong> Nothing distinguishes \(p = 0.049\) from \(p = 0.051\); the threshold is a convention from the 1920s and the underlying evidence is continuous. Two symptoms of the fallacy: describing \(p = 0.06\) as "approaching significance" (under a true null it is an unremarkable value that occurs 6% of the time), and treating two studies as contradictory when one has \(p = 0.04\) and the other \(p = 0.07\) — a difference in significance is not a significant difference, and the two estimates may be nearly identical with overlapping intervals. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The first misreading (<code>probability-misinterpretation</code>) is a conditional-probability inversion, the same error as confusing the sensitivity of a medical test with its predictive value, and it survives because the correct statement is a mouthful while the incorrect one is a sentence. The reflex to install is mechanical: whenever you write or read a p-value, say the conditioning aloud — "given that the null is true". If the sentence still makes sense with that clause inserted, it is a legitimate statement about the p-value; if inserting it produces nonsense ("given that the null is true, there is a 4.8% chance the null is true"), the sentence was an inversion. A second, more powerful habit is to run the 1,000-hypotheses table for whatever field you are reading: prior, power, level, and the four cell counts. It takes a minute and converts a vague unease into a number.</p>
+<p>The multiplicity blindness (<code>conditions-ignored</code>) is harder, because the information needed is usually absent from the paper. Two self-checks. When reading: ask "how many ways could this analysis have been run, and would the authors have reported a different one had it worked?" — and check whether the paper reports a robustness table, which is a signal of good faith even when the corrections are absent. When writing: keep a log of every specification you run, from the first, and report the count. The log is also self-protection — reconstructing after the fact what you tried is impossible, and the count is always larger than memory suggests. If the count is large, switch criterion: Benjamini–Hochberg with an honest \(q\) is a defensible way to report a screen, whereas one uncorrected p-value drawn from a screen is not.</p>
+<p>The threshold fallacy (<code>notation-misread</code>) is cured by refusing the dichotomy in your own writing. Report the p-value as a number, never as an asterisk or as "significant/not significant"; put the confidence interval first so the reader sees a range rather than a verdict; and when comparing two results, compare the estimates and their intervals rather than their significance statuses. If a decision genuinely must be binary, state the decision rule and its error rates in advance — which returns you to lesson 5, where a threshold is a design parameter with consequences you can compute, rather than a verdict inherited from convention.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>P-value stated with its null model, its statistic and its tail — never as a bare number.</li>
+<li>Interpretation phrased with the conditioning clause "if the null were true"; no statement made about \(\mathbb{P}(H_0 \mid \text{data})\) without a prior.</li>
+<li>Number of comparisons \(m\) counted honestly, including abandoned specifications, subgroups, outcomes and analysis forks.</li>
+<li>Error criterion chosen and named: FWER (Holm, or Bonferroni \(\alpha/m\)) for confirmatory work; FDR (Benjamini–Hochberg at level \(q\)) for screening.</li>
+<li>Sequential looks accounted for: peeking is multiplicity in time, and five looks turn a 5% test into a 13.7% one.</li>
+<li>Effect size and confidence interval reported before the p-value; power reported whenever the conclusion is a null result.</li>
+<li>The search declared: how many specifications, how the reported one was chosen, and whether the analysis was pre-specified or exploratory.</li>
+<li>For backtests: out-of-sample period consulted once, the number of strategies tried reported, and the selection bias in the winner acknowledged.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A study runs 12 independent tests at the 5% level, all nulls true. (a) Compute the probability of at least one false positive. (b) Give the Bonferroni per-test threshold that controls the family-wise error rate at 5%, and the family-wise rate it actually achieves. (c) Explain in two sentences why the achieved rate is below 5% and what that costs.</li>
+<li>Eight strategies produce the sorted p-values \(0.002,\ 0.009,\ 0.014,\ 0.031,\ 0.043,\ 0.062,\ 0.210,\ 0.550\). (a) Apply Benjamini–Hochberg at \(q = 0.05\) and at \(q = 0.20\), showing the comparison at every \(k\). (b) Apply Bonferroni at \(\alpha = 0.05\). (c) Explain what the difference in the number of rejections means for how you would use the results.</li>
+<li>In a research field, 5% of tested hypotheses are true, tests have power 0.50 and level 0.05. (a) Compute the positive predictive value. (b) Show that no increase in power alone can raise the PPV above about 0.51, and compute that ceiling. (c) Find the significance level that would deliver a PPV of 0.80 at power 0.80, and comment.</li>
+<li>A fund reports an annualised Sharpe ratio of 0.8 over 8 years and was selected from a database of 300 funds. (a) Compute the naive \(t\)-statistic and p-value using \(t \approx SR\sqrt{T}\). (b) Compute the Bonferroni-corrected two-sided critical value and the Sharpe ratio that would have been required. (c) Explain why the correct \(m\) here might be larger than 300, and what a researcher could do instead of Bonferroni.</li>
+<li>For each of the following statements about a result with \(p = 0.03\), say whether it is correct and, if not, give the correct statement in one sentence. (a) "There is a 3% probability that the null hypothesis is true." (b) "There is a 97% probability the effect is real." (c) "If the null were true, results at least this extreme would occur 3% of the time." (d) "The effect is large." (e) "The result would replicate 97% of the time." (f) Finally, compute the minimum Bayes-factor bound \(-e\,p\ln p\) at \(p = 0.03\) and the implied lower bound on \(\mathbb{P}(H_0 \mid \text{data})\) starting from even prior odds.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a) At least one false positive.</em> The tests are independent and each fails to reject a true null with probability \(1 - 0.05 = 0.95\), so</p>
+<p>\(\mathrm{FWER} = 1 - 0.95^{12} = 1 - 0.540360 = 0.459640\), about 46%.</p>
+<p><em>(b) Bonferroni.</em> Per-test threshold \(\alpha/m = 0.05/12 = 0.0041667\). Achieved family-wise rate for independent tests:</p>
+<p>\(1 - (1 - 0.0041667)^{12} = 1 - 0.951130 = 0.048870\), about 4.89%.</p>
+<p><em>(c) Why below 5%, and the cost.</em> Bonferroni rests on the union bound \(\mathbb{P}(\bigcup A_i) \le \sum \mathbb{P}(A_i)\), which is an inequality rather than an equality: it double-counts the outcomes in which two or more tests reject simultaneously, so the true family-wise rate is strictly below the bound. The cost is power — each test is run at 0.42% rather than 5%, requiring \(|z| > 2.86526\) instead of \(1.95996\), so genuine effects of moderate size are missed; Holm's step-down procedure achieves the same family-wise guarantee while rejecting at least as many hypotheses, and should be preferred.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a) Benjamini–Hochberg.</em> With \(m = 8\), compare \(p_{(k)}\) with \(kq/m\).</p>
+<p>At \(q = 0.05\), the thresholds \(kq/m = 0.00625k\) are \(0.00625,\ 0.0125,\ 0.01875,\ 0.025,\ 0.03125,\ 0.0375,\ 0.04375,\ 0.05\):</p>
+<p>\(k=1\): \(0.002 \le 0.00625\) ✓ · \(k=2\): \(0.009 \le 0.0125\) ✓ · \(k=3\): \(0.014 \le 0.01875\) ✓ · \(k=4\): \(0.031 > 0.025\) ✗ · \(k=5\): \(0.043 > 0.03125\) ✗ · \(k=6\): \(0.062 > 0.0375\) ✗ · \(k=7\): \(0.210 > 0.04375\) ✗ · \(k=8\): \(0.550 > 0.05\) ✗.</p>
+<p>The largest passing \(k\) is 3, so reject the three smallest p-values.</p>
+<p>At \(q = 0.20\), the thresholds \(0.025k\) are \(0.025,\ 0.05,\ 0.075,\ 0.10,\ 0.125,\ 0.15,\ 0.175,\ 0.20\):</p>
+<p>\(k=1\): \(0.002 \le 0.025\) ✓ · \(k=2\): \(0.009 \le 0.05\) ✓ · \(k=3\): \(0.014 \le 0.075\) ✓ · \(k=4\): \(0.031 \le 0.10\) ✓ · \(k=5\): \(0.043 \le 0.125\) ✓ · \(k=6\): \(0.062 \le 0.15\) ✓ · \(k=7\): \(0.210 > 0.175\) ✗ · \(k=8\): \(0.550 > 0.20\) ✗.</p>
+<p>The largest passing \(k\) is 6, so reject the six smallest.</p>
+<p><em>(b) Bonferroni.</em> Threshold \(0.05/8 = 0.00625\). Only \(p = 0.002 \le 0.00625\), so one rejection.</p>
+<p><em>(c) What the difference means.</em> Bonferroni's single rejection carries a guarantee that the probability of <em>any</em> false positive in the family is at most 5% — appropriate if each rejection triggers an expensive, hard-to-reverse action such as committing capital. Benjamini–Hochberg at \(q = 0.05\) gives three rejections with the weaker but often more useful promise that at most 5% of the rejections are expected to be false; at \(q = 0.20\) it gives six with a one-in-five expected dud rate, which is a reasonable trade when the "rejections" are candidates for further out-of-sample testing rather than final claims. The choice is a statement about the relative cost of a wasted follow-up and a missed discovery, and should be made and stated before the p-values are seen.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a) PPV.</em> With \(\pi_1 = 0.05\), power \(1-\beta = 0.50\), \(\alpha = 0.05\):</p>
+<p>True positives \(= 0.05 \times 0.50 = 0.025\); false positives \(= 0.95 \times 0.05 = 0.0475\).</p>
+<p>\(\mathrm{PPV} = \dfrac{0.025}{0.025 + 0.0475} = \dfrac{0.025}{0.0725} = 0.344828\), about 34%. Two-thirds of the significant findings in such a field are false.</p>
+<p><em>(b) The ceiling.</em> Power enters only the numerator's factor \(\pi_1(1-\beta)\), and \(1-\beta \le 1\). Setting power to its maximum of 1:</p>
+<p>\(\mathrm{PPV}_{\max} = \dfrac{0.05 \times 1}{0.05 \times 1 + 0.95 \times 0.05} = \dfrac{0.05}{0.05 + 0.0475} = \dfrac{0.05}{0.0975} = 0.512821\).</p>
+<p>So even with a perfect test that never misses a real effect, barely half the significant findings would be true, because the false positives generated by 95% of hypotheses at a 5% rate outweigh everything. Power is not the binding constraint here; the level is.</p>
+<p><em>(c) The level needed for PPV 0.80 at power 0.80.</em> Solve</p>
+<p>\(\dfrac{0.05 \times 0.8}{0.05 \times 0.8 + 0.95\,\alpha} = 0.8\).</p>
+<p>Cross-multiplying: \(0.04 = 0.8(0.04 + 0.95\alpha) = 0.032 + 0.76\alpha\), so \(0.76\alpha = 0.008\) and \(\alpha = 0.0105263\).</p>
+<p><em>Comment.</em> A field testing implausible hypotheses needs a threshold near 0.01 rather than 0.05 for its positive findings to be right four times in five — which is the arithmetic behind proposals to redefine the default significance threshold, and behind the higher \(|t|\) hurdles proposed for newly claimed asset-pricing factors. Note also what the calculation implies for readers: the same p-value means different things in different fields, because \(\pi_1\) differs.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a) Naive statistic.</em> \(t \approx SR\sqrt{T} = 0.8\sqrt{8} = 0.8 \times 2.828427 = 2.262742\). Two-sided large-sample p-value: \(2\bigl(1 - \Phi(2.262742)\bigr) = 2 \times 0.011826 = 0.023652\). Taken alone, significant at 5% but not at 1%.</p>
+<p><em>(b) Bonferroni correction.</em> Per-test threshold \(0.05/300 = 0.000166667\). Two-sided, so each tail carries \(0.0000833333\) and the critical value is the \(1 - 0.0000833333 = 0.999916667\) quantile of the standard normal:</p>
+<p>\(z^* = 3.764824\). The required Sharpe ratio follows from inverting \(t = SR\sqrt{T}\): \(SR^* = 3.764824/\sqrt{8} = 3.764824/2.828427 = 1.331066\).</p>
+<p>The observed 0.8 is far short; the fund's record is what the best of 300 zero-edge funds would routinely produce.</p>
+<p><em>(c) Why \(m\) may exceed 300, and the alternatives.</em> The database contains 300 <em>surviving</em> funds, but funds that closed after poor performance have been removed — survivorship bias means the true number of candidates was larger, so 300 understates \(m\). Moreover the selection may have ranged over strategies, time windows and performance measures as well as funds, each multiplying the count. Alternatives to Bonferroni: Holm's step-down (same guarantee, uniformly more rejections); Benjamini–Hochberg if the goal is a shortlist rather than a single certified winner; or, better here, a bootstrap or permutation distribution of the <em>maximum</em> Sharpe ratio across the 300 correlated funds, which accounts for the dependence between them instead of assuming independence — the same idea that underlies the deflated Sharpe ratio used in practice.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a) "There is a 3% probability that the null hypothesis is true."</em> Incorrect — an inversion of the conditioning. The p-value is computed assuming the null; the probability of the null given the data requires a prior and Bayes' rule.</p>
+<p><em>(b) "There is a 97% probability the effect is real."</em> Incorrect — the same inversion with the complement taken. The quantity \(1-p\) is one minus a tail area under the null model and involves no information about the alternative at all.</p>
+<p><em>(c) "If the null were true, results at least this extreme would occur 3% of the time."</em> <strong>Correct</strong> — this is the definition, with the conditioning clause and the "at least as extreme" phrasing both present.</p>
+<p><em>(d) "The effect is large."</em> Incorrect — the p-value depends on \(\delta\sqrt{n}/\sigma\), so it confounds magnitude with sample size. The correct statement requires the estimate and its confidence interval: a tiny effect with large \(n\) and a large effect with small \(n\) can produce the same p-value.</p>
+<p><em>(e) "The result would replicate 97% of the time."</em> Incorrect — replication probability depends on the true effect size and the replication study's power, neither of which is contained in the p-value; and the original estimate is biased upwards if it was selected for significance, so replication rates are typically far lower than the p-value suggests.</p>
+<p><em>(f) The Bayes-factor bound.</em> For \(p < 1/e\), the minimum Bayes factor against the null is \(-e\,p\ln p\). At \(p = 0.03\):</p>
+<p>\(\ln 0.03 = -3.506558\), so \(-e \times 0.03 \times (-3.506558) = 2.718282 \times 0.03 \times 3.506558 = 0.285954\).</p>
+<p>This is the smallest Bayes factor in favour of \(H_0\) that the data can support, so starting from even prior odds (1:1) the posterior odds on \(H_0\) are at least \(1 \times 0.285954 = 0.285954\) to 1, and converting odds to a probability by \(\mathrm{odds}/(1 + \mathrm{odds})\):</p>
+<p>\(\mathbb{P}(H_0 \mid \text{data}) \ge \dfrac{0.285954}{1 + 0.285954} = 0.222367\).</p>
+<p><em>Comment.</em> Even reading the evidence as favourably to the alternative as the mathematics allows, a \(p = 0.03\) result leaves at least a 22% chance that the null is true when the two hypotheses started equally plausible. That is a long way from the "3%" of statement (a), and it is the quantitative reason \(p = 0.03\) should be read as a hint rather than a finding.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-statistical-inference" data-subject="statistics">
+<script type="application/json">
+{
+  "id": "fc-statistical-inference-l06-check",
+  "title": "Confidence check: p-values, abuse and replication",
+  "questions": [
+    { "type": "mc",
+      "q": "Which statement about a p-value of 0.03 is correct?",
+      "choices": ["There is a 3% probability that the null hypothesis is true", "If the null hypothesis were true, data at least this extreme would occur 3% of the time", "There is a 97% probability that the effect is real", "The effect has a 97% chance of replicating"],
+      "answer": 1,
+      "patterns": ["probability-misinterpretation", null, "probability-misinterpretation", "probability-misinterpretation"],
+      "explain": "The p-value conditions ON the null and reports a tail area for the data; it is not a probability attached to the hypothesis. Converting \\(\\mathbb{P}(\\text{data} \\mid H_0)\\) into \\(\\mathbb{P}(H_0 \\mid \\text{data})\\) requires a prior and Bayes' rule, and doing it properly is sobering: the minimum-Bayes-factor bound \\(-e\\,p\\ln p\\) at \\(p = 0.03\\) gives 0.28595, so from even prior odds the null still has probability at least 0.2224. Replication probability depends on the true effect size and the replication's power, neither of which the p-value contains." },
+    { "type": "numeric",
+      "q": "Twenty independent tests are run at the 5% level and every null is true. What is the probability that at least one comes out significant? Give your answer to 4 decimal places.",
+      "answer": 0.6415, "tolerance": 0.002,
+      "pattern": "probability-misinterpretation",
+      "explain": "Each test avoids a false positive with probability 0.95, and independence lets the probabilities multiply: \\(\\mathbb{P}(\\text{none}) = 0.95^{20} = 0.358486\\), so \\(\\mathbb{P}(\\text{at least one}) = 1 - 0.358486 = 0.641514\\). The expected NUMBER of false positives is \\(20 \\times 0.05 = 1\\) \u2014 one 'discovery' is the typical outcome of testing twenty true nulls. A simulation of 20,000 such experiments in this lesson returns 0.64285, matching to within its 0.0034 standard error." },
+    { "type": "numeric",
+      "q": "In a field where 10% of tested hypotheses are true, with power 0.80 and level 0.05, what proportion of significant findings are actually true? Give the positive predictive value to 2 decimal places.",
+      "answer": 0.64, "tolerance": 0.01,
+      "pattern": "probability-misinterpretation",
+      "explain": "Out of 1,000 hypotheses: 100 true, of which \\(100 \\times 0.80 = 80\\) are detected; 900 false, of which \\(900 \\times 0.05 = 45\\) are falsely declared significant. So 125 findings are significant and 80 are real: \\(\\mathrm{PPV} = 80/125 = 0.64\\). Thirty-six per cent of the significant findings are false even with honest practice, 80% power and no publication bias. Lowering power to a realistic 0.35 drops the PPV to 0.4375; screening at a 2% prior drops it to 0.2462." },
+    { "type": "mc",
+      "q": "Ten sorted p-values are tested with Benjamini\u2013Hochberg at \\(q = 0.10\\). The seventh smallest is 0.051 and \\(kq/m = 7 \\times 0.10/10 = 0.07\\). Why can it be rejected when 0.051 exceeds the usual 0.05 threshold?",
+      "choices": ["Because BH controls the expected PROPORTION of rejections that are false, and six other small p-values make the presence of real effects credible", "Because 0.051 is close enough to 0.05 to round down", "Because BH always rejects more hypotheses than Bonferroni regardless of the data", "Because the family-wise error rate is being controlled at 10% instead of 5%"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "conditions-ignored", "notation-misread"],
+      "explain": "Benjamini\u2013Hochberg changes the criterion, not the arithmetic: instead of guaranteeing no false positive at all (FWER), it bounds \\(\\mathbb{E}[V/R]\\), the expected share of the declared discoveries that are false. Its step-up rule lets a borderline p-value be rejected when enough smaller ones accompany it, because that pattern is improbable under a global null. It is not a rounding rule, not a guarantee that more is always rejected (with a single tiny p-value and nine large ones, BH and Bonferroni can agree), and it is not FWER control at a looser level." },
+    { "type": "mc",
+      "q": "A backtest of 200 strategies, all with true mean zero, produced a winner with in-sample \\(t = 2.92\\) and annualised Sharpe 0.92 \u2014 which then earned \\(t = -0.86\\) out of sample. What is the general lesson?",
+      "choices": ["The out-of-sample period must have been unusual", "Sharpe ratios are unreliable statistics and should not be reported", "Selecting the maximum of many noisy estimates guarantees an upward-biased result \u2014 the winner's curse \u2014 so a reported performance figure is uninterpretable without the number of strategies searched", "A \\(t\\)-statistic above 2 is always sufficient evidence of an edge"],
+      "answer": 2,
+      "patterns": ["conditions-ignored", "notation-misread", null, "probability-misinterpretation"],
+      "explain": "Every strategy in the simulation had zero true mean, so nothing unusual happened in either period: the maximum of 200 noisy estimates is large by construction, and roughly \\(200 \\times 0.05 = 10\\) of them (9 in the run shown) reach \\(p < 0.05\\) by chance. The largest of \\(m\\) independent standard normals sits near \\(\\Phi^{-1}(1 - 1/m)\\), which is 2.576 at \\(m = 200\\) \u2014 the same size as a genuinely good strategy's statistic. This is why a reported backtest needs the search count, why the out-of-sample period must be consulted once only, and why raised \\(|t|\\) hurdles have been proposed for newly claimed factors." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"A p-value is the probability, computed under the null hypothesis, of a test statistic at least as extreme as the one observed. Under a true null with a continuous statistic it is uniform on \([0,1]\), which is exactly what makes 'reject when \(p \le 0.05\)' a 5% test. What it is not is the probability that the null is true — that is an inversion of the conditioning, and doing the conversion properly needs a prior: in a field where 10% of hypotheses are true, with 80% power at the 5% level, 36% of significant findings are false, and that is with perfect integrity. The practical issue is multiplicity. Twenty independent tests on nothing give a 64% chance of a significant result; five interim looks at accumulating data turn a 5% test into a 13.7% one; and the subtler version, the garden of forking paths, is that a single analysis chosen from many defensible ones after seeing the data carries the error rate of the whole set. The fixes are to control family-wise error with Holm, or the false discovery rate with Benjamini–Hochberg, and above all to pre-specify. In finance this matters more than anywhere: I simulated 200 zero-edge strategies over ten years and the best had an in-sample Sharpe of 0.92 with \(t = 2.9\), then \(t = -0.86\) out of sample — which is why the proposal to raise the hurdle for new factors to \(|t| > 3\) is a multiple-testing correction, not a change of taste."</p>
+
+<h2>Project connection</h2>
+<p>Every empirical project on the <a href="../../../projects.html">projects page</a> depends on this lesson, and three depend on it critically. The <strong>trading-strategy backtest</strong> project asks you to evaluate moving-average rules under honest conditions — the honest condition that matters most is counting the parameter combinations tried and reporting the selection, exactly as the simulation above demonstrates. The <strong>financial-news sentiment</strong> project involves a screen across many text features and many horizons, which is a Benjamini–Hochberg problem by construction. The <strong>difference-in-differences policy evaluation</strong> project has the subgroup-analysis version of the problem: effects that appear only in one subsample, discovered after looking, need the correction and the label "exploratory". In all three, the deliverable that earns marks is a table showing every specification run, not the single one that worked.</p>
+
+<h2>Next action</h2>
+<p>This is the final lesson of the module. Return to the <a href="../statistical-inference.html">Statistical inference hub</a> for the module checklist, the formula sheet, the problem sets and the timed assessment — and to confirm the topics you have now covered. Previous lesson: <a href="lesson-05-hypothesis-testing-power.html">Hypothesis testing and power</a>. From here the natural continuations are <a href="../../year-1/probability-and-statistics.html">Probability and Statistics</a>, where these methods are applied to regression, and <a href="../../year-2/econometrics-1.html">Econometrics 1</a>, where every coefficient table becomes a multiple-testing question. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>statistics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="fc-statistical-inference-l06">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+/* module-y1-macroeconomics-1.js — module overview lesson, flashcards and
+   question bank for the Year 1 "Macroeconomics 1" module page.
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+EFDS.moduleData = EFDS.moduleData || {};
+EFDS.moduleData["y1-macroeconomics-1"] = {
+  lessons: [
+    { id: "y1-macroeconomics-1-overview",
+      title: "Macroeconomics 1 — module overview & core lessons",
+      url: "content/year-1/macroeconomics-1.html",
+      type: "application", estMinutes: 60, difficulty: "introductory",
+      required: [{ topic: "algebra", level: 3 }, { topic: "functions-graphs", level: 3 }],
+      recommended: [],
+      appliesTopics: [],
+      domains: ["economics", "mathematics", "finance"],
+      stretch: false,
+      summary: "National accounts, the Solow growth model and cross-country incomes, the updated IS-LM model with a policy-rate central bank, and the expectations-augmented Phillips curve — with verified worked examples throughout." }
+  ],
+  flashcards: [
+    { front: "GDP by the expenditure method — formula",
+      back: "\\(Y = C + I + G + X - M\\). Imports are subtracted because consumption, investment and government spending already include purchases of foreign goods, which are not domestic production.",
+      type: "formula", subject: "economics" },
+    { front: "Solow capital accumulation — formula",
+      back: "\\(\\Delta k = s\\,f(k) - (n + \\delta)\\,k\\): saving pours capital per worker in; depreciation \\(\\delta\\) and workforce growth \\(n\\) drain it.",
+      type: "formula", subject: "economics" },
+    { front: "Solow steady state (Cobb–Douglas) — formula",
+      back: "For \\(f(k) = k^{\\alpha}\\): \\(k^* = \\left(\\dfrac{s}{n+\\delta}\\right)^{1/(1-\\alpha)}\\) and \\(y^* = (k^*)^{\\alpha}\\). A higher saving rate raises the level of income, not its long-run growth rate.",
+      type: "formula", subject: "economics" },
+    { front: "Golden-rule saving rate",
+      back: "The saving rate that maximises steady-state consumption, characterised by \\(f'(k_{gold}) = n + \\delta\\); with Cobb–Douglas production it equals capital's share, \\(s_{gold} = \\alpha\\).",
+      type: "definition", subject: "economics" },
+    { front: "Fiscal multiplier (basic model) — formula",
+      back: "\\(\\Delta Y = \\dfrac{\\Delta G}{1 - c_1}\\), where \\(c_1\\) is the marginal propensity to consume — the closed form of the my-spending-is-your-income loop, valid with fixed interest rates and prices in a closed economy.",
+      type: "formula", subject: "economics" },
+    { front: "Updated IS-LM (IS-MP) model",
+      back: "Goods-market equilibrium \\(Y = C(Y-T) + I(r) + G\\) (the IS curve) combined with a central bank that sets the policy rate \\(r = \\bar r\\) directly (the MP line), rather than fixing the money supply as in the classic LM story.",
+      type: "definition", subject: "economics" },
+    { front: "Expectations-augmented Phillips curve — formula",
+      back: "\\(\\pi_t = \\pi^e_t - \\alpha(u_t - u_n)\\). With adaptive expectations \\(\\pi^e_t = \\pi_{t-1}\\), unemployment held below the natural rate makes inflation rise year after year (the accelerationist result).",
+      type: "formula", subject: "economics" },
+    { front: "Natural rate of unemployment",
+      back: "The unemployment rate at which inflation neither rises nor falls — set by labour-market structure (matching, bargaining, institutions), not by aggregate demand. Demand policy can hold unemployment away from it only at the cost of moving inflation.",
+      type: "definition", subject: "economics" },
+    { front: "Fisher relation — formula",
+      back: "\\(i \\approx r + \\pi^e\\) (exactly, \\(1+i = (1+r)(1+\\pi^e)\\)): the nominal interest rate compensates lenders for expected inflation on top of the real return.",
+      type: "formula", subject: "finance" }
+  ],
+  questions: [
+    { q: "Consumption is 900, investment 300, government purchases 350, exports 200 and imports 250. GDP by the expenditure method is:",
+      choices: ["1550", "1500", "2000", "1750"],
+      answer: 1,
+      explain: "\\(Y = C + I + G + X - M = 900 + 300 + 350 + 200 - 250\\). Step by step: \\(900+300 = 1200\\); \\(1200+350 = 1550\\); \\(1550+200 = 1750\\); \\(1750-250 = 1500\\). Forgetting to subtract imports gives 1750; also subtracting exports gives 1300; 1550 stops before trade entirely.",
+      subject: "economics" },
+    { q: "A Solow economy has \\(y = k^{1/2}\\), saving rate 0.16 and \\(n + \\delta = 0.08\\). Steady-state output per worker is:",
+      choices: ["4", "2", "16", "0.5"],
+      answer: 1,
+      explain: "\\(k^* = (s/(n+\\delta))^{1/(1-\\alpha)}\\) with \\(\\alpha = 1/2\\) gives exponent 2: \\(k^* = (0.16/0.08)^2 = 2^2 = 4\\). Then \\(y^* = (k^*)^{1/2} = \\sqrt{4} = 2\\). Check: investment \\(0.16 \\times 2 = 0.32\\) equals the drain \\(0.08 \\times 4 = 0.32\\). The answer 4 is \\(k^*\\), not \\(y^*\\); 16 squares the ratio twice.",
+      subject: "economics" },
+    { q: "The marginal propensity to consume is 0.6 and government purchases rise by 10 (taxes and the interest rate unchanged). In the basic model, equilibrium output rises by:",
+      choices: ["10", "6", "25", "16.7"],
+      answer: 2,
+      explain: "The multiplier is \\(1/(1-c_1) = 1/(1-0.6) = 1/0.4 = 2.5\\), so \\(\\Delta Y = 2.5 \\times 10 = 25\\). The answer 10 ignores induced consumption; 6 is one round of induced spending (\\(0.6 \\times 10\\)); 16.7 uses \\(1/0.6\\) instead of \\(1/(1-0.6)\\).",
+      subject: "economics" },
+    { q: "With \\(\\pi_t = \\pi_{t-1} - 0.5(u_t - u_n)\\), last year's inflation 4%, unemployment 7% and natural rate 5%, this year's inflation is:",
+      choices: ["5%", "3%", "4%", "2%"],
+      answer: 1,
+      explain: "The unemployment gap is \\(7 - 5 = +2\\) points, so \\(\\pi_t = 4 - 0.5 \\times 2 = 4 - 1 = 3\\%\\). Unemployment above the natural rate pulls inflation down. The answer 5% flips the sign of the gap; 4% assumes no effect; 2% doubles the disinflation.",
+      subject: "economics" },
+    { q: "The real interest rate is 2% and expected inflation is 3%. By the Fisher relation, the nominal rate is approximately:",
+      choices: ["1%", "5%", "6%", "2.94%"],
+      answer: 1,
+      explain: "\\(i \\approx r + \\pi^e = 2 + 3 = 5\\%\\). (The exact version gives \\(1.02 \\times 1.03 = 1.0506\\), i.e. 5.06% — the approximation is good at low rates.) The answer 1% subtracts; 6% multiplies the percentages incorrectly; 2.94% divides.",
+      subject: "finance" }
+  ]
+};

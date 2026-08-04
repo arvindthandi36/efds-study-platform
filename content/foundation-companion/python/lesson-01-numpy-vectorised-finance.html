@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NumPy: arrays and vectorised finance — EFDS Companion</title>
+<meta name="description" content="Why an array is not a list, dtypes and the silent truncation trap, broadcasting derived from its two rules, prices to returns without a loop, matrix algebra for portfolio weights and variance, and a timing experiment run for real.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/python/lesson-01-numpy-vectorised-finance" data-page-title="NumPy: arrays and vectorised finance" data-crumbs="Foundation companion|foundation.html;Python foundations|content/foundation-companion/python.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>NumPy: arrays and vectorised finance</h1>
+
+<h2>Learning objective</h2>
+<p>Replace hand-written loops over financial data with array expressions that say what they compute: turn a price series into simple and log returns in one line, combine an asset-return matrix with a weight vector by matrix multiplication, and read a portfolio's variance out of \(\mathbf{w}^{\top}\Sigma\,\mathbf{w}\). Along the way you will learn what an <code>ndarray</code> actually is in memory, why its fixed <code>dtype</code> is both the source of its speed and the source of its nastiest silent bug, and how to predict the shape of any broadcast expression before running it. Every code block on this page was executed and its printed output copied verbatim, including the two error messages.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies the plan topic <strong>python</strong> at level 2 and opens the road to <strong>data-analysis</strong>. It assumes the <a href="../python.html">module hub</a>: lists, indexing and slicing, loops, functions, f-strings and traceback reading. Two of the hub's own examples reappear here rebuilt as array expressions — the eight-month return series and the maximum-drawdown calculation — so you can compare the loop you already understand with the vectorised form line for line. The linear algebra used in the second half (matrix–vector products, quadratic forms) is the <a href="../linear-algebra.html">linear algebra</a> module's material meeting real data for the first time.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Every quantitative library the degree uses is NumPy underneath. pandas stores each column as a NumPy array; scikit-learn's estimators consume and return arrays; SciPy's optimisers pass arrays to your objective function; Matplotlib plots them. Learning pandas without knowing what an array is produces a student who can call methods but cannot debug them, because the errors that matter — <code>ValueError: operands could not be broadcast together</code>, a mysteriously integer-valued column, a slice that mutates the original — are array errors surfacing through a friendlier wrapper.</p>
+<p>There is also a modelling reason. The formulas of finance and econometrics are <em>already</em> written in matrix notation: portfolio return \(\mathbf{w}^{\top}\mathbf{r}\), portfolio variance \(\mathbf{w}^{\top}\Sigma\mathbf{w}\), the OLS estimator \((\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}^{\top}\mathbf{y}\). Written as loops these become unreadable; written as array expressions they are the mathematics transcribed, which means a reader can check the code against the textbook line by line. That readability is worth more than the speed — though the speed, measured below on a million numbers, is a factor of roughly twenty, and on the scale of a real backtest it is the difference between a coffee break and an afternoon.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li>The <a href="../python.html">Python foundations hub</a> at level 2 — lists, slicing, <code>for</code> loops, functions, dictionaries and f-strings are used without re-explanation.</li>
+<li><a href="../linear-algebra.html">Linear algebra</a> — matrix–vector multiplication and the idea of a quadratic form. The lesson restates what it needs, so level 1 is enough.</li>
+<li><a href="../exponents-logs.html">Exponents and logarithms</a> — growth factors and \(\ln\), used for log returns.</li>
+<li>NumPy installed locally (<code>pip install numpy</code>) or a hosted notebook. The in-page runners on the hub ship pure Python only, so the blocks below are for your own environment.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-python-l01"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A Python list is a trolley of separately wrapped parcels. Each element is a complete Python object carrying its own type tag and bookkeeping, and the list itself holds only <em>pointers</em> to those objects, which sit wherever memory happened to have room. That design is why a list can hold a number, a string and another list at once — and it is exactly why arithmetic over a list is slow. To add 1 to a million elements, the interpreter must, one million times, follow a pointer, ask "what type is this?", look up the addition routine for that type, allocate a new object for the result, and store a pointer to it.</p>
+<p>A NumPy array is a single crate with one label on the outside. You declare the type once — say, 64-bit floating point — and the values are laid end to end in one contiguous block of memory, raw numbers with no wrappers. Now "add 1 to a million elements" is a compiled loop over a known layout: one type decision for the whole block, no pointer chasing, no per-element allocation, and a memory pattern the processor's own vector instructions were designed for. This is the whole trick. <strong>Vectorisation</strong> is the habit of writing your calculation so that the loop happens inside that compiled machinery instead of inside the interpreter.</p>
+<p>The price of the crate is homogeneity. An array has one <code>dtype</code> for every element, fixed when the array is created, and NumPy will convert values to fit it rather than complain — which produces the trap that costs beginners the most: store <code>2.7</code> into an integer array and you get <code>2</code>, with no warning of any kind.</p>
+<p>The second idea to build intuition for is <strong>broadcasting</strong>. Real calculations mix shapes: a table of returns with one row per month and one column per asset, minus a vector of column means; a matrix of prices divided by the first row to rebase everything to 100. Broadcasting is NumPy's rule for pairing up such shapes. Picture the smaller array being <em>stretched</em> — copied along the directions it lacks — until the shapes match, then the operation done element by element. The stretching is imaginary; no memory is copied. What matters for you is that the rule is mechanical, it can be applied in your head before you run anything, and when it fails it fails loudly rather than quietly, which makes it one of the friendlier parts of the library.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>The <code>ndarray</code>.</strong> A NumPy array is a contiguous block of memory plus three descriptors: <code>shape</code> (a tuple giving the length along each dimension), <code>dtype</code> (the single element type — <code>int64</code>, <code>float64</code>, <code>bool</code> and others), and <code>strides</code> (how many bytes to step to move one place along each dimension). <code>ndim</code> is the number of dimensions, <code>size</code> the total number of elements, <code>nbytes</code> the memory used. A one-dimensional array of length \(n\) has shape <code>(n,)</code>; a table with \(m\) rows and \(n\) columns has shape <code>(m, n)</code>.</p>
+<p><strong>Axes.</strong> For a two-dimensional array, <code>axis=0</code> runs <em>down</em> the rows and <code>axis=1</code> runs <em>across</em> the columns. A reduction consumes the axis it is given: <code>R.mean(axis=0)</code> on a \((6,3)\) array averages each column and returns shape \((3,)\); <code>R.mean(axis=1)</code> averages each row and returns shape \((6,)\). The mnemonic that survives pressure: the named axis is the one that disappears.</p>
+<p><strong>Universal functions (ufuncs).</strong> <code>+ - * / **</code>, <code>np.log</code>, <code>np.exp</code>, <code>np.sqrt</code> and their kin apply element by element and return a new array of the same shape. Comparisons behave the same way and return boolean arrays, which can be used as masks: <code>r[r &lt; 0]</code> selects the negative entries, and <code>(r &lt; 0).sum()</code> counts them, because <code>True</code> sums as 1.</p>
+<p><strong>Broadcasting — the two rules.</strong> To combine arrays of different shapes, NumPy compares their shapes element-wise <em>from the right</em>, after left-padding the shorter shape with 1s. Two dimensions are compatible when they are equal, or when one of them is 1 — in which case that array is treated as repeated along that dimension. If any pair fails both tests, the operation raises <code>ValueError</code>. Example: \((6,3)\) with \((3,)\) pads to \((1,3)\), matches on both dimensions, and broadcasts across rows; \((6,3)\) with \((6,)\) pads to \((1,6)\) and fails, because 3 and 6 are neither equal nor 1.</p>
+<p><strong>Matrix multiplication.</strong> <code>A @ B</code> is matrix multiplication, distinct from the element-wise <code>A * B</code>. For a \((m,n)\) matrix and an \((n,)\) vector, <code>A @ v</code> gives an \((m,)\) vector whose \(i\)th entry is \(\sum_k A_{ik} v_k\) — the weighted sum of row \(i\). The inner dimensions must agree, and the order matters: with \(\mathbf{R}\) of shape \((6,3)\) and \(\mathbf{w}\) of shape \((3,)\), <code>R @ w</code> is defined and <code>w @ R</code> is not.</p>
+<p><strong>Views versus copies.</strong> A basic slice such as <code>a[2:5]</code> returns a <em>view</em>: a new descriptor pointing into the same memory. Writing through the view changes the original. Fancy indexing (<code>a[[0, 2, 4]]</code>) and boolean masking return copies. When independence is required, ask for it: <code>a[2:5].copy()</code>.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for NumPy when the sentence describing your task contains "for every element", "all at once", or any of the words of linear algebra — weighted sum, dot product, matrix, covariance. Reach for a plain list when the elements are of mixed kinds, when the collection is small and grows by <code>append</code>, or when you need per-element Python objects such as strings of varying length (pandas handles that case better in any event). Inside array code, three sub-decisions recur. <strong>Element-wise or matrix?</strong> If the answer to "what is entry \(i\) of the result?" mentions only entry \(i\) of the inputs, it is element-wise (<code>*</code>); if it mentions a sum over an index, it is matrix multiplication (<code>@</code>). <strong>Which axis?</strong> Say the sentence aloud — "the mean return of each asset" collapses the month dimension, so the axis you name is the month axis. <strong>Shape or error?</strong> Before running anything that mixes shapes, write the two shape tuples down, right-align them, and apply the broadcasting rule; a shape you cannot predict is a shape you cannot debug.</p>
+
+<h2>Formula / method — the vectorisation routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Write the formula in mathematics first.</strong> \(r_t = P_t/P_{t-1} - 1\), \(\sigma_p^2 = \mathbf{w}^{\top}\Sigma\mathbf{w}\). The array code should end up looking like the formula; if it does not, the translation went wrong somewhere.</li>
+<li><strong>Name the shapes.</strong> Prices \((T,)\); returns \((T-1,)\); an asset panel \((T, N)\); weights \((N,)\); a covariance matrix \((N, N)\). Write them in a comment. Most array bugs are shape bugs wearing a disguise.</li>
+<li><strong>Fix the dtype deliberately.</strong> Money and rates are <code>float64</code>. If your data arrived as integers and any division or accumulation is coming, convert once at the boundary with <code>.astype(float)</code>.</li>
+<li><strong>Express the loop as slices or a ufunc.</strong> "Compare each element with its predecessor" is <code>a[1:]</code> against <code>a[:-1]</code>; "count the ones satisfying a condition" is a boolean mask summed; "running maximum" is <code>np.maximum.accumulate</code>.</li>
+<li><strong>Choose <code>*</code> or <code>@</code> by the sum test</strong> of the recognition rule, then check that the inner dimensions agree.</li>
+<li><strong>Verify against a hand calculation on one element.</strong> Compute entry 0 with a calculator or by arithmetic in the text, and compare. A vectorised expression that runs is not a vectorised expression that is right.</li>
+<li><strong>Verify against the slow version once.</strong> On a small input, run the loop you were replacing and compare with <code>np.allclose</code>. Keep the loop in a docstring or a test, then delete it from the production path.</li>
+</ol>
+</div>
+
+<h2>Simple example — a price series becomes returns, without a loop</h2>
+<p><strong>The hub's eight month-end prices are 100, 104, 101, 108, 96, 99, 107, 103. Compute the seven simple returns, their mean and sample standard deviation, and the seven log returns; then verify that log returns add up to the total log return while simple returns do not.</strong></p>
+<p>The mathematics first, per step 1 of the method box. The simple return between consecutive months is</p>
+$$r_t = \frac{P_t}{P_{t-1}} - 1, \qquad t = 1, \dots, 7,$$
+<p>and the log return is \(\ell_t = \ln(P_t/P_{t-1})\). The loop-free translation rests on one observation: <em>the vector of "previous prices" is the price array with its last element dropped, and the vector of "current prices" is the price array with its first element dropped.</em> Those two slices have the same length, so dividing them element-wise produces all seven ratios at once.</p>
+<pre><code>import numpy as np
+
+prices = np.array([100.0, 104.0, 101.0, 108.0, 96.0, 99.0, 107.0, 103.0])   # shape (8,)
+
+simple = prices[1:] / prices[:-1] - 1        # shape (7,): P_t / P_{t-1} - 1
+print("simple returns:", np.round(simple, 6))
+print(f"count {simple.size}   mean {simple.mean():.6f}   sample sd {simple.std(ddof=1):.6f}")
+
+log_r = np.log(prices[1:] / prices[:-1])     # shape (7,): ln(P_t / P_{t-1})
+print("log returns   :", np.round(log_r, 6))
+print(f"sum of log returns   {log_r.sum():.6f}")
+print(f"log(P_last / P_first) {np.log(prices[-1] / prices[0]):.6f}")
+print(f"total simple return  {prices[-1] / prices[0] - 1:.6f}")
+</code></pre>
+<pre class="expected-output">simple returns: [ 0.04     -0.028846  0.069307 -0.111111  0.03125   0.080808 -0.037383]
+count 7   mean 0.006289   sample sd 0.068567
+log returns   : [ 0.039221 -0.02927   0.067011 -0.117783  0.030772  0.077709 -0.0381  ]
+sum of log returns   0.029559
+log(P_last / P_first) 0.029559
+total simple return  0.030000</pre>
+<p><em>Check entry 0 by hand,</em> as step 6 demands: \(104/100 - 1 = 0.04\) ✓, and \(\ln(1.04) = 0.0392207\), which rounds to the printed \(0.039221\) ✓. <em>Check the shape:</em> eight prices give seven returns, and <code>simple.size</code> confirms 7 — the single most common off-by-one in finance code is a return series that silently keeps the same length as its price series.</p>
+<p><em>Read the finance in the output.</em> Three facts are visible. First, the mean simple return is \(0.6289\%\) per month while the whole eight-month period delivered only \(3.00\%\) — because averaging returns ignores the compounding that links them, a point the module hub made with a loop and this line makes with a slice. Second, the log returns sum to \(0.029559\), which is exactly \(\ln(103/100)\): log returns are <em>additive across time</em>, and that single property is why they are the industry's working unit. Third, \(e^{0.029559} - 1 = 0.03\) recovers the simple total, so nothing was lost in the translation — the two conventions describe the same series in different coordinates. (The <a href="../exponents-logs/lesson-01-log-linearisation-elasticities.html">log-linearisation lesson</a> proves the additivity property from the log product law rather than checking it numerically.)</p>
+<p><em>Why <code>ddof=1</code>.</em> NumPy's <code>.std()</code> defaults to dividing by \(n\), the population form. Sample standard deviation — the estimate you want when the eight prices are a sample of an unknown process — divides by \(n-1\), requested with <code>ddof=1</code>. The difference here is a factor \(\sqrt{7/6} = 1.08\), which is 8% of your volatility number: not a rounding detail, and the default catches people out every year. pandas takes the opposite default (<code>ddof=1</code>), which is <a href="lesson-02-pandas-returns-data.html">lesson 2</a>'s first cross-library trap.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Without running anything: for a price array of shape \((250,)\), what are the shapes of <code>prices[1:]</code>, <code>prices[:-1]</code> and <code>prices[1:] / prices[:-1] - 1</code>? And what would <code>prices[1:] / prices</code> do?</p>
+<details><summary>Check your answer</summary><div>
+<p><code>prices[1:]</code> drops the first element: shape \((249,)\). <code>prices[:-1]</code> drops the last: shape \((249,)\). Dividing two \((249,)\) arrays element-wise gives \((249,)\), and subtracting the scalar 1 broadcasts across all of them, so the returns have shape \((249,)\) — one fewer than the prices, as a return needs two prices to exist.</p>
+<p><code>prices[1:] / prices</code> pairs shapes \((249,)\) and \((250,)\). Right-aligned, 249 against 250: not equal, and neither is 1, so the broadcasting rule fails and NumPy raises <code>ValueError: operands could not be broadcast together with shapes (249,) (250,)</code>. This is the friendly failure — the dangerous version of the same slip is a mismatch where one length happens to be 1, which broadcasts silently and returns numbers that mean nothing.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Under the crate lid — dtypes and the silent truncation trap</h2>
+<p>The array's fixed element type is the source of its speed, and the source of the bug that produces wrong numbers without producing an error. Four behaviours are worth meeting deliberately, once, in a place where they cannot hurt you.</p>
+<pre><code>import numpy as np
+
+counts = np.array([1, 2, 3, 4])          # no decimal points anywhere
+print("dtype:", counts.dtype)
+counts[0] = 2.7                          # silently truncated, no warning
+print("after counts[0] = 2.7 -&gt;", counts)
+
+shares = np.array([120, 45, 300])
+print("shares / 7  -&gt;", shares / 7)      # true division promotes to float
+print("shares // 7 -&gt;", shares // 7)     # floor division stays integer
+
+small = np.array([2, 4, 8], dtype=np.int8)
+print("int8 array cubed -&gt;", small ** 3)  # 512 does not fit in an int8
+</code></pre>
+<pre class="expected-output">dtype: int64
+after counts[0] = 2.7 -&gt; [2 2 3 4]
+shares / 7  -&gt; [17.14285714  6.42857143 42.85714286]
+shares // 7 -&gt; [17  6 42]
+int8 array cubed -&gt; [ 8 64  0]</pre>
+<p><em>Line 3.</em> Because every literal in <code>[1, 2, 3, 4]</code> lacked a decimal point, NumPy inferred <code>int64</code>. <em>Line 5.</em> Assigning <code>2.7</code> into an integer array converts by truncation towards zero — the crate has one label and the value is forced to fit. Nothing is raised, nothing is warned; the array now claims the first count is 2. Transplant that into a portfolio: an array of positions created from whole-number initial holdings, later assigned a fractional rebalanced weight, silently rounds every position towards zero and the total is wrong by an amount too small to notice and too large to ignore.</p>
+<p><em>Lines 8–9.</em> True division always promotes to floating point, so <code>shares / 7</code> escapes the integer world; floor division stays inside it. This is the same <code>/</code> versus <code>//</code> distinction the hub taught for scalars, and it is why the method box says to convert at the boundary: an integer array is a hazard only until the first <code>/</code>.</p>
+<p><em>Line 12.</em> An <code>int8</code> holds \(-128\) to \(127\). Cubing 8 gives 512, which wraps around modulo 256 to 0. NumPy leaves the wrap silent for array operations. You will rarely choose <code>int8</code> yourself, but data loaded from compact file formats arrives in narrow types, and the first arithmetic on it is where this bites. The habit that removes the whole family of problems: <code>x = x.astype(float)</code> at the moment data enters your calculation, and a printed <code>x.dtype</code> in your first exploratory look at any new dataset.</p>
+
+<h2>Broadcasting, derived — predicting the shape before you run</h2>
+<p>Demeaning a panel of returns is the smallest realistic problem where shapes stop being an afterthought. Take a table with one row per month and one column per asset, and ask two different questions of it.</p>
+<pre><code>import numpy as np
+
+R = np.array([[ 0.020,  0.010, -0.005],
+              [-0.015,  0.030,  0.002],
+              [ 0.040, -0.020,  0.001],
+              [ 0.005,  0.015,  0.003],
+              [-0.030,  0.025, -0.002],
+              [ 0.010,  0.005,  0.004]])       # 6 months x 3 assets
+
+print("R.shape       :", R.shape)
+print("column means  :", R.mean(axis=0).round(6), "shape", R.mean(axis=0).shape)
+print("row means     :", R.mean(axis=1).round(6), "shape", R.mean(axis=1).shape)
+
+col_demeaned = R - R.mean(axis=0)              # (6,3) - (3,)  -&gt; broadcast down the rows
+print("column-demeaned, first two rows:")
+print(col_demeaned[:2].round(6))
+print("new column means:", col_demeaned.mean(axis=0).round(12))
+</code></pre>
+<pre class="expected-output">R.shape       : (6, 3)
+column means  : [0.005    0.010833 0.0005  ] shape (3,)
+row means     : [ 0.008333  0.005667  0.007     0.007667 -0.002333  0.006333] shape (6,)
+column-demeaned, first two rows:
+[[ 0.015    -0.000833 -0.0055  ]
+ [-0.02      0.019167  0.0015  ]]
+new column means: [ 0. -0.  0.]</pre>
+<p><em>Apply the rule by hand.</em> Shapes \((6,3)\) and \((3,)\). Left-pad the shorter: \((1,3)\). Right-aligned comparison: last dimension 3 against 3 — equal, fine; first dimension 6 against 1 — one of them is 1, so the length-1 dimension is treated as repeated six times. Result \((6,3)\): each column has its own mean subtracted, from every month. The check on the last line confirms the arithmetic did what the name says — every column mean is now zero to twelve decimal places.</p>
+<p><em>Hand-check one entry:</em> asset 1's mean is \((0.020 - 0.015 + 0.040 + 0.005 - 0.030 + 0.010)/6 = 0.030/6 = 0.005\) ✓ matching the printed column mean, and the first demeaned entry is \(0.020 - 0.005 = 0.015\) ✓.</p>
+<p>Now the same operation along the other axis — subtracting each <em>month's</em> cross-sectional mean, the standard way to build a market-neutral signal — and the failure it invites:</p>
+<pre><code># broken on purpose at the last statement: it shows the failure and its message
+import numpy as np
+
+R = np.array([[ 0.020,  0.010, -0.005],
+              [-0.015,  0.030,  0.002],
+              [ 0.040, -0.020,  0.001],
+              [ 0.005,  0.015,  0.003],
+              [-0.030,  0.025, -0.002],
+              [ 0.010,  0.005,  0.004]])
+
+row_means = R.mean(axis=1)
+print("row_means.shape        :", row_means.shape)
+print("row_means[:, None].shape:", row_means[:, None].shape)
+row_demeaned = R - row_means[:, None]        # (6,3) - (6,1) -&gt; broadcast across columns
+print(row_demeaned[:2].round(6))
+print("new row means:", row_demeaned.mean(axis=1).round(12))
+print()
+print("Now the version that does NOT work:")
+print(R - row_means)
+</code></pre>
+<pre class="expected-output">row_means.shape        : (6,)
+row_means[:, None].shape: (6, 1)
+[[ 0.011667  0.001667 -0.013333]
+ [-0.020667  0.024333 -0.003667]]
+new row means: [ 0. -0.  0.  0.  0.  0.]
+
+Now the version that does NOT work:
+Traceback (most recent call last):
+  File "demean.py", line 18, in &lt;module&gt;
+    print(R - row_means)
+          ~~^~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (6,3) (6,) </pre>
+<p><em>Why the failure happens, and why it is good news.</em> Shape \((6,)\) left-pads to \((1,6)\); compared with \((6,3)\) from the right, 6 against 3 fails, and 6 is not 1. NumPy refuses. The fix is to say which dimension the vector belongs to: <code>row_means[:, None]</code> inserts a new axis of length 1 at the end, producing \((6,1)\), which broadcasts across columns exactly as intended. (<code>np.newaxis</code> is a more explicit spelling of the same <code>None</code>; <code>row_means.reshape(-1, 1)</code> is a third.) The general principle worth carrying away: <strong>a one-dimensional array has no opinion about whether it is a row or a column</strong>, and when NumPy's default guess (treat it as a row) is not what you meant, you must insert the axis yourself.</p>
+<p>The failure being loud is the good news. Consider the near-miss: had the panel been \((3,3)\) — three months, three assets — then <code>R - row_means</code> would have broadcast happily and subtracted month means from <em>asset columns</em>, producing a full table of plausible, meaningless numbers with no error at all. Square arrays are where broadcasting bugs go silent, which is a reason to keep test data deliberately rectangular.</p>
+
+<h2>The speed claim, measured</h2>
+<p>Assertions about performance should be run, not repeated. The experiment below squares a million floating-point numbers twice: once with a list comprehension (an efficient way to do it in pure Python) and once with an array expression.</p>
+<pre><code>import numpy as np, time, sys
+
+n = 1_000_000
+py_list = [1.0 + (i % 97) / 1000 for i in range(n)]
+arr = np.array(py_list)
+
+t0 = time.perf_counter()
+squares_list = [x * x for x in py_list]
+t1 = time.perf_counter()
+squares_arr = arr * arr
+t2 = time.perf_counter()
+
+print(f"list comprehension : {(t1 - t0) * 1000:8.1f} ms")
+print(f"numpy vectorised   : {(t2 - t1) * 1000:8.1f} ms")
+print(f"speed-up           : {(t1 - t0) / (t2 - t1):8.1f}x")
+print("identical answers  :", np.allclose(squares_arr, squares_list))
+print(f"list memory  : {(sys.getsizeof(py_list) + n * sys.getsizeof(py_list[0])) / 1e6:6.1f} MB")
+print(f"array memory : {arr.nbytes / 1e6:6.1f} MB")
+</code></pre>
+<pre class="expected-output">list comprehension :     20.6 ms
+numpy vectorised   :      1.1 ms
+speed-up           :     19.1x
+identical answers  : True
+list memory  :   32.4 MB
+array memory :    8.0 MB</pre>
+<p><em>What the numbers mean, and what they do not.</em> The absolute milliseconds belong to one machine on one day (Python 3.14, NumPy 2.5, a laptop) and will differ on yours; three repeat runs here varied by under 10%. The <em>ratio</em> is the durable finding: roughly twenty to one for one arithmetic operation over a million elements. Chain several operations and the gap widens, because each list-based step rebuilds a million wrapped objects while each array step writes into one block.</p>
+<p>The memory line explains the mechanism. A million <code>float64</code> values occupy exactly \(8 \times 10^6\) bytes in an array — 8 bytes each, nothing else. As a list they occupy the pointer table plus a separate 24-byte Python float object per element, giving the 32.4 MB estimate: four times the memory, scattered rather than contiguous, which is why the processor's cache cannot help. Speed and memory are the same story told twice.</p>
+<p>Two honest caveats, because performance folklore does real damage. <strong>Vectorisation is not free parallelism</strong> — ordinary NumPy arithmetic runs on one core; the gain comes from removing interpreter overhead, not from using more hardware. And <strong>vectorising something already fast is a waste of effort</strong>: on eight monthly returns, the loop and the array expression both finish in microseconds, and the array version earns its place through readability alone. Optimise when a measurement says to.</p>
+</div>
+
+<h2>Intermediate example — portfolio weights as matrix algebra</h2>
+<p><strong>Six months of returns for three assets, and a portfolio holding 50%, 30% and 20%. Compute the portfolio's monthly return series, its mean and volatility, and then obtain the same volatility a second way, from the covariance matrix.</strong></p>
+<p>The mathematics. With \(\mathbf{R}\) the \((6,3)\) matrix of asset returns and \(\mathbf{w}\) the \((3,)\) weight vector, the portfolio return in month \(t\) is the weighted sum \(r_{p,t} = \sum_{j=1}^{3} w_j R_{tj}\) — precisely row \(t\) of \(\mathbf{R}\) dotted with \(\mathbf{w}\), so the whole series is the matrix–vector product \(\mathbf{R}\mathbf{w}\). The sum over an index is the recognition rule's signal for <code>@</code> rather than <code>*</code>.</p>
+<pre><code>import numpy as np
+
+R = np.array([[ 0.020,  0.010, -0.005],
+              [-0.015,  0.030,  0.002],
+              [ 0.040, -0.020,  0.001],
+              [ 0.005,  0.015,  0.003],
+              [-0.030,  0.025, -0.002],
+              [ 0.010,  0.005,  0.004]])      # (6, 3)
+w = np.array([0.5, 0.3, 0.2])                 # (3,)
+
+port = R @ w                                  # (6,3) @ (3,) -&gt; (6,)
+print("portfolio monthly returns:", port.round(6))
+print(f"weights sum to {w.sum():.4f}")
+print(f"mean {port.mean():.6f}   sample sd {port.std(ddof=1):.6f}")
+
+Sigma = np.cov(R, rowvar=False)               # (3,3) sample covariance of the columns
+print("covariance matrix (x 1e6, rounded):")
+print((Sigma * 1e6).round(3))
+var_p = w @ Sigma @ w                         # the quadratic form w' Sigma w
+print(f"w' Sigma w          = {var_p:.10f}")
+print(f"var of R @ w        = {port.var(ddof=1):.10f}")
+print(f"portfolio sd        = {np.sqrt(var_p):.6f}")
+</code></pre>
+<pre class="expected-output">portfolio monthly returns: [ 0.012   0.0019  0.0142  0.0076 -0.0079  0.0073]
+weights sum to 1.0000
+mean 0.005850   sample sd 0.007967
+covariance matrix (x 1e6, rounded):
+[[ 620.    -400.       2.   ]
+ [-400.     314.167   -5.5  ]
+ [   2.      -5.5     11.5  ]]
+w' Sigma w          = 0.0000634750
+var of R @ w        = 0.0000634750
+portfolio sd        = 0.007967</pre>
+<p><em>Hand-check month 1:</em> \(0.5 \times 0.020 + 0.3 \times 0.010 + 0.2 \times (-0.005) = 0.010 + 0.003 - 0.001 = 0.012\) ✓ — matching the first printed entry.</p>
+<p><em>The two routes to variance, and why they agree exactly.</em> The first route computes the portfolio series and takes its sample variance. The second never forms the series: it takes the \(3\times3\) covariance matrix of the assets and evaluates the quadratic form</p>
+$$\sigma_p^2 = \mathbf{w}^{\top}\Sigma\,\mathbf{w} = \sum_{i}\sum_{j} w_i w_j \,\sigma_{ij}.$$
+<p>They agree to every printed digit — \(0.0000634750\) both ways — and the agreement is an algebraic identity, not a coincidence: sample covariance is a bilinear function of the data, so the covariance of a linear combination is the corresponding combination of covariances. Both used \(n-1\) in the denominator (<code>np.cov</code> defaults to it; the comparison used <code>ddof=1</code> to match), which is exactly why the digits line up — repeat the second with the default <code>port.var()</code> and the agreement breaks, a good five-second experiment.</p>
+<p><em>Why the second route is the one finance uses.</em> The first needs the full history to answer a question about weights. The second holds \(\Sigma\) fixed and answers for <em>any</em> weight vector instantly, which is what makes portfolio optimisation possible: the <a href="../optimisation/lesson-05-lagrange-multipliers.html">Lagrange lesson</a>'s minimum-variance problem minimises this quadratic form subject to \(\sum_j w_j = 1\), and it is a five-line problem only because \(\Sigma\) has replaced the raw data. Read the covariance matrix itself, too: the \((1,2)\) entry is \(-400 \times 10^{-6}\), a firmly negative covariance, and that is why the portfolio's volatility \(0.007967\) is <em>lower</em> than asset 1's own \(\sqrt{620\times10^{-6}} = 0.0249\). Diversification is visible in the sign of an off-diagonal entry.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>With \(\Sigma = \begin{pmatrix} 0.04 &amp; 0.01 &amp; 0 \\ 0.01 &amp; 0.09 &amp; -0.02 \\ 0 &amp; -0.02 &amp; 0.16\end{pmatrix}\) and \(\mathbf{w} = (0.5, 0.3, 0.2)\), compute \(\sigma_p^2 = \mathbf{w}^{\top}\Sigma\mathbf{w}\) and \(\sigma_p\) by hand, then say which NumPy expression you would write.</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Diagonal terms</em> \(\sum_i w_i^2 \sigma_{ii}\): \(0.25 \times 0.04 = 0.01\); \(0.09 \times 0.09 = 0.0081\); \(0.04 \times 0.16 = 0.0064\). Sum \(= 0.0245\).</p>
+<p><em>Off-diagonal terms</em> \(2\sum_{i&lt;j} w_i w_j \sigma_{ij}\): the \((1,2)\) pair contributes \(2 \times 0.5 \times 0.3 \times 0.01 = 0.003\); the \((2,3)\) pair contributes \(2 \times 0.3 \times 0.2 \times (-0.02) = -0.0024\); the \((1,3)\) pair contributes 0. Sum \(= 0.0006\).</p>
+<p><em>Total</em> \(\sigma_p^2 = 0.0245 + 0.0006 = 0.0251\), so \(\sigma_p = \sqrt{0.0251} = 0.158430\) (6 d.p.). In code: <code>w @ Sigma @ w</code>, then <code>np.sqrt(...)</code>. Note the equal-weight portfolio would have variance \(0.03\) and volatility \(0.1732\) — this weighting is the better-diversified of the two, and the negative \(\sigma_{23}\) is doing the work.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Difficult example — the hub's drawdown loop, rebuilt as three array operations</h2>
+<p>Maximum drawdown resists vectorisation at first sight, because the definition is sequential: the deepest fall from a running peak, where "running" means everything up to and including now. The hub computed it with a loop carrying two state variables. The vectorised version rests on recognising that one of those state variables — the running peak — is itself a standard array operation.</p>
+<pre><code>import numpy as np
+
+prices = np.array([100.0, 104.0, 101.0, 108.0, 96.0, 99.0, 107.0, 103.0])
+
+peak = np.maximum.accumulate(prices)          # running maximum, same shape as prices
+drawdown = (peak - prices) / peak             # element-wise, shape (8,)
+
+print("running peak :", peak)
+print("drawdown     :", drawdown.round(4))
+print(f"maximum drawdown: {drawdown.max():.1%} at position {drawdown.argmax()}")
+print("months below the high-water mark:", int((drawdown &gt; 0).sum()), "of", drawdown.size)
+</code></pre>
+<pre class="expected-output">running peak : [100. 104. 104. 108. 108. 108. 108. 108.]
+drawdown     : [0.     0.     0.0288 0.     0.1111 0.0833 0.0093 0.0463]
+maximum drawdown: 11.1% at position 4
+months below the high-water mark: 5 of 8</pre>
+<p><em>Reading it.</em> <code>np.maximum.accumulate</code> is the "highest so far" array: it never falls, and it steps up whenever a new high arrives (100, 104, 104, 108, then flat, because 108 is never beaten). Subtracting the prices and dividing gives every month's shortfall against its own high-water mark in one element-wise expression, and the answer \(11.1\%\) at position 4 reproduces the hub's loop exactly — \((108 - 96)/108 = 12/108 = 0.1111\) ✓. The extra line comes free once the whole drawdown <em>series</em> exists rather than only its maximum: five of the eight months were spent below water, an underwater-time statistic that the loop version threw away as it went.</p>
+<p><em>The transferable idea.</em> "Sequential, therefore not vectorisable" is often false. NumPy provides <em>accumulators</em> for the common recurrences — <code>np.cumsum</code>, <code>np.cumprod</code>, <code>np.maximum.accumulate</code>, <code>np.minimum.accumulate</code> — and a surprising number of financial calculations are one of these followed by element-wise arithmetic. Cumulative wealth from returns is <code>np.cumprod(1 + r)</code>; cumulative log wealth is <code>np.cumsum(log_r)</code>; underwater duration is a comparison against a running maximum. When the recurrence is genuinely bespoke, keep the loop and stop apologising for it: correctness first.</p>
+<p>Whether the rewrite pays is a measurement, so measure it — on a series long enough for the question to be real. The block below simulates 200,000 minute-bar prices, computes the drawdown both ways, and checks they agree before comparing times.</p>
+<pre><code>import numpy as np, time
+
+def max_drawdown_loop(prices):
+    peak = prices[0]
+    worst = 0.0
+    for p in prices:
+        if p &gt; peak:
+            peak = p
+        dd = (peak - p) / peak
+        if dd &gt; worst:
+            worst = dd
+    return worst
+
+def max_drawdown_vec(prices):
+    peak = np.maximum.accumulate(prices)
+    return ((peak - prices) / peak).max()
+
+rng = np.random.default_rng(20260803)                     # fixed seed: reproducible
+steps = rng.normal(0.000002, 0.0006, size=200_000)        # minute-bar log moves
+prices = 100 * np.exp(np.cumsum(steps))
+
+t0 = time.perf_counter(); a = max_drawdown_loop(prices); t1 = time.perf_counter()
+b = max_drawdown_vec(prices);                             t2 = time.perf_counter()
+
+print(f"loop  : {a:.6%}  in {(t1 - t0) * 1000:7.1f} ms")
+print(f"vector: {b:.6%}  in {(t2 - t1) * 1000:7.1f} ms")
+print("agree to 12 dp:", round(a, 12) == round(b, 12))
+print(f"speed-up: {(t1 - t0) / (t2 - t1):.0f}x")
+</code></pre>
+<pre class="expected-output">loop  : 11.024155%  in    23.9 ms
+vector: 11.024155%  in     1.5 ms
+agree to 12 dp: True
+speed-up: 16x</pre>
+<p>Same answer to twelve decimal places, sixteen times faster. Note the discipline in the block: the seed is fixed so the run is reproducible, the two implementations are compared before either is trusted, and the price path is built from cumulative <em>log</em> moves through <code>np.exp(np.cumsum(...))</code> — the additivity property of the simple example, used as a construction rather than admired as a fact.</p>
+
+<h2>Applied EFDS example — risk contributions, and where a portfolio's variance actually comes from</h2>
+<p><strong>Using the three-asset covariance matrix of the checkpoint and weights \((0.5, 0.3, 0.2)\), decompose the portfolio variance into one number per asset, so that the parts sum to the whole. Which asset is the real source of risk?</strong></p>
+<p>The decomposition is an exercise in reading the quadratic form as a double sum. Writing \(\sigma_p^2 = \sum_i \sum_j w_i w_j \sigma_{ij}\) and grouping by \(i\),</p>
+$$\sigma_p^2 = \sum_{i} w_i \underbrace{\left(\sum_j \sigma_{ij} w_j\right)}_{(\Sigma \mathbf{w})_i} = \sum_i w_i \,(\Sigma\mathbf{w})_i ,$$
+<p>so asset \(i\)'s <em>contribution to variance</em> is \(w_i (\Sigma\mathbf{w})_i\). The quantity \((\Sigma\mathbf{w})_i\) is the covariance of asset \(i\) with the portfolio itself, which is why this decomposition — and not the naive \(w_i^2\sigma_{ii}\) — is the one risk teams report: it charges each asset for how it moves <em>with the rest of the book</em>, not in isolation.</p>
+<pre><code>import numpy as np
+
+Sigma = np.array([[0.04,  0.01,  0.00],
+                  [0.01,  0.09, -0.02],
+                  [0.00, -0.02,  0.16]])
+w = np.array([0.5, 0.3, 0.2])
+names = ["equity", "credit", "commodity"]
+
+sw = Sigma @ w                       # (3,): covariance of each asset with the portfolio
+contrib = w * sw                     # element-wise: w_i * (Sigma w)_i
+var_p = contrib.sum()                # equals w @ Sigma @ w
+
+print("Sigma @ w        :", sw.round(6))
+print("variance contrib :", contrib.round(6))
+print(f"sum of contributions {contrib.sum():.6f}  vs  w' Sigma w {w @ Sigma @ w:.6f}")
+for name, wi, c in zip(names, w, contrib):
+    print(f"{name:&gt;10}: weight {wi:5.1%}   share of variance {c / var_p:6.1%}")
+print(f"stand-alone volatilities: {np.sqrt(np.diag(Sigma)).round(4)}")
+</code></pre>
+<pre class="expected-output">Sigma @ w        : [0.023 0.028 0.026]
+variance contrib : [0.0115 0.0084 0.0052]
+sum of contributions 0.025100  vs  w' Sigma w 0.025100
+    equity: weight 50.0%   share of variance  45.8%
+    credit: weight 30.0%   share of variance  33.5%
+ commodity: weight 20.0%   share of variance  20.7%
+stand-alone volatilities: [0.2 0.3 0.4]</pre>
+<p><em>Hand-check the first entry of \(\Sigma\mathbf{w}\):</em> \(0.04 \times 0.5 + 0.01 \times 0.3 + 0 \times 0.2 = 0.02 + 0.003 = 0.023\) ✓, and the contribution \(0.5 \times 0.023 = 0.0115\) ✓. The second: \(0.01(0.5) + 0.09(0.3) - 0.02(0.2) = 0.005 + 0.027 - 0.004 = 0.028\), contribution \(0.3 \times 0.028 = 0.0084\) ✓. The three contributions sum to \(0.0115 + 0.0084 + 0.0052 = 0.0251\), the variance computed in the checkpoint ✓ — an additive decomposition, which is exactly what makes it a usable management report.</p>
+<p><em>The economics.</em> Commodity is the most volatile asset on its own (40% versus equity's 20%), and a naive risk report ranking assets by standalone volatility would name it the problem. The decomposition disagrees: at a 20% weight it accounts for 20.7% of portfolio variance, barely more than its weight, because its negative covariance with credit offsets part of its own variance. Equity, half as volatile, contributes 45.8% — it is large, and it moves <em>with</em> credit. The lesson generalises past this toy: risk lives in the interaction of a position with the portfolio around it, which is why \(\Sigma\mathbf{w}\) rather than \(\mathrm{diag}(\Sigma)\) is the object that matters, and why the <a href="../../../projects.html#var-engine">value-at-risk engine project</a> spends most of its code on covariance estimation.</p>
+</div>
+
+<h2>Small task — annualise a return series</h2>
+<p>Take the six portfolio returns computed above, <code>[0.012, 0.0019, 0.0142, 0.0076, -0.0079, 0.0073]</code>, and print: the number of months, the total growth factor \(\prod_t (1 + r_t)\), the period return, the annualised return \(\bigl(\prod_t (1+r_t)\bigr)^{12/n} - 1\), the monthly sample standard deviation, the annualised volatility \(\sigma\sqrt{12}\), the count of negative months (with a boolean mask, not a loop), and the best and worst months. Predict the sign of the annualised return before running.</p>
+<details class="solution"><summary>Small task — solution</summary>
+<pre><code>import numpy as np
+
+r = np.array([0.012, 0.0019, 0.0142, 0.0076, -0.0079, 0.0073])
+
+n = r.size
+total_growth = np.prod(1 + r)
+ann_return = total_growth ** (12 / n) - 1
+ann_vol = r.std(ddof=1) * np.sqrt(12)
+
+print(f"months                : {n}")
+print(f"total growth factor   : {total_growth:.6f}")
+print(f"period return         : {total_growth - 1:.4%}")
+print(f"annualised return     : {ann_return:.4%}")
+print(f"monthly sd (sample)   : {r.std(ddof=1):.6f}")
+print(f"annualised volatility : {ann_vol:.4%}")
+print(f"negative months       : {(r &lt; 0).sum()}")
+print(f"best / worst month    : {r.max():.4%} / {r.min():.4%}")
+</code></pre>
+<pre class="expected-output">months                : 6
+total growth factor   : 1.035454
+period return         : 3.5454%
+annualised return     : 7.2166%
+monthly sd (sample)   : 0.007967
+annualised volatility : 2.7599%
+negative months       : 1
+best / worst month    : 1.4200% / -0.7900%</pre>
+<p>Three points of technique. <code>np.prod(1 + r)</code> broadcasts the scalar 1 across the array and then multiplies every element together — the compounding of six months in one expression. The exponent \(12/n = 2\) turns six months of growth into a year by squaring, which is the geometric annualisation: \(1.035454^2 - 1 = 0.072166\), and note that this exceeds twice the period return, as compounding requires. <code>(r &lt; 0)</code> produces the boolean array <code>[False, False, False, False, True, False]</code>, whose <code>.sum()</code> counts the <code>True</code>s as 1 — the vectorised replacement for the hub's counter variable.</p>
+<p>One caution about the volatility figure. Scaling by \(\sqrt{12}\) assumes monthly returns are uncorrelated with each other, so that variances add across months; it is the standard convention and it is an assumption, not a theorem. The square-root-of-time rule is derived, with its assumption stated, in the <a href="../exponents-logs/lesson-01-log-linearisation-elasticities.html">log-linearisation lesson</a>.</p>
+</details>
+
+<div class="full-only">
+<h2>Medium task — three weighting schemes in one matrix multiplication</h2>
+<p>Using the same \((6,3)\) return panel, compare three portfolios: equal weights; capitalisation weights derived from market values \((400, 250, 100)\) in £m; and the tilt \((0.5, 0.3, 0.2)\). Build a \((3,3)\) weight matrix with one <em>column</em> per strategy, obtain all three return series with a single <code>@</code>, confirm every column of weights sums to 1, and report each strategy's mean, standard deviation and total growth. Derive the cap weights by broadcasting rather than by typing them.</p>
+<details class="solution"><summary>Medium task — solution</summary>
+<pre><code>import numpy as np
+
+R = np.array([[ 0.020,  0.010, -0.005],
+              [-0.015,  0.030,  0.002],
+              [ 0.040, -0.020,  0.001],
+              [ 0.005,  0.015,  0.003],
+              [-0.030,  0.025, -0.002],
+              [ 0.010,  0.005,  0.004]])
+
+caps = np.array([400.0, 250.0, 100.0])          # market capitalisations, £m
+cap_w = caps / caps.sum()                        # broadcasting: (3,) / scalar
+eq_w = np.ones(3) / 3
+tilt_w = np.array([0.5, 0.3, 0.2])
+
+W = np.column_stack([eq_w, cap_w, tilt_w])       # (3, 3): one column per strategy
+print("weight matrix (rows = assets, cols = strategies):")
+print(W.round(6))
+print("column sums:", W.sum(axis=0).round(12))
+
+P = R @ W                                        # (6,3) @ (3,3) -&gt; (6,3)
+names = ["equal", "cap", "tilt"]
+for j, name in enumerate(names):
+    col = P[:, j]
+    print(f"{name:&gt;6}: mean {col.mean():.6f}  sd {col.std(ddof=1):.6f}  "
+          f"growth {np.prod(1 + col):.6f}")
+</code></pre>
+<pre class="expected-output">weight matrix (rows = assets, cols = strategies):
+[[0.333333 0.533333 0.5     ]
+ [0.333333 0.333333 0.3     ]
+ [0.333333 0.133333 0.2     ]]
+column sums: [1. 1. 1.]
+ equal: mean 0.005444  sd 0.003925  growth 1.033075
+   cap: mean 0.006344  sd 0.008309  growth 1.038498
+  tilt: mean 0.005850  sd 0.007967  growth 1.035454</pre>
+<p><em>What the shapes did.</em> <code>caps / caps.sum()</code> divides a \((3,)\) array by a scalar — broadcasting in its simplest form — giving \(400/750 = 0.5333\), \(250/750 = 0.3333\), \(100/750 = 0.1333\) ✓ summing to 1 by construction, which is the reason to compute weights rather than type them: a typed vector can fail to sum to 1 and nothing will tell you. <code>np.column_stack</code> assembles the three vectors as columns, and the single product <code>R @ W</code> with shapes \((6,3)\) and \((3,3)\) produces a \((6,3)\) panel of strategy returns — three backtests in one operation. Reading columns out with <code>P[:, j]</code> is the standard idiom, and the <code>enumerate</code> loop is over three strategies, not over 200,000 rows, so a Python loop is entirely at home there.</p>
+<p><em>The finance.</em> Equal weighting has the lowest mean (0.5444% per month) and by far the lowest volatility (0.3925%), because it holds the most of the calm third asset and benefits most from the negative covariance between assets 1 and 2. Cap weighting has both the highest mean and the highest volatility — it is the most concentrated in asset 1. The tilt sits between. No strategy dominates: on a per-unit-of-risk basis, equal weighting's mean-to-sd ratio of 1.39 beats cap weighting's 0.76, which is the <a href="../../../projects.html#strategy-backtest">strategy-backtest project</a>'s central question arriving four lessons early. With six observations none of this is statistically meaningful — the exercise is in machinery, not in evidence.</p>
+</details>
+
+<h2>Challenge task — a returns toolkit</h2>
+<p>Write four functions, each a single array expression in its body, each with a docstring stating the shapes it consumes and returns: <code>simple_returns(prices)</code>, <code>log_returns(prices)</code>, <code>cumulative_wealth(returns)</code> (the value of £1 through time, starting at 1) and <code>max_drawdown(prices)</code>. Then verify three properties numerically on the eight-price series: that <code>np.exp(np.cumsum(log_returns(p)))</code> equals <code>cumulative_wealth(simple_returns(p))</code>, that <code>max_drawdown</code> agrees with a loop, and that all four survive a two-element price array. State what each function should do with a price of zero, and defend your choice.</p>
+<details class="solution"><summary>Challenge task — discussion and reference solution</summary>
+<pre><code>import numpy as np
+
+def simple_returns(prices):
+    """(T,) prices -&gt; (T-1,) simple returns P_t/P_{t-1} - 1."""
+    return prices[1:] / prices[:-1] - 1
+
+def log_returns(prices):
+    """(T,) prices -&gt; (T-1,) log returns ln(P_t/P_{t-1})."""
+    return np.log(prices[1:] / prices[:-1])
+
+def cumulative_wealth(returns):
+    """(T-1,) simple returns -&gt; (T-1,) value of 1 unit, compounded."""
+    return np.cumprod(1 + returns)
+
+def max_drawdown(prices):
+    """(T,) prices -&gt; scalar: deepest proportional fall from a running peak."""
+    peak = np.maximum.accumulate(prices)
+    return ((peak - prices) / peak).max()
+
+p = np.array([100.0, 104.0, 101.0, 108.0, 96.0, 99.0, 107.0, 103.0])
+
+w1 = np.exp(np.cumsum(log_returns(p)))
+w2 = cumulative_wealth(simple_returns(p))
+print("wealth via logs   :", w1.round(6))
+print("wealth via product:", w2.round(6))
+print("identical:", np.allclose(w1, w2))
+print(f"max drawdown: {max_drawdown(p):.6f}")
+print("two-element input:", simple_returns(p[:2]), log_returns(p[:2]).round(6),
+      cumulative_wealth(simple_returns(p[:2])), max_drawdown(p[:2]))
+</code></pre>
+<pre class="expected-output">wealth via logs   : [1.04 1.01 1.08 0.96 0.99 1.07 1.03]
+wealth via product: [1.04 1.01 1.08 0.96 0.99 1.07 1.03]
+identical: True
+max drawdown: 0.111111
+two-element input: [0.04] [0.039221] [1.04] 0.0</pre>
+<p><em>Why the two wealth paths coincide.</em> \(\exp\bigl(\sum_{s \le t} \ln(1 + r_s)\bigr) = \prod_{s \le t}(1 + r_s)\) — the exponential of a sum of logs is a product, so the identity is the log product law, not a numerical accident. It is also the reason the wealth path reads 1.04, 1.01, 1.08, … : with the series starting at 100, the value of £1 is the price divided by 100, and the numbers confirm it.</p>
+<p><em>Edge cases.</em> Two prices give one return, one wealth value and a drawdown of exactly 0 (prices rose). A single price would give empty arrays and <code>max_drawdown</code> would fail on an empty <code>.max()</code> with <code>ValueError: zero-size array to reduction operation maximum</code> — worth an explicit guard in production code. On a price of zero: \(P_{t-1} = 0\) makes the simple return undefined, and NumPy returns <code>inf</code> (or <code>nan</code> for \(0/0\)) with a <code>RuntimeWarning</code> rather than raising. That default is the wrong policy for financial data, where a zero price nearly always means a data error rather than a genuine total loss, so the defensible choice is to validate on the way in — <code>assert (prices &gt; 0).all(), "non-positive price in series"</code> — and let the failure happen where the data is, not three functions downstream where the <code>nan</code> surfaces. <a href="lesson-04-capstone-fund-factsheet.html">Lesson 4</a> builds that assertion habit into a full pipeline.</p>
+</details>
+
+<h2>Debugging task — a portfolio backtest with two bugs</h2>
+<p>A colleague's backtest takes five months of prices for three assets and applies fixed weights. It contains <strong>two</strong> defects: one raises an exception, one returns wrong numbers in silence. Find both before opening the solution. The correct first-month asset returns are \(+4\%\), \(-2\%\), \(+2\%\), giving a portfolio return of \(0.5(0.04) + 0.3(-0.02) + 0.2(0.02) = 0.018\).</p>
+<pre><code># broken on purpose — this is the exercise: two defects, one loud and one silent
+import numpy as np
+
+prices = np.array([[100.0, 50.0, 20.0],
+                   [104.0, 49.0, 20.4],
+                   [101.0, 52.0, 20.2],
+                   [108.0, 51.0, 20.6],
+                   [ 96.0, 54.0, 21.0]])
+weights = np.array([0.5, 0.3, 0.2])
+
+returns = (prices[1:] - prices[:-1]) / prices[1:]
+portfolio = weights @ returns
+print("portfolio returns:", portfolio.round(6))
+</code></pre>
+<p>Running it produces:</p>
+<pre class="expected-output">Traceback (most recent call last):
+  File "backtest.py", line 11, in &lt;module&gt;
+    portfolio = weights @ returns
+                ~~~~~~~~^~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)-&gt;(n?,m?) (size 4 is different from 3)</pre>
+<details class="solution"><summary>Debugging task — both fixes, with the intermediate wrong answer</summary>
+<p><strong>Stage 1 — the exception.</strong> Read the message from the bottom, as always. <code>matmul</code> is complaining that operand 1 (the second one, <code>returns</code>) has 4 where it needed 3. The shapes are <code>weights</code> \((3,)\) and <code>returns</code> \((4,3)\): matrix multiplication needs the inner dimensions to agree, and \(3\) against \(4\) does not. The order is wrong. Each row of <code>returns</code> is one month, and we want each month's weighted sum, so the matrix goes first: <code>returns @ weights</code>, shapes \((4,3)\) and \((3,)\), inner dimension 3 against 3 ✓, result \((4,)\). With that single edit the program runs:</p>
+<pre><code>import numpy as np
+
+prices = np.array([[100.0, 50.0, 20.0],
+                   [104.0, 49.0, 20.4],
+                   [101.0, 52.0, 20.2],
+                   [108.0, 51.0, 20.6],
+                   [ 96.0, 54.0, 21.0]])
+weights = np.array([0.5, 0.3, 0.2])
+
+returns = (prices[1:] - prices[:-1]) / prices[1:]     # still the wrong denominator
+portfolio = returns @ weights                          # shapes now line up
+print("portfolio returns:", portfolio.round(6))
+</code></pre>
+<pre class="expected-output">portfolio returns: [ 0.01703   0.000476  0.030409 -0.042024]</pre>
+<p><strong>Stage 2 — the wrong number.</strong> The run is clean, and the first value is \(0.017030\) where the hand calculation in the question says \(0.018\). Small, plausible, wrong — the dangerous kind. Hunt it in the formula: the code computes \((P_t - P_{t-1})/P_t\), dividing the change by the <em>new</em> price. A return is a change measured against the capital that was actually at risk, which is the <em>old</em> price: \((P_t - P_{t-1})/P_{t-1}\). Check asset 1: the buggy version gives \(4/104 = 0.038462\) instead of \(4/100 = 0.040000\). The corrected program:</p>
+<pre><code>import numpy as np
+
+prices = np.array([[100.0, 50.0, 20.0],
+                   [104.0, 49.0, 20.4],
+                   [101.0, 52.0, 20.2],
+                   [108.0, 51.0, 20.6],
+                   [ 96.0, 54.0, 21.0]])
+weights = np.array([0.5, 0.3, 0.2])
+
+returns = prices[1:] / prices[:-1] - 1                 # divide by the OLD price
+portfolio = returns @ weights
+print("asset returns, month 1:", returns[0].round(6))
+print("portfolio returns     :", portfolio.round(6))
+print(f"hand check month 1: {0.5*0.04 + 0.3*(-0.02) + 0.2*0.02:.6f}")
+</code></pre>
+<pre class="expected-output">asset returns, month 1: [ 0.04 -0.02  0.02]
+portfolio returns     : [ 0.018     0.001983  0.032845 -0.034025]
+hand check month 1: 0.018000</pre>
+<p><em>The two morals, which are the same moral twice.</em> The exception was found for you: NumPy's shape checking is a free unit test on every line, and reading which operand and which dimension it names takes you straight to the fix. The silent error was not, and could only be caught by having a hand-computed expected value <em>before</em> reading the output — 0.018, worked out in the question. Notice the bug's flavour, too: dividing by the wrong price understates gains and overstates losses, and on a long series it produces a backtest that is wrong in a consistent direction. That is precisely the sort of defect that survives review, because nothing about \(0.017030\) looks alarming.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating an array slice as a copy.</strong> After <code>window = prices[2:5]</code>, the name <code>window</code> is a <em>view</em> into the original memory — <code>window[0] = 0</code> changes <code>prices[2]</code> as well. This is the hub's aliasing trap with an extra twist: with lists, <code>a[2:5]</code> <em>does</em> copy, so the habit carried over from lists is exactly wrong for arrays. The rule is worth stating in full because it is asymmetric: basic slicing gives a view; fancy indexing (<code>a[[0,2,4]]</code>) and boolean masking (<code>a[a &gt; 0]</code>) give copies; <code>a.copy()</code> always gives a copy. When a function receives an array and modifies it in place, the caller's data changes — which is why library functions that transform arrays return new ones instead. Mistake-pattern id: <code>code-syntax</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Letting a shape broadcast when it should have failed.</strong> The dangerous broadcasts are the ones that succeed. Subtracting a \((n,)\) vector of per-asset means from an \((n,n)\) square panel silently subtracts along the wrong axis; multiplying a \((T,1)\) column by a \((1,N)\) row produces a \((T,N)\) outer product where a \((T,)\) element-wise result was intended, and the wrong answer is a whole matrix rather than an error. Two defences: state the expected shape in a comment beside every line that mixes shapes, and assert it in code where the calculation matters — <code>assert port.shape == (T,)</code> costs one line and converts a silent wrong answer into a loud stop. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Taking <code>.std()</code> at its default.</strong> <code>np.std</code> divides by \(n\); <code>pandas</code>'s <code>.std()</code> and <code>np.cov</code> divide by \(n-1\). Move a volatility calculation between the two libraries without noticing and your number changes by the factor \(\sqrt{n/(n-1)}\) — 8% on eight observations, 0.2% on 250. The fix is to write <code>ddof</code> explicitly every time, even when the default is the one you want, so that the choice is visible to the next reader. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The view-versus-copy error is <code>code-syntax</code> in the hub's sense: legal code whose meaning differs from the author's intention. It happens because slicing looks identical for lists and arrays while meaning something different, and because the symptom appears far from the cause — data that "changes by itself" several functions later. Self-detection has a one-line test: <code>window.base is prices</code> returns <code>True</code> exactly when <code>window</code> is a view into <code>prices</code>, so any array behaving strangely can be interrogated on the spot. The reflex to install is a question at the point of slicing: do I want a window onto this data, or a snapshot of it? — and <code>.copy()</code> whenever the answer is a snapshot.</p>
+<p>The broadcasting error is <code>units-scaling</code>: the arithmetic executes, the shapes are legal, and the numbers combine quantities that do not belong together — a month's mean subtracted from an asset's returns is as meaningless as adding pounds to percentages. It happens because broadcasting is generous, and its generosity is what makes the good cases pleasant. Self-detection: print <code>.shape</code> at every stage while developing (three characters, immediate), keep test data rectangular so that mistaken axes fail loudly, and treat any result whose shape you did not predict as a bug even when the numbers look plausible. The <code>ddof</code> trap is <code>notation-misread</code> and yields to one habit: never rely on a statistical default across a library boundary, and cross-check any volatility figure against a second computation before it reaches a report.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Formula written in mathematics first; array code should read like the formula.</li>
+<li>Shapes named in a comment: prices \((T,)\), panel \((T,N)\), weights \((N,)\), covariance \((N,N)\).</li>
+<li>Dtype fixed at the boundary — <code>.astype(float)</code> for anything that will be divided or accumulated.</li>
+<li>Consecutive-element logic as the slice pair <code>a[1:]</code> against <code>a[:-1]</code>; counting as a boolean mask summed; running quantities as an accumulator.</li>
+<li><code>*</code> when entry \(i\) depends on entry \(i\) alone; <code>@</code> when the definition contains a sum over an index — and inner dimensions checked before running.</li>
+<li>Broadcast shapes predicted on paper: left-pad with 1s, compare from the right, equal-or-1.</li>
+<li>One element hand-checked against the printed output, every time.</li>
+<li><code>ddof</code> stated explicitly in every standard deviation and variance.</li>
+<li>Slice or copy decided deliberately; <code>.copy()</code> when independence is wanted.</li>
+<li>The loop version run once on small data and compared with <code>np.allclose</code> before the vectorised version is trusted.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Predict every printed line, then run to check:
+<pre><code>import numpy as np
+a = np.arange(6).reshape(3, 2)
+b = np.array([10, 20])
+c = np.array([100, 200, 300])
+print(a)
+print(a + b)
+print(a + c[:, None])
+print(a.shape, b.shape, c[:, None].shape)
+print((a * 2).sum(axis=0), (a * 2).sum(axis=1))
+</code></pre>
+State, for each of the two additions, which broadcasting comparison licensed it. What would <code>a + c</code> do?</li>
+<li>An analyst has a \((250, 4)\) array <code>R</code> of daily returns for four stocks and a \((4,)\) array <code>w</code> of weights. Give the array expression for (a) each stock's annualised volatility assuming 252 trading days, (b) the portfolio's daily return series, (c) the number of days on which the portfolio lost money, (d) the correlation matrix of the four stocks. For each, state the shape of the result.</li>
+<li>Using the covariance matrix of the applied example, \(\Sigma = \begin{pmatrix} 0.04 &amp; 0.01 &amp; 0 \\ 0.01 &amp; 0.09 &amp; -0.02 \\ 0 &amp; -0.02 &amp; 0.16\end{pmatrix}\), compute by hand the variance and volatility of the equally weighted portfolio, and say — with the arithmetic to support it — whether it is riskier or safer than the \((0.5, 0.3, 0.2)\) portfolio whose variance is \(0.0251\).</li>
+<li>Explain what goes wrong in each snippet, and give the corrected line:
+(a) <code>holdings = np.array([12, 5, 300]); holdings[1] = 5.5; print(holdings.sum())</code>
+(b) <code>r = np.array([0.01, -0.02, 0.03]); print(r @ r.T)</code> where an element-wise square was intended
+(c) <code>window = prices[0:3]; window[0] = 0.0</code> where the original was meant to be preserved.</li>
+<li>The three-asset panel of the intermediate example has a \((1,2)\) covariance of \(-400 \times 10^{-6}\). Compute the correlation between assets 1 and 2 from the printed covariance matrix, and use it to explain in two sentences why the tilt portfolio's volatility \((0.007967)\) is below asset 1's own \((0.024900)\).</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1 — shapes and broadcasting predicted</summary>
+<pre class="expected-output">[[0 1]
+ [2 3]
+ [4 5]]
+[[10 21]
+ [12 23]
+ [14 25]]
+[[100 101]
+ [202 203]
+ [304 305]]
+(3, 2) (2,) (3, 1)
+[12 18] [ 2 10 18]</pre>
+<p><em>Line 1.</em> <code>np.arange(6)</code> is <code>[0 1 2 3 4 5]</code>; <code>.reshape(3, 2)</code> fills row by row, giving three rows of two.</p>
+<p><em>Line 2 — the first broadcast.</em> Shapes \((3,2)\) and \((2,)\). Left-pad: \((1,2)\). From the right: 2 against 2 ✓ equal; 3 against 1 ✓ one of them is 1, so <code>b</code> is treated as repeated down all three rows. Every row gains \((10, 20)\): \((0,1) \to (10,21)\), \((2,3) \to (12,23)\), \((4,5) \to (14,25)\).</p>
+<p><em>Line 3 — the second broadcast.</em> <code>c[:, None]</code> turns \((3,)\) into \((3,1)\), a column. From the right: 1 against 2 ✓ one is 1, so the single column is repeated across both columns; 3 against 3 ✓ equal. Each <em>row</em> gains its own constant: row 0 gains 100, row 1 gains 200, row 2 gains 300.</p>
+<p><em>Line 5 — the axis question.</em> <code>a * 2</code> is <code>[[0,2],[4,6],[8,10]]</code>. Summing over <code>axis=0</code> consumes the row dimension and leaves shape \((2,)\): column sums \(0+4+8 = 12\) and \(2+6+10 = 18\). Summing over <code>axis=1</code> consumes the column dimension and leaves shape \((3,)\): row sums 2, 10, 18. The named axis is the one that disappears.</p>
+<p><em>And <code>a + c</code>?</em> Shapes \((3,2)\) and \((3,)\), which pads to \((1,3)\). From the right: 3 against 2 — not equal, neither is 1 — so it raises <code>ValueError: operands could not be broadcast together with shapes (3,2) (3,)</code>. This is the demeaning failure of the broadcasting section in miniature, and the fix is the same: <code>c[:, None]</code>.</p>
+</details>
+
+<details class="solution"><summary>Solution 2 — expressions and shapes for a real panel</summary>
+<p>(a) <em>Annualised volatility per stock.</em> <code>R.std(axis=0, ddof=1) * np.sqrt(252)</code> — shape \((4,)\). The named axis is <code>0</code>, the day dimension, because we want one number per stock; the day dimension is the one that disappears. <code>ddof=1</code> is stated for the reason in the third trap box, and \(\sqrt{252}\) scales a daily standard deviation to an annual one under the independence assumption.</p>
+<p>(b) <em>Portfolio daily returns.</em> <code>R @ w</code> — shapes \((250,4)\) and \((4,)\), inner dimension 4 ✓, result \((250,)\). The definition contains a sum over assets, so <code>@</code>, not <code>*</code>.</p>
+<p>(c) <em>Losing days.</em> <code>(R @ w &lt; 0).sum()</code> — a scalar (a NumPy integer). The comparison gives a \((250,)\) boolean array; summing counts the <code>True</code>s. For the proportion, divide by <code>R.shape[0]</code>, or use <code>.mean()</code> on the boolean array, which gives the hit rate directly.</p>
+<p>(d) <em>Correlation matrix.</em> <code>np.corrcoef(R, rowvar=False)</code> — shape \((4,4)\). The <code>rowvar=False</code> argument is required and is the single most common slip with <code>np.cov</code> and <code>np.corrcoef</code>: both default to treating <em>rows</em> as variables, which for a \((250,4)\) panel would attempt a \(250 \times 250\) matrix of correlations between days. If the result of a covariance call has a shape you did not expect, this is why.</p>
+</details>
+
+<details class="solution"><summary>Solution 3 — equal weights on the same covariance matrix</summary>
+<p>With \(w_i = 1/3\) for each asset, \(w_i w_j = 1/9\) for every pair, so \(\sigma_p^2 = \tfrac19 \sum_i \sum_j \sigma_{ij}\) — one ninth of the sum of every entry of \(\Sigma\).</p>
+<p><em>Sum the diagonal:</em> \(0.04 + 0.09 + 0.16 = 0.29\). <em>Sum the off-diagonal:</em> each appears twice, so \(2(0.01) + 2(-0.02) + 2(0) = 0.02 - 0.04 = -0.02\). <em>Total:</em> \(0.29 - 0.02 = 0.27\). Hence</p>
+$$\sigma_p^2 = \frac{0.27}{9} = 0.03, \qquad \sigma_p = \sqrt{0.03} = 0.173205 \ (6 \text{ d.p.}).$$
+<p><em>Comparison.</em> The equally weighted portfolio has variance \(0.03\) against the tilt's \(0.0251\), so it is the <em>riskier</em> of the two — volatility \(17.32\%\) against \(15.84\%\). The reason is visible in the weights: equal weighting puts a third into the commodity, whose standalone variance \(0.16\) is four times the equity's, and the offsetting negative covariance \(-0.02\) with credit is not large enough to pay for it. Equal weighting is a good default, not a universal improvement; whether it wins depends on the dispersion of variances against the pattern of covariances, which is precisely the trade-off the minimum-variance problem of the <a href="../optimisation/lesson-05-lagrange-multipliers.html">Lagrange lesson</a> solves.</p>
+</details>
+
+<details class="solution"><summary>Solution 4 — three defects diagnosed</summary>
+<p>(a) <em>Silent truncation.</em> <code>np.array([12, 5, 300])</code> has dtype <code>int64</code> because every literal is a whole number. Assigning <code>5.5</code> stores <code>5</code>, so the sum prints <code>317</code> rather than the intended \(12 + 5.5 + 300 = 317.5\). Nothing is raised. Correction: create the array as floating point in the first place — <code>holdings = np.array([12.0, 5.0, 300.0])</code> — or convert once, <code>holdings = np.array([12, 5, 300]).astype(float)</code>. Fractional holdings are ordinary in fund accounting, so the float type is the honest one.</p>
+<p>(b) <em>Matrix operator where element-wise was meant.</em> For a one-dimensional array, <code>r.T</code> is <code>r</code> itself — transposing a \((3,)\) array does nothing, which is a frequent surprise — and <code>r @ r</code> is the inner product \(\sum_i r_i^2\), a single scalar (here \(0.0001 + 0.0004 + 0.0009 = 0.0014\)). The intended element-wise square is <code>r * r</code> or <code>r ** 2</code>, giving the \((3,)\) array <code>[0.0001, 0.0004, 0.0009]</code>. Apply the sum test from the recognition rule: "the square of each element" mentions no sum, so the operator is <code>*</code>.</p>
+<p>(c) <em>View, not copy.</em> Basic slicing returns a view, so <code>window[0] = 0.0</code> writes through to <code>prices[0]</code> and the original is destroyed. Correction: <code>window = prices[0:3].copy()</code>. To confirm which you have at any time, <code>window.base is prices</code> is <code>True</code> for a view and <code>False</code> for a copy.</p>
+</details>
+
+<details class="solution"><summary>Solution 5 — correlation, and why diversification lowered the volatility</summary>
+<p><em>Extract the entries.</em> From the printed matrix (all values scaled by \(10^6\)): \(\sigma_{11} = 620\), \(\sigma_{22} = 314.167\), \(\sigma_{12} = -400\), all \(\times 10^{-6}\). Correlation is covariance divided by the product of standard deviations:</p>
+$$\rho_{12} = \frac{\sigma_{12}}{\sqrt{\sigma_{11}\,\sigma_{22}}} = \frac{-400}{\sqrt{620 \times 314.167}} = \frac{-400}{\sqrt{194783.3}} = \frac{-400}{441.343} = -0.9063 \ (4 \text{ d.p.}),$$
+<p>where the \(10^{-6}\) factors cancel between numerator and denominator — correlation is dimensionless, which is the reason to report it alongside the covariance. (Check the standalone volatilities while the numbers are open: \(\sqrt{620 \times 10^{-6}} = 0.024900\) for asset 1 and \(\sqrt{314.167\times10^{-6}} = 0.017725\) for asset 2.)</p>
+<p><em>The two sentences.</em> Assets 1 and 2 are almost perfectly negatively correlated at \(\rho = -0.91\), so in most months one rises while the other falls and the weighted combination moves far less than either component. In the quadratic form this appears as the cross term \(2 w_1 w_2 \sigma_{12} = 2(0.5)(0.3)(-400\times10^{-6}) = -120 \times 10^{-6}\), a large negative contribution that cancels most of asset 1's own \(w_1^2\sigma_{11} = 0.25 \times 620 \times 10^{-6} = 155 \times 10^{-6}\), leaving a portfolio variance of \(63.475 \times 10^{-6}\) and hence a volatility \((0.007967)\) about a third of asset 1's \((0.024900)\). Six observations cannot establish a correlation of \(-0.91\) in reality — with \(n = 6\) the sampling error on a correlation is enormous — so read this as arithmetic that works, not as evidence about the assets.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-python" data-subject="programming">
+<script type="application/json">
+{
+  "id": "fc-python-l01-check",
+  "title": "Confidence check: arrays, dtypes, shapes and the operators",
+  "questions": [
+    { "type": "mc",
+      "q": "What does this print?<pre><code>import numpy as np\ncounts = np.array([1, 2, 3, 4])\ncounts[0] = 2.7\nprint(counts)</code></pre>",
+      "choices": ["[2 2 3 4]", "[2.7 2 3 4]", "[3 2 3 4]", "It raises a TypeError"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "units-scaling", "code-syntax"],
+      "explain": "Every literal in <code>[1, 2, 3, 4]</code> lacks a decimal point, so NumPy infers <code>dtype=int64</code>. An array holds ONE type for every element, fixed at creation, so assigning 2.7 converts it to fit — by truncation towards zero, giving 2 rather than the rounded 3. No warning and no exception is produced, which is what makes this the costliest silent bug in array code. Storing a float would require creating the array as <code>np.array([1.0, 2, 3, 4])</code> or converting with <code>.astype(float)</code>." },
+    { "type": "numeric",
+      "q": "A three-asset covariance matrix has diagonal (0.04, 0.09, 0.16) and off-diagonal entries \\(\\sigma_{12} = 0.01\\), \\(\\sigma_{23} = -0.02\\), \\(\\sigma_{13} = 0\\). For weights \\(\\mathbf{w} = (0.5, 0.3, 0.2)\\), what is the portfolio variance \\(\\mathbf{w}^{\\top}\\Sigma\\mathbf{w}\\)?",
+      "answer": 0.0251, "tolerance": 0.0002,
+      "pattern": "algebra-slip",
+      "explain": "Diagonal part \\(\\sum_i w_i^2\\sigma_{ii} = 0.25(0.04) + 0.09(0.09) + 0.04(0.16) = 0.01 + 0.0081 + 0.0064 = 0.0245\\). Off-diagonal part \\(2\\sum_{i<j} w_i w_j \\sigma_{ij} = 2(0.5)(0.3)(0.01) + 2(0.3)(0.2)(-0.02) + 0 = 0.003 - 0.0024 = 0.0006\\). Total \\(0.0245 + 0.0006 = 0.0251\\), so \\(\\sigma_p = 0.1584\\). Answering 0.0245 forgets that each off-diagonal covariance appears TWICE in the double sum — the factor of 2 is where this calculation is usually lost." },
+    { "type": "mc",
+      "q": "<code>R</code> has shape (6, 3) and <code>m = R.mean(axis=1)</code> has shape (6,). Why does <code>R - m</code> raise ValueError, and what is the fix?",
+      "choices": ["Broadcasting compares shapes from the right: (6,3) against (1,6) fails since 3 and 6 are neither equal nor 1 — use <code>R - m[:, None]</code> to make the vector a (6,1) column", "NumPy cannot subtract a 1-D array from a 2-D array at all — convert with <code>np.matrix</code>", "The dtypes differ — convert with <code>.astype(float)</code>", "<code>axis=1</code> is invalid for a 2-D array — use <code>axis=0</code>"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "notation-misread", "notation-misread"],
+      "explain": "Broadcasting left-pads the shorter shape with 1s and compares from the right: (6,3) against (1,6) needs 3 to match 6, and neither is 1, so it fails. A 1-D array carries no opinion about being a row or a column, and NumPy's default guess is 'row'. Inserting the axis yourself — <code>m[:, None]</code>, equivalently <code>m.reshape(-1, 1)</code> — makes it a (6,1) column, which broadcasts ACROSS columns and subtracts each month's own mean. Subtracting a 1-D array from a 2-D one is entirely normal when the shapes are compatible (<code>R - R.mean(axis=0)</code> works and demeans the columns); dtype is irrelevant here; and <code>axis=1</code> is perfectly valid." },
+    { "type": "mc",
+      "q": "With <code>R</code> of shape (250, 4) and <code>w</code> of shape (4,), which expression gives the portfolio's daily return series?",
+      "choices": ["<code>R @ w</code>, shape (250,)", "<code>w @ R</code>, shape (250,)", "<code>R * w</code>, shape (250, 4)", "<code>np.dot(w, R.T).T</code>, shape (4,)"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "code-syntax", "notation-misread"],
+      "explain": "The portfolio return on day \\(t\\) is \\(\\sum_j w_j R_{tj}\\) — a sum over the asset index — so the operator is <code>@</code>, and the matrix must come first for the inner dimensions to meet: (250,4) @ (4,) has inner dimension 4 against 4 and returns (250,). <code>w @ R</code> pairs 4 against 250 and raises ValueError. <code>R * w</code> is legal and broadcasts, but it returns the (250,4) table of weighted position returns WITHOUT summing them — a useful intermediate, not the answer (adding <code>.sum(axis=1)</code> would finish the job). The fourth option computes something valid but its stated shape is wrong." },
+    { "type": "mc",
+      "q": "A vectorised expression ran about twenty times faster than the equivalent list comprehension on a million elements. What is the correct explanation?",
+      "choices": ["The values sit contiguously in memory with one declared type, so the loop runs in compiled code with no per-element type check or object allocation", "NumPy automatically spreads the work across all the machine's CPU cores", "NumPy uses a faster multiplication algorithm than Python's", "The list version was slowed down by Python's garbage collector, which NumPy disables"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "notation-misread", "code-syntax"],
+      "explain": "The gain comes from removing interpreter overhead. A list stores pointers to individual Python float objects scattered in memory, each carrying a type tag, so a million additions mean a million type look-ups and a million new objects; an array is one typed contiguous block that a compiled loop can walk directly, which is also why it used 8 MB against the list's 32 MB. Ordinary NumPy arithmetic is single-threaded — the parallelism answer is the most common piece of performance folklore here and it is wrong. The multiplication of two floats is the same operation in both cases, and NumPy does not disable garbage collection." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"A NumPy array is a contiguous block of memory with one dtype and a shape, rather than a list of pointers to individual Python objects. That layout is why array arithmetic runs in compiled code — I measured about twenty to one against a list comprehension on a million elements, single-threaded, so the gain is removing interpreter overhead rather than using more cores. In practice I use it because the code reads like the mathematics: prices to returns is <code>p[1:] / p[:-1] - 1</code>, a portfolio's series is <code>R @ w</code>, and its variance is <code>w @ Sigma @ w</code>, which is the textbook \(\mathbf{w}^{\top}\Sigma\mathbf{w}\) transcribed. The two things I watch for are dtype and shape: an integer array silently truncates anything you assign into it, and broadcasting will happily pair shapes you did not intend — so I predict the shape before running and hand-check one element against the printed output. And I state <code>ddof</code> explicitly on every standard deviation, because NumPy defaults to dividing by \(n\) and pandas to \(n-1\)."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#var-engine">value-at-risk engine project</a> is this lesson at full scale: a return panel, a covariance matrix, a weight vector and the quadratic form \(\mathbf{w}^{\top}\Sigma\mathbf{w}\) evaluated thousands of times under different scenarios — the risk-contribution decomposition worked above is one of its required outputs. The <a href="../../../projects.html#strategy-backtest">strategy backtest</a> uses the return-and-drawdown toolkit of the challenge task as its measurement layer. Before either, the <a href="../../../projects.html#boe-rate-analysis">Bank of England rate analysis</a> is a gentler first outing, and rewriting its loops as array expressions is a good way to consolidate this page.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-02-pandas-returns-data.html">pandas for returns data</a> — the same arrays with labels attached, where a date index takes over the bookkeeping that slicing did here, and alignment on join becomes the new trap to master. Previous page: the <a href="../python.html">Python foundations hub</a>, which this lesson assumes and extends. Then <a href="../../../plan.html">return to your main plan</a> and log the session against the <strong>python</strong> topic.</p>
+
+<p><button class="btn" data-lesson-complete="fc-python-l01">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

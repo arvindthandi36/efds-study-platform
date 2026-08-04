@@ -1,0 +1,82 @@
+/* module-y3-final-project-report.js — lesson registry, flashcards and question
+   bank for the "Final Project: Report" module page (data pipelines and audit
+   trails, robustness and limitations, professional report writing).
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+EFDS.moduleData = EFDS.moduleData || {};
+EFDS.moduleData["y3-final-project-report"] = {
+  lessons: [
+    { id: "y3-final-project-report-overview",
+      title: "Final Project: Report — module overview & core lessons",
+      url: "content/year-3/final-project-report.html",
+      type: "application", estMinutes: 60, difficulty: "advanced",
+      required: [{ topic: "econometrics", level: 3 }, { topic: "data-analysis", level: 3 }],
+      recommended: [],
+      appliesTopics: ["econometrics", "data-analysis"],
+      domains: ["economics", "finance", "data-science", "econometrics", "statistics", "programming"],
+      stretch: true,
+      summary: "Execute the capstone proposal: clean real data with an audit trail, stress-test results adversarially, and write a professional report in which every number is traceable and every claim sized to the evidence." }
+  ],
+  flashcards: [
+    { front: "Audit trail (empirical project)",
+      back: "The scripted, logged chain of transformations from a frozen raw file to every reported number, re-runnable by a stranger with identical output. The raw file is read-only forever; hand edits are edits nobody can check.",
+      type: "definition", subject: "data-science" },
+    { front: "Selection through cleaning",
+      back: "Bias introduced when the rule for dropping or repairing observations correlates with the outcome — e.g. dropping firms with missing revenue tilts the sample toward reporters. Flag and count exclusions; never delete silently.",
+      type: "definition", subject: "econometrics" },
+    { front: "Influential observation",
+      back: "A data point whose removal materially changes an estimate; detected by leave-one-out re-estimation. The response is investigate (data error? different regime?), report both estimates, and give a reasoned, scoped choice — never silent deletion.",
+      type: "definition", subject: "statistics" },
+    { front: "Standard error of a sample mean — formula",
+      back: "\\(\\operatorname{SE}(\\bar y)=s/\\sqrt{n}\\). With \\(s=12\\), \\(n=225\\): \\(12/15=0.8\\). Reported precision should match this uncertainty — decimals inside the standard error are noise, not information.",
+      type: "formula", subject: "statistics" },
+    { front: "95% confidence interval — formula",
+      back: "\\(\\hat\\theta\\pm1.96\\,\\operatorname{SE}(\\hat\\theta)\\). Report estimates as ranges, not verdicts: an interval spanning zero neither demonstrates an effect nor rules one out at sizes the design was too small to see.",
+      type: "formula", subject: "statistics" },
+    { front: "Winsorising",
+      back: "Replacing values beyond chosen percentiles with the percentile values. A measurement decision that must be fixed before seeing its effect on results; chosen afterwards, it is specification search wearing the costume of convention.",
+      type: "definition", subject: "data-science" },
+    { front: "Limitations section — the three-sentence pattern",
+      back: "Fact ('the estimate falls from 4.1% to 0.8% excluding Milltown'), diagnosis (why: a co-intervention violates the design's assumption), scoped decision (which estimate is defensible and as what — e.g. an upper bound). Boilerplate humility carries no information.",
+      type: "definition", subject: "economics" },
+    { front: "Executive summary",
+      back: "Question, method, headline number with units and uncertainty, and the main caveat in one paragraph. Written last, read first — and by some readers, the only part read.",
+      type: "definition", subject: "economics" }
+  ],
+  questions: [
+    { q: "For the observations \\((x,y)=(1,2),(2,4),(3,6),(4,8),(10,5)\\), the OLS slope is:",
+      choices: ["0.2", "2.0", "1.0", "0.5"],
+      answer: 0,
+      explain: "Means: \\(\\bar x=20/5=4\\), \\(\\bar y=25/5=5\\). Cross-products: \\(9+2-1+0+0=10\\); squared \\(x\\)-deviations: \\(9+4+1+0+36=50\\); slope \\(=10/50=0.2\\) (verified numerically). Without the point \\((10,5)\\) the slope is 2.0 — the same data minus one influential observation, a tenfold difference, which is why leave-one-out checks exist.",
+      subject: "statistics" },
+    { q: "Which practice makes a data-cleaning process defensible in a research report?",
+      choices: ["Correcting errors by hand in the spreadsheet as they are found",
+                "Scripted transformations from a frozen raw file, with each rule, its row count and its rationale logged",
+                "Dropping all rows with any missing value, without comment",
+                "Deleting the raw file once the clean version is ready"],
+      answer: 1,
+      explain: "Defensibility means a stranger can re-run the pipeline and get identical numbers, and can see every decision with its justification. Hand edits are untraceable; undocumented blanket deletion is a hidden sample-definition choice that can introduce selection; and destroying the raw file removes the only object the pipeline could ever be checked against.",
+      subject: "data-science" },
+    { q: "A sample of 225 observations has standard deviation 12. The standard error of the sample mean is:",
+      choices: ["0.8", "0.053", "1.6", "12"],
+      answer: 0,
+      explain: "\\(\\operatorname{SE}(\\bar y)=s/\\sqrt{n}=12/\\sqrt{225}=12/15=0.8\\) (verified numerically). Answer 0.053 divides by \\(n\\) instead of \\(\\sqrt{n}\\); 1.6 doubles the correct value; 12 forgets to scale by the sample size at all.",
+      subject: "statistics" },
+    { q: "A teammate winsorises the outcome at the 1st and 99th percentiles after noticing this strengthens the headline estimate. The methodological problem is:",
+      choices: ["Winsorising is never acceptable in economics",
+                "The percentiles chosen are too extreme",
+                "The rule was selected because of the result it produces — specification search contaminated by outcomes, the data-leakage pattern",
+                "Winsorising changes the sample size"],
+      answer: 2,
+      explain: "Winsorising itself is a legitimate, common measurement decision — when fixed before seeing its effect on results. Chosen afterwards, and conditionally on helping, it converts noise into headline: the choice is informed by the outcome it produces. The repair is pre-specification, or full disclosure with both variants reported. Winsorising replaces values rather than dropping rows, so the sample size is unchanged.",
+      subject: "econometrics" },
+    { q: "An estimate is +2.3 with standard error 1.4. The honest way to report it is:",
+      choices: ["\"The effect is 2.3\" — the point estimate is the best guess",
+                "\"There is no effect\" — it is not statistically significant",
+                "\"The 95% interval runs from about −0.4 to +5.0: the data are consistent with effects from slightly negative to substantially positive, and the study could not detect effects below about 4\"",
+                "\"The effect is positive but small\""],
+      answer: 2,
+      explain: "The 95% interval is \\(2.3\\pm1.96\\times1.4=2.3\\pm2.744\\), roughly \\(-0.4\\) to \\(+5.0\\) (verified numerically), and the design's minimum detectable effect is about \\(2.8\\times1.4\\approx3.9\\). Reporting the interval plus what the design could and could not see lets the reader adjust beliefs; declaring 'an effect' overstates, and declaring 'no effect' mistakes absence of evidence for evidence of absence.",
+      subject: "statistics" }
+  ]
+};

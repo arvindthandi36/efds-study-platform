@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estimation: bias, variance, MSE and maximum likelihood — EFDS Companion</title>
+<meta name="description" content="The estimator as a random variable; bias, variance and the mean-squared-error decomposition proved; consistency and efficiency; the method of moments contrasted with maximum likelihood; MLEs derived for the Bernoulli, Poisson, exponential and normal families including the biased variance estimator and its correction; invariance and asymptotic normality with Fisher information — applied to a loan book's default probability and to volatility estimated from returns.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-1/probability-and-statistics/lesson-05-estimation-mle" data-page-title="Estimation and maximum likelihood" data-crumbs="EFDS Year 1|year1.html;Probability and Statistics|content/year-1/probability-and-statistics.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Estimation: bias, variance, MSE and maximum likelihood</h1>
+
+<h2>Learning objective</h2>
+<p>Treat an estimator as what it is — a random variable with a distribution — and be able to grade one. You will define bias, variance and mean squared error precisely and prove the decomposition \(\mathrm{MSE}=\operatorname{Var}+\mathrm{Bias}^{2}\); state consistency and efficiency and use the Chebyshev criterion from <a href="lesson-04-sampling-lln-clt.html">lesson 4</a> to establish consistency in one line; construct estimators by two different principles — the method of moments and maximum likelihood — and say what each assumes and where they disagree; derive the maximum-likelihood estimator in full for the Bernoulli, Poisson, exponential and normal families, including why the normal variance MLE divides by \(n\), what its bias is and how to correct it; apply the invariance property; state asymptotic normality with the Fisher-information formula and use it to attach a standard error; and carry all of it into two applied estimation problems — the default probability of a loan book and the volatility of a return series.</p>
+
+<div class="box connect">
+<p><strong>How this differs from the foundation companion.</strong> <a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Statistical inference lesson 2</a> introduces bias, variance, MSE and consistency, and <a href="../../foundation-companion/statistical-inference/lesson-03-maximum-likelihood.html">lesson 3</a> introduces the likelihood machinery. Read those first if the words are new; this page assumes them and does three things they do not: it sets the <strong>method of moments</strong> beside maximum likelihood as a rival principle and shows where the two disagree; it derives the <strong>four standard families in one sweep</strong> so the common structure is visible; and it spends its second half on the two <strong>applied estimation problems</strong> the earlier lessons leave to a footnote — a default probability estimated from a real loan book, with the zero-default segment problem handled honestly, and a volatility estimated from returns, with the sample size that precision actually costs.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops the plan topic <strong>statistics</strong> and applies <strong>optimisation</strong>: every maximum-likelihood problem is a maximisation, and the routine from <a href="../../foundation-companion/optimisation/lesson-01-one-variable-routine.html">Optimisation lesson 1</a> — differentiate, solve, verify the second-order condition — is used verbatim, with the two-parameter normal case needing the Hessian test of <a href="../../foundation-companion/optimisation/lesson-03-hessian-test-derived.html">Optimisation lesson 3</a>. It builds on the sampling-distribution results proved in <a href="lesson-04-sampling-lln-clt.html">lesson 4</a> and supplies the estimators and standard errors that <a href="lesson-06-correlation-to-regression.html">lesson 6</a> uses to do inference on a regression slope.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Every number a quantitative analyst reports is an estimate, and the difference between a competent analyst and a dangerous one is whether they can say how the number was constructed and how much it is worth. A default probability, a volatility, a beta, an elasticity, a treatment effect: each is a random variable computed from a sample, each has a bias and a variance, and each has a standard error that belongs beside it.</p>
+<p>Maximum likelihood is the principle that generates most of them. In <strong>Econometrics</strong>, ordinary least squares under normal errors <em>is</em> maximum likelihood, and everything beyond the linear model — logit and probit, Poisson regression, ARMA, GARCH, Tobit — is estimated by maximising a likelihood numerically. In <strong>Machine learning</strong>, cross-entropy loss is the negative log-likelihood of a Bernoulli model and squared-error loss is that of a normal one, so training is maximum likelihood with different vocabulary. In <strong>Financial engineering</strong>, calibrating a volatility or jump model is a likelihood maximisation and the reported standard errors come from the information matrix defined below.</p>
+<p>The applied half of this lesson is where the theory earns its keep. A credit team that reports a 3.5% default rate without a standard error cannot tell a regulator whether the capital requirement should be 3.5% or 4.2%. A risk team that annualises a volatility from three months of data does not realise that its number carries a 95% uncertainty of roughly ±14% of itself, and that the tails of real returns make it worse. Both calculations are on this page, and both are standard interview questions in credit and risk roles.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-04-sampling-lln-clt.html">Lesson 4: sampling distributions, the LLN and the CLT</a> — \(E[\bar{X}]=\mu\), \(\operatorname{Var}(\bar{X})=\sigma^{2}/n\), and the Chebyshev consistency criterion.</li>
+<li><a href="lesson-01-random-variables-discrete.html">Lesson 1</a> and <a href="lesson-02-continuous-distributions-normal.html">lesson 2</a> — the Bernoulli, Poisson, exponential and normal families and their means and variances.</li>
+<li><a href="../../foundation-companion/exponents-logs.html">Exponents and logarithms</a> — \(\ln(ab)=\ln a+\ln b\) and \(\ln(a^{b})=b\ln a\), used at every step of every derivation below.</li>
+<li><a href="../../foundation-companion/differentiation.html">Differentiation</a> including the chain rule, and the stationary-point routine of <a href="../../foundation-companion/optimisation/lesson-01-one-variable-routine.html">Optimisation lesson 1</a>.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y1-probability-and-statistics-l05"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Start with the mental move that everything here depends on. You collect a sample, apply a formula, and get a number: 0.035, say. Repeat the whole experiment — a different sample of the same size from the same population — and the formula produces a different number. The <em>formula</em> is the estimator; it is a function of random variables and therefore a random variable with a distribution of its own. The <em>number</em> is the estimate. Almost every misunderstanding in this part of the subject comes from arguing about the number when the interesting object is the distribution.</p>
+<p>Given that distribution, two questions suffice. Is the estimator centred in the right place — does its average across repeated samples equal the truth? That is bias. And how tightly does it cluster — how far from its own centre does it typically land? That is variance. You want both small, and you frequently cannot have both, so the honest score is the one that combines them: the mean squared error, which decomposes exactly into variance plus squared bias. A small bias is a price worth paying for a large reduction in variance, and one of the surprises below is that the maximum-likelihood variance estimator, which is biased, beats the unbiased one on mean squared error at every sample size.</p>
+<p>Where do candidate estimators come from? Two principles. The <strong>method of moments</strong> is the older and simpler: the population mean is \(\mu\) and the sample mean estimates it, so set them equal and solve; if there are two parameters, match two moments. It requires no distributional assumption beyond the existence of those moments and often produces an answer in one line. <strong>Maximum likelihood</strong> asks a sharper question: among all the parameter values I might name, which one would have made the data I actually observed most probable? Choose that. It demands a fully specified distribution and rewards you with the sharpest estimator available in large samples, an automatic standard error, and a general large-sample distribution.</p>
+<p>The two principles agree far more often than a beginner expects — for the Poisson, the exponential and the normal mean they are the same formula — and where they disagree, the disagreement is informative. The uniform case below is the standard illustration: the method of moments produces, one sample in five, an estimate that is <em>logically impossible</em> given the data.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Estimator and estimate.</strong> An estimator of a parameter \(\theta\) is a statistic \(\hat{\theta}=g(X_1,\dots,X_n)\) — a function of the sample containing no unknown parameters. It is a random variable. The estimate is the value it takes on the sample you have.</p>
+<p><strong>Bias.</strong> \(\operatorname{Bias}(\hat{\theta})=E[\hat{\theta}]-\theta\). The estimator is <em>unbiased</em> if the bias is zero for every value of \(\theta\).</p>
+<p><strong>Variance and standard error.</strong> \(\operatorname{Var}(\hat{\theta})=E\bigl[(\hat{\theta}-E[\hat{\theta}])^{2}\bigr]\); its square root is the standard error.</p>
+<p><strong>Mean squared error.</strong> \(\mathrm{MSE}(\hat{\theta})=E\bigl[(\hat{\theta}-\theta)^{2}\bigr]\), which decomposes as</p>
+$$\mathrm{MSE}(\hat{\theta})=\operatorname{Var}(\hat{\theta})+\bigl[\operatorname{Bias}(\hat{\theta})\bigr]^{2} .$$
+<p><strong>Consistency.</strong> \(\hat{\theta}_n\) is consistent if \(\hat{\theta}_n\xrightarrow{p}\theta\). <em>Sufficient criterion:</em> if \(\operatorname{Bias}(\hat{\theta}_n)\to0\) and \(\operatorname{Var}(\hat{\theta}_n)\to0\), then \(\mathrm{MSE}\to0\) and Chebyshev delivers consistency.</p>
+<p><strong>Efficiency.</strong> Among unbiased estimators, the efficient one has the smallest variance. The <em>Cramér–Rao lower bound</em> states that for any unbiased \(\hat{\theta}\) in a regular model, \(\operatorname{Var}(\hat{\theta})\geq1/\bigl(nI(\theta)\bigr)\).</p>
+<p><strong>Method of moments.</strong> With \(k\) unknown parameters, equate the first \(k\) population moments to their sample counterparts, \(E[X^{r}]=\frac1n\sum_i x_i^{r}\) for \(r=1,\dots,k\), and solve the system for the parameters.</p>
+<p><strong>Likelihood and the MLE.</strong> For an iid sample from a density or mass function \(f(x;\theta)\), the likelihood is \(L(\theta)=\prod_{i=1}^{n}f(x_i;\theta)\), read as a function of \(\theta\) with the data fixed; the log-likelihood is \(\ell(\theta)=\sum_i\ln f(x_i;\theta)\); and \(\hat{\theta}_{\mathrm{ML}}=\arg\max_\theta\ell(\theta)\).</p>
+<p><strong>Fisher information.</strong> \(I(\theta)=E\Bigl[\bigl(\tfrac{\partial}{\partial\theta}\ln f(X;\theta)\bigr)^{2}\Bigr]=-E\Bigl[\tfrac{\partial^{2}}{\partial\theta^{2}}\ln f(X;\theta)\Bigr]\), the expected curvature of the log-likelihood at the truth.</p>
+<p><strong>Invariance.</strong> If \(\hat{\theta}\) is the MLE of \(\theta\) and \(g\) is any function, \(g(\hat{\theta})\) is the MLE of \(g(\theta)\). Unbiasedness has no such property.</p>
+<p><strong>Asymptotic normality (regular models).</strong></p>
+$$\sqrt{n}\,(\hat{\theta}_{\mathrm{ML}}-\theta)\ \xrightarrow{\ d\ }\ N\!\left(0,\ \frac{1}{I(\theta)}\right),\qquad\text{so}\qquad \operatorname{SE}(\hat{\theta})\approx\frac{1}{\sqrt{n\,I(\hat{\theta})}}=\frac{1}{\sqrt{-\ell''(\hat{\theta})}} .$$
+</div>
+
+<h2>Recognition rule</h2>
+<p>Three questions decide which tool a problem wants.</p>
+<p><em>Is a distribution named?</em> "Assume the counts are Poisson", "assume returns are normal", "each loan defaults independently with probability \(p\)" are invitations to maximum likelihood — a fully specified model is the entry fee and the whole of it. Without a named distribution, maximum likelihood has nothing to maximise, and the method of moments, least squares or a non-parametric approach take over.</p>
+<p><em>Am I being asked to grade an estimator or to build one?</em> "Show that \(T\) is unbiased", "which of \(T_1,T_2\) is more efficient", "is \(T\) consistent" are grading questions and want the bias–variance–MSE machinery, with the consistency criterion doing the work in the last case. "Derive an estimator of \(\theta\)" is a building question and wants a principle.</p>
+<p><em>Does the calculus route apply?</em> Set the score to zero and check the second derivative when the log-likelihood is differentiable over an open parameter space — the case for Bernoulli, Poisson, exponential and normal. When the support of the data depends on the parameter, as for Uniform\((0,\theta)\), the maximum sits at a boundary and the derivative route returns nothing; read the shape of \(L\) instead. When several parameters are unknown, take partial derivatives and check the Hessian. And when the score equation has no closed-form solution — logit, GARCH, gamma shape, most real models — maximise numerically.</p>
+<p>One warning about grading. Unbiasedness is a comfortable property, not a sacred one. It is not preserved under nonlinear transformation, it says nothing about spread, and it can be bought at a ruinous price in variance. When a question asks which estimator is "better", the defensible answer names the criterion — and mean squared error is usually the right criterion to name.</p>
+
+<h2>Formula / method — building and grading an estimator</h2>
+<div class="box method">
+<ol>
+<li><strong>State the model</strong> for one observation, with the parameter space (\(0\leq p\leq1\), \(\lambda&gt;0\), \(\sigma^{2}&gt;0\)) written down.</li>
+<li><strong>Choose a principle.</strong> Method of moments if only moments are credible; maximum likelihood if the whole distribution is.</li>
+<li><strong>Method of moments:</strong> equate as many population moments to sample moments as there are parameters, and solve the system.</li>
+<li><strong>Maximum likelihood:</strong> form \(L(\theta)=\prod_i f(x_i;\theta)\) invoking independence explicitly; take logarithms; differentiate; solve \(\ell'(\theta)=0\); verify \(\ell''(\hat{\theta})&lt;0\) (or a negative-definite Hessian).</li>
+<li><strong>Check the estimate lies in the parameter space</strong> and behaves sensibly in edge cases — all successes, zero counts, \(n=1\).</li>
+<li><strong>Grade it:</strong> compute \(E[\hat{\theta}]\) for the bias, \(\operatorname{Var}(\hat{\theta})\) for the spread, and combine them into \(\mathrm{MSE}=\operatorname{Var}+\mathrm{Bias}^{2}\).</li>
+<li><strong>Check consistency</strong> by showing bias \(\to0\) and variance \(\to0\).</li>
+<li><strong>Attach a standard error</strong> from \(1/\sqrt{nI(\hat{\theta})}\) or the observed information \(-\ell''(\hat{\theta})\), and build an approximate interval \(\hat{\theta}\pm1.96\operatorname{SE}\).</li>
+<li><strong>Transform by invariance</strong> for any derived quantity, and report the result as an MLE rather than as an unbiased estimate.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>The mean-squared-error decomposition, proved</h2>
+<p><strong>Claim.</strong> For any estimator with a finite second moment, \(E\bigl[(\hat{\theta}-\theta)^{2}\bigr]=\operatorname{Var}(\hat{\theta})+\bigl[\operatorname{Bias}(\hat{\theta})\bigr]^{2}\).</p>
+<p><em>Proof.</em> Write \(m=E[\hat{\theta}]\), a fixed number, and insert it into the deviation by adding and subtracting:</p>
+$$\hat{\theta}-\theta=(\hat{\theta}-m)+(m-\theta) .$$
+<p>The first bracket is random with mean zero; the second is the constant bias, \(b=m-\theta\). Square and take expectations, using linearity:</p>
+$$E\bigl[(\hat{\theta}-\theta)^{2}\bigr]=E\bigl[(\hat{\theta}-m)^{2}\bigr]+2\,b\,E\bigl[\hat{\theta}-m\bigr]+b^{2} .$$
+<p>The three terms in order: the first is \(\operatorname{Var}(\hat{\theta})\) by definition; the middle term vanishes because \(E[\hat{\theta}-m]=E[\hat{\theta}]-m=0\), which is the whole reason the decomposition is exact and not an approximation; the last is \(b^{2}\), the squared bias. Hence \(\mathrm{MSE}=\operatorname{Var}+b^{2}\). \(\blacksquare\)</p>
+<p><strong>What it buys.</strong> Three things. First, a single scale on which biased and unbiased estimators can be compared: an unbiased estimator with variance 9 is worse than a biased one with variance 4 and bias 2, since \(9&gt;4+4=8\). Second, an explicit trade-off — variance can be bought with bias, which is the entire logic of shrinkage estimators, ridge regression and the bias–variance decomposition of machine learning. Third, the consistency criterion: since \(\mathrm{MSE}\to0\) forces both terms to zero, and Chebyshev applied to \(\hat{\theta}\) gives</p>
+$$P\bigl(|\hat{\theta}_n-\theta|\geq\varepsilon\bigr)\ \leq\ \frac{\mathrm{MSE}(\hat{\theta}_n)}{\varepsilon^{2}} ,$$
+<p>an estimator whose bias and variance both vanish is consistent. (The bound follows by applying Markov's inequality to \((\hat{\theta}_n-\theta)^{2}\), exactly as Chebyshev was derived in <a href="lesson-04-sampling-lln-clt.html">lesson 4</a>, but centring at \(\theta\) rather than at \(E[\hat\theta]\).) That single criterion settles most consistency questions in one line.</p>
+<p><strong>Consistency and unbiasedness are independent properties.</strong> All four combinations occur. \(\bar{X}\) is unbiased and consistent. The estimator "always report \(X_1\)" is unbiased and inconsistent — its variance stays \(\sigma^{2}\) however much data arrives. The MLE of a normal variance is biased and consistent, since its bias \(-\sigma^{2}/n\) vanishes. And "always report 7" is biased and inconsistent unless \(\theta\) happens to be 7. Being able to name an example of each is a standard examination request.</p>
+
+<h2>Efficiency, and the price of bias</h2>
+<p>Among unbiased estimators, smaller variance is better, and the Cramér–Rao bound says how good it is possible to get: \(\operatorname{Var}(\hat{\theta})\geq1/(nI(\theta))\) for any unbiased estimator in a regular model. An estimator attaining the bound is <em>efficient</em>. The sample mean of a normal sample attains it, since \(I(\mu)=1/\sigma^{2}\) gives the floor \(\sigma^{2}/n\), which is exactly \(\operatorname{Var}(\bar{X})\); so does the sample proportion, whose variance \(p(1-p)/n\) equals \(1/(nI(p))\) with \(I(p)=1/(p(1-p))\).</p>
+<p>The bound applies only to unbiased estimators, which is why biased estimators can beat it. The cleanest example is estimating a normal variance. Consider the family \(\hat{\sigma}^{2}_{c}=\frac{1}{c}\sum_i(x_i-\bar{x})^{2}\) and use the fact that \(\frac{\sum_i(X_i-\bar{X})^{2}}{\sigma^{2}}\sim\chi^{2}_{n-1}\), so the sum of squares has mean \((n-1)\sigma^{2}\) and variance \(2(n-1)\sigma^{4}\). Then</p>
+$$E[\hat{\sigma}^{2}_{c}]=\frac{n-1}{c}\sigma^{2},\qquad \operatorname{Var}(\hat{\sigma}^{2}_{c})=\frac{2(n-1)}{c^{2}}\sigma^{4},\qquad \mathrm{MSE}=\left[\frac{2(n-1)}{c^{2}}+\left(\frac{n-1}{c}-1\right)^{2}\right]\sigma^{4} .$$
+<p>Differentiating the bracket with respect to \(c\) and setting it to zero gives \(c=n+1\). So the three familiar divisors rank as follows at \(n=5\), in units of \(\sigma^{4}\):</p>
+<table>
+<thead><tr><th>Divisor \(c\)</th><th>Name</th><th>Bias</th><th>Variance</th><th>MSE</th></tr></thead>
+<tbody>
+<tr><td>\(n-1=4\)</td><td>unbiased \(s^{2}\)</td><td>0</td><td>0.5000</td><td>0.5000</td></tr>
+<tr><td>\(n=5\)</td><td>MLE \(\hat{\sigma}^{2}\)</td><td>\(-0.2\sigma^{2}\)</td><td>0.3200</td><td>0.3600</td></tr>
+<tr><td>\(n+1=6\)</td><td>minimum-MSE</td><td>\(-0.3333\sigma^{2}\)</td><td>0.2222</td><td>0.3333</td></tr>
+</tbody>
+</table>
+<p>The unbiased estimator is the <em>worst</em> of the three by mean squared error, and by a wide margin at small \(n\): 0.50 against 0.36 and 0.33. Convention still reports \(s^{2}\), because unbiasedness composes well across analyses and because the difference vanishes as \(n\) grows, but the table is the honest statement of what unbiasedness costs. The simulation lab below reproduces all three rows numerically.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two estimators of the same parameter \(\theta\) are available. \(T_1\) is unbiased with variance 9. \(T_2\) has \(E[T_2]=\theta+2\) and variance 4. (a) Compute both mean squared errors. (b) Which would you use, and on what criterion? (c) An analyst proposes \(T_3=0.5\,T_1\), where \(\theta=6\). Compute its bias, variance and MSE. (d) Is \(T_3\) an improvement?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\mathrm{MSE}(T_1)=9+0^{2}=9\). \(\mathrm{MSE}(T_2)=4+2^{2}=8\).</p>
+<p>(b) \(T_2\), on the mean-squared-error criterion: it is closer to \(\theta\) on average in the squared-distance sense, despite being biased. If the estimate feeds a calculation where biases accumulate across many such estimates, \(T_1\) may still be preferred — state the criterion, and the answer follows.</p>
+<p>(c) \(E[T_3]=0.5\times6=3\), so the bias is \(3-6=-3\). \(\operatorname{Var}(T_3)=0.5^{2}\times9=2.25\) (constants come out squared). \(\mathrm{MSE}=2.25+9=11.25\).</p>
+<p>(d) No — 11.25 exceeds both 9 and 8. Shrinking towards zero helps only when the parameter is genuinely near zero relative to the noise; here \(\theta=6\) is large compared with a standard error of 3, so the squared bias introduced swamps the variance saved. The optimal shrinkage factor is \(c^{*}=\theta^{2}/(\theta^{2}+\operatorname{Var})=36/45=0.8\), not 0.5.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — a default probability from a loan book</h2>
+<p><strong>A bank's small-business book contains \(n=2{,}400\) loans made over one vintage year, of which \(k=84\) defaulted. Each loan's exposure at default is £250,000 and the loss given default is 45%. (a) Derive and compute the maximum-likelihood estimate of the default probability \(p\). (b) Attach a standard error using Fisher information and give a 95% interval. (c) Convert the estimate and the interval into an expected-loss figure for the book. (d) One sub-segment of 300 loans had zero defaults. State the MLE for that segment, explain why it is unusable, and give a defensible alternative.</strong></p>
+<p><em>(a) The estimator, derived.</em> Model each loan as Bernoulli\((p)\), coded 1 for default, independently across borrowers. Writing the mass function in one expression, \(f(x;p)=p^{x}(1-p)^{1-x}\) for \(x\in\{0,1\}\), independence makes the likelihood a product:</p>
+$$L(p)=\prod_{i=1}^{n}p^{x_i}(1-p)^{1-x_i}=p^{\sum_i x_i}(1-p)^{\,n-\sum_i x_i}=p^{k}(1-p)^{n-k},$$
+<p>collecting exponents with \(a^{b}a^{c}=a^{b+c}\). Taking logarithms, using \(\ln(a^{b})=b\ln a\):</p>
+$$\ell(p)=k\ln p+(n-k)\ln(1-p).$$
+<p>Differentiate, using \(\frac{d}{dp}\ln p=1/p\) and \(\frac{d}{dp}\ln(1-p)=-1/(1-p)\) by the chain rule with inner derivative \(-1\):</p>
+$$\ell'(p)=\frac{k}{p}-\frac{n-k}{1-p}=0 .$$
+<p>Multiply through by \(p(1-p)\), which is strictly positive at any interior maximum so the equation is unchanged in direction: \(k(1-p)=(n-k)p\), hence \(k-kp=np-kp\), hence \(k=np\) and</p>
+$$\hat{p}=\frac{k}{n}=\frac{84}{2400}=0.035=3.50\% .$$
+<p><em>Second-order check.</em> \(\ell''(p)=-\dfrac{k}{p^{2}}-\dfrac{n-k}{(1-p)^{2}}&lt;0\) for every \(p\in(0,1)\) when \(0&lt;k&lt;n\), so \(\ell\) is strictly concave and 0.035 is the unique global maximum.</p>
+<p><em>(b) Precision.</em> For one observation, \(\ln f=x\ln p+(1-x)\ln(1-p)\), so \(\frac{\partial^{2}\ln f}{\partial p^{2}}=-\frac{x}{p^{2}}-\frac{1-x}{(1-p)^{2}}\), and taking minus the expectation with \(E[X]=p\):</p>
+$$I(p)=\frac{p}{p^{2}}+\frac{1-p}{(1-p)^{2}}=\frac1p+\frac1{1-p}=\frac{1}{p(1-p)} .$$
+<p>Hence \(\operatorname{Var}(\hat{p})\approx\dfrac{1}{nI(p)}=\dfrac{p(1-p)}{n}\) — which here is not merely asymptotic but exact, since \(\hat{p}=\bar{X}\) and a Bernoulli has variance \(p(1-p)\). Substituting the estimate,</p>
+$$\operatorname{SE}(\hat{p})=\sqrt{\frac{0.035\times0.965}{2400}}=\sqrt{1.40729\times10^{-5}}=0.0037514 ,$$
+<p>so an approximate 95% interval is \(0.035\pm1.96\times0.0037514=0.035\pm0.0073527\), that is</p>
+$$(0.027647,\ 0.042353)\quad\text{or}\quad 276\ \text{to}\ 424\ \text{basis points} .$$
+<p>The estimate is "350 basis points, ±74 basis points at 95% confidence". Reporting 3.5% alone conceals a range of more than 50% of the estimate's own size.</p>
+<p><em>(c) Expected loss.</em> Expected loss per loan is \(p\times\mathrm{LGD}\times\mathrm{EAD}\), so at the point estimate</p>
+$$0.035\times0.45\times\pounds250{,}000=\pounds3{,}937.50\ \text{per loan},\qquad \times\,2400=\pounds9{,}450{,}000\ \text{for the book}.$$
+<p>Because expected loss is a <em>linear</em> function of \(p\), the interval carries across directly: multiplying the endpoints by \(0.45\times250{,}000\times2400=\pounds270\text{m}\) gives £7.46m to £11.44m. A four-million-pound range on a nine-million-pound provision is the honest statement of what 2,400 loans can tell you, and it is the number a credit committee needs.</p>
+<p><em>(d) The zero-default segment.</em> With \(k=0\), the log-likelihood is \(\ell(p)=300\ln(1-p)\), which is strictly decreasing on \((0,1)\); there is no stationary point and the maximum sits at the boundary, \(\hat{p}=0\). The estimate asserts that default is impossible, which makes expected loss exactly zero, makes any log-odds undefined, and would be rejected by any regulator. Three defensible alternatives, in ascending order of formality:</p>
+<ul>
+<li><em>The rule of three.</em> A one-sided 95% upper bound for a zero-count binomial is approximately \(3/n=3/300=0.01\), that is 100 basis points. (The exact bound solves \((1-p)^{300}=0.05\), giving \(p=1-0.05^{1/300}=0.009936\) — the approximation is good to four decimal places, and the "3" comes from \(-\ln0.05=2.9957\).) Report "the default rate is below 1% with 95% confidence" rather than "the default rate is zero".</li>
+<li><em>A Laplace-style estimator.</em> \(\tilde{p}=\dfrac{k+1}{n+2}=\dfrac{1}{302}=0.00331\), which never returns 0 or 1 and behaves like the MLE once the counts are substantial.</li>
+<li><em>Pooling.</em> Estimate \(p\) on the whole book and let the segment borrow strength, adjusting for observable risk drivers by regression — which is precisely the logistic model of <a href="../../year-2/machine-learning.html">Machine Learning</a>, itself fitted by maximising the Bernoulli log-likelihood derived above with \(p\) made a function of borrower characteristics.</li>
+</ul>
+<p>The general lesson is that maximum likelihood optimises fit to the observed data and has no opinion about whether a boundary answer is usable. Recognising a degenerate estimate and replacing it with a bound is a judgement the method cannot make for you.</p>
+
+<div class="full-only">
+<h2>The method of moments, and where it parts company with likelihood</h2>
+<p><strong>The principle.</strong> The population moments are functions of the parameters; the sample moments estimate the population moments; so set them equal and solve. With one unknown parameter, match the mean:</p>
+$$E[X]=\mu(\theta)\quad\text{set equal to}\quad \bar{x}\qquad\Longrightarrow\qquad \tilde{\theta}=\mu^{-1}(\bar{x}) .$$
+<p>With two, add the second moment. The appeal is that it needs only the moments to exist, not the whole distribution to be right, and that the algebra is usually a line or two.</p>
+<p><strong>Where the two principles agree.</strong> For the Poisson, \(E[X]=\lambda\), so the method of moments gives \(\tilde{\lambda}=\bar{x}\) — the same as the MLE derived below. For the exponential, \(E[X]=1/\lambda\), so \(\tilde{\lambda}=1/\bar{x}\), again the MLE. For the normal, matching the first two moments gives \(\tilde{\mu}=\bar{x}\) and \(\tilde{\sigma}^{2}=\frac1n\sum_i(x_i-\bar{x})^{2}\), which is exactly the MLE pair including the divisor \(n\). This agreement is not a coincidence: for these families the sample mean is a sufficient statistic and the likelihood equation reduces to a moment condition.</p>
+<p><strong>Where they disagree, case 1: a bounded support.</strong> Let \(X_1,\dots,X_n\) be iid Uniform\((0,\theta)\), so \(E[X]=\theta/2\).</p>
+<p><em>Method of moments.</em> Set \(\theta/2=\bar{x}\), so \(\tilde{\theta}=2\bar{x}\). It is unbiased, since \(E[2\bar{X}]=2(\theta/2)=\theta\), and its variance is \(4\operatorname{Var}(\bar{X})=4\cdot\frac{\theta^{2}/12}{n}=\frac{\theta^{2}}{3n}\).</p>
+<p><em>Maximum likelihood.</em> The density is \(1/\theta\) on \([0,\theta]\) and zero elsewhere, so the product is non-zero only if <em>every</em> observation lies below \(\theta\):</p>
+$$L(\theta)=\begin{cases}\theta^{-n}, & \theta\geq M=\max_i x_i,\\ 0,&\theta&lt;M.\end{cases}$$
+<p>On the permitted region \(L'(\theta)=-n\theta^{-n-1}&lt;0\) and never zero: there is no stationary point, so differentiating finds nothing. Reading the shape instead, \(L\) jumps from 0 to its largest value at \(\theta=M\) and decreases thereafter, so \(\hat{\theta}=M\). Its distribution follows from \(P(M\leq m)=(m/\theta)^{n}\), which gives \(E[M]=\frac{n}{n+1}\theta\) — biased downwards, since no observation can exceed \(\theta\) — and \(\mathrm{MSE}(M)=\frac{2\theta^{2}}{(n+1)(n+2)}\). Scaling by \((n+1)/n\) removes the bias and yields \(\mathrm{MSE}=\frac{\theta^{2}}{n(n+2)}\).</p>
+<p><em>The comparison at \(n=5\)</em>, in units of \(\theta^{2}\): method of moments \(1/15=0.0667\); raw MLE \(2/42=0.0476\); bias-corrected MLE \(1/35=0.0286\). The corrected likelihood estimator is 2.33 times more accurate than the moment estimator, and the gap widens with \(n\) — the moment estimator's MSE falls like \(1/n\), the likelihood estimator's like \(1/n^{2}\), because the sample maximum converges at the faster rate.</p>
+<p><em>The defect that decides it.</em> Take the sample \(0.1,\ 0.2,\ 0.3,\ 0.4,\ 4.0\). Then \(\bar{x}=1.0\), so \(\tilde{\theta}=2.0\) — but an observation of 4.0 was actually seen, and a Uniform\((0,2)\) population cannot produce it. The moment estimate is <em>logically impossible given the data</em>. The simulation below shows this happens in about 20% of samples at \(n=5\). Maximum likelihood cannot make this error, because a parameter value that assigns probability zero to the observed data has likelihood zero and is never the maximiser. That is a structural advantage of the principle, not an accident of this example.</p>
+<p><strong>Where they disagree, case 2: no closed form.</strong> A gamma model with shape \(k\) and scale \(\vartheta\) has \(E[X]=k\vartheta\) and \(\operatorname{Var}(X)=k\vartheta^{2}\). Matching moments is immediate:</p>
+$$\tilde{k}=\frac{\bar{x}^{2}}{\hat{v}},\qquad \tilde{\vartheta}=\frac{\hat{v}}{\bar{x}},\qquad\text{where }\hat{v}\text{ is the sample variance.}$$
+<p>With durations averaging \(\bar{x}=5.0\) days and sample variance \(\hat{v}=12.5\), \(\tilde{k}=25/12.5=2\) and \(\tilde{\vartheta}=12.5/5=2.5\), and the fitted mean \(2\times2.5=5.0\) reproduces the data ✓. The likelihood equations for the same model reduce to \(\ln k-\psi(k)=\ln\bar{x}-\overline{\ln x}\), where \(\psi\) is the digamma function; there is no algebraic solution and the shape must be found numerically. Here the method of moments earns its living as a starting value for the numerical search — which is its most common modern role.</p>
+<p><strong>The verdict.</strong> Maximum likelihood uses the entire shape of the assumed distribution and is asymptotically efficient; the method of moments uses only a few moments and generally is not. Read the same sentence the other way and you have the method of moments' defence: it is far less sensitive to getting the distribution wrong, which is why generalised method of moments is the workhorse of modern econometrics and asset pricing, where the theory delivers moment conditions but never a full likelihood.</p>
+
+<h2>Four maximum-likelihood derivations in one sweep</h2>
+<p>The same seven steps run four times. Watching them run together makes the common structure visible: in every case the score equation turns into a statement that a sample moment equals its population counterpart.</p>
+<p><strong>1. Bernoulli\((p)\).</strong> Derived in full in the central example above: \(\ell(p)=k\ln p+(n-k)\ln(1-p)\) gives \(\hat{p}=k/n=\bar{x}\), with \(I(p)=1/(p(1-p))\) and \(\operatorname{SE}=\sqrt{\hat p(1-\hat p)/n}\). Unbiased, efficient, consistent.</p>
+<p><strong>2. Poisson\((\lambda)\).</strong> With \(f(x;\lambda)=e^{-\lambda}\lambda^{x}/x!\) on \(x\in\{0,1,2,\dots\}\),</p>
+$$L(\lambda)=\prod_{i=1}^{n}\frac{e^{-\lambda}\lambda^{x_i}}{x_i!}=\frac{e^{-n\lambda}\lambda^{\sum_i x_i}}{\prod_i x_i!},\qquad \ell(\lambda)=-n\lambda+\Bigl(\sum_i x_i\Bigr)\ln\lambda-\sum_i\ln(x_i!) ,$$
+<p>collecting the \(n\) copies of \(e^{-\lambda}\) and adding exponents. The last term is free of \(\lambda\) and cannot move the maximiser. Differentiating,</p>
+$$\ell'(\lambda)=-n+\frac{\sum_i x_i}{\lambda}=0\ \Longrightarrow\ \hat{\lambda}=\bar{x},\qquad \ell''(\lambda)=-\frac{\sum_i x_i}{\lambda^{2}}&lt;0 .$$
+<p>Information: \(\frac{\partial^{2}\ln f}{\partial\lambda^{2}}=-x/\lambda^{2}\), so \(I(\lambda)=E[X]/\lambda^{2}=1/\lambda\) and \(\operatorname{SE}(\hat{\lambda})=\sqrt{\hat{\lambda}/n}\). <em>Numerically:</em> eight months of operational-loss events, \(4,2,5,3,6,2,4,6\), sum to 32, so \(\hat{\lambda}=32/8=4.0\) events per month with \(\operatorname{SE}=\sqrt{4/8}=0.7071\).</p>
+<p><strong>3. Exponential (rate \(\lambda\)).</strong> With \(f(x;\lambda)=\lambda e^{-\lambda x}\) on \(x&gt;0\),</p>
+$$L(\lambda)=\lambda^{n}e^{-\lambda\sum_i x_i},\qquad \ell(\lambda)=n\ln\lambda-\lambda\sum_i x_i,\qquad \ell'(\lambda)=\frac{n}{\lambda}-\sum_i x_i=0 ,$$
+<p>so \(\hat{\lambda}=n/\sum_i x_i=1/\bar{x}\), with \(\ell''(\lambda)=-n/\lambda^{2}&lt;0\) confirming the maximum. Information: \(\ln f=\ln\lambda-\lambda x\), so \(\partial^{2}\ln f/\partial\lambda^{2}=-1/\lambda^{2}\) and \(I(\lambda)=1/\lambda^{2}\), giving \(\operatorname{SE}(\hat{\lambda})=\hat{\lambda}/\sqrt{n}\). Note that \(\hat{\lambda}\) is <em>biased</em>: \(E[\hat{\lambda}]=\frac{n}{n-1}\lambda\), an upward bias of \(1/(n-1)\) in relative terms, removed by the correction \(\frac{n-1}{n}\hat{\lambda}\). <em>Numerically:</em> eight intervals between operational incidents, \(1.2,\,8.4,\,3.1,\,6.7,\,2.2,\,10.5,\,5.4,\,2.5\) days, sum to 40, so \(\bar{x}=5.0\), \(\hat{\lambda}=0.2\) per day, \(\operatorname{SE}=0.2/\sqrt{8}=0.0707\), and the bias-corrected estimate is \(\frac78\times0.2=0.175\).</p>
+<p><strong>4. Normal\((\mu,\sigma^{2})\), both parameters unknown.</strong> The density is \(f(x)=\frac{1}{\sqrt{2\pi\sigma^{2}}}\exp\!\bigl(-\frac{(x-\mu)^{2}}{2\sigma^{2}}\bigr)\); multiplying \(n\) copies and taking logarithms — the exponential and the logarithm cancel, which is why this family is so tractable —</p>
+$$\ell(\mu,\sigma^{2})=-\frac{n}{2}\ln(2\pi)-\frac{n}{2}\ln\sigma^{2}-\frac{1}{2\sigma^{2}}\sum_{i=1}^{n}(x_i-\mu)^{2} .$$
+<p><em>In \(\mu\).</em> Only the last term involves \(\mu\); differentiating the square by the chain rule (inner derivative \(-1\)):</p>
+$$\frac{\partial\ell}{\partial\mu}=\frac{1}{\sigma^{2}}\sum_i(x_i-\mu)=0\ \Longrightarrow\ \sum_i x_i-n\mu=0\ \Longrightarrow\ \hat{\mu}=\bar{x} ,$$
+<p>with \(\sigma^{2}&gt;0\) dividing out, so the mean's estimator does not depend on the variance.</p>
+<p><em>In \(\sigma^{2}\).</em> Write \(v=\sigma^{2}\) and differentiate in \(v\), which is cleaner than differentiating in \(\sigma\):</p>
+$$\frac{\partial\ell}{\partial v}=-\frac{n}{2v}+\frac{1}{2v^{2}}\sum_i(x_i-\mu)^{2}=0 .$$
+<p>Multiplying by \(2v^{2}&gt;0\) gives \(-nv+\sum_i(x_i-\mu)^{2}=0\); substituting \(\hat{\mu}=\bar{x}\),</p>
+$$\hat{\sigma}^{2}=\frac{1}{n}\sum_{i=1}^{n}(x_i-\bar{x})^{2} .$$
+<p><em>Second-order check.</em> At the stationary point, \(\ell_{\mu\mu}=-n/\hat{\sigma}^{2}\), \(\ell_{\mu v}=-\frac{1}{\hat{\sigma}^{4}}\sum_i(x_i-\bar{x})=0\) because deviations about the sample mean sum to zero, and</p>
+$$\ell_{vv}=\frac{n}{2\hat{\sigma}^{4}}-\frac{1}{\hat{\sigma}^{6}}\sum_i(x_i-\bar{x})^{2}=\frac{n}{2\hat{\sigma}^{4}}-\frac{n}{\hat{\sigma}^{4}}=-\frac{n}{2\hat{\sigma}^{4}} .$$
+<p>The Hessian is diagonal with both diagonal entries negative, hence negative definite, so the point is a local maximum; and since \(\ell\to-\infty\) as \(v\to0^{+}\) or \(v\to\infty\), it is the global one.</p>
+<p><strong>The divisor, and the correction.</strong> The MLE divides by \(n\). Its expectation is \(E[\hat{\sigma}^{2}]=\frac{n-1}{n}\sigma^{2}\), because \(\sum_i(X_i-\bar{X})^{2}\) has expectation \((n-1)\sigma^{2}\) — one degree of freedom is spent estimating \(\bar{X}\), and the deviations about the <em>sample</em> mean are systematically a little smaller than deviations about the true mean. So the bias is \(-\sigma^{2}/n\): downward, vanishing as \(n\) grows, and corrected by the divisor \(n-1\):</p>
+$$s^{2}=\frac{1}{n-1}\sum_i(x_i-\bar{x})^{2}=\frac{n}{n-1}\,\hat{\sigma}^{2} .$$
+<p>This is not a defect of the derivation. Maximum likelihood optimises fit to the observed data and makes no promise of unbiasedness at finite \(n\); as the efficiency table above showed, the biased version has the <em>smaller</em> mean squared error. What matters in practice is knowing which one a reported number is, because likelihood-ratio tests and information criteria require the \(n\)-divisor for internal consistency while conventional descriptive statistics use \(n-1\).</p>
+<p><em>Numerically:</em> eight monthly returns (in %) \(2,\,-3,\,5,\,1,\,-1,\,4,\,0,\,0\) sum to 8, so \(\hat{\mu}=1.0\). Deviations \(1,-4,4,0,-2,3,-1,-1\) (summing to 0 ✓) have squares \(1,16,16,0,4,9,1,1\) totalling 48. Hence \(\hat{\sigma}^{2}=48/8=6.0\) and \(\hat{\sigma}=2.4495\), against \(s^{2}=48/7=6.8571\) and \(s=2.6186\) — the reported volatility differs by 6.9% depending on the divisor, at this sample size.</p>
+<table>
+<thead><tr><th>Model</th><th>MLE</th><th>\(I(\theta)\) per observation</th><th>\(\operatorname{SE}(\hat{\theta})\)</th><th>Bias</th></tr></thead>
+<tbody>
+<tr><td>Bernoulli\((p)\)</td><td>\(\hat{p}=\bar{x}\)</td><td>\(1/[p(1-p)]\)</td><td>\(\sqrt{\hat p(1-\hat p)/n}\)</td><td>0</td></tr>
+<tr><td>Poisson\((\lambda)\)</td><td>\(\hat{\lambda}=\bar{x}\)</td><td>\(1/\lambda\)</td><td>\(\sqrt{\hat\lambda/n}\)</td><td>0</td></tr>
+<tr><td>Exponential rate \(\lambda\)</td><td>\(\hat{\lambda}=1/\bar{x}\)</td><td>\(1/\lambda^{2}\)</td><td>\(\hat\lambda/\sqrt{n}\)</td><td>\(+\lambda/(n-1)\)</td></tr>
+<tr><td>Normal mean</td><td>\(\hat{\mu}=\bar{x}\)</td><td>\(1/\sigma^{2}\)</td><td>\(\sigma/\sqrt{n}\)</td><td>0</td></tr>
+<tr><td>Normal variance</td><td>\(\hat{\sigma}^{2}=\frac1n\sum(x_i-\bar x)^{2}\)</td><td>\(1/(2\sigma^{4})\)</td><td>\(\hat\sigma^{2}\sqrt{2/n}\)</td><td>\(-\sigma^{2}/n\)</td></tr>
+</tbody>
+</table>
+
+<h2>Invariance and asymptotic normality</h2>
+<p><strong>Invariance.</strong> If \(\hat{\theta}\) maximises the likelihood then \(g(\hat{\theta})\) is the MLE of \(g(\theta)\). For a one-to-one \(g\) the argument is one line: reparametrising to \(\eta=g(\theta)\) relabels the horizontal axis of the same surface, so the peak lands at the same place. For a general \(g\) the result holds under the standard convention of the induced likelihood \(L^{*}(\eta)=\max\{L(\theta):g(\theta)=\eta\}\). The practical consequence is that one MLE delivers infinitely many: from \(\hat{p}=0.035\) you read off the MLE of the odds \(\hat p/(1-\hat p)=0.036269\), of the expected loss \(0.45\times250000\times\hat p=3937.50\), of the probability that a portfolio of 10 independent loans is clean \((1-\hat p)^{10}=0.965^{10}=0.700282\) — with no fresh maximisation.</p>
+<p><strong>What invariance is not.</strong> It concerns maximisers, not expectations. \(e^{-\hat{\lambda}}\) is the MLE of \(e^{-\lambda}\) and is biased for it; \(\hat{\sigma}=\sqrt{\hat{\sigma}^{2}}\) is the MLE of \(\sigma\) and is biased twice over — once by the \(n\) divisor and once by Jensen's inequality on the concave square root. Every transformed estimate on this page inherits the MLE's asymptotic optimality and inherits no exact unbiasedness at all.</p>
+<p><strong>Asymptotic normality, and what it rests on.</strong> Under regularity conditions — chiefly that the support of \(f\) does not depend on \(\theta\), that \(\theta\) is interior to the parameter space, and that \(\ell\) may be differentiated twice under the integral sign — \(\sqrt{n}(\hat{\theta}-\theta)\xrightarrow{d}N(0,1/I(\theta))\). Three consequences follow at once: the MLE is consistent; it is asymptotically unbiased; and it is asymptotically efficient, attaining the Cramér–Rao floor in the limit. The standard error \(1/\sqrt{nI(\hat{\theta})}\) is the number every software package prints beside a coefficient, computed in practice as the observed information \(-\ell''(\hat{\theta})\), or for several parameters as the inverse of the negative Hessian.</p>
+<p>The conditions are not decorative. The Uniform\((0,\theta)\) MLE has a parameter-dependent support: it converges at rate \(1/n\) rather than \(1/\sqrt{n}\), its limiting distribution is exponential rather than normal, and the information formula would give a meaningless standard error. Testing whether a variance component is zero puts the parameter on the boundary and the standard theory does not apply. And under a misspecified model the MLE converges to the parameter minimising the Kullback–Leibler divergence from the truth — a well-defined limit with no guarantee of being the quantity you wanted.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Twelve independent trading days produce 3 profitable days. (a) Give the MLE of the success probability and its standard error. (b) Give the MLE of the odds \(p/(1-p)\). (c) Give the MLE of the probability that the next three days are all profitable. (d) Which of (a)–(c) are unbiased?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\hat{p}=3/12=0.25\); \(\operatorname{SE}=\sqrt{0.25\times0.75/12}=\sqrt{0.015625}=0.125\). The estimate is 0.25 with a standard error half its own size — twelve days settle nothing.</p>
+<p>(b) By invariance, \(\widehat{\text{odds}}=0.25/0.75=1/3=0.333333\).</p>
+<p>(c) By invariance and independence, \(\widehat{P}=\hat{p}^{3}=0.25^{3}=0.015625\).</p>
+<p>(d) Only (a)'s point estimate. \(\hat{p}=\bar{X}\) is unbiased for \(p\). The odds function is convex on \((0,1)\), so by Jensen's inequality (b) is biased upwards; the cube is convex on \((0,1)\), so (c) is biased upwards too. Both remain consistent and both are the maximum-likelihood answers.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Applied EFDS example — volatility from returns, and what precision costs</h2>
+<p><strong>A risk team estimates daily volatility from \(n\) daily returns, assumed iid normal with mean approximately zero. (a) Give the MLE and its standard error. (b) How many observations are needed to pin the volatility down to ±10% of itself at 95% confidence? (c) What does the fat-tailed reality of returns do to that answer? (d) Annualise, and state the assumption the annualisation makes.</strong></p>
+<p><em>(a) The estimator and its precision.</em> With returns \(r_1,\dots,r_n\) iid \(N(0,\sigma^{2})\) — a zero mean is the standard working assumption at daily frequency, since the drift over a day is negligible beside the noise — the derivation above with \(\mu\) fixed at 0 gives</p>
+$$\hat{\sigma}^{2}=\frac1n\sum_{i=1}^{n}r_i^{2} .$$
+<p>Its variance follows from \(\operatorname{Var}(R^{2})=E[R^{4}]-\bigl(E[R^{2}]\bigr)^{2}=3\sigma^{4}-\sigma^{4}=2\sigma^{4}\) for a normal (using \(E[R^{4}]=3\sigma^{4}\)), and independence:</p>
+$$\operatorname{Var}(\hat{\sigma}^{2})=\frac{2\sigma^{4}}{n}\qquad\Longrightarrow\qquad \operatorname{SE}(\hat{\sigma}^{2})=\sigma^{2}\sqrt{\frac2n} .$$
+<p>Transferring this to the volatility itself uses the delta method — a first-order Taylor expansion of \(g(v)=\sqrt{v}\) about \(\sigma^{2}\), whose derivative is \(1/(2\sigma)\):</p>
+$$\operatorname{SE}(\hat{\sigma})\approx\frac{1}{2\sigma}\operatorname{SE}(\hat{\sigma}^{2})=\frac{1}{2\sigma}\cdot\sigma^{2}\sqrt{\frac2n}=\frac{\sigma}{\sqrt{2n}} .$$
+<p>The <em>relative</em> standard error is therefore \(1/\sqrt{2n}\) — a strikingly clean result that depends on nothing but the sample size.</p>
+<p><em>(b) The sample size for ±10%.</em> A 95% interval has half-width \(1.96/\sqrt{2n}\) in relative terms, so requiring it to be at most 0.10:</p>
+$$\frac{1.96}{\sqrt{2n}}\leq0.10\ \Longrightarrow\ \sqrt{2n}\geq19.6\ \Longrightarrow\ 2n\geq384.16\ \Longrightarrow\ n\geq192.08 ,$$
+<p>so \(n=193\) daily observations, about nine trading months. Some benchmarks from the same formula: at \(n=50\) (ten weeks) the 95% half-width is ±19.6%, at \(n=252\) (one year) it is ±8.7%, and at \(n=1{,}000\) (four years) ±4.4%. A volatility quoted from a single quarter of data is uncertain by roughly a fifth of itself, which is worth remembering the next time two desks disagree about a risk number.</p>
+<p><em>(c) The fat-tail correction.</em> The \(2\sigma^{4}\) above came from a normal fourth moment. For a general distribution with kurtosis \(\kappa=E[R^{4}]/\sigma^{4}\),</p>
+$$\operatorname{Var}(\hat{\sigma}^{2})=\frac{(\kappa-1)\sigma^{4}}{n},\qquad \frac{\operatorname{SE}(\hat{\sigma})}{\sigma}\approx\sqrt{\frac{\kappa-1}{4n}} .$$
+<p>The normal case \(\kappa=3\) recovers \(1/\sqrt{2n}\). Daily equity index returns typically show a kurtosis between 6 and 12; at \(\kappa=9\) the relative standard error is \(\sqrt{8/(4n)}=\sqrt{2/n}\), which is \(\sqrt{(\kappa-1)/2}=2.0\) times the normal figure — meaning four times as much data is needed for the same precision. That is the theoretical prediction; the simulation lab below measures it, and finds an inflation somewhat below 2, for reasons that are themselves instructive.</p>
+<p><em>(d) Annualisation.</em> If daily returns are independent with variance \(\sigma^{2}\), a year's variance is \(252\sigma^{2}\) and the annual volatility is \(\sigma\sqrt{252}\). At \(\sigma=1.2\%\) a day that is \(0.012\times15.8745=0.1905\), about 19.0% a year. The assumption is independence across days — exactly the assumption <a href="lesson-04-sampling-lln-clt.html">lesson 4</a> tested and found wanting: with first-order autocorrelation \(\phi\), the annualised figure must be multiplied by roughly \(\sqrt{(1+\phi)/(1-\phi)}\), which at \(\phi=0.1\) is a 10% understatement. The relative standard error \(1/\sqrt{2n}\) is unaffected in form but its \(n\) becomes an <em>effective</em> sample size smaller than the number of days, so real precision is worse than the formula advertises on both counts.</p>
+
+<h2>Simulation lab — estimators as random variables</h2>
+<p>Every claim in this lesson is a claim about the distribution of an estimator, and a distribution can be built by brute force. The three blocks below run in sequence and share one random-number stream.</p>
+<p><strong>Block 1 — the three divisors, measured.</strong> The efficiency table asserted that the biased MLE beats the unbiased \(s^{2}\) on mean squared error, and that the divisor \(n+1\) beats both. Two hundred thousand samples of size 5 from a normal with variance 4 settle it.</p>
+<pre><code>import numpy as np
+rng = np.random.default_rng(4082026)
+
+sigma2, n, reps = 4.0, 5, 200_000            # true variance 4, tiny samples
+x = rng.normal(0.0, np.sqrt(sigma2), size=(reps, n))
+dev = x - x.mean(axis=1, keepdims=True)
+ss = (dev ** 2).sum(axis=1)
+
+mle = ss / n                                  # divisor n   (maximum likelihood)
+unb = ss / (n - 1)                            # divisor n-1 (unbiased)
+mmse = ss / (n + 1)                           # divisor n+1 (smallest MSE)
+
+print(f"true sigma^2 = {sigma2}")
+print(f"{'estimator':&lt;12}{'mean':&gt;10}{'bias':&gt;10}{'variance':&gt;12}{'MSE':&gt;12}{'MSE theory':&gt;12}")
+for name, est, th in (("/n  (MLE)", mle, (2*n-1)/n**2*sigma2**2),
+                      ("/(n-1)", unb, 2/(n-1)*sigma2**2),
+                      ("/(n+1)", mmse, 2/(n+1)*sigma2**2)):
+    print(f"{name:&lt;12}{est.mean():&gt;10.4f}{est.mean()-sigma2:&gt;10.4f}"
+          f"{est.var():&gt;12.4f}{((est-sigma2)**2).mean():&gt;12.4f}{th:&gt;12.4f}")
+print(f"E[MLE]/sigma^2 = {mle.mean()/sigma2:.4f}   theory (n-1)/n = {(n-1)/n:.4f}")</code></pre>
+<pre class="expected-output">true sigma^2 = 4.0
+estimator         mean      bias    variance         MSE  MSE theory
+/n  (MLE)       3.1916   -0.8084      5.0856      5.7390      5.7600
+/(n-1)          3.9895   -0.0105      7.9463      7.9464      8.0000
+/(n+1)          2.6597   -1.3403      3.5317      5.3281      5.3333
+E[MLE]/sigma^2 = 0.7979   theory (n-1)/n = 0.8000</pre>
+<p>Read the columns against the theory. The unbiased estimator's mean is 3.9895, within Monte Carlo noise of 4 — the bias column confirms unbiasedness rather than assuming it. The MLE's mean is 3.1916, and \(3.1916/4=0.7979\) against the predicted \((n-1)/n=0.8\). And the ranking on mean squared error is exactly as derived: 5.34 for the \(n+1\) divisor, 5.74 for the MLE, 7.95 for the unbiased estimator, matching the theoretical \(5.33\), \(5.76\) and \(8.00\). The estimator everyone reports is the worst of the three by this criterion, and it is worth being able to say why it is nevertheless the convention.</p>
+<p><strong>Block 2 — method of moments against maximum likelihood.</strong> Uniform\((0,10)\) with \(n=5\), the case where the two principles genuinely disagree.</p>
+<pre><code>theta, n, reps = 10.0, 5, 200_000
+u = rng.uniform(0.0, theta, size=(reps, n))
+mom = 2 * u.mean(axis=1)
+mle_u = u.max(axis=1)
+corr = (n + 1) / n * mle_u
+impossible = (mom &lt; mle_u).mean()
+
+print(f"true theta = {theta},  n = {n}")
+print(f"{'estimator':&lt;16}{'mean':&gt;10}{'bias':&gt;10}{'MSE':&gt;12}{'MSE theory':&gt;12}")
+for name, est, th in (("2*xbar (MoM)", mom, theta**2/(3*n)),
+                      ("max    (MLE)", mle_u, 2*theta**2/((n+1)*(n+2))),
+                      ("(n+1)/n * max", corr, theta**2/(n*(n+2)))):
+    print(f"{name:&lt;16}{est.mean():&gt;10.4f}{est.mean()-theta:&gt;10.4f}"
+          f"{((est-theta)**2).mean():&gt;12.4f}{th:&gt;12.4f}")
+print(f"samples where the MoM estimate is BELOW the largest observation: {impossible:.4f}")</code></pre>
+<pre class="expected-output">true theta = 10.0,  n = 5
+estimator             mean      bias         MSE  MSE theory
+2*xbar (MoM)        9.9946   -0.0054      6.6395      6.6667
+max    (MLE)        8.3316   -1.6684      4.7657      4.7619
+(n+1)/n * max       9.9979   -0.0021      2.8544      2.8571
+samples where the MoM estimate is BELOW the largest observation: 0.2019
+</pre>
+<p>The moment estimator is unbiased and the worst of the three: mean squared error 6.64 against 4.77 for the raw likelihood estimator and 2.85 for its bias-corrected version — a factor of 2.33, exactly \((n+2)/3=7/3\) as the algebra predicted. The last line is the decisive one: in 20.19% of samples the moment estimate falls <em>below</em> the largest observation actually seen, and therefore asserts a population that could not have produced the data. Unbiasedness did not prevent absurdity, which is a compact argument for reading a criterion sceptically.</p>
+<p><strong>Block 3 — volatility estimation, normal and fat-tailed.</strong> One year of daily returns at a true volatility of 1.2% a day, estimated 40,000 times, under a normal and under a Student \(t\) with 5 degrees of freedom rescaled to the identical standard deviation. The two populations have the same \(\sigma\); only the shape of the tails differs.</p>
+<pre><code>n, reps, sigma = 252, 40_000, 0.012            # one year of daily returns, 1.2% a day
+normal = rng.normal(0.0, sigma, size=(reps, n))
+sig_hat_n = np.sqrt((normal ** 2).mean(axis=1))
+
+nu = 5                                          # Student t, kurtosis 9, rescaled to the same sd
+raw = rng.standard_t(df=nu, size=(reps, n))
+fat = raw * sigma / np.sqrt(nu / (nu - 2))
+sig_hat_f = np.sqrt((fat ** 2).mean(axis=1))
+
+print(f"true daily sigma = {sigma:.4f}   annualised = {sigma*np.sqrt(252):.4f}")
+print(f"{'returns':&lt;10}{'mean sigma-hat':&gt;16}{'sd of sigma-hat':&gt;18}{'relative sd':&gt;14}{'1/sqrt(2n)':&gt;12}")
+for name, s in (("normal", sig_hat_n), ("t(5)", sig_hat_f)):
+    print(f"{name:&lt;10}{s.mean():&gt;16.6f}{s.std():&gt;18.6f}{s.std()/sigma:&gt;14.4f}{1/np.sqrt(2*n):&gt;12.4f}")
+kurt = 3.0 * (nu - 2) / (nu - 4)
+print(f"kurtosis of t(5) = {kurt:.1f}; predicted inflation sqrt((k-1)/2) = {np.sqrt((kurt-1)/2):.4f}")
+print(f"observed inflation = {sig_hat_f.std()/sig_hat_n.std():.4f}")</code></pre>
+<pre class="expected-output">true daily sigma = 0.0120   annualised = 0.1905
+returns     mean sigma-hat   sd of sigma-hat   relative sd  1/sqrt(2n)
+normal            0.011989          0.000537        0.0448      0.0445
+t(5)              0.011956          0.000960        0.0800      0.0445
+kurtosis of t(5) = 9.0; predicted inflation sqrt((k-1)/2) = 2.0000
+observed inflation = 1.7862</pre>
+<p><em>Read it in three parts.</em> The normal row confirms the theory to three decimal places: the relative standard deviation of \(\hat{\sigma}\) is 0.0448 against the predicted \(1/\sqrt{2\times252}=0.0445\), so one year of clean data locates volatility to about ±4.5% — and the annualised figure, 19.05%, carries a 95% interval of roughly 17.4% to 20.7%.</p>
+<p>The fat-tailed row nearly doubles that spread, to 0.0800, on data with an identical true volatility. Any risk figure built from the estimate inherits the doubling.</p>
+<p>The third part is the honest one. The predicted inflation from the kurtosis formula is exactly 2.0000, and the measured inflation is 1.7862 — not agreement to three figures, and worth explaining rather than rounding away. Two reasons. The formula \(\operatorname{Var}(\hat\sigma^{2})=(\kappa-1)\sigma^{4}/n\) is a large-sample result, and 252 observations from a heavy-tailed population is not a large sample in the relevant sense. More sharply: a \(t\) with 5 degrees of freedom has finite moments only up to order 5, so the <em>eighth</em> moment of the returns is infinite — and the eighth moment is exactly what governs the sampling variability of the measured standard deviation of \(\hat{\sigma}^{2}\). The quantity being reported in the "sd of sigma-hat" column is therefore itself unstable: rerunning with different seeds and replication counts moves it between about 0.080 and 0.095, whereas the interquartile-based estimate of the same spread sits stably near 0.072. The qualitative conclusion — that heavy tails cost you roughly a factor of two in the precision of a volatility estimate, hence roughly a factor of four in data — survives all of that; the third decimal place does not. Reporting the discrepancy rather than hiding it is the point of running the simulation at all.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="12">import numpy as np
+rng = np.random.default_rng(7)
+
+# How precise is a volatility estimate? Edit n and watch the interval.
+n, reps, sigma = 63, 20000, 0.012      # try n = 21, 63, 126, 252, 756
+r = rng.normal(0.0, sigma, size=(reps, n))
+s = np.sqrt((r ** 2).mean(axis=1))
+lo, hi = np.percentile(s, 2.5) / sigma, np.percentile(s, 97.5) / sigma
+print(f"n = {n}:  relative sd = {s.std()/sigma:.4f}   theory 1/sqrt(2n) = {1/np.sqrt(2*n):.4f}")
+print(f"          95% of estimates fall between {lo:.3f} and {hi:.3f} times the truth")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A desk has 63 daily returns (one quarter) and computes \(\hat{\sigma}=0.9\%\) a day. (a) Give the relative standard error of \(\hat{\sigma}\) under normality. (b) Give an approximate 95% interval for the daily volatility. (c) Annualise the point estimate. (d) How many observations would halve the relative standard error?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(1/\sqrt{2n}=1/\sqrt{126}=1/11.2250=0.089086\), about 8.9% of the estimate.</p>
+<p>(b) Half-width \(1.96\times0.089086=0.174609\) in relative terms, so \(0.9\%\times(1\pm0.174609)\), that is \(0.743\%\) to \(1.057\%\) a day.</p>
+<p>(c) \(0.9\%\times\sqrt{252}=0.9\times15.8745=14.29\%\) a year, assuming independence across days.</p>
+<p>(d) The relative standard error falls like \(1/\sqrt{n}\), so halving it needs four times the data: \(n=252\), one year. And note (c)'s caveat compounds the answer — with positive autocorrelation the effective sample size is smaller than 252, so even a year does not deliver the advertised precision.</p>
+</div></details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating unbiasedness as the goal.</strong> Three faces of the same error. (i) Preferring an unbiased estimator with enormous variance to a slightly biased one with small variance — the mean-squared-error decomposition exists precisely to arbitrate this, and the simulation shows the unbiased variance estimator losing to both rivals at \(n=5\). (ii) Assuming unbiasedness survives transformation: if \(\hat{\theta}\) is unbiased for \(\theta\), \(g(\hat{\theta})\) is <em>not</em> unbiased for \(g(\theta)\) unless \(g\) is linear, by Jensen's inequality — so an unbiased variance estimator does not yield an unbiased standard deviation. (iii) Confusing unbiasedness with consistency: \(X_1\) alone is unbiased and never converges, while the normal-variance MLE is biased and converges. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reporting an estimate without its standard error, or with the wrong one.</strong> A default probability of 3.5% and a default probability of "3.5% ± 0.75%" are different pieces of information, and only the second supports a decision. Two specific slips. First, using \(\sigma\) where \(\sigma/\sqrt{n}\) belongs, which inflates every standard error by \(\sqrt{n}\); the estimator's spread is not the population's spread. Second, quoting the asymptotic standard error where the regularity conditions fail — a boundary estimate such as \(\hat{p}=0\) has \(\operatorname{SE}=\sqrt{0\times1/n}=0\), which is arithmetically correct and completely meaningless, and the Uniform\((0,\theta)\) MLE has no valid information-based standard error at all. When an estimate lands on a boundary, report a bound, not a point with a zero standard error. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>conditions-ignored</code> trap around unbiasedness is a hangover from the way the property is taught: it is the first criterion introduced, it has a memorable one-line definition, and it feels morally superior. The repair is to make the criterion explicit in every comparison. Never write "\(T_1\) is better than \(T_2\)"; write "\(T_1\) has the smaller mean squared error at this \(n\)" or "\(T_1\) is unbiased whereas \(T_2\) is not, and the bias is \(-\sigma^{2}/n\)". The self-check for transformation is to name the function and ask whether it is linear: means and totals transform, ratios, square roots, odds, exponentials and probabilities do not. The self-check for consistency is the two-part criterion — does the bias go to zero, does the variance go to zero — which is quick and settles the question in nearly every example this module sets.</p>
+<p>The <code>units-scaling</code> trap survives because a standard error has the same units as the estimate, so nothing looks wrong. Three habits catch it. Write every standard error with its \(n\) visible until the formulas are automatic: \(\sqrt{\hat p(1-\hat p)/n}\), \(\sqrt{\hat\lambda/n}\), \(\hat\sigma/\sqrt{2n}\). Sanity-check the magnitude against the estimate — a standard error larger than a third of the estimate means the data cannot support a decision, and a standard error of exactly zero means an assumption has collapsed rather than that precision is perfect. And before quoting an asymptotic standard error, run the three regularity questions: is the support free of the parameter, is the estimate interior to the parameter space, and is \(n\) large enough for the asymptotics to bite? Any "no" turns a number into a footnote.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Model for one observation written down, with the parameter space stated.</li>
+<li>Principle named — method of moments or maximum likelihood — and its assumption acknowledged.</li>
+<li>Likelihood formed as a product with independence invoked explicitly; logarithm taken; parameter-free terms identified.</li>
+<li>Score equation solved with the algebra shown, and multiplication by strictly positive quantities justified.</li>
+<li>Second-order condition checked: \(\ell''(\hat{\theta})&lt;0\), or a negative-definite Hessian.</li>
+<li>Support and boundary checked: does the support depend on \(\theta\)? Is the estimate at an endpoint?</li>
+<li>Bias computed, or shown to be zero; variance computed; the two combined into MSE where estimators are compared.</li>
+<li>Consistency argued from bias \(\to0\) and variance \(\to0\).</li>
+<li>Standard error attached from \(1/\sqrt{nI(\hat{\theta})}\) or \(-\ell''(\hat{\theta})\), and an interval given.</li>
+<li>Transformed quantities obtained by invariance and labelled MLEs, not unbiased estimates.</li>
+<li>Result stated in the units of the problem with its uncertainty beside it.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Bias</td><td>\(\operatorname{Bias}(\hat\theta)=E[\hat\theta]-\theta\)</td><td>zero for \(\bar{X}\), \(s^{2}\), \(\hat{p}\)</td></tr>
+<tr><td>MSE decomposition</td><td>\(\mathrm{MSE}=\operatorname{Var}(\hat\theta)+\bigl[\operatorname{Bias}(\hat\theta)\bigr]^{2}\)</td><td>exact; the cross term vanishes</td></tr>
+<tr><td>Consistency criterion</td><td>bias \(\to0\) and variance \(\to0\) \(\Rightarrow\) consistent</td><td>via Chebyshev; sufficient, not necessary</td></tr>
+<tr><td>Cramér–Rao bound</td><td>\(\operatorname{Var}(\hat\theta)\geq1/\bigl(nI(\theta)\bigr)\)</td><td>unbiased estimators, regular models only</td></tr>
+<tr><td>Method of moments</td><td>\(E[X^{r}]=\frac1n\sum_i x_i^{r}\), \(r=1,\dots,k\)</td><td>needs moments, not the full distribution</td></tr>
+<tr><td>Log-likelihood</td><td>\(\ell(\theta)=\sum_{i}\ln f(x_i;\theta)\)</td><td>maximised at the same \(\theta\) as \(L\)</td></tr>
+<tr><td>Bernoulli MLE</td><td>\(\hat{p}=k/n\), \(\operatorname{SE}=\sqrt{\hat p(1-\hat p)/n}\)</td><td>unbiased and efficient</td></tr>
+<tr><td>Poisson MLE</td><td>\(\hat\lambda=\bar{x}\), \(\operatorname{SE}=\sqrt{\hat\lambda/n}\)</td><td>\(I(\lambda)=1/\lambda\)</td></tr>
+<tr><td>Exponential MLE</td><td>\(\hat\lambda=1/\bar{x}\), \(\operatorname{SE}=\hat\lambda/\sqrt{n}\)</td><td>biased: \(E[\hat\lambda]=\frac{n}{n-1}\lambda\)</td></tr>
+<tr><td>Normal MLEs</td><td>\(\hat\mu=\bar{x}\), \(\hat\sigma^{2}=\frac1n\sum(x_i-\bar x)^{2}\)</td><td>variance MLE biased by \(-\sigma^{2}/n\)</td></tr>
+<tr><td>Unbiased variance</td><td>\(s^{2}=\frac{1}{n-1}\sum(x_i-\bar x)^{2}=\frac{n}{n-1}\hat\sigma^{2}\)</td><td>larger MSE than the MLE at every \(n\)</td></tr>
+<tr><td>Uniform MLE</td><td>\(\hat\theta=\max_i x_i\), corrected \(\frac{n+1}{n}\max_i x_i\)</td><td>boundary maximum; not asymptotically normal</td></tr>
+<tr><td>Volatility precision</td><td>\(\operatorname{SE}(\hat\sigma)/\sigma\approx1/\sqrt{2n}\); \(\sqrt{(\kappa-1)/(4n)}\) in general</td><td>\(n=193\) for ±10% at 95% under normality</td></tr>
+<tr><td>Asymptotic normality</td><td>\(\hat\theta\ \dot\sim\ N\!\bigl(\theta,\ 1/(nI(\hat\theta))\bigr)\)</td><td>regular models; source of every printed SE</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Every estimate on this page is a statement conditional on a model. The default probability of 3.5% is the best Bernoulli answer <em>given</em> that the 2,400 loans were exchangeable draws from one population — an assumption that fails if the vintage spans a change in underwriting standards, or if the borrowers are concentrated in one region or industry, in which case the loans are positively correlated and the true standard error is larger than 0.375 percentage points by the equicorrelation factor of <a href="lesson-04-sampling-lln-clt.html">lesson 4</a>. The volatility estimate is the best normal answer <em>given</em> iid normal returns, and the simulation showed what heavy tails do to it.</p>
+<p>Two limitations deserve stating whenever an estimate is reported. Maximum likelihood delivers the best parameter values within the model you specified and has no opinion about whether the model deserved specifying; under misspecification it converges to a well-defined but possibly uninterpretable limit, and the standard errors need a sandwich correction met in econometrics. And a standard error measures sampling variability alone: it does not measure the risk that the sample was drawn from the wrong population, that the data were mismeasured, or that the future will not resemble the past. Those are the errors that dominate in practice, and no amount of data shrinks them.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Three independent observations have common mean \(\mu\) and variance \(\sigma^{2}\). Consider \(T=\frac{X_1+2X_2+3X_3}{6}\) and the sample mean \(\bar{X}\). (a) Show both are unbiased. (b) Compute both variances. (c) Which is more efficient, and by what factor? (d) Is \(T\), applied to a growing sample with weights \(1,2,\dots,n\) divided by \(n(n+1)/2\), consistent? Give a reason.</li>
+<li>An estimator satisfies \(E[\hat{\theta}]=\theta+\frac{4}{n}\) and \(\operatorname{Var}(\hat{\theta})=\frac{9}{n}\). (a) Give the bias and the MSE as functions of \(n\). (b) Is it consistent? (c) At \(n=4\), compare it with an unbiased rival of variance \(6/n\). (d) At what \(n\) do the two rank equally?</li>
+<li>Twelve months of operational-loss counts are \(4,2,5,3,6,2,4,6\) for the first eight months and \(3,5,4,7\) for the last four, modelled as iid Poisson\((\lambda)\). (a) Derive the MLE for a general sample. (b) Compute it. (c) Give its standard error and a 95% interval. (d) Use invariance to estimate the probability of a month with no losses, and state whether that estimate is unbiased.</li>
+<li>Times between system failures are modelled as iid Exponential with rate \(\lambda\); eight observations sum to 40 days. (a) Derive \(\hat{\lambda}\). (b) Compute it and its standard error. (c) Estimate the median time between failures. (d) Given \(E[\hat{\lambda}]=\frac{n}{n-1}\lambda\), give the bias-corrected estimate and the relative bias at \(n=8\).</li>
+<li>A bank's card portfolio of 5,000 accounts shows 175 defaults in a year. (a) Compute the MLE of the default probability, its standard error and a 95% interval. (b) With loss given default 80% and average exposure £3,000, give the expected loss for the portfolio and an interval for it. (c) A sub-portfolio of 400 accounts shows 1 default. Compute its MLE and standard error, and comment on whether the standard error is trustworthy. (d) State one reason the independence assumption may fail and its effect on the interval.</li>
+<li>A sample of size \(n\) is drawn from Uniform\((0,\theta)\). (a) Give the method-of-moments estimator and its variance. (b) Give the MLE, its bias and its MSE. (c) Give the bias-corrected MLE and its MSE. (d) At \(n=10\), rank all three by MSE and state the ratio of best to worst. (e) Explain in one sentence why the moment estimator can be logically impossible.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> By linearity of expectation, \(E[T]=\frac{E[X_1]+2E[X_2]+3E[X_3]}{6}=\frac{\mu+2\mu+3\mu}{6}=\frac{6\mu}{6}=\mu\), and \(E[\bar{X}]=\mu\) likewise. Both unbiased. Note the weights sum to 6 and are divided by 6 — that is exactly the condition for unbiasedness of a weighted average.</p>
+<p><em>(b)</em> Independence makes the variances add, and constants come out squared: \(\operatorname{Var}(T)=\frac{1^{2}+2^{2}+3^{2}}{36}\sigma^{2}=\frac{14}{36}\sigma^{2}=0.388889\sigma^{2}\); \(\operatorname{Var}(\bar{X})=\frac{\sigma^{2}}{3}=0.333333\sigma^{2}\).</p>
+<p><em>(c)</em> The sample mean, by the factor \(0.388889/0.333333=1.1667\) — its variance is 14.3% smaller. This is the general result that among unbiased weighted averages of iid observations, equal weights minimise the variance, because \(\sum_i w_i^{2}\) subject to \(\sum_i w_i=1\) is minimised at \(w_i=1/n\).</p>
+<p><em>(d)</em> Yes. With weights \(w_i=i/[n(n+1)/2]\), the estimator stays unbiased and its variance is \(\sigma^{2}\sum_i w_i^{2}=\sigma^{2}\frac{\sum_i i^{2}}{[n(n+1)/2]^{2}}=\sigma^{2}\frac{n(n+1)(2n+1)/6}{n^{2}(n+1)^{2}/4}=\frac{2(2n+1)}{3n(n+1)}\sigma^{2}\), which is \(O(1/n)\) and tends to 0. Bias is zero and variance vanishes, so by the Chebyshev criterion the estimator is consistent — though its variance is \(4/3\) times the sample mean's asymptotically, so it is consistent and inefficient.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> Bias \(=E[\hat{\theta}]-\theta=4/n\). MSE \(=\operatorname{Var}+\mathrm{Bias}^{2}=\dfrac{9}{n}+\dfrac{16}{n^{2}}\).</p>
+<p><em>(b)</em> Yes. As \(n\to\infty\) the bias \(4/n\to0\) and the variance \(9/n\to0\), so the MSE \(\to0\) and the Chebyshev criterion gives consistency.</p>
+<p><em>(c)</em> At \(n=4\): this estimator has MSE \(=9/4+16/16=2.25+1=3.25\). The rival has MSE \(=6/4=1.5\). The unbiased rival is better at this sample size, by more than a factor of two.</p>
+<p><em>(d)</em> Set \(\dfrac{9}{n}+\dfrac{16}{n^{2}}=\dfrac{6}{n}\). Multiply by \(n^{2}&gt;0\): \(9n+16=6n\), so \(3n=-16\) and \(n=-16/3\). There is no positive solution, so the ranking never reverses: the unbiased rival has the smaller MSE at every sample size, because its variance is already smaller. (Had the rival's variance been \(12/n\), the crossover would be at \(9n+16=12n\), that is \(n=16/3=5.33\), so \(n\geq6\).)</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a) The derivation.</em> \(L(\lambda)=\prod_i\frac{e^{-\lambda}\lambda^{x_i}}{x_i!}=\frac{e^{-n\lambda}\lambda^{\sum_i x_i}}{\prod_i x_i!}\), so \(\ell(\lambda)=-n\lambda+(\sum_i x_i)\ln\lambda-\sum_i\ln(x_i!)\). The last term is free of \(\lambda\). Then \(\ell'(\lambda)=-n+\frac{\sum_i x_i}{\lambda}=0\) gives \(\hat{\lambda}=\bar{x}\), and \(\ell''(\lambda)=-\frac{\sum_i x_i}{\lambda^{2}}&lt;0\) confirms a maximum.</p>
+<p><em>(b) The number.</em> The twelve counts are \(4,2,5,3,6,2,4,6,3,5,4,7\), summing to \(4+2+5+3+6+2+4+6=32\) for the first eight and \(3+5+4+7=19\) for the last four, total \(51\). So \(\hat{\lambda}=51/12=4.25\) losses per month.</p>
+<p><em>(c) Precision.</em> \(I(\lambda)=1/\lambda\), so \(\operatorname{SE}(\hat{\lambda})=\sqrt{\hat{\lambda}/n}=\sqrt{4.25/12}=\sqrt{0.354167}=0.595119\). A 95% interval is \(4.25\pm1.96\times0.595119=4.25\pm1.166433\), that is \((3.0836,\ 5.4164)\) losses per month.</p>
+<p><em>(d) A clean month.</em> \(P(X=0)=e^{-\lambda}\), so by invariance \(\widehat{P(X=0)}=e^{-4.25}=0.014264\), about one month in seventy. It is not unbiased: \(g(\lambda)=e^{-\lambda}\) is convex, so by Jensen's inequality \(E[e^{-\hat{\lambda}}]&gt;e^{-\lambda}\) — the estimate is biased upwards, though consistently so and by a shrinking amount as \(n\) grows.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> \(L(\lambda)=\prod_i\lambda e^{-\lambda x_i}=\lambda^{n}e^{-\lambda\sum_i x_i}\), collecting the \(n\) factors of \(\lambda\) and adding the exponents. Then \(\ell(\lambda)=n\ln\lambda-\lambda\sum_i x_i\) and \(\ell'(\lambda)=\frac{n}{\lambda}-\sum_i x_i=0\), giving \(\hat{\lambda}=\frac{n}{\sum_i x_i}=\frac{1}{\bar{x}}\). Second derivative \(-n/\lambda^{2}&lt;0\), so it is the unique maximum.</p>
+<p><em>(b)</em> \(\bar{x}=40/8=5.0\) days, so \(\hat{\lambda}=1/5=0.2\) failures per day. Information \(I(\lambda)=1/\lambda^{2}\), so \(\operatorname{SE}(\hat{\lambda})=\hat{\lambda}/\sqrt{n}=0.2/\sqrt{8}=0.2/2.828427=0.070711\).</p>
+<p><em>(c)</em> The exponential median \(m\) solves \(e^{-\lambda m}=0.5\), so \(m=\ln2/\lambda\). By invariance \(\hat{m}=\ln2/\hat{\lambda}=\bar{x}\ln2=5.0\times0.693147=3.465736\) days — shorter than the mean of 5 days, which is the right-skew of the exponential in one number.</p>
+<p><em>(d)</em> \(E[\hat{\lambda}]=\frac{8}{7}\lambda=1.142857\lambda\), an upward bias of 14.29%. Multiplying by the reciprocal factor removes it: \(\tilde{\lambda}=\frac{n-1}{n}\hat{\lambda}=\frac78\times0.2=0.175\) failures per day. The bias is \(O(1/n)\), so at \(n=100\) it would be about 1%.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> \(\hat{p}=175/5000=0.035\). \(\operatorname{SE}=\sqrt{\frac{0.035\times0.965}{5000}}=\sqrt{6.755\times10^{-6}}=0.0025990\). Interval: \(0.035\pm1.96\times0.0025990=0.035\pm0.0050940\), that is \((0.029906,\ 0.040094)\), or 299 to 401 basis points.</p>
+<p><em>(b)</em> Expected loss per account \(=0.035\times0.80\times3000=\pounds84.00\); for 5,000 accounts, \(\pounds420{,}000\). Because expected loss is linear in \(p\), multiply the interval endpoints by \(0.80\times3000\times5000=\pounds12\text{m}\): \(\pounds358{,}871\) to \(\pounds481{,}129\).</p>
+<p><em>(c)</em> \(\hat{p}=1/400=0.0025\); \(\operatorname{SE}=\sqrt{0.0025\times0.9975/400}=\sqrt{6.2344\times10^{-6}}=0.0024969\). The standard error is essentially the size of the estimate itself, and the normal approximation on which it rests requires roughly \(n\hat{p}\geq10\) whereas here \(n\hat{p}=1\). It is not trustworthy: the interval \(0.0025\pm1.96\times0.0024969\) runs from \(-0.0024\) to \(0.0074\) and includes negative probabilities, which is the diagnostic. Report an exact binomial interval, or an upper bound in the style of the rule of three, instead.</p>
+<p><em>(d)</em> Defaults cluster: a recession, a regional shock or a common underwriting standard makes accounts default together, so the outcomes are positively correlated. By the equicorrelation result, \(\operatorname{Var}(\hat{p})=\frac{p(1-p)}{n}\bigl[1+(n-1)\rho\bigr]\), which even for tiny \(\rho\) is much larger than \(p(1-p)/n\) when \(n\) is in the thousands. The true interval is therefore wider than the one computed — the error that matters, since it makes the capital requirement look better determined than it is.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a) Method of moments.</em> \(E[X]=\theta/2\); setting \(\theta/2=\bar{x}\) gives \(\tilde{\theta}=2\bar{x}\). It is unbiased, and \(\operatorname{Var}(\tilde{\theta})=4\operatorname{Var}(\bar{X})=4\cdot\frac{\theta^{2}/12}{n}=\frac{\theta^{2}}{3n}\), which is also its MSE.</p>
+<p><em>(b) MLE.</em> \(L(\theta)=\theta^{-n}\) for \(\theta\geq M=\max_i x_i\) and 0 below, so \(L\) has no stationary point and its maximum is the boundary value \(\hat{\theta}=M\). From \(P(M\leq m)=(m/\theta)^{n}\) the density of \(M\) is \(nm^{n-1}/\theta^{n}\), giving \(E[M]=\frac{n}{n+1}\theta\) — bias \(-\frac{\theta}{n+1}\) — and \(E[M^{2}]=\frac{n}{n+2}\theta^{2}\), whence \(\mathrm{MSE}(M)=E[M^{2}]-2\theta E[M]+\theta^{2}=\theta^{2}\left(\frac{n}{n+2}-\frac{2n}{n+1}+1\right)=\frac{2\theta^{2}}{(n+1)(n+2)}\).</p>
+<p><em>(c) Corrected MLE.</em> \(\hat{\theta}_{c}=\frac{n+1}{n}M\) has \(E[\hat{\theta}_{c}]=\theta\), and \(\mathrm{MSE}=\operatorname{Var}=\left(\frac{n+1}{n}\right)^{2}\operatorname{Var}(M)=\left(\frac{n+1}{n}\right)^{2}\frac{n\theta^{2}}{(n+1)^{2}(n+2)}=\frac{\theta^{2}}{n(n+2)}\).</p>
+<p><em>(d) At \(n=10\)</em>, in units of \(\theta^{2}\): moment estimator \(\frac{1}{30}=0.033333\); raw MLE \(\frac{2}{11\times12}=\frac{2}{132}=0.015152\); corrected MLE \(\frac{1}{10\times12}=\frac{1}{120}=0.008333\). Ranking best to worst: corrected MLE, raw MLE, moment estimator, with a ratio of \(0.033333/0.008333=4.0\) between worst and best. Note the rates: the moment estimator's MSE is \(O(1/n)\) while the likelihood estimators' are \(O(1/n^{2})\), so the gap widens without limit.</p>
+<p><em>(e)</em> The moment estimator uses only the sample mean and therefore ignores the largest observation; whenever \(2\bar{x}&lt;\max_i x_i\) it names a population that assigns probability zero to data already observed. Simulation at \(n=5\) puts the frequency of this at about 20%. Maximum likelihood cannot make the error, because such a \(\theta\) has likelihood exactly zero.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y1-probability-and-statistics" data-subject="statistics">
+<script type="application/json">
+{
+  "id": "y1-probability-and-statistics-l05-check",
+  "title": "Confidence check: estimation and maximum likelihood",
+  "questions": [
+    { "type": "numeric",
+      "q": "An estimator has bias \\(-2\\) and variance \\(5\\). Compute its mean squared error.",
+      "answer": 9, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "The decomposition \\(\\mathrm{MSE}=\\operatorname{Var}+\\mathrm{Bias}^{2}\\) gives \\(5+(-2)^{2}=5+4=9\\). The bias enters SQUARED, so its sign is irrelevant — answering 3 subtracts the bias, and answering 7 adds it without squaring. The decomposition is exact because the cross term \\(2b\\,E[\\hat\\theta-E[\\hat\\theta]]\\) is zero by construction." },
+    { "type": "mc",
+      "q": "Which statement about the maximum-likelihood estimator of a normal variance, \\(\\hat\\sigma^{2}=\\frac1n\\sum(x_i-\\bar x)^{2}\\), is correct?",
+      "choices": ["It is biased downwards by \\(\\sigma^{2}/n\\), consistent, and has a SMALLER mean squared error than the unbiased \\(s^{2}\\)", "It is unbiased, because maximum likelihood always produces unbiased estimators", "It is biased and inconsistent, so it should never be used", "It has the same mean squared error as \\(s^{2}\\), since they differ only by a constant"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "conditions-ignored", "algebra-slip"],
+      "explain": "\\(E[\\sum_i(X_i-\\bar X)^{2}]=(n-1)\\sigma^{2}\\), so \\(E[\\hat\\sigma^{2}]=\\frac{n-1}{n}\\sigma^{2}\\) and the bias is \\(-\\sigma^{2}/n\\), which vanishes as \\(n\\) grows — hence consistent. On mean squared error the biased version wins: in units of \\(\\sigma^{4}\\) at \\(n=5\\), the divisors \\(n-1\\), \\(n\\) and \\(n+1\\) give 0.500, 0.360 and 0.333, confirmed by simulation as 7.95, 5.74 and 5.33 at \\(\\sigma^{2}=4\\). Maximum likelihood optimises fit, never unbiasedness, and scaling by a constant changes both the bias and the variance, so the MSEs differ." },
+    { "type": "numeric",
+      "q": "A loan book of 2,400 loans records 84 defaults. Compute the standard error of the maximum-likelihood estimate of the default probability, to 5 decimal places.",
+      "answer": 0.00375, "tolerance": 0.00005,
+      "pattern": "units-scaling",
+      "explain": "The MLE is \\(\\hat p=84/2400=0.035\\), and the Fisher information \\(I(p)=1/[p(1-p)]\\) gives \\(\\operatorname{SE}=\\sqrt{\\hat p(1-\\hat p)/n}=\\sqrt{0.035\\times0.965/2400}=\\sqrt{1.40729\\times10^{-5}}=0.0037514\\). A 95% interval is therefore \\(0.035\\pm0.00735\\), that is 276 to 424 basis points. Forgetting the \\(n\\) gives \\(\\sqrt{0.033775}=0.1838\\), a standard error five times the estimate itself — the missing-\\(\\sqrt{n}\\) error in its most expensive form." },
+    { "type": "mc",
+      "q": "For a sample from Uniform\\((0,\\theta)\\), the method of moments gives \\(2\\bar x\\) and maximum likelihood gives \\(\\max_i x_i\\). Which comparison is correct?",
+      "choices": ["The moment estimator is unbiased but has the larger MSE, and in about 20% of samples at \\(n=5\\) it returns a value BELOW the largest observation — a logically impossible estimate", "The moment estimator is better, because it is unbiased", "Both have the same MSE, since both are functions of the same data", "The MLE is unbiased and the moment estimator is biased"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "algebra-slip", "sign-error"],
+      "explain": "MSEs in units of \\(\\theta^{2}\\) at \\(n=5\\): moment estimator \\(1/15=0.0667\\), raw MLE \\(2/42=0.0476\\), bias-corrected MLE \\(1/35=0.0286\\) — confirmed by 200,000 simulated samples as 6.64, 4.77 and 2.85 at \\(\\theta=10\\). Unbiasedness alone does not make an estimator good: the moment estimator ignores the sample maximum, and simulation puts the frequency of \\(2\\bar x<\\max_i x_i\\) at 0.2019. Maximum likelihood cannot make that error, since a \\(\\theta\\) below an observed value has likelihood exactly zero. It is the MLE that is biased here, downwards by \\(\\theta/(n+1)\\)." },
+    { "type": "numeric",
+      "q": "Under iid normal returns, the relative standard error of an estimated volatility is \\(1/\\sqrt{2n}\\). How many daily observations are needed for a 95% interval half-width of ±10% of the estimate? Give the smallest whole number.",
+      "answer": 193, "tolerance": 0.5,
+      "pattern": "algebra-slip",
+      "explain": "Require \\(1.96/\\sqrt{2n}\\leq0.10\\), so \\(\\sqrt{2n}\\geq19.6\\), \\(2n\\geq384.16\\) and \\(n\\geq192.08\\), giving \\(n=193\\) — about nine trading months. Answering 385 forgets to halve \\(2n\\); answering 50 uses one standard error rather than 1.96. Real returns make it worse: with kurtosis \\(\\kappa\\) the relative standard error becomes \\(\\sqrt{(\\kappa-1)/(4n)}\\), so at \\(\\kappa=9\\) roughly four times the data is needed for the same precision." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"An estimator is a function of the sample, so it is a random variable, and I grade it on three things. Bias is how far its expectation sits from the truth, variance is how much it moves from sample to sample, and mean squared error combines them exactly as variance plus squared bias — the cross term vanishes because the deviation from the estimator's own mean has expectation zero. That decomposition is why I would happily take a biased estimator: the maximum-likelihood variance estimator divides by \(n\), is biased downwards by \(\sigma^2/n\), and still has a smaller mean squared error than the unbiased version with \(n-1\), at every sample size. For building estimators there are two principles. Method of moments equates sample moments to population moments — one line of algebra, needs only the moments to exist. Maximum likelihood picks the parameter under which the observed data would have been most probable — it needs the whole distribution, and it pays you back with asymptotic efficiency, an automatic standard error from the Fisher information, and invariance, so the MLE of any function of a parameter is that function of the MLE. Where they differ is informative: for a uniform on \(0\) to \(\theta\) the moment estimator is \(2\bar{x}\) and about one sample in five returns a value below the largest observation actually seen, which is impossible; the likelihood estimator, the sample maximum, cannot do that. In practice I would always report the standard error beside the estimate — a 3.5% default rate on 2,400 loans is 3.5% plus or minus 0.75 percentage points, and that range is what a capital decision actually depends on."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/" target="_blank" rel="noopener">MIT OCW 18.650, Statistics for Applications</a> — lectures 3 to 6 cover maximum likelihood, Fisher information and asymptotic normality at exactly this level of rigour, with the method-of-moments comparison made explicitly.</li>
+<li><a href="https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/" target="_blank" rel="noopener">MIT OCW 18.05</a> — the maximum-likelihood reading notes and problem sets are the gentler parallel route, with many small derivations to practise on.</li>
+<li><a href="http://probabilitybook.net" target="_blank" rel="noopener">Blitzstein &amp; Hwang, <em>Introduction to Probability</em></a> — free full text; its treatment of the exponential and gamma families supplies the distributional facts used in the volatility derivation.</li>
+<li><a href="https://www.openintro.org/book/os/" target="_blank" rel="noopener">OpenIntro Statistics</a> — free textbook with extensive practice on proportions and their standard errors, the applied core of the loan-book example.</li>
+<li><a href="https://seeing-theory.brown.edu/" target="_blank" rel="noopener">Seeing Theory</a> — the frequentist inference chapter animates the sampling distribution of an estimator, which is the mental picture this whole lesson rests on.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#credit-risk">credit-risk scorecard</a> project is the loan-book example industrialised: a logistic model for the probability of default has no closed-form MLE, so the coefficients are found by maximising exactly the Bernoulli log-likelihood derived above, with each borrower's \(p\) made a function of their characteristics, and the standard errors printed beside the coefficients come from the information matrix. The <a href="../../../projects.html#volatility-forecasting">volatility-forecasting</a> project is the second applied example carried further: GARCH is estimated by maximising a normal log-likelihood whose variance changes over time, and the precision results derived here explain why long samples are needed before a forecasting model can be evaluated at all.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-06-correlation-to-regression.html">From correlation to regression: OLS and the econometrics bridge</a> — where the estimator being graded is a slope, its standard error comes from the machinery above, and the module hands over to Econometrics. Previous lesson: <a href="lesson-04-sampling-lln-clt.html">Sampling distributions, the law of large numbers and the CLT</a>. The <a href="../probability-and-statistics.html">module hub</a> holds the overview, the topic checklist, the formula sheet and the problem sets. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>statistics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y1-probability-and-statistics-l05">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+/* module-y3-industrial-organisation.js — lesson registry, flashcards and question
+   bank for the "Industrial Organisation" module (oligopoly theory, demand
+   estimation, entry deterrence and competition policy).
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+EFDS.moduleData = EFDS.moduleData || {};
+EFDS.moduleData["y3-industrial-organisation"] = {
+  lessons: [
+    { id: "y3-industrial-organisation-overview",
+      title: "Industrial Organisation — module overview & core lessons",
+      url: "content/year-3/industrial-organisation.html",
+      type: "application", estMinutes: 60, difficulty: "advanced",
+      required: [{ topic: "optimisation", level: 3 }, { topic: "partial-derivatives", level: 2 }],
+      recommended: [],
+      appliesTopics: [],
+      domains: ["economics", "econometrics", "data-science"],
+      stretch: true,
+      summary: "Oligopoly theory from Cournot to entry deterrence, plus the econometrics of demand estimation and the data craft behind competition cases." }
+  ],
+  flashcards: [
+    { front: "Best response (game theory)",
+      back: "A firm's profit-maximising action as a function of its rivals' actions. In Cournot with linear demand \\(P=a-bQ\\) and cost \\(c\\): \\(q_i=\\dfrac{a-c-b\\,q_j}{2b}\\) — downward-sloping in the rival's output.",
+      type: "definition", subject: "economics" },
+    { front: "Cournot equilibrium (\\(n\\) symmetric firms) — formula",
+      back: "\\(q^*=\\dfrac{a-c}{(n+1)b}\\), \\(\\;P^*=\\dfrac{a+nc}{n+1}\\). Nests monopoly (\\(n=1\\)) and perfect competition (\\(P^*\\to c\\) as \\(n\\to\\infty\\)).",
+      type: "formula", subject: "economics" },
+    { front: "Lerner index of a Cournot firm — formula",
+      back: "\\(\\dfrac{P-c_i}{P}=\\dfrac{s_i}{\\varepsilon}\\): markup over price equals market share divided by the absolute market demand elasticity at equilibrium. For a monopolist (\\(s=1\\)) it is \\(1/\\varepsilon\\).",
+      type: "formula", subject: "economics" },
+    { front: "Herfindahl–Hirschman index (HHI)",
+      back: "The sum of squared market shares, \\(\\sum_i s_i^2\\) — between 0 (atomistic) and 1 (monopoly), or up to 10,000 'points' when shares are in percent. Used as a concentration screen in merger review; Cournot theory links share-weighted markups to it.",
+      type: "definition", subject: "economics" },
+    { front: "Monopoly pricing with constant elasticity — formula",
+      back: "\\(P=\\dfrac{c}{1-1/\\beta}\\) for absolute elasticity \\(\\beta>1\\). Undefined for \\(\\beta\\le1\\): a profit-maximising monopolist never operates where demand is inelastic.",
+      type: "formula", subject: "economics" },
+    { front: "Stackelberg equilibrium (linear demand, constant cost) — formula",
+      back: "Leader \\(q_L=\\dfrac{a-c}{2b}\\) (the monopoly quantity), follower \\(q_F=\\dfrac{a-c}{4b}\\). Solved by backward induction; commitment plus downward-sloping best responses creates first-mover advantage.",
+      type: "formula", subject: "economics" },
+    { front: "Limit output / entry deterrence",
+      back: "A committed incumbent output \\(q_L\\) large enough that the entrant's best-response profit \\(\\dfrac{(a-c-b\\,q_L)^2}{4b}\\) falls below its entry cost \\(F\\), so it stays out. Deterrence is optimal only when the resulting profit beats accommodating entry — it is a comparison, not a reflex.",
+      type: "definition", subject: "economics" },
+    { front: "The identification problem in demand estimation",
+      back: "Observed prices and quantities are equilibrium outcomes of demand AND supply, so OLS of quantity on price is biased (towards zero, or wrong-signed). Consistent estimation needs supply-side variation — a cost shifter used as an instrument moves price without moving demand shocks.",
+      type: "definition", subject: "econometrics" }
+  ],
+  questions: [
+    { q: "Demand is \\(P = 120 - Q\\) and both Cournot duopolists have marginal cost 30. Each firm's equilibrium quantity is:",
+      choices: ["20", "30", "45", "60"],
+      answer: 1,
+      explain: "\\(q^* = \\dfrac{a-c}{3b} = \\dfrac{120-30}{3} = 30\\). Total output is 60 and the price is \\(120-60=60\\). Choosing 45 is the monopoly output \\((a-c)/2b\\); 60 is total industry output, not one firm's.",
+      subject: "economics" },
+    { q: "A market has three firms with shares 40%, 30% and 30%. The HHI (shares as fractions) is:",
+      choices: ["0.34", "0.30", "0.10", "3.40"],
+      answer: 0,
+      explain: "\\(0.4^2 + 0.3^2 + 0.3^2 = 0.16 + 0.09 + 0.09 = 0.34\\) (equivalently 3,400 points with shares in percent). Adding unsquared shares gives 1.0 by construction; 3.40 confuses the fraction and points conventions.",
+      subject: "economics" },
+    { q: "A monopolist faces constant demand elasticity 2 (absolute value) and marginal cost 15. Its profit-maximising price is:",
+      choices: ["22.50", "30", "7.50", "45"],
+      answer: 1,
+      explain: "\\(P = \\dfrac{c}{1-1/\\beta} = \\dfrac{15}{1-0.5} = 30\\). Check via Lerner: \\((30-15)/30 = 0.5 = 1/\\beta\\). Multiplying cost by \\(1.5\\) (giving 22.50) applies the markup to cost instead of solving the pricing condition.",
+      subject: "economics" },
+    { q: "To estimate a demand elasticity from market data on prices and quantities, the most credible strategy is:",
+      choices: ["Regress log quantity on log price by OLS with many controls",
+                "Use a variable that shifts supply but not demand — a cost shifter — as an instrument for price",
+                "Use a variable that shifts demand, such as advertising, as an instrument for price",
+                "Restrict the sample to periods when prices changed a lot"],
+      answer: 1,
+      explain: "Equilibrium prices respond to demand shocks, so OLS is simultaneity-biased regardless of controls. A supply-side instrument induces price variation that traces out the demand curve. A demand shifter does the opposite — it traces the supply curve. Large price changes are not automatically supply-driven.",
+      subject: "econometrics" },
+    { q: "With demand \\(P = 110 - Q\\) and marginal cost 20, the Stackelberg leader's quantity is:",
+      choices: ["30", "22.5", "45", "60"],
+      answer: 2,
+      explain: "The leader produces the monopoly quantity \\(q_L = \\dfrac{a-c}{2b} = \\dfrac{90}{2} = 45\\); the follower best-responds with \\(90/4 = 22.5\\). The Cournot quantity 30 is what each firm would produce without commitment.",
+      subject: "economics" },
+    { q: "A Cournot firm has market share 0.25 in a market whose demand elasticity at equilibrium is 0.5 (absolute value). Its Lerner index is:",
+      choices: ["0.50", "0.125", "2.0", "0.25"],
+      answer: 0,
+      explain: "\\(L = s/\\varepsilon = 0.25/0.5 = 0.5\\): half the price is markup. Multiplying \\(s\\times\\varepsilon\\) gives 0.125 — the formula divides by the elasticity, which is why inelastic markets support high markups.",
+      subject: "economics" }
+  ]
+};

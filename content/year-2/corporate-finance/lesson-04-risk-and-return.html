@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risk and return: expected return, volatility, covariance — EFDS Companion</title>
+<meta name="description" content="Treat asset returns as random variables: compute expected return, variance and volatility from scenarios and from samples, measure co-movement with covariance and correlation, and annualise correctly — every number verified.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/corporate-finance/lesson-04-risk-and-return" data-page-title="Risk and return" data-crumbs="EFDS Year 2|year2.html;Corporate Finance and Capital Markets|content/year-2/corporate-finance-and-capital-markets.html">
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Risk and return: expected return, volatility, covariance</h1>
+
+<h2>Learning objective</h2>
+<p>By the end of this lesson you can treat an asset's return as a random variable: compute its expected return, variance and volatility from a scenario table or from a sample of historical returns, measure how two assets co-move using covariance and correlation, derive the variance of a weighted combination from first principles, and annualise monthly statistics with the correct scaling — every number recomputed from scratch.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies your <strong>probability</strong> topic directly — expectation, variance and covariance of discrete random variables are its working tools — and builds your <strong>statistics</strong> topic: the same quantities re-estimated from data as sample means, sample variances and sample covariances, including why the sample variance divides by \(n-1\).</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Everything in the second half of this module stands on this lesson. Portfolio theory (lesson 5) is an optimisation over expected returns and covariances; the CAPM (lesson 6) prices assets by one particular covariance; factor models (lesson 7) decompose covariances; and the Python analytics of lesson 8 estimate all of them from data. Beyond the module, volatility and correlation are the vocabulary of every risk report, options desk and quant-research interview: "what is the annualised vol?", "what happens to portfolio risk when correlations rise?" are questions you will be expected to answer with definitions, not vibes. The covariance concept is also where finance first genuinely <em>needs</em> probability theory rather than borrowing its notation.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+  <li>Expectation and variance of a discrete random variable — see the <a href="../../../subject-probability.html">probability subject page</a>.</li>
+  <li>Sample mean and sample variance — see the <a href="../../../subject-statistics.html">statistics subject page</a>.</li>
+  <li><a href="lesson-01-time-value-of-money.html">Lesson 1: The time value of money</a> — the compounding conventions that reappear when annualising.</li>
+  <li>Where these sit in your study plan: <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-cf-l04"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A bond's promised cash flows are a schedule; a share's return next year is a gamble. To analyse a gamble you need two numbers before anything else: where it is centred, and how widely it scatters. The <strong>expected return</strong> is the probability-weighted average of the possible outcomes — the long-run average per period if you could rerun the year many times. The <strong>variance</strong> asks: on a typical run, how far from that centre do you land? It averages the <em>squared</em> misses, which keeps upside and downside misses from cancelling and punishes large surprises more than small ones. Its square root, the <strong>volatility</strong>, converts the answer back into return units (per cent), which is why it — not the variance — is what practitioners quote.</p>
+<p>For a single asset that is the whole story. For two assets a genuinely new question appears: <em>do their surprises arrive together?</em> The <strong>covariance</strong> multiplies the two assets' deviations state by state and averages. When both assets miss in the same direction the products are positive; when one is up while the other is down the products are negative. A negative covariance is financially precious — it means one asset tends to pay off exactly when the other disappoints, so holding both smooths the ride. The <strong>correlation</strong> rescales covariance into a pure number between \(-1\) and \(+1\) so that co-movement can be compared across pairs regardless of units or volatilities.</p>
+<p>Keep one distinction in view throughout: sometimes we <em>posit</em> the probabilities (a scenario model — population formulas), and sometimes we <em>estimate</em> from history (a sample — sample formulas with \(n-1\)). The formulas run in parallel, and confusing the two families is a standing source of small errors.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p>Let \(R\) take values \(r_1, \dots, r_k\) with probabilities \(p_1, \dots, p_k\) (\(\sum_i p_i = 1\)). Then
+$$ \mu = \mathbb{E}[R] = \sum_{i=1}^{k} p_i r_i, \qquad \sigma^2 = \operatorname{Var}(R) = \mathbb{E}\big[(R-\mu)^2\big] = \sum_{i=1}^{k} p_i (r_i - \mu)^2 = \mathbb{E}[R^2] - \mu^2, $$
+and the <strong>volatility</strong> is \(\sigma = \sqrt{\operatorname{Var}(R)}\). For two returns \(X, Y\) defined on the same states,
+$$ \operatorname{Cov}(X,Y) = \mathbb{E}\big[(X-\mu_X)(Y-\mu_Y)\big], \qquad \rho_{XY} = \frac{\operatorname{Cov}(X,Y)}{\sigma_X \sigma_Y} \in [-1, 1]. $$
+From a sample \(r_1, \dots, r_n\) of historical returns, the corresponding estimates are
+$$ \bar r = \frac{1}{n}\sum_{t=1}^n r_t, \qquad s^2 = \frac{1}{n-1}\sum_{t=1}^n (r_t - \bar r)^2, \qquad s_{XY} = \frac{1}{n-1}\sum_{t=1}^n (x_t - \bar x)(y_t - \bar y). $$
+If period returns are independent and identically distributed, means add across periods and so do variances; hence over 12 months the mean scales by 12, the variance by 12, and the volatility by \(\sqrt{12}\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for these tools whenever a question hands you either a table of states-with-probabilities or a run of historical returns and asks for "expected return", "risk", "volatility", "how do these assets move together?", or "the risk of a portfolio of the two". The giveaways for each family: stated probabilities mean population formulas (weight by \(p_i\)); raw data means sample formulas (divide the squared deviations by \(n-1\)). If the question asks about the risk of a <em>combination</em> of assets, covariance must enter — any answer built from the two volatilities alone is wrong unless the correlation happens to be \(\pm 1\). And if the question mixes frequencies (monthly data, annual answer), settle the scaling convention before touching a formula, exactly as lesson 3 settled compounding conventions.</p>
+
+<h2>Formula / method</h2>
+<div class="box method">
+<p><strong>Risk-and-return statistics — the checklist:</strong></p>
+<ol>
+  <li>Decide the family: probabilities given → population formulas; data given → sample formulas (\(n-1\)).</li>
+  <li>Means first: \(\mu = \sum_i p_i r_i\) or \(\bar r = \frac1n \sum_t r_t\). Nothing else can be computed before the mean.</li>
+  <li>Deviations second: subtract the mean from every outcome; their (weighted) sum must be zero — a free arithmetic check.</li>
+  <li>Variance: weight the squared deviations; cross-check with the shortcut \(\operatorname{Var} = \mathbb{E}[R^2] - \mu^2\). Volatility is the square root.</li>
+  <li>Covariance: multiply <em>paired</em> deviations state by state (or date by date), then weight. The sign is the economics; get it first, then the magnitude.</li>
+  <li>Correlation: \(\rho = \operatorname{Cov}/(\sigma_X \sigma_Y)\). If \(|\rho| &gt; 1\), an arithmetic error exists — find it.</li>
+  <li>Combinations: \(\mathbb{E}[aX + bY] = a\mu_X + b\mu_Y\) always; \(\operatorname{Var}(aX+bY) = a^2\sigma_X^2 + b^2\sigma_Y^2 + 2ab\operatorname{Cov}(X,Y)\).</li>
+  <li>Units audit: returns and volatility in %, variance and covariance in %²; annualise mean \(\times 12\), volatility \(\times \sqrt{12}\).</li>
+</ol>
+</div>
+
+<h2>Simple example</h2>
+<p><strong>Question.</strong> An equity fund's return next year depends on the economy: recession with probability 0.2 (return \(-10\%\)), normal growth with probability 0.5 (return \(6\%\)), boom with probability 0.3 (return \(18\%\)). Compute the expected return, the variance and the volatility, and verify the variance with the shortcut formula.</p>
+<p><strong>Step 1 — expected return.</strong> Weight each outcome by its probability:
+$$ \mu = 0.2(-10) + 0.5(6) + 0.3(18) = -2.0 + 3.0 + 5.4 = 6.4\%. $$</p>
+<p><strong>Step 2 — deviations.</strong> \(-10 - 6.4 = -16.4\); \(\;6 - 6.4 = -0.4\); \(\;18 - 6.4 = 11.6\). Check: the probability-weighted deviations are \(0.2(-16.4) + 0.5(-0.4) + 0.3(11.6) = -3.28 - 0.20 + 3.48 = 0\). ✓</p>
+<p><strong>Step 3 — variance.</strong> Square the deviations: \((-16.4)^2 = 268.96\); \((-0.4)^2 = 0.16\); \((11.6)^2 = 134.56\). Weight them:
+$$ \sigma^2 = 0.2(268.96) + 0.5(0.16) + 0.3(134.56) = 53.792 + 0.080 + 40.368 = 94.24\ \%^2. $$</p>
+<p><strong>Step 4 — shortcut cross-check.</strong> \(\mathbb{E}[R^2] = 0.2(100) + 0.5(36) + 0.3(324) = 20 + 18 + 97.2 = 135.2\), and \(\mu^2 = 6.4^2 = 40.96\). Then \(\mathbb{E}[R^2] - \mu^2 = 135.2 - 40.96 = 94.24\). ✓ Same answer by both routes.</p>
+<p><strong>Step 5 — volatility.</strong> \(\sigma = \sqrt{94.24} = 9.7077\%\) (4 d.p.). Interpretation: the fund's return is centred at 6.4% with a typical miss of nearly ten percentage points — the variance's units (%²) mean nothing to a client, which is why the square root is taken before anyone reports the number.</p>
+
+<h2>Intermediate example</h2>
+<p><strong>Question.</strong> In the same three states, a bond fund \(B\) returns \(2\%\) (recession), \(5\%\) (normal) and \(-1\%\) (boom); the equity fund \(A\) is as in the simple example. Compute \(\mathbb{E}[B]\), \(\operatorname{Var}(B)\), the covariance \(\operatorname{Cov}(A,B)\) and the correlation \(\rho_{AB}\), and interpret the sign.</p>
+<p><strong>Step 1 — mean of \(B\).</strong>
+$$ \mu_B = 0.2(2) + 0.5(5) + 0.3(-1) = 0.4 + 2.5 - 0.3 = 2.6\%. $$</p>
+<p><strong>Step 2 — deviations of both assets.</strong> From the simple example, \(A\)'s deviations are \(-16.4,\ -0.4,\ 11.6\). For \(B\): \(2 - 2.6 = -0.6\); \(5 - 2.6 = 2.4\); \(-1 - 2.6 = -3.6\).</p>
+<p><strong>Step 3 — variance and volatility of \(B\).</strong> Squares: \(0.36,\ 5.76,\ 12.96\). Weighted: \(0.2(0.36) = 0.072\); \(0.5(5.76) = 2.88\); \(0.3(12.96) = 3.888\). Sum: \(0.072 + 2.88 = 2.952\); \(2.952 + 3.888 = 6.84\ \%^2\). So \(\sigma_B = \sqrt{6.84} = 2.6153\%\).</p>
+<p><strong>Step 4 — covariance.</strong> Multiply the <em>paired</em> deviations state by state:
+$$ (-16.4)(-0.6) = 9.84, \qquad (-0.4)(2.4) = -0.96, \qquad (11.6)(-3.6) = -41.76. $$
+Weight by the probabilities: \(0.2(9.84) = 1.968\); \(0.5(-0.96) = -0.48\); \(0.3(-41.76) = -12.528\). Sum: \(1.968 - 0.48 = 1.488\); \(1.488 - 12.528 = -11.04\). So \(\operatorname{Cov}(A,B) = -11.04\ \%^2\).</p>
+<p><strong>Step 5 — correlation.</strong> Using \(\sigma_A = 9.7077\) from the simple example:
+$$ \rho_{AB} = \frac{-11.04}{9.7077 \times 2.6153} = \frac{-11.04}{25.3890} = -0.4348. $$
+The value sits comfortably inside \([-1,1]\). ✓</p>
+<p><strong>Step 6 — interpret.</strong> The sign is the economics: the bond fund tends to deliver its best returns in exactly the state (recession) where the equity fund is losing money — the boom-state product \(-12.528\) dominates the sum. A moderately negative correlation of \(-0.43\) means the two assets partially insure each other; the difficult example quantifies precisely how much portfolio risk that buys off.</p>
+
+<h2>Difficult example</h2>
+<p><strong>Question.</strong> (a) From the definitions alone, derive the two-asset portfolio formulas: for constants \(a, b\),
+\(\mathbb{E}[aX + bY] = a\mu_X + b\mu_Y\) and \(\operatorname{Var}(aX+bY) = a^2\operatorname{Var}(X) + b^2\operatorname{Var}(Y) + 2ab\operatorname{Cov}(X,Y)\), naming the rule used at each step. (b) Verify both numerically for the 50/50 portfolio of the equity fund \(A\) and bond fund \(B\), computing the portfolio's statistics twice: once directly from its state-by-state returns and once from the formula. (c) Compare the portfolio volatility with the weighted average of the two volatilities and explain the gap.</p>
+<p><strong>(a) Step 1 — the mean.</strong> Expectation is linear: the expectation of a sum is the sum of expectations, and constants factor out. Applying both,
+$$ \mathbb{E}[aX + bY] = \mathbb{E}[aX] + \mathbb{E}[bY] = a\,\mathbb{E}[X] + b\,\mathbb{E}[Y] = a\mu_X + b\mu_Y. $$</p>
+<p><strong>Step 2 — centre the combination.</strong> Write \(Z = aX + bY\). Subtracting the mean found in step 1,
+$$ Z - \mathbb{E}[Z] = aX + bY - a\mu_X - b\mu_Y = a(X - \mu_X) + b(Y - \mu_Y). $$</p>
+<p><strong>Step 3 — square.</strong> Expand with the binomial identity \((u+v)^2 = u^2 + 2uv + v^2\), taking \(u = a(X-\mu_X)\) and \(v = b(Y-\mu_Y)\):
+$$ \big(Z - \mathbb{E}[Z]\big)^2 = a^2 (X-\mu_X)^2 + 2ab\,(X-\mu_X)(Y-\mu_Y) + b^2 (Y-\mu_Y)^2. $$</p>
+<p><strong>Step 4 — take expectations.</strong> Apply linearity of expectation to the three terms and factor out the constants \(a^2\), \(2ab\), \(b^2\):
+$$ \operatorname{Var}(Z) = a^2\,\mathbb{E}\big[(X-\mu_X)^2\big] + 2ab\,\mathbb{E}\big[(X-\mu_X)(Y-\mu_Y)\big] + b^2\,\mathbb{E}\big[(Y-\mu_Y)^2\big], $$
+and the three expectations are, by definition, \(\operatorname{Var}(X)\), \(\operatorname{Cov}(X,Y)\) and \(\operatorname{Var}(Y)\). Hence
+$$ \operatorname{Var}(aX+bY) = a^2\sigma_X^2 + b^2\sigma_Y^2 + 2ab\operatorname{Cov}(X,Y). \ \blacksquare $$
+Writing \(\operatorname{Cov} = \rho\,\sigma_X\sigma_Y\) gives the form used throughout lesson 5.</p>
+<p><strong>(b) Step 1 — direct route.</strong> The 50/50 portfolio's return in each state: recession \(0.5(-10) + 0.5(2) = -4\); normal \(0.5(6) + 0.5(5) = 5.5\); boom \(0.5(18) + 0.5(-1) = 8.5\). Mean:
+$$ \mu_P = 0.2(-4) + 0.5(5.5) + 0.3(8.5) = -0.8 + 2.75 + 2.55 = 4.5\%. $$
+Deviations: \(-4 - 4.5 = -8.5\); \(5.5 - 4.5 = 1.0\); \(8.5 - 4.5 = 4.0\). Weighted squares: \(0.2(72.25) = 14.45\); \(0.5(1.00) = 0.50\); \(0.3(16.00) = 4.80\). Variance: \(14.45 + 0.50 + 4.80 = 19.75\ \%^2\).</p>
+<p><strong>Step 2 — formula route.</strong> Mean: \(0.5(6.4) + 0.5(2.6) = 3.2 + 1.3 = 4.5\%\). ✓ Variance, with \(a = b = 0.5\):
+$$ 0.25(94.24) + 0.25(6.84) + 2(0.5)(0.5)(-11.04) = 23.56 + 1.71 - 5.52 = 19.75\ \%^2. \ ✓ $$
+Both routes agree on both statistics.</p>
+<p><strong>(c) The diversification gap.</strong> Portfolio volatility: \(\sigma_P = \sqrt{19.75} = 4.4441\%\). The weighted average of the volatilities is \(0.5(9.7077) + 0.5(2.6153) = 6.1615\%\). The portfolio is <em>less</em> risky than the average of its parts by 1.72 percentage points of volatility — and the whole gap comes from the covariance term \(-5.52\) in the formula. Volatilities do not average because risks partially cancel; only with \(\rho = +1\) would \(\sigma_P\) equal the weighted average. This single observation is the seed from which all of lesson 5 grows.</p>
+
+<h2>Applied EFDS example</h2>
+<p><strong>Question.</strong> A stock's monthly returns over the past six months were \(2.2\%,\ -1.2\%,\ 0.8\%,\ 3.2\%,\ -0.6\%,\ 1.6\%\). Estimate the monthly mean and volatility, annualise both, and compute the Sharpe ratio against a 2% annual risk-free rate. State the assumptions the annualisation leans on.</p>
+<p><strong>Step 1 — sample mean.</strong> Sum: \(2.2 - 1.2 + 0.8 + 3.2 - 0.6 + 1.6 = 6.0\). Mean: \(\bar r = 6.0/6 = 1.0\%\) per month.</p>
+<p><strong>Step 2 — deviations.</strong> \(1.2,\ -2.2,\ -0.2,\ 2.2,\ -1.6,\ 0.6\). Their sum is \(1.2 - 2.2 - 0.2 + 2.2 - 1.6 + 0.6 = 0\). ✓</p>
+<p><strong>Step 3 — sample variance (divide by \(n-1\)).</strong> Squared deviations: \(1.44,\ 4.84,\ 0.04,\ 4.84,\ 2.56,\ 0.36\). Running sum: \(1.44 + 4.84 = 6.28\); \(+\,0.04 = 6.32\); \(+\,4.84 = 11.16\); \(+\,2.56 = 13.72\); \(+\,0.36 = 14.08\). With \(n = 6\):
+$$ s^2 = \frac{14.08}{5} = 2.816\ \%^2, \qquad s = \sqrt{2.816} = 1.6781\%. $$
+Why \(n-1\): the deviations were measured from \(\bar r\), which was itself computed from the same six numbers, so only five deviations are free — dividing by 5 corrects the systematic underestimate that dividing by 6 would produce.</p>
+<p><strong>Step 4 — annualise.</strong> Mean: \(12 \times 1.0 = 12.0\%\) per year. Volatility: \(\sqrt{12} = 3.4641\), so \(s_{\text{ann}} = 1.6781 \times 3.4641 = 5.8131\%\) per year. Means scale with 12 because expectations add across months; volatility scales with \(\sqrt{12}\) because (under independence) <em>variances</em> add — \(12 \times 2.816 = 33.792\ \%^2\), whose square root is \(5.8131\%\), the same answer by the variance route. ✓</p>
+<p><strong>Step 5 — Sharpe ratio.</strong>
+$$ \text{Sharpe} = \frac{12.0 - 2.0}{5.8131} = \frac{10.0}{5.8131} = 1.7203. $$
+An excess return of 1.72 units per unit of volatility would be exceptional if real; with six observations it is noise dressed up as a statistic, and no serious analyst would report it without a standard error.</p>
+<p><strong>Step 6 — the assumptions, honestly.</strong> The \(\sqrt{12}\) rule needs monthly returns to be uncorrelated with constant variance; real return series show volatility clustering (calm and turbulent regimes), which makes the rule an approximation, and the arithmetic mean of simple returns overstates the compound growth rate you would actually have earned. Six months is far too short a sample for stable estimates — the point of this example is the method, and the method's fine print.</p>
+<p>Run the estimation yourself — the code below reproduces every number above (monthly mean 1.0, monthly sd 1.678094, annualised mean 12.0, annualised vol 5.813089, Sharpe 1.7203):</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="12">rets = [2.2, -1.2, 0.8, 3.2, -0.6, 1.6]
+n = len(rets)
+mean = sum(rets) / n
+var = sum((r - mean)**2 for r in rets) / (n - 1)
+sd = var**0.5
+print("monthly mean:", round(mean, 6), "monthly sd:", round(sd, 6))
+print("annualised mean:", round(12 * mean, 4))
+print("annualised vol:", round(sd * 12**0.5, 6))
+sharpe = (12 * mean - 2) / (sd * 12**0.5)
+print("Sharpe ratio:", round(sharpe, 4))</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<h2>Common mistake</h2>
+<div class="box trap">
+<p><strong>Annualising volatility by \(\times 12\) instead of \(\times\sqrt{12}\).</strong> In the applied example the monthly volatility is \(1.6781\%\). Multiplying by 12 gives \(20.14\%\); the correct answer is \(1.6781 \times \sqrt{12} = 5.81\%\) — the error inflates the risk estimate by a factor of \(\sqrt{12} \approx 3.46\) and would make the Sharpe ratio collapse from 1.72 to 0.50 for no reason grounded in the data. The rule to internalise: under independence it is <em>variances</em> that add across periods, so variance scales with time while volatility scales with \(\sqrt{\text{time}}\). The mean, by contrast, does scale with 12 — the two statistics annualise differently because they live in different units (% versus %-squared under the root). This is mistake-pattern <code>units-scaling</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>Why does this happen? Because the mean and the volatility are printed side by side in the same percent units, which invites scaling them the same way — the \(\%^2\) units of the intermediate variance step, where the honest scaling happens, are hidden by the time the square root has been taken. The pattern id to log is <code>units-scaling</code>. Self-checks:</p>
+<ul>
+  <li><strong>Route every annualisation through the variance.</strong> Monthly variance \(\times 12\), then square-root — if that answer disagrees with your volatility scaling, the volatility scaling is wrong.</li>
+  <li><strong>Dimensional audit.</strong> Variance and covariance carry %²; volatility, mean and correlation carry % or nothing. Any formula adding a %² quantity to a % quantity has a bug.</li>
+  <li><strong>Order-of-magnitude anchor.</strong> Broad equity indices run at roughly 15–20% annualised volatility. A calculation announcing 60% for an ordinary stock, or 2% for an index, deserves a second look before it deserves belief.</li>
+  <li><strong>Correlation as a canary.</strong> \(\rho\) is unit-free: it must be identical whether returns are in percent or decimals. If rescaling your data changes \(\rho\), a covariance or a volatility has been scaled inconsistently (practice question 5 makes this exact).</li>
+</ul>
+
+<h2>Universal checklist</h2>
+<ol>
+  <li>Family: probabilities → population; data → sample (\(n-1\)).</li>
+  <li>Mean → deviations (must sum to zero) → weighted squares → variance → \(\sigma\).</li>
+  <li>Cross-check variance with \(\mathbb{E}[R^2] - \mu^2\).</li>
+  <li>Covariance from paired deviations; sign first, magnitude second; \(\rho \in [-1,1]\) or hunt the error.</li>
+  <li>Combinations: means are linear; variances need \(2ab\operatorname{Cov}\).</li>
+  <li>Annualise: mean \(\times 12\), variance \(\times 12\), volatility \(\times\sqrt{12}\).</li>
+</ol>
+
+<h2>Practice questions</h2>
+<ol>
+  <li>A venture fund returns \(-5\%\) with probability 0.3, \(2\%\) with probability 0.4 and \(10\%\) with probability 0.3. Compute the expected return, the variance (by both the definition and the shortcut) and the volatility.</li>
+  <li>Two states are equally likely. Asset \(X\) returns \(12\%\) or \(-4\%\); asset \(Y\) returns \(2\%\) or \(6\%\) in the same states respectively. (a) Compute both means, both volatilities, the covariance and the correlation. (b) Find the portfolio weight \(w\) on \(X\) (with \(1-w\) on \(Y\)) that makes the portfolio variance exactly zero, and verify by computing the portfolio's return in each state. Why is a riskless combination possible here?</li>
+  <li>Prove from the definitions, naming the rule at each step: (a) \(\operatorname{Cov}(X,X) = \operatorname{Var}(X)\); (b) \(\operatorname{Cov}(X,Y) = \mathbb{E}[XY] - \mu_X\mu_Y\); (c) for constants \(a, b &gt; 0\), \(\operatorname{Cov}(aX, bY) = ab\operatorname{Cov}(X,Y)\), and the correlation of \(aX\) and \(bY\) equals the correlation of \(X\) and \(Y\).</li>
+  <li>Six monthly returns: \(1.0\%,\ -2.0\%,\ 3.0\%,\ 0.6\%,\ -1.6\%,\ 2.0\%\). Compute the sample mean and sample volatility, annualise both, and state the wrong annualised volatility produced by the \(\times 12\) error.</li>
+  <li>The intermediate example reported \(\operatorname{Cov}(A,B) = -11.04\ \%^2\), \(\sigma_A = 9.7077\%\), \(\sigma_B = 2.6153\%\). Re-express all three in decimal units (e.g. \(0.05\) instead of \(5\%\)), recompute the correlation, and confirm it is unchanged. Which result from question 3 guarantees this?</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><strong>Mean.</strong> \(\mu = 0.3(-5) + 0.4(2) + 0.3(10) = -1.5 + 0.8 + 3.0 = 2.3\%\).</p>
+<p><strong>Deviations.</strong> \(-5 - 2.3 = -7.3\); \(2 - 2.3 = -0.3\); \(10 - 2.3 = 7.7\). Weighted check: \(0.3(-7.3) + 0.4(-0.3) + 0.3(7.7) = -2.19 - 0.12 + 2.31 = 0\). ✓</p>
+<p><strong>Variance by definition.</strong> Squares: \(53.29,\ 0.09,\ 59.29\). Weighted: \(0.3(53.29) = 15.987\); \(0.4(0.09) = 0.036\); \(0.3(59.29) = 17.787\). Sum: \(15.987 + 0.036 = 16.023\); \(16.023 + 17.787 = 33.81\ \%^2\).</p>
+<p><strong>Variance by shortcut.</strong> \(\mathbb{E}[R^2] = 0.3(25) + 0.4(4) + 0.3(100) = 7.5 + 1.6 + 30 = 39.1\); \(\mu^2 = 2.3^2 = 5.29\); \(39.1 - 5.29 = 33.81\). ✓</p>
+<p><strong>Volatility.</strong> \(\sigma = \sqrt{33.81} = 5.8146\%\) (4 d.p.).</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><strong>(a) Means.</strong> \(\mu_X = 0.5(12) + 0.5(-4) = 6 - 2 = 4\%\); \(\mu_Y = 0.5(2) + 0.5(6) = 1 + 3 = 4\%\).</p>
+<p><strong>Deviations.</strong> \(X\): \(12 - 4 = 8\) and \(-4 - 4 = -8\). \(Y\): \(2 - 4 = -2\) and \(6 - 4 = 2\).</p>
+<p><strong>Variances and volatilities.</strong> \(\operatorname{Var}(X) = 0.5(64) + 0.5(64) = 64\), so \(\sigma_X = 8\%\). \(\operatorname{Var}(Y) = 0.5(4) + 0.5(4) = 4\), so \(\sigma_Y = 2\%\).</p>
+<p><strong>Covariance.</strong> Paired products: \((8)(-2) = -16\) and \((-8)(2) = -16\). Weighted: \(0.5(-16) + 0.5(-16) = -16\ \%^2\).</p>
+<p><strong>Correlation.</strong> \(\rho = -16/(8 \times 2) = -16/16 = -1\): perfect negative correlation — in this two-state world \(Y\)'s deviation is always exactly \(-\tfrac14\) of \(X\)'s.</p>
+<p><strong>(b) The riskless weight.</strong> Portfolio variance as a function of \(w\), using the formula derived in the difficult example:
+$$ V(w) = w^2(64) + (1-w)^2(4) + 2w(1-w)(-16). $$
+Expand each term: \(64w^2\); \(4(1 - 2w + w^2) = 4 - 8w + 4w^2\); \(-32w(1-w) = -32w + 32w^2\). Collect:
+$$ V(w) = (64 + 4 + 32)w^2 + (-8 - 32)w + 4 = 100w^2 - 40w + 4 = (10w - 2)^2. $$
+A perfect square: \(V(w) = 0\) exactly when \(10w = 2\), i.e. \(w = 0.2\).</p>
+<p><strong>Verification state by state.</strong> With \(w = 0.2\) on \(X\) and \(0.8\) on \(Y\): state 1: \(0.2(12) + 0.8(2) = 2.4 + 1.6 = 4.0\%\); state 2: \(0.2(-4) + 0.8(6) = -0.8 + 4.8 = 4.0\%\). The portfolio pays exactly 4% in both states — genuinely riskless. ✓</p>
+<p><strong>Why possible.</strong> Only because \(\rho = -1\): the two assets' surprises are exact opposites up to scale, so weights inversely proportional to the volatilities (\(w\sigma_X = (1-w)\sigma_Y\), i.e. \(8w = 2(1-w)\), giving \(w = 0.2\) again) cancel the risk completely. For any \(|\rho| &lt; 1\) the variance is a strictly positive quadratic and hedging can reduce but never eliminate risk.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><strong>(a)</strong> Substitute \(Y = X\) into the covariance definition:
+$$ \operatorname{Cov}(X,X) = \mathbb{E}\big[(X-\mu_X)(X-\mu_X)\big] = \mathbb{E}\big[(X-\mu_X)^2\big] = \operatorname{Var}(X), $$
+the last equality being the definition of variance. \(\blacksquare\)</p>
+<p><strong>(b)</strong> Expand the product inside the expectation (distributivity):
+$$ (X-\mu_X)(Y-\mu_Y) = XY - \mu_Y X - \mu_X Y + \mu_X\mu_Y. $$
+Take expectations term by term (linearity of expectation), noting \(\mu_X, \mu_Y\) are constants and so factor out, while \(\mathbb{E}[\text{constant}] = \text{constant}\):
+$$ \operatorname{Cov}(X,Y) = \mathbb{E}[XY] - \mu_Y\,\mathbb{E}[X] - \mu_X\,\mathbb{E}[Y] + \mu_X\mu_Y = \mathbb{E}[XY] - \mu_X\mu_Y - \mu_X\mu_Y + \mu_X\mu_Y = \mathbb{E}[XY] - \mu_X\mu_Y. \ \blacksquare $$</p>
+<p><strong>(c)</strong> First the means: \(\mathbb{E}[aX] = a\mu_X\) and \(\mathbb{E}[bY] = b\mu_Y\) (constants factor out of expectations). Then
+$$ \operatorname{Cov}(aX, bY) = \mathbb{E}\big[(aX - a\mu_X)(bY - b\mu_Y)\big] = \mathbb{E}\big[ab\,(X-\mu_X)(Y-\mu_Y)\big] = ab\,\operatorname{Cov}(X,Y), $$
+factoring \(a\) from the first bracket, \(b\) from the second, and the constant \(ab\) out of the expectation. For the volatilities, \(\operatorname{Var}(aX) = \operatorname{Cov}(aX,aX) = a^2\operatorname{Var}(X)\) by the same rule with \(b = a\), \(Y = X\), so \(\sigma_{aX} = a\sigma_X\) (using \(a &gt; 0\)) and likewise \(\sigma_{bY} = b\sigma_Y\). Therefore
+$$ \rho_{aX,\,bY} = \frac{ab\operatorname{Cov}(X,Y)}{(a\sigma_X)(b\sigma_Y)} = \frac{ab}{ab}\cdot\frac{\operatorname{Cov}(X,Y)}{\sigma_X\sigma_Y} = \rho_{XY}. \ \blacksquare $$
+Correlation is invariant to positive rescaling — it is a pure number.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><strong>Mean.</strong> Sum: \(1.0 - 2.0 + 3.0 + 0.6 - 1.6 + 2.0 = 3.0\); \(\bar r = 3.0/6 = 0.5\%\) per month.</p>
+<p><strong>Deviations.</strong> \(0.5,\ -2.5,\ 2.5,\ 0.1,\ -2.1,\ 1.5\). Sum: \(0.5 - 2.5 + 2.5 + 0.1 - 2.1 + 1.5 = 0\). ✓</p>
+<p><strong>Sample variance.</strong> Squares: \(0.25,\ 6.25,\ 6.25,\ 0.01,\ 4.41,\ 2.25\). Running sum: \(0.25 + 6.25 = 6.50\); \(+\,6.25 = 12.75\); \(+\,0.01 = 12.76\); \(+\,4.41 = 17.17\); \(+\,2.25 = 19.42\). Divide by \(n - 1 = 5\):
+$$ s^2 = \frac{19.42}{5} = 3.884\ \%^2, \qquad s = \sqrt{3.884} = 1.9708\%. $$</p>
+<p><strong>Annualise.</strong> Mean: \(12 \times 0.5 = 6.0\%\) per year. Volatility via the variance route: \(12 \times 3.884 = 46.608\ \%^2\), so \(s_{\text{ann}} = \sqrt{46.608} = 6.8270\%\) — equivalently \(1.9708 \times \sqrt{12} = 6.8270\%\). ✓</p>
+<p><strong>The \(\times 12\) error.</strong> \(1.970787 \times 12 = 23.6494\%\) — nearly three and a half times the correct 6.83%, the inflation factor being exactly \(\sqrt{12} = 3.4641\).</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><strong>Convert units.</strong> Decimal returns are percent returns times \(a = b = 0.01\). By question 3(c), the covariance scales by \(ab = 10^{-4}\) and each volatility by \(10^{-2}\):
+$$ \operatorname{Cov} = -11.04 \times 10^{-4} = -0.001104, \qquad \sigma_A = 0.097077, \qquad \sigma_B = 0.026153. $$</p>
+<p><strong>Recompute the correlation.</strong>
+$$ \rho = \frac{-0.001104}{0.097077 \times 0.026153} = \frac{-0.001104}{0.0025389} = -0.4348, $$
+identical to the percent-units answer \(-0.4348\). ✓</p>
+<p><strong>Which result guarantees it.</strong> Question 3(c): \(\operatorname{Cov}(aX,bY) = ab\operatorname{Cov}(X,Y)\) while \(\sigma_{aX}\sigma_{bY} = ab\,\sigma_X\sigma_Y\), so the factor \(ab = 10^{-4}\) cancels between numerator and denominator. The practical moral: correlation is safe to compare across datasets in different units, but covariance never is — quoting a covariance without its units (%² versus decimal²) is meaningless, and mixing the two conventions in one formula (a %² covariance with decimal variances) produces garbage of exactly the <code>units-scaling</code> kind.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-corporate-finance-and-capital-markets" data-subject="finance">
+<script type="application/json">
+{
+  "id": "y2-cf-l04-check",
+  "title": "Confidence check: risk and return",
+  "questions": [
+    { "type": "numeric",
+      "q": "An asset returns \\(-8\\%\\) with probability 0.25, \\(4\\%\\) with probability 0.5 and \\(12\\%\\) with probability 0.25. Compute the expected return (in %).",
+      "answer": 3, "tolerance": 0.01,
+      "pattern": "probability-misinterpretation",
+      "explain": "Weight each outcome by its probability: \\(0.25(-8) + 0.5(4) + 0.25(12) = -2 + 2 + 3 = 3\\%\\). The unweighted average of the three outcomes, \\((-8+4+12)/3 = 2.67\\%\\), is wrong because the middle outcome is twice as likely as each extreme." },
+    { "type": "numeric",
+      "q": "Two equally likely states. \\(X\\) returns \\(10\\%\\) or \\(-2\\%\\); \\(Y\\) returns \\(1\\%\\) or \\(5\\%\\) in the same states. Compute \\(\\operatorname{Cov}(X,Y)\\) in \\(\\%^2\\).",
+      "answer": -12, "tolerance": 0.01,
+      "pattern": "sign-error",
+      "explain": "Means: \\(\\mu_X = 0.5(10) + 0.5(-2) = 4\\); \\(\\mu_Y = 0.5(1) + 0.5(5) = 3\\). Paired deviations: state 1: \\((10-4)(1-3) = (6)(-2) = -12\\); state 2: \\((-2-4)(5-3) = (-6)(2) = -12\\). Weighted: \\(0.5(-12) + 0.5(-12) = -12\\ \\%^2\\). \\(X\\) is above its mean exactly when \\(Y\\) is below its mean, so the covariance must come out negative — check the sign against the story before trusting the number." },
+    { "type": "mc",
+      "q": "Which statement about the correlation coefficient \\(\\rho_{XY}\\) is correct?",
+      "choices": ["For very volatile assets it can exceed \\(+1\\)",
+                  "It is unit-free and always lies in \\([-1, 1]\\)",
+                  "It is measured in the same units as returns (%)",
+                  "\\(\\rho_{XY} = 0\\) implies \\(X\\) and \\(Y\\) are independent"],
+      "answer": 1,
+      "patterns": ["inequality-direction", null, "units-scaling", "probability-misinterpretation"],
+      "explain": "Dividing the covariance by \\(\\sigma_X\\sigma_Y\\) cancels all units and (by the Cauchy–Schwarz inequality) bounds the ratio in \\([-1,1]\\) regardless of how volatile the assets are — a computed \\(|\\rho| > 1\\) always signals an arithmetic error. Zero correlation rules out linear association only: a nonlinear dependence (e.g. \\(Y = X^2\\) with \\(X\\) symmetric about zero) can have \\(\\rho = 0\\) while the variables are strongly dependent." },
+    { "type": "numeric",
+      "q": "A stock's monthly volatility is \\(2\\%\\). Assuming independent months, compute its annualised volatility (in %).",
+      "answer": 6.9282, "tolerance": 0.01,
+      "pattern": "units-scaling",
+      "explain": "Variances add across independent months: annual variance \\(= 12 \\times 2^2 = 48\\ \\%^2\\), so annual volatility \\(= \\sqrt{48} = 2\\sqrt{12} = 6.9282\\%\\). Multiplying the volatility itself by 12 (giving 24%) is the classic units-scaling error — volatility grows with the square root of time, not with time." },
+    { "type": "mc",
+      "q": "A portfolio puts weights \\(w_1, w_2\\) on assets with volatilities \\(\\sigma_1, \\sigma_2\\) and covariance \\(\\sigma_{12}\\). Its variance is",
+      "choices": ["\\(w_1\\sigma_1^2 + w_2\\sigma_2^2\\)",
+                  "\\((w_1\\sigma_1 + w_2\\sigma_2)^2\\)",
+                  "\\(w_1^2\\sigma_1^2 + w_2^2\\sigma_2^2 + 2w_1w_2\\sigma_{12}\\)",
+                  "\\(w_1^2\\sigma_1^2 + w_2^2\\sigma_2^2\\)"],
+      "answer": 2,
+      "patterns": ["algebra-slip", "conditions-ignored", null, "algebra-slip"],
+      "explain": "Expanding \\(\\operatorname{Var}(w_1 R_1 + w_2 R_2)\\) via \\((u+v)^2 = u^2 + 2uv + v^2\\) and linearity of expectation gives all three terms; the cross term \\(2w_1w_2\\sigma_{12}\\) is where diversification lives. Dropping it (choice d) is valid only for zero covariance; choice (b) equals the truth only when \\(\\rho = +1\\), the single case in which volatilities average; and choice (a) forgets that constants come out of variances squared." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>How to say it aloud: "I treat a return as a random variable: the expected return is the probability-weighted mean, the variance averages the squared deviations from it, and volatility is the square root, back in return units. For two assets the covariance averages the products of paired deviations, so its sign says whether surprises arrive together, and dividing by the two volatilities standardises it into a correlation between minus one and one. The payoff is the portfolio variance formula — weights squared times variances plus twice the cross-weight times the covariance — which is why portfolio risk is not a weighted average of individual risks and why diversification works. From data I use the sample versions with \(n-1\), and I annualise the mean by twelve but the volatility by root-twelve, because it is variances that add over independent periods."</p>
+
+<h2>Project connection</h2>
+<p>The <em>Value-at-Risk engine with a Kupiec backtest</em> project on the <a href="../../../projects.html">projects page</a> is this lesson industrialised: its parametric method estimates exactly these means, volatilities and covariances from rolling windows of returns and turns them into a daily risk number, then checks the promises against reality. <a href="lesson-08-python-portfolio-analytics.html">Lesson 8</a> of this module builds the covariance-matrix machinery you will need for it.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-05-portfolio-theory.html">Diversification and portfolio theory</a> — the two-asset variance formula derived here becomes an optimisation problem: which weights give the least risk for a target return? You can also return to <a href="../../../plan.html">your main plan</a> or the <a href="../corporate-finance-and-capital-markets.html">Corporate Finance and Capital Markets module hub</a>.</p>
+
+<p><button class="btn" data-lesson-complete="y2-cf-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

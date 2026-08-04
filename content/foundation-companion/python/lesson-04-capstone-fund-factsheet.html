@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capstone: the fund factsheet generator — EFDS Companion</title>
+<meta name="description" content="A complete, validated performance-report script built stage by stage: ingestion with assertions, metric functions with docstring contracts, benchmark-relative statistics, a two-panel chart, an executable self-test, a two-bug debugging pass and three extension tasks.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/python/lesson-04-capstone-fund-factsheet" data-page-title="Capstone: the fund factsheet generator" data-crumbs="Foundation companion|foundation.html;Python foundations|content/foundation-companion/python.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Capstone: the fund factsheet generator</h1>
+
+<h2>Learning objective</h2>
+<p>Build one complete, defensible program: it ingests three years of monthly returns, refuses bad data at the door with assertions, computes every headline performance statistic through small documented functions, measures the fund against its benchmark, prints a formatted factsheet, draws a two-panel chart, and proves itself against hand-computed cases in an executable self-test. Then break it deliberately and repair it, and extend it three ways. The point of the capstone is not any single metric — it is the <em>architecture</em>: validate at the boundary, compute in named pieces, state every convention, and let the code check itself so that a wrong number cannot leave the building quietly.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies <strong>python</strong> at level 3 and <strong>data-analysis</strong> at level 2, and it consumes the whole module: <a href="lesson-01-numpy-vectorised-finance.html">lesson 1</a>'s arrays and drawdown accumulator, <a href="lesson-02-pandas-returns-data.html">lesson 2</a>'s validated loader and compounding conventions, <a href="lesson-03-matplotlib-monte-carlo.html">lesson 3</a>'s figure-and-axes discipline. The statistics come from <a href="../descriptive-statistics.html">descriptive statistics</a>, the annualisation from <a href="../exponents-logs.html">exponents and logarithms</a>, and the beta regression previews <strong>econometrics</strong>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Every applied submission in this degree is, structurally, this program. Read data, validate it, transform it, compute statistics, present them, defend the conventions. The Year 2 econometrics labs, the data-science coursework, the final-year project and every entry in the <a href="../../../projects.html">project catalogue</a> follow the same shape; only the statistics change. Building it once, deliberately, with the reasoning attached, means the next twenty times are a matter of editing rather than invention.</p>
+<p>It also matters because of what marks the difference between a script that works and a script that can be <em>trusted</em>. Three habits do most of that work, and all three are in this lesson: <strong>assertions</strong> that make invalid states impossible rather than merely unlikely; <strong>docstrings</strong> that state the contract of each function, including the assumptions its formula carries; and a <strong>self-test</strong> that checks each metric against a case you worked out by hand. A performance report that has never been checked against anything is an opinion formatted as a table. In an interview, "how do you know your code is right?" is a real question with a real answer, and the answer is this file.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-numpy-vectorised-finance.html">Lesson 1</a>, <a href="lesson-02-pandas-returns-data.html">lesson 2</a> and <a href="lesson-03-matplotlib-monte-carlo.html">lesson 3</a> in full — this capstone assumes all three and re-explains none of their mechanics.</li>
+<li>The <a href="../python.html">Python foundations hub</a> — functions, dictionaries, f-strings, tracebacks.</li>
+<li><a href="../descriptive-statistics.html">Descriptive statistics</a> — mean, standard deviation, covariance, correlation and the regression slope.</li>
+<li>NumPy, pandas and Matplotlib installed. Every block below was executed and its output copied verbatim; the blocks concatenate, in the order presented, into a single file <code>fund_factsheet.py</code>.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-python-l04"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A fund factsheet is the one page an investor reads: how much did it make, how bumpy was the ride, how deep was the worst fall, and did it beat what it was measured against? Behind that page sits a program with four stages, and the stages are worth naming because keeping them separate is most of what makes a codebase survivable.</p>
+<p><strong>Ingest and validate.</strong> Data arrives; the program decides whether to accept it. This is the only stage that touches the outside world, and it is where every guarantee the rest of the program relies on gets established: the dates are dates, they are sorted, they are unique, there are no gaps, and the numbers are plausibly returns rather than percentages. Everything downstream is then allowed to assume those things without re-checking, which is what makes the downstream code short.</p>
+<p><strong>Compute.</strong> Pure functions: returns in, numbers out, no printing, no file access, no surprises. A function that both computes and prints cannot be tested, cannot be reused, and cannot be composed. Each carries a docstring naming its inputs, its output and — the part usually omitted — the assumption its formula makes, because "annualised volatility" is not a fact about the data but a fact about the data <em>plus</em> an independence assumption.</p>
+<p><strong>Present.</strong> Formatting is a separate job from computing. One function builds the text, one function builds the figure, and both take computed numbers rather than raw data. Separating them is what lets you send the same numbers to a report, a web page and a spreadsheet without touching the mathematics.</p>
+<p><strong>Prove.</strong> A self-test compares each metric against a case whose answer you worked out by hand: a constant series has zero volatility; a series of \(+50\%\) then \(-50\%\) ends at \(-25\%\) with a \(50\%\) drawdown; a series regressed on itself has beta 1 and alpha 0. These are not deep tests, and that is the point — they catch the errors that actually happen, which are sign flips, transposed arguments and forgotten square roots.</p>
+<p>The habit underneath all four is the same. <em>State what must be true, then make the program enforce it.</em> An assertion is that sentence written in code, and its value is not that it prevents bugs — it is that it converts a silent wrong answer into a loud stop, at the earliest point where the wrongness became detectable.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p>Let \(r_1, \dots, r_n\) be simple returns over \(n\) periods with \(k\) periods per year (\(k = 12\) here), and let \(W_t = \prod_{s \le t}(1 + r_s)\) be the wealth index — the value of one unit invested at the start.</p>
+<p><strong>Total return</strong> \(= W_n - 1\). <strong>Annualised (compound) return</strong>, the CAGR, \(= (W_n)^{k/n} - 1\); it compounds, so it is not \(k\) times the mean.</p>
+<p><strong>Annualised volatility</strong> \(= s\sqrt{k}\) with \(s\) the sample standard deviation (denominator \(n-1\)). The \(\sqrt{k}\) assumes returns are serially uncorrelated, so variances add across periods.</p>
+<p><strong>Sharpe ratio</strong> \(= \bigl(\text{annualised return} - r_f\bigr)/\text{annualised volatility}\), with \(r_f\) the annual risk-free rate — a number that must be stated, since the ratio is meaningless without it.</p>
+<p><strong>Drawdown</strong> at \(t\) \(= \bigl(\max(1, \max_{s \le t} W_s) - W_t\bigr) / \max(1, \max_{s \le t} W_s)\), and <strong>maximum drawdown</strong> is its largest value. The inner \(\max\) with 1 encodes the convention that the initial investment is itself a peak.</p>
+<p><strong>Benchmark-relative statistics.</strong> Regressing fund returns on benchmark returns gives</p>
+$$\beta = \frac{\operatorname{cov}(r, r_b)}{\operatorname{var}(r_b)}, \qquad \alpha_{\text{monthly}} = \bar r - \beta\,\bar r_b, \qquad R^2 = \operatorname{corr}(r, r_b)^2 ,$$
+<p>with \(\alpha\) annualised as \((1 + \alpha_{\text{monthly}})^k - 1\). <strong>Tracking error</strong> is the annualised standard deviation of the active return \(r - r_b\); the <strong>information ratio</strong> is the annualised active return divided by it. The <strong>Calmar ratio</strong> is annualised return divided by maximum drawdown.</p>
+<p><strong>Assertions.</strong> <code>assert condition, "message"</code> raises <code>AssertionError</code> with that message when the condition is false. Assertions state invariants — things that are true if the program is correct — and are for programmer errors and data contracts, not for user input you expect to be wrong sometimes (that wants an explicit <code>raise ValueError</code>, which cannot be switched off). Python's <code>-O</code> flag removes assertions, which is the reason for that distinction.</p>
+<p><strong>Docstring contract.</strong> The first line says what the function returns, in the imperative or as a noun phrase. Further lines state the shapes or types consumed, the conventions chosen, and the assumptions the formula carries. A docstring that repeats the function name teaches nothing; one that says "assumes serial independence" prevents a mistake.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p><strong>When does a block of code become a function?</strong> When it has a name you can say — "annualised volatility" — or when it appears twice, or when you want to test it. Those three cover nearly every case. A function that needs the word "and" in its name is doing two jobs.</p>
+<p><strong>Assert or raise?</strong> Assert an <em>invariant</em>: something that should be true whenever the program is correct, such as "these two series have the same length" or "the index is sorted". Raise a <em>specific exception</em> for a condition you expect to meet in normal operation, such as an unknown option string (<code>ValueError</code>) or a missing column (<code>KeyError</code>). The test: if this fires, is it a bug in my code or a fact about the world? Bug means assert; world means raise.</p>
+<p><strong>Where does validation live?</strong> At the boundary, once, in the loader — never scattered through the computation. If every metric function re-checks its inputs, the checks drift out of step and the code doubles in size for no gain in safety.</p>
+<p><strong>When is a number ready to report?</strong> When you can name the convention behind it (which risk-free rate, which drawdown definition, which annualisation factor, which denominator in the standard deviation), and when at least one of the metrics has been checked against a hand calculation. A table whose conventions are unstated is not wrong, exactly, but it cannot be compared with anyone else's.</p>
+
+<h2>Formula / method — building a report you can defend</h2>
+<div class="box method">
+<ol>
+<li><strong>Write the report you want first,</strong> as a sketch of the output. The metrics you list determine the functions you need; starting from the data instead produces a program with no destination.</li>
+<li><strong>Put every convention in a named constant</strong> at the top of the file: <code>MONTHS_PER_YEAR = 12</code>, <code>RISK_FREE_ANNUAL = 0.02</code>. Numbers written inline in a formula become impossible to find and impossible to question.</li>
+<li><strong>Write one loader that validates and returns clean data,</strong> with an assertion per property the rest of the program will assume: sorted, unique, no missing values, magnitudes plausible.</li>
+<li><strong>Write one small pure function per metric,</strong> each with a docstring stating inputs, output, convention and assumption. No printing inside a computing function.</li>
+<li><strong>Write a self-test</strong> that checks each metric against a hand-computed case, and call it before anything else runs. This is the difference between code that works today and code you can change next month.</li>
+<li><strong>Separate presentation from computation:</strong> one function returns the report as a string, one builds the figure. Neither performs mathematics.</li>
+<li><strong>Hand-check two headline numbers</strong> from the finished report against arithmetic done outside the program before you show it to anyone.</li>
+<li><strong>Read the report as a sceptic:</strong> what does the sample size permit you to claim? Which figures are estimates with large standard errors? State those caveats in the write-up rather than leaving them for a reader to discover.</li>
+</ol>
+</div>
+
+<h2>Simple example — stage one: ingest, and refuse what you cannot use</h2>
+<p>The dataset is thirty-six monthly returns for a fund and its benchmark, covering 2022 to 2024 — a bear year followed by two recovery years, which gives the report something to say. The returns are embedded as literals so the whole program is reproducible with no external file.</p>
+<pre><code>"""fund_factsheet.py — turn a monthly return series into a one-page performance report.
+
+Run:  python fund_factsheet.py
+Produces a printed factsheet and writes factsheet.png.
+"""
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+MONTHS_PER_YEAR = 12
+RISK_FREE_ANNUAL = 0.02          # stated assumption, not a magic number
+
+DATA = {
+    "date": [
+        "2022-01", "2022-02", "2022-03", "2022-04", "2022-05", "2022-06",
+        "2022-07", "2022-08", "2022-09", "2022-10", "2022-11", "2022-12",
+        "2023-01", "2023-02", "2023-03", "2023-04", "2023-05", "2023-06",
+        "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12",
+        "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06",
+        "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12",
+    ],
+    "FUND": [
+        -0.0016, -0.0380, -0.1211, -0.0569, -0.0649, -0.0006,
+        +0.0276, +0.0708, +0.0541, -0.0209, -0.0617, -0.0000,
+        -0.0465, +0.0521, +0.0469, +0.0558, +0.0286, +0.0579,
+        +0.0460, +0.0416, -0.0080, -0.0694, +0.0143, +0.0116,
+        +0.0148, -0.0466, +0.0354, +0.0686, +0.0114, -0.0054,
+        +0.0034, -0.0281, +0.0201, +0.0212, +0.0184, +0.0467,
+    ],
+    "BENCH": [
+        +0.0040, -0.0132, -0.1086, -0.0362, -0.0423, -0.0016,
+        +0.0096, +0.0388, +0.0129, +0.0024, -0.0306, -0.0128,
+        -0.0174, +0.0175, +0.0152, +0.0409, +0.0314, +0.0425,
+        +0.0711, +0.0245, -0.0148, -0.0494, +0.0019, +0.0048,
+        -0.0098, -0.0289, +0.0284, +0.0337, +0.0138, +0.0036,
+        -0.0011, -0.0334, +0.0280, +0.0248, +0.0067, +0.0217,
+    ],
+}
+
+
+def load_returns(data):
+    """Build a validated, date-indexed DataFrame of monthly simple returns.
+
+    Raises AssertionError on any condition that would make the report wrong.
+    """
+    df = pd.DataFrame(data)
+    df["date"] = pd.PeriodIndex(df["date"], freq="M")
+    df = df.set_index("date").sort_index()
+
+    assert df.index.is_unique, "duplicate months in the return history"
+    assert df.index.is_monotonic_increasing, "index failed to sort"
+    assert not df.isna().to_numpy().any(), "missing returns present; decide a policy first"
+    assert (df &gt; -1.0).to_numpy().all(), "a return of -100% or worse: check the units"
+    assert (df.abs() &lt; 1.0).to_numpy().all(), "|return| &gt;= 100%: values may be percentages"
+    return df
+</code></pre>
+<p>Run the loader immediately, before writing anything that depends on it:</p>
+<pre><code>rets = load_returns(DATA)
+print(f"loaded {rets.shape[0]} months x {rets.shape[1]} series, "
+      f"{rets.index[0]} to {rets.index[-1]}")
+print(rets.head(3).round(4))
+</code></pre>
+<pre class="expected-output">loaded 36 months x 2 series, 2022-01 to 2024-12
+           FUND   BENCH
+date
+2022-01 -0.0016  0.0040
+2022-02 -0.0380 -0.0132
+2022-03 -0.1211 -0.1086</pre>
+<p><em>Read the five assertions as five sentences about the world,</em> because each one exists to catch a specific real failure. <em>Unique</em> catches a file concatenated with itself, which would double-count a month and inflate the compounded return. <em>Monotonic</em> catches records arriving from a database in query order, which would make every difference-based metric positional nonsense — <a href="lesson-02-pandas-returns-data.html">lesson 2</a>'s debugging task, promoted to a permanent guard. <em>No missing values</em> refuses to guess: a gap needs a stated policy, and silently averaging over fewer observations in one column than another is how two figures in the same table stop being comparable. The last two are unit checks. A return below \(-100\%\) is impossible for a long-only fund and signals a sign or scale error; a return above \(100\%\) in <em>monthly</em> data almost always means the file held percentages (\(4.5\) for \(4.5\%\)), which would inflate every figure by a factor of a hundred and produce a report that looks like a typo rather than a fraud, which is worse.</p>
+<p><em>Why <code>PeriodIndex</code> rather than <code>DatetimeIndex</code>.</em> Monthly returns are attached to months, not to instants. A period index labels them <code>2022-01</code>, which prints honestly and groups by year without ceremony; a timestamp index would force a choice between the first and last day of each month and then invite someone to believe the choice meant something.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>The fund's thirty-six monthly returns compound to a total return of \(15.12\%\). Compute its annualised return by hand, and compare with the figure a colleague reports by taking the mean monthly return of \(0.4933\%\) and multiplying by 12. Which is right, and by how much do they differ?</p>
+<details><summary>Check your answer</summary><div>
+<p><em>The compound (correct) figure.</em> Thirty-six months is exactly three years, so \(k/n = 12/36 = 1/3\):</p>
+$$\text{CAGR} = (1 + 0.1512)^{1/3} - 1 = 1.1512^{0.3333} - 1 .$$
+<p>Working: \(\ln 1.1512 = 0.140805\); divided by 3 gives \(0.046935\); \(e^{0.046935} = 1.048054\). So the annualised return is \(4.81\%\) (the program, carrying full precision on a total return of \(0.151160\), prints \(4.80\%\)).</p>
+<p><em>The colleague's figure.</em> \(0.004933 \times 12 = 0.0592\), that is \(5.92\%\) — <strong>1.12 percentage points too high</strong>, an overstatement of about 23% in relative terms.</p>
+<p><em>Why the arithmetic version is always too high when returns vary.</em> The arithmetic mean of a set of numbers is at least their geometric mean, with equality only when they are all equal — and annualising a return is a geometric operation, because wealth multiplies. The gap grows with volatility, roughly as \(\sigma^2/2\) per period: here \(0.045274^2/2 = 0.001025\) per month, which compounds to \(1.24\%\) a year, which accounts for nearly the whole discrepancy. A fund that reports "average monthly return times twelve" is flattering itself, and the flattery is largest for the most volatile funds.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Stage two — the metric functions, and the conventions inside them</h2>
+<p>Each function is small, pure and documented. The docstrings carry the part that cannot be read off the code: which convention was chosen and what the formula assumes.</p>
+<pre><code>def wealth_index(r):
+    """Series of returns -&gt; value of 1 unit invested, compounded, one point per period."""
+    return (1.0 + r).cumprod()
+
+
+def total_return(r):
+    """Compounded return over the whole sample."""
+    return float((1.0 + r).prod() - 1.0)
+
+
+def annualised_return(r, periods=MONTHS_PER_YEAR):
+    """Geometric (compound) annual growth rate."""
+    n = len(r)
+    assert n &gt; 0, "empty return series"
+    return float((1.0 + total_return(r)) ** (periods / n) - 1.0)
+
+
+def annualised_volatility(r, periods=MONTHS_PER_YEAR):
+    """Sample standard deviation scaled by sqrt(periods). Assumes serial independence."""
+    assert len(r) &gt; 1, "volatility needs at least two observations"
+    return float(r.std(ddof=1) * np.sqrt(periods))
+
+
+def sharpe_ratio(r, rf_annual=RISK_FREE_ANNUAL, periods=MONTHS_PER_YEAR):
+    """(annualised return - risk-free) / annualised volatility. None if volatility is ~zero.
+
+    The tolerance matters: a constant series has a floating-point standard deviation
+    of order 1e-18 rather than exactly 0, so "== 0" would not catch it.
+    """
+    vol = annualised_volatility(r, periods)
+    if vol &lt; 1e-12:
+        return None
+    return (annualised_return(r, periods) - rf_annual) / vol
+
+
+def drawdown_series(r):
+    """Proportional shortfall of the wealth index against its running peak.
+
+    Convention: the initial investment of 1.0 counts as a peak, so a fall during
+    the first period is a drawdown. Omitting that floor understates the figure
+    whenever the track record opens with a loss.
+    """
+    w = wealth_index(r)
+    peak = np.maximum(w.cummax(), 1.0)
+    return (peak - w) / peak
+
+
+def max_drawdown(r):
+    """Deepest proportional fall from a peak, as a positive number."""
+    return float(drawdown_series(r).max())
+
+
+def underwater_months(r):
+    """How many periods the wealth index spent below a previous peak."""
+    return int((drawdown_series(r) &gt; 1e-12).sum())
+</code></pre>
+<p><em>Three design decisions worth defending aloud,</em> because a marker or an interviewer will ask about each.</p>
+<p><strong>The <code>float(...)</code> wrappers.</strong> Pandas reductions return NumPy scalars, which format and compare slightly differently from Python floats and leak their type into anything built from them. Converting at the function boundary means the rest of the program handles ordinary numbers, and the type of every return value is exactly what the docstring says.</p>
+<p><strong>The drawdown floor.</strong> The wealth index built by <code>cumprod</code> starts <em>after</em> the first return, so its first value is \(0.9984\) rather than \(1\). Without the <code>np.maximum(..., 1.0)</code>, the running peak would start at \(0.9984\) and the first month's loss would be invisible to the drawdown calculation. Here that convention is worth \(0.11\) percentage points — the maximum drawdown is \(25.60\%\) with the floor and \(25.48\%\) without — and a fund whose track record opens with a bad quarter could differ by far more. Neither number is wrong; only an unstated choice is wrong, which is why the decision lives in the docstring rather than in someone's memory.</p>
+<p><strong>The zero-volatility tolerance.</strong> A constant return series should have zero volatility and an undefined Sharpe ratio. In floating-point arithmetic its standard deviation comes out around \(10^{-18}\) rather than exactly zero, so a test of <code>vol == 0.0</code> would fail to fire and the Sharpe ratio would be reported as an enormous number instead of <code>None</code>. Comparing against a small tolerance is the general remedy for equality tests on computed floats, and it is worth meeting here rather than in a live report.</p>
+
+<h2>Stage three — measuring against the benchmark</h2>
+<p>Absolute performance answers "what happened"; relative performance answers "was it skill or was it the market". Both come from the same regression of fund returns on benchmark returns.</p>
+<pre><code>def beta_alpha(r, b, periods=MONTHS_PER_YEAR):
+    """Regression of fund on benchmark: beta, annualised alpha, R-squared."""
+    assert len(r) == len(b), "fund and benchmark must cover the same periods"
+    cov = float(np.cov(r, b, ddof=1)[0, 1])
+    var_b = float(np.var(b, ddof=1))
+    beta = cov / var_b
+    alpha_monthly = float(r.mean() - beta * b.mean())
+    alpha_annual = (1.0 + alpha_monthly) ** periods - 1.0
+    corr = float(np.corrcoef(r, b)[0, 1])
+    return beta, alpha_annual, corr ** 2
+
+
+def tracking_stats(r, b, periods=MONTHS_PER_YEAR):
+    """Tracking error and information ratio against a benchmark."""
+    active = r - b
+    te = float(active.std(ddof=1) * np.sqrt(periods))
+    ir = (annualised_return(r, periods) - annualised_return(b, periods)) / te
+    return te, ir
+</code></pre>
+<p><em>What each number means, and how to say it in one sentence.</em> <strong>Beta</strong> is the slope: how much the fund moves for a one-unit move in the benchmark. <strong>Alpha</strong> is the intercept, annualised: the average return left over after the benchmark exposure is paid for. <strong>\(R^2\)</strong> is the share of the fund's variance the benchmark explains — a high value means the fund is mostly a leveraged version of its index, whatever its marketing says. <strong>Tracking error</strong> is the volatility of the difference, and the <strong>information ratio</strong> is outperformance per unit of that volatility, the standard measure of whether active risk was rewarded.</p>
+<p><em>The assertion earns its place immediately.</em> <code>np.cov(r, b)</code> with mismatched lengths raises a confusing internal error; with <em>matching</em> lengths but misaligned dates it raises nothing at all and returns a covariance between the wrong pairs — <a href="lesson-02-pandas-returns-data.html">lesson 2</a>'s alignment trap, arriving in a metric that will be printed on a client report. The length assertion is a partial defence; the complete one is to slice both series from the same validated frame, which is what the report function does.</p>
+
+<h2>Stage four — presentation, kept apart from computation</h2>
+<pre><code>def factsheet(r, b, name="FUND", benchmark_name="BENCH"):
+    """Return the printable factsheet as a single string."""
+    beta, alpha, r2 = beta_alpha(r, b)
+    te, ir = tracking_stats(r, b)
+    sh, shb = sharpe_ratio(r), sharpe_ratio(b)
+    mdd = max_drawdown(r)
+    lines = [
+        "=" * 62,
+        f"  {name} — performance factsheet",
+        f"  period: {r.index[0]} to {r.index[-1]}   ({len(r)} monthly observations)",
+        f"  risk-free assumption: {RISK_FREE_ANNUAL:.2%} a year",
+        "=" * 62,
+        f"{'':&lt;26}{name:&gt;15}{benchmark_name:&gt;16}",
+        f"{'total return':&lt;26}{total_return(r):&gt;15.2%}{total_return(b):&gt;16.2%}",
+        f"{'annualised return':&lt;26}{annualised_return(r):&gt;15.2%}{annualised_return(b):&gt;16.2%}",
+        f"{'annualised volatility':&lt;26}{annualised_volatility(r):&gt;15.2%}"
+        f"{annualised_volatility(b):&gt;16.2%}",
+        f"{'Sharpe ratio':&lt;26}{sh:&gt;15.2f}{shb:&gt;16.2f}",
+        f"{'maximum drawdown':&lt;26}{mdd:&gt;15.2%}{max_drawdown(b):&gt;16.2%}",
+        f"{'months under water':&lt;26}{underwater_months(r):&gt;15d}{underwater_months(b):&gt;16d}",
+        f"{'best month':&lt;26}{r.max():&gt;15.2%}{b.max():&gt;16.2%}",
+        f"{'worst month':&lt;26}{r.min():&gt;15.2%}{b.min():&gt;16.2%}",
+        f"{'positive months':&lt;26}{(r &gt; 0).mean():&gt;15.1%}{(b &gt; 0).mean():&gt;16.1%}",
+        "-" * 62,
+        f"{'beta vs ' + benchmark_name:&lt;26}{beta:&gt;15.2f}",
+        f"{'annualised alpha':&lt;26}{alpha:&gt;15.2%}",
+        f"{'R-squared':&lt;26}{r2:&gt;15.2f}",
+        f"{'tracking error':&lt;26}{te:&gt;15.2%}",
+        f"{'information ratio':&lt;26}{ir:&gt;15.2f}",
+        f"{'Calmar (ann.ret / max DD)':&lt;26}{annualised_return(r) / mdd:&gt;15.2f}",
+        "=" * 62,
+    ]
+    return "\n".join(lines)
+
+
+def plot_factsheet(r, b, path="factsheet.png", name="FUND", benchmark_name="BENCH"):
+    """Two-panel figure: cumulative wealth, and the fund's drawdown."""
+    t = r.index.to_timestamp()
+    fig, axes = plt.subplots(2, 1, figsize=(8, 6), sharex=True,
+                             gridspec_kw={"height_ratios": [2, 1]})
+    axes[0].plot(t, wealth_index(r), linewidth=1.6, label=name)
+    axes[0].plot(t, wealth_index(b), linewidth=1.2, linestyle="--", label=benchmark_name)
+    axes[0].axhline(1.0, color="grey", linewidth=0.8)
+    axes[0].set_ylabel("value of £1 invested")
+    axes[0].set_title(f"{name} against {benchmark_name}")
+    axes[0].legend()
+    axes[1].fill_between(t, -drawdown_series(r) * 100, 0.0, alpha=0.6)
+    axes[1].set_ylabel("drawdown (%)")
+    axes[1].set_xlabel("month")
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    return path
+</code></pre>
+<p><em>Why <code>factsheet</code> returns a string rather than printing.</em> A function that returns text can be printed, written to a file, embedded in an email, or compared against an expected value in a test. A function that prints can only print. The same reasoning makes <code>plot_factsheet</code> return the path it wrote: the caller decides what to do next, and the function reports what it did.</p>
+<p><em>The format specifiers, since they carry the whole layout.</em> <code>{x:&lt;26}</code> left-aligns in 26 columns, <code>{x:&gt;15.2%}</code> right-aligns in 15 columns as a percentage to two decimals, <code>{x:&gt;15d}</code> right-aligns an integer. Right-aligning numbers puts the decimal points in a column, which is the difference between a table a reader can scan and a table they have to decode. <code>sharex=True</code> ties the two panels to one time axis so that a trough in the drawdown panel sits directly under the corresponding dip in the wealth panel — the reason for the two-panel design in the first place.</p>
+
+<h2>Stage five — the self-test, or how the program earns trust</h2>
+<pre><code>def _self_test():
+    """Check every metric against a case whose answer is known by hand."""
+    flat = pd.Series([0.01] * 12)
+    assert abs(total_return(flat) - (1.01 ** 12 - 1)) &lt; 1e-12
+    assert abs(annualised_return(flat) - (1.01 ** 12 - 1)) &lt; 1e-12
+    assert annualised_volatility(flat) &lt; 1e-12
+    assert sharpe_ratio(flat) is None
+    assert max_drawdown(flat) &lt; 1e-12
+    assert underwater_months(flat) == 0
+
+    halves = pd.Series([0.5, -0.5])
+    assert abs(total_return(halves) - (-0.25)) &lt; 1e-12
+    assert abs(max_drawdown(halves) - 0.5) &lt; 1e-12
+    assert underwater_months(halves) == 1
+
+    same = pd.Series([0.02, -0.01, 0.03, 0.00])
+    beta, alpha, r2 = beta_alpha(same, same)
+    assert abs(beta - 1.0) &lt; 1e-12 and abs(alpha) &lt; 1e-12 and abs(r2 - 1.0) &lt; 1e-12
+    print("self-test: all checks passed")
+
+
+if __name__ == "__main__":
+    _self_test()
+    rets = load_returns(DATA)
+    print(f"loaded {rets.shape[0]} months x {rets.shape[1]} series, "
+          f"{rets.index[0]} to {rets.index[-1]}")
+    print(rets.head(3).round(4))
+    print()
+    print(factsheet(rets["FUND"], rets["BENCH"]))
+    print()
+    print("chart written to", plot_factsheet(rets["FUND"], rets["BENCH"]))
+</code></pre>
+<p><em>Every check is one you can verify on paper.</em> Twelve months of exactly \(1\%\) compound to \(1.01^{12} - 1 = 12.6825\%\), have zero dispersion, and never fall below a peak — so volatility is zero, the Sharpe ratio is undefined, and the drawdown is zero. A gain of \(50\%\) followed by a loss of \(50\%\) leaves \(1.5 \times 0.5 = 0.75\), a total return of \(-25\%\) and a maximum drawdown of exactly \(50\%\) from the peak of \(1.5\) down to \(0.75\) — one month under water. And any series regressed on itself must have slope 1, intercept 0 and \(R^2 = 1\), which catches a transposed argument or a covariance computed the wrong way round.</p>
+<p><em>Why these small cases are the valuable ones.</em> The bugs that actually occur in this kind of code are not subtle mathematical misunderstandings; they are a forgotten \(\sqrt{12}\), a sign the wrong way round in a drawdown, arguments passed in the reverse order, a mean where a compound was intended. Every one of those is caught by a case whose answer you already know. The <code>-25\%</code> check alone catches the single most common conceptual error in performance reporting, which is the belief that a \(+50\%\) year followed by a \(-50\%\) year leaves you where you started.</p>
+<p><em>The <code>if __name__ == "__main__":</code> guard</em> means the file can be imported by another program — to reuse <code>max_drawdown</code> elsewhere, say — without running the report. The self-test runs first, so a broken metric stops the program before it can produce a plausible-looking table.</p>
+
+<h2>Applied EFDS example — the finished report, read as a sceptic</h2>
+<p>Running the assembled file produces:</p>
+<pre class="expected-output">self-test: all checks passed
+loaded 36 months x 2 series, 2022-01 to 2024-12
+           FUND   BENCH
+date
+2022-01 -0.0016  0.0040
+2022-02 -0.0380 -0.0132
+2022-03 -0.1211 -0.1086
+
+==============================================================
+  FUND — performance factsheet
+  period: 2022-01 to 2024-12   (36 monthly observations)
+  risk-free assumption: 2.00% a year
+==============================================================
+                                     FUND           BENCH
+total return                       15.12%           6.07%
+annualised return                   4.80%           1.98%
+annualised volatility              15.68%          11.35%
+Sharpe ratio                         0.18           -0.00
+maximum drawdown                   25.60%          18.94%
+months under water                     29              31
+best month                          7.08%           7.11%
+worst month                       -12.11%         -10.86%
+positive months                     58.3%           61.1%
+--------------------------------------------------------------
+beta vs BENCH                        1.26
+annualised alpha                    2.66%
+R-squared                            0.84
+tracking error                      7.03%
+information ratio                    0.40
+Calmar (ann.ret / max DD)            0.19
+==============================================================
+
+chart written to factsheet.png</pre>
+<p><em>Hand-check two numbers, as step 7 of the method box requires.</em> Total return: the checkpoint's compounding gives \(15.12\%\) ✓, and the annualised figure \(1.1512^{1/3} - 1 = 4.81\%\) matches the printed \(4.80\%\) to the rounding of the input ✓. Maximum drawdown: the wealth index peaks at its starting value of \(1.0\) (the floor convention) and troughs at \(0.744002\) in June 2022, giving \((1 - 0.744002)/1 = 25.60\%\) ✓ — six consecutive losing months from a standing start.</p>
+<p><em>Now the sceptical reading, which is the part that earns marks.</em></p>
+<ul>
+<li><strong>The fund beat the benchmark, and mostly by taking more risk.</strong> Annualised return \(4.80\%\) against \(1.98\%\) looks decisive until the volatilities are set beside it: \(15.68\%\) against \(11.35\%\), a ratio of \(1.38\), while beta is \(1.26\). A passive investor could have held \(1.26\) units of the benchmark and captured most of the difference. What remains after paying for that exposure is the alpha, \(2.66\%\) a year — real, but a quarter the size of the headline gap.</li>
+<li><strong>The Sharpe ratios are barely distinguishable from zero.</strong> \(0.18\) for the fund and \(-0.00\) for the benchmark, which had an annualised return of \(1.98\%\) against a \(2\%\) cash assumption — three years in which the index did not beat a deposit account. On thirty-six observations the standard error of a Sharpe ratio is roughly \(\sqrt{(1 + \hat S^2/2)/n} = \sqrt{(1 + 0.016)/36} = 0.168\), so \(0.18\) is about one standard error from zero. The honest sentence is "no evidence of risk-adjusted outperformance", not "outperformed".</li>
+<li><strong>\(R^2 = 0.84\) is the most informative number on the page.</strong> The benchmark explains 84% of the fund's month-to-month variance, so this is largely an index-tracking exposure with a tilt. The tracking error of \(7.03\%\) says the tilt is substantial in size; the information ratio of \(0.40\) says it was rewarded, on a sample far too short to distinguish \(0.40\) from \(0\) (the standard error of an information ratio over three years is about \(1/\sqrt{3} = 0.58\)).</li>
+<li><strong>The drawdown is the number an investor will actually feel.</strong> \(25.60\%\), and twenty-nine of thirty-six months spent below a previous high. A fund can end a period up \(15\%\) while its investors spent 81% of the period under water, and reporting the return without the drawdown describes an experience nobody had.</li>
+</ul>
+<p><em>What the chart shows.</em> Two stacked panels sharing a time axis: above, the fund's wealth line falling to about \(0.74\) by mid-2022, recovering through 2023 and finishing at \(1.15\), with the benchmark's dashed line following the same shape less steeply and finishing at \(1.06\); below, a shaded region hanging from zero down to \(-25.6\%\), returning to zero in July 2023 and dipping twice more. The two panels together answer the question a single return figure cannot: not only how much, but when, and for how long.</p>
+</div>
+
+<h2>Small task — a calendar-year table</h2>
+<p>Add a function that reports each calendar year's compounded return for both series and the fund's excess over the benchmark. Group with <code>.groupby(r.index.year)</code> and compound within each group; do not sum. Predict the sign of 2022's excess before running.</p>
+<details class="solution"><summary>Small task — solution</summary>
+<pre><code>def by_year(r):
+    """Compounded return for each calendar year."""
+    return r.groupby(r.index.year).apply(lambda g: (1 + g).prod() - 1)
+
+table = pd.DataFrame({"FUND": by_year(rets["FUND"]), "BENCH": by_year(rets["BENCH"])})
+table["excess"] = table["FUND"] - table["BENCH"]
+print((table * 100).round(2))
+</code></pre>
+<pre class="expected-output">       FUND  BENCH  excess
+date
+2022 -20.72 -17.06   -3.66
+2023  24.52  17.53    6.99
+2024  16.61   8.81    7.80</pre>
+<p><em>The prediction.</em> 2022's excess should be <strong>negative</strong>, and it is, at \(-3.66\) percentage points. A fund with a beta of \(1.26\) amplifies the benchmark in both directions, so in a year when the index fell \(17.06\%\) the fund had to fall further — roughly \(1.26 \times (-17.06\%) = -21.5\%\) from the beta exposure alone, against an actual \(-20.72\%\), the small difference being the alpha working in the fund's favour even in a bad year.</p>
+<p><em>What the table adds to the headline.</em> The three-year figures conceal a clean pattern: one bad year and two good ones, with the fund losing to its benchmark in the bad year and beating it in both good years, by increasing margins. That is the signature of a high-beta strategy, and it is exactly what an investor needs to see before deciding whether they could hold it. Note also that the yearly figures do not add to the total: \(-20.72 + 24.52 + 16.61 = 20.41\), against a compounded total of \(15.12\%\) — the same compounding-is-not-adding point as the checkpoint, now visible across years.</p>
+</details>
+
+<div class="full-only">
+<h2>Medium task — a table of drawdown episodes</h2>
+<p>Maximum drawdown is one number from a whole history of falls. Write <code>drawdown_episodes(r)</code> returning a table of every distinct underwater episode: the month it began, the month of its trough, its depth, its length in months, and the month the fund recovered its previous peak (or "not yet"). Sort by depth and report the three worst.</p>
+<details class="solution"><summary>Medium task — solution</summary>
+<pre><code>def drawdown_episodes(r):
+    """Table of distinct underwater episodes: start, trough, depth, length, recovery."""
+    dd = drawdown_series(r)
+    under = dd &gt; 1e-12
+    episodes, start = [], None
+    for i, flag in enumerate(under.to_numpy()):
+        if flag and start is None:
+            start = i
+        elif not flag and start is not None:
+            episodes.append((start, i - 1, i))
+            start = None
+    if start is not None:
+        episodes.append((start, len(dd) - 1, None))
+
+    rows = []
+    for s, e, rec in episodes:
+        block = dd.iloc[s:e + 1]
+        rows.append({
+            "start": str(dd.index[s]),
+            "trough": str(block.idxmax()),
+            "depth": round(float(block.max()), 4),
+            "months": e - s + 1,
+            "recovered": str(dd.index[rec]) if rec is not None else "not yet",
+        })
+    return pd.DataFrame(rows).sort_values("depth", ascending=False)
+
+print(drawdown_episodes(rets["FUND"]).head(3).to_string(index=False))
+</code></pre>
+<pre class="expected-output">  start  trough  depth  months recovered
+2022-01 2022-06 0.2560      18   2023-07
+2023-09 2024-02 0.0836       7   2024-04
+2024-06 2024-08 0.0301       4   2024-10</pre>
+<p><em>Why a Python loop is the right tool here.</em> The lesson-1 instinct is to vectorise, and it should be resisted: identifying episodes is a state machine over a boolean series (are we currently under water?), the series has 36 elements, and the loop is readable while a vectorised version using <code>diff</code> on the boolean mask and index arithmetic is not. Vectorise where the data is large or the expression is clearer; here neither holds. Correctness and readability outrank speed on 36 rows.</p>
+<p><em>What the table says that the single number does not.</em> The worst episode ran eighteen months — January 2022 to June 2023 — with the trough in June 2022 and recovery only in July 2023. The second-worst was \(8.36\%\) over seven months, the third \(3.01\%\) over four. So the fund's risk history is one severe, long event and a series of ordinary wobbles, which is a different investment proposition from three moderate falls averaging the same depth. Time to recovery is often the number investors care about most and factsheets report least: a \(25.6\%\) fall that repairs in a month is survivable, while the same fall taking a year and a half tests every holder's conviction. Reporting depth without duration tells half the story.</p>
+</details>
+
+<h2>Challenge task — extend the report with rolling statistics</h2>
+<p>A three-year summary hides whether performance was steady or lumpy. Add rolling twelve-month annualised return and volatility, print four representative rows, and report the best and worst rolling twelve-month windows with their end dates. Then say what the spread between them implies for the headline Sharpe ratio.</p>
+<details class="solution"><summary>Challenge task — solution and discussion</summary>
+<pre><code>roll_ret = (1 + rets["FUND"]).rolling(12).apply(np.prod, raw=True) - 1
+roll_vol = rets["FUND"].rolling(12).std(ddof=1) * np.sqrt(12)
+
+out = pd.DataFrame({"roll12_return": roll_ret, "roll12_vol": roll_vol}).dropna()
+print((out * 100).round(2).iloc[[0, 6, 12, -1]])
+print("worst rolling 12m return:", round(float(roll_ret.min()), 4),
+      "at", str(roll_ret.idxmin()))
+print("best  rolling 12m return:", round(float(roll_ret.max()), 4),
+      "at", str(roll_ret.idxmax()))
+</code></pre>
+<pre class="expected-output">         roll12_return  roll12_vol
+date
+2022-12         -20.72       18.89
+2023-06          28.57       15.30
+2023-12          24.52       14.39
+2024-12          16.61       10.73
+worst rolling 12m return: -0.2429 at 2023-01
+best  rolling 12m return: 0.3253 at 2024-01</pre>
+<p><em>Reading the rows.</em> A twelve-month window needs twelve observations, so the first value is labelled December 2022 and covers the whole of that year — hence the \(-20.72\%\) matching the calendar-year table exactly ✓, a useful cross-check that the window is aligned as intended. The window ending December 2023 gives \(24.52\%\), again matching the yearly table ✓, and December 2024 gives \(16.61\%\) ✓. Rolling windows labelled by their <em>last</em> date is the convention from <a href="lesson-02-pandas-returns-data.html">lesson 2</a>, and it is what makes these figures usable as a signal: nothing in the value at a date depends on anything after it.</p>
+<p><em>The spread, and what it does to the Sharpe ratio.</em> Twelve-month returns ranged from \(-24.29\%\) (window ending January 2023) to \(+32.53\%\) (window ending January 2024) — a span of 57 percentage points around an annualised average of \(4.80\%\). Rolling volatility fell steadily from \(18.89\%\) to \(10.73\%\) as the 2022 turbulence dropped out of the window. Two conclusions follow. First, the headline Sharpe ratio of \(0.18\) is an average over regimes that were nothing like each other, and quoting it as a property of the fund attributes to the manager what belongs to the period. Second, the fund's risk is not constant, so the \(\sqrt{12}\) annualisation — which assumes a single volatility — is a rough summary rather than a measurement; a reader is better served by the rolling series than by the single number, which is why professional factsheets carry both.</p>
+<p><em>Two further extensions worth doing on your own,</em> in increasing order of difficulty. (i) Replace the embedded <code>DATA</code> dictionary with a CSV reader — <code>pd.read_csv(path, parse_dates=["date"])</code> — keeping <code>load_returns</code>'s assertions unchanged, so that the validation layer is where it belongs rather than tied to one data source. (ii) Generalise <code>factsheet</code> to accept a dictionary of several funds and emit one row per fund, so that the report becomes a comparison table. (iii) Add a bootstrap: resample the 36 monthly returns with replacement 10,000 times, recompute the annualised return each time, and report a 95% interval — <a href="lesson-03-matplotlib-monte-carlo.html">lesson 3</a>'s simulation machinery applied to your own performance statistics, which is the honest way to answer "how sure are we about 4.80%?"</p>
+</details>
+
+<h2>Debugging task — a shortened report with two defects</h2>
+<p>A colleague writes a quick version that reuses your functions. It has <strong>two</strong> defects: one produces a wrong number without complaint, one stops the program. Find both before opening the solution. The correct annualised return is \(4.80\%\).</p>
+<pre><code># broken on purpose — this is the exercise: two defects, one loud and one silent
+import numpy as np
+import pandas as pd
+from fund_factsheet import load_returns, DATA, beta_alpha
+
+rets = load_returns(DATA)
+fund = rets["FUND"]
+bench = rets["BENCH"].iloc[1:]           # drop the first month "to align the dates"
+
+def annualised(r, periods=12):
+    """Annualised return."""
+    return r.mean() * periods
+
+print(f"annualised return: {annualised(fund):.2%}")
+beta, alpha, r2 = beta_alpha(fund, bench)
+print(f"beta: {beta:.2f}")
+</code></pre>
+<p>Running it produces:</p>
+<pre class="expected-output">annualised return: 5.92%
+Traceback (most recent call last):
+  File "quick_report.py", line 14, in &lt;module&gt;
+    beta, alpha, r2 = beta_alpha(fund, bench)
+                      ~~~~~~~~~~^^^^^^^^^^^^^
+  File "fund_factsheet.py", line 119, in beta_alpha
+    assert len(r) == len(b), "fund and benchmark must cover the same periods"
+           ^^^^^^^^^^^^^^^^
+AssertionError: fund and benchmark must cover the same periods</pre>
+<details class="solution"><summary>Debugging task — both fixes, and what the assertion prevented</summary>
+<p><strong>Defect 1 — arithmetic annualisation.</strong> Notice that this one printed <em>before</em> the traceback, which is worth pausing on: a program that crashes has usually already produced output, and that output has not been validated by the crash. The line <code>return r.mean() * periods</code> annualises by multiplication, giving \(0.004933 \times 12 = 5.92\%\) against the correct compound figure of \(4.80\%\) — an overstatement of 1.12 percentage points, or 23% in relative terms, exactly the error the checkpoint quantified. The correction is to compound:</p>
+<pre><code>def annualised(r, periods=12):
+    """Geometric (compound) annual growth rate — returns multiply, so this is a product."""
+    total = float((1 + r).prod() - 1)
+    return (1 + total) ** (periods / len(r)) - 1
+</code></pre>
+<p>— or, better, to delete the function and import <code>annualised_return</code> from the module that already has it and already has a self-test behind it. A reimplementation of a function you have already written and tested is a defect in itself.</p>
+<p><strong>Defect 2 — the slice that "aligns" the dates.</strong> The comment reveals the reasoning: the author believed the benchmark needed shifting to line up with the fund. It did not — both series came from the <em>same validated frame</em> and were already aligned on the same index. Dropping a month left 36 fund returns against 35 benchmark returns, and the assertion inside <code>beta_alpha</code> caught it. The fix is one character short of nothing:</p>
+<pre><code>bench = rets["BENCH"]                    # already aligned: same frame, same index
+</code></pre>
+<p><em>What the assertion prevented, and why this is the moral of the whole lesson.</em> Suppose the author had instead written <code>fund = rets["FUND"].iloc[1:]</code> as well, making both series 35 long. The assertion would have passed, <code>np.cov</code> would have computed happily, and the beta would have been silently computed from a fund series shifted one month against its benchmark — a plausible number, printed with confidence, on a report. The length check is a weak defence against a strong failure mode, and it is worth having precisely because the strong version costs nothing to add: taking both series from one validated frame makes misalignment impossible rather than detectable. <strong>Prefer designs where the error cannot occur to checks that notice it afterwards</strong> — and where you cannot have the design, keep the check.</p>
+</details>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A three-month track record has returns \(-0.10\), \(+0.05\), \(+0.02\). Compute by hand: the wealth index, the total return, the maximum drawdown under this lesson's floor convention, and the number of months spent under water. Then state what the maximum drawdown would have been without the floor.</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Wealth index.</em> \(W_1 = 1 \times 0.90 = 0.90\); \(W_2 = 0.90 \times 1.05 = 0.945\); \(W_3 = 0.945 \times 1.02 = 0.9639\).</p>
+<p><em>Total return.</em> \(0.9639 - 1 = -0.0361\), a loss of \(3.61\%\).</p>
+<p><em>Maximum drawdown, with the floor.</em> The running peak is \(\max(1, W_t)\), which stays at \(1\) throughout because the path never regains its starting value. Drawdowns are \(0.10\), \(0.055\) and \(0.0361\), so the maximum is \(\mathbf{10\%}\), in month 1.</p>
+<p><em>Months under water.</em> All three — the index is below \(1\) at every date.</p>
+<p><em>Without the floor.</em> The running peak would begin at \(W_1 = 0.90\) and never rise above \(0.9639\), so no observation would ever sit below a previous peak and the reported maximum drawdown would be \(\mathbf{0\%}\) with zero months under water — a fund that lost \(3.61\%\) and fell \(10\%\) in its first month reported as having had no drawdown at all. That is why the convention is in the docstring rather than left to a default.</p>
+</div></details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Annualising by multiplication.</strong> "Mean monthly return times twelve" overstates the compound figure whenever returns vary, by roughly \(\sigma^2/2\) per period — here \(5.92\%\) reported against a true \(4.80\%\). The same error appears as summing monthly returns to a yearly figure and as "average annual return" quoted where a compound growth rate was meant. The two are different statistics with different names, and the arithmetic one is always the larger, which is why marketing material tends to prefer it. Mistake-pattern id: <code>compounding-convention</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reporting a statistic without its convention.</strong> A Sharpe ratio without a stated risk-free rate, a volatility without its annualisation factor or its <code>ddof</code>, a maximum drawdown without saying whether the initial investment counts as a peak, a beta without the frequency of the returns it was estimated from. None of these is wrong; all of them are incomparable with anyone else's numbers, and the differences are not small — the drawdown convention alone moved this report by \(0.11\) percentage points, and <code>ddof</code> moves a volatility by \(\sqrt{n/(n-1)}\). Put the conventions in named constants, print them in the report header, and state them in the docstrings. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Mixing computation with presentation and input.</strong> A function that loads a file, computes a statistic and prints it cannot be tested, cannot be reused on a second fund and cannot be reasoned about. The symptom is a program that must be run end to end to check any part of it; the cure is the four-stage separation — ingest, compute, present, prove — with pure functions in the middle. A related error is validating inside every metric function rather than once at the boundary, which doubles the code and lets the checks drift apart. Mistake-pattern id: <code>code-syntax</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The annualisation error is <code>compounding-convention</code>, and it persists because the arithmetic version is easier to compute mentally and gives a friendlier answer. Self-detection is a two-second test that works on any series: apply the method to \(+50\%\) followed by \(-50\%\). The arithmetic route reports an average of \(0\%\) and a "flat" year; the truth is \(1.5 \times 0.5 = 0.75\), a loss of \(25\%\). If your formula says zero, it is the wrong formula. Install the reflex "returns multiply, so annualising is a power, not a product", and the whole family — annualisation, resampling, multi-year aggregation — is closed at once.</p>
+<p>The convention error is <code>units-scaling</code>: two numbers computed under different unstated definitions are compared as though they measured the same thing. It happens because every convention has a default that works silently, and defaults differ across libraries and across firms. Self-detection: for each number in a report, try to write the sentence "this is X, computed with convention Y, assuming Z"; any number for which you cannot finish the sentence is not ready to be reported. The structural error is <code>code-syntax</code> in the broad sense — code that runs but resists being reasoned about — and its symptom is testability: if you cannot check one metric without running the whole program, the stages are entangled. The self-test is the diagnostic and the cure at once, because a function that is hard to test is usually a function doing more than one job.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Conventions as named constants at the top: periods per year, risk-free rate, drawdown definition.</li>
+<li>One loader at the boundary, with an assertion per property the rest of the program assumes: sorted, unique, complete, plausible magnitudes.</li>
+<li>One small pure function per metric; no printing inside anything that computes.</li>
+<li>Docstrings stating input, output, convention and assumption — including "assumes serial independence" wherever \(\sqrt{k}\) appears.</li>
+<li>Compound, never multiply, when annualising or aggregating returns.</li>
+<li><code>ddof</code> explicit in every standard deviation and covariance.</li>
+<li>Equality tests on computed floats replaced by tolerance tests.</li>
+<li>A self-test of hand-computable cases, run before the report: constant series, \(+50\%/-50\%\), a series regressed on itself.</li>
+<li>Presentation separated: one function returns the text, one returns the figure path.</li>
+<li>Two headline numbers hand-checked outside the program before anyone sees the output.</li>
+<li>Sample size stated beside every annualised figure, and every ratio read against its standard error before it is described as evidence.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A fund returns \(+50\%\) in year 1 and \(-50\%\) in year 2. Compute (a) the arithmetic mean annual return, (b) the compound annual growth rate, (c) the total return, (d) the maximum drawdown under the convention that the initial investment counts as a peak. Explain in one sentence why (a) and (b) differ so violently.</li>
+<li>For each of the following, write the assertion you would add and say exactly which failure it catches: (a) a loader that reads monthly returns from a CSV; (b) a function computing tracking error from two series; (c) a function converting a price series to returns; (d) a function that annualises using a <code>periods</code> argument supplied by the caller.</li>
+<li>The report gives an annualised return of \(4.80\%\), volatility \(15.68\%\) and a risk-free rate of \(2\%\). (a) Verify the Sharpe ratio of \(0.18\). (b) The approximate standard error of a Sharpe estimate is \(\sqrt{(1 + \hat S^2/2)/n}\); compute it for \(n = 36\) and state what can honestly be concluded. (c) How many years of monthly data would be needed for a standard error of \(0.10\)?</li>
+<li>Explain what each of these would do to the reported figures, and whether the change is defensible: (a) using <code>ddof=0</code> in the volatility; (b) dropping the <code>np.maximum(..., 1.0)</code> floor in the drawdown; (c) computing alpha as \(\bar r - \bar r_b\) rather than \(\bar r - \beta \bar r_b\); (d) annualising alpha as \(12\alpha_{\text{monthly}}\) rather than \((1 + \alpha_{\text{monthly}})^{12} - 1\).</li>
+<li>The fund's \(R^2\) against its benchmark is \(0.84\) and its beta is \(1.26\). A colleague concludes "the manager adds nothing; this is a leveraged index fund". Give the strongest version of that argument using the numbers in the report, then give the strongest rebuttal, and say what evidence would settle it.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1 — the +50%/−50% case in full</summary>
+<p>(a) <em>Arithmetic mean.</em> \((0.50 + (-0.50))/2 = 0\), that is \(0\%\) a year.</p>
+<p>(b) <em>Compound annual growth rate.</em> Wealth after two years is \(1 \times 1.50 \times 0.50 = 0.75\), so</p>
+$$\text{CAGR} = 0.75^{1/2} - 1 = 0.866025 - 1 = -0.133975,$$
+<p>that is \(-13.40\%\) a year.</p>
+<p>(c) <em>Total return.</em> \(0.75 - 1 = -0.25\), a loss of \(25\%\).</p>
+<p>(d) <em>Maximum drawdown.</em> The wealth path is \(1 \to 1.50 \to 0.75\). The running peak is \(1.50\) after year one, so the deepest fall is \((1.50 - 0.75)/1.50 = 0.50\), that is \(50\%\). (The floor convention makes no difference here, since the series opens with a gain.)</p>
+<p><em>Why (a) and (b) differ so violently.</em> Returns compound multiplicatively, so what matters is the product of the growth factors, and a loss requires a larger gain to undo it — recovering from \(-50\%\) needs \(+100\%\). The arithmetic mean averages the returns as if they were added; the geometric mean averages the growth factors as they are actually experienced. The gap between them widens with volatility, and at a \(50\%\) swing it reaches thirteen percentage points a year. This is the case the self-test uses precisely because the two answers are so far apart that no implementation error can hide.</p>
+</details>
+
+<details class="solution"><summary>Solution 2 — four assertions and the failures they catch</summary>
+<p>(a) <em>CSV loader.</em> <code>assert df.index.is_monotonic_increasing and df.index.is_unique, "dates not sorted/unique"</code> — catches a file written in query order or concatenated with itself, both of which corrupt every difference-based metric silently. Add <code>assert df.abs().max().max() &lt; 1.0, "values look like percentages"</code>, which catches the single commonest data error in return files: a column holding \(4.5\) for \(4.5\%\).</p>
+<p>(b) <em>Tracking error.</em> <code>assert r.index.equals(b.index), "series cover different periods"</code> — stronger than a length check, because equal lengths with different dates is the failure that produces a plausible wrong number rather than an error. Comparing indexes rather than lengths is the right defence whenever both objects carry labels.</p>
+<p>(c) <em>Prices to returns.</em> <code>assert (prices &gt; 0).all(), "non-positive price"</code> — catches zeros and negatives that would give infinite or undefined returns, and catches them at the point where the bad data is, rather than three functions later when a <code>nan</code> surfaces. Add <code>assert len(out) == len(prices) - 1</code> after differencing, which catches a forward-fill that fabricated a zero return.</p>
+<p>(d) <em>Caller-supplied <code>periods</code>.</em> This one should <em>not</em> be an assertion. A bad argument from a caller is a condition you expect to meet in normal operation, so it deserves an exception that cannot be switched off: <code>if periods not in (1, 4, 12, 52, 252): raise ValueError(f"unexpected periods {periods}")</code>. Assertions state invariants of your own code and are removed by Python's <code>-O</code> flag; validation of inputs from elsewhere must survive that flag.</p>
+</details>
+
+<details class="solution"><summary>Solution 3 — the Sharpe ratio and what it supports</summary>
+<p>(a) <em>Verification.</em> \(\hat S = (0.0480 - 0.0200)/0.1568 = 0.0280/0.1568 = 0.17857\), which rounds to the printed \(0.18\) ✓.</p>
+<p>(b) <em>Standard error.</em> With \(\hat S = 0.17857\), \(\hat S^2 = 0.031887\), so</p>
+$$\mathrm{se} = \sqrt{\frac{1 + 0.031887/2}{36}} = \sqrt{\frac{1.015944}{36}} = \sqrt{0.028221} = 0.16799 .$$
+<p>The estimate is therefore \(0.18 \pm 0.33\) at 95% confidence, an interval running from about \(-0.15\) to \(+0.51\). What can honestly be concluded: <strong>nothing about risk-adjusted skill</strong>. The point estimate is roughly one standard error from zero, and the data are equally consistent with a fund that adds no risk-adjusted value at all. The correct sentence in a write-up is that the sample is too short to distinguish the fund's Sharpe ratio from zero, followed by the descriptive facts (return, volatility, drawdown, beta) which are estimated far more precisely than any ratio of them.</p>
+<p>(c) <em>Sample size for \(\mathrm{se} = 0.10\).</em> Solve \(0.10 = \sqrt{1.015944/n}\): squaring gives \(0.01 = 1.015944/n\), so \(n = 101.6\) months, that is <strong>about 8.5 years</strong> of monthly data. To halve the standard error again, to \(0.05\), would take \(n = 406\) months — nearly 34 years, over which the fund's strategy, its manager and its market will all have changed. This is the fundamental difficulty of performance evaluation, and it is why the profession leans on process, holdings and exposures rather than on track-record statistics alone.</p>
+</details>
+
+<details class="solution"><summary>Solution 4 — four convention changes assessed</summary>
+<p>(a) <em><code>ddof=0</code> in the volatility.</em> Divides by \(n\) rather than \(n-1\), multiplying the volatility by \(\sqrt{35/36} = 0.98601\) — the annualised figure falls from \(15.68\%\) to \(15.46\%\) and the Sharpe ratio rises from \(0.1786\) to \(0.1811\). Defensible only if the 36 months are the entire population of interest, which they are not: they are a sample from a process, so \(n-1\) is correct. Indefensible if unstated, since the direction of the change flatters the fund.</p>
+<p>(b) <em>Dropping the drawdown floor.</em> The running peak would start at the first wealth value \(0.9984\) rather than \(1\), so the maximum drawdown falls from \(25.60\%\) to \(25.48\%\) and the underwater count from 29 to 28. Defensible as a convention — some data providers do exactly this — and indefensible unstated, because the size of the difference depends entirely on how the track record happens to open, which makes cross-fund comparison unreliable.</p>
+<p>(c) <em>Alpha as \(\bar r - \bar r_b\).</em> This is not alpha; it is the average active return, which credits the manager with the whole return difference including the part explained by holding \(1.26\) units of benchmark risk. Here it would give \(0.004933 - 0.002169 = 0.002764\) monthly against the true alpha of \(0.002193\) — about 26% too generous. Not defensible as "alpha", though the quantity itself is legitimate under its own name (active return), and the information ratio is built from it.</p>
+<p>(d) <em>Annualising alpha by multiplication.</em> \(12 \times 0.002193 = 0.026316\) against the compound \((1.002193)^{12} - 1 = 0.026636\) — here the multiplicative version is <em>lower</em>, by 0.03 percentage points, because compounding a small positive monthly figure gains a little. The error is tiny at this magnitude and grows quadratically, so it is a defensible approximation for small alphas provided it is labelled as one; the compound version costs nothing and needs no caveat, which settles the argument.</p>
+</details>
+
+<details class="solution"><summary>Solution 5 — is this a leveraged index fund?</summary>
+<p><em>The strongest version of the argument.</em> The benchmark explains \(84\%\) of the fund's monthly variance, and the beta of \(1.26\) means an investor could replicate most of the exposure by holding \(1.26\) units of a cheap index tracker. Doing so over this period would have delivered roughly \(1.26 \times 1.98\% \approx 2.5\%\) a year before costs, against the fund's \(4.80\%\) — so the entire case for the manager rests on \(2.66\%\) of annualised alpha, which carries a standard error large enough to include zero. Meanwhile the fund charged the investor a maximum drawdown of \(25.60\%\) against the benchmark's \(18.94\%\), and its Sharpe ratio of \(0.18\) is statistically indistinguishable from the benchmark's \(0.00\). On this evidence, paying active fees is unsupported.</p>
+<p><em>The strongest rebuttal.</em> \(R^2 = 0.84\) leaves \(16\%\) of variance unexplained, and the tracking error of \(7.03\%\) is large — this is not a closet tracker but a genuine tilt. The information ratio of \(0.40\) is a respectable figure for a long-only equity strategy, and the calendar-year table shows the outperformance was not a single lucky month but a pattern that grew across both good years (\(+6.99\) then \(+7.80\) percentage points) after an expected loss in the drawdown year, which is the signature of a consistent exposure rather than a fluke. Three years is far too short to reject a real \(0.40\) information ratio; the correct inference from a wide confidence interval is that the evidence is weak in <em>both</em> directions, not that the null is true.</p>
+<p><em>What would settle it.</em> More data of the right kind, and evidence that is not the track record. Specifically: (i) a longer history, since eight to nine years would halve the standard error on the Sharpe ratio, as solution 3 computes; (ii) attribution — which holdings, sectors or factors generated the alpha, and whether the answer is stable over time, because an alpha traceable to a repeatable process is different evidence from an alpha that is a residual; (iii) a factor regression on more than one benchmark, since an "alpha" against a single index frequently disappears when size, value and momentum exposures are added, and a fund with a beta of \(1.26\) in a period when high-beta stocks rallied is a prime candidate; (iv) the fee, which converts all of the above into the only question that matters to the investor — whether the expected alpha net of costs is positive.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-python" data-subject="programming">
+<script type="application/json">
+{
+  "id": "fc-python-l04-check",
+  "title": "Confidence check: conventions, assertions and report design",
+  "questions": [
+    { "type": "numeric",
+      "q": "A fund returns +50% in year 1 and −50% in year 2. What is its total return over the two years, as a decimal (a loss being negative)?",
+      "answer": -0.25, "tolerance": 0.001,
+      "pattern": "compounding-convention",
+      "explain": "Returns compound multiplicatively: £1 grows to \\(1 \\times 1.50 = 1.50\\), then falls to \\(1.50 \\times 0.50 = 0.75\\), a total return of \\(-25\\%\\). Answering 0 averages the returns as though they added, which is the single commonest conceptual error in performance reporting — recovering from a 50% loss requires a 100% gain, so gains and losses of equal size do not cancel. The compound annual growth rate here is \\(0.75^{1/2} - 1 = -13.40\\%\\) a year, against an arithmetic mean of exactly zero." },
+    { "type": "mc",
+      "q": "Which check belongs in <code>load_returns</code> rather than in each metric function, and why?",
+      "choices": ["All of them — validation belongs at the boundary, once, so downstream functions may assume clean data and stay short", "None — every function should validate its own inputs so that it is safe in isolation", "Only the dtype checks; ordering should be re-checked wherever differences are taken", "Only checks that can be written as a single expression"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "code-syntax", "notation-misread"],
+      "explain": "Validation at the boundary establishes the guarantees the rest of the program relies on: sorted, unique, complete, plausible magnitudes. Repeating those checks in every metric function doubles the code, and — worse — the copies drift apart as the program grows, so some paths end up unchecked while the author believes everything is covered. The one exception is a cheap assertion about a RELATIONSHIP between two arguments, such as <code>len(r) == len(b)</code> in <code>beta_alpha</code>, which no single-series loader could have checked." },
+    { "type": "mc",
+      "q": "A metric function must decide whether a constant return series has zero volatility. Why is <code>if vol == 0.0</code> the wrong test?",
+      "choices": ["Floating-point arithmetic gives a standard deviation of order 1e-18 rather than exactly zero, so the test never fires and an absurd Sharpe ratio is reported instead of None", "<code>==</code> cannot be used on floats in Python at all", "Volatility is never zero for real data, so the branch is dead code", "The comparison should use <code>is</code> rather than <code>==</code>"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "conditions-ignored", "code-syntax"],
+      "explain": "Summing and squaring twelve copies of 0.01 does not cancel to exactly zero in binary floating point; the result is a tiny non-zero number. The exact test therefore fails to fire, the division proceeds, and the Sharpe ratio comes back as something like 1e15 — a number that would sail into a report. Comparing against a tolerance (<code>vol < 1e-12</code>) is the general remedy for equality tests on any computed float. <code>==</code> is legal on floats and appropriate for exact literals; <code>is</code> tests object identity and is wrong here; and the branch is not dead — a fully hedged or cash-only series hits it." },
+    { "type": "mc",
+      "q": "A report gives a maximum drawdown of 25.60%. What must accompany the figure for it to be comparable with another fund's?",
+      "choices": ["The convention used — in particular whether the initial investment counts as a peak, and the observation frequency", "Nothing; maximum drawdown is uniquely defined", "The risk-free rate assumed", "The number of Monte Carlo draws"],
+      "answer": 0,
+      "patterns": [null, "units-scaling", "notation-misread", "notation-misread"],
+      "explain": "Maximum drawdown is definition-dependent in at least two ways. Whether the initial investment of 1.0 counts as a peak changes this report's figure from 25.60% to 25.48%, and by more for a track record that opens badly. Frequency matters more: a drawdown measured on monthly closes is always shallower than the same history measured daily, because intra-month troughs are invisible. Neither choice is wrong, and both must be stated. The risk-free rate belongs to the Sharpe ratio, not the drawdown, and no simulation is involved." },
+    { "type": "mc",
+      "q": "The report shows a Sharpe ratio of 0.18 over 36 monthly observations, with an approximate standard error of 0.17. What is the honest conclusion?",
+      "choices": ["The sample cannot distinguish the fund's risk-adjusted performance from zero; report the descriptive statistics and the interval, not a verdict", "The fund has outperformed on a risk-adjusted basis, since 0.18 is positive", "The Sharpe ratio is meaningless and should be omitted", "The standard error is irrelevant because the Sharpe ratio is computed from the whole sample"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "conditions-ignored", "probability-misinterpretation"],
+      "explain": "A point estimate one standard error from zero supports no directional claim: the 95% interval runs from about −0.15 to +0.51. Reporting it as outperformance treats an estimate as a fact. Omitting it is the opposite error — the figure is informative when quoted with its interval, and the interval is itself the finding, since it shows how little three years can settle. And 'the whole sample' is not the population: 36 months are a sample from an ongoing process, which is exactly why the estimate has a standard error at all." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"I built a performance-report generator in four stages, and the architecture is the point. Ingestion validates at the boundary with assertions — sorted, unique, no gaps, magnitudes plausible — so nothing downstream re-checks anything. Then one small pure function per metric, each with a docstring that states the convention and the assumption, because annualised volatility is not a fact about the data, it is the data plus an independence assumption. Then presentation, kept separate: the report function returns a string rather than printing, so it can be tested. Then a self-test of cases I worked out by hand — a constant series has zero volatility, plus fifty then minus fifty ends at minus twenty-five with a fifty per cent drawdown, a series regressed on itself has beta one — which catches the errors that actually happen, the forgotten square root and the transposed argument. On the finance side, the two things I watch are compounding and conventions: annualising by multiplying the mean overstated this fund's return by 1.1 percentage points, and the drawdown definition moved the number by 0.11. And I read my own output sceptically — a Sharpe ratio of 0.18 over 36 months has a standard error of 0.17, so the honest conclusion is that the sample settles nothing, which is a more useful thing to tell a reader than a ranking."</p>
+
+<h2>Project connection</h2>
+<p>This script is the reporting layer of three projects. The <a href="../../../projects.html#strategy-backtest">strategy backtest</a> generates the return series and hands it straight to <code>factsheet</code>; the drawdown-episode table of the medium task is one of its required outputs. The <a href="../../../projects.html#var-engine">value-at-risk engine</a> reuses the loader and the validation layer wholesale and replaces the metrics with tail measures. The <a href="../../../projects.html#boe-rate-analysis">Bank of England rate analysis</a> is the gentler place to practise the same four-stage architecture on published data before either. Carry the file forward rather than rewriting it — a tested module you trust is worth more than three fresh scripts.</p>
+
+<h2>Next action</h2>
+<p>This is the final lesson of the module. Previous lesson: <a href="lesson-03-matplotlib-monte-carlo.html">Matplotlib and Monte Carlo</a>. Return to the <a href="../python.html">Python foundations hub</a> for the module overview, the confidence check and the problem set, then take the natural next step in the applied sequence: <a href="../descriptive-statistics.html">descriptive statistics</a> for the theory behind the metrics you have now implemented. Finally, <a href="../../../plan.html">return to your main plan</a> and log the session against <strong>python</strong> and <strong>data-analysis</strong> — and keep <code>fund_factsheet.py</code> somewhere you will find it again, because you will use it.</p>
+
+<p><button class="btn" data-lesson-complete="fc-python-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

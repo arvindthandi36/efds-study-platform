@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulation: probability in Python — EFDS Companion</title>
+<meta name="description" content="NumPy random generators, Monte Carlo estimates of the birthday problem, a Bayes screen and a portfolio default count, the standard error of a simulation estimate derived and measured, seeds and reproducibility, and the sampling bugs that produce confident wrong answers.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/probability/lesson-06-simulation-python" data-page-title="Simulation: probability in Python" data-crumbs="Foundation companion|foundation.html;Probability foundations|content/foundation-companion/probability.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Simulation: probability in Python</h1>
+
+<h2>Learning objective</h2>
+<p>Turn a probability question into a repeatable experiment. You will drive NumPy's modern random generator, estimate the birthday problem, a Bayesian screening posterior and a portfolio's default count by Monte Carlo, and — more importantly — learn to say how <em>accurate</em> each estimate is, because a simulation without a standard error is an opinion with decimals. Along the way: seeds and reproducibility, the \(1/\sqrt{N}\) law and what it costs, and the three bugs that produce a confident wrong answer without ever raising an exception. Every figure and every line of output on this page has been executed and verified.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies two plan topics at once: <strong>python</strong> (functions, loops, f-strings and NumPy arrays from your programming block) and <strong>probability</strong> — every simulation here is an analytic result from <a href="lesson-01-axioms-counting.html">lessons 1</a>–<a href="lesson-05-expectation-variance-proofs.html">5</a> re-derived by machine. The standard-error formula that governs simulation accuracy is a direct corollary of <a href="lesson-05-expectation-variance-proofs.html">lesson 5</a>'s variance rules, applied to an average of independent indicator variables, so the theory and the code audit each other throughout. It is also the natural bridge to <strong>data-analysis</strong> and to <a href="../descriptive-statistics.html">descriptive statistics</a>, where sample means stop being estimates of a known truth and start being all you have.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Three reasons, in ascending order of importance. First, <em>simulation answers questions that algebra cannot</em>. The distribution of a portfolio's loss when defaults are correlated, the profit of a path-dependent option, the sampling distribution of an estimator under a messy data-generating process — all are one loop away in code and effectively closed to pencil and paper. Monte Carlo VaR is a required method in the risk syllabus, and bootstrap standard errors are a standard tool in econometrics; both are this lesson with the details filled in. Second, <em>simulation is the cheapest possible check on analytic work</em>. A derivation and a simulation are independent routes to the same number, and when they disagree one of them is wrong — a habit worth more than any single technique, and the reason every example below is computed twice. Third, and most usefully for a student, <em>simulation cures probability misconceptions</em>. Base-rate neglect survives a paragraph of explanation; it does not survive watching 500,000 simulated stocks and counting how many flagged ones are genuine. The screen fires, the counter increments, and the posterior of 4/13 appears on the terminal whether or not intuition agrees.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../python.html">Python essentials</a> at level 2 or better — functions, loops, f-strings; NumPy arrays and boolean masking are used from the first example.</li>
+<li><a href="lesson-03-bayes-base-rates.html">Lesson 3: Bayes' rule and base rates</a> — the screening posterior recovered by simulation here.</li>
+<li><a href="lesson-04-discrete-random-variables.html">Lesson 4: discrete random variables and the binomial family</a> — the default-count distribution the simulations reproduce.</li>
+<li><a href="lesson-05-expectation-variance-proofs.html">Lesson 5: expectation and variance</a> — the variance of an average, which <em>is</em> the standard error of a Monte Carlo estimate.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-probability-l06"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A probability is a long-run frequency, and a computer is a machine for producing long runs. That single observation is the whole method: to find \(P(A)\), build the experiment in code, run it a very large number of times, and report the fraction of runs in which \(A\) happened. If the runs are independent and the experiment is faithful, the fraction converges to the probability — the law of large numbers, arriving as an engineering fact rather than a theorem.</p>
+<p>What is not obvious, and what separates a useful simulation from a decorative one, is <em>how close</em> the fraction is. The estimate is itself a random variable: run the simulation again with a different stream of numbers and you get a different answer. Its spread is governed by the variance rules of the previous lesson, and the conclusion is the famous and rather disappointing \(1/\sqrt{N}\): to halve the error you must quadruple the work, and to add one decimal place of accuracy you must multiply the work by a hundred. A simulation with 10,000 runs pins a probability to roughly the second decimal place and no further, so reporting \(0.26418\) from 10,000 runs is a claim the data cannot support. Every Monte Carlo number should travel with an error bar, and the error bar costs one extra line of code.</p>
+<p>The third idea is that the "random" numbers are not random at all. They come from a deterministic algorithm — a <em>pseudo-random number generator</em> — that starts from a <em>seed</em> and produces a stream that passes statistical tests for randomness. This is a feature, not a compromise: fixing the seed makes a simulation reproducible, so a colleague can rerun your result exactly, and a bug can be investigated on the same data that triggered it. But the same determinism sets a trap. If the generator is re-created with the same seed inside a loop, every "independent" replication produces an identical stream, and the simulation reports the same experiment repeated \(N\) times as if it were \(N\) different experiments — with a variance estimate of zero and boundless confidence.</p>
+<p>Finally, the most dangerous failures in simulation are not crashes but <em>silent biases</em>: sampling from 364 days instead of 365, drawing without replacement when the experiment allows repeats, or using a distribution that quietly does not match the one in the question. The code runs, the numbers look plausible, and the answer is wrong by an amount no amount of extra sampling will fix — because more runs shrink the noise but never touch the bias. Defending against that is what the checklist in this lesson exists for.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Monte Carlo estimator of a probability.</strong> Let \(A\) be an event with \(P(A)=p\). Run \(N\) independent replications of the experiment and let \(I_i=1\) if \(A\) occurred on replication \(i\), else 0. The estimator is the sample proportion</p>
+$$\hat p=\frac1N\sum_{i=1}^{N}I_i .$$
+<p><em>Unbiased:</em> by linearity of expectation, \(E[\hat p]=\frac1N\sum_i E[I_i]=\frac1N\,Np=p\).</p>
+<p><em>Its variance,</em> by the variance-of-a-sum rule with zero covariances (independent replications) and \(\operatorname{Var}(I_i)=p(1-p)\):</p>
+$$\operatorname{Var}(\hat p)=\frac{1}{N^{2}}\sum_{i=1}^{N}\operatorname{Var}(I_i)=\frac{p(1-p)}{N},\qquad
+\text{standard error}\quad \mathrm{se}(\hat p)=\sqrt{\frac{p(1-p)}{N}} .$$
+<p>In practice \(p\) is unknown, so the reported standard error substitutes \(\hat p\). An approximate 95% interval is \(\hat p\pm1.96\,\mathrm{se}(\hat p)\).</p>
+<p><strong>Monte Carlo estimator of an expectation.</strong> For \(E[g(X)]\), average \(g\) over simulated draws: \(\widehat{E[g(X)]}=\frac1N\sum_i g(X_i)\), with standard error \(\mathrm{sd}(g(X))/\sqrt N\), estimated by the sample standard deviation over \(\sqrt N\).</p>
+<p><strong>The \(1/\sqrt N\) law.</strong> The error shrinks with the square root of the sample size: quartering the error requires 16 times the runs. To reach a 95% half-width \(h\), take \(N\geq p(1-p)\,(1.96/h)^{2}\).</p>
+<p><strong>Generator and seed.</strong> <code>rng = np.random.default_rng(seed)</code> creates a generator whose stream is fully determined by <code>seed</code>. Create it <strong>once</strong> per program and draw from it repeatedly; recreating it with the same seed restarts the identical stream. The legacy <code>np.random.seed</code> / <code>np.random.rand</code> interface manipulates hidden global state and is superseded — prefer the generator object.</p>
+<p><strong>Bias versus noise.</strong> Noise is the random error measured by the standard error and removable by more runs. Bias is a systematic mismatch between the simulated experiment and the intended one; it is <em>not</em> reduced by more runs, and it is detected only by comparison with theory, by invariants, or by inspection of the sampling code.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Simulate when the analytic route is blocked or expensive: dependence between the pieces (correlated defaults, path-dependent payoffs), a complicated function of several random variables, or a quantity defined by an algorithm rather than a formula. Simulate <em>as well as</em> deriving when an analytic answer exists and the stakes are high — that is the validation pattern, and every worked example here uses it. Do not simulate when a closed form is available, cheap and required to be exact: the number of ways to choose 5 from 52 has an answer, and a Monte Carlo estimate of it would be both slower and worse.</p>
+<p>Once the decision is made, three questions fix the design. <em>What is one replication?</em> Write the single experiment first, in words, before any array appears — "generate 23 birthdays uniformly from 365 days and check whether any two coincide". <em>What is being averaged?</em> An indicator (for a probability), a value (for an expectation), or an order statistic (for a quantile — which needs more care, since quantiles of discrete variables move in jumps). <em>How accurate must the answer be?</em> Choose \(N\) from the target half-width using \(N\geq p(1-p)(1.96/h)^2\) rather than choosing a round number and hoping.</p>
+
+<h2>Formula / method — the simulation checklist</h2>
+<div class="box method">
+<ol>
+<li><strong>State one replication in words, and the analytic answer if one exists.</strong> The comparison target is chosen before the code runs, so the result cannot be quietly rationalised afterwards.</li>
+<li><strong>Create exactly one generator, seeded, at the top:</strong> <code>rng = np.random.default_rng(2026)</code>. Never re-create it inside a loop; never mix it with the legacy global functions.</li>
+<li><strong>Vectorise the replication</strong> — draw an \((N\times k)\) array in one call rather than looping \(N\) times. It is far faster and, because the loop disappears, removes an entire class of index bugs.</li>
+<li><strong>Audit the sampling code against the question</strong>, one parameter at a time: are the bounds inclusive or exclusive; is sampling with or without replacement; do the probabilities sum to 1; does each replication use fresh draws?</li>
+<li><strong>Compute the estimate and its standard error together</strong>, and report an interval: <code>se = np.sqrt(p_hat*(1 - p_hat)/N)</code>, interval <code>p_hat ± 1.96*se</code>.</li>
+<li><strong>Round to the precision the standard error supports.</strong> With \(\mathrm{se}=0.0011\), quote three decimal places, not six.</li>
+<li><strong>Validate:</strong> compare with the analytic answer where one exists and check the discrepancy is within about two standard errors; check invariants (probabilities in \([0,1]\), simulated means against known means); and rerun with a different seed to confirm the conclusion does not depend on the stream.</li>
+<li><strong>Record the seed, \(N\) and the library versions</strong> alongside the result. A Monte Carlo number that cannot be reproduced is not evidence.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A simulation of 10,000 replications estimates a probability as \(\hat p=0.26\). Compute the standard error and a 95% interval, and state how many decimal places may honestly be quoted. Then find the \(N\) needed to reduce the 95% half-width to \(0.001\).</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Standard error.</em> \(\mathrm{se}=\sqrt{\dfrac{0.26\times0.74}{10{,}000}}=\sqrt{\dfrac{0.1924}{10{,}000}}=\sqrt{1.924\times10^{-5}}=0.004386\).</p>
+<p><em>Interval.</em> \(0.26\pm1.96\times0.004386=0.26\pm0.008597\), that is \([0.2514,\,0.2686]\).</p>
+<p><em>Honest precision.</em> The half-width is about \(0.0086\), so the second decimal place is the last one supported: report \(0.26\), not \(0.2600\) and certainly not \(0.26034\).</p>
+<p><em>Required \(N\).</em> \(N\geq p(1-p)\left(\dfrac{1.96}{h}\right)^{2}=0.1924\times(1960)^{2}=0.1924\times3{,}841{,}600=739{,}124\) — roughly three-quarters of a million replications to buy that third decimal place. The \(1/\sqrt N\) law in one number: a 8.6-fold reduction in half-width costs a 74-fold increase in work.</p>
+</div></details>
+</div>
+
+<h2>Simple example — the generator, and a first Monte Carlo estimate</h2>
+<p>Start by meeting the generator itself. One object, one seed, five kinds of draw. (These blocks use NumPy and SciPy — run them on your own machine; the in-page runner further down ships pure Python only.)</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(2026)          # one generator, one seed, whole script
+
+print("uniform [0,1):      ", np.round(rng.random(4), 5))
+print("integers 1-6 (dice):", rng.integers(1, 7, size=6))
+print("Bernoulli(0.3) x 8: ", rng.binomial(1, 0.3, size=8))
+print("Binomial(20, 0.05): ", rng.binomial(20, 0.05, size=6))
+print("labelled outcomes:  ", rng.choice(["up", "flat", "down"], size=5, p=[0.5, 0.3, 0.2]))
+</code></pre>
+<pre class="expected-output">uniform [0,1):       [0.17893 0.63991 0.46727 0.3705 ]
+integers 1-6 (dice): [4 3 5 5 5 6]
+Bernoulli(0.3) x 8:  [0 0 0 1 1 0 1 0]
+Binomial(20, 0.05):  [2 1 0 0 0 1]
+labelled outcomes:   ['up' 'flat' 'up' 'up' 'up']</pre>
+<p>Three points to notice. <code>rng.integers(1, 7)</code> produces 1 to 6: the lower bound is inclusive and the <strong>upper bound is exclusive</strong>, which is the source of the most common sampling bug in this entire subject. The Bernoulli row shows 3 successes in 8 at \(p=0.3\), close to the expected 2.4 — one small sample proves nothing, which is the point of the rest of the lesson. And the same seed will reproduce this output exactly, on any machine, forever.</p>
+<p><strong>The birthday problem.</strong> With 23 people and 365 equally likely birthdays, what is the probability that at least two share a birthday? The analytic answer comes from the complement — count the ways for all 23 to differ:</p>
+$$P(\text{at least one shared})=1-\frac{365}{365}\times\frac{364}{365}\times\cdots\times\frac{343}{365}=1-\prod_{i=0}^{22}\frac{365-i}{365}=0.507297 .$$
+<p>Now the same number by experiment. One replication is: draw 23 birthdays uniformly with replacement, and check whether any two coincide. Vectorised over 200,000 rooms at once:</p>
+<pre><code>import numpy as np
+from math import prod
+
+def birthday_exact(n):
+    """P(at least two of n people share a birthday), 365 equally likely days."""
+    p_all_distinct = prod((365 - i) / 365 for i in range(n))
+    return 1 - p_all_distinct
+
+rng = np.random.default_rng(2026)
+N, n = 200_000, 23
+
+rooms = rng.integers(0, 365, size=(N, n))           # 0..364 inclusive: 365 days
+rooms.sort(axis=1)                                  # sort each room's birthdays
+shared = (np.diff(rooms, axis=1) == 0).any(axis=1)  # any two adjacent equal?
+p_hat = shared.mean()
+se = np.sqrt(p_hat * (1 - p_hat) / N)
+
+print(f"analytic   P = {birthday_exact(n):.6f}")
+print(f"simulated  P = {p_hat:.6f}   (N = {N:,})")
+print(f"standard error = {se:.6f}   95% interval = "
+      f"[{p_hat - 1.96*se:.6f}, {p_hat + 1.96*se:.6f}]")
+</code></pre>
+<pre class="expected-output">analytic   P = 0.507297
+simulated  P = 0.507750   (N = 200,000)
+standard error = 0.001118   95% interval = [0.505559, 0.509941]</pre>
+<p><em>Reading the result.</em> The analytic value 0.507297 lies inside the interval \([0.505559,\,0.509941]\), and the discrepancy \(0.000453\) is \(0.41\) standard errors — an ordinary result, which is exactly what "the simulation confirms the theory" should look like. Notice what would <em>not</em> confirm it: agreement to six decimal places would be suspicious, because the estimator has genuine noise of size \(0.0011\) and pretending otherwise means something is wrong.</p>
+<p><em>Two design choices worth naming.</em> The detection of a shared birthday uses sorting plus adjacent differences rather than a double loop over pairs: after sorting, equal values are neighbours, so one pass suffices and the whole computation stays vectorised. And the draw uses <code>rng.integers(0, 365)</code>, giving the 365 values \(0,\dots,364\) — with the exclusive upper bound respected. Both choices are revisited later, the first in a task and the second in the debugging section, because it is the classic place to go wrong.</p>
+
+<h2>Small task — the law of large numbers, live</h2>
+<p>Watch an estimate converge. The runner below is pure Python (no NumPy), so it works in the page: it simulates months of a fund that loses money with probability \(0.35\) and prints the running estimate at five checkpoints, alongside \(1/\sqrt N\) for comparison. Predict, before running, roughly how the error column should behave relative to the last column.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="14">import random
+
+random.seed(2026)                     # reproducibility: same seed, same output
+p_true = 0.35                         # true probability of a loss month
+losses = 0
+print(f"{'trials':&gt;9} {'estimate':&gt;10} {'error':&gt;10} {'1/sqrt(N)':&gt;11}")
+for n in range(1, 100001):
+    if random.random() &lt; p_true:
+        losses += 1
+    if n in (10, 100, 1000, 10000, 100000):
+        est = losses / n
+        print(f"{n:&gt;9} {est:&gt;10.4f} {est - p_true:&gt;+10.4f} {n ** -0.5:&gt;11.4f}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<details class="solution"><summary>Expected output and discussion</summary>
+<pre class="expected-output">   trials   estimate      error   1/sqrt(N)
+       10     0.3000    -0.0500      0.3162
+      100     0.2500    -0.1000      0.1000
+     1000     0.3450    -0.0050      0.0316
+    10000     0.3553    +0.0053      0.0100
+   100000     0.3514    +0.0014      0.0032</pre>
+<p><em>Reading it.</em> The error column shrinks by roughly a factor of \(\sqrt{10}\approx3.16\) per row, tracking the last column — this <em>is</em> the law of large numbers with its rate attached. It does not shrink monotonically: at \(N=100\) the error (\(-0.10\)) is larger than at \(N=10\), because the estimate is random and an unlucky stretch can undo progress. The theoretical standard error at \(N=100\) is \(\sqrt{0.35\times0.65/100}=0.0477\), so an error of \(-0.10\) is about 2.1 standard errors — unusual but not remarkable, and precisely the kind of event that makes single short runs untrustworthy. By \(N=100{,}000\) the error is \(0.0014\) against a standard error of \(0.0015\): dead on the expected scale.</p>
+<p><em>The practical moral.</em> Never judge a simulation by whether one run looks close. Judge it by whether the error is of the size the standard error predicts — too large signals a bug or a bias, and consistently far too small signals that the replications are not independent (the identical-seed bug below produces exactly that symptom).</p>
+</details>
+
+<div class="full-only">
+<h2>Convergence and the standard error, measured</h2>
+<p>The theory says the error scales as \(1/\sqrt N\). The following run tests that claim on the birthday problem by estimating it at five sample sizes and reporting, in the final column, the error <em>divided by</em> its own standard error — a quantity that should hover around 1 in magnitude at every sample size if the theory is right.</p>
+<pre><code>import numpy as np
+from math import prod
+
+TRUE = 1 - prod((365 - i) / 365 for i in range(23))
+
+def estimate(N, rng):
+    rooms = rng.integers(0, 365, size=(N, 23))
+    rooms.sort(axis=1)
+    return (np.diff(rooms, axis=1) == 0).any(axis=1).mean()
+
+rng = np.random.default_rng(2026)
+print(f"{'N':&gt;9} {'estimate':&gt;10} {'error':&gt;10} {'std error':&gt;10} {'error/se':&gt;9}")
+for N in [100, 1_000, 10_000, 100_000, 1_000_000]:
+    p_hat = estimate(N, rng)
+    se = (p_hat * (1 - p_hat) / N) ** 0.5
+    err = p_hat - TRUE
+    print(f"{N:&gt;9,} {p_hat:&gt;10.5f} {err:&gt;+10.5f} {se:&gt;10.5f} {err/se:&gt;9.2f}")
+</code></pre>
+<pre class="expected-output">        N   estimate      error  std error  error/se
+      100    0.42000   -0.08730    0.04936     -1.77
+    1,000    0.52800   +0.02070    0.01579      1.31
+   10,000    0.51270   +0.00540    0.00500      1.08
+  100,000    0.50753   +0.00023    0.00158      0.15
+1,000,000    0.50655   -0.00075    0.00050     -1.50</pre>
+<p><em>Two columns to read together.</em> The <code>error</code> column falls by a factor of roughly three per row — a hundredfold increase in \(N\) between the first and third rows shrinks the error by about sixteen — while the <code>error/se</code> column stays between \(-1.8\) and \(1.3\) throughout. That constancy is the point: the estimator's error is always about one standard error, and the standard error is what shrinks. A simulation is therefore not "converging to the answer" in any deterministic sense; it is producing a random number whose spread narrows at a known, and slow, rate.</p>
+<p><em>The cost of decimals.</em> At \(N=100\) the estimate is 0.42 — not even the first decimal place is right, and honestly reported it would read "0.42 ± 0.10". At \(N=1{,}000{,}000\) the standard error is 0.0005, so three decimal places are supported and no more. Pushing to five decimal places would need \(N\) of the order of \(10^{10}\), which is where Monte Carlo stops being the right tool and analytic work, or variance-reduction techniques such as antithetic and control variates, take over.</p>
+<p><em>A caution on tails.</em> The formula \(\mathrm{se}=\sqrt{p(1-p)/N}\) is small in absolute terms when \(p\) is small — but the <em>relative</em> error \(\mathrm{se}/p\approx1/\sqrt{Np}\) blows up. Estimating a probability of \(10^{-4}\) to within 10% relative error needs \(Np\approx100\), that is \(N\approx10^{6}\) replications, of which only about a hundred are informative. Rare-event estimation is where naive Monte Carlo is weakest, and it is exactly the region risk management cares about — which is why importance sampling exists.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A Monte Carlo run with \(N=1{,}000{,}000\) reports \(\hat p=0.03127\) for an event whose analytic probability is \(0.03000\). Is the discrepancy consistent with noise? Show the arithmetic.</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Standard error.</em> Using the estimate, \(\mathrm{se}=\sqrt{\dfrac{0.03127\times0.96873}{1{,}000{,}000}}=\sqrt{3.0288\times10^{-8}}=0.000174\).</p>
+<p><em>Discrepancy in standard errors.</em> \(\dfrac{0.03127-0.03000}{0.000174}=\dfrac{0.00127}{0.000174}=7.3\).</p>
+<p><em>Verdict.</em> Over seven standard errors: not noise. A gap that large at a million replications indicates a <em>bias</em> — the simulated experiment does not match the intended one — and no increase in \(N\) will close it. The next move is to audit the sampling code (bounds, replacement, probabilities) and rerun with a different seed to confirm the gap is stable rather than a stream artefact.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Intermediate example — a Bayes screen, recovered by counting</h2>
+<p><a href="lesson-03-bayes-base-rates.html">Lesson 3</a>'s stock screen: 10% of stocks are genuine outperformers; the screen flags 80% of the genuine ones and 20% of the rest; the posterior probability that a flagged stock is genuine is \(\frac{0.8\times0.1}{0.26}=\frac{4}{13}=0.30769\). Intuition resists that number — an "80% accurate" screen delivering fewer than one genuine name in three — so let us build the universe and count.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(2026)
+N = 500_000
+
+genuine = rng.random(N) &lt; 0.10                    # prior P(G) = 0.10
+p_flag  = np.where(genuine, 0.80, 0.20)           # P(F|G) = 0.8, P(F|not G) = 0.2
+flagged = rng.random(N) &lt; p_flag
+
+print(f"P(flagged)          simulated {flagged.mean():.5f}   analytic {0.26:.5f}")
+post = genuine[flagged].mean()                    # among flagged, share genuine
+print(f"P(genuine | flag)   simulated {post:.5f}   analytic {4/13:.5f}")
+se = np.sqrt(post * (1 - post) / flagged.sum())
+print(f"flagged sample size {flagged.sum():,}   standard error {se:.5f}")
+</code></pre>
+<pre class="expected-output">P(flagged)          simulated 0.25955   analytic 0.26000
+P(genuine | flag)   simulated 0.30843   analytic 0.30769
+flagged sample size 129,775   standard error 0.00128</pre>
+<p><em>What the code does, line by line.</em> <code>genuine</code> is a boolean array of 500,000 stocks, true with probability 0.10 — the prior, realised. <code>np.where(genuine, 0.80, 0.20)</code> assigns each stock its own flagging probability according to its type: this single line <em>is</em> the pair of conditional probabilities \(P(F\mid G)\) and \(P(F\mid G^{c})\). The second comparison then realises the flag. And the posterior is computed by <strong>conditioning as subsetting</strong>: <code>genuine[flagged]</code> keeps only the flagged stocks, and its mean is the fraction of those that are genuine. That is conditional probability implemented literally — shrink the sample space, then count — and it is the clearest demonstration available that \(P(G\mid F)\) and \(P(F\mid G)\) are different questions about different subsets.</p>
+<p><em>Validation.</em> The posterior estimate 0.30843 differs from \(4/13=0.30769\) by \(0.00074\), which is \(0.58\) standard errors — consistent. Note that the standard error uses the <em>flagged</em> sample size of 129,775, not 500,000: conditioning throws data away, and the precision of a conditional estimate is governed by how much of the sample survives the condition. That is a general and expensive fact about estimating anything conditional on a rare event.</p>
+<p><em>The teaching payoff.</em> Of the 129,775 flagged stocks, roughly 40,000 are genuine and 90,000 are not. The screen is doing real work — the flagged group is three times as rich in genuine names as the universe (30.8% against 10%) — and is still wrong about 69% of the time it fires. Both statements are true at once, and the simulation makes them concrete in a way the algebra does not.</p>
+
+<h2>Medium task — the spam filter, and the other direction</h2>
+<p>Adapt the screening code to the spam filter of the module hub: 30% of email is spam; the filter flags 95% of spam and 2% of legitimate mail. Estimate \(P(\text{flagged})\), \(P(\text{spam}\mid\text{flagged})\) and — the part the analytic treatment usually skips — \(P(\text{spam}\mid\text{not flagged})\), the false-negative side that determines how much real spam reaches the inbox. Compare all three with the analytic values.</p>
+<details class="solution"><summary>Solution</summary>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(2026)
+N = 500_000
+
+spam    = rng.random(N) &lt; 0.30
+flagged = rng.random(N) &lt; np.where(spam, 0.95, 0.02)
+
+print(f"P(flagged)        simulated {flagged.mean():.6f}  analytic {0.299:.6f}")
+print(f"P(spam | flag)    simulated {spam[flagged].mean():.6f}  analytic {0.285/0.299:.6f}")
+print(f"P(spam | no flag) simulated {spam[~flagged].mean():.6f}  analytic {0.015/0.701:.6f}")
+</code></pre>
+<pre class="expected-output">P(flagged)        simulated 0.300004  analytic 0.299000
+P(spam | flag)    simulated 0.953654  analytic 0.953177
+P(spam | no flag) simulated 0.022032  analytic 0.021398</pre>
+<p><em>The analytic values.</em> Total probability: \(P(F)=0.95\times0.30+0.02\times0.70=0.285+0.014=0.299\). Bayes: \(P(S\mid F)=0.285/0.299=0.953177\). And the other branch: \(P(S\cap F^{c})=0.05\times0.30=0.015\) while \(P(F^{c})=1-0.299=0.701\), so \(P(S\mid F^{c})=0.015/0.701=0.021398\).</p>
+<p><em>Checks.</em> The largest discrepancy is \(0.001004\) on \(P(F)\), against a standard error of \(\sqrt{0.299\times0.701/500{,}000}=0.000648\) — that is 1.55 standard errors, ordinary. The <code>~flagged</code> operator is NumPy's elementwise logical NOT, and using it rather than a second random draw guarantees the two subsets partition the sample exactly.</p>
+<p><em>Contrast with the stock screen.</em> The same machinery, wildly different answers: here 95.3% of flags are genuine spam, against 30.8% genuine outperformers there. The difference is entirely the base rate (30% versus 10%) and the false-positive rate (2% versus 20%). Running the two side by side in code is the fastest available cure for the belief that "accuracy" is a property of a test rather than of a test-and-population pair.</p>
+</details>
+
+<h2>Difficult example — the portfolio default count, simulated and checked</h2>
+<p><a href="lesson-04-discrete-random-variables.html">Lesson 4</a>'s bond portfolio: 20 issuers, each defaulting independently with probability 0.05, each default costing £250,000. Analytically the count is \(\mathrm{Bin}(20,0.05)\) with mean 1, standard deviation \(\sqrt{0.95}=0.974679\) and \(P(D\geq2)=0.264160\). The simulation builds the portfolio issuer by issuer — deliberately <em>not</em> calling <code>rng.binomial</code>, so that the independence assumption is visible in the code and can later be broken.</p>
+<pre><code>import numpy as np
+from scipy.stats import binom
+
+rng = np.random.default_rng(2026)
+N, n, p, LGD = 400_000, 20, 0.05, 250_000
+
+issuers  = rng.random((N, n)) &lt; p        # each row: 20 independent bonds
+defaults = issuers.sum(axis=1)           # D = number of defaults in the year
+loss     = defaults * LGD
+
+print(f"E[D]      simulated {defaults.mean():.5f}    analytic {n*p:.5f}")
+print(f"sd(D)     simulated {defaults.std(ddof=1):.5f}    analytic {(n*p*(1-p))**0.5:.5f}")
+print(f"P(D &gt;= 2) simulated {(defaults &gt;= 2).mean():.5f}    analytic {binom.sf(1, n, p):.5f}")
+print(f"P(D &gt;= 4) simulated {(defaults &gt;= 4).mean():.5f}    analytic {binom.sf(3, n, p):.5f}")
+print(f"E[loss]   simulated {loss.mean():,.0f}      analytic {n*p*LGD:,.0f}")
+print(f"99th percentile of loss: {np.percentile(loss, 99):,.0f}")
+</code></pre>
+<pre class="expected-output">E[D]      simulated 1.00062    analytic 1.00000
+sd(D)     simulated 0.97343    analytic 0.97468
+P(D &gt;= 2) simulated 0.26432    analytic 0.26416
+P(D &gt;= 4) simulated 0.01564    analytic 0.01590
+E[loss]   simulated 250,155      analytic 250,000
+99th percentile of loss: 1,000,000</pre>
+<p><em>Reading the audit.</em> Every simulated quantity matches its analytic partner to within the noise: \(P(D\geq2)\) differs by \(0.00016\) against a standard error of \(\sqrt{0.2642\times0.7358/400{,}000}=0.000697\), a quarter of a standard error. The one row that deserves a second look is \(P(D\geq4)\), where the standard error is \(\sqrt{0.0159\times0.9841/400{,}000}=0.000198\), so the gap of \(0.00026\) is \(1.3\) standard errors. Fine, but note how the <em>relative</em> precision has degraded: the common event is pinned to 0.3%, the rare one only to 1.3%, on the same 400,000 runs. Rare events are expensive, as promised.</p>
+<p><em>The 99th percentile.</em> The simulated 99% quantile of the loss is exactly £1,000,000 — four defaults. It is exact because the loss variable is a lattice: it can only take the values \(0,\,250{,}000,\,500{,}000,\dots\), so the quantile lands on a lattice point and does not wobble between runs. Analytically, \(P(D\leq3)=0.984098\) and \(P(D\leq4)=0.997426\), so 4 is the smallest count with cumulative probability at least 0.99 ✓. Quantiles of discrete distributions are step functions, which makes them stable to simulate but insensitive: a 98.5% and a 99.4% buffer would both return £1,000,000.</p>
+<p><em>Why build it issuer by issuer.</em> The line <code>rng.random((N, n)) &lt; p</code> makes the 20 independent Bernoulli draws explicit. To model correlated defaults — the realistic case flagged in lesson 4 — one replaces the independent uniforms with draws sharing a common factor, and the rest of the script is unchanged. That extensibility is why the slower, more explicit construction earns its place over a single call to <code>rng.binomial(20, 0.05, N)</code>, which would be faster and would hard-code the independence.</p>
+
+<h2>Challenge task — Monte Carlo VaR and expected shortfall, with error bars on the estimates</h2>
+<p>Estimate two risk numbers for the same 20-bond portfolio: the 99% Value-at-Risk (the 99th percentile of the loss) and the expected shortfall (the average loss <em>given</em> that the loss is at least the VaR). Because there is no simple standard-error formula for a quantile, obtain the uncertainty empirically: run 20 independent batches of 100,000 replications each and report the mean and standard deviation <em>across batches</em>. Check the VaR against the analytic quantile of the binomial.</p>
+<details class="solution"><summary>Solution</summary>
+<pre><code>import numpy as np
+from scipy.stats import binom
+
+rng = np.random.default_rng(2026)
+n, p, LGD = 20, 0.05, 250_000
+BATCHES, PER_BATCH = 20, 100_000
+
+var99, shortfall = [], []
+for _ in range(BATCHES):
+    losses = (rng.random((PER_BATCH, n)) &lt; p).sum(axis=1) * LGD
+    q = np.quantile(losses, 0.99)
+    var99.append(q)
+    shortfall.append(losses[losses &gt;= q].mean())
+
+var99, shortfall = np.array(var99), np.array(shortfall)
+print(f"99% VaR    mean over batches {var99.mean():&gt;12,.0f}   "
+      f"batch sd {var99.std(ddof=1):&gt;10,.0f}")
+print(f"expected shortfall  mean     {shortfall.mean():&gt;12,.0f}   "
+      f"batch sd {shortfall.std(ddof=1):&gt;10,.0f}")
+
+# analytic check: smallest d with P(D &lt;= d) &gt;= 0.99
+d = next(k for k in range(n + 1) if binom.cdf(k, n, p) &gt;= 0.99)
+print(f"analytic 99% quantile of D = {d} defaults  -&gt; loss {d*LGD:,}   "
+      f"(P(D &lt;= {d}) = {binom.cdf(d, n, p):.5f}, P(D &lt;= {d-1}) = {binom.cdf(d-1, n, p):.5f})")
+</code></pre>
+<pre class="expected-output">99% VaR    mean over batches    1,000,000   batch sd          0
+expected shortfall  mean        1,048,016   batch sd      2,021
+analytic 99% quantile of D = 4 defaults  -&gt; loss 1,000,000   (P(D &lt;= 4) = 0.99743, P(D &lt;= 3) = 0.98410)</pre>
+<p><em>Discussion.</em> The batch standard deviation of the VaR is exactly zero: all 20 batches returned £1,000,000, for the lattice reason above — the estimator would have to be wrong by a whole default to move at all. The expected shortfall does vary, with a batch standard deviation of about £2,021 on a mean of £1,048,016, roughly 0.2%. That is because ES averages a continuous-valued quantity over a small tail sample (about 1,600 replications per batch exceed the VaR), so it inherits genuine sampling noise where the quantile does not.</p>
+<p><em>Analytic cross-check on ES.</em> Conditional on \(D\geq4\), the expected count is \(E[D\mid D\geq4]=\sum_{k\geq4}k\,P(D=k)\big/P(D\geq4)=4.184903\), so the true expected shortfall is \(250{,}000\times4.184903=\pounds1{,}046{,}226\). The simulated £1,048,016 is high by £1,790, which is \(0.89\) batch standard deviations — consistent.</p>
+<p><em>The risk-management reading.</em> VaR says "£1,000,000 is the loss you should be prepared to exceed only 1% of the time"; expected shortfall says "and when you do exceed it, expect about £1,046,000". The gap between them is small here because the loss distribution is a short lattice; for a continuous, heavy-tailed loss distribution the gap is large, which is why post-2008 regulation moved from VaR to expected shortfall. The batch method used here — repeat the whole simulation and look at the spread of the answers — is the general-purpose tool whenever no standard-error formula is available, and it costs nothing but time.</p>
+</details>
+</div>
+
+<h2>Debugging task — the simulation that abolished the birthday paradox</h2>
+<p>A student sets out to verify the birthday problem and reports triumphantly that the probability of a shared birthday among 23 people is zero. Here is the code and its output. Find the bug, explain the behaviour, and fix it.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(2026)
+N = 100_000
+hits = 0
+for _ in range(N):
+    room = rng.choice(365, size=23, replace=False)   # 23 birthdays
+    if len(np.unique(room)) &lt; 23:
+        hits += 1
+print(f"simulated P(shared birthday) = {hits / N:.6f}")
+</code></pre>
+<pre class="expected-output">simulated P(shared birthday) = 0.000000</pre>
+<details class="solution"><summary>Solution</summary>
+<p><em>The bug.</em> <code>replace=False</code> draws 23 <strong>distinct</strong> days by construction. The experiment therefore samples only from the rooms in which nobody shares a birthday, and then asks how often somebody does — a question whose answer, in that universe, is necessarily zero. The detection logic is perfectly correct; the sampling contradicts the question. Mistake-pattern id: <code>probability-misinterpretation</code>, implemented in code.</p>
+<p><em>Why nothing warned.</em> No exception, no warning, no implausible-looking output: 0.000000 is a legitimate probability, and the run completes in seconds. This is the defining characteristic of a sampling bias — the program answers a well-posed question that happens not to be yours.</p>
+<p><em>The fix.</em> Birthdays are drawn with replacement, because two people genuinely can share a date:</p>
+<pre><code>    room = rng.integers(0, 365, size=23)     # with replacement: repeats allowed
+</code></pre>
+<p>With that one change the run returns approximately 0.5073, matching the analytic value. (Better still, drop the Python loop entirely and vectorise as in the simple example — 100,000 iterations of <code>rng.choice</code> is also needlessly slow.)</p>
+<p><em>The general moral, and the general defence.</em> Two invariants would have caught this instantly. The first is a <strong>sanity assertion on the sampling itself</strong>: if repeats are supposed to be possible, then over 100,000 rooms of 23 people at least one repeat must occur, so <code>assert hits &gt; 0</code> fails on iteration one of the diagnosis. The second is the <strong>comparison-with-theory habit</strong> from the checklist: an analytic value of 0.5073 was available before the code was written, and a simulated 0.0000 is \(0.5073/0.00158\approx321\) standard errors away — an impossibility that identifies a bias rather than bad luck. Choose the comparison target first, and biases announce themselves.</p>
+</details>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two snippets are meant to simulate a fair die. (i) <code>rng.integers(1, 6, size=N)</code>. (ii) <code>rng.integers(1, 7, size=N)</code>. Which is correct, what is the mean of the other, and by how much would it bias an estimate of \(E[X]\)?</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Correct: (ii).</em> <code>rng.integers</code> has an inclusive lower bound and an <strong>exclusive</strong> upper bound, so <code>integers(1, 7)</code> produces \(1,\dots,6\) — a fair die.</p>
+<p><em>The other.</em> <code>integers(1, 6)</code> produces \(1,\dots,5\), each with probability \(\tfrac15\). Its mean is \(\tfrac{1+2+3+4+5}{5}=3.0\), against the true die mean of \(3.5\).</p>
+<p><em>Bias.</em> The estimate is systematically low by \(0.5\), or about 14%. Crucially this is a bias, not noise: at \(N=10^{6}\) the standard error of the mean is roughly \(1.414/1000=0.0014\), so the estimate would sit some 350 standard errors from the truth and would stay there however long the simulation ran. Off-by-one bounds are the most common single bug in simulation code, and the check is to print the minimum and maximum of the first draw before trusting anything.</p>
+</div></details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Re-seeding inside the loop, so the "independent" replications are identical.</strong> Writing <code>rng = np.random.default_rng(2026)</code> inside a loop restarts the same deterministic stream on every pass: five replications return five identical answers, the estimated variance is exactly zero, and the reported confidence is total. The symptom is distinctive and worth memorising — a spread across runs that is far <em>smaller</em> than the standard error predicts, often precisely zero. The fix is structural: create one generator at the top of the script and pass it into any function that needs randomness. Mistake-pattern id: <code>code-syntax</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Sampling from the wrong experiment, so more runs never help.</strong> Three families of this error appear constantly: exclusive-bound slips (<code>integers(1, 365)</code> gives 364 days, biasing the birthday probability from 0.5073 up to 0.5083 — a gap invisible at \(N=200{,}000\) but permanent at any \(N\)); replacement errors (<code>replace=False</code> when repeats are possible, as in the debugging task); and reusing the same draw for two supposedly separate random events, which silently forces a correlation of 1 between them. All three produce plausible output and none is fixed by increasing \(N\), because noise and bias are different quantities. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>Both traps share a root cause: a simulation reports numbers with the same authority whether or not it is simulating the intended experiment, and the human eye grants a printed decimal more credibility than it grants an algebraic line. The <code>code-syntax</code> family — seeding, indexing, sign and shape errors — is caught by making randomness structurally visible: one generator, created once, passed explicitly as an argument; never the legacy global <code>np.random.*</code> functions mixed in, since those draw from a different hidden stream and make reproducibility impossible to reason about. When several independent runs are needed, spawn them properly (<code>np.random.default_rng(2026).spawn(20)</code> in modern NumPy, or keep drawing from the one generator throughout, as the challenge task does).</p>
+<p>The <code>conditions-ignored</code> family — sampling that does not match the question — needs a different defence, because no coding convention prevents it. Install three habits. First, <strong>write the analytic answer, or an analytic special case, before writing the code</strong>; a simulation with no comparison target cannot be validated at all, and the comparison must be quantitative — measure the gap in standard errors, and treat anything beyond about three as a bug hypothesis rather than misfortune. Second, <strong>inspect the raw draws</strong> before aggregating: print the first few rows, the minimum, the maximum and the number of distinct values. Almost every bound and replacement error is visible in that one line of output. Third, <strong>test invariants that must hold regardless of the answer</strong>: probabilities in \([0,1]\), subsets summing to the whole, a simulated mean matching a known mean, an estimated distribution summing to 1. And when a discrepancy does appear, use the decisive diagnostic: rerun with a different seed. Noise moves; bias does not.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>One replication written in words, and the analytic comparison target chosen, before any code.</li>
+<li>Exactly one generator, seeded and created once: <code>rng = np.random.default_rng(seed)</code>; legacy global functions avoided.</li>
+<li>Sampling audited against the question: bounds (upper is exclusive), replacement, probabilities summing to 1, fresh draws per event.</li>
+<li>Raw draws inspected — first rows, min, max, distinct count — before any aggregation is trusted.</li>
+<li>Replication vectorised into arrays where possible; Python loops reserved for genuinely sequential logic.</li>
+<li>Estimate and standard error computed together; result reported as an interval, rounded to the precision the standard error supports.</li>
+<li>Discrepancy against theory measured in standard errors; beyond about three, a bias is suspected and the sampling code re-read.</li>
+<li>Conclusion confirmed under a second seed; seed, \(N\) and library versions recorded with the result.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A Monte Carlo run with \(N=40{,}000\) returns \(\hat p=0.1750\). (a) Compute the standard error and a 95% interval. (b) State the number of decimal places that may be quoted. (c) Find the \(N\) required for a 95% half-width of \(0.002\), and state the factor by which the work increases.</li>
+<li>Write, in code, a simulation estimating the probability that a hand of 5 cards dealt from a standard 52-card pack contains at least one ace, and state which NumPy call is correct for the deal and why. Give the analytic answer for comparison, using \(\binom{48}{5}\big/\binom{52}{5}\).</li>
+<li>A colleague's script contains <code>for i in range(1000): rng = np.random.default_rng(7); x.append(rng.random())</code> and reports that the sample standard deviation of <code>x</code> is 0.0. Explain the observation, state what the correct standard deviation would be for 1,000 draws from \(U(0,1)\), and give the one-line fix.</li>
+<li>Using the loan-book model of <a href="lesson-04-discrete-random-variables.html">lesson 4</a> — 500 loans, each defaulting independently with probability 0.004 — describe how you would estimate \(P(N\geq6)\) by simulation, state the analytic Poisson value \(0.016564\), and compute how many replications are needed for a 95% half-width of 10% of that value. Comment on what your answer says about simulating rare events.</li>
+<li>Two estimates of the same probability are produced: run A gives \(0.5083\) from \(N=5{,}000{,}000\) with a standard error of \(0.000224\); run B gives \(0.5064\) from \(N=200{,}000\). The analytic value is \(0.507297\). Decide which run, if either, is biased, and justify the decision quantitatively.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1 — precision arithmetic</summary>
+<p><strong>(a)</strong> \(\mathrm{se}=\sqrt{\dfrac{0.175\times0.825}{40{,}000}}=\sqrt{\dfrac{0.144375}{40{,}000}}=\sqrt{3.609375\times10^{-6}}=0.0018998\). The 95% interval is \(0.1750\pm1.96\times0.0018998=0.1750\pm0.0037237\), that is \([0.17128,\,0.17872]\).</p>
+<p><strong>(b)</strong> The half-width is about \(0.0037\), so the third decimal place is uncertain and the second is the last one that may be relied upon: report \(0.175\) with the interval attached, and do not write \(0.17503\).</p>
+<p><strong>(c)</strong> \(N\geq p(1-p)\left(\dfrac{1.96}{h}\right)^{2}=0.144375\times\left(\dfrac{1.96}{0.002}\right)^{2}=0.144375\times980^{2}=0.144375\times960{,}400=138{,}658\). So about 138,700 replications. Relative to 40,000, the work rises by a factor of \(138{,}658/40{,}000=3.466\) while the half-width falls by a factor of \(0.0037237/0.002=1.862\) — and \(1.862^{2}=3.466\), the two ratios matching exactly. The \(1/\sqrt N\) law in action: precision costs quadratically.</p>
+</details>
+
+<details class="solution"><summary>Solution 2 — dealing cards, and which call to use</summary>
+<p><em>The correct call.</em> A deal is sampling <strong>without</strong> replacement — a card cannot appear twice in a hand — so the deal must use <code>rng.choice(52, size=5, replace=False)</code>. This is the exact opposite of the birthday problem, where repeats are possible and <code>replace=True</code> (or <code>rng.integers</code>) is required. The distinction is a property of the experiment, not a coding preference, which is why step 4 of the checklist asks about it explicitly.</p>
+<pre><code>import numpy as np
+from math import comb
+
+rng = np.random.default_rng(2026)
+N = 200_000
+# label cards 0..51; let 0, 1, 2, 3 be the four aces
+hands = np.array([rng.choice(52, size=5, replace=False) for _ in range(N)])
+has_ace = (hands &lt; 4).any(axis=1)
+p_hat = has_ace.mean()
+se = np.sqrt(p_hat * (1 - p_hat) / N)
+print(f"simulated {p_hat:.5f} +/- {1.96*se:.5f}")
+print(f"analytic  {1 - comb(48, 5)/comb(52, 5):.5f}")
+</code></pre>
+<p><em>The analytic answer.</em> By the complement, \(P(\text{no ace})=\dfrac{\binom{48}{5}}{\binom{52}{5}}=\dfrac{1{,}712{,}304}{2{,}598{,}960}=0.658842\), so \(P(\text{at least one ace})=1-0.658842=0.341158\). Any simulated value within about \(2\times\sqrt{0.3412\times0.6588/200{,}000}=0.0021\) of that confirms the code.</p>
+<p><em>A note on speed.</em> The list comprehension calls <code>rng.choice</code> 200,000 times and is slow. A vectorised alternative uses <code>rng.random((N, 52)).argsort(axis=1)[:, :5]</code>, which shuffles all rows at once — a standard trick worth knowing, and one that also removes the temptation to re-seed inside the loop.</p>
+</details>
+
+<details class="solution"><summary>Solution 3 — the re-seeding bug</summary>
+<p><em>The observation.</em> <code>np.random.default_rng(7)</code> constructs a brand-new generator initialised from the seed 7, and the first draw from that fresh generator is always the same number. Placing the construction inside the loop therefore appends that identical number 1,000 times, so the list contains one value repeated and its sample standard deviation is exactly 0.0.</p>
+<p><em>What it should have been.</em> For 1,000 independent draws from \(U(0,1)\), the population standard deviation is \(\sqrt{1/12}=0.288675\), and the sample standard deviation would land near it — its own standard error being roughly \(\sigma/\sqrt{2(n-1)}\approx0.0065\), so anything between about 0.276 and 0.302 would be unremarkable. A reported 0.0 is not "unlucky"; it is impossible under the intended model, which is what makes it diagnosable.</p>
+<p><em>The fix</em> — hoist the construction out of the loop:</p>
+<pre><code>rng = np.random.default_rng(7)          # ONE generator, created once
+for i in range(1000):
+    x.append(rng.random())              # successive draws advance the stream
+</code></pre>
+<p><em>The general defence.</em> Seeds belong at the entry point of a program, never inside a loop or a helper function. When a function needs randomness, pass the generator in as an argument (<code>def simulate(rng, N): ...</code>) so that ownership of the stream is explicit and a single call site controls reproducibility.</p>
+</details>
+
+<details class="solution"><summary>Solution 4 — simulating a rare event, and its price</summary>
+<p><em>The design.</em> One replication is a year for the whole book: draw a \((N\times500)\) boolean array with <code>rng.random((N, 500)) &lt; 0.004</code>, sum along the second axis to obtain the default count \(N_i\) for each replication, then estimate \(P(N\geq6)\) as <code>(counts &gt;= 6).mean()</code>, reporting the standard error \(\sqrt{\hat p(1-\hat p)/N}\) alongside. The analytic Poisson value with \(\lambda=500\times0.004=2\) is \(P(N\geq6)=1-P(N\leq5)=0.016564\).</p>
+<p><em>Replications required.</em> A half-width of 10% of the value means \(h=0.1\times0.016564=0.0016564\). Then</p>
+<p>\(N\geq p(1-p)\left(\dfrac{1.96}{h}\right)^{2}=0.016564\times0.983436\times\left(\dfrac{1.96}{0.0016564}\right)^{2}=0.0162893\times(1183.32)^{2}=0.0162893\times1{,}400{,}239=22{,}809\).</p>
+<p>So about 22,800 replications suffice for 10% relative precision — modest, because 10% is a loose target.</p>
+<p><em>The lesson about rare events.</em> Tighten the target to 1% relative precision and the requirement multiplies by 100, to roughly 2.3 million replications. In general, \(N\approx\left(\dfrac{1.96}{r}\right)^{2}\dfrac{1-p}{p}\) for relative precision \(r\), so the cost scales as \(1/p\): estimating a probability of \(10^{-4}\) to 1% relative precision needs about \(3.84\times10^{8}\) replications. Naive Monte Carlo is therefore at its weakest exactly where regulation looks — deep in the tail — which is the motivation for importance sampling, which distorts the sampling distribution towards the rare region and reweights, and for fitting a parametric tail rather than counting one.</p>
+</details>
+
+<details class="solution"><summary>Solution 5 — telling bias from noise</summary>
+<p><em>Run A.</em> Estimate \(0.5083\), standard error \(0.000224\), analytic \(0.507297\). Discrepancy \(=0.5083-0.507297=0.001003\), which in standard errors is \(0.001003/0.000224=4.5\). A gap of 4.5 standard errors has probability well under 1 in 100,000 under the correct model, so run A is <strong>biased</strong>. (This is the off-by-one birthday bug: sampling <code>integers(1, 365)</code> yields 364 days, whose exact shared-birthday probability is \(0.508275\) — and \(0.5083\) matches <em>that</em> value to four decimal places, which identifies the bug as well as detecting it.)</p>
+<p><em>Run B.</em> Its standard error is \(\sqrt{0.5064\times0.4936/200{,}000}=0.001118\), and the discrepancy is \(0.5064-0.507297=-0.000897\), that is \(-0.80\) standard errors. Entirely consistent with noise; run B is unbiased and merely imprecise.</p>
+<p><em>The moral, stated generally.</em> A larger \(N\) does not make an answer more trustworthy — it makes the answer's <em>errors more visible</em>. Run A is thirty times better sampled than run B and yet far more wrong, because its error is systematic; run B is noisier and correct. The decisive quantity is never the raw discrepancy but the discrepancy measured in standard errors, and the decisive diagnostic is that increasing \(N\) shrinks noise while leaving bias exactly where it is.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-probability" data-subject="probability">
+<script type="application/json">
+{
+  "id": "fc-probability-l06-check",
+  "title": "Confidence check: Monte Carlo estimation, standard errors and simulation bugs",
+  "questions": [
+    { "type": "numeric",
+      "q": "A simulation of \\(N=10{,}000\\) replications estimates a probability as \\(\\hat p=0.50\\). Compute the standard error of the estimate, to 4 decimal places.",
+      "answer": 0.005, "tolerance": 0.0002,
+      "pattern": "units-scaling",
+      "explain": "The standard error of a sample proportion is \\(\\sqrt{\\hat p(1-\\hat p)/N}=\\sqrt{0.25/10{,}000}=\\sqrt{2.5\\times10^{-5}}=0.005\\). The 95% half-width is therefore about \\(1.96\\times0.005=0.0098\\) — two decimal places of honest precision from ten thousand runs. Dividing by \\(N\\) instead of taking the square root gives \\(2.5\\times10^{-5}\\), and forgetting to divide at all gives 0.5; the square root is what produces the \\(1/\\sqrt{N}\\) law." },
+    { "type": "mc",
+      "q": "In NumPy, <code>rng.integers(1, 7, size=n)</code> generates which values?",
+      "choices": ["1, 2, 3, 4, 5, 6 — the lower bound is inclusive, the upper bound exclusive", "1, 2, 3, 4, 5, 6, 7 — both bounds inclusive", "2, 3, 4, 5, 6 — both bounds exclusive", "0, 1, 2, 3, 4, 5, 6 — counting from zero"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "code-syntax", "notation-misread"],
+      "explain": "<code>rng.integers(low, high)</code> follows the Python range convention: low inclusive, high exclusive, so <code>integers(1, 7)</code> is a fair die. Getting this wrong is the classic simulation bug — <code>integers(1, 365)</code> for birthdays samples only 364 days and biases the shared-birthday probability from 0.5073 to 0.5083, a permanent error no amount of extra sampling removes. Print the min and max of the first draw before trusting any sampler." },
+    { "type": "mc",
+      "q": "A script contains <code>for i in range(1000): rng = np.random.default_rng(42); results.append(rng.random())</code>. What is wrong?",
+      "choices": ["The generator is rebuilt with the same seed each pass, so all 1,000 'replications' are the identical number", "Nothing — seeding inside a loop guarantees independence", "The seed 42 is too small for 1,000 draws", "<code>rng.random()</code> should be <code>rng.randint()</code>"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "code-syntax", "code-syntax"],
+      "explain": "Constructing a generator from a fixed seed restarts the identical deterministic stream, so the first draw is the same number every time: the list holds one value repeated 1,000 times and its sample standard deviation is exactly 0.0 instead of the expected \\(\\sqrt{1/12}\\approx0.2887\\). The symptom to memorise is a spread across runs far SMALLER than theory predicts. Fix: create the generator once, above the loop, and let successive draws advance the stream." },
+    { "type": "mc",
+      "q": "A Monte Carlo estimate differs from the known analytic answer by 8 standard errors at \\(N=10^{6}\\). What is the appropriate conclusion?",
+      "choices": ["The simulation is biased — the sampled experiment does not match the intended one, and more replications will not help", "Bad luck; rerun with more replications", "The analytic answer must be wrong", "The standard error formula does not apply to large \\(N\\)"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "probability-misinterpretation", "notation-misread"],
+      "explain": "Under a correct simulation the discrepancy should be around one standard error and beyond three only rarely; eight is effectively impossible by chance. That signature — a large gap measured in standard errors, stable across seeds — is bias: an off-by-one bound, sampling with the wrong replacement rule, or reusing one draw for two events. Increasing \\(N\\) shrinks the standard error and therefore makes the bias look WORSE, not better, which is itself a useful diagnostic. The decisive test is to rerun with a different seed: noise moves, bias does not." },
+    { "type": "numeric",
+      "q": "To estimate a probability near 0.25 with a 95% half-width of 0.005, roughly how many replications are needed? Give the answer in thousands (e.g. enter 12 for 12,000).",
+      "answer": 28.8, "tolerance": 1.5,
+      "pattern": "units-scaling",
+      "explain": "Set \\(1.96\\sqrt{p(1-p)/N}=h\\) and solve: \\(N=p(1-p)(1.96/h)^{2}=0.25\\times0.75\\times(1.96/0.005)^{2}=0.1875\\times392^{2}=0.1875\\times153{,}664=28{,}812\\), that is about 28.8 thousand replications. Halving the half-width to 0.0025 would quadruple this to roughly 115,000 — the \\(1/\\sqrt{N}\\) law, which is why Monte Carlo buys the first two decimal places cheaply and the fifth one never." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Simulation turns a probability into an experiment: build one replication in code, run it a few hundred thousand times, and report the fraction of successes. The part people skip is the error bar — the estimate is a sample proportion, so its standard error is \(\sqrt{\hat p(1-\hat p)/N}\), which means accuracy improves only with the square root of the work: quartering the error costs sixteen times the runs. So I always report an interval and round to the precision the standard error supports. I also always compute the analytic answer first when one exists, because the comparison is the only real validation: if the gap is about one standard error the code is fine, and if it is eight standard errors I have a bias rather than bad luck — and bias does not care how large \(N\) is. The two bugs I check for by reflex are re-seeding the generator inside a loop, which makes every replication identical and gives a variance of zero, and sampling from the wrong experiment — exclusive upper bounds, or drawing without replacement when repeats are possible. Neither one throws an error; both give a confident wrong number."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#var-engine">Value-at-Risk engine project</a> is this lesson's challenge task at production scale: its Monte Carlo branch simulates a portfolio's loss distribution and reads off a quantile, and its Kupiec backtest checks the count of exceptions against a binomial — both computed here on a 20-bond toy portfolio, error bars included. The <a href="../../../projects.html#credit-risk">credit-risk scorecard project</a> uses the screening simulation directly: the posterior recovered by subsetting a simulated universe is what a scorecard's calibration curve reports, and the cost-based threshold choice is an expected-value comparison over the same simulated outcomes. The full catalogue is on the <a href="../../../projects.html">projects page</a>.</p>
+
+<h2>Next action</h2>
+<p>This is the final lesson of the module. Previous lesson: <a href="lesson-05-expectation-variance-proofs.html">Expectation and variance: properties and proofs</a>. Return to the <a href="../probability.html">module hub</a> for the formula boxes, the confidence check and the problem-set ladder — including the module's timed sets and the cumulative module test on the <a href="../../../assessments.html">assessments page</a>, which are the honest way to find out what has stuck. Then move on to <a href="../descriptive-statistics.html">Descriptive statistics</a>, where the sample means and variances you have been simulating become the only quantities you have, and <a href="../../../plan.html">return to your main plan</a> to log this session against the <strong>probability</strong> and <strong>python</strong> topics.</p>
+
+<p><button class="btn" data-lesson-complete="fc-probability-l06">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

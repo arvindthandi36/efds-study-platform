@@ -1,0 +1,77 @@
+/* module-fc-trigonometry.js — lesson registry, flashcards and question bank
+   for the "Trigonometry" optional-extension module.
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+EFDS.moduleData = EFDS.moduleData || {};
+EFDS.moduleData["fc-trigonometry"] = {
+  lessons: [
+    { id: "fc-trigonometry-main",
+      title: "Trigonometry",
+      url: "content/foundation-companion/trigonometry.html",
+      type: "reinforcement", estMinutes: 50, difficulty: "foundation",
+      required: [],
+      recommended: [],
+      appliesTopics: ["functions-graphs"],
+      domains: ["mathematics"],
+      stretch: false,
+      summary: "A deliberately lean tour of radians and the unit circle, the core identities, amplitude and period, and the trig derivatives and integrals that calculus technique and seasonal time-series models rely on." }
+  ],
+  flashcards: [
+    { front: "Radian — definition",
+      back: "An angle of \\(\\theta\\) radians subtends an arc of length \\(\\theta r\\) on a circle of radius \\(r\\); one radian is the angle whose arc has length equal to the radius (about \\(57.3^\\circ\\)). Conversions: \\(180^\\circ = \\pi\\) rad, so degrees \\(\\to\\) radians multiplies by \\(\\pi/180\\).",
+      type: "definition", subject: "mathematics" },
+    { front: "Sine and cosine on the unit circle — definition",
+      back: "The point reached by travelling arc length \\(\\theta\\) anticlockwise from \\((1,0)\\) around the unit circle is \\((\\cos\\theta, \\sin\\theta)\\): cosine is the horizontal coordinate, sine the vertical. Both have period \\(2\\pi\\) and range \\([-1,1]\\); \\(\\tan\\theta = \\sin\\theta/\\cos\\theta\\) has period \\(\\pi\\).",
+      type: "definition", subject: "mathematics" },
+    { front: "Pythagorean identity — formula",
+      back: "\\(\\sin^2\\theta + \\cos^2\\theta = 1\\), because \\((\\cos\\theta, \\sin\\theta)\\) lies on the unit circle \\(x^2 + y^2 = 1\\).",
+      type: "formula", subject: "mathematics" },
+    { front: "Double-angle formulas — formula",
+      back: "\\(\\sin 2\\theta = 2\\sin\\theta\\cos\\theta\\) and \\(\\cos 2\\theta = \\cos^2\\theta - \\sin^2\\theta = 1 - 2\\sin^2\\theta = 2\\cos^2\\theta - 1\\). Rearranged, the cosine forms give the power-reduction identities used to integrate \\(\\sin^2\\) and \\(\\cos^2\\).",
+      type: "formula", subject: "mathematics" },
+    { front: "Trig derivatives — formula",
+      back: "In radians only: \\(\\dfrac{d}{dx}\\sin x = \\cos x\\) and \\(\\dfrac{d}{dx}\\cos x = -\\sin x\\); with the chain rule, \\(\\dfrac{d}{dx}\\sin(kx) = k\\cos(kx)\\).",
+      type: "formula", subject: "mathematics" },
+    { front: "Trig integrals — formula",
+      back: "\\(\\int\\sin x\\,dx = -\\cos x + C\\), \\(\\int\\cos x\\,dx = \\sin x + C\\), and \\(\\int\\cos(kx)\\,dx = \\tfrac{1}{k}\\sin(kx) + C\\) for \\(k \\neq 0\\). Check any antiderivative by differentiating it back.",
+      type: "formula", subject: "mathematics" },
+    { front: "Amplitude, period, phase, level — definition",
+      back: "In \\(y = A\\sin(Bt + \\varphi) + C\\): amplitude \\(|A|\\) is half the peak-to-trough distance, period \\(2\\pi/B\\) is the time for one full cycle, \\(\\varphi\\) shifts the wave horizontally (phase) and \\(C\\) is the level the wave oscillates around — the deseasonalised level in a seasonal model.",
+      type: "definition", subject: "mathematics" },
+    { front: "Exact values at \\(\\pi/6\\), \\(\\pi/4\\), \\(\\pi/3\\) — formula",
+      back: "\\(\\sin\\tfrac{\\pi}{6} = \\tfrac{1}{2}\\), \\(\\sin\\tfrac{\\pi}{4} = \\tfrac{\\sqrt{2}}{2}\\), \\(\\sin\\tfrac{\\pi}{3} = \\tfrac{\\sqrt{3}}{2}\\); cosine runs the same list in reverse: \\(\\cos\\tfrac{\\pi}{6} = \\tfrac{\\sqrt{3}}{2}\\), \\(\\cos\\tfrac{\\pi}{4} = \\tfrac{\\sqrt{2}}{2}\\), \\(\\cos\\tfrac{\\pi}{3} = \\tfrac{1}{2}\\). Everything else on the circle is one of these plus a quadrant sign.",
+      type: "formula", subject: "mathematics" }
+  ],
+  questions: [
+    { q: "Convert \\(120^\\circ\\) to radians.",
+      choices: ["\\(\\dfrac{2\\pi}{3}\\)", "\\(\\dfrac{\\pi}{3}\\)", "\\(\\dfrac{3\\pi}{4}\\)", "\\(\\dfrac{5\\pi}{6}\\)"],
+      answer: 0,
+      explain: "Multiply by \\(\\pi/180\\): \\(120 \\times \\dfrac{\\pi}{180} = \\dfrac{120\\pi}{180} = \\dfrac{2\\pi}{3}\\) (the fraction reduces because \\(\\gcd(120,180) = 60\\)). The distractors are \\(60^\\circ\\), \\(135^\\circ\\) and \\(150^\\circ\\) respectively.",
+      subject: "mathematics" },
+    { q: "Find the exact value of \\(\\sin\\dfrac{4\\pi}{3}\\).",
+      choices: ["\\(-\\dfrac{\\sqrt{3}}{2}\\)", "\\(\\dfrac{\\sqrt{3}}{2}\\)", "\\(-\\dfrac{1}{2}\\)", "\\(\\dfrac{1}{2}\\)"],
+      answer: 0,
+      explain: "\\(\\dfrac{4\\pi}{3} = \\pi + \\dfrac{\\pi}{3}\\) lies in quadrant III, where sine — the vertical coordinate — is negative. The reference angle is \\(\\dfrac{\\pi}{3}\\), and \\(\\sin\\dfrac{\\pi}{3} = \\dfrac{\\sqrt{3}}{2}\\). Attach the quadrant-III sign: \\(-\\dfrac{\\sqrt{3}}{2} \\approx -0.8660\\). The \\(\\pm\\tfrac{1}{2}\\) options confuse sine with cosine of the reference angle.",
+      subject: "mathematics" },
+    { q: "State the period of \\(y = 2\\sin(3x)\\).",
+      choices: ["\\(\\dfrac{2\\pi}{3}\\)", "\\(2\\pi\\)", "\\(2\\)", "\\(\\dfrac{3}{2\\pi}\\)"],
+      answer: 0,
+      explain: "Match \\(y = A\\sin(Bx)\\) with \\(A = 2\\), \\(B = 3\\). Period \\(= \\dfrac{2\\pi}{B} = \\dfrac{2\\pi}{3} \\approx 2.09\\). The amplitude 2 does not affect the period — a vertical stretch changes how tall the wave is, not how fast it repeats.",
+      subject: "mathematics" },
+    { q: "Differentiate \\(y = \\cos(2x)\\).",
+      choices: ["\\(-2\\sin(2x)\\)", "\\(2\\sin(2x)\\)", "\\(-\\sin(2x)\\)", "\\(2\\cos(2x)\\)"],
+      answer: 0,
+      explain: "Chain rule: the outer function \\(\\cos\\) differentiates to \\(-\\sin\\), evaluated at the inner function \\(2x\\), times the inner derivative 2. So \\(y' = -\\sin(2x) \\times 2 = -2\\sin(2x)\\). Dropping the 2 loses the chain factor; dropping the minus forgets that cosine's derivative is negative sine.",
+      subject: "mathematics" },
+    { q: "Evaluate \\(\\displaystyle\\int_0^{\\pi/2}\\cos x\\,dx\\).",
+      choices: ["\\(1\\)", "\\(0\\)", "\\(-1\\)", "\\(\\dfrac{\\pi}{2}\\)"],
+      answer: 0,
+      explain: "The antiderivative of \\(\\cos x\\) is \\(\\sin x\\) (check: \\(\\tfrac{d}{dx}\\sin x = \\cos x\\)). By the Fundamental Theorem of Calculus: \\(\\left[\\sin x\\right]_0^{\\pi/2} = \\sin\\tfrac{\\pi}{2} - \\sin 0 = 1 - 0 = 1\\).",
+      subject: "mathematics" },
+    { q: "Solve \\(\\sin x = \\tfrac{1}{2}\\) for \\(x \\in [0, 2\\pi)\\).",
+      choices: ["\\(x = \\dfrac{\\pi}{6}\\) and \\(x = \\dfrac{5\\pi}{6}\\)", "\\(x = \\dfrac{\\pi}{6}\\) only", "\\(x = \\dfrac{\\pi}{6}\\) and \\(x = \\dfrac{7\\pi}{6}\\)", "\\(x = \\dfrac{\\pi}{3}\\) and \\(x = \\dfrac{2\\pi}{3}\\)"],
+      answer: 0,
+      explain: "The exact-value table gives one solution, \\(x = \\dfrac{\\pi}{6}\\). Sine takes each positive value twice per cycle, at \\(x_0\\) and at \\(\\pi - x_0\\), so the second solution is \\(\\pi - \\dfrac{\\pi}{6} = \\dfrac{5\\pi}{6}\\). No further solutions exist because sine is negative throughout \\((\\pi, 2\\pi)\\) — indeed \\(\\sin\\dfrac{7\\pi}{6} = -\\tfrac{1}{2}\\), which rules out that distractor. The \\(\\pi/3\\) pair solves \\(\\sin x = \\tfrac{\\sqrt{3}}{2}\\) instead.",
+      subject: "mathematics" }
+  ]
+};

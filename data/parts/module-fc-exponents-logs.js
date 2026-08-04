@@ -1,0 +1,77 @@
+/* module-fc-exponents-logs.js — lesson registry, flashcards and question bank
+   for the "Exponents and logarithms" support module.
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+EFDS.moduleData = EFDS.moduleData || {};
+EFDS.moduleData["fc-exponents-logs"] = {
+  lessons: [
+    { id: "fc-exponents-logs-main",
+      title: "Exponents and logarithms",
+      url: "content/foundation-companion/exponents-logs.html",
+      type: "reinforcement", estMinutes: 50, difficulty: "foundation",
+      required: [],
+      recommended: [],
+      appliesTopics: ["algebra", "functions-graphs"],
+      domains: ["mathematics", "finance"],
+      stretch: false,
+      summary: "Index laws, the exponential function and e, log rules, change of base and log scales — with the finance bridge to compound growth, continuous compounding and log returns." }
+  ],
+  flashcards: [
+    { front: "Index laws — formula",
+      back: "For \\(a>0\\), \\(b>0\\) and real \\(m, n\\): \\(a^m \\cdot a^n = a^{m+n}\\), \\(\\dfrac{a^m}{a^n} = a^{m-n}\\), \\((a^m)^n = a^{mn}\\), \\((ab)^n = a^n b^n\\); with \\(a^0 = 1\\), \\(a^{-n} = \\dfrac{1}{a^n}\\) and \\(a^{1/n} = \\sqrt[n]{a}\\).",
+      type: "formula", subject: "mathematics" },
+    { front: "Logarithm — definition",
+      back: "For \\(a>0\\), \\(a\\neq1\\), \\(y>0\\): \\(\\log_a y = x \\iff a^x = y\\). A logarithm is an exponent solved for — it answers how many factors of \\(a\\) build \\(y\\). Logs of zero or of negative numbers are undefined.",
+      type: "definition", subject: "mathematics" },
+    { front: "Log rules — formula",
+      back: "For \\(x, y > 0\\) and real \\(k\\): \\(\\log_a(xy) = \\log_a x + \\log_a y\\), \\(\\log_a\\!\\left(\\tfrac{x}{y}\\right) = \\log_a x - \\log_a y\\), \\(\\log_a(x^k) = k\\log_a x\\). There is no rule for the log of a sum.",
+      type: "formula", subject: "mathematics" },
+    { front: "Change of base — formula",
+      back: "\\(\\log_a x = \\dfrac{\\ln x}{\\ln a}\\) — any base can be rewritten in terms of any other, e.g. \\(\\log_2 5 = \\ln 5/\\ln 2 \\approx 2.322\\).",
+      type: "formula", subject: "mathematics" },
+    { front: "The number e — definition",
+      back: "\\(e = \\lim_{n\\to\\infty}\\left(1 + \\tfrac{1}{n}\\right)^n \\approx 2.71828\\): what £1 at 100% annual interest grows to as the compounding interval shrinks to zero. Continuous compounding of \\(P_0\\) at rate \\(r\\) for time \\(t\\) gives \\(P_0 e^{rt}\\).",
+      type: "definition", subject: "finance" },
+    { front: "Natural logarithm as an inverse — definition",
+      back: "\\(\\ln y = \\log_e y\\) is the inverse of \\(e^x\\): \\(\\ln(e^x) = x\\) for all real \\(x\\), and \\(e^{\\ln y} = y\\) for all \\(y > 0\\).",
+      type: "definition", subject: "mathematics" },
+    { front: "Log return — formula",
+      back: "\\(r_t = \\ln\\!\\left(\\dfrac{P_t}{P_{t-1}}\\right)\\). Log returns add across time because the product law turns multiplied growth factors into summed returns: \\(\\ln(P_2/P_0) = r_1 + r_2\\). Simple returns do not add.",
+      type: "formula", subject: "finance" },
+    { front: "Solving exponential equations — method",
+      back: "Isolate the exponential term; look for a common base (equate exponents) or a hidden quadratic (substitute \\(y = 2^x\\) or similar); otherwise take logs of both entire sides and bring the exponent down with the power rule. Check every log argument is positive.",
+      type: "definition", subject: "mathematics" }
+  ],
+  questions: [
+    { q: "Solve \\(3^x = 81\\).",
+      choices: ["\\(x = 4\\)", "\\(x = 27\\)", "\\(x = 3\\)", "\\(x = 5\\)"],
+      answer: 0,
+      explain: "Recognise the common base: \\(81 = 3^4\\), so the equation reads \\(3^x = 3^4\\). Because \\(3^x\\) is a one-to-one function of \\(x\\), equal outputs force equal exponents: \\(x = 4\\). Check: \\(3^4 = 81\\). The distractor 27 divides 81 by 3 instead of counting factors of 3.",
+      subject: "mathematics" },
+    { q: "At 5% annual growth the doubling time solves \\(1.05^t = 2\\). To 2 decimal places, \\(t\\) is:",
+      choices: ["\\(14.21\\) years", "\\(13.86\\) years", "\\(14.40\\) years", "\\(20.00\\) years"],
+      answer: 0,
+      explain: "No common base links 1.05 and 2, so take natural logs of both sides: \\(t\\ln 1.05 = \\ln 2\\), hence \\(t = \\ln 2/\\ln 1.05 = 14.2067\\ldots \\approx 14.21\\). The value 13.86 is \\(\\ln 2/0.05\\) — the continuous-compounding convention applied to an annual rate; 14.40 is the rule-of-72 estimate \\(72/5\\), an approximation of exactly this calculation.",
+      subject: "finance" },
+    { q: "Expand \\(\\ln\\!\\left(\\dfrac{x^3}{y}\\right)\\) using the log rules (\\(x, y > 0\\)).",
+      choices: ["\\(3\\ln x - \\ln y\\)", "\\(\\dfrac{3\\ln x}{\\ln y}\\)", "\\(3(\\ln x - \\ln y)\\)", "\\((\\ln x)^3 - \\ln y\\)"],
+      answer: 0,
+      explain: "Quotient rule first: \\(\\ln(x^3/y) = \\ln(x^3) - \\ln y\\). Then the power rule brings the exponent down: \\(\\ln(x^3) = 3\\ln x\\). Result: \\(3\\ln x - \\ln y\\). Check at \\(x = 2\\), \\(y = 5\\): \\(\\ln(8/5) = 0.4700\\) and \\(3\\ln 2 - \\ln 5 = 2.0794 - 1.6094 = 0.4700\\). The log of a quotient is never a quotient of logs, and the exponent multiplies the log — it does not become a power of the log.",
+      subject: "mathematics" },
+    { q: "A share rises from £50 to £54. The log return \\(\\ln(P_1/P_0)\\), to 4 decimal places, is:",
+      choices: ["\\(0.0770\\)", "\\(0.0800\\)", "\\(0.0833\\)", "\\(-0.0770\\)"],
+      answer: 0,
+      explain: "The price ratio is \\(54/50 = 1.08\\), so the log return is \\(\\ln(1.08) = 0.07696\\ldots \\approx 0.0770\\) — a touch below the 8% simple return, as a positive log return always is. Choosing 0.0800 confuses simple with log return; 0.0833 is \\(e^{0.08} - 1\\), the conversion run in the wrong direction; \\(-0.0770\\) inverts the price ratio.",
+      subject: "finance" },
+    { q: "Solve \\(4^x - 6\\cdot 2^x + 8 = 0\\).",
+      choices: ["\\(x = 1\\) or \\(x = 2\\)", "\\(x = 2\\) or \\(x = 4\\)", "\\(x = 1\\) only", "\\(x = 3\\)"],
+      answer: 0,
+      explain: "By the power-of-a-power law, \\(4^x = (2^x)^2\\), so substitute \\(y = 2^x\\): \\(y^2 - 6y + 8 = 0\\). Factorise — two numbers multiplying to \\(+8\\) and summing to \\(-6\\) are \\(-2\\) and \\(-4\\): \\((y-2)(y-4) = 0\\), so \\(y = 2\\) or \\(y = 4\\). Undo the substitution: \\(2^x = 2 \\Rightarrow x = 1\\) and \\(2^x = 4 \\Rightarrow x = 2\\). Check: \\(4 - 12 + 8 = 0\\) and \\(16 - 24 + 8 = 0\\). The choice \\(x = 2\\) or \\(4\\) stops at \\(y\\) and forgets to undo the substitution.",
+      subject: "mathematics" },
+    { q: "£100 grows at a continuously compounded rate of 3% for 10 years. The final value, to the nearest penny, is:",
+      choices: ["£134.99", "£134.39", "£130.00", "£103.05"],
+      answer: 0,
+      explain: "Continuous compounding gives \\(P_0 e^{rt} = 100\\,e^{0.03\\times10} = 100\\,e^{0.3} = 134.9859\\ldots \\approx £134.99\\). The value £134.39 is annual compounding, \\(100(1.03)^{10}\\); £130.00 is simple interest with no compounding at all; £103.05 is \\(100\\,e^{0.03}\\) — one year's growth, the 10 forgotten.",
+      subject: "finance" }
+  ]
+};

@@ -1,0 +1,85 @@
+/* module-y2-machine-learning.js — lesson registry, flashcards and question bank
+   for the "Machine Learning" module page (bias-variance, penalised regression,
+   cross-validation, kNN and the curse of dimensionality).
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+EFDS.moduleData = EFDS.moduleData || {};
+EFDS.moduleData["y2-machine-learning"] = {
+  lessons: [
+    { id: "y2-machine-learning-overview",
+      title: "Machine Learning — module overview & core lessons",
+      url: "content/year-2/machine-learning.html",
+      type: "application",
+      estMinutes: 60, difficulty: "intermediate",
+      required: [
+        { topic: "statistics", level: 3 },
+        { topic: "linear-algebra", level: 3 },
+        { topic: "python", level: 3 },
+        { topic: "data-analysis", level: 2 }
+      ],
+      recommended: [],
+      appliesTopics: ["data-analysis"],
+      domains: ["data-science", "statistics", "programming", "mathematics"],
+      stretch: false,
+      summary: "The bias-variance trade-off, penalised regression with cross-validation, and k-nearest neighbours under the curse of dimensionality — three core lessons with verified worked examples, runnable Python and a credit-scorecard case study." }
+  ],
+  flashcards: [
+    { front: "Bias-variance trade-off",
+      back: "As model flexibility increases, squared bias falls (a flexible family can on average match the truth) while variance rises (the fit chases each sample's noise). Test error is U-shaped in flexibility; the minimum is almost never at either extreme.",
+      type: "definition", subject: "data-science" },
+    { front: "Mean-squared-error decomposition — formula",
+      back: "\\(E[(\\hat\\theta-\\theta)^2]=\\operatorname{Var}(\\hat\\theta)+\\big(\\operatorname{Bias}(\\hat\\theta)\\big)^2\\). For prediction of \\(y_0=f(x_0)+\\varepsilon\\), add the irreducible noise: \\(\\sigma^2+\\operatorname{Var}(\\hat f(x_0))+\\operatorname{Bias}^2\\).",
+      type: "formula", subject: "statistics" },
+    { front: "Ridge regression objective — formula",
+      back: "\\(\\hat\\beta^{\\text{ridge}}=\\arg\\min_{\\beta}\\sum_i\\big(y_i-\\sum_j\\beta_j x_{ij}\\big)^2+\\lambda\\sum_j\\beta_j^2\\). Standardise predictors first — the penalty prices coefficient size, which depends on units. \\(\\lambda=0\\) recovers OLS.",
+      type: "formula", subject: "data-science" },
+    { front: "Lasso versus ridge",
+      back: "Both shrink coefficients towards zero; the lasso penalises absolute size (\\(\\lambda\\sum_j|\\beta_j|\\)) rather than squared size, which pushes small coefficients exactly to zero and so performs variable selection. Ridge shrinks but never zeroes.",
+      type: "definition", subject: "data-science" },
+    { front: "One-predictor ridge solution (centred data) — formula",
+      back: "\\(\\hat\\beta^{\\text{ridge}}=\\dfrac{\\sum_i x_iy_i}{\\sum_i x_i^2+\\lambda}\\) — the OLS estimate multiplied by the shrinkage factor \\(\\dfrac{\\sum x_i^2}{\\sum x_i^2+\\lambda}<1\\).",
+      type: "formula", subject: "data-science" },
+    { front: "k-fold cross-validation",
+      back: "Partition the data into \\(k\\) folds; fit on \\(k-1\\) folds, score on the held-out fold, rotate, and average the \\(k\\) scores to estimate out-of-sample error. Leave-one-out cross-validation is the case \\(k=n\\). Used to choose tuning parameters such as \\(\\lambda\\).",
+      type: "definition", subject: "data-science" },
+    { front: "Curse of dimensionality — neighbourhood edge length",
+      back: "For data uniform on \\([0,1]^p\\), a sub-cube holding fraction \\(r\\) of the data needs side \\(\\ell=r^{1/p}\\). To capture 10%: \\(p=1\\) needs 0.10, \\(p=10\\) needs 0.794, \\(p=50\\) needs 0.955 — 'local' neighbourhoods become global.",
+      type: "formula", subject: "data-science" },
+    { front: "k-nearest-neighbours prediction",
+      back: "Find the \\(k\\) training points closest to the query; predict the majority class (classification) or the average \\(\\frac{1}{k}\\sum_{i\\in N_k(x_0)}y_i\\) (regression). Small \\(k\\): low bias, high variance; large \\(k\\): the reverse — \\(k\\) is the flexibility dial.",
+      type: "definition", subject: "data-science" },
+    { front: "Data leakage",
+      back: "Any flow of test-set information into the training pipeline — standardising, imputing or selecting features on the full dataset before splitting, or tuning on the test set. It biases reported test error downwards (optimistic). Rule: split first; learn every transformation on training data only.",
+      type: "definition", subject: "data-science" },
+    { front: "The three pillars of machine learning",
+      back: "Supervised learning maps features to a label or number from example pairs; unsupervised learning finds structure (clusters, factors) without labels; reinforcement learning learns a policy of actions from sequential rewards, trading exploration against exploitation.",
+      type: "definition", subject: "data-science" }
+  ],
+  questions: [
+    { q: "Draws \\(X_1,\\dots,X_n\\) have mean \\(\\mu=2\\) and variance \\(\\sigma^2=20\\), with \\(n=5\\). For the shrinkage family \\(\\hat\\mu_c=c\\,\\bar X\\), which \\(c\\) minimises the mean squared error?",
+      choices: ["0.5", "0.8", "1.0", "0.2"],
+      answer: 0,
+      explain: "\\(\\operatorname{Var}(\\bar X)=\\sigma^2/n=20/5=4\\) and \\(\\mu^2=4\\). The MSE-optimal constant is \\(c^*=\\dfrac{\\mu^2}{\\mu^2+\\sigma^2/n}=\\dfrac{4}{4+4}=0.5\\). Check the gain: \\(\\operatorname{MSE}(c)=(c-1)^2\\mu^2+c^2\\sigma^2/n\\), so \\(\\operatorname{MSE}(1)=0+4=4\\) while \\(\\operatorname{MSE}(0.5)=0.25\\times4+0.25\\times4=1+1=2\\) — halving the error by deliberately accepting bias. \\(c=1\\) is the unbiased sample mean, not the MSE minimiser.",
+      subject: "data-science" },
+    { q: "For centred data with \\(\\sum x_iy_i=18\\) and \\(\\sum x_i^2=6\\), what is the one-predictor ridge estimate at \\(\\lambda=3\\)?",
+      choices: ["3.00", "2.00", "1.50", "0.67"],
+      answer: 1,
+      explain: "Substitute into \\(\\hat\\beta^{\\text{ridge}}=\\dfrac{\\sum x_iy_i}{\\sum x_i^2+\\lambda}=\\dfrac{18}{6+3}=\\dfrac{18}{9}=2\\). The OLS estimate (\\(\\lambda=0\\)) is \\(18/6=3\\) — choosing 3.00 means the penalty was forgotten. The shrinkage factor linking them is \\(6/9=2/3\\), and indeed \\(3\\times2/3=2\\).",
+      subject: "data-science" },
+    { q: "You run 10-fold cross-validation on 500 observations. How many observations does each individual model fit use?",
+      choices: ["50", "450", "500", "495"],
+      answer: 1,
+      explain: "Ten folds of \\(500/10=50\\) observations each. In every round one fold is held out for scoring and the model is fitted on the remaining nine folds: \\(500-50=450\\) observations. Fitting on all 500 would score the model on data it has already seen (leakage); 50 is the scoring fold, not the fitting set; 495 would describe leave-five-out.",
+      subject: "data-science" },
+    { q: "Features are uniform on \\([0,1]^8\\). What side length must a sub-cube have for its expected share of the data to be 20%?",
+      choices: ["0.025", "0.200", "0.818", "0.447"],
+      answer: 2,
+      explain: "Expected share equals volume for uniform data, so \\(\\ell^8=0.2\\) and \\(\\ell=0.2^{1/8}=e^{(\\ln 0.2)/8}\\approx0.818\\) (verified numerically). The neighbourhood must span about 82% of every feature's range to hold a fifth of the data — the curse of dimensionality. 0.200 treats \\(p=1\\); 0.447 is \\(\\sqrt{0.2}\\), the two-dimensional answer; 0.025 divides 0.2 by 8.",
+      subject: "data-science" },
+    { q: "Training data: \\((0,1)\\) Default, \\((1,1)\\) Default, \\((2,0)\\) Repay, \\((3,3)\\) Repay. Using Euclidean distance, what does a 3-nearest-neighbour classifier predict for a query at \\((0,0)\\)?",
+      choices: ["Default, by a 2–1 vote", "Repay, by a 2–1 vote", "A tie — no prediction is possible", "Default, but only because k = 3 always favours the majority class"],
+      answer: 0,
+      explain: "Distances from \\((0,0)\\): to \\((0,1)\\), \\(\\sqrt{0+1}=1\\); to \\((1,1)\\), \\(\\sqrt{1+1}=\\sqrt2\\approx1.414\\); to \\((2,0)\\), \\(\\sqrt{4+0}=2\\); to \\((3,3)\\), \\(\\sqrt{9+9}=\\sqrt{18}\\approx4.243\\). The three nearest are Default, Default, Repay — a 2–1 vote for Default. With \\(k=3\\) and two classes a tie is impossible, and kNN votes among the nearest three points only, not the whole training set's majority.",
+      subject: "data-science" }
+  ]
+};

@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numerical optimisation in Python — EFDS Companion</title>
+<meta name="description" content="Gradient descent written from scratch with verified runs, step-size and conditioning failure cases, scipy.optimize.minimize unconstrained and constrained, reading Lagrange multipliers from the solver, a Kuhn–Tucker preview, and the portfolio problem solved by machine.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/optimisation/lesson-06-numerical-optimisation-python" data-page-title="Numerical optimisation in Python" data-crumbs="Foundation companion|foundation.html;Optimisation, unconstrained and constrained|content/foundation-companion/optimisation.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Numerical optimisation in Python</h1>
+
+<h2>Learning objective</h2>
+<p>Implement gradient descent from scratch and read its convergence diagnostics like an instrument panel; watch it fail in every classic way — step size too large, ill-conditioning, saddle stall, wrong basin — and know the cure for each; then hand the same problems to <code>scipy.optimize.minimize</code>, unconstrained and constrained, recover the Lagrange multipliers of <a href="lesson-05-lagrange-multipliers.html">lesson 5</a> from the solver, and meet the Kuhn–Tucker conditions that govern inequality constraints. Every run in this lesson has been executed and its output verified.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson applies two plan topics at once: <strong>python</strong> (loops, functions, f-strings, and NumPy/SciPy from your programming block) and <strong>optimisation</strong>/<strong>constrained-optimisation</strong> (every algorithm here is a mechanised version of lessons 1–5). It also closes a loop left deliberately open: <a href="lesson-04-convexity-global-optima.html">lesson 4</a>'s practice found a minimum characterised by \(2x + e^x = 0\), an equation with no closed-form solution — the kind of answer that only a numerical method can finish.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Beyond two or three variables, almost nothing in this degree is optimised by hand. Maximum-likelihood estimates in econometrics come out of quasi-Newton iterations; portfolio weights come out of quadratic-programming solvers; every neural network is trained by a gradient-descent variant taking millions of steps in millions of dimensions. Using these tools without understanding them is how the classic disasters happen — the "converged" flag accepted at a saddle point, the learning rate that silently diverges, the optimiser trusted on a non-convex problem it never had a hope of solving globally. This lesson builds the understanding at toy scale, where every failure can be induced on purpose and watched in a ten-line loop. It also completes the module's arc: lessons 1–5 taught you to <em>certify</em> answers (Hessians, convexity, multipliers); here theory and computation check each other — the analytic solution validates the code, and the code validates analytic work too messy to trust. That mutual-audit habit is the working method of every quantitative professional you will train to become.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../python.html">Python essentials</a> at level 2 or better — functions, loops, tuples, f-strings; NumPy arrays help for the SciPy half.</li>
+<li><a href="lesson-01-one-variable-routine.html">Lesson 1</a> and <a href="lesson-02-stationary-points-several-variables.html">lesson 2</a> — the analytic optima this lesson's runs are checked against.</li>
+<li><a href="lesson-04-convexity-global-optima.html">Lesson 4</a> — convex versus non-convex is the single most important word in any optimiser's job description.</li>
+<li><a href="lesson-05-lagrange-multipliers.html">Lesson 5</a> — the constrained examples and their multipliers, recomputed here by machine.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-optimisation-l06"></div>
+
+<h2>Intuitive explanation</h2>
+<p>You are on a hillside in thick fog, trying to reach the valley floor. You cannot see the valley — but you can feel the slope under your feet. The obvious strategy: face straight downhill, take a step, feel again, repeat. That is gradient descent, whole and entire. The gradient \(\nabla f\) points steepest-uphill (the multivariable page's central fact), so \(-\nabla f\) points steepest-downhill, and the update "new point = old point minus a step times the gradient" is the walk written in symbols.</p>
+<p>Everything interesting lives in the phrase <em>a step</em>. Steps too small and you shuffle for hours: progress per iteration shrinks with the slope, and flat valley floors take forever to cross. Steps too large and you overshoot the floor entirely, land on the opposite slope higher than you started, overshoot back — a zig-zag that can amplify into divergence. Worse, real valleys are rarely round bowls: a long narrow gorge (steep across, gentle along) forces a step size small enough for the steep direction, condemning the gentle direction to a crawl — the <em>conditioning</em> problem, and the reason the professionals' methods (Newton, BFGS) rescale the landscape before stepping. And the fog never lifts: you know the slope <em>here</em>, never the map. Reach flat ground and you know you are at <em>a</em> flat point — the fog cannot tell a valley floor from a mountain pass, nor your valley from a deeper one over the ridge. Every safeguard in this lesson (gradient checks, diagnostics, multiple starts, convexity arguments) exists because of the fog.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Gradient descent.</strong> Given \(f\) with gradient \(\nabla f\), a starting point \(\mathbf{x}_0\) and a <em>learning rate</em> (step size) \(\eta &gt; 0\), iterate</p>
+$$\mathbf{x}_{k+1} = \mathbf{x}_k - \eta\,\nabla f(\mathbf{x}_k)$$
+<p>until a <em>stopping rule</em> fires — typically \(\lVert \nabla f(\mathbf{x}_k) \rVert &lt; \text{tol}\) (gradient norm below tolerance) or \(k\) reaching a maximum iteration count. Report which rule fired: they mean different things.</p>
+<p><strong>Convergence factor on quadratics.</strong> For \(f(x) = \tfrac{a}{2}x^2\) (curvature \(a &gt; 0\)), the update is \(x_{k+1} = x_k - \eta a x_k = (1 - \eta a)\,x_k\): each step multiplies the error by the constant factor \(1 - \eta a\). Convergence iff \(\lvert 1 - \eta a \rvert &lt; 1\), i.e. \(0 &lt; \eta &lt; \tfrac{2}{a}\); the factor is \(0\) (one-step convergence) at \(\eta = \tfrac1a\), and negative (sign-flipping zig-zag) beyond that. With several independent directions of curvatures \(a_1, \dots, a_n\), each direction contracts by its own \(1 - \eta a_i\), so a single \(\eta\) must satisfy \(\eta &lt; 2/a_{\max}\) while the slowest direction crawls at factor \(1 - \eta a_{\min}\) — ill-conditioning quantified.</p>
+<p><strong>Kuhn–Tucker (KKT) conditions — preview.</strong> For minimising \(f\) subject to inequality constraints \(g_j(\mathbf{x}) \leq b_j\), at a well-behaved optimum there exist multipliers \(\mu_j\) with: <em>stationarity</em> \(\nabla f = -\sum_j \mu_j \nabla g_j\); <em>feasibility</em>; <em>sign condition</em> \(\mu_j \geq 0\); and <em>complementary slackness</em> \(\mu_j\,(g_j - b_j) = 0\) — each constraint is either binding (may have \(\mu_j &gt; 0\)) or slack (must have \(\mu_j = 0\)). Lesson 5's corner solutions were KKT in action; solvers implement it wholesale.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Go numerical when the FOC system has no closed form (\(2x + e^x = 0\)), when dimensions multiply beyond hand algebra (a 50-asset portfolio), or when a model will be re-solved hundreds of times with different data. Write your <em>own</em> loop when the goal is understanding or diagnosis — a hand-rolled gradient descent is ten lines and shows you everything it does. Call <code>scipy.optimize.minimize</code> when the goal is the answer: its quasi-Newton methods fix the conditioning problem automatically, and its constrained methods speak lesson 5's language of multipliers. Whichever you use, the non-negotiable habit is <em>validation against theory</em>: an analytic special case, a convexity classification (is a unique global optimum even on offer?), and — for constrained problems — an envelope check that the reported multiplier prices the constraint correctly.</p>
+
+<h2>Formula / method — the numerical optimiser's checklist</h2>
+<div class="box method">
+<ol>
+<li><strong>Write \(f\) and \(\nabla f\) as functions, and test the gradient</strong> against central finite differences \(\bigl(f(x + h) - f(x - h)\bigr)/2h\) at a random point before any optimisation. A wrong gradient is the most common bug in this entire field, and it produces plausible-looking nonsense rather than errors.</li>
+<li><strong>Classify the problem first</strong> (lesson 4): convex — any minimum found is the global one; non-convex — plan for multiple starts and basin-dependence from the outset.</li>
+<li><strong>Choose \(\eta\) from curvature</strong> where known (\(\eta &lt; 2/a_{\max}\) for quadratics), otherwise start small and increase until progress stalls or diverges, then back off.</li>
+<li><strong>Log the panel every few iterations:</strong> \(k\), \(\mathbf{x}_k\), \(f(\mathbf{x}_k)\), \(\lVert \nabla f \rVert\). \(f\) should fall monotonically for small \(\eta\); \(\lVert \nabla f \rVert\) should shrink towards tolerance.</li>
+<li><strong>Stop and report which rule fired.</strong> Gradient-tolerance: a stationary point (candidate, not verdict). Iteration cap: no conclusion — do not report the last iterate as an optimum.</li>
+<li><strong>Diagnose by symptom:</strong> \(f\) rising → \(\eta\) too large or a sign bug; \(f\) crawling with sign-flipping iterates → zig-zag, reduce \(\eta\); tiny gradient far from any expected optimum → possible saddle, perturb and continue; different starts → different endpoints → non-convex, report all basins found.</li>
+<li><strong>Validate:</strong> compare with analytic answers where they exist; for constrained runs, nudge the constraint constant, re-solve and check the change in optimal value against the reported multiplier (the envelope test — more trustworthy than memorising any solver's sign convention).</li>
+</ol>
+</div>
+
+<h2>Simple example — gradient descent from scratch, instrumented</h2>
+<p>The test bed is \(f(x, y) = x^2 + 10y^2\): a convex quadratic (lesson 4 licence: any minimum is global) with its minimum at the origin — but deliberately <em>ill-conditioned</em>, ten times steeper in \(y\) than in \(x\) (curvatures \(a_x = 2\), \(a_y = 20\)). The code is pure Python — no libraries — and prints the instrument panel of the method box.</p>
+<pre><code># Gradient descent on f(x, y) = x^2 + 10y^2  -- minimum at (0, 0)
+def f(x, y):
+    return x**2 + 10*y**2
+
+def grad(x, y):                      # analytic gradient (f_x, f_y)
+    return 2*x, 20*y
+
+x, y = 5.0, 2.0                      # starting point
+eta = 0.09                           # learning rate (step size)
+
+print(f"{'k':&gt;3} {'x':&gt;10} {'y':&gt;10} {'f(x,y)':&gt;12} {'|grad|':&gt;10}")
+for k in range(61):
+    gx, gy = grad(x, y)
+    gnorm = (gx**2 + gy**2) ** 0.5
+    if k &lt;= 3 or k % 10 == 0:
+        print(f"{k:&gt;3} {x:&gt;10.5f} {y:&gt;10.5f} {f(x, y):&gt;12.6f} {gnorm:&gt;10.5f}")
+    x, y = x - eta*gx, y - eta*gy    # the descent step
+</code></pre>
+<pre class="expected-output">  k          x          y       f(x,y)     |grad|
+  0    5.00000    2.00000    65.000000   41.23106
+  1    4.10000   -1.60000    42.410000   33.03392
+  2    3.36200    1.28000    27.687044   26.46832
+  3    2.75684   -1.02400    18.085927   21.20922
+ 10    0.68724    0.21475     0.933468    4.50954
+ 20    0.09446    0.02306     0.014240    0.49836
+ 30    0.01298    0.00248     0.000230    0.05591
+ 40    0.00178    0.00027     0.000004    0.00640
+ 50    0.00025    0.00003     0.000000    0.00075
+ 60    0.00003    0.00000     0.000000    0.00009</pre>
+<p><em>Read the panel with the convergence-factor formula.</em> The two directions decouple: \(x_{k+1} = (1 - 2\eta)x_k = 0.82\,x_k\) and \(y_{k+1} = (1 - 20\eta)y_k = -0.8\,y_k\). Both factors have modulus below 1, so both coordinates shrink geometrically — but watch \(y\) in rows 1–3 <em>flip sign every step</em>: its factor is negative, the zig-zag across the steep gorge wall, while \(x\) glides down smoothly at \(0.82\) per step. Check row 10 against theory: \(x_{10} = 5 \times 0.82^{10} = 0.68724\) ✓ and \(y_{10} = 2 \times (-0.8)^{10} = 0.21475\) ✓ — the code and the algebra audit each other, which is the whole discipline of this lesson in miniature. By iteration 60 the gradient norm has fallen from 41 to 0.00009: the tolerance rule would fire, and since \(f\) is convex, "stationary point found" upgrades to "global minimum found".</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>By hand: run two iterations of gradient descent on \(f(x) = x^2\) with \(\eta = 0.25\), starting at \(x_0 = 4\). Which contraction factor are you observing?</p>
+<details><summary>Check your answer</summary><div>
+<p>Gradient: \(f'(x) = 2x\). Step 1: \(x_1 = 4 - 0.25 \times 2 \times 4 = 4 - 2 = 2\). Step 2: \(x_2 = 2 - 0.25 \times 2 \times 2 = 2 - 1 = 1\).</p>
+<p>Each iterate is half the last: factor \(1 - \eta a = 1 - 0.25 \times 2 = 0.5\), exactly as the quadratic formula predicts. (At \(\eta = 0.5\) the factor would be \(0\) — convergence in a single step; at \(\eta = 1\) it would be \(-1\), oscillating forever between \(4\) and \(-4\).)</p>
+</div></details>
+</div>
+
+<h2>Failure one — the step size that diverges, live</h2>
+<p>The steep direction has curvature \(a_y = 20\), so the stability bound is \(\eta &lt; 2/20 = 0.1\). Cross it — \(\eta = 0.11\) — and the factor becomes \(1 - 20 \times 0.11 = -1.2\): every step <em>amplifies</em> \(y\) by 20% while still flipping its sign.</p>
+<pre><code>def grad(x, y):
+    return 2*x, 20*y
+
+x, y = 5.0, 2.0
+eta = 0.11                           # too large for the steep direction
+for k in range(8):
+    print(f"k={k}  y={y:&gt;12.4f}")
+    gx, gy = grad(x, y)
+    x, y = x - eta*gx, y - eta*gy
+</code></pre>
+<pre class="expected-output">k=0  y=      2.0000
+k=1  y=     -2.4000
+k=2  y=      2.8800
+k=3  y=     -3.4560
+k=4  y=      4.1472
+k=5  y=     -4.9766
+k=6  y=      5.9720
+k=7  y=     -7.1664</pre>
+<p>Growing, alternating iterates on a perfectly convex bowl: divergence is a property of the <em>algorithm's tuning</em>, not of the problem. Note the treachery of the boundary case: at \(\eta = 0.1\) exactly, \(y\) oscillates between \(\pm 2\) forever, and \(x\) still converges — a run that looks half-healthy in the panel. Diagnostics, not hope: if \(f\) ever rises from one iteration to the next, the step is too large (or the gradient has a bug), full stop.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Verify row \(k=3\) of the divergence run by hand: starting from \(y_0 = 2\) with factor \(-1.2\) per step, what is \(y_3\)?</p>
+<details><summary>Check your answer</summary><div>
+<p>\(y_3 = 2 \times (-1.2)^3 = 2 \times (-1.728) = -3.456\) ✓ — matching the printed \(-3.4560\). The general law is \(y_k = y_0\,(1 - \eta a)^k\); with \(\lvert 1 - \eta a\rvert = 1.2 &gt; 1\) the modulus grows without bound, and after 60 steps it would exceed \(2 \times 1.2^{60} \approx 1.1 \times 10^5\). One parameter separates this from the convergent run: \(\eta\) moved from \(0.09\) to \(0.11\), across the threshold \(2/a_{\max} = 0.1\).</p>
+</div></details>
+</div>
+
+<h2>Small task — map the step-size landscape</h2>
+<p>Take the simple example's code and run it for \(\eta \in \{0.005,\ 0.02,\ 0.05,\ 0.09,\ 0.099\}\) (60 iterations each, printing only the final \(x\) and \(y\)). Before running, predict from the factors \(1 - 2\eta\) and \(1 - 20\eta\) which \(\eta\) converges fastest overall, and which coordinate is the bottleneck in each case. The runner below is live — edit and re-run.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="12">def grad(x, y):
+    return 2*x, 20*y
+
+for eta in [0.005, 0.02, 0.05, 0.09, 0.099]:
+    x, y = 5.0, 2.0
+    for _ in range(60):
+        gx, gy = grad(x, y)
+        x, y = x - eta*gx, y - eta*gy
+    print(f"eta = {eta:&lt;6} after 60 steps: x = {x:&gt;10.6f}, y = {y:&gt;12.2e}, "
+          f"factors (1-2*eta, 1-20*eta) = ({1-2*eta:.3f}, {1-20*eta:.3f})")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<details class="solution"><summary>Solution and discussion</summary>
+<pre class="expected-output">eta = 0.005  after 60 steps: x =   2.735783, y =     3.59e-03, factors (1-2*eta, 1-20*eta) = (0.990, 0.900)
+eta = 0.02   after 60 steps: x =   0.431762, y =     9.77e-14, factors (1-2*eta, 1-20*eta) = (0.960, 0.600)
+eta = 0.05   after 60 steps: x =   0.008985, y =     0.00e+00, factors (1-2*eta, 1-20*eta) = (0.900, 0.000)
+eta = 0.09   after 60 steps: x =   0.000034, y =     3.06e-06, factors (1-2*eta, 1-20*eta) = (0.820, -0.800)
+eta = 0.099  after 60 steps: x =   0.000009, y =     5.95e-01, factors (1-2*eta, 1-20*eta) = (0.802, -0.980)</pre>
+<p><em>Reading it.</em> At tiny \(\eta = 0.005\) both factors are near 1 and \(x\) has barely moved after 60 steps (2.74 of the original 5). At \(\eta = 0.05\) the \(y\)-factor is exactly 0 — \(y\) reaches the optimum in ONE step — but \(x\) still crawls at 0.9 per step. At \(\eta = 0.09\), \(x\) contracts fastest (0.82) and \(y\) zig-zags but shrinks: the best overall of the five. At \(\eta = 0.099\) the \(y\)-factor is \(-0.98\): still convergent, but so slowly that \(y\) has only fallen from 2 to 0.595 in 60 steps — <em>worse than \(\eta = 0.02\)</em> despite being "faster" for \(x\). Moral: one \(\eta\) must serve every direction, so the curvature ratio \(a_{\max}/a_{\min}\) (the <em>condition number</em>, here 10) caps how well any single step size can do — the geometric reason Newton-type methods, which rescale each direction by its own curvature, dominate plain gradient descent on badly conditioned problems.</p>
+</details>
+
+<div class="full-only">
+<h2>Intermediate example — two basins and a saddle: descent on a non-convex surface</h2>
+<p>Lesson 3's intermediate example dissected \(f(x, y) = x^4 + y^2 - 4xy\): two global minima at \(\pm(\sqrt2,\, 2\sqrt2)\) with \(f = -4\), and a saddle at the origin — two basins and a mountain pass. It was flagged then as the shape that defeats naive gradient descent; time to watch.</p>
+<p>First, the checklist's step 1 — <em>test the gradient</em>. Analytic: \(\nabla f = (4x^3 - 4y,\ 2y - 4x)\). At the arbitrary point \((1.7, -0.6)\):</p>
+<pre><code>def f(x, y):
+    return x**4 + y**2 - 4*x*y
+
+def grad(x, y):
+    return 4*x**3 - 4*y, 2*y - 4*x
+
+x, y, h = 1.7, -0.6, 1e-6
+fd_x = (f(x + h, y) - f(x - h, y)) / (2*h)
+fd_y = (f(x, y + h) - f(x, y - h)) / (2*h)
+gx, gy = grad(x, y)
+print(f"analytic ({gx:.6f}, {gy:.6f})  vs  finite difference ({fd_x:.6f}, {fd_y:.6f})")
+</code></pre>
+<pre class="expected-output">analytic (22.052000, -8.000000)  vs  finite difference (22.052000, -8.000000)</pre>
+<p>Agreement to six decimals: the gradient is trustworthy. Now descend from four starting points:</p>
+<pre><code>def descend(x, y, eta=0.02, steps=500):
+    for _ in range(steps):
+        gx, gy = grad(x, y)
+        x, y = x - eta*gx, y - eta*gy
+    gx, gy = grad(x, y)
+    gnorm = (gx**2 + gy**2) ** 0.5
+    return x, y, f(x, y), gnorm
+
+for start in [(3.0, 0.0), (-3.0, 0.0), (0.1, -0.1), (0.0, 0.0)]:
+    x, y, val, gn = descend(*start)
+    print(f"start {start}:  end ({x:&gt;8.5f}, {y:&gt;8.5f})  f = {val:&gt;8.5f}  |grad| = {gn:.2e}")
+</code></pre>
+<pre class="expected-output">start (3.0, 0.0):  end ( 1.41421,  2.82842)  f = -4.00000  |grad| = 9.97e-06
+start (-3.0, 0.0):  end (-1.41421, -2.82842)  f = -4.00000  |grad| = 9.97e-06
+start (0.1, -0.1):  end ( 1.41421,  2.82839)  f = -4.00000  |grad| = 5.02e-05
+start (0.0, 0.0):  end ( 0.00000,  0.00000)  f =  0.00000  |grad| = 0.00e+00</pre>
+<p><em>Three lessons in four rows.</em> (1) <strong>Basin-dependence:</strong> the first two starts converge to <em>different</em> minima — each rolls down its own side of the pass, and gradient descent reports whichever it reaches with identical confidence. Here the two basins tie at \(f = -4\) by symmetry; in general they do not, and a single run can hand you the worse one with a straight face. (2) <strong>The saddle trap:</strong> started exactly at \((0, 0)\), the gradient is exactly zero, the update moves nowhere, and after 500 iterations the run terminates with \(\lvert\nabla f\rvert = 0\) — a flawless-looking convergence report at a point that is not a minimum at all (lesson 3's \(D &lt; 0\) certifies the saddle). The stopping rule detects stationarity, never optimality. (3) <strong>The cure is cheap:</strong> start three, even from the barely-perturbed \((0.1, -0.1)\), escapes the saddle and finds a true minimum. Multiple starts — a handful of random initial points, best result kept — are the standard, unglamorous defence, and the third row is why perturbation works: a saddle repels along its downhill directions, so almost every neighbouring point flows away from it. Validation closes the run: the analytic minima are \((\pm 1.41421, \pm 2.82843)\) with \(f = -4\) — matched to five figures.</p>
+
+<h2>Medium task — descend a certified-convex surface</h2>
+<p>Lesson 4's intermediate example proved \(f(x, y) = x^2 - xy + y^2 - 3y\) strictly convex with unique global minimum \((1, 2)\), \(f = -3\). Write gradient descent for it (derive \(\nabla f\) by hand first), run from the deliberately remote start \((-4, 6)\) with \(\eta = 0.2\), print the panel every 20 iterations up to 100, and confirm both the endpoint and — because the problem is convex — that no multi-start insurance is needed.</p>
+<details class="solution"><summary>Solution</summary>
+<pre><code>def f(x, y):
+    return x*x - x*y + y*y - 3*y
+
+def grad(x, y):                       # f_x = 2x - y,  f_y = -x + 2y - 3
+    return 2*x - y, -x + 2*y - 3
+
+x, y = -4.0, 6.0
+eta = 0.2
+for k in range(101):
+    gx, gy = grad(x, y)
+    if k % 20 == 0:
+        gn = (gx*gx + gy*gy) ** 0.5
+        print(f"k={k:&gt;3}  ({x:&gt;8.5f}, {y:&gt;8.5f})  f = {f(x, y):&gt;9.5f}  |grad| = {gn:.2e}")
+    x, y = x - eta*gx, y - eta*gy
+</code></pre>
+<pre class="expected-output">k=  0  (-4.00000,  6.00000)  f =  58.00000  |grad| = 1.91e+01
+k= 20  ( 0.99424,  1.99424)  f =  -2.99997  |grad| = 8.15e-03
+k= 40  ( 0.99993,  1.99993)  f =  -3.00000  |grad| = 9.40e-05
+k= 60  ( 1.00000,  2.00000)  f =  -3.00000  |grad| = 1.08e-06
+k= 80  ( 1.00000,  2.00000)  f =  -3.00000  |grad| = 1.25e-08
+k=100  ( 1.00000,  2.00000)  f =  -3.00000  |grad| = 1.44e-10</pre>
+<p><em>Notes.</em> The endpoint matches lesson 4's analytic \((1, 2)\), \(f = -3\) exactly, and \(f\) falls monotonically throughout — the healthy-run signature. The gradient norm shrinks by roughly a constant factor per 20 iterations (about \(10^{-2}\) each block): geometric convergence, as the quadratic theory predicts. Because lesson 4 certified strict convexity <em>before</em> the run, this single trajectory settles the global question — the entire practical payoff of the convexity chapter in one line of reasoning.</p>
+</details>
+
+<h2>Difficult example — <code>scipy.optimize.minimize</code>, and reading multipliers from the solver</h2>
+<p>Hand-rolled loops are for understanding; production work calls the library. (The two blocks below need NumPy and SciPy — run them on your own machine; the in-page runner ships pure Python only.) First, the two-basin function again, by BFGS — a quasi-Newton method that builds its own curvature estimate as it goes, fixing the conditioning problem automatically:</p>
+<pre><code>import numpy as np
+from scipy.optimize import minimize
+
+def f(w):
+    x, y = w
+    return x**4 + y**2 - 4*x*y
+
+def grad(w):
+    x, y = w
+    return np.array([4*x**3 - 4*y, 2*y - 4*x])
+
+for start in [(3.0, 0.0), (-3.0, 0.0)]:
+    res = minimize(f, x0=np.array(start), jac=grad, method="BFGS")
+    print(f"start {start}: x* = {np.round(res.x, 5)}, f* = {res.fun:.5f}, "
+          f"iterations = {res.nit}, converged = {res.success}")
+</code></pre>
+<pre class="expected-output">start (3.0, 0.0): x* = [1.41421 2.82843], f* = -4.00000, iterations = 10, converged = True
+start (-3.0, 0.0): x* = [-1.41421 -2.82843], f* = -4.00000, iterations = 10, converged = True</pre>
+<p>Ten iterations where our loop took hundreds — but the basin-dependence is untouched: BFGS is a better <em>local</em> descender, not a global searcher, and each start still finds only its own minimum. No library flag repeals non-convexity. (Last digits of any SciPy output may vary slightly across versions; the physics will not.)</p>
+<p>Now constrained: the hub's consumer problem — maximise \(U = xy\) subject to \(2x + 5y = 100\), known answer \((25, 10)\) with \(\lambda = 5\). SciPy minimises, so we minimise \(-U\), and the <code>trust-constr</code> method reports Lagrange multipliers in <code>res.v</code>:</p>
+<pre><code>import numpy as np
+from scipy.optimize import minimize, LinearConstraint
+
+def neg_utility(z):          # maximise U = xy  &lt;=&gt;  minimise -xy
+    x, y = z
+    return -x * y
+
+budget = LinearConstraint([[2.0, 5.0]], lb=100.0, ub=100.0)   # 2x + 5y = 100
+
+res = minimize(neg_utility, x0=np.array([10.0, 10.0]),
+               method="trust-constr", constraints=[budget])
+
+x, y = res.x
+print(f"optimal bundle: x = {x:.4f}, y = {y:.4f}")
+print(f"utility U = xy = {x*y:.4f}")
+print(f"solver multiplier v = {res.v[0][0]:.4f}")
+</code></pre>
+<pre class="expected-output">optimal bundle: x = 25.0000, y = 10.0000
+utility U = xy = 250.0000
+solver multiplier v = 5.0000</pre>
+<p><em>The bundle matches the hub's algebra, and the reported multiplier is 5 — the marginal utility of income.</em> One warning made honestly: multiplier <em>sign conventions</em> differ across solvers, methods and problem formulations (we minimised \(-U\), and <code>trust-constr</code> happens to report the number so that it equals the utility problem's \(\lambda\) directly; in the portfolio run below the solver's sign is the mirror of lesson 5's convention). Never memorise a solver's convention — run the envelope test instead: nudge the constraint, re-solve, and let \(\Delta f^*/\Delta c\) tell you both magnitude and sign. The live runner below does exactly that with pure Python, using a 1-D search after substituting the budget:</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="16"># Trace U*(m) for U = xy subject to 2x + 5y = m, using only 1-D search.
+# Substitute the budget: y = (m - 2x)/5, so maximise h(x) = x(m - 2x)/5.
+
+def best_utility(m):
+    h = lambda x: x * (m - 2*x) / 5
+    lo, hi = 0.0, m / 2                 # feasible range for x
+    for _ in range(200):                # ternary search on a concave h
+        a = lo + (hi - lo) / 3
+        b = hi - (hi - lo) / 3
+        if h(a) &lt; h(b):
+            lo = a
+        else:
+            hi = b
+    x = (lo + hi) / 2
+    return h(x)
+
+u100 = best_utility(100)
+u101 = best_utility(101)
+print(f"U*(100) = {u100:.4f}")
+print(f"U*(101) = {u101:.4f}")
+print(f"gain from one extra pound = {u101 - u100:.4f}   (lambda = 5)")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<pre class="expected-output">U*(100) = 250.0000
+U*(101) = 255.0250
+gain from one extra pound = 5.0250   (lambda = 5)</pre>
+<p>The discrete gain \(5.025\) sits a whisker above \(\lambda = 5\) — the same second-order sliver the hub's envelope check found analytically (\(U^*(m) = m^2/40\), so the exact unit gain is \(\tfrac{201}{40} - 5 = 0.025\) above the derivative). Theory, solver and brute-force sweep all agree: that triangle of cross-checks is the professional standard of evidence.</p>
+
+<h2>Applied EFDS example — the portfolio problem by machine, and a Kuhn–Tucker preview</h2>
+<p>Lesson 5's stylised Markowitz problem — minimise \(2w_1^2 + 4w_2^2 + 4w_3^2\) subject to full investment and a 12% target, hand-solved to \(w = (\tfrac12, \tfrac34, -\tfrac14)\), variance 3, multipliers \(\lambda = -6\), \(\mu = 1\) — now goes to the solver:</p>
+<pre><code>import numpy as np
+from scipy.optimize import minimize, LinearConstraint
+
+Sigma = np.diag([2.0, 4.0, 4.0])          # stylised covariance (uncorrelated)
+mu = np.array([8.0, 12.0, 4.0])           # expected returns, %
+
+def variance(w):
+    return w @ Sigma @ w
+
+cons = [LinearConstraint(np.ones(3), lb=1.0, ub=1.0),     # weights sum to 1
+        LinearConstraint(mu,         lb=12.0, ub=12.0)]   # target return 12%
+
+res = minimize(variance, x0=np.array([1/3, 1/3, 1/3]),
+               method="trust-constr", constraints=cons)
+
+print(f"weights w* = {np.round(res.x, 4)}")
+print(f"portfolio variance = {res.fun:.4f}")
+print(f"multiplier on budget constraint  = {res.v[0][0]:.4f}")
+print(f"multiplier on return constraint  = {res.v[1][0]:.4f}")
+</code></pre>
+<pre class="expected-output">weights w* = [ 0.5   0.75 -0.25]
+portfolio variance = 3.0000
+multiplier on budget constraint  = 6.0000
+multiplier on return constraint  = -1.0000</pre>
+<p><em>Weights and variance reproduce lesson 5 exactly — and the multipliers arrive sign-flipped:</em> the solver reports \((6, -1)\) where lesson 5's convention derived \((\lambda, \mu) = (-6, 1)\). Empirically, for this method the reported value equals \(-\partial f^*/\partial c\); the envelope test settles it in seconds (re-run with target 12.1: variance rises to about 3.101, so \(\partial V^*/\partial t \approx +1\), confirming the economic \(\mu = +1\) whatever the solver prints). This is not pedantry: a sign-flipped shadow price reverses "raising the target is costly" into "raising the target helps", and real reports have shipped with exactly that error.</p>
+<p>Now the Kuhn–Tucker layer. Real portfolios often ban shorting: add bounds \(w_i \geq 0\) — three inequality constraints — and re-solve:</p>
+<pre><code>res = minimize(variance, x0=np.array([1/3, 1/3, 1/3]),
+               method="trust-constr", constraints=cons,
+               bounds=[(0, None)] * 3)          # no shorting: w_i &gt;= 0
+
+print(f"weights w* = {np.round(res.x, 4)}")
+print(f"portfolio variance = {res.fun:.4f}")
+</code></pre>
+<pre class="expected-output">weights w* = [ 0.  1. -0.]
+portfolio variance = 4.0000</pre>
+<p><em>Read it with KKT eyes.</em> The unconstrained-sign optimum wanted \(w_3 = -\tfrac14\); banned from shorting, the solver pushes \(w_3\) to its bound — the constraint <em>binds</em> — and the only way left to reach a 12% return is everything in asset 2: \(w = (0, 1, 0)\), variance 4. (The printed <code>-0.</code> is a floating-point negative zero — numerically zero, cosmetically alarming, worth recognising.) Complementary slackness organises the whole story: the binding bounds on \(w_1\) and \(w_3\) may carry positive multipliers, the slack structure prices them, and the cost of the shorting ban is the variance difference \(4 - 3 = 1\) — regulation priced in risk units. This is lesson 5's corner-solution logic (the consumer who would love to sell a good she holds none of) industrialised: at a KKT optimum, every inequality is either slack with a zero multiplier or binding with a non-negative one, and solvers navigate those cases for you — provided you can audit what they did.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>In the no-shorting run, state which of the three bounds \(w_i \geq 0\) are binding and which are slack at \(w = (0, 1, 0)\), and what complementary slackness says about each bound's multiplier.</p>
+<details><summary>Check your answer</summary><div>
+<p>Bounds on \(w_1\) and \(w_3\) are <em>binding</em> (both weights sit at 0): their multipliers may be positive — each measures how much variance would fall per unit of permitted shorting/short-selling headroom on that asset. The bound on \(w_2\) is <em>slack</em> (\(w_2 = 1 &gt; 0\)): complementary slackness forces its multiplier to be exactly 0 — a constraint that does not bite carries no price. Note the equality constraints (full investment, target return) are a separate ledger: they always bind by construction and their multipliers may take either sign, as \(\lambda = -6\) demonstrated.</p>
+</div></details>
+</div>
+
+<h2>Challenge task — a correlated Markowitz problem, end to end</h2>
+<p>Realism upgrade: three assets with covariance matrix and expected returns</p>
+$$\Sigma = \begin{pmatrix} 0.04 &amp; 0.01 &amp; 0 \\ 0.01 &amp; 0.09 &amp; 0.002 \\ 0 &amp; 0.002 &amp; 0.01 \end{pmatrix}, \qquad \boldsymbol{\mu} = (0.08,\ 0.12,\ 0.04) .$$
+<p>(a) Verify \(\Sigma\) is positive definite via its eigenvalues — lesson 4's guarantee that the problem is convex and the answer global. (b) Find the minimum-variance portfolio with target return 9%, fully invested. (c) Raise the target to 11% and observe what happens to the weights. (d) Add a no-shorting rule at the 11% target (use <code>method="SLSQP"</code>, which pins bounds exactly) and price the ban. Validate every stage.</p>
+<details class="solution"><summary>Solution</summary>
+<pre><code>import numpy as np
+from scipy.optimize import minimize, LinearConstraint
+
+Sigma = np.array([[0.04, 0.01,  0.00],
+                  [0.01, 0.09,  0.002],
+                  [0.00, 0.002, 0.01]])
+mu = np.array([0.08, 0.12, 0.04])
+
+print("eigenvalues of Sigma:", np.round(np.linalg.eigvalsh(Sigma), 5))
+
+def variance(w):
+    return w @ Sigma @ w
+
+cons = [LinearConstraint(np.ones(3), lb=1.0, ub=1.0),
+        LinearConstraint(mu, lb=0.09, ub=0.09)]
+
+res = minimize(variance, x0=np.array([1/3, 1/3, 1/3]),
+               method="trust-constr", constraints=cons)
+w = res.x
+print(f"weights: {np.round(w, 4)}")
+print(f"variance: {res.fun:.6f}  (std dev {res.fun**0.5:.4f} = {100*res.fun**0.5:.2f}%)")
+print(f"return check: {mu @ w:.4f}")
+</code></pre>
+<pre class="expected-output">eigenvalues of Sigma: [0.00995 0.03808 0.09197]
+weights: [0.442 0.404 0.154]
+variance: 0.026561  (std dev 0.1630 = 16.30%)
+return check: 0.0900</pre>
+<p><em>(a)–(b).</em> All three eigenvalues are positive: \(\Sigma\) is positive definite, the variance is a strictly convex quadratic, and with linear constraints the solver's answer is <em>the</em> global optimum (lesson 4's licence, checked not assumed). At a 9% target all weights are positive — a no-shorting rule would be slack, changing nothing (run it with bounds to confirm: identical weights). Portfolio risk 16.30% versus 20% for asset 1 alone at a return only one point lower: correlated diversification still pays.</p>
+<p><em>(c) Target 11%.</em> Re-running with <code>lb=0.11, ub=0.11</code> gives weights \([0.5759,\ 0.5871,\ -0.1629]\) and variance \(0.050927\): the higher target now demands a short position in the low-return asset — lesson 5's stylised finding, reproduced with correlations.</p>
+<p><em>(d) No shorting at 11%.</em></p>
+<pre><code>cons11 = [{"type": "eq", "fun": lambda w: w.sum() - 1.0},
+          {"type": "eq", "fun": lambda w: mu @ w - 0.11}]
+res = minimize(variance, np.array([1/3, 1/3, 1/3]), method="SLSQP",
+               constraints=cons11, bounds=[(0, None)]*3)
+print(f"weights: {np.round(res.x, 4)}")
+print(f"variance: {res.fun:.6f}")
+</code></pre>
+<pre class="expected-output">weights: [0.25 0.75 0.  ]
+variance: 0.056875</pre>
+<p>The bound on \(w_3\) binds; the exact solution \((\tfrac14, \tfrac34, 0)\) can be recovered by hand from the two equality constraints alone once \(w_3 = 0\) is known (\(w_1 + w_2 = 1\) and \(0.08w_1 + 0.12w_2 = 0.11\) give \(w_2 = 0.75\)), and the analytic variance \(0.04(0.0625) + 0.09(0.5625) + 2(0.01)(0.25)(0.75) = 0.056875\) matches the solver to six decimals. Price of the shorting ban at the 11% target: \(0.056875 - 0.050927 = 0.005948\) variance units. A diagnostic footnote: <code>trust-constr</code> on the bounded problem returns \(w_3 \approx 5 \times 10^{-4}\), not exactly 0 — interior-point methods approach bounds asymptotically, while SLSQP's active-set strategy pins them. Knowing which solver family you are holding is part of reading its output.</p>
+</details>
+
+</div>
+
+<h2>Debugging task — the optimiser that climbs</h2>
+<p>A student wrote gradient descent for lesson 4's convex function \(f(x, y) = x^2 - xy + y^2 - 3y\) (global minimum \(-3\) at \((1,2)\)), and reports: "it runs without errors, but \(f\) keeps growing". Here is the code and its output. Find the bug, explain the behaviour, and fix it.</p>
+<pre><code>def f(x, y):
+    return x*x - x*y + y*y - 3*y
+
+def grad(x, y):
+    return 2*x - y, -x + 2*y - 3
+
+x, y = 0.0, 0.0
+eta = 0.2
+for k in range(6):
+    gx, gy = grad(x, y)
+    x, y = x + eta*gx, y + eta*gy
+    print(f"k={k}  ({x:.4f}, {y:.4f})  f = {f(x, y):.4f}")
+</code></pre>
+<pre class="expected-output">k=0  (0.0000, -0.6000)  f = 2.1600
+k=1  (0.1200, -1.4400)  f = 6.5808
+k=2  (0.4560, -2.6400)  f = 16.3014
+k=3  (1.1664, -4.3872)  f = 38.8868
+k=4  (2.5104, -6.9754)  f = 93.3948
+k=5  (4.9096, -10.8676)  f = 228.1675</pre>
+<details class="solution"><summary>Solution</summary>
+<p><em>The bug.</em> The update line reads <code>x, y = x + eta*gx, y + eta*gy</code> — a plus where the descent step needs a minus. The code performs gradient <em>ascent</em>: it walks straight uphill, and on a convex bowl (which has no ceiling) \(f\) grows without bound — no crash, no error message, output every iteration. Note the first move: from \((0,0)\), the gradient is \((0, -3)\), and the buggy update steps to \((0, -0.6)\) — <em>along</em> the gradient's direction. Mistake-pattern id: <code>code-syntax</code>, in its most expensive costume.</p>
+<p><em>The fix.</em></p>
+<pre><code>    x, y = x - eta*gx, y - eta*gy    # descent: minus the gradient</code></pre>
+<p>With the sign corrected, the same start and \(\eta\) converge to \((1.0000, 2.0000)\), \(f = -3.0000\) (the medium task shows the full panel from a different start).</p>
+<p><em>The general moral.</em> This bug cannot be caught by the gradient check (the gradient is correct) — it is caught by the <em>panel</em>: rule one of the diagnostics list is "\(f\) must fall; if it rises, stop and inspect". A monotonicity assertion (<code>if f_new &gt; f_old: raise RuntimeError("f increased")</code>) turns this silent disaster into a loud one on iteration 0, and costs one line.</p>
+</details>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Sign and update bugs that run silently.</strong> The descent step is \(\mathbf{x} \leftarrow \mathbf{x} - \eta \nabla f\): a flipped sign climbs (the debugging task), updating only one coordinate optimises a slice, and using \(f\) where \(\nabla f\) belongs walks in units of height rather than slope. None of these throws an error — Python cheerfully iterates nonsense. The defences are structural, not vigilance: verify the gradient by finite differences before the first run, assert that \(f\) decreases, and test on a problem whose answer you know analytically before touching the real one. Mistake-pattern id: <code>code-syntax</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Treating "converged" as "solved".</strong> A tiny gradient norm certifies a <em>stationary point</em>: the two-basin run terminated flawlessly at a saddle, and every non-convex problem can hand you the wrong basin with a clean bill of health. The word the solver's <code>success = True</code> flag actually earns is "stationary", upgraded to "global optimum" only by outside evidence: a convexity certificate (lesson 4), a Hessian check at the endpoint (lesson 3), or agreement across multiple starts. Constrained solvers add their own version — a multiplier quoted without a sign audit, when conventions differ by method and formulation. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>Both traps share a root: numerical output <em>looks</em> authoritative — five decimals, a success flag — and the mind grants it the finality that an algebraic derivation earns line by line. The <code>code-syntax</code> family thrives because optimisation loops fail by producing wrong numbers rather than exceptions; the self-detection habit is to make wrongness loud — finite-difference gradient checks as a fixed preamble, monotonicity assertions inside the loop, and a known-answer test problem as the first run of any new optimiser (the medium task exists to be exactly that for you). The <code>conditions-ignored</code> family is subtler because the missing conditions are mathematical, not computational: convexity was never established, the stationary point was never classified, the multiplier's convention was never audited. The reflex to install mirrors lesson 5's licence discipline — after every solver run, answer three questions in writing: <em>what kind of point is this</em> (gradient small? Hessian or convexity class?), <em>why do I believe it is global</em> (convex? multi-start agreement?), and <em>do the multipliers price correctly</em> (envelope nudge test)? Thirty seconds of audit per run; the alternative, in a portfolio or econometrics context, is shipping the wrong basin as advice.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>\(f\) and \(\nabla f\) coded; gradient verified against central finite differences at a random point.</li>
+<li>Problem classified before optimising: convex (one answer, any start) or non-convex (multiple starts, all basins logged).</li>
+<li>\(\eta\) below \(2/a_{\max}\) where curvature is known; otherwise found by trial from below.</li>
+<li>Panel logged: \(k\), \(\mathbf{x}\), \(f\), \(\lVert\nabla f\rVert\); \(f\) monotone falling or the run stops.</li>
+<li>Stopping rule reported: tolerance fired (stationary point) versus iteration cap (no conclusion).</li>
+<li>Endpoint classified: convexity licence, Hessian, or perturb-and-restart against saddles.</li>
+<li>Constrained runs: solver multipliers audited by the envelope nudge test; bounds checked for binding versus slack (complementary slackness).</li>
+<li>Everything validated against whatever analytic truth exists — special cases, symmetry, or lessons 1–5.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Gradient descent runs on \(f(x) = 5x^2\) with \(\eta = 0.15\) from \(x_0 = 2\). Find the contraction factor, compute \(x_1, x_2, x_3\) exactly, and describe the trajectory's character in one sentence.</li>
+<li>For \(f(x, y) = x^2 + 25y^2\): find the exact range of \(\eta\) for which gradient descent converges from any start, and explain why, at \(\eta\) chosen near the top of that range, the \(x\)-coordinate is the bottleneck — including its per-step factor at \(\eta = 0.038\).</li>
+<li>Solve by the KKT conditions, by hand: minimise \((x - 3)^2\) subject to (a) \(x \leq 2\); (b) \(x \leq 4\). In each case give the optimal \(x\), the multiplier \(\mu\), verify the sign and complementary-slackness conditions, and check the binding case's \(\mu\) with an envelope nudge to \(x \leq 2.1\).</li>
+<li>A colleague runs gradient descent once on the two-basin function \(x^4 + y^2 - 4xy\) from a start on the \(y\)-axis, gets \(\lvert\nabla f\rvert &lt; 10^{-8}\) after 400 iterations, and reports the endpoint as "the minimum". List every way this report can be wrong, and the cheapest safeguard against each.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>Factor.</em> \(f'(x) = 10x\), so the update is \(x_{k+1} = x_k - 0.15 \times 10 x_k = (1 - 1.5)x_k = -0.5\,x_k\): factor \(-\tfrac12\).</p>
+<p><em>Iterates.</em> \(x_1 = -0.5 \times 2 = -1\); \(x_2 = -0.5 \times (-1) = 0.5\); \(x_3 = -0.5 \times 0.5 = -0.25\).</p>
+<p><em>Character.</em> An oscillating but convergent trajectory: the iterates alternate sides of the minimum while halving in magnitude each step (modulus \(0.5 &lt; 1\)), because \(\eta = 0.15\) exceeds the smooth-glide value \(1/a = 0.1\) but stays below the divergence threshold \(2/a = 0.2\).</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>Convergence range.</em> Curvatures: \(a_x = 2\), \(a_y = 50\). The coordinates decouple with factors \(1 - 2\eta\) and \(1 - 50\eta\); both must have modulus below 1. For \(y\): \(0 &lt; \eta &lt; \tfrac{2}{50} = 0.04\). For \(x\): \(0 &lt; \eta &lt; 1\) — not binding. Exact range: \(0 &lt; \eta &lt; 0.04\), set by the steepest direction.</p>
+<p><em>The bottleneck.</em> With \(\eta\) capped at 0.04 by the \(y\)-direction, the \(x\)-factor can never fall below \(1 - 2 \times 0.04 = 0.92\): the shallow direction crawls. At \(\eta = 0.038\): \(x\)-factor \(= 1 - 0.076 = 0.924\) per step — about 9 iterations per halving of the error, since \(0.924^{9} \approx 0.49\) — while the \(y\)-factor is \(1 - 1.9 = -0.9\), zig-zagging but faster. The condition number \(a_{\max}/a_{\min} = 25\) is the villain: no single \(\eta\) serves both directions well, which is what quasi-Newton methods repair by rescaling each direction by its own curvature.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>Set-up.</em> Minimise \(f(x) = (x-3)^2\) subject to \(g(x) = x - b \leq 0\). KKT: stationarity \(f'(x) + \mu g'(x) = 2(x - 3) + \mu = 0\); feasibility \(x \leq b\); sign \(\mu \geq 0\); complementary slackness \(\mu (x - b) = 0\).</p>
+<p><em>(a) \(b = 2\): the constraint binds.</em> Try the unconstrained minimum \(x = 3\): infeasible (\(3 &gt; 2\)). So the constraint must bind: \(x = 2\), and stationarity gives \(\mu = -2(2 - 3) = 2\). Check: \(\mu = 2 \geq 0\) ✓; complementary slackness \(2 \times (2 - 2) = 0\) ✓. Optimum \(x = 2\), value \(1\), multiplier \(2\).</p>
+<p><em>(b) \(b = 4\): the constraint is slack.</em> The unconstrained minimum \(x = 3\) is feasible (\(3 \leq 4\)), so it stands; slackness (\(x - 4 = -1 \neq 0\)) forces \(\mu = 0\), and stationarity \(2(3-3) + 0 = 0\) ✓. Optimum \(x = 3\), value \(0\), multiplier \(0\) — the constraint costs nothing, and its zero price says so.</p>
+<p><em>Envelope nudge for (a).</em> Relax to \(x \leq 2.1\): new optimum \(x = 2.1\), value \((2.1 - 3)^2 = 0.81\), an improvement of \(1 - 0.81 = 0.19 \approx \mu \times 0.1 = 0.2\) ✓ (the 0.01 gap is the usual second-order sliver). The multiplier prices the bound: each unit of relaxation is worth about 2 units of objective at the margin.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>Failure modes of the report.</em> (1) <strong>Saddle:</strong> a start exactly on the \(y\)-axis with \(x_0 = 0\) — in particular \((0, y_0)\) descending to \((0,0)\) — can terminate at the origin, where the gradient vanishes but \(D = -16 &lt; 0\) (lesson 3): a saddle reported as a minimum. Safeguard: classify the endpoint (Hessian check) or restart from a small perturbation — pennies to run. (2) <strong>Wrong basin:</strong> even reaching a genuine minimum, the function has two, at \(\pm(\sqrt2, 2\sqrt2)\); here they tie at \(-4\) by symmetry, but the colleague's report is right by luck, not by method — on a non-symmetric objective the same procedure ships the worse basin. Safeguard: multiple random starts, report all endpoints found. (3) <strong>"Converged" ≠ "optimal":</strong> the tolerance certifies stationarity only; the report's wording should be "a stationary point, classified as follows", never bare "the minimum". Safeguard: the three-question audit — what kind of point, why global, (if constrained) do multipliers price correctly. (4) Housekeeping risks behind any such run: an unverified gradient and an iteration-capped stop mislabelled as convergence — both excluded by the checklist's first and fifth lines, neither excludable after the fact.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-optimisation" data-subject="programming">
+<script type="application/json">
+{
+  "id": "fc-optimisation-l06-check",
+  "title": "Confidence check: numerical optimisation in Python",
+  "questions": [
+    { "type": "mc",
+      "q": "Predict the output: x = 4.0, then the update x = x - 0.25*(2*x) runs exactly three times. What is x?",
+      "choices": ["0.5", "1.0", "0.0", "4.0"],
+      "answer": 0,
+      "patterns": [null, "wrong-limits", "conditions-ignored", "code-syntax"],
+      "explain": "The update is gradient descent on \\(f(x) = x^2\\) with \\(\\eta = 0.25\\): \\(x \\leftarrow x - 0.25 \\times 2x = 0.5x\\), halving each time. Three halvings: \\(4 \\to 2 \\to 1 \\to 0.5\\). Answering 1.0 runs the loop only twice (off-by-one); 0.0 assumes the method lands exactly on the optimum (it converges geometrically, never arriving in finite steps unless the factor is 0); 4.0 assumes x never changes." },
+    { "type": "mc",
+      "q": "A gradient-descent loop on a convex function runs without errors but \\(f\\) increases every iteration. The most likely cause is:",
+      "choices": ["The update uses \\(+\\,\\eta\\nabla f\\) instead of \\(-\\,\\eta\\nabla f\\) (or the step size is far too large) \u2014 either way, the panel rule 'f must fall' has caught a real bug", "The function has no minimum", "Python's floating point is too imprecise for optimisation", "The loop needs more iterations"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "wrong-limits"],
+      "explain": "A plus-signed update is gradient ASCENT \u2014 it climbs, monotonically, forever on a convex bowl \u2014 and an over-large \\(\\eta\\) overshoots so far each step that \\(f\\) grows despite stepping 'downhill'. Both are caught instantly by asserting that \\(f\\) decreases. A convex function can lack a minimum, but that produces decreasing-forever behaviour, not increasing; floating point noise is orders of magnitude below this signal; and more iterations of a rising trajectory produce a bigger number, not a fix." },
+    { "type": "numeric",
+      "q": "For gradient descent on \\(f(y) = 10y^2\\) (curvature \\(a = 20\\)), what is the largest learning rate \\(\\eta\\) below which the iteration converges?",
+      "answer": 0.1, "tolerance": 0.001,
+      "pattern": "units-scaling",
+      "explain": "The update multiplies \\(y\\) by \\(1 - \\eta a = 1 - 20\\eta\\) each step; convergence needs \\(|1 - 20\\eta| < 1\\), i.e. \\(0 < \\eta < 2/20 = 0.1\\). At \\(\\eta = 0.1\\) exactly the factor is \\(-1\\): permanent oscillation between \\(\\pm y_0\\); beyond it, divergence \u2014 the lesson's \\(\\eta = 0.11\\) run grew 20% per step. A common slip is using \\(2/a\\) with \\(a = 10\\) (the coefficient) instead of \\(a = 20\\) (the second derivative)." },
+    { "type": "mc",
+      "q": "A run terminates with \\(\\lVert\\nabla f\\rVert < 10^{-9}\\) and success = True. What has been established?",
+      "choices": ["Only that the endpoint is (numerically) a stationary point \u2014 it could still be a saddle, or a local minimum in the wrong basin; classification and globality need separate evidence", "The global minimum has been found", "The function is convex", "At least a local minimum has been found"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "conditions-ignored", "conditions-ignored"],
+      "explain": "The tolerance rule tests the gradient, and saddles pass that test perfectly: the two-basin demonstration terminated at the saddle \\((0,0)\\) with gradient exactly zero. Globality additionally needs a convexity certificate or multi-start agreement \u2014 the solver cannot supply either, and running an optimiser reveals nothing about convexity. Even 'local minimum' is unearned without classifying the endpoint (Hessian test): stationary is all the flag means." },
+    { "type": "mc",
+      "q": "Adding no-shorting bounds \\(w_i \\geq 0\\) to the stylised portfolio problem moved the optimum from \\(w = (0.5, 0.75, -0.25)\\), variance 3, to \\(w = (0, 1, 0)\\), variance 4. Which reading is correct?",
+      "choices": ["The bounds on \\(w_1\\) and \\(w_3\\) bind at the new optimum; by complementary slackness the slack bound on \\(w_2\\) has a zero multiplier, and the shorting ban's cost is 1 unit of variance", "The solver failed, because the variance increased", "The return constraint became slack, so its multiplier is now zero", "Binding bounds mean the problem has no solution"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "probability-misinterpretation"],
+      "explain": "Adding constraints can only worsen (or leave equal) the optimal value \u2014 the variance rise from 3 to 4 is the constraint doing its job, priced exactly: banning the short costs 1 variance unit. KKT organises the endpoint: \\(w_1 = 0\\) and \\(w_3 = 0\\) sit on their bounds (binding, multipliers may be positive), \\(w_2 = 1 > 0\\) is interior to its bound (slack, multiplier exactly 0). The return constraint still holds with equality \u2014 \\(8(0) + 12(1) + 4(0) = 12\\) \u2014 and equality constraints bind by construction; a binding bound is a normal feature of a solved problem, not a failure." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Gradient descent iterates 'step against the gradient, scaled by a learning rate'. On quadratics the mathematics is exact: each curvature direction contracts by \(1 - \eta a\), so you need \(\eta\) below \(2\) over the largest curvature, and the ratio of largest to smallest curvature — the condition number — dictates how slowly the flattest direction converges; quasi-Newton methods like BFGS fix that by rescaling with an estimated Hessian. The diagnostics matter as much as the update: verify the gradient by finite differences, insist \(f\) falls monotonically, and remember that a small gradient norm certifies a stationary point, not a minimum — saddles pass the test, and non-convex problems make the answer start-dependent, so you classify the endpoint and use multiple starts. For constrained problems, solvers implement the Kuhn–Tucker conditions — binding constraints can carry positive multipliers, slack ones must carry zero — and they report Lagrange multipliers whose sign convention you should audit with an envelope test: nudge the constraint, re-solve, compare. In finance that is how you read a no-shorting rule's cost straight off a portfolio optimiser."</p>
+
+<h2>Project connection</h2>
+<p>The <strong>portfolio optimisation</strong> project on the <a href="../../../projects.html">projects page</a> is this lesson at production scale: the challenge task's correlated three-asset problem grown to a real covariance matrix estimated from data, with the same <code>LinearConstraint</code> pattern, the same no-shorting bounds, and the same audit obligations — eigenvalue check on \(\Sigma\), envelope test on the multipliers, SLSQP-versus-trust-constr awareness at the bounds. Every safeguard in this lesson's checklist has a line item in that project's mark scheme.</p>
+
+<h2>Next action</h2>
+<p>This is the final lesson of the module: return to the <a href="../optimisation.html">module hub</a> for the formula boxes and the graded problem-set ladder (sets 1–3 on the <a href="../../../assessments.html">assessments page</a> — attempt set 2 now that all six lessons are behind you). Previous lesson: <a href="lesson-05-lagrange-multipliers.html">Lagrange multipliers: derivation and practice</a>. The natural next module is <a href="../linear-algebra.html">Linear algebra: the ideas that matter</a>, where the Hessians and covariance matrices of this module become objects in their own right. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>python</strong> and <strong>optimisation</strong> blocks.</p>
+
+<p><button class="btn" data-lesson-complete="fc-optimisation-l06">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

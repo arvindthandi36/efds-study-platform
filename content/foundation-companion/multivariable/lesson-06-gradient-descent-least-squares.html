@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gradient descent and least squares in code — EFDS Companion</title>
+<meta name="description" content="Implement gradient descent in Python with printed loss trajectories, diagnose learning-rate pathologies, derive the OLS normal equations as first-order conditions, train a regression by descent, and check every analytic gradient with finite differences.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/foundation-companion/multivariable/lesson-06-gradient-descent-least-squares" data-page-title="Gradient descent in code" data-crumbs="Foundation companion|foundation.html;Multivariable calculus and partial derivatives|content/foundation-companion/multivariable.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Lesson 6 — Gradient descent and least squares in code</h1>
+
+<h2>Learning objective</h2>
+<p>By the end of this lesson you can implement the gradient-descent loop in Python and read its printed loss trajectory, predict and diagnose what happens when the learning rate is too small, too large, or exactly wrong, derive the OLS normal equations as first-order conditions of the sum of squared residuals, train a two-parameter regression by descent and verify it against the pen-and-paper answer, and check any hand-derived gradient with a central finite difference — the professional habit that catches gradient bugs before they cost you an afternoon.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson is where four plan topics meet: <strong>multivariable-calculus</strong> and <strong>partial-derivatives</strong> supply the gradient and the first-order conditions, <strong>python</strong> supplies the loop, and the payoff lands squarely in <strong>data-analysis</strong> and <strong>econometrics</strong> — the normal equations derived here are the ones your Year&nbsp;2 econometrics notes will state without proof, and the descent loop is the training algorithm behind every machine-learning model you will meet. It draws directly on <a href="lesson-03-gradient-directional-derivatives.html">lesson 3</a> (the gradient points uphill, so \(-\nabla f\) is the steepest way down) and <a href="lesson-05-stationary-points-second-order.html">lesson 5</a> (descent hunts stationary points, and succeeds when the surface is a bowl rather than a saddle).</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>There are two ways to find the bottom of a valley: solve for it, or walk to it. Everything in lessons 1–5 was the solving route — set the partials to zero, do the algebra. This lesson is the walking route, and it matters because for most models beyond OLS <em>the algebra route does not exist</em>: a logistic regression, a neural network, a volatility model — none has a closed-form solution, and every one of them is fitted by some descendant of the loop you will write here. OLS is the perfect training ground precisely because it has <em>both</em> routes: you can derive the exact answer with partial derivatives, then watch the computer walk to the same numbers, step by step, with the loss falling exactly as the calculus predicts. When the two routes agree you have not merely computed something — you have verified an algorithm against a theorem, which is the standard of evidence quantitative work should always aim for.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+  <li><a href="lesson-03-gradient-directional-derivatives.html">The gradient and directional derivatives</a> — steepest ascent along \(\nabla f\), steepest descent along \(-\nabla f\).</li>
+  <li><a href="lesson-05-stationary-points-second-order.html">Stationary points and the second-order test</a> — descent converges to stationary points; the bowl-versus-saddle distinction decides what it finds.</li>
+  <li><a href="../python.html">Python for economics and data science</a> — loops, functions, f-strings; nothing beyond the basics is used.</li>
+  <li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="fc-multivariable-l06"></div>
+
+<h2>Intuitive explanation</h2>
+<p>You are on the hillside from <a href="lesson-03-gradient-directional-derivatives.html">lesson 3</a>, but now in thick fog. You cannot see the valley floor; you can only feel the slope under your boots. The sensible strategy: face straight downhill and take a modest step; feel the slope again; repeat. That is the entire algorithm. “Feel the slope” is computing the gradient; “straight downhill” is the direction \(-\nabla f\); “modest step” is the learning rate \(\eta\); “repeat” is a <code>for</code> loop.</p>
+<p>The step size is where judgement enters, and it fails in two opposite ways. Steps too small: you creep towards the valley and retire before arriving. Steps too large: you stride clean over the valley floor and land on the far slope — possibly <em>higher</em> than you started, after which each overcorrection is worse than the last and you bounce out of the valley altogether. The well-behaved middle produces the signature of healthy descent: a printed loss that falls every step, fast at first, then settling. Learning to read that trajectory — falling is healthy, flattening is convergence, rising is a bug or an overlong stride — is as much the point of this lesson as the loop itself.</p>
+<p>One honest caveat before the code. On a convex bowl (a \(D &gt; 0\), \(f_{xx} &gt; 0\) surface everywhere, like every loss in this lesson), walking downhill must end at the unique bottom. On the crumpled surfaces of machine learning there are many valleys and, as <a href="lesson-05-stationary-points-second-order.html">lesson 5</a> showed, mountain passes that are flat underfoot without being bottoms — descent there is a heuristic, not a theorem. The discipline you build on bowls, where every claim can be checked, is what earns you the right to use the heuristic later.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Gradient-descent update.</strong> To minimise \(f\), pick a starting point \(\theta_0\) and a learning rate \(\eta &gt; 0\), then iterate</p>
+$$\theta_{k+1} = \theta_k - \eta\,\nabla f(\theta_k).$$
+<p>For \(f(x,y)\) this reads \(x \leftarrow x - \eta f_x\), \(\;y \leftarrow y - \eta f_y\), both partials evaluated at the <em>current</em> point before either coordinate moves.</p>
+<p><strong>Loss trajectory.</strong> The sequence \(f(\theta_0), f(\theta_1), f(\theta_2), \ldots\). On a bowl with a suitable \(\eta\) it decreases monotonically; a rising trajectory means the step direction or size is wrong.</p>
+<p><strong>The convergence factor on a quadratic.</strong> For \(f(x) = ax^2\) with \(a &gt; 0\), the update is \(x \leftarrow x - \eta\,(2ax) = (1 - 2a\eta)\,x\): each step multiplies the coordinate by the constant \(1 - 2a\eta\). Descent converges exactly when \(\lvert 1 - 2a\eta \rvert &lt; 1\), that is \(0 &lt; \eta &lt; 1/a\), and the sign and size of the factor predict every pathology in this lesson.</p>
+<p><strong>OLS objective and normal equations.</strong> Given data \((x_i, y_i)\), \(i = 1, \ldots, n\), least squares minimises the sum of squared residuals</p>
+$$S(\beta_0, \beta_1) = \sum_{i=1}^{n}\bigl(y_i - \beta_0 - \beta_1 x_i\bigr)^2 ,$$
+<p>and its first-order conditions \(\partial S/\partial \beta_0 = 0\), \(\partial S/\partial \beta_1 = 0\) are the <em>normal equations</em></p>
+$$n\beta_0 + \beta_1 \sum x_i = \sum y_i, \qquad \beta_0 \sum x_i + \beta_1 \sum x_i^2 = \sum x_i y_i .$$
+<p><strong>Central finite difference.</strong> A derivative can be approximated from the function alone:</p>
+$$f'(x) \approx \frac{f(x + h) - f(x - h)}{2h},$$
+<p>with error of order \(h^2\). Applied one coordinate at a time it approximates each partial derivative — a gradient computed <em>without</em> calculus, used to audit the gradient computed <em>with</em> it.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for gradient descent when a minimisation has no closed form, has too many variables for hand algebra, or — as in this lesson — when you want an independent check on a closed form you do have. The verbal give-aways: “fit”, “train”, “calibrate”, “minimise the loss”, “the optimiser did not converge”. Reach for the <em>normal equations</em> when the problem is linear least squares specifically: they are the exact answer, and in real work you would use them (or the library that wraps them) rather than descent. Reach for <em>finite differences</em> whenever you have written a gradient by hand and are about to trust it — which should be always. And if the task is to find and classify stationary points by algebra, that is <a href="lesson-05-stationary-points-second-order.html">lesson 5</a>, not this one; descent finds minima but never certifies them.</p>
+
+<h2>Formula / method — the descent recipe</h2>
+<div class="box method">
+<ol>
+  <li><strong>Write the loss as a function</strong> \(f(\theta)\) in code, taking the parameters as arguments.</li>
+  <li><strong>Derive the gradient by hand</strong> with the partial-derivative rules of this module, naming the rule at each step — the chain rule's inner derivative is where slips live.</li>
+  <li><strong>Check the gradient with a central finite difference</strong> at one or two test points before any descent. Agreement to several decimal places or the derivation is wrong.</li>
+  <li><strong>Choose a starting point and a learning rate.</strong> When in doubt start \(\eta\) small; you can raise it after watching a few trajectories.</li>
+  <li><strong>Loop:</strong> compute the gradient at the current point, then update every coordinate with the same gradient — never with a half-updated point.</li>
+  <li><strong>Print the loss along the way.</strong> Falling: healthy. Flattening: converged — stop. Rising: halve \(\eta\); if it still rises for tiny \(\eta\), the update sign or the gradient is wrong.</li>
+  <li><strong>Verify the destination</strong> whenever a pen-and-paper answer exists: the final parameters should match the first-order-condition solution to the tolerance the step count allows.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>For \(f(x,y) = x^2 + y^2\), perform one gradient-descent step by hand from \((1, 3)\) with \(\eta = 0.2\): give the new point and the loss before and after.</p>
+<details><summary>Check your answer</summary><div>
+<p>Gradient at \((1,3)\): \(\nabla f = (2x, 2y) = (2, 6)\). Step against it: \(x = 1 - 0.2 \times 2 = 0.6\), \(y = 3 - 0.2 \times 6 = 1.8\). Loss before: \(1 + 9 = 10\); after: \(0.36 + 3.24 = 3.6\). Structure check: each coordinate was multiplied by \(1 - 2\eta = 0.6\), so the loss was multiplied by \(0.6^2 = 0.36\), and \(10 \times 0.36 = 3.6\) — agreed.</p>
+</div></details>
+</div>
+
+<h2>Simple example — descending the bowl, by hand and then in code</h2>
+<p><strong>Minimise \(f(x,y) = x^2 + y^2\) by gradient descent from \((2,1)\) with \(\eta = 0.1\): trace three steps by hand, then run twenty in code and read the trajectory.</strong></p>
+<p><em>Step 1 — the gradient.</em> \(f_x = 2x\) and \(f_y = 2y\), so the update is \(x \leftarrow x - 0.1(2x) = 0.8x\) and likewise \(y \leftarrow 0.8y\): with this \(\eta\), every step multiplies both coordinates by \(0.8\), and therefore multiplies the loss by \(0.8^2 = 0.64\). The whole run is predictable in advance — which is exactly why this surface is the right first test of the code.</p>
+<p><em>Step 2 — three steps by hand.</em> The hub's bridge section took the first of these steps; here is the table it belongs to:</p>
+<table>
+<thead><tr><th>step</th><th>\(x\)</th><th>\(y\)</th><th>loss \(f(x,y)\)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>2</td><td>1</td><td>\(4 + 1 = 5\)</td></tr>
+<tr><td>1</td><td>1.6</td><td>0.8</td><td>\(2.56 + 0.64 = 3.2\)</td></tr>
+<tr><td>2</td><td>1.28</td><td>0.64</td><td>\(1.6384 + 0.4096 = 2.048\)</td></tr>
+<tr><td>3</td><td>1.024</td><td>0.512</td><td>\(1.048576 + 0.262144 = 1.31072\)</td></tr>
+</tbody>
+</table>
+<p>Each loss is \(0.64\) times the one above it: \(5 \to 3.2 \to 2.048 \to 1.31072\). Geometric decay towards zero — the shape of healthy descent on a quadratic bowl.</p>
+<p><em>Step 3 — the code.</em> The loop below is the reference implementation for the whole lesson: gradient at the current point, both coordinates updated together, loss printed as it falls.</p>
+<pre><code># Gradient descent on the bowl f(x, y) = x^2 + y^2
+def f(x, y):
+    return x**2 + y**2            # the loss surface
+
+def grad(x, y):
+    return 2*x, 2*y               # analytic gradient
+
+eta  = 0.1                        # learning rate
+x, y = 2.0, 1.0                   # starting point
+
+print(f"{'step':&gt;4}{'x':&gt;11}{'y':&gt;11}{'loss':&gt;13}")
+print(f"{0:&gt;4}{x:&gt;11.6f}{y:&gt;11.6f}{f(x, y):&gt;13.8f}")
+for k in range(1, 21):
+    gx, gy = grad(x, y)           # gradient at the current point
+    x, y = x - eta*gx, y - eta*gy # step AGAINST the gradient
+    if k &lt;= 3 or k % 5 == 0:
+        print(f"{k:&gt;4}{x:&gt;11.6f}{y:&gt;11.6f}{f(x, y):&gt;13.8f}")</code></pre>
+<pre class="expected-output">step          x          y         loss
+   0   2.000000   1.000000   5.00000000
+   1   1.600000   0.800000   3.20000000
+   2   1.280000   0.640000   2.04800000
+   3   1.024000   0.512000   1.31072000
+   5   0.655360   0.327680   0.53687091
+  10   0.214748   0.107374   0.05764608
+  15   0.070369   0.035184   0.00618970
+  20   0.023058   0.011529   0.00066461</pre>
+<p><em>Step 4 — read the run.</em> Steps 1–3 reproduce the hand table exactly — always demand this agreement before trusting a loop with anything harder. After twenty steps the point is \((0.023058, 0.011529)\): the theory says \(x = 2 \times 0.8^{20} = 0.023058\), which matches to six decimal places, and the loss \(0.00066461 = 5 \times 0.64^{20}\). The walk is homing in on the true minimum \((0,0)\) but never exactly reaches it — descent delivers convergence, not arrival, and “close enough, and I can say how close” is the honest form of a numerical answer.</p>
+<p><strong>Try it live.</strong> Change the starting point; change \(\eta\) to \(0.01\) (patient creep) and \(0.4\) (factor \(0.2\) — brutally fast); predict the factor \(1 - 2\eta\) before each run and check the printout against your prediction.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="16">def f(x, y):
+    return x**2 + y**2
+
+def grad(x, y):
+    return 2*x, 2*y
+
+eta  = 0.1                        # try 0.01 and 0.4
+x, y = 2.0, 1.0                   # try other starting points
+
+print(f"{'step':&gt;4}{'x':&gt;11}{'y':&gt;11}{'loss':&gt;13}")
+print(f"{0:&gt;4}{x:&gt;11.6f}{y:&gt;11.6f}{f(x, y):&gt;13.8f}")
+for k in range(1, 21):
+    gx, gy = grad(x, y)
+    x, y = x - eta*gx, y - eta*gy
+    if k &lt;= 3 or k % 5 == 0:
+        print(f"{k:&gt;4}{x:&gt;11.6f}{y:&gt;11.6f}{f(x, y):&gt;13.8f}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<div class="full-only">
+<h2>Intermediate example — learning-rate pathologies, predicted then observed</h2>
+<p>On the bowl the update factor \(1 - 2\eta\) makes every pathology predictable before the code runs. Work through the predictions, then confirm them in one table.</p>
+<p><em>The prediction table.</em> Each step multiplies both coordinates by \(1 - 2\eta\) and the loss by \((1-2\eta)^2\):</p>
+<ul>
+  <li>\(\eta = 0.1\): factor \(0.8\) — steady geometric convergence (the simple example).</li>
+  <li>\(\eta = 0.45\): factor \(0.1\) — savage convergence, loss divided by 100 each step.</li>
+  <li>\(\eta = 0.5\): factor \(0\) — the step lands <em>exactly</em> at the minimum in one move. (A fluke of quadratic bowls, not a general trick: \(\eta = \tfrac{1}{2a}\) cancels the curvature perfectly.)</li>
+  <li>\(\eta = 0.75\): factor \(-0.5\) — the point <em>overshoots</em> to the far side of the valley each step, but the overshoots shrink: convergence with alternating signs.</li>
+  <li>\(\eta = 1.0\): factor \(-1\) — each step lands the mirror image of the last: the point bounces between \((2,1)\) and \((-2,-1)\) forever, loss frozen at 5.</li>
+  <li>\(\eta = 1.05\): factor \(-1.1\) — each overshoot is worse than the last: divergence, loss multiplied by \(1.21\) per step.</li>
+</ul>
+<p><em>The code and the confirmation.</em></p>
+<pre><code># Learning-rate pathologies on f(x, y) = x^2 + y^2 from (2, 1)
+def f(x, y):
+    return x**2 + y**2
+
+def grad(x, y):
+    return 2*x, 2*y
+
+etas = [0.1, 0.45, 0.5, 0.75, 1.0, 1.05]
+
+header = "step" + "".join(f"{'eta='+str(e):&gt;14}" for e in etas)
+print(header)
+points = {e: (2.0, 1.0) for e in etas}
+for k in range(7):
+    row = f"{k:&gt;4}"
+    for e in etas:
+        x, y = points[e]
+        row += f"{f(x, y):&gt;14.6f}"
+    print(row)
+    for e in etas:
+        x, y = points[e]
+        gx, gy = grad(x, y)
+        points[e] = (x - e*gx, y - e*gy)</code></pre>
+<pre class="expected-output">step       eta=0.1      eta=0.45       eta=0.5      eta=0.75       eta=1.0      eta=1.05
+   0      5.000000      5.000000      5.000000      5.000000      5.000000      5.000000
+   1      3.200000      0.050000      0.000000      1.250000      5.000000      6.050000
+   2      2.048000      0.000500      0.000000      0.312500      5.000000      7.320500
+   3      1.310720      0.000005      0.000000      0.078125      5.000000      8.857805
+   4      0.838861      0.000000      0.000000      0.019531      5.000000     10.717944
+   5      0.536871      0.000000      0.000000      0.004883      5.000000     12.968712
+   6      0.343597      0.000000      0.000000      0.001221      5.000000     15.692142</pre>
+<p><em>Reading the columns.</em> Every prediction lands: \(\eta = 0.45\) reaches machine-zero territory in four steps; \(\eta = 0.5\) kills the loss in one; \(\eta = 0.75\) converges through shrinking overshoots (\(5 \to 1.25 \to 0.3125\): each loss is a quarter of the last, the square of the factor \(-0.5\)); \(\eta = 1.0\) is a frozen column of fives; \(\eta = 1.05\) grows by the predicted \(21\%\) per step (\(5 \times 1.21 = 6.05\), \(6.05 \times 1.21 = 7.3205\), …). The boundary of safety on this surface is \(\eta &lt; 1\), which is the general quadratic rule \(\eta &lt; 1/a\) with \(a = 1\).</p>
+<p><em>The practical moral.</em> Real losses do not announce their curvature, so practitioners find the boundary empirically: try an \(\eta\), watch the trajectory, and adjust. Rising loss means shrink \(\eta\); glacial progress means try a larger one. The medium coding task below runs exactly this experiment on the regression loss, where the safe boundary is far less obvious than \(1\).</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Still on \(f = x^2 + y^2\): which learning rate reaches the exact minimum in a single step, and what happens at \(\eta = 1\)? Answer from the factor \(1 - 2\eta\) before peeking.</p>
+<details><summary>Check your answer</summary><div>
+<p>One-step arrival needs the factor to vanish: \(1 - 2\eta = 0\), so \(\eta = 0.5\) — the new point is \((0,0)\) whatever the start. At \(\eta = 1\) the factor is \(-1\): each step maps \((x,y)\) to \((-x,-y)\), so the point oscillates between the start and its mirror image forever and the loss never changes. Neither behaviour survives on non-quadratic surfaces, but both are perfect test cases for checking that a descent loop does what the arithmetic says it must.</p>
+</div></details>
+</div>
+</div>
+
+<div class="full-only">
+<h2>Difficult example — deriving the OLS normal equations</h2>
+<p><strong>Three observations of \((x, y)\): \((0, 1)\), \((1, 3)\), \((2, 4)\). Derive the normal equations for the line \(\hat y = \beta_0 + \beta_1 x\) by partial differentiation of the sum of squared residuals, solve them, and certify the minimum with lesson 5's test.</strong></p>
+<p><em>Step 1 — the loss surface.</em> The residual of observation \(i\) is \(e_i = y_i - \beta_0 - \beta_1 x_i\), and OLS minimises</p>
+$$S(\beta_0, \beta_1) = \sum_{i=1}^{3} \bigl(y_i - \beta_0 - \beta_1 x_i\bigr)^2 ,$$
+<p>a function of the <em>coefficients</em> — the data are frozen numbers. This role reversal is the single most important sentence of the lesson: in econometrics the unknowns are \(\beta_0\) and \(\beta_1\), and \(S\) is a surface over the coefficient plane, as much a bowl as \(x^2 + y^2\).</p>
+<p><em>Step 2 — the partial with respect to \(\beta_0\).</em> Each term is a square whose inside contains \(-\beta_0\); the chain rule (outer square, inner derivative \(-1\)) gives, term by term,</p>
+$$\frac{\partial S}{\partial \beta_0} = \sum_{i=1}^{3} 2\bigl(y_i - \beta_0 - \beta_1 x_i\bigr)(-1) = -2\sum_{i=1}^{3} e_i .$$
+<p>Setting it to zero and dividing by \(-2\): \(\sum e_i = 0\) — <em>the residuals must sum to zero</em>. Expanding the sum: \(\sum y_i - 3\beta_0 - \beta_1 \sum x_i = 0\), i.e.</p>
+$$3\beta_0 + \beta_1 \sum x_i = \sum y_i .$$
+<p><em>Step 3 — the partial with respect to \(\beta_1\).</em> Now the inner derivative of term \(i\) is \(-x_i\) — forgetting this factor is the classic <code>missing-chain-factor</code> slip:</p>
+$$\frac{\partial S}{\partial \beta_1} = \sum_{i=1}^{3} 2\bigl(y_i - \beta_0 - \beta_1 x_i\bigr)(-x_i) = -2\sum_{i=1}^{3} x_i e_i .$$
+<p>Setting it to zero: \(\sum x_i e_i = 0\) — <em>the residuals must be uncorrelated with the regressor</em>. Expanded:</p>
+$$\beta_0 \sum x_i + \beta_1 \sum x_i^2 = \sum x_i y_i .$$
+<p><em>Step 4 — instantiate with the data.</em> The five sums: \(n = 3\), \(\sum x_i = 0 + 1 + 2 = 3\), \(\sum y_i = 1 + 3 + 4 = 8\), \(\sum x_i^2 = 0 + 1 + 4 = 5\), \(\sum x_i y_i = 0 + 3 + 8 = 11\). The normal equations become</p>
+$$3\beta_0 + 3\beta_1 = 8, \qquad 3\beta_0 + 5\beta_1 = 11 .$$
+<p><em>Step 5 — solve.</em> Subtract the first from the second: \(2\beta_1 = 3\), so \(\beta_1 = \tfrac32\). Back-substitute: \(3\beta_0 = 8 - 3 \times \tfrac32 = \tfrac72\), so \(\beta_0 = \tfrac76\). The fitted line is</p>
+$$\hat y = \tfrac76 + \tfrac32 x \approx 1.166667 + 1.5\,x .$$
+<p>Residual audit: fitted values \(\tfrac76, \tfrac{16}{6}, \tfrac{25}{6}\), residuals \(-\tfrac16, +\tfrac13, -\tfrac16\); they sum to zero (Step 2's condition) and \(0(-\tfrac16) + 1(\tfrac13) + 2(-\tfrac16) = 0\) (Step 3's condition). Minimised loss: \(S = \tfrac1{36} + \tfrac4{36} + \tfrac1{36} = \tfrac16\).</p>
+<p><em>Step 6 — certify the minimum with lesson 5.</em> Second partials of \(S\): \(S_{\beta_0\beta_0} = 2n = 6\), \(S_{\beta_1\beta_1} = 2\sum x_i^2 = 10\), \(S_{\beta_0\beta_1} = 2\sum x_i = 6\) (route-checked both ways). Three-entry line and determinant:</p>
+$$D = 6 \times 10 - 6^2 = 60 - 36 = 24 &gt; 0, \qquad S_{\beta_0\beta_0} = 6 &gt; 0 :$$
+<p>a minimum — and since the Hessian is constant, a convex bowl and a <em>global</em> minimum. This is why gradient descent on \(S\) cannot be trapped anywhere else, and why econometricians trust the normal equations without inspecting a loss trajectory. If you have worked through <a href="../optimisation/lesson-02-stationary-points-several-variables.html">optimisation lesson 2</a> you have met this dataset from the algebra side; here it becomes the target the computer must find on its own.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Using the formulas from Steps 2 and 3, compute \(\partial S/\partial \beta_0\) and \(\partial S/\partial \beta_1\) at \((\beta_0, \beta_1) = (1, 1)\) for this dataset, by hand.</p>
+<details><summary>Check your answer</summary><div>
+<p>Residuals at \((1,1)\): \(e_1 = 1 - 1 - 0 = 0\), \(e_2 = 3 - 1 - 1 = 1\), \(e_3 = 4 - 1 - 2 = 1\). Then \(\partial S/\partial \beta_0 = -2(0 + 1 + 1) = -4\) and \(\partial S/\partial \beta_1 = -2\bigl(0(0) + 1(1) + 2(1)\bigr) = -6\). Both negative: from \((1,1)\) the loss falls as either coefficient increases, so descent will push both upwards — towards \((\tfrac76, \tfrac32)\), as it should. Keep these two numbers: the finite-difference section below recomputes them without any calculus.</p>
+</div></details>
+</div>
+</div>
+
+<div class="full-only">
+<h2>Applied EFDS example — training the regression by gradient descent</h2>
+<p><strong>Minimise the same \(S(\beta_0, \beta_1)\) by gradient descent from \((0,0)\) with \(\eta = 0.1\), and verify that the walk arrives at the pen-and-paper answer \(\beta_0 = \tfrac76\), \(\beta_1 = \tfrac32\), \(S = \tfrac16\).</strong></p>
+<p><em>Step 1 — the gradient, from the derivation above.</em> \(\partial S/\partial \beta_0 = -2\sum e_i\) and \(\partial S/\partial \beta_1 = -2\sum x_i e_i\). At the start \((0,0)\) the residuals are the raw \(y\)-values \(1, 3, 4\), so the gradient is \((-2 \times 8,\ -2 \times 11) = (-16, -22)\) and the first step lands at \((1.6, 2.2)\). Check the loss there by hand: residuals \(1 - 1.6 = -0.6\), \(3 - 1.6 - 2.2 = -0.8\), \(4 - 1.6 - 4.4 = -2.0\), so \(S = 0.36 + 0.64 + 4.00 = 5.00\) — down from \(S(0,0) = 1 + 9 + 16 = 26\).</p>
+<p><em>Step 2 — the code.</em></p>
+<pre><code># Gradient descent on the OLS loss for (0,1), (1,3), (2,4)
+xs = [0.0, 1.0, 2.0]
+ys = [1.0, 3.0, 4.0]
+
+def ssr(b0, b1):
+    return sum((y - b0 - b1*x)**2 for x, y in zip(xs, ys))
+
+def grad(b0, b1):
+    g0 = -2 * sum(y - b0 - b1*x       for x, y in zip(xs, ys))
+    g1 = -2 * sum(x * (y - b0 - b1*x) for x, y in zip(xs, ys))
+    return g0, g1
+
+eta    = 0.1
+b0, b1 = 0.0, 0.0                  # start from the zero line
+
+print(f"{'step':&gt;4}{'beta0':&gt;11}{'beta1':&gt;11}{'SSR':&gt;13}")
+for k in range(61):
+    if k in (0, 1, 2, 5, 10, 20, 40, 60):
+        print(f"{k:&gt;4}{b0:&gt;11.6f}{b1:&gt;11.6f}{ssr(b0, b1):&gt;13.8f}")
+    g0, g1 = grad(b0, b1)
+    b0, b1 = b0 - eta*g0, b1 - eta*g1
+
+print(f"target: beta0 = 7/6 = {7/6:.6f}, beta1 = 3/2 = 1.500000, SSR = 1/6 = {1/6:.8f}")</code></pre>
+<pre class="expected-output">step      beta0      beta1          SSR
+   0   0.000000   0.000000  26.00000000
+   1   1.600000   2.200000   5.00000000
+   2   0.920000   1.240000   1.07200000
+   5   1.160960   1.539520   0.17322035
+  10   1.157417   1.506131   0.16677102
+  20   1.165229   1.501036   0.16666930
+  40   1.166630   1.500026   0.16666667
+  60   1.166666   1.500001   0.16666667
+target: beta0 = 7/6 = 1.166667, beta1 = 3/2 = 1.500000, SSR = 1/6 = 0.16666667</pre>
+<p><em>Step 3 — read the run.</em> Steps 0 and 1 match the hand computation exactly (\(26 \to 5\)). The early walk overshoots — step 1's \(\beta_1 = 2.2\) is beyond the target \(1.5\), and step 2 swings back below it — because \(\eta = 0.1\) is close to this surface's stability boundary; yet the loss falls monotonically and by step 40 the coefficients agree with \(\tfrac76\) and \(\tfrac32\) to five decimal places, with the loss pinned at \(\tfrac16\). The theorem (normal equations) and the algorithm (descent) have independently produced the same line: this two-route agreement is the lesson's centrepiece, and it is the standing verification discipline of this module translated into code.</p>
+<p><em>Step 4 — where the stability boundary sits.</em> The quadratic-bowl rule \(\eta &lt; 1/a\) generalises: on a quadratic surface with Hessian \(H\), descent converges exactly when \(\eta &lt; 2/\lambda_{\max}\), where \(\lambda_{\max}\) is the largest eigenvalue of \(H\) — a number the <a href="../linear-algebra.html">linear algebra module</a> teaches you to compute. For this loss \(H = \begin{pmatrix} 6 &amp; 6 \\ 6 &amp; 10 \end{pmatrix}\) and \(2/\lambda_{\max} \approx 0.1396\), so \(\eta = 0.1\) is safe but \(\eta = 0.15\) is not — the medium coding task lets you discover that cliff-edge empirically, no eigenvalues required.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="18">xs = [0.0, 1.0, 2.0]
+ys = [1.0, 3.0, 4.0]
+
+def ssr(b0, b1):
+    return sum((y - b0 - b1*x)**2 for x, y in zip(xs, ys))
+
+def grad(b0, b1):
+    g0 = -2 * sum(y - b0 - b1*x       for x, y in zip(xs, ys))
+    g1 = -2 * sum(x * (y - b0 - b1*x) for x, y in zip(xs, ys))
+    return g0, g1
+
+eta    = 0.1                       # try 0.13, then 0.15
+b0, b1 = 0.0, 0.0
+
+print(f"{'step':&gt;4}{'beta0':&gt;11}{'beta1':&gt;11}{'SSR':&gt;13}")
+for k in range(61):
+    if k in (0, 1, 2, 5, 10, 20, 40, 60):
+        print(f"{k:&gt;4}{b0:&gt;11.6f}{b1:&gt;11.6f}{ssr(b0, b1):&gt;13.8f}")
+    g0, g1 = grad(b0, b1)
+    b0, b1 = b0 - eta*g0, b1 - eta*g1</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+</div>
+
+<div class="full-only">
+<h2>The gradient checker — finite differences</h2>
+<p>Every gradient in this lesson was derived by hand, and hand derivations fail silently: a dropped inner derivative produces code that runs, prints, and converges to the wrong answer. The antidote costs four lines. A central finite difference approximates each partial derivative from the loss function alone — no calculus — and the two computations of the same object must agree.</p>
+<pre><code># Finite-difference check of the OLS gradient at (beta0, beta1) = (1, 1)
+xs = [0.0, 1.0, 2.0]
+ys = [1.0, 3.0, 4.0]
+
+def ssr(b0, b1):
+    return sum((y - b0 - b1*x)**2 for x, y in zip(xs, ys))
+
+def grad(b0, b1):
+    g0 = -2 * sum(y - b0 - b1*x       for x, y in zip(xs, ys))
+    g1 = -2 * sum(x * (y - b0 - b1*x) for x, y in zip(xs, ys))
+    return g0, g1
+
+b0, b1 = 1.0, 1.0
+h = 1e-6                            # small step for the central difference
+
+num0 = (ssr(b0 + h, b1) - ssr(b0 - h, b1)) / (2*h)
+num1 = (ssr(b0, b1 + h) - ssr(b0, b1 - h)) / (2*h)
+ana0, ana1 = grad(b0, b1)
+
+print(f"dS/db0  analytic: {ana0:.8f}   numerical: {num0:.8f}")
+print(f"dS/db1  analytic: {ana1:.8f}   numerical: {num1:.8f}")
+print(f"largest gap: {max(abs(ana0 - num0), abs(ana1 - num1)):.2e}")</code></pre>
+<pre class="expected-output">dS/db0  analytic: -4.00000000   numerical: -4.00000000
+dS/db1  analytic: -6.00000000   numerical: -6.00000000
+largest gap: 4.48e-10</pre>
+<p>The analytic values \(-4\) and \(-6\) are the ones the checkpoint above computed by hand; the numerical route reproduces them to ten decimal places. Two habits to take away. First, run this check at a point where the gradient is <em>not</em> zero (at the minimum, everything is zero and agreement proves nothing). Second, prefer the central difference to the one-sided \((f(x+h) - f(x))/h\): the central version's error shrinks like \(h^2\) rather than \(h\), and practice question 4 makes the gap concrete. In machine-learning frameworks this ritual is called a <em>gradient check</em>, and running it before training is the difference between debugging a model and debugging a mystery.</p>
+</div>
+
+<h2>Common mistake</h2>
+<div class="box trap">
+<p><strong>Stepping along \(+\nabla f\) instead of \(-\nabla f\).</strong> One character — <code>x = x + eta*gx</code> for <code>x = x - eta*gx</code> — and the loop walks uphill. On the bowl from \((2,1)\) with \(\eta = 0.1\), the wrong sign moves to \((2.4, 1.2)\) and the loss rises from \(5\) to \(5.76 + 1.44 = 7.2\); each subsequent step is worse, and the “minimiser” diverges at a geometric rate. The tell-tale is a loss that rises from the very first step <em>and keeps rising no matter how small you make \(\eta\)</em> — that last clause is the diagnostic that separates a sign flip from an overlarge learning rate, which also raises the loss but is cured by shrinking \(\eta\). The gradient itself points uphill (<a href="lesson-03-gradient-directional-derivatives.html">lesson 3</a>); minimisation must step against it. Mistake-pattern id: <code>sign-error</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The sign flip is a <code>sign-error</code> with a structural cause: the update rule is the one line of the loop with no analogue in the maths you write on paper, so nothing in the derivation cross-checks it — the gradient can be perfect and the walk still backwards. Its equally common sibling lives one level deeper: a <code>missing-chain-factor</code> in the hand-derived gradient, classically forgetting the inner derivative \(-x_i\) in \(\partial S/\partial \beta_1\), which produces a loop that converges confidently to the wrong coefficients. Self-detection drill: (1) print the loss every step and enforce the rule <em>falling, flattening, or explain why</em> — a healthy trajectory is monotone on every surface in this lesson; (2) before the first descent run, finite-difference the gradient at a non-stationary point and demand agreement to several decimals — this catches the dropped factor in seconds, as the debugging task demonstrates; (3) if the loss rises, halve \(\eta\) twice: cured means the step was too long (see the pathology table), not cured means the sign or the gradient is wrong (<code>code-syntax</code> territory); (4) update all coordinates from the same gradient — computing <code>gx</code>, updating <code>x</code>, and then computing <code>gy</code> at the half-moved point is a subtle corruption that quadratic bowls forgive and real surfaces do not; (5) whenever a closed-form answer exists, end the script by printing it next to the descent answer — the two-route agreement is your unit test.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+  <li>Loss written as a function; parameters are the arguments, data are frozen.</li>
+  <li>Gradient derived by hand, chain rule's inner derivatives named (\(-1\) for \(\beta_0\), \(-x_i\) for \(\beta_1\)).</li>
+  <li>Gradient finite-difference-checked at a non-stationary point before any descent.</li>
+  <li>Update steps <em>against</em> the gradient: \(\theta \leftarrow \theta - \eta \nabla f\); all coordinates updated from the same gradient.</li>
+  <li>Loss printed along the run: falling healthy, flattening converged, rising a bug or an overlong step.</li>
+  <li>Learning rate tuned by experiment: halve on rising loss; on quadratic surfaces safety means \(\eta &lt; 2/\lambda_{\max}\).</li>
+  <li>Destination verified against the closed form whenever one exists (normal equations for OLS).</li>
+  <li>Convergence, not arrival: report how close, at what step count and tolerance.</li>
+</ul>
+
+<h2>Practice questions</h2>
+<ol>
+  <li>For \(f(x,y) = 3x^2 + 2y^2 - 4x + 2y\): derive \(\nabla f\), perform one gradient-descent step by hand from \((1,1)\) with \(\eta = 0.1\), and give the loss before and after the step. Where is the true minimum, and what is \(f\) there?</li>
+  <li>For \(f(x) = 5x^2\), write the update factor as a function of \(\eta\), state the exact range of learning rates for which descent converges, identify the \(\eta\) that reaches the minimum in one step, and describe what happens at the upper boundary of the range.</li>
+  <li>Derive the normal equations for the dataset \((1,2), (2,2), (3,4)\), solve them for \(\beta_0\) and \(\beta_1\), and compute the minimised sum of squared residuals. Confirm that the residuals sum to zero.</li>
+  <li>For \(f(x,y) = x^2 y\) at the point \((2,3)\): compute the central-difference estimate of \(f_x\) with \(h = 0.01\), the one-sided (forward) estimate \(\bigl(f(2+h,3) - f(2,3)\bigr)/h\), and the exact \(f_x\). Explain the difference in accuracy.</li>
+  <li>The OLS loss for the dataset \((0,1), (1,3), (2,4)\) has Hessian entries \(S_{\beta_0\beta_0} = 6\), \(S_{\beta_1\beta_1} = 10\), \(S_{\beta_0\beta_1} = 6\). Use lesson 5's test to show the loss surface is a convex bowl, and state what this guarantees about gradient descent on it.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>Gradient.</em> Power rule, one variable at a time: \(f_x = 6x - 4\) and \(f_y = 4y + 2\), so \(\nabla f = (6x - 4,\ 4y + 2)\).</p>
+<p><em>One step from \((1,1)\).</em> \(\nabla f(1,1) = (6 - 4,\ 4 + 2) = (2, 6)\). Step against it with \(\eta = 0.1\): \(x = 1 - 0.1 \times 2 = 0.8\), \(y = 1 - 0.1 \times 6 = 0.4\).</p>
+<p><em>Loss before and after.</em> \(f(1,1) = 3 + 2 - 4 + 2 = 3\). After: \(f(0.8, 0.4) = 3(0.64) + 2(0.16) - 4(0.8) + 2(0.4) = 1.92 + 0.32 - 3.2 + 0.8 = -0.16\). The loss fell, as a correct step must.</p>
+<p><em>True minimum.</em> First-order conditions: \(6x - 4 = 0\) gives \(x = \tfrac23\); \(4y + 2 = 0\) gives \(y = -\tfrac12\). Second partials \(f_{xx} = 6\), \(f_{yy} = 4\), \(f_{xy} = 0\): \(D = 24 &gt; 0\) with \(f_{xx} &gt; 0\) — a minimum, global since the Hessian is constant. Value: \(f\bigl(\tfrac23, -\tfrac12\bigr) = 3 \times \tfrac49 + 2 \times \tfrac14 - \tfrac83 - 1 = \tfrac43 + \tfrac12 - \tfrac83 - 1 = -\tfrac{11}{6} \approx -1.8333\). One step took the loss from \(3\) to \(-0.16\); the walk still has \(-1.8333 - (-0.16) \approx -1.67\) of descent left.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>Update factor.</em> \(f'(x) = 10x\), so the update is \(x \leftarrow x - \eta(10x) = (1 - 10\eta)x\): the factor is \(1 - 10\eta\).</p>
+<p><em>Convergence range.</em> Convergence needs \(\lvert 1 - 10\eta \rvert &lt; 1\), i.e. \(-1 &lt; 1 - 10\eta &lt; 1\), i.e. \(0 &lt; 10\eta &lt; 2\), giving \(0 &lt; \eta &lt; 0.2\). (This is the general rule \(\eta &lt; 1/a\) with \(a = 5\).)</p>
+<p><em>One-step arrival.</em> The factor vanishes when \(1 - 10\eta = 0\): \(\eta = 0.1\) lands every start at \(0\) in one step.</p>
+<p><em>The boundary.</em> At \(\eta = 0.2\) the factor is \(1 - 2 = -1\): the point alternates between \(x_0\) and \(-x_0\) forever, the loss frozen at \(5x_0^2\) — neither convergence nor divergence, the knife-edge between the shrinking overshoots of \(\eta\) slightly below \(0.2\) and the growing ones above it.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>The five sums.</em> \(n = 3\); \(\sum x_i = 1 + 2 + 3 = 6\); \(\sum y_i = 2 + 2 + 4 = 8\); \(\sum x_i^2 = 1 + 4 + 9 = 14\); \(\sum x_i y_i = 2 + 4 + 12 = 18\).</p>
+<p><em>Normal equations.</em> From \(\partial S/\partial \beta_0 = 0\) and \(\partial S/\partial \beta_1 = 0\):</p>
+$$3\beta_0 + 6\beta_1 = 8, \qquad 6\beta_0 + 14\beta_1 = 18 .$$
+<p><em>Solve.</em> Double the first: \(6\beta_0 + 12\beta_1 = 16\). Subtract from the second: \(2\beta_1 = 2\), so \(\beta_1 = 1\). Back-substitute: \(3\beta_0 = 8 - 6 = 2\), so \(\beta_0 = \tfrac23\). Fitted line: \(\hat y = \tfrac23 + x\).</p>
+<p><em>Residuals and SSR.</em> Fitted values at \(x = 1, 2, 3\): \(\tfrac53, \tfrac83, \tfrac{11}3\). Residuals: \(2 - \tfrac53 = \tfrac13\); \(2 - \tfrac83 = -\tfrac23\); \(4 - \tfrac{11}3 = \tfrac13\). Sum: \(\tfrac13 - \tfrac23 + \tfrac13 = 0\) ✓ (the \(\beta_0\) condition, as derived). SSR: \(\tfrac19 + \tfrac49 + \tfrac19 = \tfrac69 = \tfrac23\). (Second audit: \(\sum x_i e_i = 1 \times \tfrac13 + 2 \times (-\tfrac23) + 3 \times \tfrac13 = \tfrac13 - \tfrac43 + 1 = 0\) ✓ — the \(\beta_1\) condition.)</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>Central difference.</em> \(f(2.01, 3) = (2.01)^2 \times 3 = 4.0401 \times 3\) and \(f(1.99, 3) = 3.9601 \times 3\), so</p>
+$$\frac{f(2.01,3) - f(1.99,3)}{0.02} = \frac{3(4.0401 - 3.9601)}{0.02} = \frac{3 \times 0.08}{0.02} = 12 .$$
+<p><em>Forward difference.</em> \(\bigl(3(4.0401) - 3(4)\bigr)/0.01 = 3 \times 0.0401/0.01 = 12.03\).</p>
+<p><em>Exact.</em> \(f_x = 2xy = 2 \times 2 \times 3 = 12\).</p>
+<p><em>Why the gap.</em> The forward difference carries an error of order \(h\) — here \(\tfrac{h}{2}f_{xx} = \tfrac{0.01}{2} \times 6 = 0.03\), exactly the observed excess. The central difference's error is of order \(h^2\) and involves the <em>third</em> derivative in \(x\); since \(f = x^2y\) is quadratic in \(x\), that third derivative is zero and the central estimate is exact. In general it is not exact, but its \(h^2\) error is why the gradient checker uses it.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>Lesson 5's test on the Hessian.</em> Three-entry line: \(S_{\beta_0\beta_0} = 6\), \(S_{\beta_1\beta_1} = 10\), \(S_{\beta_0\beta_1} = 6\), so</p>
+$$D = 6 \times 10 - 6^2 = 60 - 36 = 24 &gt; 0, \qquad S_{\beta_0\beta_0} = 6 &gt; 0 :$$
+<p>a minimum. Because every second partial is constant (the data sums do not depend on \(\beta\)), the same verdict holds at every point of the coefficient plane: the surface is a convex bowl.</p>
+<p><em>What this guarantees.</em> A bowl has exactly one stationary point — the global minimum at \((\tfrac76, \tfrac32)\) — so gradient descent with any sufficiently small learning rate must converge to it from any start: there is no other flat spot to be caught by and no saddle to stall on. This is the precise sense in which the OLS surface is “safe” for the walking route, and it is why the applied example could promise arrival before running a single step.</p>
+</details>
+
+<h2>Coding tasks</h2>
+<p><strong>Small task.</strong> Adapt the reference loop to minimise \(f(x,y) = (x-3)^2 + 2(y+1)^2\) from \((0,0)\) with \(\eta = 0.1\) for 40 steps. Derive the gradient by hand first, predict the destination from the first-order conditions, and check the code agrees.</p>
+<p><strong>Medium task.</strong> On the OLS loss for \((0,1), (1,3), (2,4)\), run 300 steps of descent from \((0,0)\) for each \(\eta \in \{0.10,\ 0.13,\ 0.14,\ 0.15\}\) and print the final SSR for each. Locate the stability cliff-edge between convergence and divergence, and compare it with the theoretical boundary \(2/\lambda_{\max} \approx 0.1396\) quoted in the applied example.</p>
+<p><strong>Challenge task.</strong> The hub's Solution 6 found the two-product monopolist's optimum by algebra: profit \(\pi(q_1, q_2) = 52q_1 - 3q_1^2 + 40q_2 - 4q_2^2 - q_1 q_2\), maximised at \((8, 4)\) with \(\pi = 288\). Gradient descent <em>minimises</em>, so descend \(-\pi\): derive \(\nabla(-\pi)\), run from \((0,0)\) with \(\eta = 0.1\), and verify the walk reproduces the pen-and-paper answer.</p>
+
+<details class="solution">
+<summary>Small task — solution</summary>
+<p>Gradient by the chain rule (inner derivatives \(1\)): \(f_x = 2(x - 3)\), \(f_y = 4(y + 1)\). First-order conditions give \(x = 3\), \(y = -1\); \(f_{xx} = 2\), \(f_{yy} = 4\), \(f_{xy} = 0\), \(D = 8 &gt; 0\) with \(f_{xx} &gt; 0\) — the destination is a global minimum with loss \(0\).</p>
+<pre><code># Small task: descend f(x, y) = (x - 3)^2 + 2(y + 1)^2
+def f(x, y):
+    return (x - 3)**2 + 2*(y + 1)**2
+
+def grad(x, y):
+    return 2*(x - 3), 4*(y + 1)
+
+eta  = 0.1
+x, y = 0.0, 0.0
+
+for k in range(40):
+    gx, gy = grad(x, y)
+    x, y = x - eta*gx, y - eta*gy
+
+print(f"after 40 steps: x = {x:.6f}, y = {y:.6f}, loss = {f(x, y):.8f}")
+print("minimum from the FOCs: x = 3, y = -1, loss = 0")</code></pre>
+<pre class="expected-output">after 40 steps: x = 2.999601, y = -1.000000, loss = 0.00000016
+minimum from the FOCs: x = 3, y = -1, loss = 0</pre>
+<p>Note the asymmetry: \(y\) is at \(-1.000000\) to six decimals while \(x\) still carries an error of \(0.0004\). The \(y\)-direction has curvature \(a = 2\) (factor \(1 - 0.4 = 0.6\)) against \(a = 1\) in \(x\) (factor \(0.8\)), so \(y\) converges faster — one learning rate, two speeds. That mismatch is mild here and severe on badly scaled data, which is why practitioners standardise regressors before descending.</p>
+</details>
+
+<details class="solution">
+<summary>Medium task — solution</summary>
+<pre><code># Medium task: hunt the stability threshold on the OLS loss
+xs = [0.0, 1.0, 2.0]
+ys = [1.0, 3.0, 4.0]
+
+def ssr(b0, b1):
+    return sum((y - b0 - b1*x)**2 for x, y in zip(xs, ys))
+
+def grad(b0, b1):
+    g0 = -2 * sum(y - b0 - b1*x       for x, y in zip(xs, ys))
+    g1 = -2 * sum(x * (y - b0 - b1*x) for x, y in zip(xs, ys))
+    return g0, g1
+
+for eta in (0.10, 0.13, 0.14, 0.15):
+    b0, b1 = 0.0, 0.0
+    for k in range(300):
+        g0, g1 = grad(b0, b1)
+        b0, b1 = b0 - eta*g0, b1 - eta*g1
+    print(f"eta = {eta:.2f}   SSR after 300 steps: {ssr(b0, b1):.6g}")</code></pre>
+<pre class="expected-output">eta = 0.10   SSR after 300 steps: 0.166667
+eta = 0.13   SSR after 300 steps: 0.166667
+eta = 0.14   SSR after 300 steps: 668.855
+eta = 0.15   SSR after 300 steps: 3.40641e+37</pre>
+<p>The cliff-edge sits between \(0.13\) (converged to \(\tfrac16\)) and \(0.14\) (diverging — slowly, because \(0.14\) is barely beyond the boundary, so each step multiplies the unstable component by only \(\lvert 1 - 0.14 \times 14.325 \rvert \approx 1.005\)); by \(0.15\) the blow-up is astronomical. The empirical bracket \([0.13, 0.14]\) straddles the theoretical \(2/\lambda_{\max} \approx 0.1396\) exactly as it should. Two lessons: divergence near the boundary can be <em>gradual</em>, so a short run may look deceptively stable; and a factor-of-two change in \(\eta\) can separate perfect convergence from overflow.</p>
+</details>
+
+<details class="solution">
+<summary>Challenge task — solution</summary>
+<p>Since \(\pi_1 = 52 - 6q_1 - q_2\) and \(\pi_2 = 40 - q_1 - 8q_2\) (the hub's first-order conditions), the gradient of \(-\pi\) flips both signs: \(\nabla(-\pi) = (6q_1 + q_2 - 52,\ q_1 + 8q_2 - 40)\). Descending \(-\pi\) is ascending \(\pi\).</p>
+<pre><code># Challenge: maximise the monopolist's profit by descending -pi
+def profit(q1, q2):
+    return 52*q1 - 3*q1**2 + 40*q2 - 4*q2**2 - q1*q2
+
+def grad_neg_profit(q1, q2):
+    # partials of -pi: the FOCs of the hub's Solution 6, sign-flipped
+    return 6*q1 + q2 - 52, q1 + 8*q2 - 40
+
+eta    = 0.1
+q1, q2 = 0.0, 0.0
+
+print(f"{'step':&gt;4}{'q1':&gt;11}{'q2':&gt;11}{'profit':&gt;13}")
+for k in range(41):
+    if k in (0, 1, 2, 5, 10, 20, 40):
+        print(f"{k:&gt;4}{q1:&gt;11.6f}{q2:&gt;11.6f}{profit(q1, q2):&gt;13.6f}")
+    g1, g2 = grad_neg_profit(q1, q2)
+    q1, q2 = q1 - eta*g1, q2 - eta*g2
+
+print("pen-and-paper answer: q1 = 8, q2 = 4, profit = 288")</code></pre>
+<pre class="expected-output">step         q1         q2       profit
+   0   0.000000   0.000000     0.000000
+   1   5.200000   4.000000   264.480000
+   2   6.880000   4.280000   284.236800
+   5   7.909000   4.036960   287.973056
+  10   7.998479   4.000630   287.999992
+  20   8.000000   4.000000   288.000000
+  40   8.000000   4.000000   288.000000
+pen-and-paper answer: q1 = 8, q2 = 4, profit = 288</pre>
+<p>Hand-check of step 1: at \((0,0)\) the gradient of \(-\pi\) is \((-52, -40)\), so the step lands at \((5.2, 4.0)\), where \(\pi = 270.4 - 81.12 + 160 - 64 - 20.8 = 264.48\) — matching the printout. By step 20 the walk sits on the algebraic optimum to six decimals. The hub's second-order check (\(D = 47 &gt; 0\), \(\pi_{11} = -6 &lt; 0\)) is what guaranteed this: \(-\pi\) is a convex bowl, so the descent had one possible destination. Descending the negative of an objective is exactly how software “maximisers” work internally — one sign, two vocabularies.</p>
+</details>
+
+<h2>Debugging task</h2>
+<p>This script is meant to minimise \(f(x,y) = x^2 + xy + y^2 - 4x - 5y\), whose true minimum — by lesson 5's drill — is at \((1, 2)\) with \(f(1,2) = 1 + 2 + 4 - 4 - 10 = -7\). It contains <strong>two bugs</strong>. Run it, observe the catastrophe, and fix the bugs <em>one at a time</em>, using a finite-difference gradient check to hunt the second.</p>
+<pre><code># Aim: minimise f(x, y) = x^2 + xy + y^2 - 4x - 5y  (minimum: f(1, 2) = -7)
+def f(x, y):
+    return x**2 + x*y + y**2 - 4*x - 5*y
+
+def grad(x, y):
+    gx = 2*x + y - 4
+    gy = 2*y - 5
+    return gx, gy
+
+eta  = 0.1
+x, y = 0.0, 0.0
+
+for k in range(1, 61):
+    gx, gy = grad(x, y)
+    x, y = x + eta*gx, y + eta*gy
+    if k % 20 == 0:
+        print(f"step {k:&gt;3}: x = {x:&gt;12.4f}, y = {y:&gt;12.4f}, f = {f(x, y):&gt;16.4f}")</code></pre>
+<pre class="expected-output">step  20: x =    -187.7432, y =     -93.3440, f =       62703.0053
+step  40: x =  -13349.6751, y =   -3671.9289, f =   240787702.9473
+step  60: x = -746603.8152, y = -140866.2859, f = 682435564556.0093</pre>
+<details class="solution">
+<summary>Debugging task — solution</summary>
+<p><strong>Bug 1 — the update sign.</strong> The loss explodes from the first printout, the signature of walking uphill: the update reads <code>x + eta*gx</code> where descent demands <code>x - eta*gx</code>. (Shrinking <code>eta</code> would not cure this — the test from the common-mistake box.) Fix the signs and re-run:</p>
+<pre class="expected-output">step  20: x =       0.8134, y =       2.4712, f =          -6.8311
+step  40: x =       0.7516, y =       2.4997, f =          -6.8127
+step  60: x =       0.7500, y =       2.5000, f =          -6.8125</pre>
+<p>Better — the loss now falls and settles. But it settles at \((0.75, 2.5)\) with \(f = -6.8125\), not at the true \((1, 2)\) with \(-7\): the loop has converged confidently to the wrong point, the fingerprint of a wrong gradient rather than a wrong update.</p>
+<p><strong>Bug 2 — a dropped chain factor, caught by the checker.</strong> Finite-difference the gradient at the false destination:</p>
+<pre><code>h = 1e-6
+num_gy = (f(x, y + h) - f(x, y - h)) / (2*h)
+print(f"coded gy at end point: {grad(x, y)[1]:.6f}   finite-difference gy: {num_gy:.6f}")</code></pre>
+<pre class="expected-output">coded gy at end point: -0.000008   finite-difference gy: 0.750020</pre>
+<p>The code believes \(f_y \approx 0\) (that is why it stopped there); the function itself reports \(f_y = 0.75\). The coded <code>gy = 2*y - 5</code> is missing the cross term: the true partial of \(x^2 + xy + y^2 - 4x - 5y\) with respect to \(y\) is \(f_y = x + 2y - 5\) — the \(xy\) term contributes \(x\), dropped in the code. (Check at \((0.75, 2.5)\): \(0.75 + 5 - 5 = 0.75\), exactly the checker's number.) This is the <code>missing-chain-factor</code> pattern living in a gradient. Repair <code>gy = x + 2*y - 5</code> and re-run:</p>
+<pre class="expected-output">step  20: x =       1.0596, y =       1.9380, f =          -6.9963
+step  40: x =       1.0074, y =       1.9926, f =          -6.9999
+step  60: x =       1.0009, y =       1.9991, f =          -7.0000</pre>
+<p>Now the walk arrives at \((1, 2)\) and \(f = -7\), the pen-and-paper answer. Note the diagnostic sequence, which generalises: rising loss → fix the update; converged-but-wrong → finite-difference the gradient. The first bug announces itself; the second only surrenders to the checker.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="fc-multivariable" data-subject="mathematics">
+<script type="application/json">
+{
+  "id": "fc-multivariable-l06-check",
+  "title": "Confidence check: gradient descent and least squares",
+  "questions": [
+    { "type": "mc",
+      "q": "Which line is the correct gradient-descent update for minimising \\(f\\), with learning rate \\(\\eta\\)?",
+      "choices": ["\\(\\theta \\leftarrow \\theta - \\eta\\,\\nabla f(\\theta)\\)", "\\(\\theta \\leftarrow \\theta + \\eta\\,\\nabla f(\\theta)\\)", "\\(\\theta \\leftarrow \\theta - \\eta\\,f(\\theta)\\)", "\\(\\theta \\leftarrow -\\eta\\,\\nabla f(\\theta)\\)"],
+      "answer": 0,
+      "patterns": [null, "sign-error", "notation-misread", "notation-misread"],
+      "explain": "The gradient points uphill (lesson 3), so minimisation steps against it: \\(\\theta \\leftarrow \\theta - \\eta\\nabla f(\\theta)\\). Adding \\(\\eta\\nabla f\\) walks uphill \u2014 the loss rises from the first step no matter how small \\(\\eta\\) is. Subtracting \\(\\eta f(\\theta)\\) confuses the function's value with its slope; and dropping the current \\(\\theta\\) from the right-hand side jumps to a scaled gradient rather than taking a step from where you stand." },
+    { "type": "numeric",
+      "q": "Gradient descent on \\(f(x,y) = x^2 + y^2\\) takes one step from \\((2, 1)\\) with \\(\\eta = 0.25\\). What is the loss at the new point?",
+      "answer": 1.25, "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "Gradient at \\((2,1)\\): \\((2x, 2y) = (4, 2)\\). New point: \\(x = 2 - 0.25 \\times 4 = 1\\), \\(y = 1 - 0.25 \\times 2 = 0.5\\). New loss: \\(1^2 + 0.5^2 = 1.25\\). Structure check: the update factor is \\(1 - 2\\eta = 0.5\\), so the loss is multiplied by \\(0.25\\): \\(5 \\times 0.25 = 1.25\\) \u2014 agreed by both routes." },
+    { "type": "mc",
+      "q": "Your descent loop's printed loss rises on every step, and it still rises after you shrink the learning rate by a factor of 100. The most likely culprit is\u2026",
+      "choices": ["the update uses \\(+\\eta\\nabla f\\) \u2014 a sign flip \u2014 or the gradient itself is wrong", "the learning rate is still too large", "too few iterations have run", "the loss surface is convex"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "notation-misread"],
+      "explain": "An overlarge learning rate does make the loss rise, but shrinking \\(\\eta\\) cures it \u2014 the question says shrinking did not, which acquits the step size and indicts the step direction: a sign flip in the update, or an incorrectly derived gradient (run the finite-difference check). Iteration count cannot make a rising trajectory fall, and convexity makes descent easier, not harder." },
+    { "type": "numeric",
+      "q": "For the dataset \\((0,1), (1,3), (2,4)\\), the OLS normal equations give the fitted line \\(\\hat y = \\beta_0 + \\beta_1 x\\). What is the slope \\(\\beta_1\\)?",
+      "answer": 1.5, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "Sums: \\(n = 3\\), \\(\\sum x = 3\\), \\(\\sum y = 8\\), \\(\\sum x^2 = 5\\), \\(\\sum xy = 11\\). Normal equations: \\(3\\beta_0 + 3\\beta_1 = 8\\) and \\(3\\beta_0 + 5\\beta_1 = 11\\). Subtracting: \\(2\\beta_1 = 3\\), so \\(\\beta_1 = 1.5\\) (and \\(\\beta_0 = 7/6\\)). Gradient descent on the same loss converges to exactly these values \u2014 the two-route agreement that anchors this lesson." },
+    { "type": "mc",
+      "q": "What is the purpose of the central finite difference \\(\\bigl(f(\\theta + h) - f(\\theta - h)\\bigr)/(2h)\\) in a gradient-descent workflow?",
+      "choices": ["To audit a hand-derived analytic gradient against the loss function itself before trusting it", "To make the descent converge in fewer steps", "To guarantee the minimum found is global", "To replace the loss function when it has no derivative"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "conditions-ignored", "notation-misread"],
+      "explain": "The finite difference computes the same partial derivative by a second, calculus-free route; agreement to several decimals certifies the hand-derived gradient, and disagreement locates a bug (as in the debugging task, where it exposed a dropped chain factor). It does not speed up descent \u2014 it runs before descent; it says nothing about global versus local; and while finite differences can substitute for gradients in some settings, that is a different, slower workflow from the audit role it plays here." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>“Gradient descent minimises a function by repeatedly stepping against its gradient, scaled by a learning rate — the gradient points uphill, so the negative gradient is the locally steepest way down. The learning rate is a genuine trade-off: too small is slow, too large overshoots the minimum and diverges, and on a quadratic surface the safe range is set by the largest eigenvalue of the Hessian. I like OLS as the test case because it has a closed form — the normal equations, which are the first-order conditions of the sum of squared residuals and say the residuals sum to zero and are uncorrelated with the regressor — so you can verify the descent loop arrives at exactly the coefficients the algebra predicts. And before trusting any hand-derived gradient I run a finite-difference check: it is four lines of code and it catches the dropped-term bugs that otherwise converge confidently to the wrong answer.”</p>
+
+<h2>Project connection</h2>
+<p>The <strong>inflation forecasting</strong> project on the <a href="../../../projects.html">projects page</a> is this lesson at production scale: every regression it fits minimises exactly the SSR surface derived here, whether the library solves the normal equations or iterates a descent variant — and when a model in that project misbehaves, the diagnostic drill is this lesson's (read the loss trajectory, check the gradient, shrink the step). The <strong>portfolio optimisation</strong> project meets the same machinery from lesson 5's side: its minimum-variance weights solve first-order conditions that an optimiser reaches by walking, and the convexity that guarantees arrival is the bowl-shaped Hessian argument from practice question 5.</p>
+
+<h2>Next action</h2>
+<p>Previous lesson: <a href="lesson-05-stationary-points-second-order.html">Stationary points and the second-order test</a>. This is the final lesson of the module — return to the <a href="../multivariable.html">module hub</a> for the roster, formula summary and problem set, then continue to <a href="../optimisation.html">Optimisation, unconstrained and constrained</a>, where the stationary-point machinery grows into convexity and Lagrange multipliers. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>multivariable-calculus</strong>, <strong>partial-derivatives</strong> and <strong>python</strong> blocks. For extra practice, the <a href="../../../resources.html">resources page</a> entries for the <a href="https://quantecon.org/lectures/">QuantEcon lectures</a> (Python-first optimisation and economics) and <a href="https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/">MIT OCW 18.02SC</a> both extend this material with worked problems.</p>
+
+<p><button class="btn" data-lesson-complete="fc-multivariable-l06">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>
