@@ -395,7 +395,7 @@ EFDS.moduleData["y3-investment-and-portfolio-management"].questions.push(
     answer: 1,
     explain: "In the worked example a barbell of three- and fifteen-year zeros hedging an eight-year liability has convexity 98.927515 against 66.568047, and the surplus at a 200 basis-point move is \\(+£0.393785\\)m against a second-order prediction of \\(£0.472895\\)m. It is not an arbitrage: convexity is priced, so the barbell yields less than a duration-matched bullet, and the same structure loses \\(£1.108851\\)m on a steepening.",
     subject: "quant-finance", difficulty: "advanced" },
-  { q: "A risk report shows 12 VaR exceptions over 500 days for a 99% model. The Kupiec proportion-of-failures statistic is 7.73 against a 5% critical value of 3.84. The correct conclusion is:",
+  { q: "A risk report shows 12 VaR exceptions over 500 days for a 99% model. The Kupiec proportion-of-failures statistic is 7.11 against a 5% critical value of 3.84. The correct conclusion is:",
     choices: ["The model is adequate, since 12 is close to the expected 5",
               "The model is rejected on frequency grounds — it under-states risk — but the test says nothing about whether the exceptions were clustered, which requires a conditional-coverage test",
               "The confidence level should be lowered to 95%",

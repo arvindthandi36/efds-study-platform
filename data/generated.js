@@ -5527,7 +5527,7 @@ EFDS.moduleData["y2-corporate-finance-and-capital-markets"].questions.push(
   { q: "Interview question: \"Debt is cheaper than equity, so shouldn't a firm borrow as much as it can?\" The strongest response is:",
     choices: ["\"Debt has the lower required return because it is senior and safer, but adding it makes the remaining equity riskier: Proposition II says \\(r_E\\) rises by \\((r_U-r_D)D/E\\), which in the frictionless benchmark leaves the WACC exactly at \\(r_U\\). Leverage helps only through the tax shield, and that gain is bounded by distress costs and agency effects.\"", "\"Yes — the WACC falls monotonically in leverage, so more debt always adds value.\"", "\"No — debt is actually more expensive once fees are included.\"", "\"It depends only on whether the firm can meet the interest payments.\""],
     answer: 0,
-    explain: "The response has to explain WHY the cheapness is illusory, and the mechanism is the relevering of the cost of equity. In the worked benchmark, moving from no debt to a debt-equity ratio of 2/3 raised \\(r_E\\) from 12% to 16% and left the WACC at 12%. With a 25% tax rate the WACC does fall — to 10.59% at that gearing — but the model that produces the fall also implies unlimited borrowing, which is the signal that distress costs, agency conflicts and the pecking order belong in the answer.",
+    explain: "The response has to explain WHY the cheapness is illusory, and the mechanism is the relevering of the cost of equity. In the worked benchmark, moving from no debt to a debt-equity ratio of 2/3 raised \\(r_E\\) from 12% to 16% and left the WACC at 12%. With a 25% tax rate the WACC does fall — to 10.59% at the benchmark's £4,000,000 of debt, where the taxed debt-equity ratio is 8/9 — but the model that produces the fall also implies unlimited borrowing, which is the signal that distress costs, agency conflicts and the pecking order belong in the answer.",
     subject: "finance", difficulty: "advanced" },
   { q: "Interview question: \"A company announces a debt-funded buyback and its EPS rises 20%. Has value been created?\" The best answer is:",
     choices: ["\"Not by the EPS change. A buyback cuts the share count mechanically, and the equity is riskier afterwards, so the multiple falls in proportion — in the benchmark, wealth is unchanged. Any genuine value change has to be traced to a named friction: the tax shield adds \\(\\tau D\\), distress and agency costs subtract, and the signal may move the price on announcement.\"", "\"Yes — a 20% EPS rise means shareholders are 20% better off.\"", "\"No — buybacks always destroy value because they consume cash.\"", "\"It cannot be assessed without knowing the dividend yield.\""],
@@ -6014,9 +6014,9 @@ EFDS.moduleData["y2-econometrics-1"].questions.push(
     explain: "From \\(b=\\beta+(X'X)^{-1}X'u\\), the sandwich \\((X'X)^{-1}X'\\operatorname{Var}(u)X(X'X)^{-1}\\) collapses to \\(\\sigma^2(X'X)^{-1}\\) when \\(\\operatorname{Var}(u\\mid X)=\\sigma^2I\\). The square roots of its diagonal entries are the reported standard errors, and its off-diagonal entries are what an F test of joint restrictions uses. Under heteroskedasticity the middle term does not collapse and the robust sandwich must be kept in full.",
     subject: "econometrics", difficulty: "advanced" },
   { q: "The Frisch–Waugh–Lovell theorem states that the multiple-regression coefficient on \\(x_2\\) equals the slope from:",
-    choices: ["Regressing the residuals of \\(y\\) on the other regressors against the residuals of \\(x_2\\) on the other regressors", "Regressing \\(y\\) on \\(x_2\\) alone", "Regressing \\(y\\) on the residuals of \\(x_2\\), without residualising \\(y\\)", "Regressing the residuals of \\(x_2\\) on \\(y\\)"],
+    choices: ["Regressing the residuals of \\(y\\) on the other regressors against the residuals of \\(x_2\\) on the other regressors", "Regressing \\(y\\) on \\(x_2\\) alone", "Regressing the residuals of \\(y\\) on the raw \\(x_2\\), without residualising \\(x_2\\)", "Regressing the residuals of \\(x_2\\) on \\(y\\)"],
     answer: 0,
-    explain: "Partial out the other regressors from BOTH variables, then regress one residual on the other: the slope is identical to the multiple-regression coefficient. (Residualising only \\(x_2\\) also reproduces the coefficient, because the residual maker is idempotent and symmetric, but the symmetric statement is the one to remember and the one that makes the standard errors work out.) Regressing \\(y\\) on \\(x_2\\) alone gives the short regression, which differs by exactly the omitted-variable bias term.",
+    explain: "Partial out the other regressors from BOTH variables, then regress one residual on the other: the slope is identical to the multiple-regression coefficient. (The asymmetry is the trap: residualising only \\(x_2\\) still reproduces the coefficient, because idempotence gives \\(\\tilde x_2'y=\\tilde x_2'\\tilde y\\), but residualising only \\(y\\) does not — it cleans the numerator while leaving the unresidualised \\(x_2'x_2\\) in the denominator, so the slope comes out as \\(b_2(1-R^{2}_{\\text{aux}})\\). The symmetric statement is the one to remember, and the one that makes the standard errors work out.) Regressing \\(y\\) on \\(x_2\\) alone gives the short regression, which differs by exactly the omitted-variable bias term.",
     subject: "econometrics", difficulty: "advanced" },
   { q: "The variance inflation factor for regressor \\(j\\) is:",
     choices: ["\\(\\text{VIF}_j=\\dfrac{1}{1-R_j^{2}}\\), where \\(R_j^{2}\\) is from regressing \\(x_j\\) on all the other regressors", "\\(\\text{VIF}_j=1-R_j^{2}\\)", "\\(\\text{VIF}_j=\\dfrac{1}{R_j^{2}}\\)", "\\(\\text{VIF}_j=\\dfrac{1}{1-R^{2}}\\), using the main regression's \\(R^{2}\\)"],
@@ -7630,7 +7630,7 @@ EFDS.moduleData["y2-operations-research"].lessons.push({
   appliesTopics: ["linear-algebra", "optimisation"],
   domains: ["mathematics", "quant-finance"],
   stretch: false,
-  summary: "Turning a decision problem into a linear programme: naming decision variables and their units, writing the objective and every resource, requirement and definitional constraint, the standard modelling patterns for blending, scheduling and network flow, and the convex-polyhedron geometry that puts an optimum at a vertex."
+  summary: "Turning a decision problem into a linear programme: naming decision variables and their units, writing the objective and every resource, requirement and definitional constraint, the standard modelling patterns for product mix, blending and portfolio allocation, and the convex-polyhedron geometry that puts an optimum at a vertex."
 });
 
 EFDS.moduleData["y2-operations-research"].lessons.push({
@@ -7689,8 +7689,8 @@ EFDS.moduleData["y2-operations-research"].lessons.push({
 /* module-y2-operations-research.qbank.js — Stage A (batch A4) question-bank and
    flashcard growth for "Operations Research". Appends to the questions and
    flashcards arrays initialised by module-y2-operations-research.js; that base
-   part, the hub confidence check (y2-operations-research-quiz), the two lesson
-   quizzes (y2-operations-research-l04-check, -l05-check) and
+   part, the hub confidence check (y2-operations-research-quiz), the five lesson
+   quizzes (y2-operations-research-l01-check … -l05-check) and
    ps-y2-operations-research are untouched, and no item of theirs is repeated
    here.
    Mix: 25 retrieval, 12 conceptual, 10 calculation, 5 interpretation,
@@ -8054,13 +8054,13 @@ EFDS.moduleData["y2-operations-research"].questions.push(
     subject: "finance", difficulty: "standard" },
 
   /* ---------------- Interpretation (5) ---------------- */
-  { q: "A workshop LP returns shadow prices of 0 on the desk-line limit, 1.5 on varnishing and 1 on assembly, with the objective in units of £100. A supplier offers 4 extra assembly hours for £320. Should the workshop take it?",
+  { q: "A workshop LP returns shadow prices of 0 on the desk-line limit, 1.5 on the chair line and 1 on assembly, with the objective in units of £100. A supplier offers 4 extra assembly hours for £320. Should the workshop take it?",
     choices: ["Yes — 4 hours at a marginal value of £100 each is worth about £400 against a price of £320, provided 4 hours is within the range over which the shadow price applies",
               "No — the shadow price of 1 is below the price offered",
               "Yes, because assembly is a binding constraint and binding constraints should always be expanded",
               "There is not enough information, because shadow prices say nothing about purchase decisions"],
     answer: 0,
-    explain: "The shadow price of 1 is in units of £100 per hour, so four hours are worth about £400 and the surplus is about £80. Two cautions belong in the answer. The valuation is marginal and holds over a sensitivity range, so a large purchase can be worth less per unit than the first hour. And once assembly is expanded, a different constraint — here the varnishing limit priced at £150 — becomes the binding one, so repeated purchases have falling value.",
+    explain: "The shadow price of 1 is in units of £100 per hour, so four hours are worth about £400 and the surplus is about £80. Two cautions belong in the answer. The valuation is marginal and holds over a sensitivity range, so a large purchase can be worth less per unit than the first hour. And once assembly is expanded, a different constraint — here the chair-line limit priced at £150 — becomes the binding one, so repeated purchases have falling value.",
     subject: "mathematics", difficulty: "standard" },
   { q: "A three-asset minimum-variance portfolio has variance 3.181818 %² under a no-short-selling ban and 3.011111 %² when shorting is allowed, with multiplier 1.181818 on the excluded asset. The most defensible statement to a risk committee is:",
     choices: ["The ban costs about 0.1707 %² of monthly variance, roughly 0.0485 percentage points of volatility, and the multiplier says a partial relaxation buys about 1.18 units of half-variance per unit of shorting allowed — a first-order figure that overstates the benefit for large relaxations",
@@ -8139,7 +8139,7 @@ EFDS.moduleData["y2-operations-research"].flashcards.push(
     back: "ENTERING variable: a non-basic variable whose reduced cost improves the objective (Dantzig: the most negative entry in the objective row). LEAVING variable: the SMALLEST ratio of right-hand side to the entering column's positive coefficients — the largest step keeping every variable \\(\\geq0\\). STOP when no reduced cost improves; convexity makes that vertex globally optimal. No positive coefficient in the entering column means the LP is unbounded.",
     type: "definition", subject: "mathematics" },
   { front: "Binary modelling patterns — big-M and fixed charge",
-    back: "Either–or: with binary \\(z\\), write constraint A \\(\\leq Mz\\) and constraint B \\(\\leq M(1-z)\\) so exactly one binds. Fixed charge \\(K\\) incurred only if \\(x>0\\): add \\(Kz\\) to the objective and the linking constraint \\(x\\leq Mz\\). Choose \\(M\\) as small as validly possible: too small cuts off feasible points, too large weakens the LP relaxation and multiplies branch-and-bound nodes.",
+    back: "Either–or: with binary \\(z\\), write constraint A \\(\\leq Mz\\) and constraint B \\(\\leq M(1-z)\\) so exactly one is enforced. Fixed charge \\(K\\) incurred only if \\(x>0\\): add \\(Kz\\) to the objective and the linking constraint \\(x\\leq Mz\\). Choose \\(M\\) as small as validly possible: too small cuts off feasible points, too large weakens the LP relaxation and multiplies branch-and-bound nodes.",
     type: "formula", subject: "mathematics" },
   { front: "Bellman operator contraction and the value-iteration error bound — formula",
     back: "\\((TV)(s)=\\max_a\\{r(s,a)+\\beta\\sum_{s'}P(s'\\mid s,a)V(s')\\}\\) satisfies \\(\\|TV-TW\\|_{\\infty}\\leq\\beta\\|V-W\\|_{\\infty}\\), using \\(|\\max\\phi-\\max\\psi|\\leq\\max|\\phi-\\psi|\\) and \\(\\sum_{s'}P=1\\). Banach gives a unique fixed point and geometric convergence, with \\(\\|V_k-V\\|_{\\infty}\\leq\\frac{\\beta^{k}}{1-\\beta}\\|V_1-V_0\\|_{\\infty}\\). Patient agents are expensive: the bound blows up as \\(\\beta\\to1\\).",
@@ -9058,7 +9058,7 @@ window.EFDS = window.EFDS || {};
                 "63.08",
                 "58.85"],
       answer: 1,
-      explain: "Storage is a NEGATIVE income: it adds to the cost of carry. \\(F_0 = S_0e^{(r+u)T} = 60e^{0.07} = 60 \\times 1.072508 = 64.3505\\). Using \\(e^{0.05}\\) alone gives 63.08 and ignores the storage; subtracting the storage rate gives \\(60e^{0.03} = 61.83\\), which treats a cost as a dividend. Cross-check by cash and carry: borrow 60, buy and store, repay \\(60e^{0.05} = 63.0770\\) plus storage \\(1.2735\\) accumulated, total 64.3505.",
+      explain: "Storage is a NEGATIVE income: it adds to the cost of carry. \\(F_0 = S_0e^{(r+u)T} = 60e^{0.07} = 60 \\times 1.072508 = 64.3505\\). Using \\(e^{0.05}\\) alone gives 63.08 and ignores the storage; subtracting the storage rate gives \\(60e^{0.03} = 61.83\\), which treats a cost as a dividend. Cross-check by cash and carry: borrow 60, buy and store, repay \\(60e^{0.05} = 63.0763\\) plus storage \\(1.2742\\) accumulated, total 64.3505.",
       subject: "quant-finance", difficulty: "standard" },
 
     { q: "A one-period binomial model has \\(u = 1.15\\), \\(d = 0.87\\) and gross riskless return \\(R = 1.03\\). The risk-neutral probability of the up-move is (4 d.p.):",
@@ -10118,7 +10118,7 @@ EFDS.moduleData["y3-financial-engineering-and-stochastic-calculus"].questions.pu
               "A forward contract, whose payoff is linear in \\(S_T\\)",
               "Any payoff, since antithetic variates always help"],
     answer: 0,
-    explain: "Antithetic efficiency is \\(1/(1+\\rho)\\) where \\(\\rho\\) is the correlation between the two halves of a pair. A monotone payoff gives \\(\\rho<0\\) and a gain; a symmetric payoff gives \\(\\rho>0\\) and a loss. A measured straddle at the forward had \\(\\rho = +0.836661\\) and efficiency 0.545, so it needed nearly twice the draws of plain sampling. A linear payoff has \\(\\rho = -1\\) and the technique removes the variance entirely.",
+    explain: "Antithetic efficiency is \\(1/(1+\\rho)\\) where \\(\\rho\\) is the correlation between the two halves of a pair. A monotone payoff gives \\(\\rho<0\\) and a gain; a symmetric payoff gives \\(\\rho>0\\) and a loss. A measured straddle at the forward had \\(\\rho = +0.836661\\) and efficiency 0.545, so it needed nearly twice the draws of plain sampling. A payoff linear in the driving shock has \\(\\rho = -1\\) and the technique removes the variance entirely; a forward is linear in \\(S_T\\) but not in \\(Z\\), so under geometric Brownian motion it gives \\(\\rho = -e^{-\\sigma^2 T}\\), which at the lesson's \\(\\sigma = 0.30\\) and \\(T = 0.75\\) is \\(-0.934728\\) — an efficiency of \\(15.32\\), large but finite.",
     subject: "quant-finance", difficulty: "advanced" },
   { q: "A Monte Carlo pricer using a coarse Euler step reports a very small standard error but sits away from a lattice benchmark. The correct diagnosis is:",
     choices: ["Discretisation bias, which is fixed by the step size and unaffected by the number of paths",
@@ -11094,7 +11094,7 @@ EFDS.moduleData["y3-investment-and-portfolio-management"].questions.push(
     answer: 1,
     explain: "In the worked example a barbell of three- and fifteen-year zeros hedging an eight-year liability has convexity 98.927515 against 66.568047, and the surplus at a 200 basis-point move is \\(+£0.393785\\)m against a second-order prediction of \\(£0.472895\\)m. It is not an arbitrage: convexity is priced, so the barbell yields less than a duration-matched bullet, and the same structure loses \\(£1.108851\\)m on a steepening.",
     subject: "quant-finance", difficulty: "advanced" },
-  { q: "A risk report shows 12 VaR exceptions over 500 days for a 99% model. The Kupiec proportion-of-failures statistic is 7.73 against a 5% critical value of 3.84. The correct conclusion is:",
+  { q: "A risk report shows 12 VaR exceptions over 500 days for a 99% model. The Kupiec proportion-of-failures statistic is 7.11 against a 5% critical value of 3.84. The correct conclusion is:",
     choices: ["The model is adequate, since 12 is close to the expected 5",
               "The model is rejected on frequency grounds — it under-states risk — but the test says nothing about whether the exceptions were clustered, which requires a conditional-coverage test",
               "The confidence level should be lowered to 95%",

@@ -1,8 +1,8 @@
 /* module-y2-operations-research.qbank.js — Stage A (batch A4) question-bank and
    flashcard growth for "Operations Research". Appends to the questions and
    flashcards arrays initialised by module-y2-operations-research.js; that base
-   part, the hub confidence check (y2-operations-research-quiz), the two lesson
-   quizzes (y2-operations-research-l04-check, -l05-check) and
+   part, the hub confidence check (y2-operations-research-quiz), the five lesson
+   quizzes (y2-operations-research-l01-check … -l05-check) and
    ps-y2-operations-research are untouched, and no item of theirs is repeated
    here.
    Mix: 25 retrieval, 12 conceptual, 10 calculation, 5 interpretation,
@@ -366,13 +366,13 @@ EFDS.moduleData["y2-operations-research"].questions.push(
     subject: "finance", difficulty: "standard" },
 
   /* ---------------- Interpretation (5) ---------------- */
-  { q: "A workshop LP returns shadow prices of 0 on the desk-line limit, 1.5 on varnishing and 1 on assembly, with the objective in units of £100. A supplier offers 4 extra assembly hours for £320. Should the workshop take it?",
+  { q: "A workshop LP returns shadow prices of 0 on the desk-line limit, 1.5 on the chair line and 1 on assembly, with the objective in units of £100. A supplier offers 4 extra assembly hours for £320. Should the workshop take it?",
     choices: ["Yes — 4 hours at a marginal value of £100 each is worth about £400 against a price of £320, provided 4 hours is within the range over which the shadow price applies",
               "No — the shadow price of 1 is below the price offered",
               "Yes, because assembly is a binding constraint and binding constraints should always be expanded",
               "There is not enough information, because shadow prices say nothing about purchase decisions"],
     answer: 0,
-    explain: "The shadow price of 1 is in units of £100 per hour, so four hours are worth about £400 and the surplus is about £80. Two cautions belong in the answer. The valuation is marginal and holds over a sensitivity range, so a large purchase can be worth less per unit than the first hour. And once assembly is expanded, a different constraint — here the varnishing limit priced at £150 — becomes the binding one, so repeated purchases have falling value.",
+    explain: "The shadow price of 1 is in units of £100 per hour, so four hours are worth about £400 and the surplus is about £80. Two cautions belong in the answer. The valuation is marginal and holds over a sensitivity range, so a large purchase can be worth less per unit than the first hour. And once assembly is expanded, a different constraint — here the chair-line limit priced at £150 — becomes the binding one, so repeated purchases have falling value.",
     subject: "mathematics", difficulty: "standard" },
   { q: "A three-asset minimum-variance portfolio has variance 3.181818 %² under a no-short-selling ban and 3.011111 %² when shorting is allowed, with multiplier 1.181818 on the excluded asset. The most defensible statement to a risk committee is:",
     choices: ["The ban costs about 0.1707 %² of monthly variance, roughly 0.0485 percentage points of volatility, and the multiplier says a partial relaxation buys about 1.18 units of half-variance per unit of shorting allowed — a first-order figure that overstates the benefit for large relaxations",
@@ -451,7 +451,7 @@ EFDS.moduleData["y2-operations-research"].flashcards.push(
     back: "ENTERING variable: a non-basic variable whose reduced cost improves the objective (Dantzig: the most negative entry in the objective row). LEAVING variable: the SMALLEST ratio of right-hand side to the entering column's positive coefficients — the largest step keeping every variable \\(\\geq0\\). STOP when no reduced cost improves; convexity makes that vertex globally optimal. No positive coefficient in the entering column means the LP is unbounded.",
     type: "definition", subject: "mathematics" },
   { front: "Binary modelling patterns — big-M and fixed charge",
-    back: "Either–or: with binary \\(z\\), write constraint A \\(\\leq Mz\\) and constraint B \\(\\leq M(1-z)\\) so exactly one binds. Fixed charge \\(K\\) incurred only if \\(x>0\\): add \\(Kz\\) to the objective and the linking constraint \\(x\\leq Mz\\). Choose \\(M\\) as small as validly possible: too small cuts off feasible points, too large weakens the LP relaxation and multiplies branch-and-bound nodes.",
+    back: "Either–or: with binary \\(z\\), write constraint A \\(\\leq Mz\\) and constraint B \\(\\leq M(1-z)\\) so exactly one is enforced. Fixed charge \\(K\\) incurred only if \\(x>0\\): add \\(Kz\\) to the objective and the linking constraint \\(x\\leq Mz\\). Choose \\(M\\) as small as validly possible: too small cuts off feasible points, too large weakens the LP relaxation and multiplies branch-and-bound nodes.",
     type: "formula", subject: "mathematics" },
   { front: "Bellman operator contraction and the value-iteration error bound — formula",
     back: "\\((TV)(s)=\\max_a\\{r(s,a)+\\beta\\sum_{s'}P(s'\\mid s,a)V(s')\\}\\) satisfies \\(\\|TV-TW\\|_{\\infty}\\leq\\beta\\|V-W\\|_{\\infty}\\), using \\(|\\max\\phi-\\max\\psi|\\leq\\max|\\phi-\\psi|\\) and \\(\\sum_{s'}P=1\\). Banach gives a unique fixed point and geometric convergence, with \\(\\|V_k-V\\|_{\\infty}\\leq\\frac{\\beta^{k}}{1-\\beta}\\|V_1-V_0\\|_{\\infty}\\). Patient agents are expensive: the bound blows up as \\(\\beta\\to1\\).",

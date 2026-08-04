@@ -316,7 +316,7 @@ EFDS.moduleData["y3-financial-engineering-and-stochastic-calculus"].questions.pu
               "A forward contract, whose payoff is linear in \\(S_T\\)",
               "Any payoff, since antithetic variates always help"],
     answer: 0,
-    explain: "Antithetic efficiency is \\(1/(1+\\rho)\\) where \\(\\rho\\) is the correlation between the two halves of a pair. A monotone payoff gives \\(\\rho<0\\) and a gain; a symmetric payoff gives \\(\\rho>0\\) and a loss. A measured straddle at the forward had \\(\\rho = +0.836661\\) and efficiency 0.545, so it needed nearly twice the draws of plain sampling. A linear payoff has \\(\\rho = -1\\) and the technique removes the variance entirely.",
+    explain: "Antithetic efficiency is \\(1/(1+\\rho)\\) where \\(\\rho\\) is the correlation between the two halves of a pair. A monotone payoff gives \\(\\rho<0\\) and a gain; a symmetric payoff gives \\(\\rho>0\\) and a loss. A measured straddle at the forward had \\(\\rho = +0.836661\\) and efficiency 0.545, so it needed nearly twice the draws of plain sampling. A payoff linear in the driving shock has \\(\\rho = -1\\) and the technique removes the variance entirely; a forward is linear in \\(S_T\\) but not in \\(Z\\), so under geometric Brownian motion it gives \\(\\rho = -e^{-\\sigma^2 T}\\), which at the lesson's \\(\\sigma = 0.30\\) and \\(T = 0.75\\) is \\(-0.934728\\) — an efficiency of \\(15.32\\), large but finite.",
     subject: "quant-finance", difficulty: "advanced" },
   { q: "A Monte Carlo pricer using a coarse Euler step reports a very small standard error but sits away from a lattice benchmark. The correct diagnosis is:",
     choices: ["Discretisation bias, which is fixed by the step size and unaffected by the number of paths",

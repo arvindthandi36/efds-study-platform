@@ -16,7 +16,7 @@ EFDS.moduleData["y2-operations-research"].lessons.push({
   appliesTopics: ["linear-algebra", "optimisation"],
   domains: ["mathematics", "quant-finance"],
   stretch: false,
-  summary: "Turning a decision problem into a linear programme: naming decision variables and their units, writing the objective and every resource, requirement and definitional constraint, the standard modelling patterns for blending, scheduling and network flow, and the convex-polyhedron geometry that puts an optimum at a vertex."
+  summary: "Turning a decision problem into a linear programme: naming decision variables and their units, writing the objective and every resource, requirement and definitional constraint, the standard modelling patterns for product mix, blending and portfolio allocation, and the convex-polyhedron geometry that puts an optimum at a vertex."
 });
 
 EFDS.moduleData["y2-operations-research"].lessons.push({

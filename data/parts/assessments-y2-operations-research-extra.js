@@ -2,8 +2,8 @@
    growth for "Operations Research": a SECOND timed problem set at exam standard
    and the module's cumulative test. Both are distinct in every question from
    ps-y2-operations-research (the module's existing 30-mark intermediate set),
-   from the hub confidence check y2-operations-research-quiz, from the two
-   lesson quizzes y2-operations-research-l04-check and -l05-check, and from
+   from the hub confidence check y2-operations-research-quiz, from the five
+   lesson quizzes y2-operations-research-l01-check … -l05-check, and from
    module-y2-operations-research.qbank.js. The exam renderer displays the quiz,
    so the per-question mark allocation is carried at the head of each
    explanation as well as in the markScheme field — the two agree.

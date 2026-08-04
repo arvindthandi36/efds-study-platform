@@ -7,6 +7,9 @@ EFDS.assessments = EFDS.assessments || { diagnostics: [], exams: [], problemSets
 EFDS.assessments.problemSets.push({
   id: "fc-integration-ps1",
   title: "Integration and its applications — problem set 1",
+  moduleId: "fc-integration",
+  subject: "mathematics",
+  level: "intermediate",
   required: [
     { topic: "ftc", level: 2 },
     { topic: "substitution", level: 2 },

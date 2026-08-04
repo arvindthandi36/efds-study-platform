@@ -253,7 +253,7 @@ sets, 18 timed exams. All 17 A5 gates pass; 44/44 maths verified; 74/74 new
 code blocks execute; A1-A4 integrity confirmed (only 3 A5 hubs + 2 build
 outputs changed); zero duplicates; zero open defects. One A5 defect found and
 fixed: 11 raw "<" inside KaTeX breaking rendering. Crosswalk written:
-docs/EFDS_2024_COHORT_CROSSWALK.md (records 4 honest gaps: volatility/entropy
+docs/EFDS_2024_COHORT_CROSSWALK.md (records 4 honest gaps: thin entropy
 bounds, intertemporal CAPM, ESG investing, developed behavioural/liquidity
 lessons; and the deliberate substitution of self-study assessment for the
 official oral/report/participation formats). Pre-A5 checkpoint ee05a83.

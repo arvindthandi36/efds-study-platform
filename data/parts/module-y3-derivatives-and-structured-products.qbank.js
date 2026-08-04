@@ -389,7 +389,7 @@ window.EFDS = window.EFDS || {};
                 "63.08",
                 "58.85"],
       answer: 1,
-      explain: "Storage is a NEGATIVE income: it adds to the cost of carry. \\(F_0 = S_0e^{(r+u)T} = 60e^{0.07} = 60 \\times 1.072508 = 64.3505\\). Using \\(e^{0.05}\\) alone gives 63.08 and ignores the storage; subtracting the storage rate gives \\(60e^{0.03} = 61.83\\), which treats a cost as a dividend. Cross-check by cash and carry: borrow 60, buy and store, repay \\(60e^{0.05} = 63.0770\\) plus storage \\(1.2735\\) accumulated, total 64.3505.",
+      explain: "Storage is a NEGATIVE income: it adds to the cost of carry. \\(F_0 = S_0e^{(r+u)T} = 60e^{0.07} = 60 \\times 1.072508 = 64.3505\\). Using \\(e^{0.05}\\) alone gives 63.08 and ignores the storage; subtracting the storage rate gives \\(60e^{0.03} = 61.83\\), which treats a cost as a dividend. Cross-check by cash and carry: borrow 60, buy and store, repay \\(60e^{0.05} = 63.0763\\) plus storage \\(1.2742\\) accumulated, total 64.3505.",
       subject: "quant-finance", difficulty: "standard" },
 
     { q: "A one-period binomial model has \\(u = 1.15\\), \\(d = 0.87\\) and gross riskless return \\(R = 1.03\\). The risk-neutral probability of the up-move is (4 d.p.):",

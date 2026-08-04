@@ -1,8 +1,11 @@
 /* assessments-y2-corporate-finance-and-capital-markets-extra.js — cumulative
    module test for "Corporate Finance and Capital Markets" (Stage A depth
    upgrade, batch A3). Distinct in every question from
-   y2-corporate-finance-and-capital-markets-exam, ...-ps1, ps-tvm-bonds,
-   ps-portfolio-capm and every lesson quiz: this test samples all NINE
+   y2-corporate-finance-and-capital-markets-exam, ps-tvm-bonds and
+   ps-portfolio-capm. Three items are deliberate repeats: Q4 is the ...-ps1
+   Q2(a) bond (same 5%/3yr/4% parameters, same 102.7751), Q9 restates
+   y2-cf-l07-check Q5 and Q14 restates y2-cf-l09-check Q3. This test samples
+   all NINE
    lessons in order, from the time value of money through to payout policy
    and capital structure, which no existing assessment does.
    The exam renderer displays the quiz, so the per-question mark allocation
@@ -17,7 +20,7 @@ EFDS.assessments.exams.push({
   estMinutes: 90,
   moduleId: "y2-corporate-finance-and-capital-markets",
   subject: "finance",
-  markScheme: "40 marks over 14 questions, 90 minutes, sat in one sitting under exam conditions. Allocation: Q1–Q9 and Q11–Q13 are 3 marks each (1 method mark for the correct formula and its stated convention, 1 method mark for the substitution, 1 accuracy mark for the value to the required precision, with the sign and the currency or percentage unit); Q10 and Q14 are 2 marks each (1 for the verdict, 1 for the mechanism). Total 40. Keep discount factors and intermediate values to 4 decimal places and round only at the final step — the module's standing convention. Rates are effective per period unless a compounding frequency is stated. The 70/60/50/40 practice bands apply as self-calibration only — they are this platform's conventions, not Imperial grade boundaries.",
+  markScheme: "40 marks over 14 questions, 90 minutes, sat in one sitting under exam conditions. Allocation: Q1–Q8 and Q10–Q13 are 3 marks each (1 method mark for the correct formula and its stated convention, 1 method mark for the substitution, 1 accuracy mark for the value to the required precision, with the sign and the currency or percentage unit); Q9 and Q14 are 2 marks each (1 for the verdict, 1 for the mechanism). Total 40. Keep discount factors and intermediate values to 4 decimal places and round only at the final step — the module's standing convention. Rates are effective per period unless a compounding frequency is stated. The 70/60/50/40 practice bands apply as self-calibration only — they are this platform's conventions, not Imperial grade boundaries.",
   quiz: {
     id: "y2-corporate-finance-and-capital-markets-module-test",
     title: "Corporate Finance and Capital Markets — cumulative module test",
@@ -33,7 +36,7 @@ EFDS.assessments.exams.push({
         q: "LESSON 2. A project costs £1,000 today and pays £400, £500 and £600 at the ends of years 1, 2 and 3. At a cost of capital of 8%, compute the NPV in pounds, to 4 decimal places.",
         answer: 275.3391, tolerance: 0.05,
         pattern: "algebra-slip",
-        explain: "[3 marks: 1 for the discount factors, 1 for the sum, 1 for netting the outlay.] Discount each flow: \\(400/1.08=370.370370\\); \\(500/1.08^{2}=500/1.1664=428.669410\\); \\(600/1.08^{3}=600/1.259712=476.299344\\). The sum is 1,275.339124, so \\(\\text{NPV}=1{,}275.339124-1{,}000=\\pounds275.3391\\). The project adds value at this cost of capital and should be accepted. A common slip is to discount the year-3 flow by \\(1.08\\times3\\) rather than \\(1.08^{3}\\), which is simple rather than compound discounting and gives 483.87 for that term." },
+        explain: "[3 marks: 1 for the discount factors, 1 for the sum, 1 for netting the outlay.] Discount each flow: \\(400/1.08=370.370370\\); \\(500/1.08^{2}=500/1.1664=428.669410\\); \\(600/1.08^{3}=600/1.259712=476.299344\\). The sum is 1,275.339124, so \\(\\text{NPV}=1{,}275.339124-1{,}000=\\pounds275.3391\\). The project adds value at this cost of capital and should be accepted. A common slip is to discount the year-3 flow by \\(1+0.08\\times3\\) rather than \\(1.08^{3}\\), which is simple rather than compound discounting and gives 483.87 for that term." },
       { type: "numeric",
         q: "LESSON 2. Compute the present value in pounds of £250 received at the end of each year for 10 years, discounted at 6%, to 4 decimal places.",
         answer: 1840.0218, tolerance: 0.05,
@@ -43,7 +46,7 @@ EFDS.assessments.exams.push({
         q: "LESSON 3. A 3-year bond pays a 5% annual coupon on face value 100 (final coupon plus face at \\(t=3\\)) and yields 4%. Compute its price to 4 decimal places.",
         answer: 102.7751, tolerance: 0.01,
         pattern: "compounding-convention",
-        explain: "[3 marks: 1 for the cash-flow schedule, 1 for the discounting, 1 for the value.] \\(P=\\dfrac{5}{1.04}+\\dfrac{5}{1.04^{2}}+\\dfrac{105}{1.04^{3}}=4.807692+4.622781+93.342518=102.7751\\). The bond trades above par because the 5% coupon exceeds the 4% yield — a check worth doing before the arithmetic, since a premium price is forced whenever the coupon rate is above the yield. Forgetting to add the face value to the final coupon gives 13.3502, a magnitude error that the par check catches at once." },
+        explain: "[3 marks: 1 for the cash-flow schedule, 1 for the discounting, 1 for the value.] \\(P=\\dfrac{5}{1.04}+\\dfrac{5}{1.04^{2}}+\\dfrac{105}{1.04^{3}}=4.807692+4.622781+93.344618=102.7751\\). The bond trades above par because the 5% coupon exceeds the 4% yield — a check worth doing before the arithmetic, since a premium price is forced whenever the coupon rate is above the yield. Forgetting to add the face value to the final coupon gives 13.8755, a magnitude error that the par check catches at once." },
       { type: "numeric",
         q: "LESSON 3. A 4-year zero-coupon bond yields 5% with annual compounding. Compute its modified duration to 4 decimal places.",
         answer: 3.8095, tolerance: 0.005,
@@ -53,7 +56,7 @@ EFDS.assessments.exams.push({
         q: "LESSON 4. Two assets have volatilities 10% and 20% with correlation 0.3. Compute the standard deviation (in per cent) of the portfolio holding 40% in the first asset, to 4 decimal places.",
         answer: 13.7405, tolerance: 0.01,
         pattern: "units-scaling",
-        explain: "[3 marks: 1 for the covariance, 1 for the variance formula, 1 for the square root.] The covariance is \\(\\rho\\sigma_A\\sigma_B=0.3\\times10\\times20=60\\ \\%^{2}\\). Then \\(\\sigma_p^{2}=0.4^{2}(100)+0.6^{2}(400)+2(0.4)(0.6)(60)=16+144+28.8=188.8\\ \\%^{2}\\), so \\(\\sigma_p=\\sqrt{188.8}=13.740451\\%\\). Check: the weighted average of the volatilities is \\(0.4(10)+0.6(20)=16\\%\\), and 13.74% sits below it, as every correlation under 1 requires. Substituting the correlation 0.3 in place of the covariance 60 in the cross term is the classic slip and gives 12.9%." },
+        explain: "[3 marks: 1 for the covariance, 1 for the variance formula, 1 for the square root.] The covariance is \\(\\rho\\sigma_A\\sigma_B=0.3\\times10\\times20=60\\ \\%^{2}\\). Then \\(\\sigma_p^{2}=0.4^{2}(100)+0.6^{2}(400)+2(0.4)(0.6)(60)=16+144+28.8=188.8\\ \\%^{2}\\), so \\(\\sigma_p=\\sqrt{188.8}=13.740451\\%\\). Check: the weighted average of the volatilities is \\(0.4(10)+0.6(20)=16\\%\\), and 13.74% sits below it, as every correlation under 1 requires. Substituting the correlation 0.3 in place of the covariance 60 in the cross term is the classic slip and gives 12.6548%." },
       { type: "numeric",
         q: "LESSON 5. Two assets have \\(\\sigma_A^{2}=25\\), \\(\\sigma_B^{2}=100\\) (\\(\\%^{2}\\)) and covariance \\(\\sigma_{AB}=20\\). Compute the minimum-variance weight on asset A, to 4 decimal places.",
         answer: 0.9412, tolerance: 0.002,
@@ -84,7 +87,7 @@ EFDS.assessments.exams.push({
         q: "LESSON 9. Continuing from the previous question (\\(r_U=10\\%\\), \\(r_D=5\\%\\), \\(\\tau=30\\%\\), \\(D/E=0.7\\), so \\(r_E=12.45\\%\\)), compute the WACC in per cent, to 4 decimal places.",
         answer: 8.7647, tolerance: 0.02,
         pattern: "algebra-slip",
-        explain: "[3 marks: 1 for converting \\(D/E\\) into weights, 1 for the \\((1-\\tau)\\) factor on the debt term, 1 for the value.] With \\(D/E=0.7\\), \\(E/V=1/1.7=0.588235\\) and \\(D/V=0.7/1.7=0.411765\\). Then \\(\\text{WACC}=0.588235(12.45)+0.411765(5)(0.70)=7.323529+1.441176=8.764706\\%\\). Independent check with the tax-adjusted identity: \\(r_U\\left(1-\\tau\\frac{D}{V}\\right)=10(1-0.30\\times0.411765)=10\\times0.876471=8.7647\\%\\) ✓. Using \\(D/E\\) directly as \\(D/V\\) is the most common slip and would give 8.35%; omitting \\((1-\\tau)\\) discards the tax shield and gives 9.3824%." },
+        explain: "[3 marks: 1 for converting \\(D/E\\) into weights, 1 for the \\((1-\\tau)\\) factor on the debt term, 1 for the value.] With \\(D/E=0.7\\), \\(E/V=1/1.7=0.588235\\) and \\(D/V=0.7/1.7=0.411765\\). Then \\(\\text{WACC}=0.588235(12.45)+0.411765(5)(0.70)=7.323529+1.441176=8.764706\\%\\). Independent check with the tax-adjusted identity: \\(r_U\\left(1-\\tau\\frac{D}{V}\\right)=10(1-0.30\\times0.411765)=10\\times0.876471=8.7647\\%\\) ✓. Using \\(D/E\\) directly as \\(D/V\\) is the most common slip and would give 6.185%; omitting \\((1-\\tau)\\) discards the tax shield and gives 9.3824%." },
       { type: "numeric",
         q: "LESSON 9. A firm has 800,000 shares trading at £12.50 and repurchases £2,000,000 of shares at the market price. How many shares remain outstanding?",
         answer: 640000, tolerance: 1,

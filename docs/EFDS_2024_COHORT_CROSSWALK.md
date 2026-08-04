@@ -60,13 +60,18 @@ written risk memos). This is a conscious substitution, not an oversight.
 | ito-calculus | FE L04 |
 | girsanov-risk-neutral-measures | FE L05 (change of measure at intuition-plus-formula level) |
 | martingales-and-risk-premia | FE L02 (discounted price a martingale under Q) |
-| volatility-and-entropy-bounds | **not covered — see below** |
+| volatility-and-entropy-bounds | volatility bound: FE hub core lesson 1 (derivation, definitions box, formula sheet, equity-premium case study) and IPM L03 (derivation, seven-step worked example, formula sheet, checkpoint); entropy bounds **thin — see below** |
 | intertemporal-capm | partially: FE L02 intertemporal choice; ICAPM not developed |
 
-**Confirmed topics still missing:** `volatility-and-entropy-bounds`
-(Hansen–Jagannathan bounds) and a full treatment of the **intertemporal CAPM**.
-Both are asset-pricing-theory strands rather than stochastic-calculus ones;
-they are recorded here as genuine gaps for a later batch, not silently dropped.
+**Confirmed topics still missing or thin:** the *volatility* half of
+`volatility-and-entropy-bounds` is fully covered — the Hansen–Jagannathan bound
+is derived, worked numerically (tight in a two-state complete market), on both
+formula sheets, flashcarded, banked and examined for 3 marks. The *entropy* half
+is thin: entropy bounds are named in the module overview and carry a mark in the
+timed set's question 3, but are never defined or computed. A full treatment of
+the **intertemporal CAPM** is genuinely missing. Both are asset-pricing-theory
+strands rather than stochastic-calculus ones; they are recorded here for a later
+batch, not silently dropped.
 
 **Natural quantitative deepening:** quadratic variation derived by simulation;
 the Black–Scholes PDE derived by delta-hedging and verified numerically against
@@ -157,7 +162,7 @@ public description confirms.
 ## Summary for the learner
 
 All three modules' confirmed topic lists are substantially covered, with four
-honest gaps recorded (volatility/entropy bounds, intertemporal CAPM, ESG
+honest gaps recorded (entropy bounds thin, intertemporal CAPM, ESG
 investing, and developed behavioural/liquidity lessons). Everything beyond the
 confirmed lists is either the standard technique needed to actually perform the
 core material or recognised quant-practice enrichment — correct and rigorous in
