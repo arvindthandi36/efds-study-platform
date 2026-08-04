@@ -480,3 +480,11 @@ loopback only, so while running they are reachable on the local network.
 ## Status of later stages
 **Stage A is COMPLETE.** No lessons or modules were added; no content was
 broadly rewritten. **Stage B has NOT been started and is not approved.**
+
+## Checkpoints (all local, zero remotes)
+`639a65b` A7 pre-fix (73 findings reproduced and classified) →
+`aa66e71` A6 fix phase (64 defects) →
+**`7330312` A7 final — Stage A complete.**
+Manifests refreshed at close: `docs/a7-hashes.txt` + `docs/a7-manifest.txt`
+(305 files, verified 0 mismatches); ID baseline `docs/id-baseline.json`
+re-snapshotted at 157/153/160/79/53/466.

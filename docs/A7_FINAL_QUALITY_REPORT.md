@@ -271,4 +271,4 @@ were added in A7, and no content was broadly rewritten — every edit was a
 minimal, individually reproduced correction.
 
 Checkpoints (all local, zero remotes): `639a65b` pre-fix →
-`aa66e71` fix phase → final A7 checkpoint recorded in `docs/RESUME_STATE.md`.
+`aa66e71` fix phase → **`7330312` A7 final, Stage A complete**.
