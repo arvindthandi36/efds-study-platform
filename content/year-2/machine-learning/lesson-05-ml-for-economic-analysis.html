@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine learning for economic analysis — EFDS Companion</title>
+<meta name="description" content="The prediction-versus-inference distinction made precise; a worked confounded example in which a model with an out-of-sample R-squared of 0.9856 gets the policy backwards; the Frisch–Waugh–Lovell partialling-out identity computed by hand and reused with machine-learning residualisers; regularisation bias derived; double/debiased machine learning with cross-fitting stated, motivated and demonstrated on simulated data where the naive plug-in estimator is biased by −0.3983 and DML by +0.0016; causal forests named as the heterogeneity tool; and a responsible-practice checklist covering leakage, drift, fairness, explainability and model risk.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/machine-learning/lesson-05-ml-for-economic-analysis" data-page-title="ML for economic analysis" data-crumbs="EFDS Year 2|year2.html;Machine Learning|content/year-2/machine-learning.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Machine learning for economic analysis</h1>
+
+<h2>Learning objective</h2>
+<p>State what a supervised learner can and cannot answer, and use one correctly inside a causal estimate. You will define the prediction target \(\mathbb{E}[Y\mid X]\) and the causal target \(\theta_0\) and show they are different objects; work a confounded example in which the model with the highest out-of-sample \(R^{2}\) reports the effect closest to zero while the true effect is the largest in the table; compute the Frisch–Waugh–Lovell partialling-out estimator by hand and verify it reproduces the multiple-regression coefficient exactly; derive why substituting a machine-learned \(\hat g\) into a regression leaves a first-order <em>regularisation bias</em> that does not vanish with sample size; state the partialling-out moment condition of double/debiased machine learning, explain in what sense it is insensitive to nuisance error, and explain what cross-fitting adds; run the estimator on simulated data where the naive plug-in is biased by \(-0.3983\) and the debiased estimator by \(+0.0016\); name causal forests as the tool for heterogeneous effects; and apply a five-part responsible-practice checklist covering leakage, drift, fairness, explainability and model risk.</p>
+
+<div class="box connect">
+<p><strong>Where this sits.</strong> Lessons <a href="lesson-01-learning-problem-bias-variance.html">1</a> to <a href="lesson-04-trees-forests-boosting.html">4</a> built predictors and taught you to judge them honestly out of sample. This lesson asks the question that comes next in every economics setting: the model predicts well — what may you now <em>claim</em>? The answer is narrower than most users of these tools assume, and the repair is not a better predictor but a different estimator built out of predictors. Nothing on the previous four pages is retracted; the lassos of <a href="lesson-02-penalised-regression-cv.html">lesson 2</a> and the forests of <a href="lesson-04-trees-forests-boosting.html">lesson 4</a> reappear here as components, not as answers.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> and <strong>statistics</strong>, and applies <strong>data-analysis</strong> and <strong>python</strong>. It reuses the omitted-variable-bias formula from <a href="../econometrics-1/lesson-03-multiple-regression-ovb.html">Econometrics 1 lesson 3</a> and the partialling-out algebra proved in <a href="../econometrics-1/lesson-09-matrix-ols-partialling-out.html">Econometrics 1 lesson 9</a>, so neither is re-derived here — both are cited and then put to work with non-linear residualisers. The identification vocabulary comes from <a href="../econometrics-1/lesson-08-causality-preview.html">Econometrics 1 lesson 8</a>, and the coordinate-descent lasso used as the residualiser in the lab is the one built in <a href="lesson-02-penalised-regression-cv.html">lesson 2</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Every quantitative role you might take after this degree contains both kinds of question, and the two are rarely labelled. "Which loans will default next quarter?" is a prediction question: the answer is a number for each loan, it is judged out of sample, and no policy hangs on the internal coefficients. "Would raising the credit limit reduce arrears?" is an inference question: the answer is a single parameter, it is judged against an identification argument, and no amount of out-of-sample accuracy substitutes for that argument. A model built for the first question and read as an answer to the second is the single most expensive mistake in applied data work, because it is invisible — nothing in the diagnostics complains.</p>
+<p>Imperial's Machine Learning module states the point explicitly through its "applying machine learning to economic analysis" strand, and the same distinction is the backbone of <a href="../econometrics-2.html">Econometrics 2</a>, of the Year 3 <a href="../../year-3/advanced-machine-learning.html">Advanced Machine Learning</a> module, and of most final projects that use observational data. It is also the question interviewers use to separate candidates: anyone can quote a cross-validated AUC, and few can say why a variable's high importance in that model licenses no statement about what would happen if the variable were changed.</p>
+<p>There is a constructive half to this, and it is the reason the lesson exists at all rather than being a warning notice. Machine learning has a defined and valuable job inside a causal study: estimating the <em>nuisance functions</em> — the relationship between the controls and the treatment, and between the controls and the outcome — that a researcher would otherwise have to guess at with a hand-written linear specification. Double machine learning is the arrangement that lets a flexible learner do that job without contaminating the parameter of interest, and it is now standard in central banks, competition authorities and technology firms. Learning it here means arriving at Year 3 able to read the applied literature rather than to admire it.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-learning-problem-bias-variance.html">Lesson 1: the learning problem</a> — the conditional mean \(\mathbb{E}[Y\mid X]\) as the target of prediction, and the discipline of out-of-sample evaluation.</li>
+<li><a href="lesson-02-penalised-regression-cv.html">Lesson 2: penalised regression and cross-validation</a> — shrinkage, the soft threshold and the coordinate-descent lasso reused as the residualiser below.</li>
+<li><a href="../econometrics-1/lesson-03-multiple-regression-ovb.html">Econometrics 1 lesson 3</a> — omitted-variable bias, quoted rather than re-derived.</li>
+<li><a href="../econometrics-1/lesson-09-matrix-ols-partialling-out.html">Econometrics 1 lesson 9</a> — the Frisch–Waugh–Lovell theorem, proved there and applied here.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Estimators and their properties</a> — bias, consistency and the \(\sqrt{n}\) rate that the whole argument turns on.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-machine-learning-l05"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Imagine two questions asked of the same dataset of households: their electricity use, whether they have a smart meter, and a long list of characteristics. Question one: given a household's characteristics and whether it has a meter, how much electricity will it use? Question two: if we installed a meter in a household that does not have one, how much would its electricity use change? The first question is answered by a function that maps observed inputs to a number, and it can be checked — hold back some households, predict them, count the errors. The second question asks about a household in a state it is not in. There is no held-out sample of counterfactuals to check it against, because the counterfactual was never observed for anybody.</p>
+<p>That difference is why prediction accuracy cannot certify a causal claim. A predictor is rewarded for using anything correlated with the outcome, whatever the direction of the arrow between them. If households that install meters are the larger, higher-consuming ones, "has a meter" is a genuinely useful predictor of high consumption <em>and</em> the causal effect of installing one may be a reduction. Both statements are true at once, and no amount of held-out data separates them, because both hold in the held-out data too.</p>
+<p>The classical repair is to compare like with like: control for the characteristics that drive both meter adoption and consumption, and read the coefficient on the meter. Regression does that by <em>partialling out</em> — strip from the treatment the part explained by the controls, strip from the outcome the part explained by the controls, and relate what is left over. That is the Frisch–Waugh–Lovell identity, and it is worth restating in this form because it is the sentence that machine learning slots into: the two "strip out" steps are prediction problems, and prediction problems are what a learner is for.</p>
+<p>Two things then go wrong, and the whole of double machine learning is the repair of those two things. The first is that a machine learner is deliberately biased — that is what shrinkage buys — so the residuals it produces are systematically imperfect, and a naive substitution passes that bias straight through into the effect estimate. The fix is to arrange the estimating equation so that a small error in the learner produces only a second-order error in the parameter: <em>orthogonalisation</em>, which in this model means residualising both sides, not one. The second is that a flexible learner partly memorises the observations it was trained on, so its residuals on those same observations are too small and carry the wrong correlation. The fix is <em>cross-fitting</em>: predict each observation only with a model that never saw it. Neither fix requires the learner to be interpretable, and neither requires it to be linear — which is precisely why they matter.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>The prediction target.</strong> Given features \(Z\), the function minimising expected squared error is the conditional mean \(f_0(z)=\mathbb{E}[Y\mid Z=z]\). A learner \(\hat f\) is judged by its risk on fresh draws, \(\mathbb{E}[(Y-\hat f(Z))^{2}]\), estimated by held-out error. No parameter of \(\hat f\) is claimed to mean anything.</p>
+<p><strong>The partially linear model.</strong> With outcome \(Y\), treatment \(D\) and controls \(X\),</p>
+$$Y=\theta_0 D+g_0(X)+U,\qquad \mathbb{E}[U\mid D,X]=0,$$
+$$D=m_0(X)+V,\qquad \mathbb{E}[V\mid X]=0 .$$
+<p>\(\theta_0\) is the target of inference: the change in \(Y\) caused by a one-unit change in \(D\), holding \(X\) fixed. The functions \(g_0\) and \(m_0\) are <strong>nuisance functions</strong> — needed for the estimate, not themselves of interest, and left completely unrestricted in shape.</p>
+<p><strong>Identification.</strong> \(\theta_0\) equals a causal effect only under <em>conditional ignorability</em>: given \(X\), the treatment is as good as randomly assigned. This is an assumption about the world, not a property of the data, and no fit statistic can test it. Formally it requires \(U\) to be mean-independent of \(D\) given \(X\); a variable omitted from \(X\) that moves both \(D\) and \(Y\) breaks it.</p>
+<p><strong>Reduced-form nuisance.</strong> Write \(\ell_0(X)=\mathbb{E}[Y\mid X]\). Taking expectations of the outcome equation given \(X\) gives \(\ell_0(X)=\theta_0m_0(X)+g_0(X)\).</p>
+<p><strong>Residuals (orthogonalised variables).</strong> \(\tilde D=D-m_0(X)=V\) and \(\tilde Y=Y-\ell_0(X)\). Substituting the two equations gives \(\tilde Y=\theta_0\tilde D+U\).</p>
+<p><strong>The partialling-out moment condition.</strong></p>
+$$\mathbb{E}\bigl[\bigl\{(Y-\ell_0(X))-\theta(D-m_0(X))\bigr\}(D-m_0(X))\bigr]=0\ \iff\ \theta=\theta_0 .$$
+<p><strong>The DML estimator.</strong> With cross-fitted nuisance estimates \(\hat\ell^{(-k)}\) and \(\hat m^{(-k)}\) — fitted on folds excluding fold \(k\) and used to predict fold \(k\) — set \(\tilde y_i=y_i-\hat\ell^{(-k(i))}(x_i)\) and \(\tilde d_i=d_i-\hat m^{(-k(i))}(x_i)\). Then</p>
+$$\check\theta=\frac{\sum_{i=1}^{n}\tilde d_i\tilde y_i}{\sum_{i=1}^{n}\tilde d_i^{2}},\qquad
+\widehat{\operatorname{se}}(\check\theta)=\frac{\sqrt{\sum_i \tilde d_i^{2}\hat\varepsilon_i^{2}}}{\sum_i \tilde d_i^{2}},\qquad \hat\varepsilon_i=\tilde y_i-\check\theta\tilde d_i .$$
+<p><strong>Neyman orthogonality.</strong> The moment function \(\psi(W;\theta,\eta)=\{(Y-\ell(X))-\theta(D-m(X))\}(D-m(X))\), with nuisance \(\eta=(\ell,m)\), has zero Gateaux derivative in \(\eta\) at the truth: perturbing \(\ell\) or \(m\) slightly away from \(\ell_0,m_0\) changes \(\mathbb{E}[\psi]\) only at second order. This is what allows \(\hat\eta\) to converge more slowly than \(n^{-1/2}\) while \(\check\theta\) remains \(\sqrt{n}\)-consistent and asymptotically normal.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Read the verb in the question. "Predict", "forecast", "score", "rank", "flag", "detect" ask for a function and are settled by held-out error. "Effect", "impact", "would", "if we changed", "causes", "worth" ask for a parameter and are settled by an identification argument. Where the verb is ambiguous, ask what decision the answer feeds: if the decision is to <em>allocate attention</em> across units as they are (which loans to review, which customers to call), prediction suffices; if the decision is to <em>change something</em> and see what follows, a causal parameter is required.</p>
+<p>Then ask whether the treatment variable was assigned or chosen. If a randomiser assigned it, a comparison of means answers the question and machine learning is optional garnish. If units chose it, the analysis needs a design — random assignment, an instrument, a discontinuity, a difference-in-differences, or the conditional-ignorability assumption made explicit — and the choice of estimator comes after the design, never instead of it. The tell that a design is missing is a sentence of the form "we controlled for everything available", which is a statement about a data extract rather than about a mechanism.</p>
+<p>Finally, ask how many controls there are and how confident you are about their functional form. With five controls whose effects are plausibly linear, ordinary least squares with those five controls is the right tool and this lesson's machinery adds nothing. With two hundred controls, unknown non-linearities, or interactions you cannot enumerate, hand-specifying \(g_0\) and \(m_0\) is not credible, and that is exactly the setting in which double machine learning earns its keep.</p>
+
+<h2>Formula / method — the prediction-or-inference routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Name the target.</strong> Write it down as either a function \(\mathbb{E}[Y\mid Z]\) or a parameter \(\theta_0\), with units. If you cannot write it, the question is not yet a question.</li>
+<li><strong>If it is prediction:</strong> split the data, fit, tune on validation, report held-out error once, and stop. Do not interpret coefficients or importances as effects.</li>
+<li><strong>If it is inference:</strong> state the identifying assumption in one sentence about the world, and name what would violate it.</li>
+<li><strong>Fix the control set \(X\).</strong> Include only variables determined <em>before</em> the treatment. Exclude anything the treatment could have caused, and anything measured after the outcome.</li>
+<li><strong>Choose the learners</strong> for \(\ell_0=\mathbb{E}[Y\mid X]\) and \(m_0=\mathbb{E}[D\mid X]\). They may differ; both are ordinary supervised problems and are tuned by cross-validation on predictive error.</li>
+<li><strong>Cross-fit.</strong> Split into \(K\) folds (\(K=5\) is a serviceable default); for each fold, fit both nuisances on the other folds and predict into it. Every observation is predicted by a model that never saw it.</li>
+<li><strong>Residualise both sides:</strong> \(\tilde d_i=d_i-\hat m(x_i)\) and \(\tilde y_i=y_i-\hat\ell(x_i)\).</li>
+<li><strong>Regress residual on residual:</strong> \(\check\theta=\sum\tilde d_i\tilde y_i/\sum\tilde d_i^{2}\), with the robust standard error above and the interval \(\check\theta\pm1.96\,\widehat{\operatorname{se}}\).</li>
+<li><strong>Repeat over several fold splits</strong> and report the median estimate, so that one unlucky partition is not the finding.</li>
+<li><strong>Interrogate the assumption, not the fit.</strong> Ask what unobserved variable, of what strength, would move the estimate to zero, and report that magnitude alongside the estimate.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Prediction and inference, made precise</h2>
+<p><strong>Two different minimisation problems.</strong> Prediction chooses a function to minimise a risk over a distribution of new draws:</p>
+$$f_0=\arg\min_{f}\ \mathbb{E}\bigl[(Y-f(Z))^{2}\bigr]=\mathbb{E}[Y\mid Z] .$$
+<p>The solution depends on the joint distribution of \((Y,Z)\) as it is. Inference targets a parameter defined by an intervention: writing \(Y(d)\) for the outcome a unit would record if its treatment were set to \(d\), the average causal effect of a one-unit change is \(\theta_0=\mathbb{E}[Y(d+1)-Y(d)]\), which involves two quantities of which at most one is observed for any unit.</p>
+<p><strong>Why the two coincide under randomisation and not otherwise.</strong> If \(D\) is assigned by a coin flip independent of everything, then \(\mathbb{E}[Y\mid D=d]=\mathbb{E}[Y(d)]\) and the prediction function evaluated at two values of \(D\) <em>is</em> the causal contrast. If \(D\) is chosen, \(\mathbb{E}[Y\mid D=d]\) mixes the effect of \(D\) with the composition of the group that chose \(d\). The prediction function is still correct as a prediction function; it has stopped being a causal contrast.</p>
+<p><strong>Three properties that do not transfer.</strong></p>
+<ul>
+<li><em>Accuracy does not transfer.</em> A model can predict \(Y\) almost perfectly using variables that no one can change, and be silent about every variable anyone can change. The worked example below shows an \(R^{2}\) of \(0.9920\) obtained by a model that contains no treatment variable at all.</li>
+<li><em>Variable importance does not transfer.</em> Importance measures how much a model's predictions rely on a column, which rewards proxies, mediators and consequences of the outcome. The trap catalogue in <a href="lesson-04-trees-forests-boosting.html">lesson 4</a> covers the statistical distortions; this is the deeper one, since a perfectly measured importance still answers a different question.</li>
+<li><em>Statistical significance does not transfer.</em> A coefficient can be estimated with a standard error of 0.01 and be an estimate of the wrong quantity. Precision describes sampling variability, and confounding is not sampling variability — it does not shrink as \(n\) grows. This is the single most useful sentence to have ready in an interview.</li>
+</ul>
+<p><strong>What does transfer.</strong> Prediction is a genuine input to policy when the decision is about allocation under the status quo — which is the class of "prediction policy problems": whom to screen, which machine to service, which claim to audit. In those problems the counterfactual of interest is about the <em>decision rule</em>, which can be randomised and evaluated, not about the covariates.</p>
+</div>
+
+<h2>Central worked example — a high-\(R^{2}\) model that gets the policy backwards</h2>
+<p>An energy retailer has eight households. \(X\) is the number of occupants, \(D\) records whether a smart meter is fitted, and \(Y\) is average electricity use in kWh per day. Larger households are more likely to have accepted a meter. The table is constructed <em>without noise</em>, from \(Y=2X-\tfrac12 D\), so that every figure below is exact and the true causal effect of the meter is a reduction of \(0.5\) kWh per day. Noise is added in the simulation later; here the arithmetic is meant to be checkable to the last digit.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Household</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td></tr></thead>
+<tbody>
+<tr><th>\(X\) occupants</th><td>1</td><td>1</td><td>2</td><td>2</td><td>3</td><td>3</td><td>4</td><td>4</td></tr>
+<tr><th>\(D\) meter</th><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td></tr>
+<tr><th>\(Y\) kWh/day</th><td>2.0</td><td>2.0</td><td>4.0</td><td>3.5</td><td>6.0</td><td>5.5</td><td>7.5</td><td>7.5</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>(a) Compare the two groups. (b) Regress \(Y\) on \(D\) alone and report the slope and \(R^{2}\). (c) Regress \(Y\) on \(X\) alone and report \(R^{2}\). (d) Regress \(Y\) on both and report the coefficient on \(D\). (e) Reconcile (b) and (d).</strong></p>
+<p><em>Step 1 — the corrected sums.</em> With \(n=8\), \(\bar X=2.5\), \(\bar D=0.5\) and \(\bar Y=4.75\):</p>
+$$S_{DD}=2,\quad S_{DY}=5,\quad S_{XX}=10,\quad S_{DX}=3,\quad S_{XY}=18.5,\quad S_{YY}=34.5 .$$
+<p><em>(a) Group means.</em> Among the four households without a meter, \(\bar Y=\tfrac{2.0+2.0+4.0+6.0}{4}=3.5\) and \(\bar X=\tfrac{1+1+2+3}{4}=1.75\). Among the four with one, \(\bar Y=\tfrac{3.5+5.5+7.5+7.5}{4}=6.0\) and \(\bar X=\tfrac{2+3+4+4}{4}=3.25\). Metered households use \(2.5\) kWh per day <em>more</em> — and they contain \(1.5\) more occupants on average. The comparison is not like with like.</p>
+<p><em>(b) The naive regression.</em> With a binary regressor the slope is the difference in group means:</p>
+$$\hat\beta_{\text{naive}}=\frac{S_{DY}}{S_{DD}}=\frac{5}{2}=2.5,\qquad
+R^{2}=\frac{S_{DY}^{2}/S_{DD}}{S_{YY}}=\frac{25/2}{34.5}=\frac{25}{69}=0.362319 .$$
+<p>A meter is <em>associated</em> with 2.5 kWh per day more consumption. Reading that as an effect would cancel the programme.</p>
+<p><em>(c) The occupants-only regression.</em></p>
+$$R^{2}=\frac{S_{XY}^{2}/S_{XX}}{S_{YY}}=\frac{18.5^{2}/10}{34.5}=\frac{34.225}{34.5}=\frac{1369}{1380}=0.992029 .$$
+<p>A model that contains no treatment variable at all accounts for 99.2% of the variation in consumption. It is by far the best predictor on the page and it says nothing whatever about the meter programme. Predictive quality and policy relevance are not merely different; here they run in opposite directions.</p>
+<p><em>(d) The multiple regression.</em> Solving the two normal equations by Cramer's rule, with determinant \(S_{DD}S_{XX}-S_{DX}^{2}=2(10)-3^{2}=11\):</p>
+$$\hat\theta=\frac{S_{XX}S_{DY}-S_{DX}S_{XY}}{11}=\frac{10(5)-3(18.5)}{11}=\frac{50-55.5}{11}=\frac{-5.5}{11}=-0.5,$$
+$$\hat\beta_X=\frac{S_{DD}S_{XY}-S_{DX}S_{DY}}{11}=\frac{2(18.5)-3(5)}{11}=\frac{37-15}{11}=\frac{22}{11}=2 .$$
+<p>The coefficient on the meter is exactly \(-0.5\) kWh per day, matching the construction, and the model fits with \(R^{2}=1\) because the data were built without noise.</p>
+<p><em>(e) Reconciliation by the omitted-variable formula.</em> Omitting \(X\) biases the coefficient on \(D\) by \(\beta_X\delta\), where \(\delta\) is the slope from regressing the omitted variable on the included one:</p>
+$$\delta=\frac{S_{DX}}{S_{DD}}=\frac{3}{2}=1.5,\qquad
+\hat\beta_{\text{naive}}=\hat\theta+\beta_X\delta=-0.5+2(1.5)=-0.5+3=2.5\ \checkmark$$
+<p>Metered households have 1.5 more occupants on average, each occupant adds 2 kWh per day, so the naive comparison is inflated by exactly 3 kWh per day — enough to turn a saving of 0.5 into an apparent increase of 2.5. The mechanism is the one derived in <a href="../econometrics-1/lesson-03-multiple-regression-ovb.html">Econometrics 1 lesson 3</a>; what this lesson adds is what to do when \(g_0\) is not a straight line and \(X\) has two hundred columns rather than one.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Six firms report \(X\) (age in years) \(=1,2,3,4,5,6\), a training-programme indicator \(D=0,0,1,0,1,1\), and productivity \(Y=3X-D\), so the true effect of the programme is \(-1\) unit. (a) Compute \(S_{DD},S_{DY},S_{XX},S_{DX},S_{XY}\). (b) Report the naive slope and its \(R^{2}\). (c) Report the multiple-regression coefficient on \(D\). (d) Reconcile the two using the omitted-variable formula.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\bar X=3.5\), \(\bar D=0.5\), \(Y=(3,6,8,12,14,17)\) with \(\bar Y=10\). Then \(S_{DD}=1.5\), \(S_{DY}=9\), \(S_{XX}=17.5\), \(S_{DX}=3.5\), \(S_{XY}=49\), \(S_{YY}=138\).</p>
+<p>(b) \(\hat\beta_{\text{naive}}=9/1.5=6\); \(R^{2}=(9^{2}/1.5)/138=54/138=0.391304\).</p>
+<p>(c) Determinant \(=1.5(17.5)-3.5^{2}=26.25-12.25=14\). Coefficient on \(D\): \(\bigl(17.5(9)-3.5(49)\bigr)/14=(157.5-171.5)/14=-14/14=-1\ \checkmark\), and on \(X\): \(\bigl(1.5(49)-3.5(9)\bigr)/14=(73.5-31.5)/14=42/14=3\ \checkmark\).</p>
+<p>(d) \(\delta=S_{DX}/S_{DD}=3.5/1.5=7/3\); bias \(=\beta_X\delta=3(7/3)=7\); and \(-1+7=6\), the naive slope. Trained firms are on average \(7/3\) years older, each year adds 3 units of productivity, and the programme's true effect of \(-1\) is buried under a compositional difference of \(+7\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Frisch–Waugh–Lovell: partialling out, by hand</h2>
+<p>The multiple-regression coefficient in part (d) above can be obtained a second way, and that second way is the one machine learning generalises. The Frisch–Waugh–Lovell theorem — proved in <a href="../econometrics-1/lesson-09-matrix-ols-partialling-out.html">Econometrics 1 lesson 9</a> — states that the coefficient on \(D\) in the regression of \(Y\) on \((D,X)\) equals the slope from regressing the \(X\)-residuals of \(Y\) on the \(X\)-residuals of \(D\).</p>
+<p><strong>Step 1 — residualise the treatment.</strong> Regress \(D\) on \(X\): slope \(S_{DX}/S_{XX}=3/10=0.3\), intercept \(\bar D-0.3\bar X=0.5-0.75=-0.25\). Subtracting the fitted values gives</p>
+$$\tilde d=(-0.05,\ -0.05,\ -0.35,\ 0.65,\ -0.65,\ 0.35,\ 0.05,\ 0.05).$$
+<p>Read these as "surprise adoptions". Household 4 has a meter although only two occupants would predict a 35% chance, so its residual is large and positive; household 5 has three occupants and no meter, so its residual is large and negative.</p>
+<p><strong>Step 2 — residualise the outcome.</strong> Regress \(Y\) on \(X\): slope \(S_{XY}/S_{XX}=18.5/10=1.85\), intercept \(4.75-1.85(2.5)=0.125\). Subtracting gives</p>
+$$\tilde y=(0.025,\ 0.025,\ 0.175,\ -0.325,\ 0.325,\ -0.175,\ -0.025,\ -0.025).$$
+<p><strong>Step 3 — regress residual on residual.</strong> Both residual vectors sum to zero, so no intercept is needed:</p>
+$$\sum_i\tilde d_i\tilde y_i=-0.55,\qquad \sum_i\tilde d_i^{2}=1.1,\qquad
+\check\theta=\frac{-0.55}{1.1}=-0.5\ \checkmark$$
+<p>identical to the multiple-regression coefficient, as the theorem promises. Note also that \(\tilde y_i=-0.5\,\tilde d_i\) exactly for every household, which is a consequence of the noiseless construction: once occupants are partialled out of both variables, all that remains in the outcome is the treatment effect.</p>
+<p><strong>Why this form is the useful one.</strong> Steps 1 and 2 are prediction problems and nothing else — "predict \(D\) from \(X\)", "predict \(Y\) from \(X\)". Step 3 is a one-variable regression. Nowhere does the procedure require \(g_0\) or \(m_0\) to be linear; those two straight lines were the best available guess when the only tool was least squares. Replace them with a lasso, a random forest, a boosted ensemble or a neural network, and the arithmetic of step 3 is unchanged. That substitution is the whole idea of double machine learning — and, as the next section shows, it fails if done carelessly in either of two specific ways.</p>
+
+<h2>Why plugging a learner in naively fails</h2>
+<p><strong>The tempting shortcut.</strong> Estimate \(\hat g\approx g_0\) with a flexible learner, subtract it from the outcome, and regress the remainder on the treatment:</p>
+$$\hat\theta_{\text{plug}}=\frac{\sum_i d_i\bigl(y_i-\hat g(x_i)\bigr)}{\sum_i d_i^{2}} .$$
+<p>Substituting \(y_i=\theta_0 d_i+g_0(x_i)+u_i\) and scaling by \(\sqrt{n}\):</p>
+$$\sqrt{n}\bigl(\hat\theta_{\text{plug}}-\theta_0\bigr)
+=\underbrace{\Bigl(\tfrac1n\textstyle\sum_i d_i^{2}\Bigr)^{-1}\tfrac{1}{\sqrt n}\sum_i d_iu_i}_{\text{well behaved, }\to\ \mathcal{N}}
+\;+\;\underbrace{\Bigl(\tfrac1n\textstyle\sum_i d_i^{2}\Bigr)^{-1}\tfrac{1}{\sqrt n}\sum_i d_i\bigl(g_0(x_i)-\hat g(x_i)\bigr)}_{\text{regularisation bias}} .$$
+<p>The first term is the ordinary sampling noise and converges to a normal law. The second term is the problem. Write \(d_i=m_0(x_i)+v_i\); the \(v_i\) part averages away because \(v\) is mean-independent of \(x\), but the \(m_0(x_i)\) part does not:</p>
+$$\frac{1}{\sqrt n}\sum_i m_0(x_i)\bigl(g_0(x_i)-\hat g(x_i)\bigr)\approx\sqrt{n}\cdot\mathbb{E}\bigl[m_0(X)\{g_0(X)-\hat g(X)\}\bigr] .$$
+<p>A regularised learner has an error \(\hat g-g_0\) of order \(n^{-\kappa}\) with \(\kappa&lt;1/2\) — shrinkage is what buys the variance reduction of <a href="lesson-02-penalised-regression-cv.html">lesson 2</a>, and it is paid for in bias. Multiplying an \(n^{-\kappa}\) bias by \(\sqrt n\) gives \(n^{1/2-\kappa}\to\infty\). The bias does not shrink relative to the standard error; it grows relative to it. That is why the naive estimator in the lab below sits at \(0.10\) when the truth is \(0.50\), with a standard deviation across replications of only \(0.0069\): it is precisely wrong, and gets more confidently wrong as \(n\) rises.</p>
+<p><strong>The repair.</strong> Residualise the treatment as well. The estimator becomes \(\check\theta=\sum\tilde d_i\tilde y_i/\sum\tilde d_i^{2}\), and the corresponding bias term is</p>
+$$\frac{1}{\sqrt n}\sum_i\bigl(m_0(x_i)-\hat m(x_i)\bigr)\bigl(\ell_0(x_i)-\hat\ell(x_i)\bigr)
+\approx\sqrt{n}\cdot O\!\left(n^{-\kappa_m}\right)O\!\left(n^{-\kappa_\ell}\right)=O\!\left(n^{1/2-\kappa_m-\kappa_\ell}\right),$$
+<p>a <em>product</em> of two small errors rather than one. If each learner converges faster than \(n^{-1/4}\) — a rate that lassos and forests attain under standard conditions — the exponent is negative and the bias vanishes. This is the concrete content of Neyman orthogonality: the first-order term in the nuisance error has been cancelled by construction, leaving only the cross-product.</p>
+<p><strong>Where the cancellation comes from.</strong> Differentiating the moment \(\mathbb{E}[\{(Y-\ell(X))-\theta_0(D-m(X))\}(D-m(X))]\) in the direction of a perturbation of \(\ell\) gives \(-\mathbb{E}[\Delta_\ell(X)(D-m_0(X))]=-\mathbb{E}[\Delta_\ell(X)\,\mathbb{E}[V\mid X]]=0\). Perturbing \(m\) gives \(-\mathbb{E}[U\Delta_m(X)]-\theta_0\cdot0+\mathbb{E}[\{\dots\}\cdot(-\Delta_m)]\), and each surviving piece contains either \(\mathbb{E}[U\mid X]=0\) or \(\mathbb{E}[V\mid X]=0\). Both directional derivatives vanish at the truth; the plug-in moment \(\mathbb{E}[\{Y-\theta D-g(X)\}D]\) has derivative \(-\mathbb{E}[\Delta_g(X)D]=-\mathbb{E}[\Delta_g(X)m_0(X)]\neq0\), which is the term that blew up above.</p>
+
+<h2>Cross-fitting: the second repair</h2>
+<p>Orthogonality handles the bias of the learner. It does not handle the learner's relationship with the particular observations it was trained on. A flexible model partly memorises its training rows, so \(\hat\ell(x_i)\) computed from a model that saw \((x_i,y_i)\) has absorbed some of \(u_i\), and \(\hat m(x_i)\) has absorbed some of \(v_i\). The residuals are then correlated with the noise they are supposed to isolate, and the asymptotic argument — which requires the nuisance error to be independent of the observation being residualised — no longer applies.</p>
+<p><strong>The device.</strong> Partition the sample into \(K\) folds. For each fold \(k\), fit both nuisance models on the other \(K-1\) folds and use them to predict only into fold \(k\). Assemble the residuals across folds and run the single-variable regression once on the pooled residuals. Every prediction is genuinely out of sample, so the memorisation channel is closed, and all \(n\) observations still contribute to the final estimate — unlike a single train/test split, which would discard half.</p>
+<p><strong>Two practical points.</strong> Small \(K\) means each nuisance model is trained on less data and so is worse; large \(K\) means more model fits. Five folds is the usual compromise. And because the partition is random, \(\check\theta\) inherits a small amount of variation from it, so the estimate should be recomputed over several random partitions and the median reported. The lab below shows the extreme case of the failure: a one-nearest-neighbour learner fitted and predicted on the same rows reproduces every outcome exactly, both residual vectors become identically zero, and the estimator degenerates to \(0/0\).</p>
+</div>
+
+<h2>Double machine learning in one paragraph and one formula</h2>
+<p>Take the two "strip out the controls" steps of partialling out and let any supervised learner perform them; predict every observation with a model trained without it; then regress the outcome residual on the treatment residual. Formally, with cross-fitted \(\hat\ell\) and \(\hat m\),</p>
+$$\tilde d_i=d_i-\hat m(x_i),\qquad \tilde y_i=y_i-\hat\ell(x_i),\qquad
+\boxed{\ \check\theta=\frac{\sum_i \tilde d_i\tilde y_i}{\sum_i \tilde d_i^{2}}\ },\qquad
+\widehat{\operatorname{se}}=\frac{\sqrt{\sum_i\tilde d_i^{2}\hat\varepsilon_i^{2}}}{\sum_i\tilde d_i^{2}} .$$
+<p>Two properties earn the method its name. <em>Double</em>: both the outcome and the treatment are residualised, which cancels the first-order effect of nuisance error and leaves a product of two errors. <em>Debiased</em>: the resulting estimator is \(\sqrt n\)-consistent and asymptotically normal, so the usual \(\pm1.96\,\widehat{\operatorname{se}}\) interval is valid, even though neither nuisance estimate converges at that rate and neither is interpretable. What the method does <em>not</em> do is supply identification: if a confounder is missing from \(X\), \(\check\theta\) converges precisely and quickly to the wrong number.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A cross-fitted DML run on \(n=1000\) observations returns \(\sum_i\tilde d_i\tilde y_i=470.4\), \(\sum_i\tilde d_i^{2}=980\) and \(\sum_i\tilde d_i^{2}\hat\varepsilon_i^{2}=1024\). (a) Compute \(\check\theta\). (b) Compute its standard error. (c) Give the 95% interval and the \(t\)-statistic against \(\theta_0=0\). (d) A colleague proposes reporting the interval as evidence that the identifying assumption holds. Respond in one sentence.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\check\theta=470.4/980=0.48\).</p>
+<p>(b) \(\widehat{\operatorname{se}}=\sqrt{1024}/980=32/980=0.032653\).</p>
+<p>(c) \(0.48\pm1.96(0.032653)=0.48\pm0.064000\), giving \([0.416000,\ 0.544000]\). Against \(\theta_0=0\), \(t=0.48/0.032653=14.7\), so the null of no effect is rejected decisively.</p>
+<p>(d) The interval quantifies sampling variability under the assumption that \(X\) contains every confounder; it is computed <em>conditional</em> on that assumption and therefore cannot test it — a violated assumption produces a tight interval around the wrong value, which is what the naive estimator in the lab does.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Where machine learning genuinely helps economists</h2>
+<p><strong>1. Estimating nuisance functions.</strong> This is the use developed above and the most important one. Whenever a parameter of interest is defined by a moment condition involving unknown functions of controls — the partially linear model here, propensity scores in matching, the first stage of an instrumental-variables design, the outcome model in a difference-in-differences with many covariates — those functions are prediction problems, and a learner chosen by cross-validated predictive error is a better answer than a linear specification chosen by the researcher's taste. The condition is that the parameter be estimated through an orthogonal moment and cross-fitting; without those, the flexibility is a liability rather than an asset.</p>
+<p><strong>2. Turning unstructured data into variables.</strong> Text, images, satellite rasters, transaction logs and web scrapes contain information that no survey collects, and machine learning is how they become columns in a table: sentiment or topic shares from central-bank statements and earnings calls, night-lights or built-up-area measures from imagery, product-level price indices from scraped listings. The economics happens after that step, and two disciplines matter. The constructed variable is measured with error, and generated-regressor error propagates into every standard error computed downstream; and a measure built by a model trained on one period may drift when the model or the language changes, which is a validity problem rather than an accuracy problem. The <a href="../../../projects.html#news-sentiment">news-sentiment project</a> is the platform's worked instance, and <a href="../../year-3/text-mining-in-economics-and-finance.html">Text Mining in Economics and Finance</a> is where the technique is developed.</p>
+<p><strong>3. Estimating heterogeneous effects.</strong> A single \(\theta_0\) is an average, and averages hide the question a policymaker usually wants answered: for <em>whom</em> does this work? The conditional average treatment effect \(\tau(x)=\mathbb{E}[Y(1)-Y(0)\mid X=x]\) is a function, and estimating a function of many covariates is what learners are for — but a learner tuned to predict outcomes is not tuned to estimate effects. <strong>Causal forests</strong> are the standard tool: a random forest whose splitting criterion rewards heterogeneity in the estimated effect rather than in the outcome, whose leaves are used to define local neighbourhoods rather than to average outcomes, and whose "honest" construction uses one part of each subsample to choose the splits and another to estimate the effect inside them — which is the cross-fitting idea applied within a tree. They deliver \(\tau(x)\) with valid pointwise confidence intervals under the same conditional-ignorability assumption. They are named here and developed in <a href="../../year-3/advanced-machine-learning.html">Advanced Machine Learning</a>; the honest summary at this level is that the estimation is a solved problem and the identification is not, so a heterogeneity analysis is exactly as credible as the design that produced the average effect.</p>
+<p><strong>4. Model selection among controls.</strong> With more candidate controls than observations, some selection is unavoidable, and lasso-based double selection — select controls that predict the outcome, separately select controls that predict the treatment, and use the union — is the disciplined version. The reason for the union, rather than the outcome-only selection a predictive mindset would suggest, is that a variable weakly related to the outcome but strongly related to the treatment is a serious confounder and would be dropped by an outcome-only lasso. This is the same asymmetry that makes residualising both sides necessary.</p>
+<p><strong>Where it does not help.</strong> Flexible learners do not manufacture identification, do not fix a treatment that was never independent of anything given the controls, and do not resolve simultaneity — in a supply-and-demand system the observed price–quantity pairs are equilibria, and no learner untangles them without an exclusion restriction. Nor do they help when \(n\) is small and the controls are few: with 200 observations and five controls, ordinary least squares is more accurate and far easier to defend.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A causal forest estimates the meter effect (kWh/day) by segment: segment A, 40% of households, \(\tau=-1.2\); segment B, 35%, \(\tau=-0.4\); segment C, 25%, \(\tau=+0.1\). (a) Compute the average treatment effect. (b) The retailer will install only where the estimated effect is below \(-0.3\). What share is targeted, and what is the average effect among the targeted? (c) Per 1,000 households, compare total daily kWh saved under a universal rollout and under the targeted rollout. (d) State one reason the comparison in (c) overstates the case for targeting.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\text{ATE}=0.40(-1.2)+0.35(-0.4)+0.25(0.1)=-0.48-0.14+0.025=-0.595\) kWh/day.</p>
+<p>(b) Segments A and B qualify, a share of \(0.40+0.35=0.75\). Their average effect is \(\dfrac{0.40(-1.2)+0.35(-0.4)}{0.75}=\dfrac{-0.62}{0.75}=-0.826667\) kWh/day.</p>
+<p>(c) Universal: \(1000\times(-0.595)=-595\) kWh/day from 1,000 installations. Targeted: \(750\times(-0.826667)=-620\) kWh/day from 750 installations. The targeted rollout saves 25 kWh/day more while installing 250 fewer meters.</p>
+<p>(d) The segment effects are estimates, and units are assigned to segments using the same data that estimated the effects, so the most extreme segments are the most likely to be extreme by chance — the winner's-curse mechanism of post-selection inference. An honest evaluation estimates the targeting rule on one sample and evaluates it on another, exactly as a predictive model would be evaluated.</p>
+</div></details>
+</div>
+</div>
+
+<h2>Python lab — the naive estimator is biased, the debiased one is not</h2>
+<p>The lab simulates a partially linear model with \(\theta_0=0.5\), a treatment confounded by 200 controls, and a lasso as the learner for both nuisance functions. Every block builds on the previous one; run them in order. The lasso is the coordinate-descent implementation of <a href="lesson-02-penalised-regression-cv.html">lesson 2</a> with the penalty scaled by an iteratively re-estimated noise level, which keeps the fit from being over-penalised by the signal.</p>
+
+<p><strong>Block 1 — the data-generating process and the naive comparison.</strong> The controls are correlated with each other (a Toeplitz structure, so neighbouring controls are alike) and the loadings decay as \(1/j^{2}\), which makes the nuisance functions approximately sparse rather than exactly sparse — the realistic case. The output corresponds to a single simulated dataset with \(n=2000\) and \(p=200\).</p>
+<pre><code>import numpy as np
+
+RNG = np.random.default_rng(20260804)
+THETA0 = 0.5                      # the true causal effect we are trying to recover
+
+def toeplitz_cov(p, rho=0.5):
+    """Covariance with Corr(X_j, X_k) = rho^|j-k| — neighbouring controls are alike."""
+    i = np.arange(p)
+    return rho ** np.abs(i[:, None] - i[None, :])
+
+def simulate(n, p, rng, theta0=THETA0, scale=2.0):
+    """Partially linear model:  D = m0(X) + V,  Y = theta0*D + g0(X) + U."""
+    L = np.linalg.cholesky(toeplitz_cov(p, 0.5))
+    X = rng.normal(size=(n, p)) @ L.T
+    beta = scale / np.arange(1, p + 1) ** 2      # approximately sparse: decaying loadings
+    D = X @ beta + rng.normal(size=n)            # confounded treatment
+    Y = theta0 * D + X @ beta + rng.normal(size=n)
+    return X, D, Y
+
+n, p = 2000, 200
+X, D, Y = simulate(n, p, RNG)
+
+theta_ols = np.cov(D, Y, bias=True)[0, 1] / np.var(D)
+print(f"n = {n},  p = {p},  true theta0 = {THETA0}")
+print(f"naive OLS of Y on D alone      : {theta_ols:.4f}   (bias {theta_ols - THETA0:+.4f})")</code></pre>
+<pre class="expected-output">n = 2000,  p = 200,  true theta0 = 0.5
+naive OLS of Y on D alone      : 1.3663   (bias +0.8663)</pre>
+
+<p><strong>Block 2 — the learner, and three predictive models ranked by accuracy.</strong> The point of this block is the ranking, not the fitting. Model M3 adds a downstream reading \(W\) — a measurement taken after the outcome, the kind of column an unfiltered data extract hands you. The output corresponds to models fitted on the first 1,000 rows and scored on the second 1,000.</p>
+<pre><code>def soft(z, t):
+    """Soft-threshold operator, from lesson 2."""
+    return np.sign(z) * np.maximum(np.abs(z) - t, 0.0)
+
+def lasso_cd(Z, y, lam, n_iter=300, tol=1e-9):
+    """Coordinate descent for (1/2n)||y - Z b||^2 + lam*||b||_1; Z standardised, y centred."""
+    n, q = Z.shape
+    b = np.zeros(q)
+    r = y.copy()
+    zz = (Z ** 2).sum(axis=0) / n
+    for _ in range(n_iter):
+        biggest = 0.0
+        for j in range(q):
+            bj = b[j]
+            rho = Z[:, j] @ (r + Z[:, j] * bj) / n
+            new = soft(rho, lam) / zz[j]
+            if new != bj:
+                r -= Z[:, j] * (new - bj)
+                b[j] = new
+                biggest = max(biggest, abs(new - bj))
+        if biggest &lt; tol:
+            break
+    return b
+
+def lasso_fit_predict(Ztr, ytr, Zte, c=0.5, rounds=4):
+    """Fit the lasso on (Ztr, ytr) with a theory-driven penalty; predict at Zte.
+       Returns predictions and the coefficient vector on the STANDARDISED columns."""
+    n, q = Ztr.shape
+    mu, sd = Ztr.mean(0), Ztr.std(0)
+    sd[sd == 0] = 1.0
+    Zs, Zes = (Ztr - mu) / sd, (Zte - mu) / sd
+    ym = ytr.mean()
+    yc = ytr - ym
+    base = c * np.sqrt(2 * np.log(2 * q) / n)      # the sqrt(log q / n) rate
+    sigma = np.std(yc)
+    for _ in range(rounds):                        # penalty scales with the NOISE, not the signal
+        b = lasso_cd(Zs, yc, base * sigma)
+        sigma = np.sqrt(((yc - Zs @ b) ** 2).mean())
+    return Zes @ b + ym, b, sd
+
+# a downstream measurement taken AFTER the outcome — the sort of column a data pull hands you
+W = Y + RNG.normal(scale=0.5, size=n)
+
+half = n // 2
+tr, te = slice(0, half), slice(half, n)
+
+def predictive_model(cols, name):
+    Ztr = np.column_stack(cols)[tr]
+    Zte = np.column_stack(cols)[te]
+    pred, b, sd = lasso_fit_predict(Ztr, Y[tr], Zte)
+    r2 = 1 - ((Y[te] - pred) ** 2).sum() / ((Y[te] - Y[te].mean()) ** 2).sum()
+    coef_D = b[0] / sd[0]
+    print(f"{name:&lt;34s} test R^2 = {r2:6.4f}   coefficient on D = {coef_D:7.4f}")
+    return r2, coef_D
+
+print("true causal effect of D on Y:", THETA0)
+predictive_model([D],            "M1: Y on D only")
+predictive_model([D, X],         "M2: Y on D and the 200 controls")
+predictive_model([D, X, W],      "M3: M2 plus the downstream reading W")</code></pre>
+<pre class="expected-output">true causal effect of D on Y: 0.5
+M1: Y on D only                    test R^2 = 0.8738   coefficient on D =  1.3505
+M2: Y on D and the 200 controls    test R^2 = 0.9265   coefficient on D =  0.5407
+M3: M2 plus the downstream reading W test R^2 = 0.9856   coefficient on D =  0.1229</pre>
+<p>Rank the three models by out-of-sample \(R^{2}\) and the order is M3, M2, M1. Rank them by how close the coefficient on \(D\) is to the true 0.5 and the order is M2, M3, M1. The best predictor understates the effect by 75%, because \(W\) carries the outcome itself and leaves the treatment nothing to explain. A model-selection procedure driven by held-out accuracy — which is the correct procedure for a forecasting task — selects the worst available answer to the policy question. This is the concrete form of the claim in the title of this lesson's opening section.</p>
+
+<p><strong>Block 3 — cross-fitted nuisances, the plug-in estimator and the DML estimator.</strong> The plug-in below uses <em>the same cross-fitted</em> \(\hat\ell\) as the DML estimator, so the only difference between the two lines is whether the treatment is residualised. Any gap between them is therefore attributable to orthogonalisation alone. The output corresponds to the same single dataset as blocks 1 and 2, with five folds.</p>
+<pre><code>def cross_fitted_nuisances(X, D, Y, rng, K=5, c=0.5):
+    """Return out-of-fold predictions of E[Y|X] and E[D|X]: each row is predicted
+       by a model that never saw it."""
+    n = len(Y)
+    order = rng.permutation(n)
+    folds = np.array_split(order, K)
+    l_hat, m_hat = np.zeros(n), np.zeros(n)
+    for f in folds:
+        train = np.setdiff1d(order, f)
+        l_hat[f], _, _ = lasso_fit_predict(X[train], Y[train], X[f], c)
+        m_hat[f], _, _ = lasso_fit_predict(X[train], D[train], X[f], c)
+    return l_hat, m_hat
+
+l_hat, m_hat = cross_fitted_nuisances(X, D, Y, RNG)
+
+# (i) plug-in: subtract the predicted outcome, do NOT residualise the treatment
+theta_plugin = (D @ (Y - l_hat)) / (D @ D)
+
+# (ii) double machine learning: residualise BOTH sides, then regress residual on residual
+D_res = D - m_hat
+Y_res = Y - l_hat
+theta_dml = (D_res @ Y_res) / (D_res @ D_res)
+
+eps = Y_res - theta_dml * D_res
+se_dml = np.sqrt((D_res ** 2 * eps ** 2).sum()) / (D_res @ D_res)
+lo, hi = theta_dml - 1.96 * se_dml, theta_dml + 1.96 * se_dml
+
+print(f"nuisance quality: R^2 of E[Y|X] fit = "
+      f"{1 - ((Y - l_hat) ** 2).sum() / ((Y - Y.mean()) ** 2).sum():.4f},  "
+      f"R^2 of E[D|X] fit = "
+      f"{1 - ((D - m_hat) ** 2).sum() / ((D - D.mean()) ** 2).sum():.4f}")
+print()
+print(f"true theta0                      : {THETA0:.4f}")
+print(f"naive OLS (no controls)          : {theta_ols:.4f}   bias {theta_ols - THETA0:+.4f}")
+print(f"plug-in ML (outcome only)        : {theta_plugin:.4f}   bias {theta_plugin - THETA0:+.4f}")
+print(f"DML (both sides, cross-fitted)   : {theta_dml:.4f}   bias {theta_dml - THETA0:+.4f}")
+print(f"DML standard error               : {se_dml:.4f}")
+print(f"DML 95% interval                 : [{lo:.4f}, {hi:.4f}]   contains theta0: {lo &lt;= THETA0 &lt;= hi}")</code></pre>
+<pre class="expected-output">nuisance quality: R^2 of E[Y|X] fit = 0.9110,  R^2 of E[D|X] fit = 0.8558
+
+true theta0                      : 0.5000
+naive OLS (no controls)          : 1.3663   bias +0.8663
+plug-in ML (outcome only)        : 0.0984   bias -0.4016
+DML (both sides, cross-fitted)   : 0.5416   bias +0.0416
+DML standard error               : 0.0229
+DML 95% interval                 : [0.4967, 0.5864]   contains theta0: True</pre>
+<p>Three readings. The naive regression is out by \(+0.87\), the sign of the confounding. The plug-in — which uses a learner with an honest 91% out-of-sample \(R^{2}\) for the outcome — is out by \(-0.40\), in the opposite direction, because the lasso's shrinkage leaves a systematic remainder that the un-residualised treatment picks up. The debiased estimator is out by \(+0.04\), inside its own 95% interval. The learner is the same in the last two lines; the estimating equation is not.</p>
+
+<div class="full-only">
+<p><strong>Block 4 — a Monte Carlo, because one dataset proves nothing.</strong> Forty independent replications at \(n=1000\), \(p=100\). The output corresponds to a fresh dataset per replication with a fresh fold partition; the coverage figure counts how often the DML interval contains the true 0.5.</p>
+<pre><code>def one_replication(seed, n=1000, p=100):
+    rng = np.random.default_rng(seed)
+    Xr, Dr_, Yr_ = simulate(n, p, rng)
+    ols = np.cov(Dr_, Yr_, bias=True)[0, 1] / np.var(Dr_)
+    l, m = cross_fitted_nuisances(Xr, Dr_, Yr_, rng)
+    plug = (Dr_ @ (Yr_ - l)) / (Dr_ @ Dr_)
+    dv, yv = Dr_ - m, Yr_ - l
+    dml = (dv @ yv) / (dv @ dv)
+    e = yv - dml * dv
+    se = np.sqrt((dv ** 2 * e ** 2).sum()) / (dv @ dv)
+    return ols, plug, dml, abs(dml - THETA0) &lt;= 1.96 * se
+
+R = 40
+res = np.array([one_replication(90000 + s) for s in range(R)])
+names = ["naive OLS", "plug-in ML", "DML"]
+print(f"{R} replications, n = 1000, p = 100, true theta0 = {THETA0}")
+print(f"{'estimator':&lt;14}{'mean':&gt;9}{'bias':&gt;9}{'SD':&gt;9}{'RMSE':&gt;9}")
+for j, nm in enumerate(names):
+    col = res[:, j]
+    bias = col.mean() - THETA0
+    rmse = np.sqrt(((col - THETA0) ** 2).mean())
+    print(f"{nm:&lt;14}{col.mean():9.4f}{bias:+9.4f}{col.std(ddof=1):9.4f}{rmse:9.4f}")
+print(f"coverage of the DML 95% interval: {res[:, 3].mean():.2f}")</code></pre>
+<pre class="expected-output">40 replications, n = 1000, p = 100, true theta0 = 0.5
+estimator          mean     bias       SD     RMSE
+naive OLS        1.3586  +0.8586   0.0150   0.8587
+plug-in ML       0.1017  -0.3983   0.0069   0.3984
+DML              0.5016  +0.0016   0.0300   0.0297
+coverage of the DML 95% interval: 0.93
+</pre>
+<p>This table is the lesson in five numbers. The naive regression has a standard deviation of 0.0150 and a bias of \(+0.8586\); the plug-in has a standard deviation of 0.0069 and a bias of \(-0.3983\). Both are extremely stable estimates of the wrong quantity, and both would report \(t\)-statistics in the hundreds. The debiased estimator has more than four times the standard deviation of the plug-in and about one two-hundred-and-fiftieth of its bias, so its root-mean-squared error is 0.0297 against 0.3984 — a thirteen-fold improvement — and its interval covers the truth 93% of the time against a nominal 95%. Precision without orthogonality is a liability, not an asset.</p>
+
+<p><strong>Block 5 — what cross-fitting is protecting against.</strong> A different, low-dimensional design with a smooth non-linear \(m_0\) and \(g_0\), and a \(k\)-nearest-neighbour learner whose flexibility is set by \(k\). The output corresponds to one dataset of 1,000 observations with two controls, comparing residuals built in sample with residuals built by two-fold cross-fitting.</p>
+<pre><code>def knn_predict(Xtr, ytr, Xte, k):
+    """Average of the k nearest training outcomes — a learner with no parameters to shrink."""
+    d2 = ((Xte[:, None, :] - Xtr[None, :, :]) ** 2).sum(-1)
+    nb = np.argpartition(d2, k - 1, axis=1)[:, :k]
+    return ytr[nb].mean(1)
+
+def simulate_smooth(n, p, rng, theta0=THETA0):
+    Xs = rng.normal(size=(n, p))
+    mx = np.sin(2 * Xs[:, 0]) + 0.5 * Xs[:, 1] ** 2
+    gx = np.cos(2 * Xs[:, 0]) + 0.5 * Xs[:, 1] ** 2
+    Ds = mx + rng.normal(size=n)
+    Ys = theta0 * Ds + gx + rng.normal(size=n)
+    return Xs, Ds, Ys
+
+rng5 = np.random.default_rng(11)
+Xk, Dk, Yk = simulate_smooth(1000, 2, rng5)
+
+def ratio(dv, yv):
+    den = dv @ dv
+    return np.nan if den &lt; 1e-10 else (dv @ yv) / den
+
+print(f"{'k':&gt;3}  {'in-sample residualisation':&gt;26}  {'2-fold cross-fitted':&gt;21}")
+for k in (1, 5, 25):
+    l_in, m_in = knn_predict(Xk, Yk, Xk, k), knn_predict(Xk, Dk, Xk, k)
+    theta_in = ratio(Dk - m_in, Yk - l_in)
+    order = rng5.permutation(len(Yk))
+    l_cf, m_cf = np.zeros(len(Yk)), np.zeros(len(Yk))
+    for f in np.array_split(order, 2):
+        t_ = np.setdiff1d(order, f)
+        l_cf[f] = knn_predict(Xk[t_], Yk[t_], Xk[f], k)
+        m_cf[f] = knn_predict(Xk[t_], Dk[t_], Xk[f], k)
+    theta_cf = ratio(Dk - m_cf, Yk - l_cf)
+    shown = "undefined (0/0)" if np.isnan(theta_in) else f"{theta_in:.4f}"
+    print(f"{k:&gt;3}  {shown:&gt;26}  {theta_cf:&gt;21.4f}")
+print(f"true theta0 = {THETA0}")</code></pre>
+<pre class="expected-output">  k   in-sample residualisation    2-fold cross-fitted
+  1             undefined (0/0)                 0.5036
+  5                      0.5237                 0.5507
+ 25                      0.5885                 0.6199
+true theta0 = 0.5
+</pre>
+<p>Read this table carefully, because the honest reading is more interesting than the slogan. At \(k=1\) the in-sample learner reproduces every training outcome exactly, both residual vectors are identically zero, and the estimator is \(0/0\) — the failure is total, and cross-fitting rescues it to 0.5036. At \(k=5\) and \(k=25\) the in-sample figures are not disastrous, because the residual-on-residual ratio shrinks its numerator and denominator by similar factors; the residualised form is more forgiving of memorisation than the plug-in form is. What the rising figures in both columns do show is the other failure mode: heavy smoothing (large \(k\)) leaves part of \(m_0\) and \(g_0\) inside the residuals, and orthogonality protects against <em>small</em> nuisance errors, not against a badly underfitted learner. Cross-fitting is insurance against one failure; choosing the learner well by ordinary cross-validation is the defence against the other.</p>
+
+<p><strong>Block 6 — a debugging task.</strong> The function below is a plausible DML implementation that a colleague has sent for review. It contains one fault, and the fault is the most common one in production causal code. Read it, predict what the fault does to the estimate, then run it. The first line of the output corresponds to the faulty code exactly as written; the second corresponds to the repaired version, which uses the <code>cross_fitted_nuisances</code> function from block 3.</p>
+<pre><code>def dml_with_bug(X, D, Y, rng, K=5):
+    """Contains a deliberate fault: the outcome nuisance is given the treatment column."""
+    n = len(Y)
+    order = rng.permutation(n)
+    l_hat, m_hat = np.zeros(n), np.zeros(n)
+    XD = np.column_stack([X, D])                 # &lt;-- the fault is on this line
+    for f in np.array_split(order, K):
+        train = np.setdiff1d(order, f)
+        l_hat[f], _, _ = lasso_fit_predict(XD[train], Y[train], XD[f])
+        m_hat[f], _, _ = lasso_fit_predict(X[train], D[train], X[f])
+    dv, yv = D - m_hat, Y - l_hat
+    return (dv @ yv) / (dv @ dv)
+
+rng6 = np.random.default_rng(4242)
+Xb, Db, Yb = simulate(1000, 100, rng6)
+print(f"faulty version : {dml_with_bug(Xb, Db, Yb, rng6):.4f}")
+l6, m6 = cross_fitted_nuisances(Xb, Db, Yb, rng6)
+dv6, yv6 = Db - m6, Yb - l6
+print(f"repaired version: {(dv6 @ yv6) / (dv6 @ dv6):.4f}   (true {THETA0})")</code></pre>
+<pre class="expected-output">faulty version : -0.0224
+repaired version: 0.5164   (true 0.5)</pre>
+<details class="solution"><summary>What the fault is, and why it produces that number</summary><div>
+<p>The outcome nuisance is fitted as \(\hat\ell=\widehat{\mathbb{E}}[Y\mid X,D]\) rather than \(\widehat{\mathbb{E}}[Y\mid X]\). Cross-fitting is present and correct; the fault is in the conditioning set.</p>
+<p>The consequence is exact and predictable. If \(\hat\ell\) already contains \(D\), then it has absorbed the term \(\theta_0D\), so the residual \(\tilde y=Y-\hat\ell\) contains no treatment signal at all. The numerator \(\sum\tilde d_i\tilde y_i\) then measures nothing but noise, and \(\check\theta\) collapses towards zero — here to \(-0.0224\), against a true effect of \(0.5\). Cross-fitting cannot help, because the leak is structural rather than a matter of which rows the model saw.</p>
+<p>The repair is one word: fit \(\hat\ell\) on <code>X</code> alone, which is what <code>cross_fitted_nuisances</code> does, giving \(0.5164\) on the same data. The general rule the fault illustrates is that the two nuisance functions condition on the controls <em>only</em>. Anything that carries the treatment — the treatment itself, a mediator, a post-treatment measurement, an identifier that encodes assignment — belongs in neither. The same reasoning outlaws model M3 in block 2, which is the identical mistake wearing predictive clothes: a variable that contains the outcome makes an excellent predictor and destroys the estimate.</p>
+</div></details>
+</div>
+
+<h2>Applied EFDS example — pricing a smart-meter subsidy</h2>
+<p>Return to the retailer. A regulator will subsidise meter installation if the programme pays for itself. Installation costs £120 per household, electricity is priced at £0.25 per kWh, the regulator uses a ten-year horizon and a 5% discount rate, and the causal effect of a meter has been estimated two ways: the naive group comparison from the worked example, \(+2.5\) kWh per day, and the partialled-out estimate, \(-0.5\) kWh per day.</p>
+<p><em>Step 1 — annualise each estimate.</em> The naive figure implies \(2.5\times365=912.5\) kWh more per household per year, costing \(912.5\times£0.25=£228.125\) a year. The partialled-out figure implies \(0.5\times365=182.5\) kWh saved per year, worth \(182.5\times£0.25=£45.625\) a year.</p>
+<p><em>Step 2 — the payback period on the correct estimate.</em></p>
+$$\text{payback}=\frac{£120}{£45.625}=2.630137\ \text{years}.$$
+<p><em>Step 3 — the ten-year net present value.</em> The annuity factor at 5% over ten years is</p>
+$$a_{10|0.05}=\frac{1-1.05^{-10}}{0.05}=7.721735,$$
+$$\text{NPV}=£45.625\times7.721735-£120=£352.304156-£120=£232.304156\ \text{per household}.$$
+<p><em>Step 4 — the decision, and the cost of the wrong estimate.</em> On the correct estimate the programme returns roughly £232 per household over ten years and pays back in under three years, so it proceeds. On the naive estimate the programme <em>raises</em> household bills by £228 a year and is cancelled. The difference between the two analyses is one control variable in an eight-row table; in the retailer's actual data it would be a few hundred controls, a non-linear relationship between household characteristics and consumption, and therefore the machinery of this lesson rather than a single extra column.</p>
+<p><em>Step 5 — what to report alongside the number.</em> Three things, and a professional report that omits them will be sent back. First, the identifying assumption in one sentence: conditional on the recorded characteristics, meter adoption is as good as randomly assigned — which is doubtful if households that expect to economise are the ones that accept a meter, and that unobserved intention would bias the estimate away from zero. Second, the magnitude of confounder that would overturn the conclusion: the programme breaks even at a saving of \(£120/(7.721735\times£0.25\times365)=0.170\) kWh per day, so an unobserved selection effect worth more than \(0.5-0.170=0.330\) kWh per day would flip the decision. Third, the evaluation design that would settle it: a staggered randomised rollout, which costs the retailer nothing it was not going to spend anyway and converts an assumption into a fact.</p>
+
+<h2>Responsible practice — the five-part checklist</h2>
+<div class="box method">
+<ol>
+<li><strong>Leakage.</strong> Does any feature contain information unavailable at decision time, or derived from the outcome? Audit by asking, for every column, "when was this value written?" Split before any transformation; learn scaling, imputation and encoding on the training part only; for panel or time-series data split by time, never at random. In a causal design, extend the rule: the nuisance models condition on pre-treatment controls only. <em>(mistake pattern: data-leakage)</em></li>
+<li><strong>Drift.</strong> Does the relationship the model learned still hold? Distinguish <em>covariate shift</em> (the inputs move, the mapping holds) from <em>concept drift</em> (the mapping itself changes, as after a policy change, a product redesign or a regime break). Monitor the input distributions and the realised error separately, define a retraining trigger in advance, and hold out a recent period rather than a random subset when validating a model that will run forward in time.</li>
+<li><strong>Fairness.</strong> Which groups does the model treat differently, and is the difference defensible? Report performance disaggregated by the groups the decision affects, state which fairness criterion is being used — equal error rates, equal calibration, equal selection rates — and note that these criteria are mutually incompatible except in degenerate cases, so one must be chosen and justified rather than all claimed. Dropping a protected characteristic from the feature list does not remove it from the model if correlated proxies remain.</li>
+<li><strong>Explainability.</strong> Can the model's behaviour be described to the person it affects and to a regulator? Distinguish an explanation of the <em>model</em> (which feature moved this prediction: the permutation and SHAP-style tools of <a href="lesson-04-trees-forests-boosting.html">lesson 4</a>) from an explanation of the <em>world</em> (which cause moved this outcome: the subject of this lesson). Conflating them is the failure this whole page is about; a faithful feature attribution answers the first question and never the second.</li>
+<li><strong>Model risk.</strong> Is there a written record of what the model is for, what it assumes, when it fails and who owns it? The minimum is a documented purpose and scope, a validation by someone other than the developer, a monitoring plan with thresholds, a fallback for when the model is unavailable, and a version history tying every reported number to the code and data that produced it. Supervisory frameworks for model risk in banks and insurers require exactly this, and the discipline is worth adopting before anyone requires it of you.</li>
+</ol>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<ul>
+<li><strong>Reading a coefficient or an importance from a predictive model as a causal effect.</strong> The model was selected to predict; its internal parameters answer no policy question, and the highest-scoring model may be the worst answer, as block 2 shows. <em>(causal-misinterpretation)</em></li>
+<li><strong>Treating a small standard error as evidence of correctness.</strong> Confounding is a bias, not a variance, and it does not shrink with \(n\). The naive estimator in the Monte Carlo has a standard deviation of 0.0150 and a bias of \(+0.8586\). <em>(probability-misinterpretation)</em></li>
+<li><strong>Controlling for post-treatment variables.</strong> A mediator, a downstream measurement or anything the treatment could have caused removes part of the effect being measured, and sometimes all of it — the debugging task collapses \(0.5\) to \(-0.0224\). Fix the control set by timing, before looking at any fit. <em>(data-leakage)</em></li>
+<li><strong>Residualising one side only.</strong> Subtracting a machine-learned \(\hat g\) from the outcome and regressing on the raw treatment leaves a first-order regularisation bias that grows relative to the standard error as \(n\) rises. Residualise both. <em>(conditions-ignored)</em></li>
+<li><strong>Residualising with in-sample predictions.</strong> A model that has seen an observation has absorbed part of its noise; with an interpolating learner the residuals vanish entirely and the estimator is \(0/0\). Cross-fit. <em>(data-leakage)</em></li>
+<li><strong>Believing that flexibility supplies identification.</strong> A forest cannot see a variable that is not in the data. If a confounder is unobserved, every estimator on this page converges to the wrong number, and the more flexible ones do it more precisely. <em>(causal-misinterpretation)</em></li>
+</ul>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The two dominant errors here have distinct signatures, and each has a self-check that takes seconds.</p>
+<p><strong>Pattern <em>causal-misinterpretation</em>.</strong> It arises because the vocabulary of machine learning is causal-sounding while its mathematics is not: features "drive" predictions, importances are "contributions", a model "explains" variance. The self-check is a verb test on your own sentence. Write the finding down and underline the verb. If it is "causes", "raises", "reduces", "leads to" or "drives", ask what would happen to the estimate if the treatment were randomised instead — and if you cannot answer, rewrite the sentence with "is associated with" and see whether the finding still justifies the decision it was written for. A second check: if a variable's importance were genuinely a causal effect, you could act on it; name the action, and the implausible ones expose themselves at once.</p>
+<p><strong>Pattern <em>data-leakage</em>.</strong> Its signature is a result that is too good — a validation \(R^{2}\) far above what the domain plausibly allows, or a causal estimate suspiciously close to zero after adding controls. The self-check is a timestamp audit: for every column, write the moment its value was determined relative to the treatment and to the outcome. Columns determined after the treatment leave the control set; columns determined after the outcome leave the dataset. Doing this once, on paper, before fitting anything, prevents the majority of the failures in this lesson — and note that the second signature runs opposite to the first, which is why "the estimate got smaller when I added controls, so the controls were important" is not a valid inference.</p>
+
+<h2>Universal checklist</h2>
+<ol>
+<li>Write the target: a function \(\mathbb{E}[Y\mid Z]\) or a parameter \(\theta_0\), with units.</li>
+<li>If a parameter, write the identifying assumption in one sentence and name a plausible violation.</li>
+<li>Fix the control set by timing: pre-treatment variables only.</li>
+<li>Choose learners for \(\mathbb{E}[Y\mid X]\) and \(\mathbb{E}[D\mid X]\), tuned by cross-validated predictive error.</li>
+<li>Cross-fit with \(K=5\): every observation predicted by a model that did not see it.</li>
+<li>Residualise both sides and regress \(\tilde y\) on \(\tilde d\) through the origin.</li>
+<li>Report \(\check\theta\), the robust standard error and the interval; repeat over several partitions and report the median.</li>
+<li>State the size of unobserved confounder that would overturn the conclusion.</li>
+<li>Run the five-part responsible-practice checklist: leakage, drift, fairness, explainability, model risk.</li>
+<li>Write the finding with the verb the evidence supports, and no stronger.</li>
+</ol>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Object</th><th>Formula</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td>Prediction target</td><td>\(f_0(z)=\mathbb{E}[Y\mid Z=z]\)</td><td>minimises expected squared error; judged out of sample</td></tr>
+<tr><td>Partially linear model</td><td>\(Y=\theta_0D+g_0(X)+U\), \(D=m_0(X)+V\)</td><td>\(\theta_0\) is the target; \(g_0,m_0\) are nuisances</td></tr>
+<tr><td>Reduced-form nuisance</td><td>\(\ell_0(X)=\mathbb{E}[Y\mid X]=\theta_0m_0(X)+g_0(X)\)</td><td>what the outcome learner estimates</td></tr>
+<tr><td>Omitted-variable bias</td><td>\(\hat\beta_{\text{naive}}=\theta_0+\beta_X\delta\)</td><td>\(\delta\) = slope of omitted on included</td></tr>
+<tr><td>Frisch–Waugh–Lovell</td><td>\(\check\theta=\sum\tilde d_i\tilde y_i/\sum\tilde d_i^{2}\)</td><td>residual-on-residual equals the multiple-regression coefficient</td></tr>
+<tr><td>DML estimator</td><td>same formula, \(\tilde d,\tilde y\) from cross-fitted ML</td><td>\(\hat m,\hat\ell\) may be any learner</td></tr>
+<tr><td>DML standard error</td><td>\(\sqrt{\sum\tilde d_i^{2}\hat\varepsilon_i^{2}}\big/\sum\tilde d_i^{2}\)</td><td>\(\hat\varepsilon_i=\tilde y_i-\check\theta\tilde d_i\); interval \(\check\theta\pm1.96\,\widehat{\operatorname{se}}\)</td></tr>
+<tr><td>Plug-in bias term</td><td>\(\sqrt n\,\mathbb{E}[m_0(X)\{g_0(X)-\hat g(X)\}]=O(n^{1/2-\kappa})\)</td><td>diverges for \(\kappa&lt;1/2\)</td></tr>
+<tr><td>Orthogonalised bias term</td><td>\(O(n^{1/2-\kappa_m-\kappa_\ell})\)</td><td>vanishes if both rates beat \(n^{-1/4}\)</td></tr>
+<tr><td>Heterogeneous effect</td><td>\(\tau(x)=\mathbb{E}[Y(1)-Y(0)\mid X=x]\)</td><td>estimated by causal forests; same identification needed</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>What double machine learning delivers is narrow and valuable: an estimate of a single parameter, with a valid confidence interval, that does not require the researcher to guess the functional form of the control relationships. What it does not deliver is identification. Every line of the derivation assumed \(\mathbb{E}[U\mid D,X]=0\), and that assumption is a claim about the world which no diagnostic on this page can check. If households that adopt meters are also households that intended to economise, and intention is unrecorded, then \(\check\theta\) estimates the effect of the meter plus the effect of intention, with a standard error that reflects only sampling noise. The method converts a functional-form problem into a solved problem; it leaves the selection problem exactly where it found it.</p>
+<p>Three further limits are worth carrying. First, the theory is asymptotic: the rates \(\kappa_m+\kappa_\ell>1/2\) are conditions on how fast the learners converge, and with a few hundred observations and a genuinely complicated \(g_0\) neither may be met, which is when the Monte Carlo coverage of 0.93 in the lab would degrade further. Second, the estimand in the partially linear model is a constant effect; if the true effect varies with \(X\), \(\check\theta\) estimates a particular weighted average of \(\tau(x)\), with weights proportional to the conditional variance of the treatment — the households whose adoption is least predictable count most. That is worth stating when reporting, and it is the reason heterogeneity analysis is a complement rather than a decoration. Third, the standard errors are conditional on the fold partition; reporting the estimate from a single random split understates the true uncertainty, which is why the routine asks for several partitions and a median.</p>
+<p>The honest summary to give a colleague: this machinery removes the excuse "we could not control for those variables flexibly enough". It removes no other excuse. A randomised rollout, a credible instrument or a sharp discontinuity remains worth more than any estimator, and the best use of a page like this is often to establish how large a confounder would have to be — and then to go and design the experiment that would settle it.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li><strong>Confounding and partialling out by hand.</strong> Eight regions report \(X\) (population in hundreds of thousands) \(=2,2,4,4,6,6,8,8\), a broadband-subsidy indicator \(D=0,0,1,0,1,1,0,1\), and \(Y\) (new business registrations per year) given by \(Y=1.5X+2D\). (a) Compute \(S_{DD},S_{DY},S_{XX},S_{DX},S_{XY},S_{YY}\). (b) Report the naive slope and its \(R^{2}\), and the \(R^{2}\) of the \(X\)-only model. (c) Compute the multiple-regression coefficient on \(D\). (d) Verify it by Frisch–Waugh–Lovell, showing both residual vectors. (e) Reconcile (b) and (c) with the omitted-variable formula.</li>
+<li><strong>Reading a DML output.</strong> A cross-fitted run on \(n=4000\) reports \(\sum\tilde d_i\tilde y_i=132.6\), \(\sum\tilde d_i^{2}=204\) and \(\sum\tilde d_i^{2}\hat\varepsilon_i^{2}=9.9225\). (a) Compute \(\check\theta\), the standard error and the 95% interval. (b) The same data, analysed by ordinary least squares of \(Y\) on \(D\) alone, gives \(1.85\). State what the gap of \(1.2\) measures and what it does not. (c) A referee asks for the \(R^{2}\) of the DML "model". Explain in two sentences why the request is misconceived.</li>
+<li><strong>Why one-sided residualisation fails.</strong> In the partially linear model, start from \(\hat\theta_{\text{plug}}=\sum_i d_i(y_i-\hat g(x_i))/\sum_i d_i^{2}\). (a) Substitute the outcome equation and isolate the two terms in \(\sqrt n(\hat\theta_{\text{plug}}-\theta_0)\). (b) Explain why the term involving \(v_i\) is harmless and the term involving \(m_0(x_i)\) is not. (c) Show that residualising the treatment replaces the offending term by a product of two nuisance errors, and state the rate condition under which the product vanishes.</li>
+<li><strong>Design critique.</strong> A retailer wants the causal effect of its loyalty app on annual spend. Four analyses are proposed. (i) A gradient-boosted model of spend on 300 features including app adoption, reporting the SHAP value of adoption. (ii) OLS of spend on adoption and five demographic controls. (iii) DML with the 300 features as controls. (iv) DML with the 300 features plus "number of app sessions". For each, state what it estimates and the single most serious objection. Then state the design you would prefer and why.</li>
+<li><strong>Responsible practice in a specific case.</strong> A lender deploys a default model trained on 2019–2022 data. In 2024 its AUC on new applications has fallen from 0.79 to 0.71 while the input distributions look unchanged. (a) Name the phenomenon and distinguish it from the alternative. (b) Give two concrete diagnostics that would separate the two. (c) The lender proposes retraining on the most recent twelve months and reporting the new AUC on a random 20% of those same twelve months. State the flaw and the repair. (d) Give one fairness check that should accompany redeployment.</li>
+<li><strong>Heterogeneity and the value of targeting.</strong> A causal forest estimates the app's effect on annual spend as \(\tau=+£80\) for 30% of customers, \(+£20\) for 45%, and \(-£10\) for 25%. Marketing the app costs £12 per customer contacted. (a) Compute the average effect. (b) Compute the profit per customer of contacting everyone, and of contacting only the two positive segments. (c) At what contact cost would universal marketing become the better rule? (d) Name the statistical caution that applies to (b).</li>
+</ol>
+
+<h2>Complete solutions</h2>
+<details class="solution"><summary>Question 1 — confounding and partialling out</summary><div>
+<p><strong>(a)</strong> With \(n=8\): \(\bar X=5\), \(\bar D=0.5\), and \(Y=(3,3,8,6,11,11,12,14)\) so \(\bar Y=8.5\). Computing the corrected sums,</p>
+$$S_{DD}=2,\quad S_{DY}=10,\quad S_{XX}=40,\quad S_{DX}=4,\quad S_{XY}=68,\quad S_{YY}=122 .$$
+<p><strong>(b)</strong> Naive slope \(=S_{DY}/S_{DD}=10/2=5\) registrations per year. Its \(R^{2}=(S_{DY}^{2}/S_{DD})/S_{YY}=(100/2)/122=50/122=0.409836\). The \(X\)-only model gives \(R^{2}=(68^{2}/40)/122=115.6/122=0.947541\) — again the model with no policy variable predicts far better than the model with nothing else.</p>
+<p><strong>(c)</strong> Determinant \(=S_{DD}S_{XX}-S_{DX}^{2}=2(40)-4^{2}=80-16=64\). Then</p>
+$$\hat\theta=\frac{S_{XX}S_{DY}-S_{DX}S_{XY}}{64}=\frac{40(10)-4(68)}{64}=\frac{400-272}{64}=\frac{128}{64}=2,$$
+$$\hat\beta_X=\frac{S_{DD}S_{XY}-S_{DX}S_{DY}}{64}=\frac{2(68)-4(10)}{64}=\frac{136-40}{64}=\frac{96}{64}=1.5 ,$$
+<p>both matching the construction exactly.</p>
+<p><strong>(d)</strong> Regress \(D\) on \(X\): slope \(=S_{DX}/S_{XX}=4/40=0.1\), intercept \(=0.5-0.1(5)=0\). Fitted values \(0.1X\), so</p>
+$$\tilde d=(-0.2,\ -0.2,\ 0.6,\ -0.4,\ 0.4,\ 0.4,\ -0.8,\ 0.2).$$
+<p>Regress \(Y\) on \(X\): slope \(=68/40=1.7\), intercept \(=8.5-1.7(5)=0\). Fitted values \(1.7X\), so</p>
+$$\tilde y=(-0.4,\ -0.4,\ 1.2,\ -0.8,\ 0.8,\ 0.8,\ -1.6,\ 0.4).$$
+<p>Both sum to zero. Then \(\sum\tilde d_i\tilde y_i=3.2\) and \(\sum\tilde d_i^{2}=1.6\), so \(\check\theta=3.2/1.6=2\ \checkmark\). Observe \(\tilde y_i=2\tilde d_i\) exactly, the noiseless signature again.</p>
+<p><strong>(e)</strong> \(\delta=S_{DX}/S_{DD}=4/2=2\): subsidised regions are on average 2 units (200,000 people) larger. Bias \(=\beta_X\delta=1.5(2)=3\), and \(\hat\theta+3=2+3=5\), the naive slope ✓. Here the naive figure overstates a genuinely positive effect by 150% rather than reversing its sign, which is the more common and more dangerous case, since the conclusion "the subsidy works" survives and only the magnitude — on which the budget depends — is wrong.</p>
+</div></details>
+
+<details class="solution"><summary>Question 2 — reading a DML output</summary><div>
+<p><strong>(a)</strong> \(\check\theta=132.6/204=0.65\). Standard error \(=\sqrt{9.9225}/204=3.15/204=0.015441\). Interval \(=0.65\pm1.96(0.015441)=0.65\pm0.030265\), that is \([0.619735,\ 0.680265]\).</p>
+<p><strong>(b)</strong> The gap \(1.85-0.65=1.20\) is the part of the raw association attributable to the controls: how much of the observed difference between treated and untreated units is explained by their differing characteristics rather than by the treatment. It measures the strength of the <em>observed</em> confounding that has been removed. It does not measure how much confounding remains: an unobserved variable would produce no gap at all while biasing both numbers identically, so a large gap is evidence that the controls mattered and is not evidence that the remaining estimate is unbiased.</p>
+<p><strong>(c)</strong> DML does not produce a predictive model of \(Y\); it produces one number with a standard error, obtained from a moment condition. The nuisance models do have out-of-sample \(R^{2}\) values and those are worth reporting as a sanity check on the learners, but a high or low value there tells you about the controls' predictive power, not about the credibility of \(\check\theta\) — which rests on the identifying assumption, an object with no \(R^{2}\).</p>
+</div></details>
+
+<details class="solution"><summary>Question 3 — why one-sided residualisation fails</summary><div>
+<p><strong>(a)</strong> Substitute \(y_i=\theta_0d_i+g_0(x_i)+u_i\) into the numerator:</p>
+$$\sum_i d_i\bigl(y_i-\hat g(x_i)\bigr)=\theta_0\sum_i d_i^{2}+\sum_i d_iu_i+\sum_i d_i\bigl(g_0(x_i)-\hat g(x_i)\bigr).$$
+<p>Dividing by \(\sum_i d_i^{2}\), subtracting \(\theta_0\) and multiplying by \(\sqrt n\),</p>
+$$\sqrt n\bigl(\hat\theta_{\text{plug}}-\theta_0\bigr)=\Bigl(\tfrac1n\sum_i d_i^{2}\Bigr)^{-1}\Bigl[\tfrac{1}{\sqrt n}\sum_i d_iu_i+\tfrac{1}{\sqrt n}\sum_i d_i\bigl(g_0(x_i)-\hat g(x_i)\bigr)\Bigr].$$
+<p><strong>(b)</strong> The first bracketed term has mean zero because \(\mathbb{E}[U\mid D,X]=0\), and a central limit theorem applies to it; it is the ordinary sampling noise. In the second term write \(d_i=m_0(x_i)+v_i\). The \(v_i\) piece, \(\frac{1}{\sqrt n}\sum_i v_i(g_0-\hat g)(x_i)\), has conditional mean zero because \(\mathbb{E}[V\mid X]=0\), so it behaves like noise and stays bounded. The \(m_0(x_i)\) piece does not: it is \(\sqrt n\) times a sample average that converges to \(\mathbb{E}[m_0(X)\{g_0(X)-\hat g(X)\}]\), a systematic quantity of the same order as the learner's bias. With \(\|\hat g-g_0\|=O_p(n^{-\kappa})\) and \(\kappa&lt;1/2\), the product is \(O_p(n^{1/2-\kappa})\to\infty\).</p>
+<p><strong>(c)</strong> Replace \(d_i\) by \(\tilde d_i=d_i-\hat m(x_i)\) and \(y_i-\hat g(x_i)\) by \(\tilde y_i=y_i-\hat\ell(x_i)\). Since \(\tilde y_i=\theta_0\tilde d_i+u_i+\{\ell_0(x_i)-\hat\ell(x_i)\}+\theta_0\{\hat m(x_i)-m_0(x_i)\}\dots\) collecting terms leaves, in place of the offending piece,</p>
+$$\frac{1}{\sqrt n}\sum_i\bigl(m_0(x_i)-\hat m(x_i)\bigr)\bigl(\ell_0(x_i)-\hat\ell(x_i)\bigr)=O_p\!\left(\sqrt n\cdot n^{-\kappa_m}n^{-\kappa_\ell}\right)=O_p\!\left(n^{1/2-\kappa_m-\kappa_\ell}\right).$$
+<p>The term vanishes when \(\kappa_m+\kappa_\ell>1/2\), which holds in particular when each learner converges faster than \(n^{-1/4}\). Neither learner needs to be \(\sqrt n\)-consistent, which is what makes flexible non-parametric estimators admissible here. Note the asymmetry this explains: the plug-in's error is <em>linear</em> in one nuisance error, the debiased estimator's is <em>bilinear</em> in two.</p>
+</div></details>
+
+<details class="solution"><summary>Question 4 — design critique</summary><div>
+<p><strong>(i) Boosted model with SHAP on adoption.</strong> Estimates how much the model's prediction of spend shifts with adoption, holding the other 299 features at their observed values — a statement about the fitted function, not about the world. Most serious objection: adopters differ systematically from non-adopters, so the attribution absorbs the entire selection difference; the number would be large and positive even if the app did nothing.</p>
+<p><strong>(ii) OLS with five demographic controls.</strong> Estimates the effect under the assumption that those five variables capture all confounding and enter linearly. Most serious objection: the functional form and the control set are both assumed rather than estimated, and with only five demographics the assumption that adoption is as good as random given them is not credible for a self-selected product.</p>
+<p><strong>(iii) DML with the 300 features as controls.</strong> Estimates \(\theta_0\) under conditional ignorability given those 300 pre-treatment features, without assuming a functional form. Most serious objection: identification still rests on the claim that nothing unobserved (an underlying propensity to shop with this retailer) drives both adoption and spend — and the 300 features must all be pre-treatment, which requires checking rather than assuming.</p>
+<p><strong>(iv) DML with session count added.</strong> Estimates something with no useful interpretation. Most serious objection: session count is a consequence of adoption, so conditioning on it removes the channel through which the app acts; the estimate is biased towards zero for the same structural reason as the debugging task in the lab, and cross-fitting cannot repair it.</p>
+<p><strong>Preferred design.</strong> A randomised encouragement: offer the app to a random subset (a promotional prompt), and use the offer as an instrument for adoption. Randomised assignment of the <em>offer</em> is under the retailer's control, costs little, and identifies the effect on those who adopt because of the prompt without requiring any assumption about unobserved shopping propensity. Failing that, (iii) with a documented sensitivity analysis — how strong an unobserved confounder would have to be to overturn the sign — is the best observational option.</p>
+</div></details>
+
+<details class="solution"><summary>Question 5 — responsible practice in a specific case</summary><div>
+<p><strong>(a)</strong> Stable inputs with deteriorating performance points to <em>concept drift</em>: the mapping from features to default has changed, as it would after a change in interest rates, in the applicant mix's unobserved quality, or in the lender's own acceptance policy. The alternative, <em>covariate shift</em>, is a change in the distribution of the inputs with the mapping intact, and it is ruled out here by the observation that the input distributions look unchanged.</p>
+<p><strong>(b)</strong> Two diagnostics. First, compare the input distributions formally rather than by eye — a population-stability index or a two-sample test per feature — so that "look unchanged" becomes a number; if these are flat, covariate shift is excluded. Second, re-fit the model on recent data and compare its coefficients or partial dependences with the original: a materially different fitted relationship on similar inputs is direct evidence of concept drift. A third, cheap check is to score the 2024 applications with a model retrained on 2023 only; if performance recovers, the relationship is moving and the retraining cadence is the problem.</p>
+<p><strong>(c)</strong> The flaw is that a random 20% of the same twelve months is not out of sample in the way that matters: defaults are observed with a lag and are correlated within time, so a random split lets the model learn from the future of its own test set — leakage through time. The repair is a temporal split: train on the earlier part of the window, evaluate on the most recent held-out period that mimics the forward-looking deployment, and require that every feature be computable at application time.</p>
+<p><strong>(d)</strong> Report performance and selection rates disaggregated by the protected groups the decision affects, before and after retraining, and state which fairness criterion is being held constant. A model retrained on a period in which one group's circumstances changed can shift approval rates sharply while overall AUC improves, and the disaggregated table is the only place that is visible.</p>
+</div></details>
+
+<details class="solution"><summary>Question 6 — heterogeneity and targeting</summary><div>
+<p><strong>(a)</strong> \(\text{ATE}=0.30(80)+0.45(20)+0.25(-10)=24+9-2.5=£30.50\) per customer.</p>
+<p><strong>(b)</strong> Contacting everyone: profit per customer \(=30.50-12=£18.50\). Contacting the two positive segments, which cover \(0.30+0.45=0.75\) of customers with mean effect \(\dfrac{0.30(80)+0.45(20)}{0.75}=\dfrac{33}{0.75}=£44.00\): profit per contacted customer \(=44.00-12=£32.00\), and per customer <em>in the base</em> \(=0.75(32.00)=£24.00\). Targeting is better by \(24.00-18.50=£5.50\) per customer in the base.</p>
+<p><strong>(c)</strong> Let the contact cost be \(k\). Universal profit per base customer is \(30.50-k\); targeted profit is \(0.75(44.00-k)=33.00-0.75k\). Universal wins when \(30.50-k>33.00-0.75k\), that is \(-0.25k>2.50\), that is \(k&lt;-10\). Since a cost cannot be negative, universal marketing is never better under these estimates — the third segment's effect of \(-£10\) is negative, so contacting it destroys value at any price. Had the third segment's effect been positive, a crossover would exist: with \(\tau_3=+£5\) the average effect becomes \(0.30(80)+0.45(20)+0.25(5)=£34.25\), the comparison is \(34.25-k\) against \(33.00-0.75k\), and universal marketing wins when \(1.25&gt;0.25k\), that is \(k&lt;£5\) — which is exactly \(\tau_3\). The general rule the algebra encodes: contact a segment when its own effect exceeds the contact cost, so universal marketing is optimal precisely when the weakest segment clears the cost, and here \(-£10&lt;£12\) so it does not.</p>
+<p><strong>(d)</strong> The segment effects were estimated from the same data used to assign customers to segments, so the segments selected as most responsive are those whose estimates were most favourably distorted by chance — the winner's curse. The realised profit of the targeting rule will be below \(£32.00\) per contact. The remedy is the standard one: estimate the rule on one sample and evaluate it on another, or estimate the policy value by cross-fitting, exactly as the lesson's estimator does for \(\theta_0\).</p>
+</div></details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-machine-learning" data-subject="machine-learning">
+<script type="application/json">
+{
+  "id": "y2-machine-learning-l05-check",
+  "title": "Confidence check: prediction versus inference, orthogonalisation and cross-fitting",
+  "questions": [
+    { "type": "numeric",
+      "q": "A cross-fitted DML run returns \\(\\sum_i\\tilde d_i\\tilde y_i=132.6\\) and \\(\\sum_i\\tilde d_i^{2}=204\\). Compute \\(\\check\\theta\\).",
+      "answer": 0.65, "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "The partialling-out estimator is the residual-on-residual slope through the origin: \\(\\check\\theta=\\dfrac{\\sum\\tilde d_i\\tilde y_i}{\\sum\\tilde d_i^{2}}=\\dfrac{132.6}{204}=0.65\\). Both residual vectors have mean zero by construction when the nuisance models include an intercept, so no constant term is needed. Note that neither sum involves the raw \\(D\\) or \\(Y\\): every observation has had the controls' contribution removed by a model trained without it." },
+    { "type": "numeric",
+      "q": "Regressing \\(Y\\) on \\(D\\) alone gives a slope of 2.8. The omitted control \\(X\\) has a true coefficient of 1.6 in the full model, and regressing \\(X\\) on \\(D\\) gives a slope of 1.25. Compute the coefficient on \\(D\\) in the full model.",
+      "answer": 0.8, "tolerance": 0.001,
+      "pattern": "sign-error",
+      "explain": "The omitted-variable relation is \\(\\hat\\beta_{\\text{naive}}=\\theta_0+\\beta_X\\delta\\), where \\(\\delta\\) is the slope from regressing the omitted variable on the included one. Rearranging, \\(\\theta_0=2.8-1.6\\times1.25=2.8-2.0=0.8\\). Treated units carry 1.25 more units of \\(X\\) on average and each unit of \\(X\\) is worth 1.6, so exactly 2.0 of the naive 2.8 is composition rather than effect. Subtracting in the wrong direction gives 4.8, and forgetting \\(\\delta\\) gives 1.2." },
+    { "type": "mc",
+      "q": "Three models are compared on held-out data. M1 (treatment only) has \\(R^{2}=0.87\\); M2 (treatment plus 200 pre-treatment controls) has \\(R^{2}=0.93\\); M3 (M2 plus a meter reading taken after the outcome) has \\(R^{2}=0.99\\). Which model should be used to estimate the causal effect of the treatment, and why?",
+      "choices": ["M3, because the highest held-out \\(R^{2}\\) identifies the best-specified model",
+                  "M1, because adding controls always biases the treatment coefficient",
+                  "M2, because it conditions on pre-treatment variables only; M3's extra column is determined after the outcome, so conditioning on it removes the effect being measured and its higher \\(R^{2}\\) is irrelevant to the causal question",
+                  "Any of them, since with a large enough sample all three converge to the same coefficient"],
+      "answer": 2,
+      "patterns": ["causal-misinterpretation", "conditions-ignored", null, "conditions-ignored"],
+      "explain": "Held-out \\(R^{2}\\) ranks models as predictors and says nothing about which coefficient is an effect. M3 wins on prediction precisely because it contains a variable carrying the outcome, which leaves the treatment nothing to explain — in the lesson's lab M3 reaches \\(R^{2}=0.9856\\) and reports a coefficient of 0.1229 against a true 0.5. M1 omits the confounders and reports 1.3505. Only M2 conditions on pre-treatment variables alone, and its 0.5407 is the closest to the truth. Confounding is a bias, so it does not vanish as \\(n\\) grows, which rules out the fourth option." },
+    { "type": "mc",
+      "q": "In double machine learning, why is the treatment residualised as well as the outcome?",
+      "choices": ["To make the treatment normally distributed, which the standard error formula requires",
+                  "To reduce the variance of the estimator by removing predictable variation",
+                  "Because subtracting only a machine-learned \\(\\hat g\\) from the outcome leaves a bias linear in the nuisance error, which multiplied by \\(\\sqrt n\\) diverges; residualising both sides makes the leading bias a product of two nuisance errors, which vanishes when each learner beats the \\(n^{-1/4}\\) rate",
+                  "So that the estimator no longer requires the conditional-ignorability assumption"],
+      "answer": 2,
+      "patterns": ["conditions-ignored", "notation-misread", null, "causal-misinterpretation"],
+      "explain": "The plug-in estimator carries the term \\(\\tfrac{1}{\\sqrt n}\\sum_i m_0(x_i)\\{g_0(x_i)-\\hat g(x_i)\\}\\), which is \\(\\sqrt n\\) times a systematic quantity of the order of the learner's bias, hence \\(O(n^{1/2-\\kappa})\\to\\infty\\) for any regularised learner. Orthogonalising replaces it with \\(\\tfrac{1}{\\sqrt n}\\sum_i(m_0-\\hat m)(\\ell_0-\\hat\\ell)\\), which is \\(O(n^{1/2-\\kappa_m-\\kappa_\\ell})\\) and vanishes for \\(\\kappa_m+\\kappa_\\ell>1/2\\). In the lesson's Monte Carlo the plug-in's bias is \\(-0.3983\\) and the debiased estimator's \\(+0.0016\\), using the same learner. No distributional assumption on \\(D\\) is involved, and no estimator on the page relaxes conditional ignorability." },
+    { "type": "mc",
+      "q": "A colleague fits both nuisance models on the full sample and uses their in-sample predictions to form residuals. Which statement is correct?",
+      "choices": ["This is fine, because the nuisance models are not the object of interest",
+                  "A model that has seen an observation has absorbed part of that observation's noise, so its residuals are not independent of the noise being isolated; in the extreme of an interpolating learner both residual vectors are identically zero and the estimator is \\(0/0\\)",
+                  "This is preferable, because using all the data makes the nuisance estimates more accurate and therefore the effect estimate less biased",
+                  "It matters only if the sample is smaller than about 100 observations"],
+      "answer": 1,
+      "patterns": ["data-leakage", null, "data-leakage", "conditions-ignored"],
+      "explain": "Cross-fitting exists so that every prediction comes from a model that never saw the row being predicted, which is what makes the nuisance error independent of the observation's own noise. The lesson's \\(k\\)-nearest-neighbour block shows the extreme: at \\(k=1\\) the in-sample learner reproduces every outcome, both residual vectors vanish and the ratio is undefined, while the cross-fitted version returns 0.5036 against a true 0.5. In-sample fitting does make the nuisance fit look better and the estimate worse, which is exactly why the appeal of the third option is a trap; and the problem is asymptotic, not a small-sample curiosity." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"There are two different questions and they need different machinery. Prediction asks for a function, \(\mathbb{E}[Y\mid Z]\), and it's settled by held-out error. Inference asks for a parameter — what would happen if we changed \(D\) — and it's settled by an identification argument, not by accuracy. The reason that matters is that a predictor is rewarded for using anything correlated with the outcome regardless of the direction of causation, so a variable can be a superb predictor and have the opposite causal sign. I'd give the concrete version: in a simulation I ran, the model with the best out-of-sample \(R^{2}\), 0.9856, reported a treatment coefficient of 0.12 when the truth was 0.50, because it contained a measurement taken after the outcome. The model that predicted worse got closest. So ranking models by validation score, which is correct for a forecasting task, selects the worst answer to the policy question. And precision doesn't save you either — confounding is a bias, not a variance, so it doesn't shrink with \(n\); my naive estimator had a standard deviation of 0.015 and a bias of 0.86. Where ML genuinely helps is estimating nuisance functions. Frisch–Waugh says a multiple-regression coefficient equals the slope of the outcome residuals on the treatment residuals after partialling out the controls — and those two residualisation steps are pure prediction problems, so any learner can do them. That's double machine learning. Two details make it work. First, you residualise both sides, not one: subtracting only a machine-learned outcome model leaves a bias linear in the learner's regularisation error, and \(\sqrt n\) times that diverges, whereas residualising both leaves a product of two errors, which vanishes if each learner beats the \(n^{-1/4}\) rate. That's Neyman orthogonality. Second, cross-fitting: predict every observation with a model trained without it, because a flexible model memorises its training rows. In my simulation the naive plug-in was biased by \(-0.40\) and the debiased estimator by \(+0.002\), using the identical lasso — the estimating equation was the only difference. For heterogeneity I'd reach for causal forests, which split on effect heterogeneity rather than outcome variance and use honest sample splitting inside each tree. The thing I'd say unprompted is what none of this buys: identification. If a confounder isn't in the data, all of these estimators converge to the wrong number, and the flexible ones do it more precisely. So I'd report the estimate, the interval, and how large an unobserved confounder would have to be to overturn it — and I'd ask whether we could randomise instead."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://theeffectbook.net/" target="_blank" rel="noopener">The Effect: An Introduction to Research Design and Causality</a> — the clearest free treatment of what identification is and why a control set is chosen by causal reasoning rather than by fit; read its treatment chapters before this lesson's derivations.</li>
+<li><a href="https://mixtape.scunning.com/" target="_blank" rel="noopener">Causal Inference: The Mixtape</a> — the companion for designs (matching, instruments, discontinuities, differences-in-differences) that this lesson names as alternatives to conditional ignorability, with code.</li>
+<li><a href="https://www.statlearning.com/" target="_blank" rel="noopener">An Introduction to Statistical Learning (ISLR / ISLP)</a> — chapters 5 and 6 for the cross-validation and lasso machinery used as the residualiser here.</li>
+<li><a href="https://aeturrell.github.io/coding-for-economists/" target="_blank" rel="noopener">Coding for Economists</a> — the applied bridge: how an economist actually assembles, documents and versions the pipeline that the responsible-practice checklist demands.</li>
+<li><a href="https://scikit-learn.org/stable/" target="_blank" rel="noopener">scikit-learn documentation and user guide</a> — the reference for the cross-validation splitters and pipeline objects that enforce the leakage discipline in production code.</li>
+<li><a href="https://www.nber.org/papers" target="_blank" rel="noopener">NBER Working Papers</a> — where the applied machine-learning-and-causality literature appears first; search for double machine learning or heterogeneous treatment effects to see the methods used on real questions.</li>
+<li><a href="https://cepr.org/voxeu" target="_blank" rel="noopener">VoxEU (CEPR)</a> — short, readable columns by the authors of those papers, useful for seeing how the results are framed for policy audiences.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#did-policy-evaluation">policy-evaluation project</a> is the natural home for this lesson: it starts from a policy change, forces the identification argument to be written down before any model is fitted, and is the place to add a double-machine-learning specification alongside the baseline and compare the two estimates honestly. The <a href="../../../projects.html#news-sentiment">news-sentiment project</a> exercises the second use of machine learning described above — turning unstructured text into a variable — and is where the generated-regressor warning becomes concrete. The <a href="../../../projects.html#credit-risk">credit-risk scorecard project</a> is the counterpoint: a genuine prediction problem where none of this machinery is needed and the responsible-practice checklist is the whole of the discipline.</p>
+
+<h2>Next action</h2>
+<p>This is the final lesson of the module. Previous lesson: <a href="lesson-04-trees-forests-boosting.html">Trees, bagging, random forests and boosting</a>, whose ensembles are the learners you would drop into the residualisation steps above. The <a href="../machine-learning.html">module hub</a> holds the overview, the topic checklist, the formula sheet, both problem sets and the cumulative module test — sit that test now, since it spans all five lessons. From here the natural continuations are <a href="../econometrics-2.html">Econometrics 2</a> for dependence and forecasting, and the Year 3 <a href="../../year-3/advanced-machine-learning.html">Advanced Machine Learning</a> module, which takes double machine learning further into binary treatments, inference for heterogeneous effects and reinforcement learning. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> and <strong>statistics</strong> blocks.</p>
+
+<p><button class="btn" data-lesson-complete="y2-machine-learning-l05">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

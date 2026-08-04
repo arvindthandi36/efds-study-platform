@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penalised regression and cross-validation — EFDS Companion</title>
+<meta name="description" content="Ridge regression derived in closed form with a proof that X-transpose-X plus lambda I is always invertible for positive lambda; the eigenvalue reading of shrinkage; the exact bias-variance budget of ridge computed for a collinear design and minimised; the lasso, its sparsity explained by the geometry of the constraint set and derived by soft-thresholding in the orthogonal case; elastic net; standardisation as a prerequisite; K-fold cross-validation computed fold by fold by hand and then implemented from scratch; the one-standard-error rule; nested cross-validation; and cross-validation pitfalls quantified on data with no signal at all.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/machine-learning/lesson-02-penalised-regression-cv" data-page-title="Penalised regression and cross-validation" data-crumbs="EFDS Year 2|year2.html;Machine Learning|content/year-2/machine-learning.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Penalised regression and cross-validation</h1>
+
+<h2>Learning objective</h2>
+<p>Turn the bias&ndash;variance trade-off into a dial you can set, and learn to price the setting honestly. You will derive the ridge estimator \(\hat\beta^{\text{ridge}}=(X^{\top}X+\lambda I)^{-1}X^{\top}y\) from the penalised sum of squares and prove that the matrix inverted always exists for \(\lambda&gt;0\), even when \(X^{\top}X\) is singular; read the estimator in the eigenbasis of \(X^{\top}X\), where shrinkage is by the factor \(d_j^{2}/(d_j^{2}+\lambda)\) and hits the collinear directions hardest; compute the exact squared bias and variance of ridge for a fixed design and find the \(\lambda\) that minimises their sum; derive the lasso's soft-thresholding solution in the orthogonal case and explain its sparsity through the corners of the \(\ell_1\) constraint set; state the elastic net and when it is preferred; see why standardisation is a precondition rather than a nicety; compute a three-fold cross-validation error by hand, fold by fold, before any code runs; apply the one-standard-error rule; and quantify what leakage through pre-processing and re-use of a validation set do to a reported error.</p>
+
+<div class="box connect">
+<p><strong>This lesson operationalises <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a>.</strong> There the trade-off was derived and measured; here it acquires a control parameter and a procedure for setting it. The module hub's core lesson 2 works the one-predictor ridge case \(\hat\beta=\sum x_iy_i/(\sum x_i^{2}+\lambda)\) with a leave-one-out illustration; this lesson takes the matrix case, adds the proof of invertibility, adds the lasso, and replaces the illustration with a full pipeline. Read the hub first if the one-predictor case is not yet familiar.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>linear-algebra</strong>, <strong>statistics</strong> and <strong>data-analysis</strong>. The derivation is a constrained-quadratic minimisation of the kind set up in <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a>, and the invertibility proof is the positive-definiteness argument of <a href="../../year-1/mathematical-foundations/lesson-05-eigenvalues-quadratic-forms.html">Mathematical foundations lesson 5</a>. The estimator being modified is matrix-form OLS from <a href="../../year-2/econometrics-1/lesson-09-matrix-ols-partialling-out.html">Econometrics 1 lesson 9</a>, and the collinearity that motivates the whole exercise is the diagnosis of <a href="../../year-2/econometrics-1/lesson-03-multiple-regression-ovb.html">Econometrics 1 lesson 3</a>. Log this session against the <strong>linear-algebra</strong> and <strong>statistics</strong> blocks of <a href="../../../plan.html">your main plan</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Collinearity is the normal condition of economic data, not an exception. Firm size, revenue, employment and assets move together; inflation measures overlap; term-structure yields at neighbouring maturities correlate above 0.99; factor exposures constructed from the same price series share most of their variation. Ordinary least squares responds to near-collinearity by producing coefficients with enormous variances and unstable signs &mdash; a fact the design in the worked example below makes concrete, where the eigenvalues of \(X^{\top}X\) are 19 and 1 and the estimator's mean squared error is dominated entirely by the small one. Ridge is the standard repair, and knowing why the repair works requires the eigen-decomposition rather than the slogan.</p>
+<p>Sparsity matters for a different reason. Modern economic datasets often present hundreds of candidate variables and a few hundred observations: administrative records, text-derived indicators, alternative data, or a full set of interactions between a dozen controls. Ordinary least squares is not defined when \(p&gt;n\), and even when \(p&lt;n\) the variance cost \(p\sigma^{2}/n\) derived in <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a> makes large models unaffordable. The lasso answers by setting coefficients exactly to zero, producing a model a human can read and a colleague can criticise. It is also the engine of the double-selection method for choosing controls in causal work, which <a href="lesson-05-ml-for-economic-analysis.html">lesson 5</a> takes up.</p>
+<p>Cross-validation is the third component, and the one most often performed badly. Every penalised method needs its penalty chosen, and the only defensible way to choose it is to estimate out-of-sample error. Doing that correctly means repeating the <em>entire</em> procedure inside each fold &mdash; the scaling, the imputation, the variable screening, not merely the final fit &mdash; and the demonstration at the end of this lesson shows a cross-validated mean squared error of 0.3597 on data whose true error is 0.7660, purely because a screening step was performed once on the whole dataset. That is not a subtle bias; it is a reported error less than half the truth, on data containing no signal at all.</p>
+<p>Finally, this lesson supplies the professional habits an interviewer probes. Standardise before penalising, because the penalty is not unit-free. Report the one-standard-error choice as well as the minimum, because the cross-validation curve is itself an estimate. Never quote the minimum cross-validation error as a performance figure, because it is a minimum over noisy estimates. Each of those is demonstrated numerically below rather than asserted.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-learning-problem-bias-variance.html">Lesson 1</a> &mdash; the bias&ndash;variance decomposition, the cost \(p\sigma^{2}/n\) of a parameter, and the train/validation/test contract.</li>
+<li><a href="../../year-2/econometrics-1/lesson-09-matrix-ols-partialling-out.html">Matrix OLS</a> &mdash; the normal equations \(X^{\top}X\hat\beta=X^{\top}y\) and what goes wrong when \(X^{\top}X\) is near-singular.</li>
+<li><a href="../../year-1/mathematical-foundations/lesson-05-eigenvalues-quadratic-forms.html">Eigenvalues and quadratic forms</a> &mdash; symmetric matrices, the spectral decomposition and positive definiteness, all used in the invertibility proof.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> &mdash; rank, invertibility and multicollinearity.</li>
+<li><a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Convexity and global optima</a> &mdash; why a strictly convex objective has one minimum, and what a subgradient is for.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-machine-learning-l02"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Least squares treats any reduction in residual error as worth having. When predictors are nearly redundant, that accounting produces absurd results: two variables that move together can be given huge coefficients of opposite sign whose effects almost cancel, and the sum of squares falls a little while each individual coefficient becomes wildly uncertain. Move one observation and the pair swaps roles. The fit is fine; the coefficients are noise.</p>
+<p>Penalisation adds a price for coefficient size. Under ridge the price is \(\lambda\sum_j\beta_j^{2}\): a coefficient must earn its magnitude by reducing squared error faster than the penalty grows. Since the penalty is quadratic, it is nearly free for small coefficients and severe for large ones, so ridge crushes the enormous cancelling pairs while barely touching well-determined coefficients. That is the sense in which the penalty acts on the unstable directions of the data and leaves the stable ones alone &mdash; a statement made exact below by the eigen-decomposition.</p>
+<p>The lasso charges \(\lambda\sum_j|\beta_j|\) instead. The absolute value has a kink at zero, so its price does not vanish for small coefficients: the marginal cost of moving a coefficient away from zero is \(\lambda\) no matter how small the coefficient is. A variable whose contribution is worth less than \(\lambda\) is therefore set to <em>exactly</em> zero rather than to something small. That is why the lasso selects variables and ridge does not, and the geometric picture below &mdash; a diamond-shaped constraint region whose corners lie on the axes &mdash; is the same fact seen from the constrained side.</p>
+<p>Both need a price. Setting \(\lambda\) by looking at the fit is self-defeating, since the fit always prefers \(\lambda=0\). Cross-validation solves this by hiding part of the data, fitting on the rest, scoring on what was hidden, and rotating so that every observation is scored exactly once. It is an estimate of out-of-sample error made from in-sample data, and like any estimate it has a standard error &mdash; which is why the minimum of a cross-validation curve should be treated as a region rather than a point, and why the one-standard-error rule exists.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Notation.</strong> \(y\in\mathbb{R}^{n}\), design matrix \(X\in\mathbb{R}^{n\times p}\) whose columns are <em>centred and standardised</em>, coefficient vector \(\beta\in\mathbb{R}^{p}\). The intercept is not penalised and is handled by centring \(y\) and every column of \(X\).</p>
+<p><strong>Ridge regression.</strong></p>
+$$\hat\beta^{\text{ridge}}(\lambda)=\arg\min_{\beta}\Bigl\{\|y-X\beta\|^{2}+\lambda\|\beta\|_2^{2}\Bigr\}=\bigl(X^{\top}X+\lambda I_p\bigr)^{-1}X^{\top}y,\qquad \lambda\ge0 .$$
+<p><strong>Lasso.</strong> Same fit term, absolute-value penalty; there is no closed form in general:</p>
+$$\hat\beta^{\text{lasso}}(\lambda)=\arg\min_{\beta}\Bigl\{\|y-X\beta\|^{2}+\lambda\|\beta\|_1\Bigr\},\qquad \|\beta\|_1=\sum_{j=1}^{p}|\beta_j| .$$
+<p><strong>Elastic net.</strong> A convex combination of the two penalties, with \(\alpha\in[0,1]\):</p>
+$$\hat\beta^{\text{enet}}=\arg\min_{\beta}\Bigl\{\|y-X\beta\|^{2}+\lambda\bigl(\alpha\|\beta\|_1+(1-\alpha)\|\beta\|_2^{2}\bigr)\Bigr\}.$$
+<p><strong>Constrained forms.</strong> Each penalised problem has an equivalent constrained problem &mdash; minimise \(\|y-X\beta\|^{2}\) subject to \(\|\beta\|_2^{2}\le t\) (ridge) or \(\|\beta\|_1\le t\) (lasso) &mdash; with a one-to-one decreasing correspondence between \(t\) and \(\lambda\).</p>
+<p><strong>Soft-thresholding operator.</strong> \(S(z,\gamma)=\operatorname{sign}(z)\max(|z|-\gamma,0)\). For an orthogonal design with common column norm \(s=\sum_i x_{ij}^{2}\), the lasso solution is \(\hat\beta_j^{\text{lasso}}=S\bigl(\hat\beta_j^{\text{OLS}},\ \lambda/(2s)\bigr)\).</p>
+<p><strong>\(K\)-fold cross-validation.</strong> Partition the training rows into \(K\) folds \(F_1,\dots,F_K\) of near-equal size. For each \(k\), fit the <em>entire</em> pipeline on the rows outside \(F_k\) to obtain \(\hat f^{(-k)}\), and score on \(F_k\). The cross-validation estimate and its standard error are</p>
+$$\mathrm{CV}(\lambda)=\frac{1}{K}\sum_{k=1}^{K}e_k(\lambda),\qquad e_k(\lambda)=\frac{1}{|F_k|}\sum_{i\in F_k}\bigl(y_i-\hat f^{(-k)}(x_i)\bigr)^{2},\qquad \operatorname{se}(\lambda)=\frac{\operatorname{sd}\{e_k(\lambda)\}}{\sqrt{K}} .$$
+<p>Leave-one-out cross-validation is \(K=n\).</p>
+<p><strong>The one-standard-error rule.</strong> Let \(\lambda_{\min}\) minimise \(\mathrm{CV}\). Choose the largest \(\lambda\) (the most heavily penalised model) satisfying</p>
+$$\mathrm{CV}(\lambda)\le \mathrm{CV}(\lambda_{\min})+\operatorname{se}(\lambda_{\min}).$$
+<p><strong>Standardisation.</strong> Each column is transformed to \(\tilde x_{ij}=(x_{ij}-\bar x_j)/s_j\) using \(\bar x_j\) and \(s_j\) computed on the training rows only, and the same two numbers are applied to validation and test rows.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for a penalty when any of four signs is present. Predictors are many relative to observations, so that \(p\sigma^{2}/n\) is a material fraction of the outcome's variance. Predictors are strongly correlated, so that \(X^{\top}X\) has small eigenvalues and coefficient standard errors are large while the fit is fine. Coefficients change sign or magnitude sharply when an observation or a variable is added or removed. Or the goal is prediction and the in-sample fit is far better than the out-of-sample fit.</p>
+<p>Choose between the penalties by asking what you want the answer to look like. Ridge when you believe many predictors each contribute a little and none should be discarded &mdash; the usual case with correlated macroeconomic or accounting variables, where dropping one of two near-duplicates is arbitrary. Lasso when you believe few predictors matter and want the model to say which, or when \(p\) is large enough that a readable model has value in itself. Elastic net when both apply: predictors are numerous <em>and</em> arrive in correlated groups, a situation in which the lasso picks one member of each group at random and the ridge component of the elastic net keeps the group together.</p>
+<p>The tell that a penalty is being misused is a missing standardisation step or a missing pipeline. If the columns were not standardised, the penalty is measuring coefficients in incompatible units and the result depends on whether income was recorded in pounds or thousands of pounds. If the standardisation, the imputation or the variable screening happened before the split rather than inside each fold, the cross-validation number is not an out-of-sample estimate of anything, and the size of the resulting distortion is measured at the end of this lesson.</p>
+
+<h2>Formula / method &mdash; the penalised-regression routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Split the test set off first</strong> and put it away. Everything below happens on the remainder.</li>
+<li><strong>Centre \(y\) and standardise every column of \(X\)</strong> using training statistics only, so that the penalty treats the predictors comparably. Leave the intercept unpenalised.</li>
+<li><strong>Choose the penalty family</strong> from the recognition rule: ridge for correlated groups, lasso for selection, elastic net for both.</li>
+<li><strong>Build a \(\lambda\) grid</strong> spanning several orders of magnitude, spaced evenly on a logarithmic scale, wide enough that the smallest value is nearly unpenalised and the largest sets every coefficient to (or near) zero.</li>
+<li><strong>Cross-validate the whole pipeline:</strong> for each fold, recompute the standardisation, any imputation and any variable screening on that fold's training rows, fit at every \(\lambda\), and score the held-out rows.</li>
+<li><strong>Record \(\mathrm{CV}(\lambda)\) and \(\operatorname{se}(\lambda)\).</strong> Report both \(\lambda_{\min}\) and the one-standard-error choice.</li>
+<li><strong>Refit at the chosen \(\lambda\) on all the training rows</strong>, using the training statistics for the standardisation.</li>
+<li><strong>Score the test set once</strong> and report that number. Never report \(\mathrm{CV}(\lambda_{\min})\) as a performance figure &mdash; it is a minimum over noisy estimates, and nested cross-validation is the honest alternative when no separate test set exists.</li>
+<li><strong>Interpret with care:</strong> penalised coefficients are biased by construction, so they are not estimates of causal effects, and the set of variables the lasso selects is unstable under resampling.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Ridge derived, and why the inverse always exists</h2>
+<p><strong>The objective.</strong> With centred \(y\) and standardised \(X\), minimise over \(\beta\in\mathbb{R}^{p}\)</p>
+$$Q(\beta)=\|y-X\beta\|^{2}+\lambda\|\beta\|_2^{2}=(y-X\beta)^{\top}(y-X\beta)+\lambda\beta^{\top}\beta .$$
+<p><strong>Expand.</strong> Using \((y-X\beta)^{\top}(y-X\beta)=y^{\top}y-2\beta^{\top}X^{\top}y+\beta^{\top}X^{\top}X\beta\), where the two middle terms are equal because each is a scalar and a scalar equals its own transpose,</p>
+$$Q(\beta)=y^{\top}y-2\beta^{\top}X^{\top}y+\beta^{\top}\bigl(X^{\top}X+\lambda I\bigr)\beta .$$
+<p><strong>Differentiate.</strong> The two matrix-calculus rules needed are \(\partial(\beta^{\top}a)/\partial\beta=a\) and \(\partial(\beta^{\top}A\beta)/\partial\beta=2A\beta\) for symmetric \(A\); the matrix \(X^{\top}X+\lambda I\) is symmetric because \(X^{\top}X\) is. Hence</p>
+$$\frac{\partial Q}{\partial\beta}=-2X^{\top}y+2\bigl(X^{\top}X+\lambda I\bigr)\beta .$$
+<p><strong>Set to zero and solve.</strong> The stationarity condition is the <em>ridge normal equation</em></p>
+$$\bigl(X^{\top}X+\lambda I\bigr)\beta=X^{\top}y\qquad\Longrightarrow\qquad \boxed{\ \hat\beta^{\text{ridge}}=\bigl(X^{\top}X+\lambda I\bigr)^{-1}X^{\top}y\ }$$
+<p>provided the matrix is invertible &mdash; which is the next claim.</p>
+<p><strong>Claim.</strong> For every \(\lambda&gt;0\), the matrix \(A_\lambda=X^{\top}X+\lambda I_p\) is positive definite and hence invertible, <em>whatever</em> \(X\) is: no full-rank assumption, no requirement that \(n\ge p\).</p>
+<p><strong>Proof.</strong> Take any non-zero \(v\in\mathbb{R}^{p}\) and evaluate the quadratic form:</p>
+$$v^{\top}A_\lambda v=v^{\top}X^{\top}Xv+\lambda v^{\top}v=(Xv)^{\top}(Xv)+\lambda v^{\top}v=\|Xv\|^{2}+\lambda\|v\|^{2}.$$
+<p>The first term is a sum of squares, so \(\|Xv\|^{2}\ge0\). The second is strictly positive, since \(\lambda&gt;0\) and \(\|v\|^{2}&gt;0\) for \(v\neq0\). Therefore \(v^{\top}A_\lambda v&gt;0\) for every non-zero \(v\), which is the definition of positive definiteness. A positive-definite matrix has no zero eigenvalue &mdash; if \(A_\lambda u=0\) for some \(u\neq0\) then \(u^{\top}A_\lambda u=0\), contradicting strict positivity &mdash; so its determinant, the product of its eigenvalues, is non-zero and the inverse exists. \(\blacksquare\)</p>
+<p><strong>Second-order check.</strong> The Hessian of \(Q\) is \(2A_\lambda\), positive definite by the same argument, so \(Q\) is strictly convex and the stationary point is the unique global minimum, by the criterion of <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a>. Ridge therefore has exactly one solution for every \(\lambda&gt;0\), including when \(p&gt;n\), where ordinary least squares has infinitely many.</p>
+<p><strong>The eigenvalue reading.</strong> Because \(X^{\top}X\) is symmetric and positive semi-definite, it has a spectral decomposition \(X^{\top}X=V D V^{\top}\) with \(V\) orthogonal and \(D=\operatorname{diag}(d_1^{2},\dots,d_p^{2})\), \(d_j^{2}\ge0\); the \(d_j\) are the singular values of \(X\). Since \(I=VV^{\top}\),</p>
+$$X^{\top}X+\lambda I=V(D+\lambda I)V^{\top}\quad\Longrightarrow\quad (X^{\top}X+\lambda I)^{-1}=V(D+\lambda I)^{-1}V^{\top},$$
+<p>because the inverse of an orthogonal-conjugated diagonal matrix is the conjugation of the inverse. Writing \(c_j=v_j^{\top}X^{\top}y\) for the data's coordinate along the \(j\)-th eigenvector,</p>
+$$\hat\beta^{\text{ridge}}=\sum_{j=1}^{p}\frac{c_j}{d_j^{2}+\lambda}\,v_j,\qquad\text{while}\qquad \hat\beta^{\text{OLS}}=\sum_{j=1}^{p}\frac{c_j}{d_j^{2}}\,v_j .$$
+<p>So ridge multiplies the OLS coordinate along direction \(j\) by the shrinkage factor</p>
+$$\frac{d_j^{2}}{d_j^{2}+\lambda}\in(0,1).$$
+<p>Read that factor twice. Directions in which the data varies a lot (\(d_j^{2}\gg\lambda\)) are almost untouched; directions in which it barely varies (\(d_j^{2}\ll\lambda\)) are almost eliminated. Collinearity is precisely the presence of small \(d_j^{2}\), and those are the directions whose OLS coordinates \(c_j/d_j^{2}\) are both huge and unstable. Ridge is therefore not a blunt instrument: it applies almost all of its force to the directions that were causing the trouble. The worked example below has eigenvalues 19 and 1, so at \(\lambda=1\) the shrinkage factors are \(19/20=0.95\) and \(1/2=0.5\) &mdash; a 5% haircut on the well-determined direction and a 50% haircut on the ill-determined one.</p>
+<p><strong>Where the name comes from.</strong> Adding \(\lambda\) to every diagonal element of \(X^{\top}X\) puts a ridge along the diagonal. The device predates machine learning: it was introduced by Hoerl and Kennard in 1970 as a fix for ill-conditioned regressions, and the same idea appears as Tikhonov regularisation in numerical analysis and as a Gaussian prior in Bayesian statistics &mdash; the ridge estimate is the posterior mode when \(\beta\sim N(0,\tau^{2}I)\) and \(\lambda=\sigma^{2}/\tau^{2}\).</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A design has \(X^{\top}X=\begin{pmatrix}6&amp;4\\4&amp;6\end{pmatrix}\) and \(X^{\top}y=\begin{pmatrix}10\\8\end{pmatrix}\). (a) Compute \(\hat\beta^{\text{OLS}}\). (b) Compute \(\hat\beta^{\text{ridge}}\) at \(\lambda=2\) and \(\lambda=4\). (c) Find the eigenvalues of \(X^{\top}X\) and state the two shrinkage factors at \(\lambda=2\). (d) Verify that \(\|\hat\beta\|^{2}\) falls as \(\lambda\) rises.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) The determinant is \(6\times6-4\times4=36-16=20\), so the inverse is \(\frac{1}{20}\begin{pmatrix}6&amp;-4\\-4&amp;6\end{pmatrix}\) and</p>
+<p>\(\hat\beta^{\text{OLS}}=\frac{1}{20}\begin{pmatrix}6(10)-4(8)\\-4(10)+6(8)\end{pmatrix}=\frac{1}{20}\begin{pmatrix}60-32\\-40+48\end{pmatrix}=\frac{1}{20}\begin{pmatrix}28\\8\end{pmatrix}=\begin{pmatrix}1.4\\0.4\end{pmatrix}.\)</p>
+<p>(b) At \(\lambda=2\) the matrix is \(\begin{pmatrix}8&amp;4\\4&amp;8\end{pmatrix}\) with determinant \(64-16=48\), so \(\hat\beta=\frac{1}{48}\begin{pmatrix}8(10)-4(8)\\-4(10)+8(8)\end{pmatrix}=\frac{1}{48}\begin{pmatrix}48\\24\end{pmatrix}=\begin{pmatrix}1.0\\0.5\end{pmatrix}\).</p>
+<p>At \(\lambda=4\) the matrix is \(\begin{pmatrix}10&amp;4\\4&amp;10\end{pmatrix}\) with determinant \(100-16=84\), so \(\hat\beta=\frac{1}{84}\begin{pmatrix}100-32\\-40+80\end{pmatrix}=\frac{1}{84}\begin{pmatrix}68\\40\end{pmatrix}=\begin{pmatrix}0.809524\\0.476190\end{pmatrix}\).</p>
+<p>(c) For \(\begin{pmatrix}6&amp;4\\4&amp;6\end{pmatrix}\) the eigenvectors are \((1,1)/\sqrt2\) and \((1,-1)/\sqrt2\) with eigenvalues \(6+4=10\) and \(6-4=2\). At \(\lambda=2\) the shrinkage factors are \(10/12=0.833333\) and \(2/4=0.5\): the weak direction is halved and the strong one barely moves.</p>
+<p>(d) \(\|\hat\beta\|^{2}\) is \(1.4^{2}+0.4^{2}=2.12\) at \(\lambda=0\), \(1.0^{2}+0.5^{2}=1.25\) at \(\lambda=2\), and \(0.809524^{2}+0.476190^{2}=0.655329+0.226757=0.882086\) at \(\lambda=4\). It falls monotonically, as the constrained form \(\|\beta\|_2^{2}\le t\) requires &mdash; note that the second coefficient nonetheless <em>rose</em> from 0.4 to 0.5 between \(\lambda=0\) and \(\lambda=2\), so it is the norm, not each coefficient, that shrinks.</p>
+</div></details>
+</div>
+
+<h2>Central worked example &mdash; a collinear design, shrunk by hand</h2>
+<p>Five observations, two predictors, everything already centred so no intercept is needed:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(x_1\)</th><td>&minus;2</td><td>&minus;1</td><td>0</td><td>1</td><td>2</td></tr></thead>
+<tbody>
+<tr><th>\(x_2\)</th><td>&minus;2</td><td>0</td><td>&minus;1</td><td>1</td><td>2</td></tr>
+<tr><th>\(y\)</th><td>&minus;5</td><td>&minus;1</td><td>0</td><td>2</td><td>4</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>(a) Form \(X^{\top}X\) and \(X^{\top}y\). (b) Compute the OLS estimate. (c) Compute the ridge estimate at \(\lambda=1,5,10,20\). (d) Diagonalise \(X^{\top}X\) and verify the ridge estimate at \(\lambda=1\) through the shrinkage factors. (e) Say what shrinks and what does not.</strong></p>
+<p><em>Step 1 &mdash; the cross-products.</em> Each entry is a sum over the five rows:</p>
+$$\textstyle\sum x_1^{2}=4+1+0+1+4=10,\qquad \sum x_2^{2}=4+0+1+1+4=10,\qquad \sum x_1x_2=4+0+0+1+4=9,$$
+$$\textstyle\sum x_1y=10+1+0+2+8=21,\qquad \sum x_2y=10+0+0+2+8=20 .$$
+<p>Hence</p>
+$$X^{\top}X=\begin{pmatrix}10&amp;9\\9&amp;10\end{pmatrix},\qquad X^{\top}y=\begin{pmatrix}21\\20\end{pmatrix},$$
+<p>and the correlation between the two predictors is \(9/\sqrt{10\times10}=0.9\): strongly collinear, which is the point of the example.</p>
+<p><em>Step 2 &mdash; ordinary least squares.</em> The determinant is \(10\times10-9\times9=100-81=19\), so</p>
+$$\hat\beta^{\text{OLS}}=\frac{1}{19}\begin{pmatrix}10&amp;-9\\-9&amp;10\end{pmatrix}\begin{pmatrix}21\\20\end{pmatrix}=\frac{1}{19}\begin{pmatrix}210-180\\-189+200\end{pmatrix}=\frac{1}{19}\begin{pmatrix}30\\11\end{pmatrix}=\begin{pmatrix}1.578947\\0.578947\end{pmatrix}.$$
+<p>The small determinant is the collinearity showing itself: dividing by 19 rather than by something of order 100 magnifies everything, including noise.</p>
+<p><em>Step 3 &mdash; ridge at four penalties.</em> Add \(\lambda\) to each diagonal entry and repeat. At \(\lambda=1\) the matrix is \(\begin{pmatrix}11&amp;9\\9&amp;11\end{pmatrix}\) with determinant \(121-81=40\):</p>
+$$\hat\beta^{\text{ridge}}(1)=\frac{1}{40}\begin{pmatrix}11(21)-9(20)\\-9(21)+11(20)\end{pmatrix}=\frac{1}{40}\begin{pmatrix}231-180\\-189+220\end{pmatrix}=\frac{1}{40}\begin{pmatrix}51\\31\end{pmatrix}=\begin{pmatrix}1.275000\\0.775000\end{pmatrix}.$$
+<p>At \(\lambda=5\): determinant \(15^{2}-81=144\), giving \(\frac{1}{144}(315-180,\ -189+300)=\frac{1}{144}(135,111)=(0.937500,\ 0.770833)\).</p>
+<p>At \(\lambda=10\): determinant \(400-81=319\), giving \(\frac{1}{319}(420-180,\ -189+400)=\frac{1}{319}(240,211)=(0.752351,\ 0.661442)\).</p>
+<p>At \(\lambda=20\): determinant \(900-81=819\), giving \(\frac{1}{819}(630-180,\ -189+600)=\frac{1}{819}(450,411)=(0.549451,\ 0.501832)\).</p>
+<p><em>Step 4 &mdash; the eigen-decomposition.</em> A symmetric matrix \(\begin{pmatrix}a&amp;b\\b&amp;a\end{pmatrix}\) has eigenvectors \((1,1)/\sqrt2\) and \((1,-1)/\sqrt2\) with eigenvalues \(a+b\) and \(a-b\). Here</p>
+$$d_1^{2}=10+9=19\ \text{along}\ v_1=\tfrac{1}{\sqrt2}(1,1),\qquad d_2^{2}=10-9=1\ \text{along}\ v_2=\tfrac{1}{\sqrt2}(1,-1).$$
+<p>The coordinates of \(X^{\top}y=(21,20)\) in that basis are</p>
+$$c_1=v_1^{\top}X^{\top}y=\frac{21+20}{\sqrt2}=\frac{41}{\sqrt2},\qquad c_2=v_2^{\top}X^{\top}y=\frac{21-20}{\sqrt2}=\frac{1}{\sqrt2}.$$
+<p>Ordinary least squares divides each coordinate by its eigenvalue:</p>
+$$\hat\beta^{\text{OLS}}=\frac{c_1}{19}v_1+\frac{c_2}{1}v_2=\frac{41}{19\cdot2}(1,1)+\frac{1}{2}(1,-1)=(1.078947,1.078947)+(0.5,-0.5)=(1.578947,0.578947)\ \checkmark$$
+<p>Ridge at \(\lambda=1\) divides by \(d_j^{2}+\lambda\) instead:</p>
+$$\hat\beta^{\text{ridge}}(1)=\frac{41}{20\cdot2}(1,1)+\frac{1}{2\cdot2}(1,-1)=(1.025,1.025)+(0.25,-0.25)=(1.275,0.775)\ \checkmark$$
+<p>matching Step 3 exactly. The two shrinkage factors are \(19/20=0.95\) and \(1/2=0.5\): the component along \((1,1)\) &mdash; the direction the data actually explores &mdash; is cut by 5%, while the component along \((1,-1)\) &mdash; the direction in which the two predictors disagree, and in which the data has almost no information &mdash; is halved. The whole content of ridge is in those two numbers.</p>
+<p><em>(e) What shrinks.</em> The squared norms are \(\|\hat\beta\|^{2}=2.828255\) at \(\lambda=0\), then \(2.226250\), \(1.473090\), \(1.003538\) and \(0.553731\) at \(\lambda=1,5,10,20\): monotonically decreasing, as the equivalent constraint \(\|\beta\|_2^{2}\le t\) requires. Individual coefficients need not: \(\hat\beta_2\) <em>rises</em> from \(0.578947\) to \(0.775\) as \(\lambda\) goes from 0 to 1. That is not an error. Under collinearity the OLS solution places a large positive coefficient on one predictor and compensates with a smaller one on the other; shrinking the \((1,-1)\) component pulls the two towards each other, which raises the smaller. The correct statement is that ridge shrinks the coefficient <em>vector</em>, and it shrinks it most along the directions the data determines least.</p>
+<p><strong>Verification.</strong> The block below recomputes the whole path and the eigen-decomposition. The residual sum of squares is printed alongside, and it rises with \(\lambda\) &mdash; from 1.263158 to 24.972498 &mdash; which is the price paid in fit for the stability bought.</p>
+<pre><code>import numpy as np
+
+x1 = np.array([-2.0, -1.0,  0.0, 1.0, 2.0])      # predictor 1, already centred
+x2 = np.array([-2.0,  0.0, -1.0, 1.0, 2.0])      # predictor 2, already centred
+y  = np.array([-5.0, -1.0,  0.0, 2.0, 4.0])      # outcome, already centred
+X  = np.column_stack([x1, x2])
+
+XtX, Xty = X.T @ X, X.T @ y
+print(&quot;X&#x27;X =&quot;, XtX.tolist(), &quot;   X&#x27;y =&quot;, Xty.tolist())
+print(&quot;correlation of the two predictors:&quot;,
+      f&quot;{XtX[0,1]/np.sqrt(XtX[0,0]*XtX[1,1]):.4f}&quot;)
+
+evals, evecs = np.linalg.eigh(XtX)
+print(&quot;eigenvalues of X&#x27;X:&quot;, np.round(evals, 10).tolist())
+print(&quot;eigenvectors (columns):\n&quot;, np.round(evecs, 6))
+
+print(&quot;\n  lambda        b1        b2     ||b||^2       RSS   shrink d^2=19   shrink d^2=1&quot;)
+for lam in (0.0, 1.0, 5.0, 10.0, 20.0, 50.0):
+    b = np.linalg.solve(XtX + lam * np.eye(2), Xty)
+    rss = ((y - X @ b) ** 2).sum()
+    print(f&quot;{lam:&gt;8.1f}{b[0]:&gt;10.6f}{b[1]:&gt;10.6f}{b @ b:&gt;12.6f}{rss:&gt;10.6f}&quot;
+          f&quot;{19/(19+lam):&gt;16.4f}{1/(1+lam):&gt;15.4f}&quot;)</code></pre>
+<pre class="expected-output">X&#x27;X = [[10.0, 9.0], [9.0, 10.0]]    X&#x27;y = [21.0, 20.0]
+correlation of the two predictors: 0.9000
+eigenvalues of X&#x27;X: [1.0, 19.0]
+eigenvectors (columns):
+ [[-0.707107  0.707107]
+ [ 0.707107  0.707107]]
+
+  lambda        b1        b2     ||b||^2       RSS   shrink d^2=19   shrink d^2=1
+     0.0  1.578947  0.578947    2.828255  1.263158          1.0000         1.0000
+     1.0  1.275000  0.775000    2.226250  1.498750          0.9500         0.5000
+     5.0  0.937500  0.770833    1.473090  3.530382          0.7917         0.1667
+    10.0  0.752351  0.661442    1.003538  6.936410          0.6552         0.0909
+    20.0  0.549451  0.501832    0.553731 13.350293          0.4872         0.0476
+    50.0  0.306905  0.287298    0.176731 24.972498          0.2754         0.0196</pre>
+<p>The printed eigenvector matrix has columns \((-0.707107,0.707107)\) and \((0.707107,0.707107)\), which are \(-v_2\) and \(v_1\) in the notation above; an eigenvector is defined up to sign, and the shrinkage factors are unaffected. The last two columns of the table are the factors \(19/(19+\lambda)\) and \(1/(1+\lambda)\), and they show the asymmetry starkly: at \(\lambda=50\) the strong direction retains 27.5% of its OLS coordinate while the weak one retains 2.0%.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Still with \(X^{\top}X=\begin{pmatrix}10&amp;9\\9&amp;10\end{pmatrix}\) and \(X^{\top}y=\begin{pmatrix}21\\20\end{pmatrix}\): (a) compute the ridge estimate at \(\lambda=50\) directly, and (b) again through the eigen-decomposition, and check they agree. (c) At which \(\lambda\) is the weak direction shrunk by exactly 90%?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) The matrix is \(\begin{pmatrix}60&amp;9\\9&amp;60\end{pmatrix}\) with determinant \(3600-81=3519\). Then \(\hat\beta=\frac{1}{3519}\begin{pmatrix}60(21)-9(20)\\-9(21)+60(20)\end{pmatrix}=\frac{1}{3519}\begin{pmatrix}1260-180\\-189+1200\end{pmatrix}=\frac{1}{3519}\begin{pmatrix}1080\\1011\end{pmatrix}=(0.306905,\ 0.287298)\).</p>
+<p>(b) Through the eigenbasis: \(\hat\beta=\frac{41}{(19+50)\sqrt2}v_1+\frac{1}{(1+50)\sqrt2}v_2=\frac{41}{69\cdot2}(1,1)+\frac{1}{51\cdot2}(1,-1)=(0.297101,0.297101)+(0.009804,-0.009804)=(0.306905,0.287298)\) &mdash; identical.</p>
+<p>(c) The weak direction has \(d^{2}=1\), so its shrinkage factor is \(1/(1+\lambda)\). Setting \(1/(1+\lambda)=0.10\) gives \(1+\lambda=10\), so \(\lambda=9\). At that penalty the strong direction still retains \(19/28=0.678571\), so it has lost only about 32% while the weak direction has lost 90%.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The bias&ndash;variance budget of ridge, computed exactly</h2>
+<p><a href="lesson-01-learning-problem-bias-variance.html">Lesson 1</a> established that a biased estimator can win. Here the winner is identified exactly rather than illustrated, using the same collinear design.</p>
+<p><strong>Set-up.</strong> Keep the design \(X\) from the worked example and now specify a truth: \(y=X\beta+\varepsilon\) with \(\beta=(1.5,\ 0.5)^{\top}\) and \(\operatorname{Var}(\varepsilon_i)=\sigma^{2}=1\), the errors independent. Write \(A_\lambda=(X^{\top}X+\lambda I)^{-1}X^{\top}\), so \(\hat\beta^{\text{ridge}}=A_\lambda y\).</p>
+<p><strong>Bias.</strong> Taking expectations, \(E[\hat\beta^{\text{ridge}}]=A_\lambda X\beta=(X^{\top}X+\lambda I)^{-1}X^{\top}X\beta\), so</p>
+$$\operatorname{Bias}(\lambda)=\Bigl[(X^{\top}X+\lambda I)^{-1}X^{\top}X-I\Bigr]\beta .$$
+<p><strong>Variance.</strong> With \(\operatorname{Var}(y)=\sigma^{2}I\), \(\operatorname{Var}(\hat\beta^{\text{ridge}})=\sigma^{2}A_\lambda A_\lambda^{\top}=\sigma^{2}(X^{\top}X+\lambda I)^{-1}X^{\top}X(X^{\top}X+\lambda I)^{-1}\).</p>
+<p><strong>In the eigenbasis both collapse.</strong> Substituting \(X^{\top}X=VDV^{\top}\) and writing \(b_j=v_j^{\top}\beta\) for the truth resolved along eigenvector \(j\), the \(j\)-th coordinate of the bias is \(\bigl(\tfrac{d_j^{2}}{d_j^{2}+\lambda}-1\bigr)b_j=-\tfrac{\lambda}{d_j^{2}+\lambda}b_j\), and the variance along that direction is \(\sigma^{2}d_j^{2}/(d_j^{2}+\lambda)^{2}\). Summing,</p>
+$$\mathrm{MSE}(\lambda)=\underbrace{\sum_{j=1}^{p}\frac{\lambda^{2}b_j^{2}}{(d_j^{2}+\lambda)^{2}}}_{\text{squared bias}}+\underbrace{\sum_{j=1}^{p}\frac{\sigma^{2}d_j^{2}}{(d_j^{2}+\lambda)^{2}}}_{\text{variance}} .$$
+<p><strong>The numbers for this design.</strong> The eigenvalues are \(d_1^{2}=19\) and \(d_2^{2}=1\), and</p>
+$$b_1=v_1^{\top}\beta=\frac{1.5+0.5}{\sqrt2}=\sqrt2\ \Rightarrow\ b_1^{2}=2,\qquad b_2=v_2^{\top}\beta=\frac{1.5-0.5}{\sqrt2}=\frac{1}{\sqrt2}\ \Rightarrow\ b_2^{2}=0.5 .$$
+<p>At \(\lambda=0\) the bias is zero and the variance is \(\sigma^{2}(1/19+1/1)=0.052632+1=1.052632\). Almost the whole of OLS's error comes from the single weak direction &mdash; the collinear one &mdash; and that is where ridge will act.</p>
+<p>At \(\lambda=1\), by hand: squared bias \(=\frac{1^{2}\times2}{20^{2}}+\frac{1^{2}\times0.5}{2^{2}}=\frac{2}{400}+\frac{0.5}{4}=0.005+0.125=0.130000\); variance \(=\frac{19}{400}+\frac{1}{4}=0.0475+0.25=0.297500\); total \(0.427500\). A penalty of 1 has cut the mean squared error by 59% while introducing a bias of 0.13.</p>
+<p><strong>The derivative, and the optimum in one direction.</strong> Consider a single direction with eigenvalue \(d^{2}\) and truth \(b\). Its contribution is \(m(\lambda)=\frac{\lambda^{2}b^{2}+\sigma^{2}d^{2}}{(d^{2}+\lambda)^{2}}\). Differentiating with the quotient rule,</p>
+$$m'(\lambda)=\frac{2\lambda b^{2}(d^{2}+\lambda)^{2}-2(d^{2}+\lambda)(\lambda^{2}b^{2}+\sigma^{2}d^{2})}{(d^{2}+\lambda)^{4}}=\frac{2\bigl[\lambda b^{2}(d^{2}+\lambda)-\lambda^{2}b^{2}-\sigma^{2}d^{2}\bigr]}{(d^{2}+\lambda)^{3}}=\frac{2d^{2}\bigl[\lambda b^{2}-\sigma^{2}\bigr]}{(d^{2}+\lambda)^{3}} .$$
+<p>Setting the numerator to zero gives \(\lambda^{*}=\sigma^{2}/b^{2}\), and \(m'(0)=-2\sigma^{2}d^{2}/(d^{2})^{3}=-2\sigma^{2}/d^{4}&lt;0\) confirms that a strictly positive penalty always improves on \(\lambda=0\). Two readings. Some shrinkage is <em>always</em> worth doing, whatever the truth &mdash; that is why the derivative at zero is negative regardless of \(b\). And the ideal penalty is the noise-to-signal ratio in that direction: for the strong direction here \(\lambda^{*}=1/2=0.5\) and for the weak one \(\lambda^{*}=1/0.5=2\). A single \(\lambda\) cannot satisfy both, so the joint optimum lies between them, and the code confirms it at \(\lambda=1.7708\) &mdash; close to the weak direction's ideal, since that direction dominates the total.</p>
+<pre><code>beta_true, s2 = np.array([1.5, 0.5]), 1.0
+d2 = np.array([19.0, 1.0])                        # eigenvalues, strong then weak
+V  = np.array([[1, 1], [1, -1]]) / np.sqrt(2.0)   # matching eigenvectors as columns
+ub = V.T @ beta_true                              # beta resolved along the eigen-directions
+print(&quot;(v&#x27;beta)^2 for the strong and weak directions:&quot;, np.round(ub ** 2, 6).tolist())
+
+def exact_mse(lam):
+    bias2 = ((lam ** 2) * ub ** 2 / (d2 + lam) ** 2).sum()
+    var   = (s2 * d2 / (d2 + lam) ** 2).sum()
+    return bias2, var
+
+print(&quot;\n  lambda   squared bias   variance        MSE&quot;)
+for lam in (0.0, 0.5, 1.0, 1.7708, 2.0, 3.0, 5.0, 10.0):
+    b2, v = exact_mse(lam)
+    print(f&quot;{lam:&gt;8.4f}{b2:&gt;15.6f}{v:&gt;11.6f}{b2+v:&gt;11.6f}&quot;)
+
+grid = np.linspace(0.0, 6.0, 600001)
+mses = [(sum(exact_mse(l)), l) for l in grid]
+best = min(mses)
+print(f&quot;\nminimum over the grid: MSE = {best[0]:.6f} at lambda = {best[1]:.4f}&quot;
+      f&quot;   (MSE at lambda = 0 is {sum(exact_mse(0.0)):.6f})&quot;)
+
+rng = np.random.default_rng(20260804)
+reps = 200_000
+Ysim = (X @ beta_true) + rng.normal(0.0, np.sqrt(s2), size=(reps, 5))
+for lam in (0.0, 1.7708):
+    B = np.linalg.solve(XtX + lam * np.eye(2), (Ysim @ X).T).T
+    sim = ((B - beta_true) ** 2).sum(axis=1).mean()
+    print(f&quot;simulated MSE at lambda = {lam:.4f}: {sim:.6f}   exact: {sum(exact_mse(lam)):.6f}&quot;)</code></pre>
+<pre class="expected-output">(v&#x27;beta)^2 for the strong and weak directions: [2.0, 0.5]
+
+  lambda   squared bias   variance        MSE
+  0.0000       0.000000   1.052632   1.052632
+  0.5000       0.056870   0.494412   0.551282
+  1.0000       0.130000   0.297500   0.427500
+  1.7708       0.218757   0.174294   0.393050
+  2.0000       0.240363   0.154195   0.394558
+  3.0000       0.318440   0.101756   0.420196
+  5.0000       0.434028   0.060764   0.494792
+ 10.0000       0.651035   0.030857   0.681892
+
+minimum over the grid: MSE = 0.393050 at lambda = 1.7708   (MSE at lambda = 0 is 1.052632)
+simulated MSE at lambda = 0.0000: 1.056582   exact: 1.052632
+simulated MSE at lambda = 1.7708: 0.393342   exact: 0.393050</pre>
+<p>The mean squared error falls from 1.052632 at \(\lambda=0\) to 0.393050 at \(\lambda=1.7708\), a reduction of 62.7%, in exchange for a squared bias of 0.218757. A 200,000-replication simulation returns 1.056582 and 0.393342, agreeing with the exact figures to within Monte Carlo error. Note the shape of the trade: the variance falls steeply at first (1.0526 to 0.2975 by \(\lambda=1\)) while the squared bias grows slowly (0 to 0.13), which is why the optimum is at a strictly positive penalty and why the curve is flat around it &mdash; \(\lambda=1.7708\) and \(\lambda=2\) differ in mean squared error by 0.0015.</p>
+<p><strong>The honest caveat.</strong> \(\lambda^{*}=\sigma^{2}/b^{2}\) involves the unknown truth, so it cannot be used. That is exactly why cross-validation exists: it estimates the curve above from data, without knowing \(\beta\) or \(\sigma^{2}\).</p>
+
+<h2>The lasso: corners, and soft-thresholding derived</h2>
+<p><strong>The geometry.</strong> In constrained form, both methods minimise the residual sum of squares subject to a budget on coefficient size. The contours of \(\|y-X\beta\|^{2}\) are ellipses centred on \(\hat\beta^{\text{OLS}}\), and the solution is the point where the smallest such ellipse touches the feasible region. For ridge the region \(\{\beta:\|\beta\|_2^{2}\le t\}\) is a disc; a disc has no corners and no flat sides, so a smooth ellipse touches it at a point where, generically, no coordinate is zero. For the lasso the region \(\{\beta:\|\beta\|_1\le t\}\) is a diamond in two dimensions, an octahedron in three, a cross-polytope in general &mdash; and its <em>vertices lie on the coordinate axes</em>, where all but one coefficient are exactly zero. A convex set with corners is touched at a corner by a large set of ellipse orientations, so hitting a vertex is not a coincidence but the typical case once \(t\) is small. That is the picture behind sparsity. The algebra below makes the same statement exact.</p>
+<p><strong>Soft-thresholding, derived.</strong> Take an orthogonal design: \(x_j^{\top}x_k=0\) for \(j\neq k\) and \(x_j^{\top}x_j=s\) for all \(j\). Then the objective separates across coordinates. Write \(\hat\beta_j=x_j^{\top}y/s\) for the OLS estimate in coordinate \(j\) and expand the fit term:</p>
+$$\|y-X\beta\|^{2}=y^{\top}y-2\sum_j\beta_jx_j^{\top}y+\sum_j\beta_j^{2}s=\text{const}+\sum_j\Bigl(s\beta_j^{2}-2s\beta_j\hat\beta_j\Bigr)=\text{const}+s\sum_j\bigl(\beta_j-\hat\beta_j\bigr)^{2},$$
+<p>the last step completing the square and absorbing \(s\hat\beta_j^{2}\) into the constant. So the lasso problem becomes \(p\) separate one-dimensional problems:</p>
+$$\min_{\beta_j}\ g(\beta_j),\qquad g(\beta_j)=s\bigl(\beta_j-\hat\beta_j\bigr)^{2}+\lambda|\beta_j| .$$
+<p><strong>Case 1: \(\beta_j&gt;0\).</strong> Here \(|\beta_j|=\beta_j\) is differentiable and \(g'(\beta_j)=2s(\beta_j-\hat\beta_j)+\lambda=0\) gives \(\beta_j=\hat\beta_j-\lambda/(2s)\). This is admissible (positive) only when \(\hat\beta_j&gt;\lambda/(2s)\).</p>
+<p><strong>Case 2: \(\beta_j&lt;0\).</strong> Now \(|\beta_j|=-\beta_j\) and \(g'(\beta_j)=2s(\beta_j-\hat\beta_j)-\lambda=0\) gives \(\beta_j=\hat\beta_j+\lambda/(2s)\), admissible only when \(\hat\beta_j&lt;-\lambda/(2s)\).</p>
+<p><strong>Case 3: \(\beta_j=0\).</strong> The absolute value is not differentiable at zero, so the condition for a minimum is that zero belongs to the <em>subdifferential</em>: \(0\in\partial g(0)=\{-2s\hat\beta_j+\lambda u:\ u\in[-1,1]\}\). That holds exactly when \(|2s\hat\beta_j|\le\lambda\), that is when \(|\hat\beta_j|\le\lambda/(2s)\) &mdash; precisely the range left over by Cases 1 and 2.</p>
+<p>Collecting the three cases,</p>
+$$\boxed{\ \hat\beta_j^{\text{lasso}}=\operatorname{sign}\bigl(\hat\beta_j\bigr)\max\Bigl(\bigl|\hat\beta_j\bigr|-\frac{\lambda}{2s},\ 0\Bigr)=S\Bigl(\hat\beta_j,\ \frac{\lambda}{2s}\Bigr).\ }$$
+<p>Compare with ridge on the same orthogonal design, where \(\hat\beta_j^{\text{ridge}}=x_j^{\top}y/(s+\lambda)=\hat\beta_j\cdot s/(s+\lambda)\): a <em>multiplicative</em> shrink that never reaches zero, against a <em>subtractive</em> shrink that reaches zero for every coefficient below the threshold. That single contrast is the whole difference between the two methods, and it survives, approximately, into the non-orthogonal case that has no closed form.</p>
+<p><strong>A worked orthogonal example.</strong> Take \(z_1=(-2,-1,0,1,2)\) and \(z_2=(-1,2,0,-2,1)\), which satisfy \(z_1^{\top}z_2=2-2+0-2+2=0\) and \(z_1^{\top}z_1=z_2^{\top}z_2=10\), with \(y=(-5,-1,0,2,4)\). Then \(z_1^{\top}y=10+1+0+2+8=21\) and \(z_2^{\top}y=5-2+0-4+4=3\), so the OLS estimates are \(2.1\) and \(0.3\). At \(\lambda=6\) the threshold is \(\lambda/(2s)=6/20=0.3\), so the lasso returns \(2.1-0.3=1.8\) and \(\max(0.3-0.3,0)=0\) &mdash; the second predictor is removed exactly. Ridge at the same \(\lambda\) returns \(21/16=1.3125\) and \(3/16=0.1875\), keeping both. The block below tabulates the two paths and checks the closed form against a coordinate-descent solver.</p>
+<pre><code>z1 = np.array([-2.0, -1.0, 0.0, 1.0, 2.0])        # an ORTHOGONAL design
+z2 = np.array([-1.0,  2.0, 0.0, -2.0, 1.0])
+Z  = np.column_stack([z1, z2])
+yz = np.array([-5.0, -1.0, 0.0, 2.0, 4.0])
+print(&quot;Z&#x27;Z =&quot;, (Z.T @ Z).tolist(), &quot;   Z&#x27;y =&quot;, (Z.T @ yz).tolist())
+s   = (z1 ** 2).sum()
+ols = (Z.T @ yz) / s
+print(f&quot;OLS: b1 = {ols[0]:.4f}   b2 = {ols[1]:.4f}   (common column norm s = {s:.0f})&quot;)
+
+def soft(z, g):
+    return np.sign(z) * np.maximum(np.abs(z) - g, 0.0)
+
+print(&quot;\n  lambda   threshold      lasso b1   lasso b2      ridge b1   ridge b2&quot;)
+for lam in (0.0, 4.0, 6.0, 10.0, 42.0):
+    lassob = soft(ols, lam / (2 * s))
+    ridgeb = (Z.T @ yz) / (s + lam)
+    print(f&quot;{lam:&gt;8.1f}{lam/(2*s):&gt;12.4f}{lassob[0]:&gt;14.4f}{lassob[1]:&gt;11.4f}&quot;
+          f&quot;{ridgeb[0]:&gt;14.4f}{ridgeb[1]:&gt;11.4f}&quot;)
+
+def lasso_cd(Xm, yv, lam, iters=200):
+    &quot;&quot;&quot;Coordinate descent on  sum (y - Xb)^2 + lam * sum |b_j|.&quot;&quot;&quot;
+    b = np.zeros(Xm.shape[1])
+    sjj = (Xm ** 2).sum(axis=0)
+    for _ in range(iters):
+        for j in range(Xm.shape[1]):
+            r = yv - Xm @ b + b[j] * Xm[:, j]        # residual excluding column j
+            b[j] = soft(Xm[:, j] @ r, lam / 2) / sjj[j]
+    return b
+
+for lam in (4.0, 10.0):
+    print(f&quot;coordinate descent at lambda = {lam:&gt;4.1f}: {np.round(lasso_cd(Z, yz, lam), 6).tolist()}&quot;
+          f&quot;   closed form: {np.round(soft(ols, lam/(2*s)), 6).tolist()}&quot;)</code></pre>
+<pre class="expected-output">Z&#x27;Z = [[10.0, 0.0], [0.0, 10.0]]    Z&#x27;y = [21.0, 3.0]
+OLS: b1 = 2.1000   b2 = 0.3000   (common column norm s = 10)
+
+  lambda   threshold      lasso b1   lasso b2      ridge b1   ridge b2
+     0.0      0.0000        2.1000     0.3000        2.1000     0.3000
+     4.0      0.2000        1.9000     0.1000        1.5000     0.2143
+     6.0      0.3000        1.8000     0.0000        1.3125     0.1875
+    10.0      0.5000        1.6000     0.0000        1.0500     0.1500
+    42.0      2.1000        0.0000     0.0000        0.4038     0.0577
+coordinate descent at lambda =  4.0: [1.9, 0.1]   closed form: [1.9, 0.1]
+coordinate descent at lambda = 10.0: [1.6, 0.0]   closed form: [1.6, 0.0]</pre>
+<p>Read the two pairs of columns side by side. At \(\lambda=4\) the lasso has subtracted 0.2 from each estimate (1.9 and 0.1) while ridge has multiplied both by \(10/14=0.714\) (1.5 and 0.2143). At \(\lambda=6\) the lasso has eliminated the second predictor; ridge still reports 0.1875. At \(\lambda=42\), where the threshold reaches 2.1, the lasso has eliminated both, while ridge still reports 0.4038 and 0.0577 &mdash; small, but never zero. Coordinate descent, which is the algorithm used for the lasso in practice and which cycles through coordinates applying the soft-threshold formula with the other coefficients held fixed, reproduces the closed form to the printed precision.</p>
+<p><strong>Elastic net.</strong> The lasso has two known weaknesses. With a group of highly correlated predictors it tends to select one arbitrarily and zero the rest, so the selected set is unstable under resampling; and when \(p&gt;n\) it can select at most \(n\) variables. The elastic net adds a ridge term, \(\lambda\bigl(\alpha\|\beta\|_1+(1-\alpha)\|\beta\|_2^{2}\bigr)\). The quadratic part is strictly convex, which restores a unique solution and encourages correlated predictors to receive similar coefficients &mdash; the "grouping effect" &mdash; while the absolute-value part retains exact zeros. In the orthogonal case the solution is the soft-threshold divided by a factor: \(\hat\beta_j^{\text{enet}}=S\bigl(x_j^{\top}y,\ \lambda\alpha/2\bigr)/\bigl(s+\lambda(1-\alpha)\bigr)\). Choose \(\alpha\) close to 1 when selection is the goal, and lower when predictors arrive in correlated blocks such as sector dummies, lagged versions of one series, or several measures of the same accounting quantity.</p>
+<p><strong>Standardisation is not optional.</strong> The penalty adds \(\lambda\beta_j^{2}\) or \(\lambda|\beta_j|\) across coefficients measured in different units. Record income in pounds and its coefficient is a thousand times smaller than if it were recorded in thousands of pounds, so the penalty charges it a millionth as much under ridge. Without standardisation the answer depends on the unit chosen by whoever assembled the dataset, which is not a modelling decision anybody made. Two consequences follow. Standardise every column to unit standard deviation before penalising. And compute those standard deviations on the training rows only, inside each cross-validation fold, because a standard deviation computed on the whole dataset is a statistic of the held-out rows too.</p>
+</div>
+
+<div class="full-only">
+<h2>Cross-validation, fold by fold, by hand</h2>
+<p>Cross-validation is arithmetic, and doing it once by hand removes most of the mystery. Six observations, one predictor, ridge with the closed form \(\hat\beta(\lambda)=\sum x_iy_i/(\sum x_i^{2}+\lambda)\), three folds of two taken in order:</p>
+$$x=(-3,\,-2,\,-1,\,1,\,2,\,3),\qquad y=(-1,\,-2,\,-3,\,1,\,2,\,3).$$
+<p>The full-sample estimate is \(\hat\beta=\sum x_iy_i/\sum x_i^{2}=24/28=0.857143\), but that number plays no part in cross-validation: each fold refits from scratch.</p>
+<p><strong>Fold 1</strong> holds out \((-3,-1)\) and \((-2,-2)\). The training rows are \((-1,-3),(1,1),(2,2),(3,3)\), giving \(\sum x^{2}=1+1+4+9=15\) and \(\sum xy=3+1+4+9=17\).</p>
+<ul>
+<li>At \(\lambda=0\): \(\hat\beta=17/15=1.133333\). Predictions \(-3.4\) and \(-2.266667\); errors \(-1-(-3.4)=2.4\) and \(-2-(-2.266667)=0.266667\); squared errors \(5.760000\) and \(0.071111\); fold mean \(2.915556\).</li>
+<li>At \(\lambda=4\): \(\hat\beta=17/19=0.894737\). Predictions \(-2.684211\) and \(-1.789474\); squared errors \(2.836565\) and \(0.044321\); fold mean \(1.440443\).</li>
+</ul>
+<p><strong>Fold 2</strong> holds out \((-1,-3)\) and \((1,1)\). Training rows \((-3,-1),(-2,-2),(2,2),(3,3)\) give \(\sum x^{2}=26\) and \(\sum xy=20\).</p>
+<ul>
+<li>At \(\lambda=0\): \(\hat\beta=20/26=0.769231\); squared errors \(4.976331\) and \(0.053254\); fold mean \(2.514793\).</li>
+<li>At \(\lambda=4\): \(\hat\beta=20/30=0.666667\); predictions \(-0.666667\) and \(0.666667\); squared errors \((-3+0.666667)^{2}=5.444444\) and \((1-0.666667)^{2}=0.111111\); fold mean \(2.777778\).</li>
+</ul>
+<p><strong>Fold 3</strong> holds out \((2,2)\) and \((3,3)\). Training rows \((-3,-1),(-2,-2),(-1,-3),(1,1)\) give \(\sum x^{2}=15\) and \(\sum xy=11\).</p>
+<ul>
+<li>At \(\lambda=0\): \(\hat\beta=11/15=0.733333\); squared errors \(0.284444\) and \(0.640000\); fold mean \(0.462222\).</li>
+<li>At \(\lambda=4\): \(\hat\beta=11/19=0.578947\); squared errors \(0.709141\) and \(1.595568\); fold mean \(1.152355\).</li>
+</ul>
+<p><strong>Averaging the fold means:</strong></p>
+$$\mathrm{CV}(0)=\frac{2.915556+2.514793+0.462222}{3}=\frac{5.892571}{3}=1.964190,$$
+$$\mathrm{CV}(4)=\frac{1.440443+2.777778+1.152355}{3}=\frac{5.370576}{3}=1.790192 .$$
+<p>The penalised model wins by 8.9%. Two features of these numbers repay attention. Fold 3 gets <em>worse</em> under shrinkage (0.462 to 1.152) while fold 1 gets much better (2.916 to 1.440); the average conceals a wide disagreement, and that disagreement is what the standard error will quantify. And the fold estimates themselves are computed on two observations each, so they are extremely noisy &mdash; which is a property of the small example, not of cross-validation, and is why \(K=5\) or \(K=10\) on a real dataset is the usual choice.</p>
+<pre><code>xc = np.array([-3.0, -2.0, -1.0, 1.0, 2.0, 3.0])
+yc = np.array([-1.0, -2.0, -3.0, 1.0, 2.0, 3.0])
+folds = [(0, 1), (2, 3), (4, 5)]
+
+def cv_ridge(lam, verbose=False):
+    per = []
+    for f in folds:
+        tr = [i for i in range(6) if i not in f]
+        sxx = sum(xc[i] ** 2 for i in tr)
+        sxy = sum(xc[i] * yc[i] for i in tr)
+        b   = sxy / (sxx + lam)
+        errs = [(yc[i] - b * xc[i]) ** 2 for i in f]
+        per.append(sum(errs) / len(f))
+        if verbose:
+            print(f&quot;   fold {f}: Sxx={sxx:.0f} Sxy={sxy:.0f} beta={b:.6f}&quot;
+                  f&quot;  squared errors {errs[0]:.6f}, {errs[1]:.6f}  fold MSE {per[-1]:.6f}&quot;)
+    return float(np.mean(per)), per
+
+print(&quot;lambda = 0, fold by fold:&quot;); cv_ridge(0.0, True)
+print(&quot;lambda = 4, fold by fold:&quot;); cv_ridge(4.0, True)
+print(&quot;\n  lambda    CV MSE   fold MSEs&quot;)
+table = {}
+for lam in (0.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0):
+    m, per = cv_ridge(lam); table[lam] = (m, per)
+    print(f&quot;{lam:&gt;8.1f}{m:&gt;10.6f}   &quot; + &quot;  &quot;.join(f&quot;{p:.6f}&quot; for p in per))
+
+lam_min = min(table, key=lambda l: table[l][0])
+m, per  = table[lam_min]
+se = float(np.std(per, ddof=1) / np.sqrt(len(per)))
+print(f&quot;\nbest lambda = {lam_min:.0f} with CV MSE {m:.6f}; &quot;
+      f&quot;fold sd = {np.std(per, ddof=1):.6f}, standard error = {se:.6f}&quot;)
+print(f&quot;one-standard-error ceiling = {m + se:.6f}&quot;)
+ok = [l for l in table if table[l][0] &lt;= m + se]
+print(f&quot;lambdas within one standard error: {sorted(ok)} -&gt; one-SE choice = {max(ok):.0f}&quot;)</code></pre>
+<pre class="expected-output">lambda = 0, fold by fold:
+   fold (0, 1): Sxx=15 Sxy=17 beta=1.133333  squared errors 5.760000, 0.071111  fold MSE 2.915556
+   fold (2, 3): Sxx=26 Sxy=20 beta=0.769231  squared errors 4.976331, 0.053254  fold MSE 2.514793
+   fold (4, 5): Sxx=15 Sxy=11 beta=0.733333  squared errors 0.284444, 0.640000  fold MSE 0.462222
+lambda = 4, fold by fold:
+   fold (0, 1): Sxx=15 Sxy=17 beta=0.894737  squared errors 2.836565, 0.044321  fold MSE 1.440443
+   fold (2, 3): Sxx=26 Sxy=20 beta=0.666667  squared errors 5.444444, 0.111111  fold MSE 2.777778
+   fold (4, 5): Sxx=15 Sxy=11 beta=0.578947  squared errors 0.709141, 1.595568  fold MSE 1.152355
+
+  lambda    CV MSE   fold MSEs
+     0.0  1.964190   2.915556  2.514793  0.462222
+     1.0  1.873630   2.400391  2.585734  0.634766
+     2.0  1.820917   2.000000  2.653061  0.809689
+     4.0  1.790192   1.440443  2.777778  1.152355
+     8.0  1.879861   0.877127  2.993080  1.769376
+    16.0  2.214512   0.616025  3.321995  2.705515
+    32.0  2.790519   0.818470  3.739596  3.813490
+
+best lambda = 4 with CV MSE 1.790192; fold sd = 0.867320, standard error = 0.500747
+one-standard-error ceiling = 2.290939
+lambdas within one standard error: [0.0, 1.0, 2.0, 4.0, 8.0, 16.0] -&gt; one-SE choice = 16</pre>
+<p><strong>Reading the curve.</strong> \(\mathrm{CV}\) falls from 1.964190 at \(\lambda=0\) to a minimum of 1.790192 at \(\lambda=4\), then rises to 2.790519 at \(\lambda=32\): the U-shape of <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a>, now traced by a penalty rather than a polynomial degree. The fold columns show the mechanism: as \(\lambda\) rises, fold 1's error falls monotonically (2.9156, 2.4004, 2.0000, 1.4404, 0.8771, 0.6160) while fold 3's rises monotonically (0.4622, 0.6348, 0.8097, 1.1524, 1.7694, 2.7055). Shrinkage helps where the fitted slope was too steep and harms where it was already too flat.</p>
+<p><strong>Choosing \(K\).</strong> Small \(K\) means each model is fitted on a smaller fraction of the data, so the cross-validation estimate is biased upwards &mdash; it measures the error of a model trained on \(n(K-1)/K\) rows, not on \(n\). Large \(K\) reduces that bias but makes the \(K\) estimates highly correlated (the training sets overlap almost completely), which raises the variance of their average and multiplies the computational cost. Leave-one-out (\(K=n\)) is the extreme: nearly unbiased, often high variance, and cheap only for methods with an algebraic shortcut. Five or ten folds is the standard compromise, and repeating the whole exercise with several different random partitions is worth the cost when the choice matters.</p>
+
+<h2>The one-standard-error rule</h2>
+<p>A cross-validation curve is a set of estimates, each with its own uncertainty, and picking its minimum is picking the smallest of several noisy numbers &mdash; a procedure that systematically lands on whichever fold assignment happened to flatter one particular \(\lambda\). The one-standard-error rule is the standard correction: compute the standard error of the fold-level errors at \(\lambda_{\min}\), and then choose the <em>most heavily penalised</em> model whose cross-validation error lies within one such standard error of the minimum.</p>
+<p>For the example above the fold errors at \(\lambda=4\) are \(1.440443\), \(2.777778\) and \(1.152355\), with mean \(1.790192\). Their sample standard deviation is</p>
+$$\operatorname{sd}=\sqrt{\frac{(1.440443-1.790192)^{2}+(2.777778-1.790192)^{2}+(1.152355-1.790192)^{2}}{3-1}}=\sqrt{\frac{0.122325+0.975326+0.406836}{2}}=\sqrt{0.752244}=0.867320,$$
+<p>so \(\operatorname{se}=0.867320/\sqrt3=0.500747\) and the ceiling is \(1.790192+0.500747=2.290939\). Scanning the table, \(\lambda=16\) has \(\mathrm{CV}=2.214512\), which is under the ceiling, while \(\lambda=32\) has \(2.790519\), which is not. The rule therefore selects \(\lambda=16\) &mdash; four times the minimising penalty, and a far more heavily shrunk model.</p>
+<p>Two comments. The rule is a deliberate bias towards simplicity, justified by the flatness of the curve near its minimum: when several settings are statistically indistinguishable, the simpler one generalises better on average and is easier to defend. And a standard error computed from three folds is itself a crude estimate; with \(K=10\) the rule is far better behaved, which is what the pipeline below uses.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Four observations, \(x=(-2,-1,1,2)\) and \(y=(-3,0,1,4)\), with two folds taken in order. Using \(\hat\beta(\lambda)=\sum xy/(\sum x^{2}+\lambda)\): (a) compute \(\mathrm{CV}(0)\) fold by fold; (b) compute \(\mathrm{CV}(5)\); (c) which \(\lambda\) does cross-validation prefer, and what does that tell you?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Fold 1 holds out \((-2,-3)\) and \((-1,0)\); training rows \((1,1),(2,4)\) give \(\sum x^{2}=5\) and \(\sum xy=9\), so \(\hat\beta=9/5=1.8\). Predictions \(-3.6\) and \(-1.8\); squared errors \((-3+3.6)^{2}=0.36\) and \((0+1.8)^{2}=3.24\); fold mean \(1.8\).</p>
+<p>Fold 2 holds out \((1,1)\) and \((2,4)\); training rows \((-2,-3),(-1,0)\) give \(\sum x^{2}=5\) and \(\sum xy=6\), so \(\hat\beta=6/5=1.2\). Predictions \(1.2\) and \(2.4\); squared errors \(0.04\) and \(2.56\); fold mean \(1.3\). Hence \(\mathrm{CV}(0)=(1.8+1.3)/2=1.55\).</p>
+<p>(b) At \(\lambda=5\): fold 1 has \(\hat\beta=9/10=0.9\), predictions \(-1.8\) and \(-0.9\), squared errors \(1.44\) and \(0.81\), fold mean \(1.125\). Fold 2 has \(\hat\beta=6/10=0.6\), predictions \(0.6\) and \(1.2\), squared errors \(0.16\) and \(7.84\), fold mean \(4.0\). Hence \(\mathrm{CV}(5)=(1.125+4.0)/2=2.5625\).</p>
+<p>(c) Cross-validation prefers \(\lambda=0\), by a wide margin. With four observations and one predictor there is no variance problem for shrinkage to solve, so the bias it introduces is a pure loss; and fold 2, which must extrapolate to the two largest \(x\) values from the two smallest, is punished heavily for a slope that is already too flat. The general lesson is that penalisation is not automatically beneficial: it earns its keep when parameters are many relative to observations, and cross-validation is the referee that says which regime you are in.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The full pipeline in code</h2>
+<p>The blocks so far were designed to be checkable by hand. This one is the realistic case: 120 training observations, 30 predictors of which only five have non-zero coefficients, correlation of 0.6 between neighbouring predictors, deliberately mismatched column scales (some variables recorded in units ten times larger, some ten times smaller), and noise with \(\sigma=1.5\). A separate 4,000-observation test set is generated and never touched until the final scoring. The standardisation is recomputed inside every fold, which is the discipline the last block of this lesson exists to justify.</p>
+<pre><code>gen = np.random.default_rng(4242)
+n_tr, n_te, p, rho, sigma = 120, 4000, 30, 0.6, 1.5
+scales = 10.0 ** gen.integers(-1, 2, size=p)
+def make_X(m):
+    Z = gen.normal(size=(m, p))
+    for j in range(1, p):
+        Z[:, j] = rho * Z[:, j-1] + np.sqrt(1 - rho**2) * Z[:, j]
+    return Z * scales
+beta = np.zeros(p); beta[[0, 4, 9, 17, 25]] = [3.0, -2.0, 1.5, 2.5, -1.0]; beta = beta / scales
+Xtr = make_X(n_tr); ytr = Xtr @ beta + gen.normal(0, sigma, n_tr)
+Xte = make_X(n_te); yte = Xte @ beta + gen.normal(0, sigma, n_te)
+
+def std_(Xa, mu, sd): return (Xa - mu) / sd
+def fit(Xs, ys, lam, kind):
+    if kind == &quot;ridge&quot;:
+        return np.linalg.solve(Xs.T @ Xs + lam * np.eye(Xs.shape[1]), Xs.T @ ys)
+    return lasso_cd(Xs, ys, lam)
+
+K = 10
+perm = gen.permutation(n_tr); fold_of = np.zeros(n_tr, int); fold_of[perm] = np.arange(n_tr) % K
+lams = np.round(10 ** np.linspace(-1, 3.2, 22), 4)
+
+def cv_curve(Xa, ya, folds, kind, grid):
+    means, ses = [], []
+    for lam in grid:
+        fm = []
+        for k in np.unique(folds):
+            trn, val = folds != k, folds == k
+            mu, sd, ym = Xa[trn].mean(0), Xa[trn].std(0), ya[trn].mean()
+            b = fit(std_(Xa[trn], mu, sd), ya[trn] - ym, lam, kind)
+            fm.append(np.mean((ya[val] - (std_(Xa[val], mu, sd) @ b + ym)) ** 2))
+        means.append(np.mean(fm)); ses.append(np.std(fm, ddof=1) / np.sqrt(len(fm)))
+    return np.array(means), np.array(ses)
+
+mu, sd, ym = Xtr.mean(0), Xtr.std(0), ytr.mean()
+Xs, Xt = std_(Xtr, mu, sd), std_(Xte, mu, sd)
+summary = {}
+for kind in (&quot;ridge&quot;, &quot;lasso&quot;):
+    cvm, cvse = cv_curve(Xtr, ytr, fold_of, kind, lams)
+    i = int(np.argmin(cvm)); i1 = int(np.max(np.where(cvm &lt;= cvm[i] + cvse[i])[0]))
+    print(f&quot;\n{kind}:  {&#x27;rule&#x27;:&lt;8}{&#x27;lambda&#x27;:&gt;10}{&#x27;CV MSE&#x27;:&gt;10}{&#x27;CV se&#x27;:&gt;9}{&#x27;test RMSE&#x27;:&gt;12}{&#x27;non-zero&#x27;:&gt;10}&quot;)
+    for label, idx in ((&quot;min-CV&quot;, i), (&quot;1-SE&quot;, i1)):
+        b = fit(Xs, ytr - ym, lams[idx], kind)
+        rmse = np.sqrt(np.mean((yte - (Xt @ b + ym)) ** 2))
+        print(f&quot;        {label:&lt;8}{lams[idx]:&gt;10.4f}{cvm[idx]:&gt;10.4f}{cvse[idx]:&gt;9.4f}{rmse:&gt;12.4f}&quot;
+              f&quot;{int((np.abs(b)&gt;1e-8).sum()):&gt;10}&quot;)
+        summary[(kind,label)] = (lams[idx], cvm[idx], rmse)
+b_ols = np.linalg.lstsq(Xs, ytr - ym, rcond=None)[0]
+print(f&quot;\nOLS, no penalty    test RMSE = {np.sqrt(np.mean((yte-(Xt@b_ols+ym))**2)):.4f}&quot;)
+print(f&quot;null model (ybar)  test RMSE = {np.sqrt(np.mean((yte-ym)**2)):.4f}&quot;)
+print(f&quot;irreducible floor  sigma     = {sigma:.4f}&quot;)</code></pre>
+<pre class="expected-output">
+ridge:  rule        lambda    CV MSE    CV se   test RMSE  non-zero
+        min-CV      2.5119    2.4279   0.3041      1.7463        30
+        1-SE        6.3096    2.5703   0.3547      1.7264        30
+
+lasso:  rule        lambda    CV MSE    CV se   test RMSE  non-zero
+        min-CV     25.1189    2.3343   0.2039      1.5570        16
+        1-SE       39.8107    2.4072   0.2223      1.5489        10
+
+OLS, no penalty    test RMSE = 1.7985
+null model (ybar)  test RMSE = 4.8218
+irreducible floor  sigma     = 1.5000</pre>
+<p><strong>What the table says.</strong> Ordinary least squares, with all 30 coefficients estimated freely, achieves a test root mean squared error of 1.7985 against a noise floor of 1.5000. Ridge at the cross-validated \(\lambda=2.5119\) improves that to 1.7463, and the one-standard-error choice \(\lambda=6.3096\) improves it slightly further to 1.7264 &mdash; a case where the more heavily penalised model is genuinely better, not merely simpler. The lasso does better than either, reaching 1.5570 at \(\lambda=25.1189\) with 16 of 30 coefficients non-zero, and 1.5489 at the one-standard-error choice with only 10 non-zero. Against the null model's 4.8218 and the floor of 1.5000, the lasso has recovered almost all of the available signal while discarding two-thirds of the variables.</p>
+<p>The ranking is not an accident and it is not general: the truth here is sparse, with five non-zero coefficients out of thirty, which is the situation the lasso is designed for. Change the truth to thirty small non-zero coefficients and ridge wins. That is the no-free-lunch idea of <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a> in its most practical form &mdash; the right penalty depends on a belief about the world, and cross-validation is how that belief is tested rather than asserted.</p>
+<p>Notice also that the lasso's one-standard-error model uses ten variables and beats its own minimum-CV model on the test set. Neither the ten selected variables nor the five true ones are recoverable with confidence at this sample size: with predictors correlated at 0.6, a variable adjacent to a true one carries most of the same information, so the selected set is a plausible description rather than a discovery. Treating the lasso's selection as a claim about which variables matter is a standard and serious error, and it is the subject of the post-selection inference material in <a href="lesson-05-ml-for-economic-analysis.html">lesson 5</a>.</p>
+
+<h2>Two pitfalls, measured</h2>
+<p><strong>Pitfall 1 &mdash; using cross-validation twice.</strong> Once a curve has been minimised over \(\lambda\), its minimum value is no longer an unbiased estimate of anything: it is the smallest of 22 noisy numbers, so it carries a downward bias of exactly the kind that selecting a maximum or minimum always produces. Reporting \(\mathrm{CV}(\lambda_{\min})\) as the model's expected error is therefore a mistake, and the correct repair is <em>nested</em> cross-validation: an outer loop that holds out folds for scoring, and an inner loop that chooses \(\lambda\) using only the outer training rows, so that the selection is inside the thing being evaluated.</p>
+<pre><code>grid2 = np.round(10 ** np.linspace(-1, 3.2, 12), 4)
+outer = np.zeros(n_tr, int); outer[perm] = np.arange(n_tr) % 5
+nested = []
+for k in range(5):
+    trn, val = outer != k, outer == k
+    Xin, yin = Xtr[trn], ytr[trn]
+    inner = np.arange(len(yin)) % 5
+    cvm, _ = cv_curve(Xin, yin, inner, &quot;lasso&quot;, grid2)
+    lam_k = grid2[int(np.argmin(cvm))]
+    mu2, sd2, ym2 = Xin.mean(0), Xin.std(0), yin.mean()
+    b = fit(std_(Xin, mu2, sd2), yin - ym2, lam_k, &quot;lasso&quot;)
+    nested.append(np.mean((ytr[val] - (std_(Xtr[val], mu2, sd2) @ b + ym2)) ** 2))
+    print(f&quot;outer fold {k}: inner CV chose lambda = {lam_k:&gt;9.4f}, &quot;
+          f&quot;outer-fold MSE = {nested[-1]:.4f}&quot;)
+lam_min, cv_min, test_rmse = summary[(&quot;lasso&quot;,&quot;min-CV&quot;)]
+print(f&quot;\nlasso, minimum CV MSE          = {cv_min:.4f}  (RMSE {np.sqrt(cv_min):.4f})&quot;)
+print(f&quot;nested (honest) CV MSE         = {np.mean(nested):.4f}  (RMSE {np.sqrt(np.mean(nested)):.4f})&quot;)
+print(f&quot;true held-out test MSE         = {test_rmse**2:.4f}  (RMSE {test_rmse:.4f})&quot;)
+print(f&quot;optimism of the CV minimum     = {test_rmse - np.sqrt(cv_min):+.4f} RMSE units&quot;)</code></pre>
+<pre class="expected-output">outer fold 0: inner CV chose lambda =    8.1113, outer-fold MSE = 3.3258
+outer fold 1: inner CV chose lambda =   19.5393, outer-fold MSE = 2.2579
+outer fold 2: inner CV chose lambda =   19.5393, outer-fold MSE = 2.0409
+outer fold 3: inner CV chose lambda =   19.5393, outer-fold MSE = 2.8360
+outer fold 4: inner CV chose lambda =   19.5393, outer-fold MSE = 1.6959
+
+lasso, minimum CV MSE          = 2.3343  (RMSE 1.5278)
+nested (honest) CV MSE         = 2.4313  (RMSE 1.5593)
+true held-out test MSE         = 2.4244  (RMSE 1.5570)
+optimism of the CV minimum     = +0.0292 RMSE units</pre>
+<p>The lasso's minimum cross-validation error is 2.3343, a root mean squared error of 1.5278. The true held-out test figure is 1.5570, so the minimum understates the error by 0.0292 in RMSE units &mdash; modest here because the curve is flat and \(K=10\) averages a lot of folds, but systematically in one direction. Nested cross-validation returns 2.4313, an RMSE of 1.5593, which lands within 0.002 of the honest test figure of 1.5570. Nested cross-validation is what to use when the dataset is too small to give up a test set; it costs \(K_{\text{outer}}\) times as much computation and buys an estimate that means what it says. The inner loops disagreed about \(\lambda\) &mdash; one chose 8.1113 and four chose 19.5393 &mdash; which is itself informative: the tuning parameter is not precisely determined, so a model presented as "the lasso at \(\lambda=25.12\)" is over-specified.</p>
+<p><strong>Pitfall 2 &mdash; leakage through pre-processing.</strong> Any step that learns something from the data must be repeated inside every fold. The classic demonstration is due to Hastie, Tibshirani and Friedman, and it is worth reproducing because the size of the effect is hard to believe. Take 60 observations and 1,500 predictors, all of them pure noise, and an outcome that is also pure noise, independent of every predictor. There is nothing to learn. Now screen the 10 predictors most correlated with the outcome using all 60 observations, and cross-validate a regression on those 10.</p>
+<pre><code>g3 = np.random.default_rng(99)
+n_n, p_n, keep = 60, 1500, 10
+Xn = g3.normal(size=(n_n, p_n))
+yn = g3.normal(size=n_n)                     # y is PURE NOISE: no predictor has any signal
+foldn = np.arange(n_n) % 10
+
+def screen(Xa, ya, m):
+    c = np.abs((Xa - Xa.mean(0)).T @ (ya - ya.mean()))
+    return np.argsort(-c)[:m]
+
+leak_cols = screen(Xn, yn, keep)             # WRONG: screened on all 60 observations
+leaked, honest = [], []
+for k in range(10):
+    trn, val = foldn != k, foldn == k
+    A = np.column_stack([np.ones(trn.sum()), Xn[np.ix_(trn, leak_cols)]])
+    bb = np.linalg.lstsq(A, yn[trn], rcond=None)[0]
+    Av = np.column_stack([np.ones(val.sum()), Xn[np.ix_(val, leak_cols)]])
+    leaked.append(np.mean((yn[val] - Av @ bb) ** 2))
+    cols = screen(Xn[trn], yn[trn], keep)    # RIGHT: screening repeated inside the fold
+    A = np.column_stack([np.ones(trn.sum()), Xn[np.ix_(trn, cols)]])
+    bb = np.linalg.lstsq(A, yn[trn], rcond=None)[0]
+    Av = np.column_stack([np.ones(val.sum()), Xn[np.ix_(val, cols)]])
+    honest.append(np.mean((yn[val] - Av @ bb) ** 2))
+print(f&quot;variance of y (the true error of any honest model) = {yn.var(ddof=1):.4f}&quot;)
+print(f&quot;CV MSE, screening done ONCE on all the data        = {np.mean(leaked):.4f}&quot;)
+print(f&quot;CV MSE, screening repeated inside each fold        = {np.mean(honest):.4f}&quot;)
+print(f&quot;in-sample R^2 of the leaked 10-predictor fit       = &quot;
+      f&quot;{1 - np.sum((yn - np.column_stack([np.ones(n_n), Xn[:, leak_cols]]) @ np.linalg.lstsq(np.column_stack([np.ones(n_n), Xn[:, leak_cols]]), yn, rcond=None)[0]) ** 2) / np.sum((yn - yn.mean()) ** 2):.4f}&quot;)</code></pre>
+<pre class="expected-output">variance of y (the true error of any honest model) = 0.7660
+CV MSE, screening done ONCE on all the data        = 0.3597
+CV MSE, screening repeated inside each fold        = 0.9622
+in-sample R^2 of the leaked 10-predictor fit       = 0.6672</pre>
+<p>The variance of \(y\) is 0.7660, and that is the mean squared error of the best possible predictor, since no predictor carries any information. The leaked pipeline reports a cross-validated mean squared error of <strong>0.3597</strong> &mdash; less than half the truth, on data containing no signal at all &mdash; while the same procedure with the screening repeated inside each fold reports <strong>0.9622</strong>, correctly above the variance of \(y\) because ten useless regressors were fitted. The in-sample \(R^{2}\) of the leaked model is 0.6672, which in a paper or a pitch deck would look like a discovery.</p>
+<p>The mechanism is that the screening step saw the held-out rows. Each fold's validation observations helped choose which ten of the 1,500 predictors would be used, so the fold is not out-of-sample with respect to the procedure being evaluated. The rule that prevents it is simple to state and constantly violated: <em>everything the pipeline learns &mdash; means, standard deviations, imputation models, principal components, selected variables, winsorisation cut-offs, target encodings &mdash; is learned inside the fold</em>. Mistake-pattern id: <code>data-leakage</code>.</p>
+
+<h2>The same computation in scikit-learn</h2>
+<p>Professional work uses <code>scikit-learn</code> rather than hand-rolled solvers, and the mapping from the notation on this page to that library is worth stating precisely. Three points of translation matter.</p>
+<p><code>Ridge(alpha=a)</code> minimises \(\|y-X\beta\|^{2}+a\|\beta\|_2^{2}\), which is the objective used throughout this lesson, so its <code>alpha</code> is exactly the \(\lambda\) above. <code>Lasso(alpha=a)</code> minimises \(\tfrac{1}{2n}\|y-X\beta\|^{2}+a\|\beta\|_1\); multiplying through by \(2n\) shows that its objective is proportional to \(\|y-X\beta\|^{2}+2na\|\beta\|_1\), so the correspondence is \(\lambda=2na\), that is <code>alpha</code> \(=\lambda/(2n)\). Forgetting that factor is the most common reason a hand-rolled lasso and a library lasso disagree. And <code>KFold(n_splits=K, shuffle=False)</code> produces contiguous folds in row order, exactly as the by-hand computation above does, while <code>shuffle=True</code> with a fixed <code>random_state</code> reproduces the permuted folds used in the pipeline block.</p>
+<p>The idiomatic version of the whole pipeline is a <code>Pipeline([("scale", StandardScaler()), ("model", Lasso())])</code> passed to <code>GridSearchCV</code>, and the reason to use a <code>Pipeline</code> object rather than scaling by hand is precisely pitfall 2: the pipeline refits the scaler inside every fold automatically, which removes the most common leakage by construction. Nested cross-validation is <code>cross_val_score(GridSearchCV(...), X, y, cv=outer)</code>.</p>
+<p>Those library calls are deliberately <strong>not</strong> presented as runnable blocks on this page and no output is claimed for them, because <code>scikit-learn</code> is not installed in this platform's Python environment and nothing was produced to paste. Every figure above came from the blocks as written, using NumPy alone. Two things about the library can nevertheless be stated without running it. Its ridge solution is the same closed form derived above, so with matched <code>alpha</code> it returns the identical coefficients up to floating-point error; and its lasso uses coordinate descent, the algorithm implemented in the third block, so with <code>alpha</code> \(=\lambda/(2n)\) it converges to the same minimiser of the same convex objective. Implementing both from scratch first is the point of this lesson: the library is a convenience, not a black box, and knowing what it computes is what lets you diagnose it when it disagrees with you.</p>
+</div>
+
+<h2>Python: a runnable experiment</h2>
+<p>The runner below uses the standard library alone. It rebuilds the three-fold ridge cross-validation of the by-hand section and lets you change the data and the grid; set <code>y = [-1,-2,-3,1,2,3]</code> to reproduce the table above, then perturb one value and watch the chosen \(\lambda\) move, which is the instability the one-standard-error rule is designed to blunt.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="20">x = [-3, -2, -1, 1, 2, 3]
+y = [-1, -2, -3, 1, 2, 3]          # try changing one value, e.g. -3 -> -1
+folds = [(0, 1), (2, 3), (4, 5)]
+
+def cv(lam):
+    per = []
+    for f in folds:
+        tr = [i for i in range(len(x)) if i not in f]
+        sxx = sum(x[i] * x[i] for i in tr)
+        sxy = sum(x[i] * y[i] for i in tr)
+        b = sxy / (sxx + lam)
+        per.append(sum((y[i] - b * x[i]) ** 2 for i in f) / len(f))
+    return sum(per) / len(per), per
+
+print("lambda   CV MSE    fold errors")
+best = None
+for lam in (0, 1, 2, 4, 8, 16, 32):
+    m, per = cv(lam)
+    print(f"{lam:>6}  {m:8.6f}   " + "  ".join(f"{p:.4f}" for p in per))
+    if best is None or m < best[1]:
+        best = (lam, m)
+print(f"minimum at lambda = {best[0]} with CV MSE {best[1]:.6f}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>(The runner reproduces the printed table exactly when the data is left unchanged, since nothing here is random.)</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Letting information cross the fold boundary.</strong> Four faces, all of them mechanical rather than conceptual. (i) Standardising, imputing or winsorising on the whole dataset before splitting, so that every fold's validation rows contributed to the transformation applied to the training rows. (ii) Screening variables by their correlation with the outcome on the whole dataset: on 60 observations of pure noise, this produced a cross-validated mean squared error of 0.3597 against a true error of 0.7660. (iii) Reporting \(\mathrm{CV}(\lambda_{\min})\) as the model's expected performance, when it is a minimum over noisy estimates; here it understated the honest test error by 0.0292 in RMSE units, and nested cross-validation removed the bias. (iv) Splitting a time series or a grouped panel at random, so that adjacent quarters or repeated observations on the same borrower appear on both sides. Mistake-pattern id: <code>data-leakage</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Penalising unstandardised variables, or reading penalised coefficients as effects.</strong> Three specific slips. (i) Applying \(\lambda\sum_j\beta_j^{2}\) to coefficients in incompatible units, so that the answer depends on whether income was recorded in pounds or thousands &mdash; the penalty is not unit-free and standardisation is a precondition, not a refinement. (ii) Interpreting a shrunk coefficient as an estimate of a causal effect: every penalised coefficient is biased towards zero by construction, and in the worked example the optimal penalty introduced a squared bias of 0.218757 on purpose. (iii) Reading the lasso's selected set as a discovery about which variables matter: with predictors correlated at 0.6 the selected set changes under resampling, and in the pipeline above the lasso kept ten variables of which five were the true ones and five were their correlated neighbours. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>data-leakage</code> trap survives because it never announces itself. A leaked pipeline raises no error, prints an impressive number, and produces a model that fails only later, in production or in a referee's replication. Three habits close it. First, express the whole procedure as a single object that is fitted &mdash; a pipeline in code, or a written list on paper &mdash; and refit that whole object inside each fold, rather than fitting a model inside the fold and everything else outside it. Second, apply the one-sentence audit to every step: <em>does this computation use any row outside the current training fold?</em> A column mean, a correlation used for screening, a set of principal components, an imputation model and a target encoding all fail that audit when computed once on the full dataset. Third, treat an unusually good cross-validated result as a leakage hypothesis rather than a discovery, and test it by deliberately destroying the signal: permute the outcome at random and rerun the identical pipeline. A correct pipeline then reports an error at the level of \(\operatorname{Var}(y)\); a leaked one reports something better, which is the diagnostic.</p>
+<p>The <code>causal-misinterpretation</code> trap around penalised coefficients persists because the output looks like a regression table. The corrective is to remember what the estimator optimises. Ridge and lasso minimise a fit criterion plus a penalty, and the penalty is there because it improves prediction, with the bias accepted as the price. So the coefficients are answers to the question "what combination predicts best in this sample" and not to "what would happen if this variable changed". Two self-checks make the distinction operational. Ask whether the coefficient changes materially when \(\lambda\) moves within the flat region of the cross-validation curve; if it does, it is not a stable description of anything. And ask whether a correlated neighbour of the variable was available to the procedure; if so, the split of credit between them is arbitrary. Where causal effects are the goal, the penalty belongs on the nuisance controls rather than on the parameter of interest, which is the double-selection design of <a href="lesson-05-ml-for-economic-analysis.html">lesson 5</a>.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Test set separated before anything else, and never used to make a decision.</li>
+<li>\(y\) centred and every column of \(X\) standardised using training statistics, with the intercept left unpenalised.</li>
+<li>Penalty family chosen from a stated belief: ridge for correlated groups, lasso for sparsity, elastic net for both.</li>
+<li>\(\lambda\) grid logarithmic and wide enough that both ends of the path are visible.</li>
+<li>The whole pipeline &mdash; scaling, imputation, screening, fitting &mdash; refitted inside every fold.</li>
+<li>Fold-level errors retained, so that \(\operatorname{se}(\lambda)\) can be computed and the one-standard-error choice reported alongside the minimum.</li>
+<li>Model refitted on all training rows at the chosen \(\lambda\) before the final scoring.</li>
+<li>Performance reported from a held-out test set, or from nested cross-validation, never from \(\mathrm{CV}(\lambda_{\min})\).</li>
+<li>Ridge coefficients read as shrunk predictions rather than effects; lasso selections described as one plausible sparse representation rather than a discovery.</li>
+<li>A permuted-outcome run used as a leakage test whenever a result looks better than the field's norm.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Ridge objective</td><td>\(\|y-X\beta\|^{2}+\lambda\|\beta\|_2^{2}\)</td><td>strictly convex for \(\lambda&gt;0\)</td></tr>
+<tr><td>Ridge solution</td><td>\(\hat\beta=(X^{\top}X+\lambda I)^{-1}X^{\top}y\)</td><td>exists for every \(\lambda&gt;0\), including \(p&gt;n\)</td></tr>
+<tr><td>Invertibility</td><td>\(v^{\top}(X^{\top}X+\lambda I)v=\|Xv\|^{2}+\lambda\|v\|^{2}&gt;0\)</td><td>positive definite, so no zero eigenvalue</td></tr>
+<tr><td>Eigen form</td><td>\(\hat\beta^{\text{ridge}}=\sum_j\frac{c_j}{d_j^{2}+\lambda}v_j\), \(c_j=v_j^{\top}X^{\top}y\)</td><td>shrinkage factor \(d_j^{2}/(d_j^{2}+\lambda)\)</td></tr>
+<tr><td>Ridge MSE</td><td>\(\sum_j\frac{\lambda^{2}b_j^{2}+\sigma^{2}d_j^{2}}{(d_j^{2}+\lambda)^{2}}\), \(b_j=v_j^{\top}\beta\)</td><td>minimised at \(\lambda^{*}=\sigma^{2}/b^{2}\) in one direction</td></tr>
+<tr><td>Lasso objective</td><td>\(\|y-X\beta\|^{2}+\lambda\|\beta\|_1\)</td><td>convex, not differentiable at zero</td></tr>
+<tr><td>Soft-thresholding</td><td>\(\hat\beta_j=S(\hat\beta_j^{\text{OLS}},\lambda/(2s))\), \(S(z,\gamma)=\operatorname{sign}(z)\max(|z|-\gamma,0)\)</td><td>orthogonal design with \(x_j^{\top}x_j=s\)</td></tr>
+<tr><td>Elastic net</td><td>\(\lambda\bigl(\alpha\|\beta\|_1+(1-\alpha)\|\beta\|_2^{2}\bigr)\)</td><td>orthogonal case: \(S(x_j^{\top}y,\lambda\alpha/2)/(s+\lambda(1-\alpha))\)</td></tr>
+<tr><td>\(K\)-fold CV</td><td>\(\mathrm{CV}(\lambda)=\frac1K\sum_k e_k(\lambda)\)</td><td>the whole pipeline refitted per fold</td></tr>
+<tr><td>Standard error</td><td>\(\operatorname{se}=\operatorname{sd}\{e_k\}/\sqrt{K}\)</td><td>across folds, at the chosen \(\lambda\)</td></tr>
+<tr><td>One-standard-error rule</td><td>largest \(\lambda\) with \(\mathrm{CV}(\lambda)\le \mathrm{CV}(\lambda_{\min})+\operatorname{se}\)</td><td>a deliberate bias towards simplicity</td></tr>
+<tr><td>scikit-learn mapping</td><td><code>Ridge(alpha)</code>\(=\lambda\); <code>Lasso(alpha)</code>\(=\lambda/(2n)\)</td><td>different objective scalings</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>A penalised regression answers a prediction question and should be described in those terms. The coefficients are shrunk, so they understate magnitudes; the amount of understatement depends on \(\lambda\), which was chosen by a procedure with its own sampling variability; and in the collinear case the split of a shared effect between correlated predictors is close to arbitrary. Reporting a ridge or lasso coefficient with a conventional standard error is therefore not meaningful, because the usual formula assumes an unbiased estimator and no selection step. Valid inference after penalisation exists &mdash; the debiased lasso and the double-selection estimator &mdash; and it is a separate topic taken up in <a href="lesson-05-ml-for-economic-analysis.html">lesson 5</a>.</p>
+<p>Three further limitations deserve a line each. Cross-validation assumes exchangeable observations, so it is wrong for time series unless the folds respect chronology, and wrong for clustered data unless the folds respect the clusters &mdash; and in both cases the error is optimistic, which is the dangerous direction. The choice between ridge and lasso encodes an assumption about the world (dense small effects against a few large ones) that the data can test only weakly at economic sample sizes, so a claim that "the lasso showed the model is sparse" is usually a claim about the method rather than the world. And the entire apparatus optimises average squared error, which weights a large error sixteen times a small one; where the cost of an error is asymmetric, or where the interest is in the tail rather than the mean, a different loss is needed, and the target changes with it as <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a> showed.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Derive the ridge estimator from first principles. (a) Write the penalised objective in matrix form and expand it. (b) Differentiate and obtain the ridge normal equation, naming the two matrix-calculus rules used. (c) Prove that \(X^{\top}X+\lambda I\) is invertible for every \(\lambda&gt;0\), with no assumption on the rank of \(X\). (d) Show that the objective is strictly convex, and say what that adds to (c).</li>
+<li>A design has \(X^{\top}X=\begin{pmatrix}8&amp;6\\6&amp;8\end{pmatrix}\) and \(X^{\top}y=\begin{pmatrix}14\\10\end{pmatrix}\). (a) Compute \(\hat\beta^{\text{OLS}}\). (b) Compute \(\hat\beta^{\text{ridge}}\) at \(\lambda=2\) and \(\lambda=6\). (c) Diagonalise \(X^{\top}X\) and reproduce the \(\lambda=2\) answer through the shrinkage factors. (d) Comment on the sign of the second coefficient.</li>
+<li>An orthogonal design has \(x_j^{\top}x_j=8\) for both columns, \(x_1^{\top}y=12\) and \(x_2^{\top}y=3\). (a) Compute the OLS estimates. (b) Compute the lasso solution at \(\lambda=4\) and \(\lambda=8\), stating the threshold each time. (c) Compute the ridge solution at \(\lambda=8\). (d) Explain, using the two formulas, why one method produces an exact zero and the other does not.</li>
+<li>Using the six-observation dataset of the lesson (\(x=(-3,-2,-1,1,2,3)\), \(y=(-1,-2,-3,1,2,3)\), three folds in order): (a) compute \(\mathrm{CV}(8)\) fold by fold, showing every \(\hat\beta\) and every squared error. (b) The lesson found \(\mathrm{CV}(4)=1.790192\) with fold errors \(1.440443\), \(2.777778\), \(1.152355\). Apply the one-standard-error rule to the full table and state the chosen \(\lambda\). (c) Explain why the rule chooses a much larger penalty than the minimum does.</li>
+<li>An analyst standardises all 500 predictors and selects the 20 most correlated with the outcome using the complete dataset of 200 observations, then runs 10-fold cross-validation of a ridge regression on those 20 and reports the resulting error. (a) Name the defect and the mistake-pattern id. (b) State the direction of the bias and the mechanism. (c) Describe the corrected procedure precisely. (d) Design a one-line test that would reveal the defect without knowing the true model.</li>
+<li>For the orthogonal design of question 3 with \(s=10\), \(x_1^{\top}y=21\) and \(x_2^{\top}y=3\): (a) derive the elastic-net solution in the orthogonal case from the one-dimensional objective. (b) Evaluate it at \(\lambda=10\), \(\alpha=0.5\). (c) Compare with pure lasso and pure ridge at \(\lambda=10\). (d) State the situation in which you would prefer the elastic net, and why.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(Q(\beta)=(y-X\beta)^{\top}(y-X\beta)+\lambda\beta^{\top}\beta\). Expanding the first product gives \(y^{\top}y-\beta^{\top}X^{\top}y-y^{\top}X\beta+\beta^{\top}X^{\top}X\beta\); the two middle terms are scalars and each is the transpose of the other, so they are equal and combine to \(-2\beta^{\top}X^{\top}y\). Hence \(Q(\beta)=y^{\top}y-2\beta^{\top}X^{\top}y+\beta^{\top}(X^{\top}X+\lambda I)\beta\).</p>
+<p><em>(b)</em> The rules are \(\partial(\beta^{\top}a)/\partial\beta=a\) for a constant vector \(a\), and \(\partial(\beta^{\top}A\beta)/\partial\beta=2A\beta\) for symmetric \(A\). Applying them, \(\partial Q/\partial\beta=-2X^{\top}y+2(X^{\top}X+\lambda I)\beta\), and setting this to zero gives \((X^{\top}X+\lambda I)\beta=X^{\top}y\).</p>
+<p><em>(c)</em> Let \(v\neq0\). Then \(v^{\top}(X^{\top}X+\lambda I)v=(Xv)^{\top}(Xv)+\lambda v^{\top}v=\|Xv\|^{2}+\lambda\|v\|^{2}\). The first term is non-negative as a sum of squares; the second is strictly positive because \(\lambda&gt;0\) and \(v\neq0\). So the quadratic form is strictly positive for every non-zero \(v\), which is positive definiteness. If the matrix had a zero eigenvalue with eigenvector \(u\neq0\) then \(u^{\top}(X^{\top}X+\lambda I)u=0\), contradicting that. With no zero eigenvalue the determinant is non-zero and the inverse exists. Nothing in the argument used the rank of \(X\), so it holds when \(p&gt;n\) and when columns are exactly collinear.</p>
+<p><em>(d)</em> The Hessian is \(\partial^{2}Q/\partial\beta\partial\beta^{\top}=2(X^{\top}X+\lambda I)\), positive definite by the same computation, so \(Q\) is strictly convex. Part (c) shows a stationary point exists and is unique as a solution of a linear system; strict convexity upgrades that to "the unique global minimum", ruling out saddle points and other stationary points. Together they say the ridge problem is always well posed for \(\lambda&gt;0\).</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> The determinant is \(8\times8-6\times6=64-36=28\), so the inverse is \(\frac{1}{28}\begin{pmatrix}8&amp;-6\\-6&amp;8\end{pmatrix}\) and</p>
+<p>\(\hat\beta^{\text{OLS}}=\frac{1}{28}\begin{pmatrix}8(14)-6(10)\\-6(14)+8(10)\end{pmatrix}=\frac{1}{28}\begin{pmatrix}112-60\\-84+80\end{pmatrix}=\frac{1}{28}\begin{pmatrix}52\\-4\end{pmatrix}=\begin{pmatrix}1.857143\\-0.142857\end{pmatrix}.\)</p>
+<p><em>(b)</em> At \(\lambda=2\): the matrix is \(\begin{pmatrix}10&amp;6\\6&amp;10\end{pmatrix}\), determinant \(100-36=64\), so \(\hat\beta=\frac{1}{64}\begin{pmatrix}10(14)-6(10)\\-6(14)+10(10)\end{pmatrix}=\frac{1}{64}\begin{pmatrix}80\\16\end{pmatrix}=\begin{pmatrix}1.25\\0.25\end{pmatrix}\).</p>
+<p>At \(\lambda=6\): the matrix is \(\begin{pmatrix}14&amp;6\\6&amp;14\end{pmatrix}\), determinant \(196-36=160\), so \(\hat\beta=\frac{1}{160}\begin{pmatrix}196-60\\-84+140\end{pmatrix}=\frac{1}{160}\begin{pmatrix}136\\56\end{pmatrix}=\begin{pmatrix}0.85\\0.35\end{pmatrix}\).</p>
+<p><em>(c)</em> For \(\begin{pmatrix}a&amp;b\\b&amp;a\end{pmatrix}\) the eigenvalues are \(a\pm b\), here \(14\) along \(v_1=(1,1)/\sqrt2\) and \(2\) along \(v_2=(1,-1)/\sqrt2\). The coordinates of \(X^{\top}y=(14,10)\) are \(c_1=(14+10)/\sqrt2=24/\sqrt2=16.970563\) and \(c_2=(14-10)/\sqrt2=4/\sqrt2=2.828427\). At \(\lambda=2\),</p>
+<p>\(\hat\beta=\frac{c_1}{14+2}v_1+\frac{c_2}{2+2}v_2=\frac{24}{16\cdot2}(1,1)+\frac{4}{4\cdot2}(1,-1)=(0.75,0.75)+(0.5,-0.5)=(1.25,0.25)\), matching (b). The shrinkage factors are \(14/16=0.875\) and \(2/4=0.5\).</p>
+<p><em>(d)</em> The OLS second coefficient is negative (\(-0.142857\)) and the ridge one at \(\lambda=2\) is positive (\(+0.25\)). This is collinearity at work: with predictors correlated at \(6/8=0.75\), OLS achieves its fit by loading heavily on the first variable and compensating with a small negative coefficient on the second, and that split is determined almost entirely by the weak eigen-direction. Shrinking that direction by half moves the pair towards each other and flips the sign. A coefficient whose sign depends on the penalty is not evidence about the direction of any effect, which is the practical warning.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> \(\hat\beta_j^{\text{OLS}}=x_j^{\top}y/s\), so \(\hat\beta_1=12/8=1.5\) and \(\hat\beta_2=3/8=0.375\).</p>
+<p><em>(b)</em> The threshold is \(\lambda/(2s)\). At \(\lambda=4\) it is \(4/16=0.25\), so \(\hat\beta^{\text{lasso}}=(1.5-0.25,\ 0.375-0.25)=(1.25,\ 0.125)\). At \(\lambda=8\) it is \(8/16=0.5\), so the first becomes \(1.5-0.5=1.0\) and the second is \(\max(0.375-0.5,0)=0\): the second predictor is dropped.</p>
+<p><em>(c)</em> \(\hat\beta^{\text{ridge}}_j=x_j^{\top}y/(s+\lambda)=(12/16,\ 3/16)=(0.75,\ 0.1875)\).</p>
+<p><em>(d)</em> Ridge multiplies each OLS estimate by \(s/(s+\lambda)\), a factor strictly between 0 and 1, so a non-zero estimate stays non-zero for every finite \(\lambda\). The lasso subtracts a fixed amount \(\lambda/(2s)\) and truncates at zero, so any estimate smaller in magnitude than the threshold is set exactly to zero. The difference traces back to the penalties themselves: the derivative of \(\lambda\beta^{2}\) is \(2\lambda\beta\), which vanishes as \(\beta\to0\) so the penalty stops resisting near zero, whereas the subdifferential of \(\lambda|\beta|\) at zero is the whole interval \([-\lambda,\lambda]\), so the resistance is undiminished and a small gradient cannot escape it.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> Fold 1 holds out \((-3,-1),(-2,-2)\); training rows give \(\sum x^{2}=15\), \(\sum xy=17\), so \(\hat\beta=17/(15+8)=17/23=0.739130\). Predictions \(-2.217391\) and \(-1.478261\); errors \(-1+2.217391=1.217391\) and \(-2+1.478261=-0.521739\); squared errors \(1.482042\) and \(0.272212\); fold mean \(0.877127\).</p>
+<p>Fold 2 holds out \((-1,-3),(1,1)\); \(\sum x^{2}=26\), \(\sum xy=20\), so \(\hat\beta=20/34=0.588235\). Predictions \(-0.588235\) and \(0.588235\); squared errors \((-3+0.588235)^{2}=5.816609\) and \((1-0.588235)^{2}=0.169550\); fold mean \(2.993080\).</p>
+<p>Fold 3 holds out \((2,2),(3,3)\); \(\sum x^{2}=15\), \(\sum xy=11\), so \(\hat\beta=11/23=0.478261\). Predictions \(0.956522\) and \(1.434783\); squared errors \(1.088847\) and \(2.449905\); fold mean \(1.769376\).</p>
+<p>\(\mathrm{CV}(8)=(0.877127+2.993080+1.769376)/3=5.639583/3=1.879861\).</p>
+<p><em>(b)</em> The minimum is at \(\lambda=4\) with \(\mathrm{CV}=1.790192\). The fold errors there have mean \(1.790192\) and sample standard deviation</p>
+<p>\(\operatorname{sd}=\sqrt{\bigl[(-0.349749)^{2}+(0.987586)^{2}+(-0.637837)^{2}\bigr]/2}=\sqrt{1.504487/2}=\sqrt{0.752244}=0.867320\),</p>
+<p>so \(\operatorname{se}=0.867320/\sqrt3=0.500747\) and the ceiling is \(1.790192+0.500747=2.290939\). From the table, \(\mathrm{CV}(16)=2.214512\le2.290939\) but \(\mathrm{CV}(32)=2.790519&gt;2.290939\), so the one-standard-error choice is \(\lambda=16\).</p>
+<p><em>(c)</em> Because the cross-validation curve is nearly flat over a wide range while the fold-to-fold disagreement is large: at \(\lambda=4\) the three folds report 1.44, 2.78 and 1.15, a spread far bigger than the difference between \(\mathrm{CV}(4)\) and \(\mathrm{CV}(16)\). When the differences along the curve are small relative to the uncertainty in the curve itself, the minimum is not reliably distinguishable from its neighbours, and the rule breaks the tie in favour of the more heavily shrunk &mdash; more stable &mdash; model.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Leakage through variable screening: the selection step used the outcome values of every observation, including those later held out as validation rows in each fold. Mistake-pattern id: <code>data-leakage</code>.</p>
+<p><em>(b)</em> The reported error is biased <em>downwards</em> &mdash; the model looks better than it is. The mechanism is that with 500 candidates and 200 observations, some predictors correlate with the outcome by chance alone; screening on the full dataset guarantees that those chance correlations, including the part of them driven by the validation rows, are the ones retained. Each fold's validation observations therefore helped choose the model they are supposed to be testing. The lesson's demonstration on data with no signal at all reported 0.3597 against a true 0.7660, less than half.</p>
+<p><em>(c)</em> Move the screening inside the fold. For each fold \(k\): take only the training rows; compute means and standard deviations there and standardise; compute the correlations there and select the 20 predictors; fit the ridge on those 20; apply the same standardisation and the same 20 columns to the held-out rows; score. The 20 selected variables will differ across folds, and that variation is part of what is being evaluated &mdash; the object under test is the whole procedure, not one fixed set of variables.</p>
+<p><em>(d)</em> Permute the outcome vector at random, breaking any relationship with the predictors, and rerun the identical pipeline. A correct procedure then reports a cross-validated mean squared error at the level of \(\operatorname{Var}(y)\) or slightly above it; a leaked one reports materially less. The test needs no knowledge of the true model and takes one line to run.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> On an orthogonal design the objective separates. For coordinate \(j\), dropping constants,</p>
+<p>\(g(\beta_j)=s\beta_j^{2}-2\beta_j\,x_j^{\top}y+\lambda(1-\alpha)\beta_j^{2}+\lambda\alpha|\beta_j|=\bigl(s+\lambda(1-\alpha)\bigr)\beta_j^{2}-2\beta_j\,x_j^{\top}y+\lambda\alpha|\beta_j|\).</p>
+<p>For \(\beta_j&gt;0\), differentiating gives \(2\bigl(s+\lambda(1-\alpha)\bigr)\beta_j-2x_j^{\top}y+\lambda\alpha=0\), so \(\beta_j=\bigl(x_j^{\top}y-\lambda\alpha/2\bigr)/\bigl(s+\lambda(1-\alpha)\bigr)\); the mirror argument covers \(\beta_j&lt;0\); and zero is optimal when \(|x_j^{\top}y|\le\lambda\alpha/2\), by the same subdifferential condition as the lasso. Collecting,</p>
+<p>\(\hat\beta_j^{\text{enet}}=\dfrac{S\bigl(x_j^{\top}y,\ \lambda\alpha/2\bigr)}{s+\lambda(1-\alpha)}\).</p>
+<p><em>(b)</em> With \(s=10\), \(\lambda=10\), \(\alpha=0.5\): the threshold is \(\lambda\alpha/2=2.5\) and the denominator is \(10+10(0.5)=15\). Then \(\hat\beta_1=(21-2.5)/15=18.5/15=1.233333\) and \(\hat\beta_2=(3-2.5)/15=0.5/15=0.033333\).</p>
+<p><em>(c)</em> Pure lasso at \(\lambda=10\) has threshold \(\lambda/(2s)=0.5\) applied to the OLS estimates \((2.1,0.3)\), giving \((1.6,\ 0)\). Pure ridge at \(\lambda=10\) gives \((21/20,\ 3/20)=(1.05,\ 0.15)\). The elastic net sits between them: it thresholds, so a weak enough predictor would be removed, but the extra quadratic term both shrinks more and keeps the second predictor alive here at \(0.033333\).</p>
+<p><em>(d)</em> When predictors are numerous <em>and</em> arrive in correlated groups &mdash; several measures of firm size, a set of lags of one series, sector dummies. The lasso in that situation selects one member of the group nearly at random and zeroes the rest, so the selected set changes when the sample changes. The ridge component of the elastic net gives correlated predictors similar coefficients, so the group survives or dies together, which makes the answer both more stable under resampling and easier to describe. The elastic net is also the choice when \(p&gt;n\), because the lasso alone cannot select more than \(n\) variables.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-machine-learning" data-subject="machine-learning">
+<script type="application/json">
+{
+  "id": "y2-machine-learning-l02-check",
+  "title": "Confidence check: ridge, lasso and cross-validation",
+  "questions": [
+    { "type": "numeric",
+      "q": "A two-predictor design has \\(X^{\\top}X\\) with diagonal entries 10 and 10 and off-diagonal entry 9, and \\(X^{\\top}y=(21,\\,20)^{\\top}\\). Compute the FIRST ridge coefficient at \\(\\lambda=1\\), to 4 decimal places.",
+      "answer": 1.275, "tolerance": 0.002,
+      "pattern": "algebra-slip",
+      "explain": "Add \\(\\lambda\\) to each diagonal entry, giving diagonal 11 and 11 with off-diagonal 9, whose determinant is \\(11\\times11-9\\times9=121-81=40\\). Then \\(\\hat\\beta=\\frac{1}{40}\\bigl(11(21)-9(20),\\ -9(21)+11(20)\\bigr)=\\frac{1}{40}(51,\\,31)=(1.275,\\ 0.775)\\). The OLS value is 1.578947, so the first coefficient has shrunk while the second ROSE from 0.578947 to 0.775 — under collinearity it is the coefficient vector's norm that falls, not each coefficient." },
+    { "type": "mc",
+      "q": "Why is \\(X^{\\top}X+\\lambda I\\) invertible for every \\(\\lambda>0\\), even when \\(X\\) has more columns than rows?",
+      "choices": ["Because \\(v^{\\top}(X^{\\top}X+\\lambda I)v=\\|Xv\\|^{2}+\\lambda\\|v\\|^{2}>0\\) for every \\(v\\neq0\\), so the matrix is positive definite and has no zero eigenvalue",
+                  "Because \\(X^{\\top}X\\) is always invertible and adding \\(\\lambda I\\) cannot change that",
+                  "Because \\(\\lambda I\\) is invertible and the sum of invertible matrices is invertible",
+                  "Because the columns of \\(X\\) are standardised, which guarantees full rank"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "algebra-slip", "conditions-ignored"],
+      "explain": "The quadratic form splits into a sum of squares \\(\\|Xv\\|^{2}\\ge0\\) and a strictly positive term \\(\\lambda\\|v\\|^{2}\\), so it is positive for every non-zero \\(v\\); a positive-definite matrix cannot have a zero eigenvalue and so has non-zero determinant. \\(X^{\\top}X\\) is NOT always invertible — it is singular whenever \\(p>n\\) or the columns are collinear, which is exactly the case ridge was invented for. The sum of invertible matrices need not be invertible (\\(I+(-I)=0\\)), and standardisation rescales columns without changing rank." },
+    { "type": "numeric",
+      "q": "An orthogonal design has \\(x_j^{\\top}x_j=10\\) for both columns, \\(x_1^{\\top}y=21\\) and \\(x_2^{\\top}y=3\\). Compute the SECOND lasso coefficient at \\(\\lambda=6\\).",
+      "answer": 0.0, "tolerance": 0.001,
+      "pattern": "notation-misread",
+      "explain": "The OLS estimates are \\(21/10=2.1\\) and \\(3/10=0.3\\). The soft-threshold is \\(\\lambda/(2s)=6/20=0.3\\), so the second coefficient is \\(\\max(0.3-0.3,\\,0)=0\\) exactly, and the first is \\(2.1-0.3=1.8\\). Ridge at the same \\(\\lambda\\) would give \\(3/16=0.1875\\), which is small but never zero: ridge multiplies by \\(s/(s+\\lambda)\\) while the lasso subtracts a fixed amount and truncates." },
+    { "type": "mc",
+      "q": "On 60 observations of pure noise with 1,500 noise predictors, screening the 10 most correlated predictors ONCE on all the data and then cross-validating gave a CV mean squared error of 0.3597; repeating the screening inside each fold gave 0.9622. The variance of \\(y\\) is 0.7660. What is the correct reading?",
+      "choices": ["The first figure is leakage: the held-out rows helped choose the predictors, so 0.3597 is not an out-of-sample estimate; 0.9622 is correct and exceeds \\(\\operatorname{Var}(y)\\) because ten useless regressors were fitted",
+                  "The first pipeline found real signal that the second one missed",
+                  "The second figure is wrong, since no honest error can exceed the variance of \\(y\\)",
+                  "The difference shows that 10-fold cross-validation is unreliable and leave-one-out should be used"],
+      "answer": 0,
+      "patterns": [null, "data-leakage", "notation-misread", "conditions-ignored"],
+      "explain": "There is no signal to find by construction, so any figure below \\(\\operatorname{Var}(y)=0.7660\\) must be an artefact. Screening on the full dataset lets each fold's validation rows influence which predictors the model may use, so those rows are no longer out-of-sample with respect to the procedure. Fitting ten useless regressors costs variance, so an honest error slightly ABOVE \\(\\operatorname{Var}(y)\\) is exactly what is expected. The fault is the pipeline, not the number of folds." },
+    { "type": "mc",
+      "q": "A 10-fold cross-validation curve is minimised at \\(\\lambda_{\\min}\\) with \\(\\mathrm{CV}=2.3343\\) and \\(\\operatorname{se}=0.2039\\). Which statement is correct?",
+      "choices": ["Report the one-standard-error choice — the largest \\(\\lambda\\) with \\(\\mathrm{CV}\\le2.5382\\) — and obtain the performance figure from a held-out test set or nested cross-validation, since 2.3343 is a minimum over noisy estimates and is optimistic",
+                  "Report 2.3343 as the model's expected mean squared error, since cross-validation is by construction out of sample",
+                  "Choose \\(\\lambda_{\\min}\\) always, because any larger \\(\\lambda\\) increases bias for no benefit",
+                  "The standard error is irrelevant once the minimum has been located"],
+      "answer": 0,
+      "patterns": [null, "data-leakage", "conditions-ignored", "notation-misread"],
+      "explain": "Each \\(\\mathrm{CV}(\\lambda)\\) is out of sample, but the MINIMUM over a grid of noisy estimates is biased downwards, exactly as the smallest of several noisy numbers is. In the lesson's pipeline the minimum understated the honest test RMSE by 0.0292, and nested cross-validation (2.4313) landed within 0.002 of the true test figure (2.4244). The one-standard-error ceiling here is \\(2.3343+0.2039=2.5382\\), and the more heavily penalised model within it was better on the test set, so a larger \\(\\lambda\\) is not automatically worse." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Ridge minimises the residual sum of squares plus \(\lambda\) times the squared norm of the coefficients. Differentiating gives \((X^{\top}X+\lambda I)\beta=X^{\top}y\), and that matrix is always invertible for positive \(\lambda\) because \(v^{\top}(X^{\top}X+\lambda I)v=\|Xv\|^{2}+\lambda\|v\|^{2}\), which is strictly positive for any non-zero \(v\) &mdash; so ridge is defined even when there are more variables than observations, where least squares is not. The useful way to read it is in the eigenbasis of \(X^{\top}X\): ridge multiplies the least-squares coordinate along eigenvector \(j\) by \(d_j^{2}/(d_j^{2}+\lambda)\), so it barely touches directions the data explores and heavily shrinks the collinear ones. On a small design I use, the eigenvalues are 19 and 1, so at \(\lambda=1\) the shrinkage factors are 0.95 and 0.5 &mdash; the penalty goes almost entirely where the instability is. The lasso replaces the squared norm with the absolute norm. On an orthogonal design you can solve it in closed form and get soft-thresholding: subtract \(\lambda/2s\) from each least-squares estimate and truncate at zero. That is where sparsity comes from &mdash; the subdifferential of the absolute value at zero is a whole interval, so a small gradient cannot escape it &mdash; and geometrically it is the corners of the \(\ell_1\) ball sitting on the axes. Two practical points I would emphasise. Standardise first, because the penalty is not unit-free. And cross-validate the whole pipeline inside each fold, not only the final fit: I can show a case with 60 observations of pure noise where screening variables once on the full dataset gives a cross-validated error of 0.36 against a true error of 0.77. Finally, the minimum of a cross-validation curve is not a performance estimate &mdash; it is a minimum over noisy numbers &mdash; so I report the one-standard-error choice and get the headline figure from a test set or from nested cross-validation."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.statlearning.com/" target="_blank" rel="noopener">An Introduction to Statistical Learning (ISLP)</a> &mdash; free PDF; chapter 6 covers ridge, lasso and cross-validation at exactly this level, with the constraint-region picture drawn properly.</li>
+<li><a href="https://hastie.su.domains/ElemStatLearn/" target="_blank" rel="noopener">The Elements of Statistical Learning</a> &mdash; free PDF; section 3.4 has the eigen-decomposition reading of ridge and the lasso path, and section 7.10.2 is the source of the leakage demonstration reproduced here.</li>
+<li><a href="https://scikit-learn.org/stable/" target="_blank" rel="noopener">scikit-learn user guide</a> &mdash; the linear-models and cross-validation pages document the exact objective each estimator minimises, which is what the <code>alpha</code> mapping above depends on.</li>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> &mdash; for the unpenalised baseline and the multicollinearity diagnostics that motivate reaching for a penalty.</li>
+<li><a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> &mdash; free book; its matrix-decomposition and vector-calculus chapters supply the spectral theorem and the derivative rules used in the derivation.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#uk-housing">UK housing hedonic pricing</a> project is a natural home for this material: many correlated property characteristics, a continuous outcome, and a genuine question about which features earn their place. The <a href="../../../projects.html#credit-risk">credit-risk scorecard</a> project applies the same penalties to the classification setting of <a href="lesson-03-classification-metrics.html">lesson 3</a>, where the pipeline discipline matters most because the outcome is rare and the temptation to peek is greatest.</p>
+
+<h2>Next action</h2>
+<p>Continue to <a href="lesson-03-classification-metrics.html">lesson 3, classification: logistic regression and honest evaluation</a>, which repeats this lesson's structure for a categorical outcome &mdash; a new loss, a new estimator with no closed form, and a family of evaluation measures in place of squared error. Previous lesson: <a href="lesson-01-learning-problem-bias-variance.html">the learning problem and the bias&ndash;variance trade-off</a>. The <a href="../machine-learning.html">module hub</a> holds the topic checklist, the formula sheet, the problem set and the module quizzes. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>linear-algebra</strong> and <strong>statistics</strong> blocks.</p>
+
+<p><button class="btn" data-lesson-complete="y2-machine-learning-l02">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time-series foundations: stationarity, ergodicity and dependence — EFDS Companion</title>
+<meta name="description" content="Why independent sampling fails for ordered data; the stochastic process defined; strict versus weak (covariance) stationarity; the autocovariance function, the ACF and the PACF with their sample estimators and Bartlett bands; ergodicity as the licence to learn a process from one path, with the variance of the sample mean derived and a proof sketch of the ergodic theorem; white noise contrasted with independence using an ARCH example; the random walk with Var(y_t) = t sigma-squared derived; a classification of the series a research desk actually holds; and a Python lab that simulates white noise, an AR(1) and a random walk and prints their correlograms.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-2/lesson-01-time-series-foundations" data-page-title="Time-series foundations" data-crumbs="EFDS Year 2|year2.html;Econometrics 2|content/year-2/econometrics-2.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Time-series foundations: stationarity, ergodicity and dependence</h1>
+
+<h2>Learning objective</h2>
+<p>Be able to say precisely what changes when data arrive in time order, and what has to be true before any estimate computed from a single history means anything. You will define a stochastic process and distinguish strict from weak (covariance) stationarity; define the autocovariance function, the autocorrelation function (ACF) and the partial autocorrelation function (PACF), write down their sample estimators and compute a correlogram by hand; derive the variance of a sample mean under serial dependence and read from it the "effective sample size" that dependence leaves you; state ergodicity, see why it is a separate requirement from stationarity, and follow a proof sketch that stationarity plus decaying autocovariances delivers a law of large numbers; distinguish white noise from independence with a volatility example in which the series is uncorrelated but far from unpredictable; and derive \(\operatorname{Var}(y_t\mid y_0)=t\sigma^{2}\) for the random walk, the canonical non-stationary process against which everything later in the module is tested.</p>
+
+<div class="box connect">
+<p><strong>This is the module's first lesson and its foundation.</strong> Everything in <a href="lesson-02-ar-ma-arma-box-jenkins.html">lesson 2</a> (AR, MA and ARMA models) presumes the stationarity language built here; <a href="lesson-03-inference-under-dependence.html">lesson 3</a> turns the variance calculation below into a correction for standard errors; <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a> is entirely about what to do when the random walk of this lesson is what you are holding; and <a href="lesson-05-forecasting-evaluation.html">lesson 5</a> can only promise that forecast errors settle down because stationarity guarantees it.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> and leans on <strong>statistics</strong> and <strong>probability</strong>. The estimator language — bias, variance, consistency — is from <a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Statistical Inference lesson 2</a>, and the law of large numbers you are about to see rebuilt for dependent data is the independent-sampling version from <a href="../../year-1/probability-and-statistics/lesson-04-sampling-lln-clt.html">Probability and Statistics lesson 4</a>. Covariance and the variance of a sum come from <a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Probability and Statistics lesson 3</a>. Nothing here re-derives ordinary least squares: <a href="../econometrics-1.html">Econometrics 1</a> owns that, and this module borrows it intact.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Econometrics 1 was built on an assumption you may not have noticed being used: observations are independent draws. Every standard error in that module, every t-statistic, every claim that an estimator converges, rested on it. Financial and macroeconomic data do not satisfy it. Today's FTSE 100 level tells you a great deal about tomorrow's. This quarter's unemployment rate is close to last quarter's. A month of high inflation is followed by another month of high inflation more often than not. The observations are not independent, they are one long dependent chain, and there is exactly one of them: a single realised history, not many parallel worlds.</p>
+<p>Two consequences run through the whole of Year 2 and Year 3. The first is a threat. Dependence breaks the arithmetic of precision: the calculation below shows that a persistent series with \(\varphi=0.9\) makes the usual formula for the variance of a sample mean understate the truth by a factor of about 18 in a sample of 200, so a reported standard error is roughly four times too small and every confidence interval built from it is roughly four times too narrow. That is not a rounding problem, it is the difference between a result and an artefact, and <a href="lesson-03-inference-under-dependence.html">lesson 3</a> is devoted to repairing it.</p>
+<p>The second is the opportunity. A series that remembers its own past can be forecast, and the memory is measurable: the autocorrelation function is a complete description of the linear memory of a stationary process. Forecasting an inflation series, deciding how many lags a volatility model needs, judging whether a trading signal has any persistence at all — each is a question about the ACF before it is a question about a model. The correlogram is the first thing an econometrician looks at and the last thing a careless one looks at.</p>
+<p>The third theme is more philosophical and is examined constantly. Statistics normally justifies itself by repetition: draw the sample again and again, and averages settle down. History does not repeat. The properties that rescue us are stationarity — the rules of the process do not change over time — and ergodicity — the process forgets, so widely separated stretches of one path behave like separate samples. Together they are the licence to treat one history as informative about the mechanism that produced it. Knowing that this licence is an assumption, and knowing exactly which assumption, separates someone who runs a time-series regression from someone who can defend one.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../econometrics-1.html">Econometrics 1</a> at level 2 or above — OLS mechanics, standard errors and t-tests are used without re-derivation. <a href="../econometrics-1/lesson-04-inference.html">Its lesson 4</a> is the inference baseline this module perturbs.</li>
+<li><a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Joint distributions, covariance and the variance of a sum</a> — the algebra of \(\operatorname{Var}(\sum_i a_iX_i)\) is used repeatedly below.</li>
+<li><a href="../../year-1/probability-and-statistics/lesson-04-sampling-lln-clt.html">The law of large numbers and the central limit theorem</a> under independent sampling — the results this lesson generalises.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Estimators and their properties</a> — consistency and mean-square convergence, which ergodicity is about to deliver in a new setting.</li>
+<li><a href="../../foundation-companion/python/lesson-01-numpy-vectorised-finance.html">NumPy for quantitative work</a> — the lab uses arrays, cumulative sums and a small recursion.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-2-l01"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Picture two data-collection exercises. In the first, you telephone 1,000 randomly chosen households and record each one's income. Knowing household 417's income tells you nothing about household 418's; the order of your list carries no information, and shuffling it changes nothing. In the second, you record the FTSE 100 closing level on 1,000 consecutive trading days. Now the order is the data. Day 418's level is almost the same as day 417's, and shuffling the list would destroy everything of interest.</p>
+<p>The uncomfortable consequence is that the second exercise contains far less information than its sample size suggests. If every day is nearly a copy of the day before, then 1,000 days of a very persistent series contain something closer to a few dozen genuinely new pieces of information. The formal version of that sentence — an <em>effective sample size</em> — is derived below, and for a series with a lag-one correlation of 0.9 the answer is that 200 observations do the work of about 11.</p>
+<p>Worse, the whole apparatus of sampling theory looks inapplicable. The usual story is: the data are one draw from a population; imagine drawing again; the spread of estimates over those imagined redraws is the sampling distribution. For a time series, redrawing means rerunning history, and history ran once. What licenses treating a single path as a sample at all?</p>
+<p>Two properties, and they are different. <strong>Stationarity</strong> says the rules do not change: whatever generates the series in 1995 also generates it in 2025, so the mean, the variance and the correlation between points a fixed distance apart are the same wherever you look. Without it, the early part of the sample and the late part are answering different questions, and pooling them estimates nothing in particular. <strong>Ergodicity</strong> says the process forgets: dependence between \(y_t\) and \(y_{t-k}\) dies away as \(k\) grows, so a long path is made of stretches that are almost unrelated to each other, and averaging along the path does the work that averaging across parallel worlds would have done.</p>
+<p>The two are genuinely separate, and the cleanest way to see it is a process that has one and not the other. Let \(a\) be a single draw from a standard normal — one draw, made once, at the beginning of time — and set \(y_t = a + \varepsilon_t\) with fresh noise each period. Every requirement of stationarity holds: the mean is 0 for all \(t\), the variance is 2 for all \(t\), and the covariance between any two dates is 1 regardless of how far apart they are. But that last fact is the problem. The memory never fades, and the time average of one path converges to \(a\), not to 0. Run the experiment in 400 parallel worlds and the path averages have a standard deviation of about 1 no matter how long you make the paths — the simulation below finds 1.03 at \(T=100\) and 1.02 at \(T=4{,}000\). Length buys nothing. A single history is uninformative about the population mean, forever.</p>
+<p>Finally, one distinction to hold onto from the beginning, because it is where quantitative finance lives. "Uncorrelated" is weaker than "independent". A series of asset returns can have an autocorrelation function that is flat zero at every lag — no linear predictability, consistent with an efficient market — while being emphatically not independent, because quiet periods and turbulent periods cluster. Squaring the returns reveals it at once. The simulation at the end of this lesson produces a series whose own ACF is within \(\pm0.01\) of zero at every lag while the ACF of its squares is 0.30 at lag 1. Anyone who reads a flat correlogram as "nothing to model here" has thrown away the entire volatility-modelling industry.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Stochastic process.</strong> A stochastic process \(\{y_t\}_{t\in\mathbb{Z}}\) is a collection of random variables indexed by time on a common probability space. A <em>realisation</em> (or <em>path</em>, or <em>trajectory</em>) is the sequence of values the process actually takes, \(y_1,\dots,y_T\). Data are one realisation; the process is the object of inference.</p>
+<p><strong>Strict stationarity.</strong> \(\{y_t\}\) is strictly stationary if for every \(k\geq1\), every set of dates \(t_1,\dots,t_k\) and every shift \(h\), the joint distribution of \((y_{t_1},\dots,y_{t_k})\) equals that of \((y_{t_1+h},\dots,y_{t_k+h})\). The whole probabilistic description is invariant to sliding the calendar.</p>
+<p><strong>Weak (covariance, second-order) stationarity.</strong> \(\{y_t\}\) is weakly stationary if</p>
+<p>(i) \(E[y_t]=\mu\) for all \(t\); (ii) \(\operatorname{Var}(y_t)=\gamma_0&lt;\infty\) for all \(t\); (iii) \(\operatorname{Cov}(y_t,y_{t-k})=\gamma_k\) depends on the lag \(k\) alone, never on \(t\).</p>
+<p><strong>Autocovariance and autocorrelation functions.</strong> \(\gamma_k=\operatorname{Cov}(y_t,y_{t-k})\) and \(\rho_k=\gamma_k/\gamma_0\). Both are symmetric, \(\gamma_{-k}=\gamma_k\), and \(\rho_0=1\), \(|\rho_k|\leq1\).</p>
+<p><strong>Partial autocorrelation.</strong> \(\phi_{kk}\) is the coefficient on \(y_{t-k}\) in the best linear predictor of \(y_t\) from \(y_{t-1},\dots,y_{t-k}\): the correlation between \(y_t\) and \(y_{t-k}\) once the linear influence of the intervening lags has been removed. By construction \(\phi_{11}=\rho_1\).</p>
+<p><strong>Sample estimators.</strong> With \(\bar{y}=\frac1T\sum_{t=1}^{T}y_t\),</p>
+$$\hat\gamma_k=\frac{1}{T}\sum_{t=k+1}^{T}(y_t-\bar{y})(y_{t-k}-\bar{y}),\qquad \hat\rho_k=\frac{\hat\gamma_k}{\hat\gamma_0}.$$
+<p>The divisor is \(T\) at every lag, not \(T-k\), even though only \(T-k\) products are summed. A plot of \(\hat\rho_k\) against \(k\) is a <strong>correlogram</strong>.</p>
+<p><strong>Bartlett band.</strong> If \(\{y_t\}\) is white noise then \(\hat\rho_k\) is approximately \(N(0,1/T)\) for each fixed \(k\), so sample autocorrelations outside \(\pm1.96/\sqrt{T}\) are individually significant at the 5% level.</p>
+<p><strong>White noise.</strong> \(\{\varepsilon_t\}\) with \(E[\varepsilon_t]=0\), \(\operatorname{Var}(\varepsilon_t)=\sigma^{2}\) for all \(t\), and \(\operatorname{Cov}(\varepsilon_t,\varepsilon_s)=0\) for \(t\neq s\). This requires zero <em>correlation</em>, not independence. Independent, identically distributed shocks with finite variance are white noise; the converse fails.</p>
+<p><strong>Ergodicity (for the mean).</strong> \(\{y_t\}\) is ergodic for the mean if \(\bar{y}\xrightarrow{p}\mu\) as \(T\to\infty\). A sufficient condition for a weakly stationary process is \(\gamma_k\to0\) as \(k\to\infty\); absolute summability \(\sum_{k=0}^{\infty}|\gamma_k|&lt;\infty\) is the condition usually assumed, and it also delivers a finite long-run variance.</p>
+<p><strong>Random walk.</strong> \(y_t=y_{t-1}+\varepsilon_t\), or with drift \(y_t=\delta+y_{t-1}+\varepsilon_t\). Substituting backwards, \(y_t=y_0+\delta t+\sum_{s=1}^{t}\varepsilon_s\), so \(E[y_t\mid y_0]=y_0+\delta t\) and \(\operatorname{Var}(y_t\mid y_0)=t\sigma^{2}\). Condition (ii) of weak stationarity fails: the variance grows without bound.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>The question that starts every time-series exercise is not "which model?" but "is this thing stationary, and if not, what do I hold instead?". Three signals decide it, and they should be read in this order.</p>
+<p><strong>Read the plot.</strong> A stationary series has a level it keeps returning to and a band of variation that does not widen with time. A non-stationary one wanders with no anchor, or trends, or fans out. Prices, indices, GDP levels, population, money stocks and cumulative anything are wanderers. Rates of change — returns, inflation, growth rates — and ratios and spreads are the usual candidates for stationarity. The single most reliable habit in this module is: <em>levels wander, differences behave</em>.</p>
+<p><strong>Read the correlogram.</strong> A stationary series has an ACF that dies away: geometric decay for an autoregression, a sharp cut-off for a moving average, oscillating decay for a cyclical process. A series with a unit root has a sample ACF that starts near 1 and comes down almost linearly, still above 0.95 at lag 8 in the simulation below. That near-flat, near-one correlogram is the signature to learn: it says "do not regress this on anything until you have differenced it or tested it properly", and <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a> supplies the test.</p>
+<p><strong>Ask what would break the rules.</strong> Stationarity is a statement about the process, and a plot cannot verify it. Ask whether the mechanism changed: a currency peg abandoned, an inflation-targeting regime adopted, a market microstructure reform, a pandemic. A structural break makes the mean or variance date-dependent, and the correct response is to model the break rather than to average across it. Ask, too, whether the memory could be permanent rather than decaying — the non-ergodic example above, or a series driven by a level that is itself drawn once and never revisited.</p>
+<p>Finally, if the answer to the stationarity question is "the level is not, the change is", say so explicitly and carry both objects forward. Most applied work in this module runs on a differenced or log-differenced series with the level kept in view for the cointegration question of lesson 4.</p>
+
+<h2>Formula / method — the stationarity triage</h2>
+<div class="box method">
+<ol>
+<li><strong>Plot the level</strong> against time. Look for a stable centre, a widening band, a trend, and any date where the character of the series changes.</li>
+<li><strong>Ask what the series is</strong>: a level, a rate of change, a ratio, a spread, a cumulative total. Levels and cumulative totals are non-stationary until shown otherwise.</li>
+<li><strong>Compute the sample mean</strong> \(\bar{y}\) and the deviations \(y_t-\bar{y}\); confirm the deviations sum to zero as an arithmetic audit.</li>
+<li><strong>Compute \(\hat\gamma_k\) for \(k=0,1,\dots,K\)</strong> with divisor \(T\) throughout, taking \(K\approx\min(20,T/4)\); then \(\hat\rho_k=\hat\gamma_k/\hat\gamma_0\).</li>
+<li><strong>Draw the correlogram</strong> with the band \(\pm1.96/\sqrt{T}\) and classify the shape: decay, cut-off, oscillation, or the near-one, near-linear decline of a unit root.</li>
+<li><strong>Compute the PACF</strong> alongside it — cut-off in the PACF with decay in the ACF is the autoregressive signature, and <a href="lesson-02-ar-ma-arma-box-jenkins.html">lesson 2</a> builds the full identification table.</li>
+<li><strong>Estimate the cost of dependence</strong> before quoting any standard error: the effective sample size is \(T_{\text{eff}} \approx T\big/\big(1+2\sum_{k\geq1}\rho_k\big)\), which for an AR(1) is \(T(1-\varphi)/(1+\varphi)\).</li>
+<li><strong>If non-stationary, transform</strong> — first difference, log-difference, or de-trend — and repeat steps 1 to 6 on the transformed series. Do not difference a series that was already stationary.</li>
+<li><strong>State the assumption you are relying on</strong> in words: which stretch of history you are treating as governed by one unchanging mechanism, and why the memory should be expected to decay.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A quarterly series of 400 observations has an AR(1)-like ACF with \(\rho_1=0.6\), \(\rho_k=0.6^{k}\). (a) Using \(T_{\text{eff}}=T(1-\varphi)/(1+\varphi)\), how many independent observations is the sample worth? (b) By what factor is a standard error computed with the independent-sampling formula too small? (c) One analyst reports the same figure from 400 quarters and another from 100 independent firms. Which estimate of a mean is more precise, other things equal?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(T_{\text{eff}}=400\times\dfrac{1-0.6}{1+0.6}=400\times\dfrac{0.4}{1.6}=400\times0.25=100\). Four hundred quarters carry about as much information about the mean as 100 independent draws.</p>
+<p>(b) Variances scale with \(1/T_{\text{eff}}\), so the true variance of \(\bar y\) is \(400/100=4\) times the naive one and the true standard error is \(\sqrt{4}=2\) times the naive one. Reporting the naive figure halves the standard error and halves the width of every confidence interval.</p>
+<p>(c) They are about equally precise: the dependent sample of 400 has been reduced to an effective 100. This is the practical content of the entire lesson — dependence is a tax on sample size, and the tax rate is set by the ACF.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — a correlogram computed by hand</h2>
+<p>Ten quarterly observations of an output-gap measure (percentage points) are recorded:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(t\)</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td></tr></thead>
+<tbody><tr><th>\(y_t\)</th><td>2.5</td><td>2.9</td><td>3.1</td><td>2.8</td><td>2.4</td><td>1.9</td><td>1.4</td><td>1.0</td><td>0.8</td><td>1.2</td></tr></tbody>
+</table>
+</div>
+<p><strong>(a) Compute \(\bar y\) and the deviations. (b) Compute \(\hat\gamma_0,\hat\gamma_1,\hat\gamma_2,\hat\gamma_3\). (c) Compute \(\hat\rho_1,\hat\rho_2,\hat\rho_3\). (d) Apply the Bartlett band and say what the sample does and does not establish. (e) Show what the divisor \(T-k\) would have done to \(\hat\rho_1\).</strong></p>
+<p><em>Step 1 — the mean and the deviations.</em> The values sum to \(2.5+2.9+3.1+2.8+2.4+1.9+1.4+1.0+0.8+1.2=20.0\), so</p>
+$$\bar{y}=\frac{20.0}{10}=2.0 .$$
+<p>The deviations \(d_t=y_t-\bar{y}\) are</p>
+$$0.5,\quad 0.9,\quad 1.1,\quad 0.8,\quad 0.4,\quad -0.1,\quad -0.6,\quad -1.0,\quad -1.2,\quad -0.8 ,$$
+<p>and they sum to zero — \(0.5+0.9+1.1+0.8+0.4=3.7\) and \(-0.1-0.6-1.0-1.2-0.8=-3.7\) — which is the arithmetic audit of step 3 of the method.</p>
+<p><em>Step 2 — the sums of squares and cross-products.</em> The squares are \(0.25, 0.81, 1.21, 0.64, 0.16, 0.01, 0.36, 1.00, 1.44, 0.64\), summing to</p>
+$$\sum_{t=1}^{10}d_t^{2}=6.52 .$$
+<p>For lag 1, multiply each deviation by its predecessor. The nine products are</p>
+$$0.45,\ 0.99,\ 0.88,\ 0.32,\ -0.04,\ 0.06,\ 0.60,\ 1.20,\ 0.96,\qquad \sum_{t=2}^{10}d_td_{t-1}=5.42 .$$
+<p>For lag 2, the eight products are</p>
+$$0.55,\ 0.72,\ 0.44,\ -0.08,\ -0.24,\ 0.10,\ 0.72,\ 0.80,\qquad \sum_{t=3}^{10}d_td_{t-2}=3.01 ,$$
+<p>and the seven lag-3 products sum to \(\sum_{t=4}^{10}d_td_{t-3}=0.37\).</p>
+<p><em>(b) The autocovariances.</em> Divide every one of them by \(T=10\):</p>
+$$\hat\gamma_0=\frac{6.52}{10}=0.652,\quad \hat\gamma_1=\frac{5.42}{10}=0.542,\quad \hat\gamma_2=\frac{3.01}{10}=0.301,\quad \hat\gamma_3=\frac{0.37}{10}=0.037 .$$
+<p><em>(c) The autocorrelations.</em> Because every autocovariance carries the same divisor, the ratios reduce to ratios of the raw sums:</p>
+$$\hat\rho_1=\frac{0.542}{0.652}=\frac{5.42}{6.52}=0.831288,\qquad \hat\rho_2=\frac{3.01}{6.52}=0.461656,\qquad \hat\rho_3=\frac{0.37}{6.52}=0.056748 ,$$
+<p>each to six decimal places. The shape is decay: strong at lag 1, roughly halved at lag 2, gone by lag 3. That is the pattern a stationary autoregression produces, and it is the pattern lesson 2 turns into a model.</p>
+<p><em>(d) The Bartlett band.</em> With \(T=10\),</p>
+$$\pm\frac{1.96}{\sqrt{10}}=\pm\frac{1.96}{3.162278}=\pm0.619806 .$$
+<p>Only \(\hat\rho_1=0.831\) lies outside it. The honest reading is therefore narrow: there is evidence of positive first-order dependence, and none at all about lags 2 and 3, whose estimates are well inside a band that a completely unpredictable series would routinely produce. Ten observations is a very short series, and the band is wide precisely to say so. Note also that the band is derived under the <em>white-noise</em> null; once you believe there is dependence at lag 1, the correct band at higher lags is wider still, which reinforces rather than weakens the caution.</p>
+<p><em>(e) The wrong divisor.</em> Suppose lag 1 had been computed as an average over the nine available products, \(\tilde\gamma_1=5.42/9=0.602222\). Dividing by the unchanged \(\hat\gamma_0=0.652\) gives</p>
+$$\tilde\rho_1=\frac{0.602222}{0.652}=0.923654 ,$$
+<p>an increase from 0.831 to 0.924 for no statistical reason. The \(T\) divisor is standard for two reasons: it shrinks the higher-lag estimates towards zero, where the evidence is thinnest, and it guarantees that the resulting matrix of estimated autocovariances is positive semi-definite — which matters, because several later procedures (Yule–Walker estimation in lesson 2, the HAC variance estimator in lesson 3) would return a negative variance if fed an inconsistent set of autocovariances.</p>
+
+<div class="full-only">
+<h2>Strict versus weak stationarity, and which one you need</h2>
+<p>Weak stationarity constrains two moments; strict stationarity constrains the entire joint distribution. The relationship between them has three parts, and each has a counterexample worth remembering.</p>
+<p><strong>Strict does not imply weak.</strong> Strict stationarity says nothing about whether moments exist. Independent draws from a Cauchy distribution are strictly stationary — every finite collection has the same joint law however it is shifted — but the Cauchy has no finite mean and no finite variance, so conditions (i) and (ii) of weak stationarity fail. Add the requirement \(E[y_t^{2}]&lt;\infty\) and strict stationarity does then imply weak stationarity, because a shift-invariant joint law forces shift-invariant moments wherever those moments exist.</p>
+<p><strong>Weak does not imply strict.</strong> Let \(u_t\sim N(0,1)\) for even \(t\) and \(v_t=(\chi^{2}_{1}-1)/\sqrt{2}\) for odd \(t\), all independent. Both variables have mean 0 and variance 1, so the process defined by taking \(u_t\) at even dates and \(v_t\) at odd dates has constant mean, constant variance and zero autocovariances at every lag: weakly stationary. It is not strictly stationary, because the marginal distribution at an even date is symmetric and the one at an odd date is skewed, so shifting the calendar by one period changes the law.</p>
+<p><strong>For Gaussian processes the two coincide.</strong> A multivariate normal distribution is completely determined by its mean vector and covariance matrix, so if those are shift-invariant then so is the whole joint law. This is why textbook treatments can be relaxed about the distinction: the workhorse models of this module are driven by Gaussian shocks, and under Gaussianity weak stationarity is strict stationarity.</p>
+<p><strong>Which one do you need?</strong> Almost everything in this module — the ACF, the ARMA class, forecasting by conditional expectation, HAC standard errors — is a statement about first and second moments, so weak stationarity is the working assumption, and it is the one to state when asked. Strict stationarity earns its keep in two places: proving limit theorems (the classical ergodic theorem is stated for strictly stationary processes), and in models where the interesting behaviour lives in higher moments, such as the volatility models the ARCH example below introduces. When an exam question says "stationary" without qualification in a second-moment context, it means weakly stationary.</p>
+<p>One more piece of vocabulary that will appear in reading. <strong>Mixing</strong> conditions strengthen ergodicity: they require not merely that covariances decay but that the dependence between the entire \(\sigma\)-fields generated by the distant past and the distant future decays, at a stated rate. Ergodicity is enough for a law of large numbers; mixing at a sufficient rate, plus moment conditions, is what delivers a central limit theorem for dependent data, and hence the asymptotic normality that <a href="lesson-03-inference-under-dependence.html">lesson 3</a> relies on when it builds HAC standard errors. You are not asked to verify mixing conditions; you are asked to know that "asymptotically valid inference for time series" is a promise underwritten by them.</p>
+
+<h2>Why dependence changes the arithmetic: the variance of a sample mean</h2>
+<p>Here is the calculation that quantifies everything said so far. Take a weakly stationary process with mean \(\mu\), variance \(\gamma_0\) and autocovariances \(\gamma_k\), and consider the sample mean of \(T\) consecutive observations.</p>
+<p><strong>Step 1 — write the variance of the sum as a double sum.</strong> For any random variables, the variance of a sum is the sum of all pairwise covariances (the diagonal terms being variances):</p>
+$$\operatorname{Var}\!\left(\sum_{t=1}^{T}y_t\right)=\sum_{t=1}^{T}\sum_{s=1}^{T}\operatorname{Cov}(y_t,y_s).$$
+<p><strong>Step 2 — use stationarity to replace each covariance by a \(\gamma\).</strong> Condition (iii) says \(\operatorname{Cov}(y_t,y_s)=\gamma_{|t-s|}\), which depends on the two dates only through their separation. So the double sum has \(T\) terms with \(|t-s|=0\), and for each \(k=1,\dots,T-1\) exactly \(2(T-k)\) terms with \(|t-s|=k\) (a factor of 2 because \(t-s=k\) and \(t-s=-k\) both occur, and \(T-k\) ordered pairs of each sign). Hence</p>
+$$\operatorname{Var}\!\left(\sum_{t=1}^{T}y_t\right)=T\gamma_0+2\sum_{k=1}^{T-1}(T-k)\,\gamma_k .$$
+<p><strong>Step 3 — divide by \(T^{2}\).</strong> Since \(\bar y=\frac1T\sum_t y_t\) and constants come out of a variance squared,</p>
+$$\operatorname{Var}(\bar y)=\frac{1}{T}\left[\gamma_0+2\sum_{k=1}^{T-1}\left(1-\frac{k}{T}\right)\gamma_k\right] = \frac{\gamma_0}{T}\left[1+2\sum_{k=1}^{T-1}\left(1-\frac{k}{T}\right)\rho_k\right].$$
+<p>Read the bracket. Under independence every \(\rho_k\) is zero, the bracket is 1, and the formula collapses to the familiar \(\gamma_0/T\). Under <em>positive</em> autocorrelation the bracket exceeds 1 and the true variance is larger than the independent-sampling formula says — the direction that matters in practice, because economic and financial series are overwhelmingly positively autocorrelated. Under negative autocorrelation the bracket is below 1 and the naive formula is conservative.</p>
+<p><strong>Step 4 — the long-run variance.</strong> If \(\sum_k|\gamma_k|&lt;\infty\), then as \(T\to\infty\) the weights \(1-k/T\) tend to 1 for each fixed \(k\) and the tail contributes nothing, so</p>
+$$T\operatorname{Var}(\bar y)\longrightarrow \gamma_0+2\sum_{k=1}^{\infty}\gamma_k \;\equiv\; \Omega ,$$
+<p>the <strong>long-run variance</strong>. It is the single most important quantity in time-series inference: it is what replaces \(\sigma^{2}\) in every standard-error formula, and estimating it is exactly what the Newey–West procedure of <a href="lesson-03-inference-under-dependence.html">lesson 3</a> does.</p>
+<p><strong>Step 5 — the AR(1) case in closed form.</strong> For an AR(1) with parameter \(\varphi\), \(|\varphi|&lt;1\), the autocorrelations are \(\rho_k=\varphi^{k}\) (derived in <a href="lesson-02-ar-ma-arma-box-jenkins.html">lesson 2</a>), so the bracket's limit is a geometric series:</p>
+$$1+2\sum_{k=1}^{\infty}\varphi^{k}=1+\frac{2\varphi}{1-\varphi}=\frac{1-\varphi+2\varphi}{1-\varphi}=\frac{1+\varphi}{1-\varphi} .$$
+<p>So \(\operatorname{Var}(\bar y)\approx \dfrac{\gamma_0}{T}\cdot\dfrac{1+\varphi}{1-\varphi}\), and defining the <strong>effective sample size</strong> as the \(T_{\text{eff}}\) that would give the same variance under independence,</p>
+$$T_{\text{eff}}=T\,\frac{1-\varphi}{1+\varphi}.$$
+<p><strong>The numbers.</strong> Take \(\varphi=0.9\), \(\sigma^{2}=1\) and \(T=200\). Then \(\gamma_0=1/(1-0.81)=5.263158\), the naive variance is \(\gamma_0/T=0.026316\), and the exact finite-sample formula of step 3 evaluates to \(0.476316\) — a ratio of \(18.100\), against the asymptotic \((1+\varphi)/(1-\varphi)=19\). Standard errors are the square roots: the naive figure understates the true standard deviation of \(\bar y\) by a factor of \(\sqrt{18.1}=4.254\). The effective sample size is \(200\times0.1/1.9=10.53\). Two hundred quarters of a series this persistent contain about as much information about the mean as eleven independent observations.</p>
+<p>Two lessons follow. First, do not compute a standard error for a time-series mean with the independent-sampling formula; the correction is not cosmetic. Second, and less obvious, this is why long historical samples of persistent macro series support such weak conclusions: 70 years of quarterly data on a variable with \(\varphi=0.95\) is 280 observations with \(T_{\text{eff}}\approx7\).</p>
+
+<h2>Ergodicity, and a proof sketch for the mean</h2>
+<p>The formula above does more than warn about standard errors: it contains the reason a single history can be informative at all.</p>
+<p><strong>Claim.</strong> If \(\{y_t\}\) is weakly stationary and \(\gamma_k\to0\) as \(k\to\infty\), then \(\bar y\to\mu\) in mean square, and hence in probability. The process is ergodic for the mean.</p>
+<p><strong>Proof sketch.</strong> \(\bar y\) is unbiased, \(E[\bar y]=\mu\) by stationarity of the mean, so mean-square convergence is exactly \(\operatorname{Var}(\bar y)\to0\). From step 3 above, and bounding each weight \(1-k/T\) by 1,</p>
+$$\left|\operatorname{Var}(\bar y)\right| \leq \frac{1}{T}\left[|\gamma_0|+2\sum_{k=1}^{T-1}|\gamma_k|\right] \leq \frac{2}{T}\sum_{k=0}^{T-1}|\gamma_k| .$$
+<p>The right-hand side is twice the Cesàro average of the sequence \(|\gamma_0|,|\gamma_1|,|\gamma_2|,\dots\). A standard fact about Cesàro means is that if a sequence converges to a limit then its running averages converge to the same limit; here the sequence \(|\gamma_k|\) converges to 0, so its running average converges to 0, and therefore \(\operatorname{Var}(\bar y)\to0\). Chebyshev's inequality then gives, for any \(\epsilon&gt;0\), \(P(|\bar y-\mu|&gt;\epsilon)\leq \operatorname{Var}(\bar y)/\epsilon^{2}\to0\), which is convergence in probability. \(\square\)</p>
+<p><strong>What the proof used and what it did not.</strong> It used stationarity twice (to make the mean constant and to make covariances depend on the lag alone) and decay once. It did <em>not</em> use independence anywhere. That is the whole point: dependence is permitted, provided it fades. It also did not use any distributional assumption, which is why the result holds for the non-Gaussian series of applied work.</p>
+<p><strong>Why stationarity alone is not enough.</strong> Return to \(y_t=a+\varepsilon_t\) with \(a\sim N(0,1)\) drawn once and \(\varepsilon_t\sim N(0,1)\) independent of everything. Check weak stationarity: \(E[y_t]=E[a]+0=0\); \(\operatorname{Var}(y_t)=\operatorname{Var}(a)+\operatorname{Var}(\varepsilon_t)=1+1=2\); and for \(k\geq1\), \(\operatorname{Cov}(y_t,y_{t-k})=\operatorname{Cov}(a+\varepsilon_t,\,a+\varepsilon_{t-k})=\operatorname{Var}(a)=1\). All three conditions hold, with \(\rho_k=1/2\) at every lag. The hypothesis of the claim fails at the only place it could: \(\gamma_k=1\) does not decay. And the conclusion fails with it, because</p>
+$$\bar y=a+\frac1T\sum_{t=1}^{T}\varepsilon_t \longrightarrow a \quad\text{as } T\to\infty,$$
+<p>a random limit, not the constant \(\mu=0\). Collecting more data reveals \(a\) with ever greater accuracy and reveals nothing whatever about \(\mu\). In the simulation below, the standard deviation of the path mean across 400 parallel paths is 1.03 at \(T=100\) and 1.02 at \(T=4{,}000\) — flat, as the algebra predicts, against 0.33 falling to 0.056 for the ergodic AR(1) alongside it.</p>
+<p><strong>Is this a real risk or a textbook curiosity?</strong> It is real, and it has a name in finance: <em>parameter uncertainty that does not vanish</em>. If the equity risk premium is not a constant but a quantity drawn once per regime, then a longer sample estimates the current regime's premium and not "the" premium. Any model with a permanent unobserved component — a random-walk trend in productivity, a permanently shifted inflation target — has the same structure. The practical tell is an ACF that refuses to decay, which is also the tell for a unit root; distinguishing "permanent component" from "very persistent but decaying" is exactly the problem <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a> attacks with unit-root tests.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A stationary process has \(\gamma_0=4\), \(\gamma_1=2\), \(\gamma_2=1\), and \(\gamma_k=0\) for \(k\geq3\). (a) Write down \(\rho_1\) and \(\rho_2\). (b) Compute the long-run variance \(\Omega=\gamma_0+2\sum_{k\geq1}\gamma_k\). (c) For large \(T\), by what factor does \(\operatorname{Var}(\bar y)\) exceed \(\gamma_0/T\)? (d) Is this process ergodic for the mean?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\rho_1=\gamma_1/\gamma_0=2/4=0.5\) and \(\rho_2=1/4=0.25\).</p>
+<p>(b) \(\Omega=4+2(2+1)=4+6=10\).</p>
+<p>(c) \(T\operatorname{Var}(\bar y)\to\Omega=10\) while the naive formula gives \(T\times\gamma_0/T=\gamma_0=4\). The ratio is \(10/4=2.5\), so the true variance is 2.5 times the naive one and the true standard error is \(\sqrt{2.5}=1.581139\) times the naive one — about 58% larger.</p>
+<p>(d) Yes. The autocovariances are zero beyond lag 2, so \(\gamma_k\to0\) holds in the strongest possible way and the sufficient condition of the claim is met. A process with finitely many non-zero autocovariances is a moving average, the subject of <a href="lesson-02-ar-ma-arma-box-jenkins.html">lesson 2</a>.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The random walk: the canonical failure, derived</h2>
+<p>One process deserves its own treatment because it is both the simplest non-stationary model and the closest available description of an asset price.</p>
+<p><strong>The model and its solution.</strong> Start from \(y_t=\delta+y_{t-1}+\varepsilon_t\) with \(\{\varepsilon_t\}\) white noise of variance \(\sigma^{2}\), and a fixed known starting value \(y_0\). Substitute the equation into itself repeatedly:</p>
+$$y_t=\delta+y_{t-1}+\varepsilon_t=\delta+(\delta+y_{t-2}+\varepsilon_{t-1})+\varepsilon_t=2\delta+y_{t-2}+\varepsilon_{t-1}+\varepsilon_t,$$
+<p>and continuing for \(t\) steps until the recursion reaches \(y_0\),</p>
+$$y_t=y_0+\delta t+\sum_{s=1}^{t}\varepsilon_s .$$
+<p><strong>The conditional mean.</strong> Take expectations given \(y_0\). Expectation is linear and each shock has mean zero, so</p>
+$$E[y_t\mid y_0]=y_0+\delta t+\sum_{s=1}^{t}E[\varepsilon_s]=y_0+\delta t .$$
+<p>The mean depends on \(t\) whenever \(\delta\neq0\), so condition (i) of weak stationarity already fails for a random walk with drift.</p>
+<p><strong>The conditional variance.</strong> The terms \(y_0\) and \(\delta t\) are constants given \(y_0\) and contribute nothing to a variance, so</p>
+$$\operatorname{Var}(y_t\mid y_0)=\operatorname{Var}\!\left(\sum_{s=1}^{t}\varepsilon_s\right)=\sum_{s=1}^{t}\operatorname{Var}(\varepsilon_s)+2\sum_{s&lt;r}\operatorname{Cov}(\varepsilon_s,\varepsilon_r) = \sum_{s=1}^{t}\sigma^{2}+0 = t\,\sigma^{2}.$$
+<p>The cross-covariances vanish by the white-noise property, which is the only place that property is used. Condition (ii) of weak stationarity fails for every random walk, drift or no drift: the variance grows linearly and without bound. The standard deviation grows as \(\sigma\sqrt{t}\) — the "square-root-of-time" rule that scales a daily volatility to an annual one.</p>
+<p><strong>The autocovariance structure.</strong> For \(t&gt;s\), \(\operatorname{Cov}(y_t,y_s\mid y_0)=\operatorname{Cov}\!\left(\sum_{u\leq t}\varepsilon_u,\sum_{v\leq s}\varepsilon_v\right)=s\sigma^{2}\), because only the shocks common to both sums contribute. The implied correlation is</p>
+$$\operatorname{Corr}(y_t,y_s)=\frac{s\sigma^{2}}{\sqrt{t\sigma^{2}}\sqrt{s\sigma^{2}}}=\sqrt{\frac{s}{t}} .$$
+<p>This depends on the two dates separately, not on their separation, so condition (iii) fails too — and it explains the correlogram shape in the lab below. With \(T=2{,}000\) and \(k=8\), \(\sqrt{(T-k)/T}=\sqrt{1992/2000}=0.998\): a sample ACF that starts near 1 and declines almost imperceptibly. That flat, high correlogram is the visual fingerprint of a unit root.</p>
+<p><strong>Shocks are permanent.</strong> Differentiating the solved form, \(\partial y_{t+h}/\partial\varepsilon_t=1\) for every horizon \(h\geq0\). A shock today moves the level by the same amount for ever. Contrast a stationary AR(1), where the effect is \(\varphi^{h}\to0\): the series returns to its mean and the shock is forgotten. That difference — permanent versus transitory — is the economics of the unit-root question, not merely its statistics. Whether a recession permanently lowers the level of output or merely displaces it temporarily is the same question as whether log GDP has a unit root.</p>
+<p><strong>Why the difference behaves.</strong> \(\Delta y_t=y_t-y_{t-1}=\delta+\varepsilon_t\), which has constant mean \(\delta\), constant variance \(\sigma^{2}\) and zero autocovariances: white noise around a constant, and therefore stationary. This is the definition of an I(1) series — non-stationary in levels, stationary in first differences — and the reason returns rather than prices are the object modelled throughout quantitative finance.</p>
+
+<h2>White noise is not independence — and returns prove it</h2>
+<p>The definition of white noise asks for zero <em>correlation</em> at every non-zero lag. Correlation measures linear association only, exactly as it did in <a href="../../year-1/probability-and-statistics/lesson-06-correlation-to-regression.html">Probability and Statistics lesson 6</a>, so a process can be white noise and still be strongly and usefully dependent through its higher moments.</p>
+<p>The standard construction is an autoregressive conditional heteroskedasticity (ARCH) process. Let \(z_t\) be independent standard normal draws and set</p>
+$$y_t=\sigma_t z_t,\qquad \sigma_t^{2}=\omega+\alpha y_{t-1}^{2},\qquad \omega&gt;0,\ 0\leq\alpha&lt;1 .$$
+<p>Today's variance is large when yesterday's outcome was large in magnitude, in either direction. That is volatility clustering, the most robust stylised fact about asset returns.</p>
+<p><strong>It has mean zero.</strong> By the law of iterated expectations, conditioning on the information dated \(t-1\), \(E[y_t]=E\big[E[\sigma_tz_t\mid \mathcal{F}_{t-1}]\big]=E[\sigma_t\,E[z_t]]=0\), because \(\sigma_t\) is known at \(t-1\) and \(z_t\) has mean zero and is independent of it.</p>
+<p><strong>It is uncorrelated.</strong> For \(k\geq1\), \(E[y_ty_{t-k}]=E\big[E[\sigma_tz_ty_{t-k}\mid\mathcal{F}_{t-1}]\big]=E[\sigma_ty_{t-k}E[z_t]]=0\), since \(y_{t-k}\) is also known at \(t-1\). So every autocovariance is zero and the process satisfies the definition of white noise exactly.</p>
+<p><strong>Its unconditional variance.</strong> Taking expectations of \(y_t^{2}=\sigma_t^{2}z_t^{2}\) and using independence of \(z_t\) from \(\sigma_t\) with \(E[z_t^{2}]=1\): \(E[y_t^{2}]=E[\sigma_t^{2}]=\omega+\alpha E[y_{t-1}^{2}]\). Under stationarity \(E[y_t^{2}]=E[y_{t-1}^{2}]=\gamma_0\), so \(\gamma_0(1-\alpha)=\omega\) and \(\gamma_0=\omega/(1-\alpha)\), finite and positive when \(\alpha&lt;1\).</p>
+<p><strong>But its squares are autocorrelated.</strong> Writing \(v_t=y_t^{2}-\sigma_t^{2}\), the definition rearranges to \(y_t^{2}=\omega+\alpha y_{t-1}^{2}+v_t\), where \(v_t\) is uncorrelated with the past. That is an AR(1) in \(y_t^{2}\), so the squared series has autocorrelations \(\alpha^{k}\) — a decaying correlogram, and a forecastable one. The series is unpredictable in level and highly predictable in magnitude.</p>
+<p><strong>And it has fat tails.</strong> The kurtosis of a stationary ARCH(1) with \(3\alpha^{2}&lt;1\) is \(3(1-\alpha^{2})/(1-3\alpha^{2})\), which exceeds 3 for any \(\alpha&gt;0\): mixing normal draws with a varying variance produces more extreme observations than any single normal. With \(\alpha=0.3\) the theoretical kurtosis is \(3(1-0.09)/(1-0.27)=3\times0.91/0.73=3.739726\).</p>
+<p>The applied conclusion is the one that opens every volatility course. A flat correlogram of returns is <em>not</em> evidence that there is nothing to model; it is evidence that there is nothing to model <em>linearly in the mean</em>. The standard diagnostic pair is therefore the correlogram of the series next to the correlogram of its squares (or absolute values), and the second one is where the money has been for forty years. Fitting an ARMA model to returns typically finds almost nothing, and the finding is correct; fitting the same machinery to squared returns finds strong, persistent structure.</p>
+</div>
+
+<h2>Applied EFDS example — classifying the series on a research desk</h2>
+<p>A junior analyst is handed twelve series and asked which can be modelled directly and which need transforming first. The reasoning below is the reasoning an interviewer is testing, and the verdicts are the conventional ones in applied macro and finance; each is a working classification supported by the literature and by the correlogram evidence, not a theorem.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Series</th><th>Working verdict</th><th>Reason</th></tr></thead>
+<tbody>
+<tr><td>FTSE 100 index level</td><td>Non-stationary, I(1)</td><td>No level it returns to; variance of the horizon-\(h\) change grows with \(h\); shocks to the level persist.</td></tr>
+<tr><td>Log FTSE 100 level</td><td>Non-stationary, I(1)</td><td>The random walk with drift is the standard first approximation to a log price; taking logs stabilises the variance of the changes but does not remove the unit root.</td></tr>
+<tr><td>Daily log returns on the FTSE 100</td><td>Stationary, I(0) — but not iid</td><td>The first difference of the log level: a stable mean near zero and no wandering. Volatility clusters, so the returns are close to white noise while the squares are strongly autocorrelated.</td></tr>
+<tr><td>Squared or absolute daily returns</td><td>Stationary and strongly autocorrelated</td><td>The volatility proxy: a decaying ACF over many lags. This is the series a GARCH model is fitted to, and the one <a href="lesson-02-ar-ma-arma-box-jenkins.html">lesson 2</a> uses as an ARMA application.</td></tr>
+<tr><td>UK consumer price index (level)</td><td>Non-stationary, I(1) — arguably I(2) in high-inflation episodes</td><td>The price level trends upward permanently. Its growth rate, not its level, is the stable object.</td></tr>
+<tr><td>UK annual inflation rate</td><td>Borderline: treated as I(0) but highly persistent</td><td>Already a rate of change. Most modelling treats it as stationary around a mean that may itself have shifted with the policy regime — which is why unit-root tests on inflation are famously inconclusive.</td></tr>
+<tr><td>Real GDP level</td><td>Non-stationary, I(1) with drift</td><td>Trending, with recessions that appear to displace the path permanently rather than temporarily.</td></tr>
+<tr><td>Real GDP growth rate</td><td>Stationary, I(0)</td><td>The first log-difference: a stable mean, mild positive autocorrelation at short horizons.</td></tr>
+<tr><td>Unemployment rate</td><td>Stationary in principle, extremely persistent in practice</td><td>Bounded between 0 and 100%, so it cannot wander indefinitely; but \(\varphi\) close to 1 in quarterly data makes the effective sample size small and unit-root tests weak.</td></tr>
+<tr><td>Three-month Treasury bill yield</td><td>Near unit root over most samples</td><td>Bounded below in practice, and mean-reverting in theory, but the pull is so weak that standard tests rarely reject a unit root on post-war data.</td></tr>
+<tr><td>Ten-year minus three-month yield spread</td><td>Usually treated as I(0)</td><td>A difference of two near-I(1) series that move together: the spread mean-reverts. This is a cointegration story, and <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a> makes it precise.</td></tr>
+<tr><td>GBP/USD exchange rate level</td><td>Non-stationary, I(1)</td><td>Close to a driftless random walk at horizons under a year — the single most durable empirical finding in international finance.</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>The pattern to carry away.</strong> Levels of prices, indices and quantities are I(1); their growth rates are I(0); differences and ratios of two series that share a common trend are often I(0) even though each component is not. Two practical rules follow. Model the transformed series, and translate the result back into the language of the level when reporting it — a coefficient on a log-difference is a growth-rate effect, not a level effect. And when a series is "borderline", say so and check that the conclusion survives both treatments, because a result that flips between the level and the difference specification is a result about the specification, not about the economy.</p>
+<p><strong>The measurement point that examiners like.</strong> Notice that the effective sample size result bites hardest exactly where policy questions live. Quarterly UK data since 1955 gives about 280 observations; on a series with \(\varphi=0.95\) that is an effective sample of roughly \(280\times0.05/1.95=7.2\). Any claim that "seventy years of data settle the question" needs to survive that arithmetic.</p>
+
+<div class="full-only">
+<h2>Python lab — three processes, three correlograms</h2>
+<p>The lab builds the ACF and PACF estimators by hand and then applies them to three simulated series with known truths, which is the only way to learn what a correlogram looks like when you already know what produced it. The blocks below run in the order shown and share their variables: block 2 uses <code>rng</code> and <code>sample_acf</code> from block 1, and block 3 uses both. Every printed figure below is the real output of the code as written, produced with NumPy 2.5 and Python's default double precision. (The <code>statsmodels</code> library, whose <code>acf</code> and <code>pacf</code> functions are the usual professional route, is not installed in this environment, so nothing on this page is generated by it and no output is attributed to it; the estimators here are the same textbook ones, coded from their definitions.)</p>
+<p><strong>Block 1 — the estimators, and the correlograms of white noise, an AR(1) and a random walk.</strong> One shock sequence drives all three processes, so the differences you see are differences in structure and not in luck. The correlogram is printed as a text bar chart with an asterisk marking any autocorrelation outside the Bartlett band.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(20260857)
+T = 2000
+
+def sample_acf(y, K):
+    """Sample autocorrelations rho-hat_1 ... rho-hat_K, divisor T at every lag."""
+    d = y - y.mean()
+    g0 = (d * d).sum() / y.size
+    return np.array([(d[k:] * d[:-k]).sum() / y.size / g0 for k in range(1, K + 1)])
+
+def sample_pacf(rho):
+    """Partial autocorrelations from the sample ACF, by the Durbin-Levinson recursion."""
+    K = rho.size
+    phi = np.zeros((K + 1, K + 1))
+    out = np.zeros(K)
+    phi[1, 1] = rho[0]; out[0] = rho[0]
+    for k in range(2, K + 1):
+        num = rho[k-1] - sum(phi[k-1, j] * rho[k-j-1] for j in range(1, k))
+        den = 1.0 - sum(phi[k-1, j] * rho[j-1] for j in range(1, k))
+        phi[k, k] = num / den
+        for j in range(1, k):
+            phi[k, j] = phi[k-1, j] - phi[k, k] * phi[k-1, k-j]
+        out[k-1] = phi[k, k]
+    return out
+
+eps = rng.standard_normal(T)                     # one shock sequence, three processes
+wn = eps.copy()                                  # white noise
+ar = np.empty(T); ar[0] = 0.0                    # AR(1) with phi = 0.7
+for t in range(1, T):
+    ar[t] = 0.7 * ar[t-1] + eps[t]
+rw = np.cumsum(eps)                              # random walk: y_t = y_{t-1} + eps_t
+
+K = 8
+acfs = {"white noise": sample_acf(wn, K), "AR(1) phi=0.7": sample_acf(ar, K),
+        "random walk": sample_acf(rw, K)}
+band = 1.96 / np.sqrt(T)
+
+def correlogram(name, r):
+    print(f"\n{name}   (Bartlett band under white noise: +/-{band:.4f})")
+    for k, v in enumerate(r, start=1):
+        bar = "#" * int(round(abs(v) * 40))
+        flag = " " if abs(v) &lt; band else "*"
+        print(f"  lag {k}: {v:+.4f} {flag} |{bar}")
+
+for name, r in acfs.items():
+    correlogram(name, r)
+
+print("\nlag |  theory AR(1) rho_k = 0.7^k | sample AR(1) | sample PACF of AR(1)")
+pac = sample_pacf(acfs["AR(1) phi=0.7"])
+for k in range(1, 6):
+    print(f" {k}  |          {0.7**k:.4f}             |    {acfs['AR(1) phi=0.7'][k-1]:+.4f}   |      {pac[k-1]:+.4f}")</code></pre>
+<pre class="expected-output">
+white noise   (Bartlett band under white noise: +/-0.0438)
+  lag 1: +0.0065   |
+  lag 2: -0.0249   |#
+  lag 3: +0.0109   |
+  lag 4: -0.0248   |#
+  lag 5: +0.0271   |#
+  lag 6: +0.0234   |#
+  lag 7: +0.0011   |
+  lag 8: +0.0190   |#
+
+AR(1) phi=0.7   (Bartlett band under white noise: +/-0.0438)
+  lag 1: +0.6990 * |############################
+  lag 2: +0.4832 * |###################
+  lag 3: +0.3483 * |##############
+  lag 4: +0.2502 * |##########
+  lag 5: +0.2021 * |########
+  lag 6: +0.1601 * |######
+  lag 7: +0.1216 * |#####
+  lag 8: +0.0979 * |####
+
+random walk   (Bartlett band under white noise: +/-0.0438)
+  lag 1: +0.9973 * |########################################
+  lag 2: +0.9946 * |########################################
+  lag 3: +0.9920 * |########################################
+  lag 4: +0.9893 * |########################################
+  lag 5: +0.9868 * |#######################################
+  lag 6: +0.9840 * |#######################################
+  lag 7: +0.9812 * |#######################################
+  lag 8: +0.9782 * |#######################################
+
+lag |  theory AR(1) rho_k = 0.7^k | sample AR(1) | sample PACF of AR(1)
+ 1  |          0.7000             |    +0.6990   |      +0.6990
+ 2  |          0.4900             |    +0.4832   |      -0.0105
+ 3  |          0.3430             |    +0.3483   |      +0.0279
+ 4  |          0.2401             |    +0.2502   |      -0.0016
+ 5  |          0.1681             |    +0.2021   |      +0.0450</pre>
+<p>Three correlograms, three verdicts. White noise stays inside the band at every lag, as it should about 95% of the time per lag. The AR(1) decays geometrically and matches \(0.7^{k}\) closely — 0.6990 against 0.7000 at lag 1, 0.4832 against 0.4900 at lag 2 — and its <em>partial</em> autocorrelations collapse to noise immediately after lag 1 (\(+0.6990\), then \(-0.0105\), \(+0.0279\)), which is the autoregressive signature the next lesson exploits. The random walk sits above 0.978 for eight lags: dependence that does not decay, and the reason no ARMA model should be fitted to it in levels. Note that the theoretical ACF of a random walk is not even defined, because the process is not stationary; what the estimator is reporting is the \(\sqrt{s/t}\) correlation structure derived above, evaluated at \(s/t\) close to 1.</p>
+<p><strong>Block 2 — ergodic and non-ergodic, side by side.</strong> Four hundred parallel paths of each process, so that the spread of the path means can be measured directly rather than assumed.</p>
+<pre><code># Continues from the block above: rng and sample_acf are already defined.
+paths, n = 400, 4000
+
+def var_ybar_ar1(phi, sigma2, Tn):
+    """Exact Var(ybar) = (1/T)[gamma_0 + 2 sum_{k=1}^{T-1} (1 - k/T) gamma_k] for an AR(1)."""
+    g0 = sigma2 / (1 - phi**2)
+    k = np.arange(1, Tn)
+    return (g0 + 2.0 * ((1 - k / Tn) * g0 * phi**k).sum()) / Tn
+
+# Process A: AR(1) with phi = 0.7 -- stationary AND ergodic.
+epsA = rng.standard_normal((paths, n))
+A = np.empty((paths, n)); A[:, 0] = epsA[:, 0] / np.sqrt(1 - 0.7**2)
+for t in range(1, n):
+    A[:, t] = 0.7 * A[:, t-1] + epsA[:, t]
+
+# Process B: y_t = a + eps_t, with ONE draw of a per path -- stationary, NOT ergodic.
+a = rng.standard_normal((paths, 1))
+B = a + rng.standard_normal((paths, n))
+
+for label, X in (("AR(1) 0.7   (ergodic)   ", A), ("a + eps_t   (not ergodic)", B)):
+    print(f"{label}: sd of the path mean at T=100: {X[:, :100].mean(axis=1).std():.4f}"
+          f"   at T={n}: {X.mean(axis=1).std():.4f}")
+
+print(f"\nAR(1) theory, sd of ybar: T=100 -&gt; {np.sqrt(var_ybar_ar1(0.7, 1.0, 100)):.4f}"
+      f"   T={n} -&gt; {np.sqrt(var_ybar_ar1(0.7, 1.0, n)):.4f}")
+print(f"the iid-style formula sqrt(gamma_0/T) would say: T=100 -&gt; "
+      f"{np.sqrt((1/(1-0.49))/100):.4f}   T={n} -&gt; {np.sqrt((1/(1-0.49))/n):.4f}")
+
+print(f"\ncorrelation between a path mean of B and that path's own drawn a: "
+      f"{np.corrcoef(B.mean(axis=1), a.ravel())[0,1]:.4f}")
+print(f"B: population rho_k = 0.5000 at EVERY lag; sample rho_1 on one path = "
+      f"{sample_acf(B[0], 2)[0]:+.4f}, rho_2 = {sample_acf(B[0], 2)[1]:+.4f}")</code></pre>
+<pre class="expected-output">AR(1) 0.7   (ergodic)   : sd of the path mean at T=100: 0.3333   at T=4000: 0.0560
+a + eps_t   (not ergodic): sd of the path mean at T=100: 1.0302   at T=4000: 1.0210
+
+AR(1) theory, sd of ybar: T=100 -&gt; 0.3287   T=4000 -&gt; 0.0527
+the iid-style formula sqrt(gamma_0/T) would say: T=100 -&gt; 0.1400   T=4000 -&gt; 0.0221
+
+correlation between a path mean of B and that path's own drawn a: 0.9999
+B: population rho_k = 0.5000 at EVERY lag; sample rho_1 on one path = -0.0044, rho_2 = +0.0114</pre>
+<p>Four readings, in increasing order of importance. First, the ergodic process behaves: the spread of its path means falls from 0.333 to 0.056 as the paths lengthen forty-fold, close to the \(1/\sqrt{T}\) rate. Second, the simulated spread matches the exact formula of step 3 above (0.3333 against 0.3287; 0.0560 against 0.0527, within the sampling error of an estimate built from 400 paths) while the independent-sampling formula says 0.1400 and 0.0221 — understating the standard deviation by a factor of about 2.35, exactly as \(\sqrt{(1+0.7)/(1-0.7)}=\sqrt{5.667}=2.38\) predicts. Third, the non-ergodic process does not settle at all: 1.03 at \(T=100\) and 1.02 at \(T=4{,}000\), and the path mean is correlated 0.9999 with the value of \(a\) that path happened to draw. It estimates \(a\), not \(\mu\).</p>
+<p>Fourth, and most instructive, look at the last line. The population autocorrelation of process B is 0.5 at every lag, yet the sample ACF computed from a single path returns \(-0.0044\) and \(+0.0114\) — essentially zero. The estimator subtracts \(\bar y\), which on one path is very close to \(a\), so the shared component that creates all the correlation is removed before the products are formed. A sample statistic has failed to converge to the population quantity it estimates, which is precisely what non-ergodicity means, and it has failed silently: nothing in the output announces the problem. That is why ergodicity has to be argued for from the structure of the problem and cannot be tested by inspecting the correlogram.</p>
+<p><strong>Block 3 — white noise that is not independent.</strong> An ARCH(1) with \(\omega=0.7\) and \(\alpha=0.3\), chosen so that the unconditional variance is exactly 1 and the fourth moment exists (which needs \(3\alpha^{2}&lt;1\), and \(3\times0.09=0.27\) satisfies it comfortably).</p>
+<pre><code># Continues from the blocks above.
+omega, alpha, n3 = 0.7, 0.3, 40000        # ARCH(1): sigma_t^2 = omega + alpha * y_{t-1}^2
+z = rng.standard_normal(n3)
+y3 = np.empty(n3); y3[0] = z[0]
+for t in range(1, n3):
+    y3[t] = np.sqrt(omega + alpha * y3[t-1]**2) * z[t]
+
+acf_y = sample_acf(y3, 4)
+acf_y2 = sample_acf(y3**2, 4)
+kurt = ((y3 - y3.mean())**4).mean() / ((y3 - y3.mean())**2).mean()**2
+
+print(f"unconditional variance: sample {y3.var():.4f}, theory omega/(1-alpha) = {omega/(1-alpha):.4f}")
+print(f"kurtosis: sample {kurt:.4f}, theory 3(1-alpha^2)/(1-3*alpha^2) = "
+      f"{3*(1-alpha**2)/(1-3*alpha**2):.4f}   (a normal would give 3)")
+print(f"\nlag |  ACF of y_t  |  ACF of y_t^2 | theory alpha^k")
+for k in range(1, 5):
+    print(f" {k}  |   {acf_y[k-1]:+.4f}    |    {acf_y2[k-1]:+.4f}    |   {alpha**k:.4f}")
+print(f"\nBartlett band at T={n3}: +/-{1.96/np.sqrt(n3):.4f}")</code></pre>
+<pre class="expected-output">unconditional variance: sample 1.0049, theory omega/(1-alpha) = 1.0000
+kurtosis: sample 4.1883, theory 3(1-alpha^2)/(1-3*alpha^2) = 3.7397   (a normal would give 3)
+
+lag |  ACF of y_t  |  ACF of y_t^2 | theory alpha^k
+ 1  |   -0.0061    |    +0.2963    |   0.3000
+ 2  |   -0.0011    |    +0.0715    |   0.0900
+ 3  |   +0.0010    |    +0.0197    |   0.0270
+ 4  |   +0.0003    |    +0.0152    |   0.0081
+
+Bartlett band at T=40000: +/-0.0098</pre>
+<p>The series is white noise to four decimal places: every autocorrelation of \(y_t\) is inside \(\pm0.0098\), and the largest in magnitude is \(-0.0061\). The series is also nothing like independent: the autocorrelations of \(y_t^{2}\) are \(+0.2963\) and \(+0.0715\) at lags 1 and 2, against the theoretical \(\alpha^{k}=0.30\) and \(0.09\), and both are many multiples of the band. The sample kurtosis of 4.19 against a normal's 3 confirms the fat tails (the theoretical value is 3.74; the sample estimate of a fourth moment is noisy even at \(T=40{,}000\), which is itself worth knowing). Read the two correlograms together and the message is complete: no linear predictability in the level, strong and persistent predictability in the magnitude.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="16">import random
+
+random.seed(7)
+# Change phi and watch the correlogram change shape. Keep |phi| < 1.
+phi, T, K = 0.7, 3000, 8
+y = [0.0]
+for t in range(1, T):
+    y.append(phi * y[-1] + random.gauss(0, 1))
+
+m = sum(y) / T
+d = [v - m for v in y]
+g0 = sum(v * v for v in d) / T
+band = 1.96 / T ** 0.5
+print("lag  sample rho   theory phi^k")
+for k in range(1, K + 1):
+    gk = sum(d[t] * d[t - k] for t in range(k, T)) / T
+    r = gk / g0
+    print(f" {k}   {r:+.4f} {'*' if abs(r) > band else ' '}     {phi**k:+.4f}")
+print(f"Bartlett band +/-{band:.4f}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>(The runner uses the standard library only, so it works in the browser; its seed differs from the block above, so its digits will differ. Setting <code>phi = 0.0</code> reproduces the white-noise correlogram and <code>phi = -0.6</code> produces the alternating-sign pattern of a negatively autocorrelated series.)</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Daily log returns on an index have standard deviation \(\sigma=0.9\%\) and are treated as white noise, so the log level is a random walk. (a) Using \(\operatorname{Var}(y_t\mid y_0)=t\sigma^{2}\), compute the standard deviation of the cumulative log return over 250 trading days. (b) A colleague says "the ACF of the returns is flat, so there is nothing to model". Give the one-sentence reply and the diagnostic that supports it. (c) Would you fit an ARMA model to the index level?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\operatorname{Var}=250\times0.9^{2}=250\times0.81=202.5\), so the standard deviation is \(\sqrt{202.5}=14.230249\), about 14.23%. This is the square-root-of-time rule: \(\sigma\sqrt{t}=0.9\times\sqrt{250}=0.9\times15.811388=14.230249\).</p>
+<p>(b) A flat ACF rules out linear predictability of the <em>level</em> of returns, not dependence: compute the ACF of the squared (or absolute) returns, which for any real return series is strongly positive and slowly decaying. In the ARCH simulation above the returns' own autocorrelations were all within \(\pm0.0061\) while the squares showed \(+0.2963\) at lag 1.</p>
+<p>(c) No. The level is I(1): its sample ACF stays above 0.97 for many lags, standard inference is invalid on it, and an ARMA model presumes stationarity. Difference first (which for a log level means modelling returns), and treat the level with the unit-root and cointegration machinery of <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a>.</p>
+</div></details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating time-ordered data as if it were an independent sample.</strong> The failure is quiet: coefficients can be fine while every standard error, t-statistic, p-value and confidence interval is wrong, usually far too optimistic. The size of the error is set by the ACF, and for \(\varphi=0.9\) with \(T=200\) the variance of a sample mean is 18.1 times the independent-sampling value, so the standard error is 4.25 times too small. The tell is that nobody ever plotted the residuals against time. <em>(mistake pattern: <code>conditions-ignored</code>)</em></p>
+<p><strong>Confusing "uncorrelated" with "independent".</strong> White noise requires zero correlation only. Reading a flat correlogram as "no structure" discards volatility clustering, the most reliable pattern in financial data — in the simulation above the returns' ACF is inside \(\pm0.01\) while the squares' ACF is 0.30 at lag 1. Always plot the ACF of the squares alongside the ACF of the series. <em>(mistake pattern: <code>probability-misinterpretation</code>)</em></p>
+<p><strong>Assuming stationarity is enough, and never asking about ergodicity.</strong> Stationarity says the rules do not change; ergodicity says the memory fades. The process \(y_t=a+\varepsilon_t\) satisfies every condition of weak stationarity and yet its sample mean converges to a random variable rather than to \(\mu\), and — worse — its sample ACF on a single path reports approximately zero when the population value is 0.5. No diagnostic printed from one path reveals it. <em>(mistake pattern: <code>conditions-ignored</code>)</em></p>
+<p><strong>Reading a near-flat, near-one correlogram as "strong dependence to model".</strong> An ACF that starts at 0.99 and declines almost linearly is the fingerprint of a unit root, not of a rich autoregression. Fitting an ARMA model to it produces coefficient estimates that mean nothing and standard errors from the wrong distribution. Difference the series first. <em>(mistake pattern: <code>conditions-ignored</code>)</em></p>
+<p><strong>Using the divisor \(T-k\) in the sample autocovariance.</strong> It inflates the higher-lag estimates where evidence is scarcest — in the worked example \(\hat\rho_1\) rises from 0.831 to 0.924 for no statistical reason — and it can produce a set of autocovariances that is not positive semi-definite, which makes downstream variance estimates negative. Use \(T\). <em>(mistake pattern: <code>algebra-slip</code>)</em></p>
+<p><strong>Reading individual Bartlett bands as if they were a joint test.</strong> With 20 lags plotted and a 5% band, about one spike outside the band is expected under pure white noise. A single excursion at lag 13 is not evidence of anything; the joint question needs a portmanteau test, which <a href="lesson-02-ar-ma-arma-box-jenkins.html">lesson 2</a> supplies. <em>(mistake pattern: <code>probability-misinterpretation</code>)</em></p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>conditions-ignored</code> failures in this lesson share one cause: the software does not object. Regressing a random walk on a random walk, or computing a standard error for the mean of a persistent series, produces a full, well-formatted, entirely wrong table, and nothing in it is flagged. Cross-sectional habits transfer because the output looks the same. Three routines break the habit. Plot every series against time before computing anything, and plot the residuals against time afterwards. Compute the correlogram of the series and of the residuals as routine, not as a special diagnostic. And before quoting a standard error, state the effective sample size out loud: "400 quarters at \(\varphi=0.6\) is 100 independent observations" is a sentence that immediately corrects the instinct to trust a narrow interval.</p>
+<p>The <code>probability-misinterpretation</code> failures come from over-reading a single number. A correlogram is a set of estimates, each with its own sampling error, and the Bartlett band exists to make that visible. Two self-checks are worth building in. First, when a spike is outside the band, ask whether its lag has a reason to matter — lag 4 in quarterly data or lag 12 in monthly data suggests seasonality, lag 1 suggests genuine persistence, lag 13 in a plot of 20 lags suggests chance. Second, when a correlogram is flat, ask what the flatness rules out: it rules out linear dependence in the mean and nothing else, so square the series and look again.</p>
+<p>The ergodicity failure is different in kind because it cannot be diagnosed from the data at all — the simulation above showed a sample ACF of \(-0.004\) where the population value was \(0.5\). It has to be argued structurally: is there any component of this series that was drawn once and is never revisited? A permanent productivity level, a regime-specific risk premium, a one-off change in market structure. If there is, no amount of extra data will estimate the unconditional mean, and the honest report describes the current regime rather than the process.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Series plotted against time; a stable centre, a widening band, a trend and any regime change all looked for by eye first.</li>
+<li>The object classified: level, growth rate, ratio, spread or cumulative total — with levels presumed non-stationary until shown otherwise.</li>
+<li>\(\bar y\) computed and the deviations checked to sum to zero.</li>
+<li>\(\hat\gamma_k\) computed with divisor \(T\) at every lag, and \(\hat\rho_k=\hat\gamma_k/\hat\gamma_0\).</li>
+<li>Correlogram drawn with the \(\pm1.96/\sqrt{T}\) band and classified: decay, cut-off, oscillation, or near-one near-linear decline.</li>
+<li>The ACF of the squared series inspected alongside it, so that "uncorrelated" is never reported as "independent".</li>
+<li>PACF computed next to the ACF, ready for the identification table of lesson 2.</li>
+<li>Effective sample size \(T(1-\varphi)/(1+\varphi)\) (or \(T\gamma_0/\Omega\) in general) computed before any standard error is quoted.</li>
+<li>Ergodicity argued structurally — no permanent once-drawn component — rather than assumed from the correlogram.</li>
+<li>If non-stationary, the transformation stated and the analysis rerun on the transformed series; a series already stationary left undifferenced.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Conditions / notes</th></tr></thead>
+<tbody>
+<tr><td>Weak stationarity</td><td>\(E[y_t]=\mu\); \(\operatorname{Var}(y_t)=\gamma_0&lt;\infty\); \(\operatorname{Cov}(y_t,y_{t-k})=\gamma_k\)</td><td>all three for every \(t\); \(\gamma_k\) depends on the lag alone</td></tr>
+<tr><td>Strict stationarity</td><td>joint law of \((y_{t_1},\dots,y_{t_k})\) invariant to any shift \(h\)</td><td>implies weak stationarity when \(E[y_t^{2}]&lt;\infty\); equivalent to it for Gaussian processes</td></tr>
+<tr><td>Autocorrelation function</td><td>\(\rho_k=\gamma_k/\gamma_0\)</td><td>\(\rho_0=1\), \(\rho_{-k}=\rho_k\), \(|\rho_k|\leq1\)</td></tr>
+<tr><td>Sample autocovariance</td><td>\(\hat\gamma_k=\dfrac{1}{T}\sum_{t=k+1}^{T}(y_t-\bar y)(y_{t-k}-\bar y)\)</td><td>divisor \(T\), not \(T-k\); keeps the estimated set positive semi-definite</td></tr>
+<tr><td>Bartlett band</td><td>\(\pm\dfrac{1.96}{\sqrt{T}}\)</td><td>5% band per lag under a white-noise null; not a joint test</td></tr>
+<tr><td>Variance of the sample mean</td><td>\(\operatorname{Var}(\bar y)=\dfrac{\gamma_0}{T}\Big[1+2\sum_{k=1}^{T-1}\big(1-\tfrac{k}{T}\big)\rho_k\Big]\)</td><td>exact under weak stationarity; reduces to \(\gamma_0/T\) when all \(\rho_k=0\)</td></tr>
+<tr><td>Long-run variance</td><td>\(\Omega=\gamma_0+2\sum_{k=1}^{\infty}\gamma_k=\lim T\operatorname{Var}(\bar y)\)</td><td>needs \(\sum_k|\gamma_k|&lt;\infty\); estimated by Newey–West in lesson 3</td></tr>
+<tr><td>Effective sample size</td><td>\(T_{\text{eff}}=T\gamma_0/\Omega\); for an AR(1), \(T\dfrac{1-\varphi}{1+\varphi}\)</td><td>the sample size an independent sample would need to match the precision</td></tr>
+<tr><td>Ergodicity for the mean</td><td>\(\bar y\xrightarrow{p}\mu\); sufficient: weak stationarity and \(\gamma_k\to0\)</td><td>separate from stationarity; cannot be diagnosed from one path</td></tr>
+<tr><td>Random walk</td><td>\(y_t=y_0+\delta t+\sum_{s=1}^{t}\varepsilon_s\)</td><td>\(E[y_t\mid y_0]=y_0+\delta t\); \(\operatorname{Var}(y_t\mid y_0)=t\sigma^{2}\); shocks permanent</td></tr>
+<tr><td>Random-walk correlation</td><td>\(\operatorname{Corr}(y_t,y_s)=\sqrt{s/t}\) for \(s&lt;t\)</td><td>depends on both dates, not the gap — why the sample ACF stays near 1</td></tr>
+<tr><td>ARCH(1) moments</td><td>\(\gamma_0=\dfrac{\omega}{1-\alpha}\); \(\rho_k(y^{2})=\alpha^{k}\); kurtosis \(\dfrac{3(1-\alpha^{2})}{1-3\alpha^{2}}\)</td><td>white noise in levels, autocorrelated in squares; kurtosis needs \(3\alpha^{2}&lt;1\)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Everything estimated in this lesson is a statement about a <em>process</em> inferred from one <em>path</em>, and the inference has a licence with conditions attached. Stationarity is the first condition and it is not testable in the strict sense: it is an assumption about a mechanism, supported by argument (no regime change, no structural break, a bounded economic quantity) and undermined by argument, with tests such as the unit-root procedures of lesson 4 addressing only one particular way it can fail. Ergodicity is the second condition and, as the simulation showed, it leaves no fingerprint in the sample at all.</p>
+<p>Three limitations belong in any write-up. The sample ACF is a biased estimator in short samples — the \(T\) divisor shrinks it, and demeaning imposes \(\sum_k\hat\rho_k\) constraints that bias the estimates downward — so a correlogram from 40 observations should not be read to the second decimal place. The Bartlett band is a per-lag device computed under a white-noise null, which is the wrong null once you believe the series is autocorrelated; the wider Bartlett formula for an MA(\(q\)) null, and the portmanteau tests of lesson 2, are the corrections. And weak stationarity constrains two moments only, so a series can satisfy it while its higher moments shift dramatically — a period of calm followed by a crisis is entirely compatible with a constant unconditional variance, and would be badly described by a model that only tracked the mean.</p>
+<p>Finally, be careful with the word "stationary" in conversation. Applied practice often means "we differenced it until the correlogram looked reasonable", which is a statement about a transformation, not a proof about a process. State the transformation, state the sample period, and state what would change the conclusion.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>The eight observations \(4,6,7,6,4,3,2,4\) are recorded. (a) Compute \(\bar y\) and the deviations, and check they sum to zero. (b) Compute \(\hat\gamma_0\), \(\hat\gamma_1\) and \(\hat\gamma_2\). (c) Compute \(\hat\rho_1\) and \(\hat\rho_2\). (d) Compare each with the Bartlett band and state the conclusion.</li>
+<li>Classify each process as (i) weakly stationary, (ii) strictly stationary, (iii) both, or (iv) neither, giving a reason. (a) \(y_t=\varepsilon_t+0.5\varepsilon_{t-1}\) with \(\varepsilon_t\) independent \(N(0,1)\). (b) \(y_t=0.5+1.2y_{t-1}+\varepsilon_t\). (c) \(y_t=0.02t+\varepsilon_t\). (d) \(y_t=\sigma_tz_t\) with \(\sigma_t^{2}=0.7+0.3y_{t-1}^{2}\). (e) \(y_t=a+\varepsilon_t\) with \(a\sim N(0,1)\) drawn once.</li>
+<li>Derive \(\operatorname{Var}(\bar y)\) for a weakly stationary process from first principles, stating where stationarity is used, and specialise it to an AR(1) with \(\rho_k=\varphi^{k}\) in the limit of large \(T\). Then evaluate the effective sample size for \(T=1{,}000\) and \(\varphi=0.95\), and comment.</li>
+<li>A driftless random walk has shock variance \(\sigma^{2}=2.5\). (a) Compute \(\operatorname{Var}(y_{30}-y_{12})\). (b) Compute \(\operatorname{Corr}(y_{30},y_{12})\). (c) Explain why (b) shows that the process violates condition (iii) of weak stationarity, and relate your answer to the shape of the sample correlogram of a random walk.</li>
+<li>A colleague computes the correlogram of a series of daily equity returns, finds every autocorrelation inside the Bartlett band, and concludes that the returns are independent and that no further modelling is warranted. (a) State precisely what the evidence does support. (b) Describe the single additional diagnostic that would refute the conclusion, and say what you expect it to show. (c) Explain, using the ARCH(1) structure, why a series can be uncorrelated and yet strongly forecastable.</li>
+<li>A process is weakly stationary with \(\gamma_0=9\), \(\rho_1=0.8\), \(\rho_2=0.64\), \(\rho_3=0.512\), continuing as \(\rho_k=0.8^{k}\). (a) Compute the long-run variance \(\Omega\). (b) Compute \(T_{\text{eff}}\) for \(T=250\). (c) A sample mean of 4.2 is reported with the standard error \(\sqrt{\gamma_0/T}\). Compute both that figure and the correct one, and state the consequence for a test of \(H_0:\mu=3.5\).</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> The values sum to \(4+6+7+6+4+3+2+4=36\), so \(\bar y=36/8=4.5\). The deviations are</p>
+<p>\(-0.5,\ 1.5,\ 2.5,\ 1.5,\ -0.5,\ -1.5,\ -2.5,\ -0.5\), and \(1.5+2.5+1.5=5.5\) against \(-0.5-0.5-1.5-2.5-0.5=-5.5\), so they sum to zero ✓.</p>
+<p><em>(b)</em> Squares: \(0.25,2.25,6.25,2.25,0.25,2.25,6.25,0.25\), summing to \(20\). Lag-1 products: \((1.5)(-0.5)=-0.75\), \((2.5)(1.5)=3.75\), \((1.5)(2.5)=3.75\), \((-0.5)(1.5)=-0.75\), \((-1.5)(-0.5)=0.75\), \((-2.5)(-1.5)=3.75\), \((-0.5)(-2.5)=1.25\); the sum is \(-0.75+3.75+3.75-0.75+0.75+3.75+1.25=11.75\). Lag-2 products: \((2.5)(-0.5)=-1.25\), \((1.5)(1.5)=2.25\), \((-0.5)(2.5)=-1.25\), \((-1.5)(1.5)=-2.25\), \((-2.5)(-0.5)=1.25\), \((-0.5)(-1.5)=0.75\); the sum is \(-0.5\). With divisor \(T=8\):</p>
+<p>\(\hat\gamma_0=20/8=2.5\), \(\hat\gamma_1=11.75/8=1.46875\), \(\hat\gamma_2=-0.5/8=-0.0625\).</p>
+<p><em>(c)</em> \(\hat\rho_1=11.75/20=0.5875\) and \(\hat\rho_2=-0.5/20=-0.025\).</p>
+<p><em>(d)</em> The band is \(\pm1.96/\sqrt{8}=\pm1.96/2.828427=\pm0.692965\). Both estimates lie inside it, so with eight observations there is <strong>no</strong> statistically significant evidence of autocorrelation at either lag, despite a lag-1 estimate of 0.59 that looks substantial. The correct statement is about the evidence, not about the world: eight observations cannot detect dependence of this size. This is the routine outcome for short series and the reason the band is always drawn.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a) Both.</em> An MA(1) with independent Gaussian shocks has \(E[y_t]=0\), \(\operatorname{Var}(y_t)=(1+0.25)\sigma^{2}=1.25\), \(\gamma_1=0.5\sigma^{2}=0.5\) and \(\gamma_k=0\) for \(k\geq2\): weakly stationary. Because it is a fixed linear filter of independent identically distributed Gaussian inputs, its joint distributions are Gaussian with shift-invariant moments, so it is also strictly stationary.</p>
+<p><em>(b) Neither.</em> \(|\varphi|=1.2&gt;1\), so the process is explosive: substituting backwards gives \(\operatorname{Var}(y_t\mid y_0)=\sigma^{2}(1+1.44+1.44^{2}+\dots+1.44^{t-1})\), a geometric sum with ratio \(1.44&gt;1\), which diverges. Neither the variance nor the joint law is time-invariant.</p>
+<p><em>(c) Neither.</em> \(E[y_t]=0.02t\) depends on \(t\), violating condition (i) directly and hence also strict stationarity. Note that this is <em>trend</em> stationarity: subtracting the deterministic trend leaves \(\varepsilon_t\), which is stationary. This series is not I(1) and should be de-trended, not differenced — a distinction lesson 4 develops.</p>
+<p><em>(d) Both, given the parameter values.</em> With \(\alpha=0.3&lt;1\) the ARCH(1) has a finite unconditional variance \(0.7/(1-0.3)=1\), zero mean and zero autocovariances, so it is weakly stationary. It is also strictly stationary — the recursion defines a stable Markov chain with a unique invariant distribution when \(\alpha&lt;1\) — but that invariant distribution is <em>not</em> normal: its kurtosis is \(3(1-0.09)/(1-0.27)=3.739726\).</p>
+<p><em>(e) Both, and yet useless.</em> Mean 0, variance 2, \(\gamma_k=1\) for all \(k\geq1\): weakly stationary. It is a fixed function of jointly Gaussian variables, so also strictly stationary. But it is <strong>not ergodic</strong>: \(\bar y\to a\), a random limit. This is the example that proves stationarity and ergodicity are different assumptions, and it is the answer to any exam question that asks for one.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>Derivation.</em> Start from the variance of a sum as the sum of all pairwise covariances:</p>
+<p>\(\operatorname{Var}\big(\sum_{t=1}^{T}y_t\big)=\sum_{t=1}^{T}\sum_{s=1}^{T}\operatorname{Cov}(y_t,y_s)\).</p>
+<p><strong>Stationarity is used here</strong>, at condition (iii): \(\operatorname{Cov}(y_t,y_s)=\gamma_{|t-s|}\). Counting the pairs, there are \(T\) with \(|t-s|=0\) and \(2(T-k)\) with \(|t-s|=k\) for each \(k=1,\dots,T-1\), so</p>
+<p>\(\operatorname{Var}\big(\sum_t y_t\big)=T\gamma_0+2\sum_{k=1}^{T-1}(T-k)\gamma_k\).</p>
+<p>Dividing by \(T^{2}\) (constants square out of a variance) gives \(\operatorname{Var}(\bar y)=\frac{\gamma_0}{T}\big[1+2\sum_{k=1}^{T-1}(1-\tfrac kT)\rho_k\big]\). <strong>Stationarity is used a second time</strong> in \(E[\bar y]=\mu\), which is what makes this variance the right measure of estimation error.</p>
+<p><em>AR(1) limit.</em> With \(\rho_k=\varphi^{k}\) and \(|\varphi|&lt;1\), the weights \(1-k/T\to1\) and the tail is negligible, so the bracket tends to \(1+2\sum_{k\geq1}\varphi^{k}=1+\frac{2\varphi}{1-\varphi}=\frac{1+\varphi}{1-\varphi}\), giving \(\operatorname{Var}(\bar y)\approx\frac{\gamma_0}{T}\cdot\frac{1+\varphi}{1-\varphi}\).</p>
+<p><em>Numbers.</em> With \(\varphi=0.95\): \(\frac{1+\varphi}{1-\varphi}=\frac{1.95}{0.05}=39\), so \(T_{\text{eff}}=1000/39=25.641026\).</p>
+<p><em>Comment.</em> A thousand observations of a series this persistent carry the information of about 26 independent ones, and the correct standard error is \(\sqrt{39}=6.244998\) times the naive one. Any inference that ignores the dependence overstates precision by more than a factor of six — enough to turn a t-statistic of 1.0 into a t-statistic of 6.2 and a null result into a "discovery".</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> \(y_{30}-y_{12}=\sum_{s=13}^{30}\varepsilon_s\), a sum of \(30-12=18\) shocks. They are mutually uncorrelated, so the variance of the sum is the sum of the variances: \(18\times2.5=45\). The standard deviation is \(\sqrt{45}=6.708204\).</p>
+<p><em>(b)</em> Using \(\operatorname{Corr}(y_t,y_s)=\sqrt{s/t}\) for \(s&lt;t\) (derived from \(\operatorname{Cov}(y_t,y_s)=s\sigma^{2}\) and \(\operatorname{Var}(y_t)=t\sigma^{2}\)): \(\operatorname{Corr}(y_{30},y_{12})=\sqrt{12/30}=\sqrt{0.4}=0.632456\). Note \(\sigma^{2}\) cancels, so the answer does not depend on 2.5.</p>
+<p><em>(c)</em> Condition (iii) requires the covariance between two dates to depend on their separation alone. Here the separation is 18, but \(\operatorname{Corr}(y_{30},y_{12})=\sqrt{0.4}=0.632\) while \(\operatorname{Corr}(y_{300},y_{282})\), the same separation of 18, is \(\sqrt{282/300}=0.969\). The same gap gives different correlations at different points in time, so condition (iii) fails. The consequence for the correlogram is direct: late in a long sample \(s/t\) is close to 1 for any fixed gap, so the sample ACF of a random walk sits a shade below 1 and declines almost linearly — 0.9973 at lag 1 and 0.9782 at lag 8 in the \(T=2{,}000\) simulation. That shape, rather than any test statistic, is usually the first sign that a series has a unit root.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> The evidence supports exactly this: there is no detectable <em>linear</em> dependence between a return and its own earlier values, at the lags examined, at the resolution the sample size permits. That is a meaningful finding — it is what market efficiency predicts for the conditional mean — and it is a statement about the first two moments only. It supports neither independence nor "nothing to model".</p>
+<p><em>(b)</em> Compute the correlogram of the squared returns (or of the absolute returns, which is more robust to outliers). For essentially every real return series it is strongly positive at lag 1 and decays slowly over many lags — the volatility-clustering signature. In the ARCH(1) simulation on this page, the returns' own autocorrelations were all within \(\pm0.0061\) while the squares gave \(+0.2963\) at lag 1 and \(+0.0715\) at lag 2, against a band of \(\pm0.0098\).</p>
+<p><em>(c)</em> In \(y_t=\sigma_tz_t\) with \(\sigma_t^{2}=\omega+\alpha y_{t-1}^{2}\), the conditional mean is \(E[y_t\mid\mathcal F_{t-1}]=\sigma_tE[z_t]=0\), so nothing about the past helps predict the level, and every autocovariance is zero by the same iterated-expectations argument. But the conditional variance \(\sigma_t^{2}\) is a known function of yesterday's outcome, so the <em>magnitude</em> is forecastable, and rearranging the definition to \(y_t^{2}=\omega+\alpha y_{t-1}^{2}+v_t\) shows the squares follow an AR(1) with autocorrelations \(\alpha^{k}\). Uncorrelated in the mean, dependent in the variance — which is why value-at-risk, option pricing and margining all model the second moment rather than the first.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> \(\gamma_k=\gamma_0\rho_k=9\times0.8^{k}\), so</p>
+<p>\(\Omega=\gamma_0\big[1+2\sum_{k\geq1}0.8^{k}\big]=\gamma_0\cdot\frac{1+0.8}{1-0.8}=9\times\frac{1.8}{0.2}=9\times9=81\).</p>
+<p><em>(b)</em> \(T_{\text{eff}}=T\gamma_0/\Omega=250\times9/81=250/9=27.777778\), about 28 independent observations.</p>
+<p><em>(c)</em> The naive standard error is \(\sqrt{\gamma_0/T}=\sqrt{9/250}=\sqrt{0.036}=0.189737\). The correct one is \(\sqrt{\Omega/T}=\sqrt{81/250}=\sqrt{0.324}=0.569210\), exactly three times larger, since \(\sqrt{\Omega/\gamma_0}=\sqrt{9}=3\).</p>
+<p>Testing \(H_0:\mu=3.5\) against \(\bar y=4.2\): the naive statistic is \((4.2-3.5)/0.189737=0.7/0.189737=3.689324\), which rejects decisively at the 5% level. The correct statistic is \(0.7/0.569210=1.229775\), which does not reject at any conventional level. The two analyses reach opposite conclusions from identical data, and the only difference is whether the dependence was accounted for. <a href="lesson-03-inference-under-dependence.html">Lesson 3</a> is about doing this correctly in a regression setting, where \(\Omega\) is unknown and has to be estimated.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-2" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-2-l01-check",
+  "title": "Confidence check: stationarity, ergodicity and dependence",
+  "questions": [
+    { "type": "numeric",
+      "q": "A series of \\(T=12\\) observations has \\(\\sum_t (y_t-\\bar y)^2 = 48\\) and \\(\\sum_{t=2}^{12}(y_t-\\bar y)(y_{t-1}-\\bar y) = 30\\). Compute the sample autocorrelation \\(\\hat\\rho_1\\).",
+      "answer": 0.625, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "Both \\(\\hat\\gamma_1\\) and \\(\\hat\\gamma_0\\) carry the same divisor \\(T=12\\), so it cancels: \\(\\hat\\rho_1=\\hat\\gamma_1/\\hat\\gamma_0 = 30/48 = 0.625\\). Explicitly, \\(\\hat\\gamma_1 = 30/12 = 2.5\\) and \\(\\hat\\gamma_0 = 48/12 = 4\\), giving \\(2.5/4 = 0.625\\). Using the divisor \\(T-k = 11\\) for the numerator only would give \\(2.727273/4 = 0.681818\\), which is the classic slip: the convention is divisor \\(T\\) at every lag." },
+    { "type": "mc",
+      "q": "Which process is weakly stationary but NOT ergodic for the mean?",
+      "choices": ["\\(y_t = 0.6\\,y_{t-1} + \\varepsilon_t\\) with white-noise \\(\\varepsilon_t\\)",
+                  "\\(y_t = a + \\varepsilon_t\\), where \\(a\\sim N(0,1)\\) is drawn ONCE and \\(\\varepsilon_t\\) is independent white noise",
+                  "\\(y_t = y_{t-1} + \\varepsilon_t\\), a random walk",
+                  "\\(y_t = 0.02t + \\varepsilon_t\\), a series with a deterministic trend"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "notation-misread", "notation-misread"],
+      "explain": "For \\(y_t=a+\\varepsilon_t\\): \\(E[y_t]=0\\), \\(\\operatorname{Var}(y_t)=1+1=2\\) and \\(\\operatorname{Cov}(y_t,y_{t-k})=\\operatorname{Var}(a)=1\\) for every \\(k\\ge 1\\) — all three conditions of weak stationarity hold, with \\(\\rho_k=0.5\\) at every lag. But the autocovariances never decay, and \\(\\bar y = a + \\frac1T\\sum_t\\varepsilon_t \\to a\\), a random limit rather than \\(\\mu=0\\): the process is not ergodic. The AR(1) is stationary AND ergodic (\\(\\gamma_k=\\gamma_0 0.6^k\\to 0\\)); the random walk and the trending series are not even weakly stationary, since their variance and mean respectively depend on \\(t\\)." },
+    { "type": "mc",
+      "q": "The sample ACF of a return series lies inside \\(\\pm1.96/\\sqrt{T}\\) at every lag, but the ACF of the SQUARED returns is \\(+0.30\\) at lag 1 and decays. The correct conclusion is:",
+      "choices": ["The returns are independent, so no model is needed",
+                  "The returns are white noise but not independent: there is no linear predictability in the mean, and strong predictability in the magnitude (volatility clustering)",
+                  "The returns have a unit root and should be differenced",
+                  "The Bartlett band was computed incorrectly, since a series cannot be uncorrelated and dependent at once"],
+      "answer": 1,
+      "patterns": ["probability-misinterpretation", null, "conditions-ignored", "probability-misinterpretation"],
+      "explain": "White noise requires zero CORRELATION at every non-zero lag, which is a statement about linear association only. An ARCH process \\(y_t=\\sigma_t z_t\\) with \\(\\sigma_t^2=\\omega+\\alpha y_{t-1}^2\\) has \\(E[y_t y_{t-k}]=0\\) by iterated expectations, yet \\(y_t^2 = \\omega + \\alpha y_{t-1}^2 + v_t\\) is an AR(1) in the squares with autocorrelations \\(\\alpha^k\\). A unit root would show as an ACF of the RETURNS near 1 and slowly declining, which is the opposite of what is described. Uncorrelated-but-dependent is entirely possible and is the empirical norm for asset returns." },
+    { "type": "numeric",
+      "q": "A driftless random walk \\(y_t = y_{t-1} + \\varepsilon_t\\) has shock variance \\(\\sigma^2 = 2.5\\). Compute \\(\\operatorname{Var}(y_{30}-y_{12})\\).",
+      "answer": 45, "tolerance": 0.01,
+      "pattern": "units-scaling",
+      "explain": "\\(y_{30}-y_{12}=\\sum_{s=13}^{30}\\varepsilon_s\\), a sum of \\(30-12=18\\) shocks. They are mutually uncorrelated, so the variance of the sum is the sum of the variances: \\(18\\times2.5=45\\). (The standard deviation is \\(\\sqrt{45}=6.708204\\).) Answering 75 uses 30 shocks and forgets that the first 12 cancel; answering 6.708 gives the standard deviation rather than the variance." },
+    { "type": "numeric",
+      "q": "A weakly stationary series has \\(\\gamma_0 = 9\\) and \\(\\rho_k = 0.8^k\\). Compute its long-run variance \\(\\Omega = \\gamma_0 + 2\\sum_{k\\ge1}\\gamma_k\\).",
+      "answer": 81, "tolerance": 0.05,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\Omega=\\gamma_0\\big[1+2\\sum_{k\\ge1}0.8^k\\big]\\). The geometric series sums to \\(0.8/(1-0.8)=4\\), so the bracket is \\(1+2\\times4=9\\), which is the standard result \\((1+\\varphi)/(1-\\varphi)=1.8/0.2=9\\). Hence \\(\\Omega=9\\times9=81\\). The practical reading: the correct standard error of \\(\\bar y\\) is \\(\\sqrt{\\Omega/\\gamma_0}=\\sqrt{9}=3\\) times the independent-sampling one, and the effective sample size is \\(T\\gamma_0/\\Omega=T/9\\)." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Cross-sectional econometrics assumes independent draws; a time series is one dependent path, and there is only one of it. So two assumptions do the work that random sampling used to do. Stationarity says the mechanism does not change over time — constant mean, constant finite variance, and autocovariances that depend only on the lag. Ergodicity says the memory fades, so distant stretches of the same path behave like separate samples and time averages converge to population moments. They are genuinely different: \(y_t=a+\varepsilon_t\), with \(a\) drawn once, is textbook weakly stationary with \(\rho_k=0.5\) at every lag, and its sample mean converges to \(a\) rather than to the population mean, no matter how much data you collect. Dependence is also a tax on sample size. The variance of a sample mean is \(\gamma_0/T\) times \(1+2\sum(1-k/T)\rho_k\), which for an AR(1) tends to \((1+\varphi)/(1-\varphi)\); at \(\varphi=0.9\) that is 19, so 200 observations are worth about 11 independent ones and the naive standard error is more than four times too small. The two things I'd always look at are the correlogram, with a Bartlett band of \(\pm1.96/\sqrt{T}\), and the correlogram of the squares — because 'uncorrelated' is not 'independent'. Returns are close to white noise in the mean and strongly autocorrelated in the squares, which is volatility clustering, and it is why the whole GARCH literature exists. And the benchmark for non-stationarity is the random walk: substituting backwards gives \(y_t=y_0+\delta t+\sum\varepsilon_s\), so the variance is \(t\sigma^{2}\), the correlation between two dates is \(\sqrt{s/t}\) rather than a function of the gap, and shocks are permanent. That is why prices are modelled in returns."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#inflation-forecasting">inflation forecasting project</a> begins at exactly this point: before a single model is fitted, the CPI level and the inflation rate have to be plotted, classified and correlogrammed, and the effective sample size of a persistent monthly series has to be faced honestly. The <a href="../../../projects.html#var-engine">value-at-risk engine</a> project is the direct application of this lesson's final section — it lives or dies on the distinction between uncorrelated returns and independent returns, because a VaR model that ignores volatility clustering understates risk exactly when risk is high. The <a href="../../../projects.html#strategy-backtest">strategy backtest</a> project needs the effective-sample-size calculation to judge whether a Sharpe ratio estimated from overlapping, autocorrelated returns is as precise as it looks.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-02-ar-ma-arma-box-jenkins.html">AR, MA and ARMA models with Box–Jenkins in practice</a>, which takes the correlogram you can now compute and turns its shape into a model, deriving the AR(1) as an infinite moving average and proving the \(|\varphi|&lt;1\) condition that this lesson has been assuming. This is the first lesson of the module, so the previous stop is the <a href="../econometrics-2.html">module hub</a>, which holds the topic checklist, the formula sheet, the problem set and the timed assessment. If the readiness panel above flagged a gap, the fastest repairs are <a href="../econometrics-1/lesson-04-inference.html">Econometrics 1 lesson 4</a> for inference and <a href="../../year-1/probability-and-statistics/lesson-04-sampling-lln-clt.html">Probability and Statistics lesson 4</a> for the law of large numbers. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> — its time-series chapter opens with stationarity, autocorrelation and the sample ACF, with runnable code and the same notation used here.</li>
+<li><a href="https://ben-lambert.com/econometrics/" target="_blank" rel="noopener">Ben Lambert econometrics video courses</a> — short whiteboard treatments of stationarity, ergodicity and the autocovariance function; useful for hearing the ergodicity argument spoken aloud.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — code-first treatments of linear stochastic processes, covariance stationarity and spectral analysis in Python, at a level slightly above this lesson.</li>
+<li><a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED — Federal Reserve Economic Data</a> — download any of the series in the classification table above and run the triage routine on real data.</li>
+<li><a href="https://aeturrell.github.io/coding-for-economists/" target="_blank" rel="noopener">Coding for Economists</a> — practical Python for dated data: resampling, lags, differencing and correlogram plotting.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-2-l01">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

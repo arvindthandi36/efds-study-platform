@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integer programming and branch-and-bound — EFDS Companion</title>
+<meta name="description" content="Why rounding a linear-programming solution fails, with a counterexample where rounding up is infeasible and rounding down is suboptimal; binary variables as modelling devices — fixed charges, either/or constraints via big-M, cardinality limits and logical implications, with big-M sized correctly; the LP relaxation proved to be a valid bound; branch-and-bound executed by hand on a capital-budgeting knapsack with the whole tree drawn and every pruning decision explained; NP-hardness stated carefully; and a Python lab solving a cardinality-constrained portfolio by enumeration and by relaxation-plus-branching.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/operations-research/lesson-03-integer-programming" data-page-title="Integer programming" data-crumbs="EFDS Year 2|year2.html;Operations Research|content/year-2/operations-research.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Integer programming and branch-and-bound</h1>
+
+<h2>Learning objective</h2>
+<p>Handle decisions that cannot be taken in fractions. You will demonstrate on a worked counterexample why rounding a linear-programming solution fails — infeasible in one direction, materially suboptimal in the other — and why the failure is structural rather than a matter of bad luck. You will use binary variables as modelling devices: fixed charges, either/or constraints through big-M, cardinality limits, logical implications and semi-continuous quantities, with big-M sized to the smallest valid value and the consequences of getting it wrong shown numerically. You will prove that the linear relaxation bounds the integer optimum, execute branch-and-bound by hand on a capital-budgeting knapsack with the whole search tree written out and every pruning decision justified, state NP-hardness carefully and explain why good bounds are what makes large instances solvable, and implement the whole thing twice in Python — by explicit enumeration and by relaxation-plus-branching — on a portfolio problem with a limit on the number of holdings.</p>
+
+<div class="box connect">
+<p><strong>Where this sits.</strong> <a href="lesson-01-formulating-linear-programs.html">Lesson 1</a> assumed divisibility and flagged the moment it fails; <a href="lesson-02-simplex-and-duality.html">lesson 2</a> supplied the machinery that solves each relaxation inside the search tree below. This lesson is where the two meet: every node of a branch-and-bound tree is a linear programme, solved by the simplex algorithm, and the bound it returns is what makes the search finite in practice rather than merely finite in principle.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>optimisation</strong> and draws on <strong>python</strong>. The relaxation solved at every node is the linear programme of <a href="lesson-02-simplex-and-duality.html">lesson 2</a>; the pruning argument is a bounding argument of the kind used throughout <a href="../../year-1/data-structures-and-algorithms/lesson-01-complexity-big-o.html">Data Structures and Algorithms lesson 1</a>, whose worst-case-versus-typical distinction is exactly what the NP-hardness discussion needs. The portfolio application extends the mandate-constrained allocation of <a href="../../year-2/corporate-finance/lesson-05-portfolio-theory.html">Corporate Finance lesson 5</a> with a constraint that theory cannot handle smoothly: a cap on the <em>number</em> of holdings.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Every genuinely interesting business constraint is a yes/no. Open the plant or do not. Fund the project or do not. Hold the name or do not. Linear programming cannot express any of them, because a linear constraint can force a quantity to lie between two numbers but cannot force it to be one of two numbers. Binary variables can, and once they are available the modelling vocabulary expands enormously: fixed costs, minimum order sizes, mutually exclusive alternatives, precedence requirements, limits on how many things you do at once. The cost of that expressiveness is that the problem stops being solvable by a corner walk, and the whole of this lesson is about the search that replaces it.</p>
+<p>Finance supplies the sharpest example. A textbook portfolio optimisation returns weights on every asset in the universe, often hundreds of tiny positions that no fund would trade. Real mandates therefore say: hold at most 30 names; hold nothing below 0.5% or above 5%; if you hold this name, hold at least a round lot. Each of those is a binary constraint, and each of them makes the problem an integer programme whose relaxation — the version a smooth optimiser solves — can be genuinely misleading. The Python section below builds the smallest honest version of that problem and shows the relaxation using four names when only three are allowed, with the true answer costing 0.10 percentage points of expected return. That gap is what a cardinality limit costs, and quantifying it is the sort of question a portfolio-construction interview asks.</p>
+<p>The third reason is intellectual honesty about difficulty. Integer programming is the point in the module where "write it down and solve it" stops being automatic. Deciding whether a general integer programme even has a feasible solution is NP-complete, and no polynomial-time algorithm is known. That does not mean instances are unsolvable — modern solvers routinely handle hundreds of thousands of binary variables — but it does mean that the quality of the <em>bound</em> is what separates a model that solves in seconds from one that runs overnight. Understanding why is the difference between using a solver and being defeated by one.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-formulating-linear-programs.html">Lesson 1: formulating linear programs</a> — decision variables, objectives, constraints and the divisibility assumption this lesson removes.</li>
+<li><a href="lesson-02-simplex-and-duality.html">Lesson 2: simplex and duality</a> — every node of the search tree is a linear programme, and its optimal value is the node's bound.</li>
+<li><a href="../../year-1/data-structures-and-algorithms/lesson-01-complexity-big-o.html">Data Structures and Algorithms lesson 1</a> — growth rates, worst case versus typical case, and why an exponential search space is not automatically fatal.</li>
+<li><a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4: convexity and global optima</a> — the integrality restriction destroys convexity, which is precisely why local reasoning stops working here.</li>
+<li><a href="../../foundation-companion/python/lesson-01-numpy-vectorised-finance.html">NumPy arrays</a> — used throughout the Python section.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-operations-research-l03"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Lesson 1's feasible region was a solid polyhedron and the optimum sat at one of its corners. Insisting that the variables be whole numbers replaces that solid with a cloud of isolated lattice points inside it. The corners of the polyhedron are usually not lattice points, so the linear answer is usually not available, and — the part that surprises people — the nearest lattice point to it is usually not the best one either.</p>
+<p>The reason is that "nearest" is measured in the wrong space. Moving from a fractional plan to a whole-number plan changes which constraints bind, and it can change the whole shape of the sensible answer. The counterexample below is the cleanest demonstration available: a problem whose linear optimum makes 1.86 units of the profitable product and none of the other, whose rounding-up is infeasible, whose rounding-down-and-fill gives 32, and whose true integer optimum makes <em>none</em> of the profitable product at all and scores 33. The integer answer is not near the fractional answer; it is somewhere else entirely.</p>
+<p>So how is it found? By a search that is organised rather than exhaustive. The key observation is that dropping the integrality requirement <em>enlarges</em> the set of allowed plans, so the linear relaxation's value is always at least as good as the integer optimum — an upper bound for a maximisation. That bound is what makes a search efficient. Pick a variable that came out fractional, and split the problem in two: one branch where that variable is at most the value below, one where it is at least the value above. Every integer solution lives in one branch or the other, so nothing is lost. Solve the relaxation in each branch; each gives a bound for everything below it. Keep the best whole-number solution found so far — the <em>incumbent</em>. Whenever a branch's bound is no better than the incumbent, that entire branch can be discarded without exploring it, because nothing inside it can beat what you already have. That single test — <em>prune when the bound cannot beat the incumbent</em> — is what turns an exponential enumeration into something that finishes.</p>
+<p>Two consequences follow, and both matter in practice. A better bound prunes more, so the effort spent making the relaxation tight is repaid many times over — which is why big-M constants should be as small as validly possible, and why commercial solvers add cutting planes that tighten the relaxation without excluding any integer point. And finding a good incumbent early prunes more too, which is why solvers run heuristics to produce a decent feasible solution before they start branching seriously.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Integer and mixed-integer programmes.</strong> A <em>pure integer programme</em> is a linear programme with the added requirement \(\mathbf{x}\in\mathbb{Z}^{n}\). A <em>mixed-integer linear programme</em> (MILP) requires integrality of only some variables. A <em>binary</em> (or 0-1) programme requires \(x_j\in\{0,1\}\). Writing it out for the maximising case,</p>
+$$\max\ \mathbf{c}^{\top}\mathbf{x}\quad\text{s.t.}\quad A\mathbf{x}\leq\mathbf{b},\quad \mathbf{x}\geq\mathbf{0},\quad x_j\in\mathbb{Z}\ \ (j\in J).$$
+<p><strong>Linear relaxation.</strong> The same problem with the integrality requirements deleted. Write \(P_{\mathrm{IP}}\) for the integer feasible set and \(P_{\mathrm{LP}}\) for the relaxed one; then \(P_{\mathrm{IP}}\subseteq P_{\mathrm{LP}}\).</p>
+<p><strong>The relaxation bound.</strong> For a maximisation, \(Z_{\mathrm{IP}}\leq Z_{\mathrm{LP}}\); for a minimisation, \(Z_{\mathrm{IP}}\geq Z_{\mathrm{LP}}\). In both cases the relaxation is optimistic. (Proved below.)</p>
+<p><strong>Incumbent, bound and gap.</strong> During a search, the <em>incumbent</em> is the best integer-feasible solution found so far, with value \(\underline{z}\); the best bound over all unexplored nodes is \(\overline{z}\). The <em>optimality gap</em> is \(\overline{z}-\underline{z}\), often reported as a percentage of \(\underline{z}\); the search may stop when it is zero, or when it falls below a tolerance the modeller accepts.</p>
+<p><strong>Branching.</strong> Given a node whose relaxation optimum has \(x_j=v\notin\mathbb{Z}\), the node is split into two child problems by adding \(x_j\leq\lfloor v\rfloor\) to one and \(x_j\geq\lceil v\rceil\) to the other. No integer point is excluded, because no integer lies strictly between \(\lfloor v\rfloor\) and \(\lceil v\rceil\). For a binary variable the two children are \(x_j=0\) and \(x_j=1\).</p>
+<p><strong>Pruning.</strong> A node is discarded — <em>fathomed</em> — for exactly one of three reasons: its relaxation is <em>infeasible</em>; its relaxation optimum is already <em>integral</em>, so the node's best solution is known and is a candidate incumbent; or its <em>bound is no better than the incumbent</em>, so nothing inside can improve on what is already held.</p>
+<p><strong>Binary modelling: the linking constraint.</strong> To make a continuous quantity \(x\) available only when a switch \(y\in\{0,1\}\) is on, write \(x\leq My\) with \(M\) a valid upper bound on \(x\). Then \(y=0\) forces \(x=0\), and \(y=1\) leaves \(x\) unrestricted up to \(M\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Three questions identify an integer programme. Does a decision variable count indivisible things — aircraft, staff, batches, holdings? Is there a decision that is on or off, with no meaningful "half"? Is there a cost or a restriction that appears only once an activity is undertaken at all, such as a setup charge, a minimum order size or a licence fee? A yes to any of them means binary or integer variables, and it means the linear answer is a bound rather than a plan.</p>
+<p>The signal that matters most in practice is the presence of a <em>fixed</em> cost, because it is the one that people miss. A cost of £12 a unit is linear; a cost of £2,000 to open plus £12 a unit is not, because the average cost per unit falls with volume and the objective is therefore no longer proportional. There is no way to express it with continuous variables alone, and attempting to — by spreading the fixed cost across an assumed volume — produces a model that answers a question nobody asked.</p>
+<p>Two counter-signals are worth stating too. If the variables count items but the numbers involved are large — thousands of litres, millions of shares — the fractional answer rounds harmlessly and integer programming is not worth the effort; the error is bounded by the size of one unit, which is negligible relative to the total. And if the constraint matrix has a special structure, notably the network structure of assignment and transportation problems, the linear relaxation is automatically integral and integer programming is unnecessary: the polyhedron's vertices are already lattice points. Recognising that case saves a great deal of work.</p>
+
+<h2>Why rounding fails — a worked counterexample</h2>
+<p>The temptation is to solve the relaxation and round. Here is a two-variable problem on which every version of that plan fails.</p>
+$$\max\ 21x_1+11x_2\quad\text{s.t.}\quad 7x_1+4x_2\leq13,\qquad x_1,x_2\geq0\ \text{and integer}.$$
+<p><strong>Step 1 — the relaxation.</strong> With divisibility allowed, compare the two activities by contribution per unit of the scarce resource: \(21/7=3.0\) for \(x_1\) and \(11/4=2.75\) for \(x_2\). Product 1 is better per unit of capacity, so the whole capacity goes to it: \(x_1=13/7=1.857143\), \(x_2=0\), and</p>
+$$Z_{\mathrm{LP}}=21\times\frac{13}{7}=3\times13=39 .$$
+<p><strong>Step 2 — round up.</strong> \(x_1=2\) requires \(7(2)=14\) units of capacity against the 13 available. <strong>Infeasible.</strong> Rounding up a variable in a \(\leq\) constraint breaches it whenever the constraint was binding, which at a linear optimum it usually was.</p>
+<p><strong>Step 3 — round down, and fill the space.</strong> \(x_1=1\) uses 7, leaving 6. Adding \(x_2\) while it fits: \(6/4=1.5\), so \(x_2=1\), using 4 more and leaving 2 unused. The plan \((1,1)\) is feasible with value \(21+11=32\).</p>
+<p><strong>Step 4 — the true integer optimum, by enumeration.</strong> Capacity 13 caps \(x_1\) at \(\lfloor13/7\rfloor=1\), so only two cases arise. With \(x_1=0\), \(4x_2\leq13\) gives \(x_2\leq3\), and \(x_2=3\) yields \(11\times3=33\). With \(x_1=1\), \(4x_2\leq6\) gives \(x_2\leq1\), and \(x_2=1\) yields \(21+11=32\). The optimum is</p>
+$$Z_{\mathrm{IP}}=33\ \text{ at }\ (x_1,x_2)=(0,3).$$
+<p><strong>What went wrong.</strong> Three things, and each generalises. Rounding up broke feasibility. Rounding down lost 1 unit of value out of 33 — a 3% error on a two-variable problem, and errors of that kind compound as problems grow. And most tellingly, the integer optimum sets \(x_1=0\): the product the relaxation loved is absent from the true answer. There was no way to reach \((0,3)\) by adjusting \((1.857,0)\) locally, because the two plans differ in <em>which</em> products are made, not in how much of each. The relaxation's 39 remains useful — it is a valid upper bound, and \(39-33=6\) is the integrality gap — but it is a bound, not a suggestion.</p>
+<p>One further observation, used later for pruning. All the objective coefficients here are integers, so every feasible value is an integer; a bound of 39 therefore also says "at most 39", and a bound of 21.33 would say "at most 21". Rounding a bound down to the nearest achievable value strengthens the pruning test at no cost, and solvers do it automatically.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Consider \(\max\ 15x_1+8x_2\) subject to \(5x_1+3x_2\leq11\), \(x_1,x_2\geq0\) and integer. (a) Solve the relaxation. (b) What happens on rounding up? (c) What does rounding down and filling give? (d) Find the integer optimum by enumeration, and state the integrality gap.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Contribution per unit of capacity: \(15/5=3.0\) against \(8/3=2.6\overline{6}\), so all capacity goes to product 1: \(x_1=11/5=2.2\), \(x_2=0\), value \(15\times2.2=33\).</p>
+<p>(b) \(x_1=3\) needs \(5(3)=15&gt;11\). Infeasible.</p>
+<p>(c) \(x_1=2\) uses 10, leaving 1, which is not enough for a unit of product 2 (cost 3). The plan \((2,0)\) is feasible with value 30.</p>
+<p>(d) \(x_1\) can be 0, 1 or 2. With \(x_1=0\): \(3x_2\leq11\) gives \(x_2\leq3\), value \(24\). With \(x_1=1\): \(3x_2\leq6\) gives \(x_2\leq2\), value \(15+16=31\). With \(x_1=2\): \(3x_2\leq1\) gives \(x_2=0\), value 30. The optimum is <strong>31 at \((1,2)\)</strong>, which rounding never finds — it mixes the two products, whereas the relaxation used only one. The integrality gap is \(33-31=2\).</p>
+</div></details>
+</div>
+
+<h2>Formula / method — the branch-and-bound routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Formulate</strong> the integer programme, naming which variables must be integral or binary and sizing every big-M to the smallest value that is provably valid.</li>
+<li><strong>Solve the relaxation at the root.</strong> If its optimum is already integral, it is the answer and no search is needed. Otherwise its value is the initial upper bound (for a maximisation).</li>
+<li><strong>Initialise the incumbent</strong> with any integer-feasible solution you can find — a rounded-down-and-repaired plan, or a greedy one. A good incumbent prunes hard from the start; if none is available, set the incumbent value to \(-\infty\).</li>
+<li><strong>Choose an active node</strong> to explore. Depth-first finds incumbents quickly and keeps memory small; best-first (largest bound) proves optimality with fewer nodes.</li>
+<li><strong>Solve that node's relaxation</strong> and apply the three fathoming tests in order: infeasible → discard; bound \(\leq\) incumbent → discard; integral → update the incumbent if better, then discard.</li>
+<li><strong>Otherwise branch.</strong> Pick a variable that is fractional at the node's optimum and create two children, one with \(x_j\leq\lfloor v\rfloor\) and one with \(x_j\geq\lceil v\rceil\) (for a binary, \(x_j=0\) and \(x_j=1\)).</li>
+<li><strong>Repeat</strong> until no active nodes remain. The incumbent is then optimal, and the argument is that every discarded node was proved unable to contain anything better.</li>
+<li><strong>Report</strong> the optimum, the tree size, and — if the search was stopped early — the remaining gap, which bounds how much could still be missing.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Binary variables as modelling devices</h2>
+<p>The catalogue below is small and covers most of what examinations and practice require. In every case the binary variable is a <em>switch</em>, and the art is in the linking constraint that ties the switch to the quantity.</p>
+<p><strong>1. Fixed charge (setup cost).</strong> Producing \(x\) units costs \(cx\) plus a one-off \(f\) if any production happens at all. Introduce \(y\in\{0,1\}\) meaning "the line runs", and write the cost as \(cx+fy\) with the linking constraint</p>
+$$x\leq My,\qquad M=\text{a valid upper bound on }x .$$
+<p>If \(y=0\) the constraint forces \(x\leq0\), hence \(x=0\) and no fixed charge; if \(y=1\) the fixed charge is paid and \(x\) is free up to \(M\). Note that nothing forces \(y=0\) when \(x=0\), but for a <em>cost</em> the optimiser will set \(y=0\) of its own accord, since \(f&gt;0\). Where the fixed term is a reward rather than a cost, the reverse linking constraint \(y\leq x\) (for integer \(x\)) or \(My\geq x\) with an additional \(y\leq x/\varepsilon\) is needed, and forgetting this is a standard modelling error.</p>
+<p><strong>2. Either/or constraints.</strong> To require that at least one of two constraints holds — say \(\mathbf{g}_1^{\top}\mathbf{x}\leq b_1\) or \(\mathbf{g}_2^{\top}\mathbf{x}\leq b_2\), but not necessarily both — introduce \(\delta\in\{0,1\}\) and write</p>
+$$\mathbf{g}_1^{\top}\mathbf{x}\leq b_1+M_1(1-\delta),\qquad \mathbf{g}_2^{\top}\mathbf{x}\leq b_2+M_2\delta .$$
+<p>When \(\delta=1\) the first constraint is enforced and the second is relaxed into irrelevance by \(M_2\); when \(\delta=0\) the roles swap. Concretely, a machine that can be configured for mode A (\(3x+2y\leq60\)) or mode B (\(2x+5y\leq80\)) but not run in both at once becomes \(3x+2y\leq60+M_1(1-\delta)\) and \(2x+5y\leq80+M_2\delta\). Each \(M_i\) must be large enough that the relaxed constraint genuinely cannot bind — here, large enough to exceed the largest value \(\mathbf{g}_i^{\top}\mathbf{x}\) can take over the rest of the feasible region — and no larger.</p>
+<p><strong>3. Cardinality (limit on how many).</strong> To use at most \(k\) of \(n\) activities, attach \(y_i\in\{0,1\}\) to each and write</p>
+$$x_i\leq U_iy_i\ \ (i=1,\dots,n),\qquad \sum_{i=1}^{n}y_i\leq k .$$
+<p>This is the portfolio "hold at most 30 names" constraint, and it is the one worked in full below.</p>
+<p><strong>4. Logical implications.</strong> Each of these is a single linear row in binaries, and being able to write them down on sight is examinable.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Statement</th><th>Constraint</th></tr></thead>
+<tbody>
+<tr><td>B requires A ("B only if A")</td><td>\(y_B\leq y_A\)</td></tr>
+<tr><td>A and B are mutually exclusive</td><td>\(y_A+y_B\leq1\)</td></tr>
+<tr><td>exactly one of A, B, C</td><td>\(y_A+y_B+y_C=1\)</td></tr>
+<tr><td>at least one of A, B, C</td><td>\(y_A+y_B+y_C\geq1\)</td></tr>
+<tr><td>A and B must go together</td><td>\(y_A=y_B\)</td></tr>
+<tr><td>if A then not C</td><td>\(y_A+y_C\leq1\)</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>5. Semi-continuous quantities.</strong> A holding that must be zero or at least a minimum size — "no position below 5% and none above 35%" — is</p>
+$$L y_i\leq x_i\leq U y_i,\qquad y_i\in\{0,1\},$$
+<p>with \(L=0.05\) and \(U=0.35\). This is the constraint that eliminates the dust of tiny positions a smooth optimiser produces, and it cannot be written without a binary: a linear constraint can force \(x_i\) into an interval, but "zero or in an interval" is a union of two sets, and unions are not convex.</p>
+<h3>Sizing big-M, and why it matters numerically</h3>
+<p>A big-M constant has to satisfy two opposing pressures, and both failures are silent.</p>
+<p><em>Too small</em> and the model is wrong: valid solutions are excluded, and the solver returns the best of what remains without any indication that something was cut off. <em>Too large</em> and the model is correct but the relaxation is weak, because a fractional \(y\) can buy an arbitrarily large \(x\) for an arbitrarily small share of the fixed charge — which destroys the bound that branch-and-bound depends on.</p>
+<p>The demonstration in the Python section makes both concrete on a fixed-charge problem: contribution £8 a unit, setup £2,000, demand capped at 350 units, so the true optimum is to run the line and produce 350 for \(8(350)-2000=£800\). With \(M=350\), the tightest valid choice, the relaxation returns exactly 800 — the bound is tight and no search is needed at all. With \(M=400\), a careless but valid choice, the relaxation returns 1,050. With \(M=10^{6}\), a lazy choice, it returns 2,799.30 — a bound 3.5 times the true optimum, and useless for pruning. With \(M=200\), too small, the model reports 0 and the optimal plan has been removed from the problem entirely.</p>
+<p>The rule is therefore: choose the smallest \(M\) you can <em>prove</em> is valid, derive it from a capacity, a demand cap or a budget already in the model, and write down the derivation next to the constraint.</p>
+
+<h2>The relaxation bound, proved</h2>
+<p>The whole of branch-and-bound rests on one inequality, and the proof is three lines.</p>
+<p><strong>Claim.</strong> For a maximisation, \(Z_{\mathrm{IP}}\leq Z_{\mathrm{LP}}\).</p>
+<p><strong>Proof.</strong> Every point of \(P_{\mathrm{IP}}\) satisfies all the linear constraints and additionally the integrality requirements, so \(P_{\mathrm{IP}}\subseteq P_{\mathrm{LP}}\). Taking a maximum over a larger set can never yield a smaller value: if \(\mathbf{x}^{\star}\) attains \(Z_{\mathrm{IP}}\) then \(\mathbf{x}^{\star}\in P_{\mathrm{LP}}\), so \(Z_{\mathrm{LP}}\geq\mathbf{c}^{\top}\mathbf{x}^{\star}=Z_{\mathrm{IP}}\). ∎ For a minimisation the same argument gives \(Z_{\mathrm{IP}}\geq Z_{\mathrm{LP}}\): relaxing always looks better than the truth, whichever direction "better" runs in.</p>
+<p><strong>Why this makes pruning valid.</strong> At any node, the relaxation is taken over a set containing every integer solution consistent with that node's branching decisions. Its value therefore bounds the best integer solution available anywhere below the node. If that bound is no better than the incumbent \(\underline{z}\), then no descendant can beat \(\underline{z}\), and discarding the entire subtree loses nothing. The pruning test is a theorem, not a heuristic — which is what distinguishes branch-and-bound from a search that merely hopes it has looked in the right places.</p>
+<p><strong>Two refinements.</strong> When all objective coefficients are integers, every feasible value is an integer, so a bound \(B\) may be replaced by \(\lfloor B\rfloor\); a node with bound 21.33 against an incumbent of 21 can then be pruned immediately, where the raw test would have explored it. And any inequality valid for all integer points but violated by the current fractional optimum — a <em>cutting plane</em> — can be added to tighten the relaxation without removing any integer solution. Modern solvers interleave cuts with branching (branch-and-cut), and the tightening is usually worth far more than faster node processing.</p>
+
+<h2>Applications: capital budgeting and cardinality-constrained portfolios</h2>
+<p><strong>Capital budgeting.</strong> A firm has a fixed investment budget and a list of indivisible projects, each with a cost and a net present value. Choosing the subset with the greatest total NPV subject to the budget is a binary knapsack: with \(y_j\in\{0,1\}\) meaning "fund project \(j\)",</p>
+$$\max\ \sum_j \mathrm{NPV}_j\,y_j\quad\text{s.t.}\quad \sum_j \mathrm{cost}_j\,y_j\leq B,\qquad y_j\in\{0,1\}.$$
+<p>The naive rule taught in introductory finance — rank by profitability index and fund down the list until the budget runs out — is exactly the fractional relaxation, and it is optimal only if the budget happens to be exhausted by whole projects. The worked example below is a case where it is not: the index ranking funds P2 and P1 and then part of P3, and the best whole-project choice is a different set. Precedence constraints ("phase 2 requires phase 1") and mutual exclusivity ("build in Leeds or Manchester, not both") slot straight into the logical-implication table above.</p>
+<p><strong>Cardinality-constrained portfolios.</strong> A mandate limiting the number of holdings turns portfolio construction into a mixed-integer problem. With \(w_i\) the weight in asset \(i\) and \(y_i\) an indicator of holding it,</p>
+$$\max\ \boldsymbol\mu^{\top}\mathbf{w}\quad\text{s.t.}\quad \mathbf{1}^{\top}\mathbf{w}=1,\quad \boldsymbol\beta^{\top}\mathbf{w}\leq\bar\beta,\quad 0\leq w_i\leq U y_i,\quad \sum_i y_i\leq k,\quad y_i\in\{0,1\}.$$
+<p>Two features of this model are worth anticipating before the code runs. First, the relaxation is often <em>useless at the root</em>: with \(y_i\) allowed to be fractional, \(y_i=w_i/U\) satisfies the linking constraints, and \(\sum_i w_i/U=1/U\) may already be below \(k\), so the cardinality row does not bind at all and the relaxation reduces to the plain linear programme. That is exactly what happens below, where the root bound equals the unconstrained value of 6.1750% and the sum of the fractional indicators is 2.857 against a limit of 3. Branching is doing all the work. Second, the cost of the constraint is measurable and is the number a client should be told: here 0.1000 percentage points of expected return, in exchange for a portfolio that can actually be traded and monitored.</p>
+<p>Real desks add more of the same: minimum position sizes (semi-continuous), turnover limits comparing new weights with current ones, and sector counts. Each is another binary row, and each makes the relaxation looser, which is why portfolio MIPs are solved with careful formulations rather than with brute force.</p>
+</div>
+
+<h2>Central worked example — branch-and-bound on a capital-budgeting knapsack</h2>
+<p><strong>The problem.</strong> A firm has £10m of capital and four indivisible projects. Costs and net present values, both in £m:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Project</th><th>Cost</th><th>NPV</th><th>NPV per £m of cost</th></tr></thead>
+<tbody>
+<tr><td>P1</td><td>4</td><td>9</td><td>\(9/4=2.25\)</td></tr>
+<tr><td>P2</td><td>3</td><td>7</td><td>\(7/3=2.3\overline{3}\)</td></tr>
+<tr><td>P3</td><td>5</td><td>10</td><td>\(10/5=2.00\)</td></tr>
+<tr><td>P4</td><td>2</td><td>4</td><td>\(4/2=2.00\)</td></tr>
+</tbody>
+</table>
+</div>
+$$\max\ 9y_1+7y_2+10y_3+4y_4\quad\text{s.t.}\quad 4y_1+3y_2+5y_3+2y_4\leq10,\qquad y_j\in\{0,1\}.$$
+<p><strong>The bound at any node.</strong> The relaxation of a binary knapsack has a closed form: sort the free projects by NPV per pound, take whole projects while they fit, then take the fraction of the next one that the remaining budget affords. This is the <em>fractional knapsack</em>, and it is the greedy rule's one legitimate use.</p>
+<p><strong>Root node.</strong> Density order is P2 (\(2.3\overline{3}\)), P1 (2.25), then P3 and P4 (both 2.00). Take P2 (cost 3, NPV 7), leaving 7; take P1 (cost 4, NPV 9), leaving 3; P3 costs 5, more than the 3 remaining, so take the fraction \(3/5\) of it for \(0.6\times10=6\). The bound is</p>
+$$7+9+6=22.0000,\qquad\text{fractional on }y_3=0.6 .$$
+<p>No integer solution can beat 22. <strong>Branch on \(y_3\).</strong></p>
+<p><strong>Node \(y_3=0\).</strong> Budget 10, free projects P1, P2, P4. Density order P2, P1, P4. Take P2 (3, 7), leaving 7; take P1 (4, 9), leaving 3; take P4 (2, 4), leaving 1; nothing remains. The bound is \(7+9+4=20\), and no project was split, so <strong>the bound is integral</strong>: the node's own optimum is the feasible plan \(\{P1,P2,P4\}\) costing 9 and worth 20. Fathom the node and set the <strong>incumbent to 20</strong>.</p>
+<p><strong>Node \(y_3=1\).</strong> P3 is fixed in, spending 5 and earning 10, leaving a budget of 5. Free: P2 (density \(2.3\overline{3}\)), P1 (2.25), P4 (2.00). Take P2 (3, 7), leaving 2; P1 costs 4, more than 2, so take the fraction \(2/4=0.5\) for \(0.5\times9=4.5\). The bound is</p>
+$$10+7+4.5=21.5000,\qquad\text{fractional on }y_1=0.5 .$$
+<p>Since \(21.5&gt;20\), this subtree could still contain something better than the incumbent, so it must be explored. <strong>Branch on \(y_1\).</strong></p>
+<p><strong>Node \(y_3=1,\ y_1=0\).</strong> Spent 5, earned 10, budget 5 remaining; free P2 (3, 7) and P4 (2, 4). Both fit: \(3+2=5\) exactly. The bound is \(10+7+4=21\), integral, so the node yields the feasible plan \(\{P2,P3,P4\}\) costing 10 and worth 21. Since \(21&gt;20\), the <strong>incumbent becomes 21</strong>.</p>
+<p><strong>Node \(y_3=1,\ y_1=1\).</strong> Spent \(5+4=9\), earned \(10+9=19\), budget 1 remaining. Free: P2 (cost 3, density \(2.3\overline{3}\)) and P4 (cost 2). P2 does not fit whole, so take \(1/3\) of it for \(7/3=2.3\overline{3}\). The bound is</p>
+$$19+\tfrac73=\tfrac{64}{3}=21.3\overline{3} .$$
+<p>Compare with the incumbent of 21: \(21.3\overline{3}&gt;21\), so under the plain test the node survives and must be branched. (Note the refinement mentioned earlier: since all NPVs are integers, the bound may be rounded down to 21, which is not better than the incumbent, and the node could be pruned here. Both routes reach the same answer; the plain test is followed below so the whole tree is visible.) <strong>Branch on \(y_2\).</strong></p>
+<p><strong>Node \(y_3=1,\ y_1=1,\ y_2=1\).</strong> Committed cost \(5+4+3=12&gt;10\). <strong>Infeasible — prune.</strong></p>
+<p><strong>Node \(y_3=1,\ y_1=1,\ y_2=0\).</strong> Committed cost 9, value 19, budget 1; only P4 remains, costing 2, so take the fraction \(1/2\) for 2. The bound is \(19+2=21\), which is not better than the incumbent of 21. <strong>Prune on bound.</strong></p>
+<p><strong>The tree.</strong></p>
+<pre class="expected-output">root                    bound 22.0000   y3 = 0.6 fractional   -&gt; branch on y3
+├── y3 = 0             bound 20.0000   INTEGRAL {P1,P2,P4}   -&gt; incumbent = 20
+└── y3 = 1             bound 21.5000   y1 = 0.5 fractional   -&gt; branch on y1
+    ├── y1 = 0         bound 21.0000   INTEGRAL {P2,P3,P4}   -&gt; incumbent = 21
+    └── y1 = 1         bound 21.3333   y2 fractional         -&gt; branch on y2
+        ├── y2 = 0     bound 21.0000   &lt;= incumbent 21       -&gt; PRUNE
+        └── y2 = 1     cost 12 &gt; 10                          -&gt; PRUNE (infeasible)</pre>
+<p><strong>Conclusion.</strong> No active nodes remain, so the incumbent is optimal: fund <strong>P2, P3 and P4 for a total NPV of £21m at a cost of exactly £10m</strong>. Seven nodes were examined out of the sixteen subsets that exhaustive enumeration would have scored, and the two pruning tests did the saving.</p>
+<p><strong>What the naive rules would have done.</strong> Ranking by profitability index and funding down the list gives P2 then P1 (cost 7, NPV 16), then P3 does not fit, then P4 fits (cost 9, NPV 20) — the set \(\{P1,P2,P4\}\) worth 20, which is the node-\(y_3=0\) answer and is £1m short. The relaxation's own advice, "take P2, P1 and 60% of P3", is not implementable at all. And the optimal set contains P3, whose profitability index of 2.00 ties for the <em>worst</em> of the four: what matters is not the ranking but how the projects pack into the budget, since \(3+5+2=10\) exactly while the index-ranked set leaves £1m idle.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A budget of £7m and three projects: Q1 (cost 3, NPV 8), Q2 (cost 4, NPV 9), Q3 (cost 5, NPV 12). (a) Compute the root relaxation bound. (b) Branch on the fractional project and evaluate both children. (c) Complete the tree and state the optimum. (d) Verify by enumerating all eight subsets.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Densities: Q1 \(8/3=2.6\overline{6}\), Q3 \(12/5=2.40\), Q2 \(9/4=2.25\). Take Q1 (3, 8), leaving 4; Q3 costs 5, so take \(4/5\) of it for \(0.8\times12=9.6\). Root bound \(=8+9.6=\mathbf{17.6}\), fractional on Q3.</p>
+<p>(b) <em>Q3 = 0:</em> budget 7, free Q1 (3, 8) and Q2 (4, 9); both fit exactly (\(3+4=7\)). Bound \(=17\), integral, so the plan \(\{Q1,Q2\}\) is feasible and worth 17 — <strong>incumbent 17</strong>. <em>Q3 = 1:</em> spent 5, earned 12, budget 2; free Q1 (density \(2.6\overline{6}\), cost 3) does not fit whole, so take \(2/3\) for \(16/3=5.3\overline{3}\). Bound \(=12+5.3\overline{3}=17.3\overline{3}&gt;17\), fractional on Q1 — explore.</p>
+<p>(c) <em>Q3 = 1, Q1 = 0:</em> spent 5, earned 12, budget 2; only Q2 remains at cost 4, so take \(2/4=0.5\) for 4.5. Bound \(=16.5\leq17\) — <strong>prune on bound</strong>. <em>Q3 = 1, Q1 = 1:</em> committed cost \(5+3=8&gt;7\) — <strong>prune, infeasible</strong>. No nodes remain, so the optimum is <strong>17, funding Q1 and Q2</strong> at a cost of exactly 7.</p>
+<p>(d) Subsets and costs: \(\{\}\) 0/0; \(\{Q1\}\) 3/8; \(\{Q2\}\) 4/9; \(\{Q3\}\) 5/12; \(\{Q1,Q2\}\) 7/17 ✓; \(\{Q1,Q3\}\) 8 — over budget; \(\{Q2,Q3\}\) 9 — over; all three 12 — over. The best affordable value is 17 ✓, agreeing with the tree. Note that the highest-NPV project Q3 is not in the optimal set, and that the relaxation bound 17.6 exceeds the truth by 0.6.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Computational reality: what is hard, and why bounds are the answer</h2>
+<p><strong>The hardness statement, said carefully.</strong> Deciding whether a 0-1 integer programme has any feasible solution is NP-complete — it is one of Karp's original twenty-one problems — and optimising a knapsack is NP-hard. What that means precisely is that no algorithm is known that solves every instance in time bounded by a polynomial in the size of the input, and that such an algorithm exists if and only if P = NP, which is open. What it does <em>not</em> mean is that particular instances are hard. The statement is about worst-case behaviour over all instances of all sizes, exactly the distinction drawn in <a href="../../year-1/data-structures-and-algorithms/lesson-01-complexity-big-o.html">Data Structures and Algorithms lesson 1</a> between a worst case and a typical case.</p>
+<p>Two qualifications keep the statement honest. The knapsack problem admits a dynamic-programming algorithm running in \(O(nW)\) time for integer capacity \(W\), which is polynomial in \(n\) and in the <em>value</em> of \(W\) but not in the number of bits needed to write \(W\) down — "pseudo-polynomial", and useful whenever capacities are small integers. And some integer programmes are not hard at all: when the constraint matrix is <em>totally unimodular</em>, as it is for assignment, transportation and network-flow problems, every vertex of the relaxation is integral, so solving the linear programme solves the integer programme. Recognising that structure is worth more than any amount of computing power.</p>
+<p><strong>Why bounds are the practical answer.</strong> The search tree for \(n\) binaries has up to \(2^{n}\) leaves; at \(n=50\) that is about \(1.1\times10^{15}\), which no amount of hardware enumerates. Branch-and-bound wins by never building most of the tree, and the pruning test is only as strong as the bound. Three levers control it. <em>Tighter formulations</em>: the smallest valid big-M, as demonstrated above where \(M=350\) gave a bound equal to the true optimum and \(M=10^{6}\) gave one 3.5 times too large. <em>Cutting planes</em>: valid inequalities that remove fractional points without removing integer ones, added at nodes as the search proceeds. <em>Good incumbents early</em>: heuristics that find a decent feasible solution before branching starts, so that the bound test has something to compare against — this is why a solver's log shows a feasible solution long before it shows optimality.</p>
+<p><strong>Reading a solver log.</strong> A commercial run reports an incumbent, a best bound and a gap. When the gap reaches zero the answer is proved optimal; when a run is stopped early with a gap of, say, 0.3%, the honest report is "we have a solution within 0.3% of the best possible", which for most business purposes is a complete answer. Knowing that the gap is a guarantee rather than an estimate is one of the more useful things this lesson supplies.</p>
+
+<h2>Python lab — enumeration, branching, and a portfolio with a cardinality limit</h2>
+<p>Five blocks, run in the order shown and sharing variables: block 1 defines <code>projects</code> and <code>BUDGET</code>, used by block 2; block 3 imports <code>numpy</code>, <code>itertools</code> and <code>linprog</code> and defines the asset data and <code>best</code>, used by blocks 4 and 5. Each block's stated output is what it prints when the blocks are executed in this order from a clean interpreter.</p>
+<p><strong>Block 1 — exhaustive enumeration of the capital-budgeting problem.</strong> With four projects there are only sixteen subsets, so the true answer can be established without any cleverness — which is what makes this a good instance on which to check a branch-and-bound implementation. The printed output corresponds to the problem exactly as tabulated in the worked example.</p>
+<pre><code>import itertools
+
+# Capital budgeting: four projects, budget GBP 10m.  Entries are (name, cost, NPV) in GBP m.
+projects = [("P1", 4, 9), ("P2", 3, 7), ("P3", 5, 10), ("P4", 2, 4)]
+BUDGET = 10
+
+feasible = []
+print("every one of the 2^4 subsets")
+for k in range(len(projects) + 1):
+    for combo in itertools.combinations(projects, k):
+        cost = sum(p[1] for p in combo)
+        npv = sum(p[2] for p in combo)
+        label = "{" + ", ".join(p[0] for p in combo) + "}"
+        if cost &lt;= BUDGET:
+            feasible.append((npv, cost, tuple(p[0] for p in combo)))
+            print(f"  {label:&lt;20} cost {cost:2d}   NPV {npv:2d}   affordable")
+        else:
+            print(f"  {label:&lt;20} cost {cost:2d}   NPV {npv:2d}   OVER BUDGET")
+
+best_npv, best_cost, best_set = max(feasible)
+print(f"\n{len(feasible)} of {2 ** len(projects)} subsets are affordable")
+print(f"integer optimum: {{{', '.join(best_set)}}} with NPV {best_npv} at cost {best_cost}")</code></pre>
+<pre class="expected-output">every one of the 2^4 subsets
+  {}                   cost  0   NPV  0   affordable
+  {P1}                 cost  4   NPV  9   affordable
+  {P2}                 cost  3   NPV  7   affordable
+  {P3}                 cost  5   NPV 10   affordable
+  {P4}                 cost  2   NPV  4   affordable
+  {P1, P2}             cost  7   NPV 16   affordable
+  {P1, P3}             cost  9   NPV 19   affordable
+  {P1, P4}             cost  6   NPV 13   affordable
+  {P2, P3}             cost  8   NPV 17   affordable
+  {P2, P4}             cost  5   NPV 11   affordable
+  {P3, P4}             cost  7   NPV 14   affordable
+  {P1, P2, P3}         cost 12   NPV 26   OVER BUDGET
+  {P1, P2, P4}         cost  9   NPV 20   affordable
+  {P1, P3, P4}         cost 11   NPV 23   OVER BUDGET
+  {P2, P3, P4}         cost 10   NPV 21   affordable
+  {P1, P2, P3, P4}     cost 14   NPV 30   OVER BUDGET
+
+13 of 16 subsets are affordable
+integer optimum: {P2, P3, P4} with NPV 21 at cost 10</pre>
+<p>Thirteen affordable subsets, best value 21 at \(\{P2,P3,P4\}\) — the same answer the hand-worked tree reached, and the reference against which the next block is judged.</p>
+<p><strong>Block 2 — the same problem by branch-and-bound, printing the tree.</strong> The bound function is the fractional knapsack described above; the recursion applies the three fathoming tests in order. The printed output corresponds to the same tree drawn by hand, node for node.</p>
+<pre><code>from fractions import Fraction as F
+
+# The LP relaxation of a binary knapsack has a closed-form solution: sort the free
+# projects by NPV per GBP of cost, take whole ones while they fit, then take a
+# FRACTION of the next. That fractional project is the one to branch on.
+def relaxation(fixed, budget=BUDGET, items=projects):
+    """fixed maps a project name to 0 or 1.
+       Returns (bound, name of the fractional project or None, whole projects taken)."""
+    taken = [p[0] for p in items if fixed.get(p[0]) == 1]
+    value = sum(p[2] for p in items if p[0] in taken)
+    spent = sum(p[1] for p in items if p[0] in taken)
+    if spent &gt; budget:
+        return None, None, None                            # branch contains no feasible point
+    free = sorted((p for p in items if p[0] not in fixed),
+                  key=lambda p: F(p[2], p[1]), reverse=True)
+    room = F(budget - spent)
+    for name, cost, npv in free:
+        if room &gt;= cost:
+            value, room = value + npv, room - cost
+            taken.append(name)
+        elif room &gt; 0:
+            return F(value) + F(npv) * room / cost, name, taken
+        else:
+            break
+    return F(value), None, taken
+
+def branch_and_bound(fixed, incumbent, depth=0, label="root"):
+    bound, frac, taken = relaxation(fixed)
+    pad = "   " * depth
+    if bound is None:
+        print(f"{pad}{label}: the fixed projects already breach the budget -&gt; prune (infeasible)")
+    elif bound &lt;= incumbent[0]:
+        print(f"{pad}{label}: bound {float(bound):.4f} &lt;= incumbent {incumbent[0]} -&gt; prune")
+    elif frac is None:
+        print(f"{pad}{label}: bound {float(bound):.4f} is INTEGRAL -&gt; "
+              f"feasible solution {{{', '.join(sorted(taken))}}} worth {int(bound)}")
+        incumbent = (int(bound), tuple(sorted(taken)), label)
+        print(f"{pad}   new incumbent: {incumbent[0]}")
+    else:
+        print(f"{pad}{label}: bound {float(bound):.4f}, fractional on {frac} -&gt; branch on {frac}")
+        for v in (0, 1):
+            child = dict(fixed)
+            child[frac] = v
+            incumbent = branch_and_bound(child, incumbent, depth + 1, f"{frac}={v}")
+    return incumbent
+
+best = branch_and_bound({}, (0, (), "none"))
+print(f"\nbranch-and-bound optimum: {{{', '.join(best[1])}}} worth {best[0]}, found at node {best[2]}")</code></pre>
+<pre class="expected-output">root: bound 22.0000, fractional on P3 -&gt; branch on P3
+   P3=0: bound 20.0000 is INTEGRAL -&gt; feasible solution {P1, P2, P4} worth 20
+      new incumbent: 20
+   P3=1: bound 21.5000, fractional on P1 -&gt; branch on P1
+      P1=0: bound 21.0000 is INTEGRAL -&gt; feasible solution {P2, P3, P4} worth 21
+         new incumbent: 21
+      P1=1: bound 21.3333, fractional on P2 -&gt; branch on P2
+         P2=0: bound 21.0000 &lt;= incumbent 21 -&gt; prune
+         P2=1: the fixed projects already breach the budget -&gt; prune (infeasible)
+
+branch-and-bound optimum: {P2, P3, P4} worth 21, found at node P1=0</pre>
+<p>Node for node this is the hand-drawn tree: root bound 22.0000 fractional on P3; the \(y_3=0\) branch integral at 20; the \(y_3=1\) branch at 21.5000 fractional on P1; the incumbent rising to 21 at \(\{P2,P3,P4\}\); and the last two nodes pruned, one on bound at 21.3333 → 21.0000 and one on infeasibility at cost 12. Seven nodes against sixteen subsets. Note that the code uses exact <code>Fraction</code> arithmetic, so the bound printed as 21.3333 is really \(64/3\) and the comparison with the incumbent is exact — a floating-point bound of 20.999999999 would prune a node it should have explored.</p>
+<p><strong>Block 3 — the cardinality-constrained portfolio, by enumeration of the subsets.</strong> Five assets, at most three holdings, a cap of 35% on any name and a portfolio-beta limit of 1.0. Solving one linear programme per admissible subset is the honest brute-force answer and gives the reference value. The printed output corresponds to this five-asset problem.</p>
+<pre><code>import itertools
+import numpy as np
+from scipy.optimize import linprog
+
+# Five assets. Expected excess returns (%) and CAPM betas.
+names = ["A", "B", "C", "D", "E"]
+mu    = np.array([3.5, 6.0, 9.0, 4.5, 7.5])
+beta  = np.array([0.6, 1.0, 1.6, 0.7, 1.2])
+CAP, BETA_MAX, KMAX = 0.35, 1.0, 3
+
+def lp_over(subset):
+    """Best fully-invested portfolio using ONLY the assets in subset."""
+    bounds = [(0.0, CAP) if i in subset else (0.0, 0.0) for i in range(5)]
+    r = linprog(c=-mu, A_ub=[beta], b_ub=[BETA_MAX],
+                A_eq=[[1.0] * 5], b_eq=[1.0], bounds=bounds)
+    return (-r.fun, r.x) if r.status == 0 else (None, None)
+
+full_value, full_w = lp_over(set(range(5)))
+print(f"LP with no limit on the number of holdings: return {full_value:.4f}%")
+print("   weights:", {n: f"{w:.4f}" for n, w in zip(names, full_w) if w &gt; 1e-9})
+print(f"   names used: {sum(w &gt; 1e-9 for w in full_w)}  (more than the {KMAX} allowed)")
+
+print(f"\nmethod 1 - enumerate every subset of at most {KMAX} names, solve an LP for each")
+best = (None, None, None)
+for k in range(1, KMAX + 1):
+    for sub in itertools.combinations(range(5), k):
+        v, w = lp_over(set(sub))
+        if v is None:
+            continue
+        if best[0] is None or v &gt; best[0]:
+            best = (v, sub, w)
+print(f"   subsets solved: {sum(len(list(itertools.combinations(range(5), k))) for k in range(1, KMAX + 1))}")
+print(f"   best: {{{', '.join(names[i] for i in best[1])}}} with return {best[0]:.4f}%")
+print("   weights:", {names[i]: f"{best[2][i]:.4f}" for i in best[1]})
+print(f"   portfolio beta = {beta @ best[2]:.4f}")
+print(f"   cost of the cardinality limit: {full_value - best[0]:.4f} percentage points")</code></pre>
+<pre class="expected-output">LP with no limit on the number of holdings: return 6.1750%
+   weights: {'B': '0.2417', 'C': '0.0583', 'D': '0.3500', 'E': '0.3500'}
+   names used: 4  (more than the 3 allowed)
+
+method 1 - enumerate every subset of at most 3 names, solve an LP for each
+   subsets solved: 25
+   best: {B, D, E} with return 6.0750%
+   weights: {'B': '0.3500', 'D': '0.3000', 'E': '0.3500'}
+   portfolio beta = 0.9800
+   cost of the cardinality limit: 0.1000 percentage points
+</pre>
+<p>The unconstrained allocation wants four names; the mandate allows three. The best three-name portfolio holds B, D and E at 35%, 30% and 35%, earns 6.0750% against 6.1750%, and leaves the beta limit slack at 0.98 rather than exactly 1.00 — a reminder that removing an asset can change which <em>other</em> constraints bind. The cost of the mandate is 0.1000 percentage points of expected return per year, which is the number to put in front of a client.</p>
+<p><strong>Block 4 — the same portfolio by relaxation-plus-branching on the indicators.</strong> Here the binaries \(y_i\) are explicit variables, linked by \(w_i\leq0.35y_i\), and the search branches on whichever indicator is most fractional. The printed output corresponds to the same five-asset problem as block 3.</p>
+<pre><code># Method 2: the same MIP by relaxation-plus-branching on the binary indicators.
+# Variables are [w1..w5, y1..y5];  w_i &lt;= CAP * y_i links them;  sum(y) &lt;= KMAX.
+def relaxed(fixed):
+    """LP relaxation with the y's in [0,1] except where 'fixed' pins one to 0 or 1."""
+    A_ub = [list(beta) + [0.0] * 5,                       # beta . w &lt;= BETA_MAX
+            [0.0] * 5 + [1.0] * 5]                        # sum y &lt;= KMAX
+    b_ub = [BETA_MAX, float(KMAX)]
+    for i in range(5):                                    # w_i - CAP*y_i &lt;= 0
+        row = [0.0] * 10
+        row[i], row[5 + i] = 1.0, -CAP
+        A_ub.append(row)
+        b_ub.append(0.0)
+    bounds = [(0.0, CAP)] * 5 + [(float(fixed[i]), float(fixed[i])) if i in fixed
+                                 else (0.0, 1.0) for i in range(5)]
+    r = linprog(c=list(-mu) + [0.0] * 5, A_ub=A_ub, b_ub=b_ub,
+                A_eq=[[1.0] * 5 + [0.0] * 5], b_eq=[1.0], bounds=bounds)
+    return (-r.fun, r.x) if r.status == 0 else (None, None)
+
+nodes = 0
+def bnb(fixed, incumbent, depth=0, label="root"):
+    global nodes
+    nodes += 1
+    value, sol = relaxed(fixed)
+    pad = "   " * depth
+    if value is None:
+        print(f"{pad}{label}: LP infeasible -&gt; prune")
+        return incumbent
+    if incumbent[0] is not None and value &lt;= incumbent[0] + 1e-9:
+        print(f"{pad}{label}: bound {value:.4f} &lt;= incumbent {incumbent[0]:.4f} -&gt; prune")
+        return incumbent
+    y = sol[5:]
+    frac = [i for i in range(5) if 1e-7 &lt; y[i] &lt; 1 - 1e-7]
+    if not frac:
+        chosen = tuple(names[i] for i in range(5) if sol[i] &gt; 1e-9)
+        print(f"{pad}{label}: bound {value:.4f}, every y integral -&gt; feasible: "
+              f"{{{', '.join(chosen)}}}")
+        return (value, chosen, sol[:5])
+    j = max(frac, key=lambda i: min(y[i], 1 - y[i]))      # branch on the most fractional y
+    print(f"{pad}{label}: bound {value:.4f}, y = {np.round(y, 4).tolist()} -&gt; branch on y_{names[j]}")
+    for v in (1, 0):                                      # try "include" first
+        child = dict(fixed)
+        child[j] = v
+        incumbent = bnb(child, incumbent, depth + 1, f"y_{names[j]}={v}")
+    return incumbent
+
+answer = bnb({}, (None, None, None))
+print(f"\nnodes explored: {nodes}")
+print(f"branch-and-bound optimum: {{{', '.join(answer[1])}}} with return {answer[0]:.4f}%")
+print("   weights:", {n: f"{w:.4f}" for n, w in zip(names, answer[2]) if w &gt; 1e-9})
+print(f"   matches the enumeration answer to {abs(answer[0] - best[0]):.2e}")</code></pre>
+<pre class="expected-output">root: bound 6.1750, y = [0.0, 0.6905, 0.1667, 1.0, 1.0] -&gt; branch on y_B
+   y_B=1: bound 6.1750, y = [0.0, 1.0, 0.0635, 0.7937, 1.0] -&gt; branch on y_D
+      y_D=1: bound 6.1500, y = [0.0, 1.0, 0.1429, 1.0, 0.8571] -&gt; branch on y_C
+         y_C=1: LP infeasible -&gt; prune
+         y_C=0: bound 6.0750, every y integral -&gt; feasible: {B, D, E}
+      y_D=0: bound 6.0500 &lt;= incumbent 6.0750 -&gt; prune
+   y_B=0: bound 6.1025, y = [0.4143, 0.0, 0.4429, 1.0, 1.0] -&gt; branch on y_C
+      y_C=1: bound 5.9333 &lt;= incumbent 6.0750 -&gt; prune
+      y_C=0: bound 5.2500 &lt;= incumbent 6.0750 -&gt; prune
+
+nodes explored: 9
+branch-and-bound optimum: {B, D, E} with return 6.0750%
+   weights: {'B': '0.3500', 'D': '0.3000', 'E': '0.3500'}
+   matches the enumeration answer to 0.00e+00</pre>
+<p>Three features of this output are worth reading closely. The root bound is 6.1750, identical to the unconstrained linear programme of block 3: the fractional indicators sum to \(0+0.6905+0.1667+1+1=2.8572\), below the limit of 3, so the cardinality row does not bind in the relaxation and supplies no tightening at all. Every scrap of progress therefore comes from branching. The node \(y_B=1,y_D=1,y_C=1\) is genuinely <em>infeasible</em>, not merely poor: three indicators at 1 exhausts the limit, forcing \(w_A=w_E=0\), and the lowest beta achievable from B, C and D alone is \(0.7(0.35)+1.0(0.35)+1.6(0.30)=0.245+0.35+0.48=1.075\), above the cap of 1.0. And the search settles in nine nodes against the twenty-five linear programmes that enumeration required — a modest saving here, but the enumeration count is \(\binom{n}{1}+\binom{n}{2}+\binom{n}{3}\), which at \(n=100\) is 166,750 while a branch-and-bound tree on a well-formulated model remains manageable.</p>
+<p><strong>Block 5 — sizing big-M, and what happens when it is wrong.</strong> A fixed-charge problem: each unit contributes £8, running the line at all costs £2,000, and demand caps output at 350 units. The printed output corresponds to that separate problem, not to the portfolio.</p>
+<pre><code># Fixed charge: producing x units earns GBP 8 of contribution each, but running the
+# line at all costs GBP 2,000. Demand caps output at 350.  max 8x - 2000y,  x &lt;= M*y.
+print("  M          relaxation bound   x        y")
+for M in [350, 400, 1_000_000]:
+    r = linprog(c=[-8.0, 2000.0], A_ub=[[1.0, -float(M)], [1.0, 0.0]], b_ub=[0.0, 350.0],
+                bounds=[(0, None), (0, 1)])
+    print(f"  {M:&gt;9}   {-r.fun:14.4f}   {r.x[0]:6.1f}   {r.x[1]:.6f}")
+print("  true integer optimum: y = 1, x = 350 gives 8*350 - 2000 =", 8 * 350 - 2000)
+
+r = linprog(c=[-8.0, 2000.0], A_ub=[[1.0, -200.0], [1.0, 0.0]], b_ub=[0.0, 350.0],
+            bounds=[(0, None), (0, 1)])
+print(f"  M = 200 (TOO SMALL): bound {abs(r.fun):.4f} at x = {abs(r.x[0]):.1f} - the optimum has been cut off")</code></pre>
+<pre class="expected-output">  M          relaxation bound   x        y
+        350         800.0000    350.0   1.000000
+        400        1050.0000    350.0   0.875000
+    1000000        2799.3000    350.0   0.000350
+  true integer optimum: y = 1, x = 350 gives 8*350 - 2000 = 800
+  M = 200 (TOO SMALL): bound 0.0000 at x = 0.0 - the optimum has been cut off</pre>
+<p>With \(M=350\), the smallest valid choice because demand caps output there, the relaxation returns 800 with \(y=1\) — integral, so the bound equals the integer optimum and branch-and-bound would terminate at the root with no branching whatsoever. With \(M=400\) the relaxation buys \(x=350\) for \(y=0.875\) of the fixed charge and reports 1,050. With \(M=10^{6}\) it buys the same output for \(y=0.00035\), paying £0.70 of a £2,000 setup, and reports 2,799.30 — a bound three and a half times the truth, which prunes nothing. With \(M=200\) the model is wrong: it caps output at 200, where \(8(200)-2000=-400\) is worse than not running at all, so it reports 0 and the genuine optimum of 800 has been deleted from the problem with no warning.</p>
+<p><strong>A debugging task.</strong> The block below is meant to solve the integer programme \(\max\ 21x_1+11x_2\) subject to \(7x_1+4x_2\leq13\) with \(x_1,x_2\) non-negative integers. It solves the relaxation and rounds each variable to the nearest integer. It runs without error and prints a plan and a value. Say what is wrong with the answer, why no part of the output signals it, and what the correct approach is.</p>
+<pre><code>from scipy.optimize import linprog
+
+# BROKEN: "solve the relaxation and round" as a way of handling integrality.
+res = linprog(c=[-21.0, -11.0], A_ub=[[7.0, 4.0]], b_ub=[13.0], bounds=[(0, None)] * 2)
+print(f"LP relaxation: x1 = {res.x[0]:.6f}, x2 = {res.x[1]:.6f}, value = {-res.fun:.4f}")
+x_int = [round(v) for v in res.x]
+print("rounded to nearest integers:", x_int)
+print("value claimed:", 21 * x_int[0] + 11 * x_int[1])
+print("capacity used:", 7 * x_int[0] + 4 * x_int[1], "of 13")</code></pre>
+<pre class="expected-output">LP relaxation: x1 = 1.857143, x2 = 0.000000, value = 39.0000
+rounded to nearest integers: [2, 0]
+value claimed: 42
+capacity used: 14 of 13</pre>
+<details class="solution"><summary>Model answer</summary>
+<div>
+<p><strong>What is wrong.</strong> The rounded plan \((2,0)\) uses 14 units of a capacity of 13, so it is <em>infeasible</em>. The value of 42 is not an answer at all; it is the objective evaluated at a point outside the feasible region, and it happens to exceed even the relaxation bound of 39, which is the clearest possible signal that something has gone outside the problem.</p>
+<p><strong>Why nothing in the output flags it.</strong> <code>linprog</code> solved the relaxation correctly and returned status 0; the rounding is arithmetic performed afterwards, outside the solver's view, so no feasibility check runs at all. A script that printed only the plan and the value would show a confident, wrong, unimplementable answer.</p>
+<p><strong>Rounding the other way is also wrong.</strong> Rounding down to \((1,0)\) is feasible and worth 21; repairing it by filling the residual capacity of 6 with product 2 gives \((1,1)\), feasible and worth 32. But the true integer optimum is \((0,3)\), worth 33 — a plan that makes <em>none</em> of the product the relaxation favoured. Rounding cannot reach it, because it differs from the fractional solution in which products are made rather than in how much.</p>
+<p><strong>The correct approach.</strong> Treat the relaxation's 39 as a bound and branch. The fractional variable is \(x_1=1.857\), so create the two children \(x_1\leq1\) and \(x_1\geq2\). The child \(x_1\geq2\) requires at least 14 units of capacity and is infeasible, so it is pruned immediately. The child \(x_1\leq1\) has relaxation optimum \(x_1=1\), \(x_2=6/4=1.5\) with value \(21+16.5=37.5\); branching again on \(x_2\) gives \(x_2\leq1\), whose relaxation optimum is \((1,1)\) with value 32 and is integral, and \(x_2\geq2\), whose relaxation puts \(x_2=2\) and \(x_1=5/7\) for \(15+22=37\), and so on until the branch \(x_1=0,\ x_2\leq3\) delivers the integral point \((0,3)\) worth 33. The two-line defensive habit for any rounding shortcut is to assert feasibility of the rounded point and to compare its value with the relaxation bound — a value above the bound, as here, is impossible for any feasible integer plan.</p>
+</div>
+</details>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="12">import itertools
+
+# Change a cost or the budget and watch the optimal project set move.
+projects = [("P1", 4, 9), ("P2", 3, 7), ("P3", 5, 10), ("P4", 2, 4)]
+BUDGET = 10          # try 9, 11, 12
+
+best = (0, ())
+for k in range(len(projects) + 1):
+    for combo in itertools.combinations(projects, k):
+        if sum(p[1] for p in combo) &lt;= BUDGET:
+            v = sum(p[2] for p in combo)
+            if v &gt; best[0]:
+                best = (v, tuple(p[0] for p in combo))
+print("budget", BUDGET, "-> best set", best[1], "worth", best[0])</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>(A budget of 9 gives \(\{P1,P2,P4\}\) worth 20; 10 gives \(\{P2,P3,P4\}\) worth 21; 12 gives \(\{P1,P2,P3\}\) worth 26. The optimal set changes membership entirely between 9 and 10, which is the discontinuity that makes integer programmes hard and rounding unreliable.)</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Write each as a linear constraint in binaries. (a) A warehouse may be built in Leeds or Manchester but not both. (b) The refurbishment project may be undertaken only if the acquisition goes ahead. (c) Production \(x\) on line 1 is either zero or between 200 and 900 units. (d) At most 4 of 12 candidate assets may be held, each capped at 30%. (e) In (c), what is the smallest valid big-M for the linking constraint, and why does it matter?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(y_{\mathrm{Leeds}}+y_{\mathrm{Manchester}}\leq1\). Using \(=1\) instead would <em>force</em> one to be built, which is a different requirement.</p>
+<p>(b) \(y_{\mathrm{refurb}}\leq y_{\mathrm{acq}}\). If the acquisition is not made, \(y_{\mathrm{acq}}=0\) forces \(y_{\mathrm{refurb}}=0\); if it is made, the refurbishment is permitted but not required.</p>
+<p>(c) Semi-continuous: \(200y_1\leq x_1\leq900y_1\) with \(y_1\in\{0,1\}\). At \(y_1=0\) both bounds collapse to zero; at \(y_1=1\) the quantity sits in \([200,900]\).</p>
+<p>(d) \(w_i\leq0.30y_i\) for each \(i=1,\dots,12\), together with \(\sum_{i=1}^{12}y_i\leq4\) and \(y_i\in\{0,1\}\).</p>
+<p>(e) The smallest valid \(M\) is 900, the line's own capacity, because no feasible \(x_1\) exceeds it. It matters because the relaxation's bound depends on it: with \(M=900\) a fractional \(y_1\) buying \(x_1=900\) must reach \(y_1=1\), whereas with \(M=10^{6}\) the same output costs \(y_1=0.0009\) of any fixed charge attached to \(y_1\), producing an absurdly optimistic bound that prunes nothing. The Python block on this page measures exactly this effect: bounds of 800, 1,050 and 2,799.30 for \(M=350\), \(400\) and \(10^{6}\) on a problem whose true optimum is 800.</p>
+</div></details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating the relaxation as an answer.</strong> Four faces. (i) Rounding the fractional optimum and reporting the result: rounding up broke feasibility in the worked counterexample (14 units of a capacity of 13) and rounding down lost value (32 against a true 33). (ii) Believing the integer optimum is "near" the fractional one — in the counterexample the relaxation makes 1.86 units of product 1 and the true optimum makes none of it at all. (iii) Quoting a relaxation value as the achievable profit: it is a bound, and the difference \(Z_{\mathrm{LP}}-Z_{\mathrm{IP}}\) — 6 out of 39 in that example — is exactly what integrality costs. (iv) Applying the profitability-index rule to indivisible projects, which is the fractional relaxation in disguise and gave 20 where the optimum was 21. <em>(mistake pattern: conditions-ignored)</em></p>
+</div>
+<div class="box trap">
+<p><strong>Botching the binary formulation.</strong> Three specific slips. (i) Sizing big-M badly: too small silently deletes the optimum (the \(M=200\) run reports 0 when the truth is 800), and too large produces a bound that cannot prune (2,799.30 against 800 at \(M=10^{6}\)). (ii) Writing the linking constraint the wrong way round: \(x\leq My\) forces \(x=0\) when \(y=0\), but nothing in it forces \(y=0\) when \(x=0\), so a model that <em>rewards</em> \(y\) needs the reverse link as well. (iii) Confusing "at most one" with "exactly one": \(y_A+y_B\leq1\) permits neither, while \(y_A+y_B=1\) compels one, and choosing the wrong relation changes the feasible set rather than the objective, so no amount of checking the answer's value will reveal it. <em>(mistake pattern: inequality-direction)</em></p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>conditions-ignored</code> family around relaxations survives because a fractional answer <em>looks</em> like an answer. It has the right variables, it satisfies every linear constraint, and the only thing wrong with it is a requirement the solver was never told about. Three habits repair it. State the integrality requirement in the model rather than in your head, so that any solve which ignores it is visibly the wrong solve. Whenever a rounded plan is produced, check it against the original constraints and against the relaxation bound — a rounded value <em>above</em> the bound, as in the debugging task's 42 against 39, is proof of infeasibility with no further work. And report the relaxation value alongside the integer value as a gap, because the gap is the honest measure of what indivisibility costs and it is the number a decision-maker should see.</p>
+<p>The <code>inequality-direction</code> family around binaries survives because a mis-specified logical constraint produces a perfectly well-posed problem with a different feasible set, and the solver answers it confidently. The corrective is a truth table: for each binary constraint, list the combinations of the binaries involved, mark which the English sentence permits and which the constraint permits, and confirm the two lists agree. It takes under a minute for two binaries and catches "at most one" against "exactly one", the direction of an implication, and a linking constraint written backwards. For big-M specifically, write the justification of the constant next to the constraint — "\(M=350\) because demand caps output at 350" — which forces the smallest valid value to be found and leaves a record that a later reader can check.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Integrality requirements named explicitly: which variables are integer, which binary, which continuous.</li>
+<li>Every big-M derived from a stated capacity, demand or budget, and the derivation written beside the constraint.</li>
+<li>Logical constraints checked against a truth table over the binaries involved.</li>
+<li>Linking constraints checked in both directions: does \(y=0\) force \(x=0\), and does anything need to force \(y=0\) when \(x=0\)?</li>
+<li>Relaxation solved first; if its optimum is integral, the search is over.</li>
+<li>A starting incumbent obtained by any feasible heuristic, and its value recorded.</li>
+<li>Branching variable chosen from those fractional at a node; both children created so that no integer point is lost.</li>
+<li>Each node fathomed for exactly one stated reason: infeasible, integral, or bound not better than the incumbent.</li>
+<li>Bounds rounded to the nearest achievable value when all objective coefficients are integers.</li>
+<li>Answer reported with the gap, the node count, and — where the run was stopped early — the guarantee the remaining gap provides.</li>
+<li>Rounded plans, if used at all, tested for feasibility and compared with the relaxation bound before being quoted.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Integer programme</td><td>\(\max\ \mathbf{c}^{\top}\mathbf{x}\), \(A\mathbf{x}\leq\mathbf{b}\), \(\mathbf{x}\geq\mathbf{0}\), \(x_j\in\mathbb{Z}\)</td><td>MILP if only some \(j\); binary if \(x_j\in\{0,1\}\)</td></tr>
+<tr><td>Relaxation bound</td><td>\(Z_{\mathrm{IP}}\leq Z_{\mathrm{LP}}\) (max); \(Z_{\mathrm{IP}}\geq Z_{\mathrm{LP}}\) (min)</td><td>because \(P_{\mathrm{IP}}\subseteq P_{\mathrm{LP}}\)</td></tr>
+<tr><td>Integrality gap</td><td>\(Z_{\mathrm{LP}}-Z_{\mathrm{IP}}\) (max)</td><td>what indivisibility costs; 6 of 39 in the counterexample</td></tr>
+<tr><td>Branching</td><td>\(x_j\leq\lfloor v\rfloor\) and \(x_j\geq\lceil v\rceil\)</td><td>loses no integer point; \(x_j=0\)/\(x_j=1\) if binary</td></tr>
+<tr><td>Fathoming tests</td><td>infeasible / integral / bound \(\leq\) incumbent</td><td>exactly one reason per discarded node</td></tr>
+<tr><td>Optimality gap</td><td>\(\overline{z}-\underline{z}\)</td><td>a guarantee, not an estimate</td></tr>
+<tr><td>Fixed charge</td><td>cost \(=cx+fy\) with \(x\leq My\)</td><td>\(M\) = smallest provable upper bound on \(x\)</td></tr>
+<tr><td>Either/or</td><td>\(\mathbf{g}_1^{\top}\mathbf{x}\leq b_1+M_1(1-\delta)\); \(\mathbf{g}_2^{\top}\mathbf{x}\leq b_2+M_2\delta\)</td><td>\(\delta\in\{0,1\}\) selects which binds</td></tr>
+<tr><td>Cardinality</td><td>\(x_i\leq U_iy_i\), \(\sum_iy_i\leq k\)</td><td>the "at most \(k\) holdings" mandate</td></tr>
+<tr><td>Semi-continuous</td><td>\(Ly_i\leq x_i\leq Uy_i\)</td><td>zero, or in \([L,U]\) — a non-convex union</td></tr>
+<tr><td>Implication</td><td>B only if A: \(y_B\leq y_A\)</td><td>mutual exclusivity \(y_A+y_B\leq1\)</td></tr>
+<tr><td>Fractional knapsack bound</td><td>fill by value density, split the last item</td><td>the closed-form relaxation used at every node</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>An integer programme's answer is a plan and a proof: the plan is the incumbent, and the proof is that every discarded region was bounded below the incumbent's value. That proof is exact when the search finishes with a zero gap, and it degrades gracefully when it does not — a run stopped at a 0.5% gap has proved that nothing better than 0.5% above the reported value exists, which is a stronger statement than most business analyses can make. Reporting the gap is therefore part of reporting the answer.</p>
+<p>Three limitations bound what the machinery delivers. Solve time is unpredictable in a way linear programming's is not: two instances of the same size and structure can differ by orders of magnitude, because the tree's size depends on how tight the relaxation happens to be. Formulation matters more than in linear programming, since two algebraically equivalent models can have relaxations of wildly different strength, and a modelled big-M of \(10^{6}\) where 350 would do can turn a one-second solve into an intractable one. And the coefficients remain estimates: a capital-budgeting model built on NPV forecasts inherits every error in those forecasts, and the discontinuity of integer answers makes that inheritance worse, since the optimal <em>set</em> of projects can change entirely when a budget moves by one unit — as the runner above shows between budgets of 9 and 10.</p>
+<p>Finally, integrality is not the only kind of non-convexity, and branch-and-bound is not the only response. A cardinality-constrained mean–variance portfolio is a mixed-integer <em>quadratic</em> programme, which the same tree can handle if each node's relaxation is solved as a quadratic problem rather than a linear one; the smooth machinery for those nodes is <a href="lesson-04-lagrange-kkt.html">lesson 4</a>. And sequential decisions with a state — how much to order this month given what is in stock — are better handled by the recursion of <a href="lesson-05-dynamic-programming-bellman.html">lesson 5</a> than by one enormous integer programme.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>For \(\max\ 15x_1+8x_2\) subject to \(5x_1+3x_2\leq11\), \(x_1,x_2\geq0\) integer: (a) solve the relaxation and state the bound; (b) show that rounding up is infeasible; (c) give the value of rounding down and filling; (d) find the integer optimum by enumeration; (e) state the integrality gap and comment on what the relaxation got wrong about the <em>shape</em> of the answer.</li>
+<li>Formulate each as constraints in binary variables, defining every variable. (a) A firm may open a depot in Bristol, Cardiff or both, but if it opens Cardiff it must also open Bristol. (b) A plant's output \(x\) is zero or between 500 and 2,000 tonnes, and running it at all costs £40,000 while each tonne earns £90 of contribution. (c) At most 5 of 20 candidate stocks may be held, none above 25% and none below 4% if held. (d) Machine time is limited to 40 hours if configuration A is chosen and 55 hours if configuration B is chosen, exactly one configuration being selected.</li>
+<li>A budget of £7m and three projects: Q1 (cost 3, NPV 8), Q2 (cost 4, NPV 9), Q3 (cost 5, NPV 12). Execute branch-and-bound by hand, drawing the tree, stating each node's bound, and giving the reason each node is fathomed. Confirm the answer by enumeration.</li>
+<li>Prove that for a maximisation, the linear relaxation's optimal value is an upper bound on the integer optimum. Then explain, in two or three sentences and using that fact, why pruning a node whose bound is no better than the incumbent cannot lose the optimal solution.</li>
+<li>A fixed-charge model has contribution £8 per unit, a setup cost of £2,000, and demand capped at 350 units, modelled as \(\max\ 8x-2000y\) subject to \(x\leq My\), \(x\leq350\), \(y\in\{0,1\}\). (a) State the smallest valid \(M\) and justify it. (b) Compute the relaxation's value for \(M=350\), \(M=400\) and \(M=10^{6}\). (c) What is the integer optimum? (d) What goes wrong at \(M=200\), and why is that failure more dangerous than a weak bound?</li>
+<li>A mandate allows at most 3 holdings from five assets with expected excess returns \((3.5,6.0,9.0,4.5,7.5)\%\) and betas \((0.6,1.0,1.6,0.7,1.2)\), each capped at 35%, fully invested, with portfolio beta at most 1.0. The unrestricted linear programme gives 6.1750% using four names; the best three-name portfolio gives 6.0750% holding B, D and E at 35%, 30% and 35%. (a) Verify that the three-name portfolio is feasible. (b) Compute the cost of the cardinality constraint. (c) Explain why the root relaxation of the cardinality formulation is no tighter than the unrestricted linear programme. (d) What does that imply about how the search will have to work?</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a) The relaxation.</em> One constraint, so compare contribution per unit of capacity: \(15/5=3.00\) for \(x_1\) and \(8/3=2.6\overline{6}\) for \(x_2\). All capacity goes to \(x_1\): \(x_1=11/5=2.2\), \(x_2=0\), and \(Z_{\mathrm{LP}}=15(2.2)=33\). This is an upper bound on the integer optimum.</p>
+<p><em>(b) Rounding up.</em> \(x_1=3\) uses \(5(3)=15\) against a capacity of 11. Infeasible by 4 units.</p>
+<p><em>(c) Rounding down and filling.</em> \(x_1=2\) uses 10, leaving 1. A unit of product 2 costs 3, which does not fit, so \(x_2=0\). The plan \((2,0)\) is feasible and worth \(15(2)=30\).</p>
+<p><em>(d) Enumeration.</em> \(x_1\leq\lfloor11/5\rfloor=2\), so three cases. \(x_1=0\): \(3x_2\leq11\) gives \(x_2\leq3\); best \(x_2=3\) with value \(8(3)=24\). \(x_1=1\): \(3x_2\leq6\) gives \(x_2\leq2\); best value \(15+8(2)=15+16=31\). \(x_1=2\): \(3x_2\leq1\) gives \(x_2=0\); value 30. The optimum is <strong>31 at \((1,2)\)</strong>.</p>
+<p><em>(e) Gap and shape.</em> The integrality gap is \(33-31=2\), about 6% of the integer optimum. The relaxation's error is not only in magnitude: it used a single product, whereas the true optimum <em>mixes</em> both, one unit of product 1 and two of product 2, packing the capacity as \(5+6=11\) exactly. Rounding a single-product plan can never produce a two-product plan, which is why the failure is structural rather than a matter of precision.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> Let \(y_B,y_C\in\{0,1\}\) indicate opening the Bristol and Cardiff depots. "Cardiff only if Bristol" is \(y_C\leq y_B\). Both may be opened (\(y_B=y_C=1\) satisfies it), neither may be opened, and Bristol alone is allowed; only Cardiff alone is excluded, which is what the sentence says.</p>
+<p><em>(b)</em> Let \(x\geq0\) be tonnes produced and \(y\in\{0,1\}\) indicate that the plant runs. Semi-continuous output: \(500y\leq x\leq2000y\). Objective (contribution less fixed cost): \(\max\ 90x-40000y\). At \(y=0\) both bounds force \(x=0\) and no fixed cost is paid; at \(y=1\) output lies in \([500,2000]\) and the £40,000 is charged once. The smallest valid big-M here is 2,000, the upper bound already present.</p>
+<p><em>(c)</em> Let \(w_i\) be the weight in stock \(i\) and \(y_i\in\{0,1\}\) indicate holding it, \(i=1,\dots,20\). Then \(0.04y_i\leq w_i\leq0.25y_i\) for every \(i\), and \(\sum_{i=1}^{20}y_i\leq5\). The lower link is what enforces "none below 4% if held"; without it the optimiser is free to hold a name at 0.001%.</p>
+<p><em>(d)</em> Let \(t\geq0\) be machine hours used and \(\delta\in\{0,1\}\) with \(\delta=1\) meaning configuration A is chosen. A single binary already encodes "exactly one of the two", since \(\delta=0\) means configuration B. The two rows are</p>
+<p>$$t\leq40+M_1(1-\delta),\qquad t\leq55+M_2\delta .$$</p>
+<p>At \(\delta=1\) the first row gives \(t\leq40\) and the second gives \(t\leq55+M_2\); at \(\delta=0\) the first gives \(t\leq40+M_1\) and the second gives \(t\leq55\). Sizing the constants: no feasible \(t\) ever exceeds 55, so at \(\delta=0\) the first row must be relaxed to at least 55, requiring \(M_1\geq15\), and \(M_1=15\) is the smallest valid choice. At \(\delta=1\) the second row is \(t\leq55+M_2\), which cannot bind because the first row already caps \(t\) at 40, so \(M_2=0\) is valid and is the smallest. The general principle is that each \(M_i\) should be the smallest constant that makes its row non-binding when it is meant to be switched off, never an arbitrary large number.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>Densities.</em> Q1 \(8/3=2.6\overline{6}\); Q3 \(12/5=2.40\); Q2 \(9/4=2.25\).</p>
+<p><em>Root.</em> Take Q1 whole (cost 3, NPV 8), leaving 4 of the budget; Q3 costs 5 and does not fit, so take \(4/5\) of it for \(0.8\times12=9.6\). Bound \(=8+9.6=17.6\), fractional on Q3. Branch on Q3.</p>
+<p><em>Node Q3 = 0.</em> Free Q1 and Q2, budget 7. Q1 (3, 8) then Q2 (4, 9) fit exactly. Bound \(=17\), no fraction, so <strong>integral</strong>: the plan \(\{Q1,Q2\}\) costs 7 and is worth 17. Fathom; incumbent \(=17\).</p>
+<p><em>Node Q3 = 1.</em> Spent 5, earned 12, budget 2. Free Q1 (cost 3, highest density) and Q2 (cost 4). Q1 does not fit whole, so take \(2/3\) of it for \(\tfrac23\times8=\tfrac{16}{3}=5.3\overline{3}\). Bound \(=12+5.3\overline{3}=17.3\overline{3}\). Since \(17.3\overline{3}&gt;17\), explore; branch on Q1.</p>
+<p><em>Node Q3 = 1, Q1 = 1.</em> Committed cost \(5+3=8&gt;7\). <strong>Fathom: infeasible.</strong></p>
+<p><em>Node Q3 = 1, Q1 = 0.</em> Spent 5, earned 12, budget 2; only Q2 remains at cost 4, so take \(2/4=0.5\) for \(4.5\). Bound \(=16.5\). Since \(16.5\leq17\), <strong>fathom: bound not better than the incumbent.</strong></p>
+<p><em>Tree.</em></p>
+<pre class="expected-output">root                 bound 17.6000   Q3 fractional   -&gt; branch on Q3
+├── Q3 = 0          bound 17.0000   INTEGRAL {Q1,Q2} -&gt; incumbent = 17
+└── Q3 = 1          bound 17.3333   Q1 fractional   -&gt; branch on Q1
+    ├── Q1 = 0      bound 16.5000   &lt;= incumbent 17 -&gt; PRUNE
+    └── Q1 = 1      cost 8 &gt; 7                      -&gt; PRUNE (infeasible)</pre>
+<p><em>Answer.</em> No active nodes remain, so the optimum is <strong>17, funding Q1 and Q2</strong> at a cost of exactly 7.</p>
+<p><em>Enumeration check.</em> \(\{\}\) 0/0; \(\{Q1\}\) 3/8; \(\{Q2\}\) 4/9; \(\{Q3\}\) 5/12; \(\{Q1,Q2\}\) 7/17; \(\{Q1,Q3\}\) 8 over; \(\{Q2,Q3\}\) 9 over; all three 12 over. Best affordable value 17 ✓. Note that the largest-NPV project Q3 is excluded, and that had the bound at the root been used as an answer it would have overstated by 0.6.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>Proof of the bound.</em> Let \(P_{\mathrm{IP}}\) be the set of points satisfying every linear constraint <em>and</em> the integrality requirements, and \(P_{\mathrm{LP}}\) the set satisfying the linear constraints alone. Every point of \(P_{\mathrm{IP}}\) satisfies the linear constraints, so \(P_{\mathrm{IP}}\subseteq P_{\mathrm{LP}}\). Let \(\mathbf{x}^{\star}\) attain the integer optimum, so \(Z_{\mathrm{IP}}=\mathbf{c}^{\top}\mathbf{x}^{\star}\). Since \(\mathbf{x}^{\star}\in P_{\mathrm{LP}}\), the linear optimum is at least as large as the value there: \(Z_{\mathrm{LP}}=\max_{\mathbf{x}\in P_{\mathrm{LP}}}\mathbf{c}^{\top}\mathbf{x}\geq\mathbf{c}^{\top}\mathbf{x}^{\star}=Z_{\mathrm{IP}}\). ∎ (If \(P_{\mathrm{IP}}\) is empty the statement is vacuous, and if \(P_{\mathrm{LP}}\) is empty then so is \(P_{\mathrm{IP}}\), so the relaxation also detects infeasibility.)</p>
+<p><em>Why pruning is safe.</em> A node of the tree represents all integer solutions consistent with its branching decisions; its relaxation is taken over a set containing all of them, so by the result above the node's bound is at least the value of the best integer solution anywhere in that subtree. If the bound is no better than the incumbent value \(\underline{z}\), then every integer solution in the subtree has value at most \(\underline{z}\), so discarding the subtree cannot discard anything strictly better than the solution already in hand. The optimum, if it were in that subtree, would have to tie with the incumbent, in which case the incumbent is optimal too.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a) The smallest valid \(M\).</em> \(M=350\). The constraint \(x\leq350\) is already in the model, so no feasible solution has \(x&gt;350\); hence \(x\leq350y\) excludes nothing when \(y=1\) and correctly forces \(x=0\) when \(y=0\). Any smaller \(M\) would cut off feasible plans.</p>
+<p><em>(b) Relaxation values.</em> Relaxing \(y\) to \([0,1]\), the optimiser sets \(x=350\) (each unit earns £8) and then buys the smallest \(y\) the link permits, namely \(y=350/M\). The value is \(8(350)-2000(350/M)=2800-700000/M\). For \(M=350\): \(2800-2000=\mathbf{800}\). For \(M=400\): \(2800-1750=\mathbf{1050}\). For \(M=10^{6}\): \(2800-0.7=\mathbf{2799.30}\).</p>
+<p><em>(c) The integer optimum.</em> Two cases. \(y=0\) forces \(x=0\) with value 0. \(y=1\) allows \(x\leq350\), best at \(x=350\) with value \(8(350)-2000=2800-2000=\mathbf{800}\). So the optimum is 800, run the line at full output. Note that at \(M=350\) the relaxation returned 800 with \(y=1\) — integral, so the bound is tight and no branching is needed at all.</p>
+<p><em>(d) \(M=200\).</em> The link becomes \(x\leq200y\), which caps output at 200 even when the line runs. The best plan with \(y=1\) is then \(8(200)-2000=-400\), worse than shutting down, so the model reports 0 with \(x=0\). This is more dangerous than a weak bound because it is a <em>wrong model</em> rather than a slow one: a weak bound costs computing time and still reaches the right answer, whereas an undersized \(M\) removes the optimal plan from the feasible set and the solver reports its best remaining option with complete confidence and no diagnostic.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a) Feasibility of \((0,\ 0.35,\ 0,\ 0.30,\ 0.35)\).</em> Weights sum to \(0.35+0.30+0.35=1.00\) ✓ (fully invested). Each is at most the 35% cap ✓, and only three are non-zero, so the cardinality limit of 3 holds with equality ✓. Portfolio beta \(=1.0(0.35)+0.7(0.30)+1.2(0.35)=0.350+0.210+0.420=0.980\leq1.0\) ✓, slack by 0.02. Return \(=6.0(0.35)+4.5(0.30)+7.5(0.35)=2.100+1.350+2.625=6.075\%\) ✓.</p>
+<p><em>(b) Cost of the constraint.</em> \(6.1750-6.0750=\mathbf{0.1000}\) percentage points of expected excess return per year. That is the price of a portfolio that can be traded and monitored with three positions rather than four, and it is the figure to present to a client rather than the mandate itself.</p>
+<p><em>(c) Why the root relaxation is no tighter.</em> With the indicators relaxed to \(y_i\in[0,1]\), the linking constraints \(w_i\leq0.35y_i\) are satisfied by \(y_i=w_i/0.35\), and then \(\sum_iy_i=\bigl(\sum_iw_i\bigr)/0.35=1/0.35=2.857\), which is below the limit of 3. The cardinality row is therefore slack in the relaxation and imposes nothing, so the relaxation is exactly the unrestricted linear programme and returns its value, 6.1750%, with four names in use.</p>
+<p><em>(d) Implication for the search.</em> All the work must be done by branching, since the bound at the root supplies no information beyond what the plain linear programme already gave. That is characteristic of cardinality formulations, and it is why such models are attacked with tighter formulations — smaller caps in the linking constraints, or specialised cuts — rather than by relying on the relaxation. In the run on this page the search still finished in nine nodes, but the mechanism was branching on the indicators one at a time, and two of the nodes were pruned only after their own relaxations had been solved.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-operations-research" data-subject="mathematics">
+<script type="application/json">
+{
+  "id": "y2-operations-research-l03-check",
+  "title": "Confidence check: integer programming and branch-and-bound",
+  "questions": [
+    { "type": "numeric",
+      "q": "For \\(\\max\\ 21x_1+11x_2\\) subject to \\(7x_1+4x_2\\leq13\\) with \\(x_1,x_2\\) non-negative integers, compute the optimal objective value.",
+      "answer": 33, "tolerance": 0.01,
+      "pattern": "conditions-ignored",
+      "explain": "Capacity 13 caps \\(x_1\\) at \\(\\lfloor13/7\\rfloor=1\\), so only two cases exist. With \\(x_1=0\\), \\(4x_2\\leq13\\) gives \\(x_2\\leq3\\) and the value \\(11\\times3=33\\). With \\(x_1=1\\), \\(4x_2\\leq6\\) gives \\(x_2\\leq1\\) and the value \\(21+11=32\\). So the optimum is 33 at \\((0,3)\\) — a plan that makes NONE of the product the relaxation favoured. Answering 39 quotes the relaxation bound \\(21\\times13/7\\), which is not achievable; 32 is what rounding down and filling gives; 42 is the infeasible rounded-up plan \\((2,0)\\), which needs 14 units of a capacity of 13." },
+    { "type": "mc",
+      "q": "The relaxation of a maximisation integer programme gives \\(x_1=1.857\\), \\(x_2=0\\) with value 39, while the integer optimum is \\((0,3)\\) with value 33. What does this illustrate?",
+      "choices": ["Rounding fails structurally: the integer optimum can differ from the fractional one in WHICH activities are used, not only in how much of each",
+                  "The relaxation was solved incorrectly, since a valid bound cannot exceed the integer optimum",
+                  "Rounding down always gives the integer optimum when rounding up is infeasible",
+                  "The integrality gap must be zero whenever the constraint is binding"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "conditions-ignored", "conditions-ignored"],
+      "explain": "The fractional plan uses product 1 only; the integer optimum uses product 2 only. No local adjustment of \\((1.857,0)\\) reaches \\((0,3)\\), which is why rounding is not a repair strategy. A valid bound is SUPPOSED to exceed the integer optimum for a maximisation — \\(39\\geq33\\) — because the relaxation optimises over a larger set; the gap of 6 is what integrality costs. Rounding down and filling gives \\((1,1)\\) worth 32, one short of the optimum, so it is not reliable either." },
+    { "type": "mc",
+      "q": "Output \\(x\\) on a line must be zero or between 200 and 900 units. Which formulation is correct?",
+      "choices": ["\\(200y\\leq x\\leq900y\\) with \\(y\\in\\{0,1\\}\\)",
+                  "\\(200\\leq x\\leq900\\) with \\(y\\in\\{0,1\\}\\) and \\(x\\leq900y\\)",
+                  "\\(x\\leq900y\\) with \\(y\\in\\{0,1\\}\\) and \\(x\\geq200\\)",
+                  "\\(x\\geq200y\\) with \\(y\\) continuous in \\([0,1]\\)"],
+      "answer": 0,
+      "patterns": [null, "inequality-direction", "inequality-direction", "conditions-ignored"],
+      "explain": "The requirement is a union of two sets — the point 0 and the interval [200, 900] — which is not convex, so it cannot be written without a binary switch. The double link \\(200y\\leq x\\leq900y\\) collapses both bounds to zero at \\(y=0\\) and gives the interval at \\(y=1\\). The second and third choices impose \\(x\\geq200\\) unconditionally, which forbids shutting down; the fourth relaxes \\(y\\), so \\(y=0.001\\) would permit \\(x=0.2\\) and the minimum lot size is lost." },
+    { "type": "numeric",
+      "q": "Four projects with (cost, NPV) in £m: P1 (4, 9), P2 (3, 7), P3 (5, 10), P4 (2, 4), budget £10m. Compute the LP relaxation bound at the root by the fractional-knapsack rule.",
+      "answer": 22, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "Order by NPV per £m of cost: P2 \\(7/3=2.33\\), P1 \\(9/4=2.25\\), then P3 and P4 both at 2.00. Take P2 whole (cost 3, NPV 7), leaving 7; take P1 whole (cost 4, NPV 9), leaving 3; P3 costs 5, so take the fraction \\(3/5\\) for \\(0.6\\times10=6\\). The bound is \\(7+9+6=22\\). The true integer optimum is 21 at \\(\\{P2,P3,P4\\}\\), so the bound overstates by 1 — enough to be useful for pruning and not to be mistaken for an answer. Answering 20 gives the greedy WHOLE-project set \\(\\{P1,P2,P4\\}\\), which is a feasible plan rather than a bound." },
+    { "type": "mc",
+      "q": "Which statement about the difficulty of integer programming is accurate?",
+      "choices": ["Deciding feasibility of a general 0-1 integer programme is NP-complete, so no polynomial-time algorithm is known for the general case — but many large instances solve quickly, and some classes (totally unimodular matrices) have integral relaxations",
+                  "Integer programmes cannot be solved exactly, only approximately",
+                  "Branch-and-bound always requires exponential time in practice",
+                  "Every integer programme becomes easy once the relaxation is solved"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "conditions-ignored", "conditions-ignored"],
+      "explain": "NP-completeness is a statement about worst-case behaviour across all instances, not about any particular one: solvers routinely prove optimality for models with hundreds of thousands of binaries. Two qualifications keep it honest — knapsack has an \\(O(nW)\\) dynamic-programming algorithm, pseudo-polynomial because \\(W\\) is a value rather than an input length, and assignment, transportation and network-flow problems have totally unimodular matrices whose relaxations are already integral. Branch-and-bound's tree size depends on how tight the relaxation is, which is why formulation quality matters more than raw speed." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Integer programming is what you need the moment a decision is indivisible or on/off, and the first thing to say is that you cannot get there by rounding. My standard example is maximising 21x₁ plus 11x₂ subject to 7x₁ plus 4x₂ at most 13. The relaxation puts everything into the first product, 13 over 7, for a value of 39. Rounding up needs 14 units of a capacity of 13, so it's infeasible; rounding down and filling gives 32; and the true integer optimum makes none of the first product at all — zero and three, worth 33. The integer answer differs in which activities are used, not only in how much, so no local adjustment finds it. What does work is branch-and-bound. The relaxation is an upper bound for a maximisation, because dropping integrality enlarges the feasible set, and a maximum over a larger set can't be smaller. So you keep the best integer solution found — the incumbent — and whenever a node's bound is no better than the incumbent you discard that whole subtree, with a proof rather than a hope. Branching splits on a fractional variable, x ≤ floor and x ≥ ceiling, which loses no integer point. The practical consequence is that bound quality is everything: on a fixed-charge model I can show the same problem with big-M set at 350, 400 and a million giving bounds of 800, 1,050 and 2,799 against a true optimum of 800 — so the smallest provable M turns a search into no search at all. Where I'd use this in finance is a cardinality constraint: hold at most thirty names. The relaxation of that constraint is typically useless because fractional indicators satisfy it, so branching does all the work, and the number worth reporting is what the mandate costs — in my five-asset toy that's 0.10 percentage points of expected return for dropping from four names to three."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — the linear-programming and optimisation lectures build the relaxation-and-branch machinery in Python on economic problems, and are the natural continuation of this lesson's lab.</li>
+<li><a href="https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/" target="_blank" rel="noopener">MIT OCW 18.06, Linear Algebra</a> — the linear-programming lecture, and the matrix material behind why some constraint matrices give integral relaxations.</li>
+<li><a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> — the continuous-optimisation chapter for the convexity that integrality destroys, which is the cleanest way to see why local search stops working here.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — the array reference for the blocks above.</li>
+<li><a href="https://www.kaggle.com/learn" target="_blank" rel="noopener">Kaggle Learn</a> — short practical Python courses; useful for building fluency with the data handling that surrounds a real optimisation model, though the optimisation itself is not its subject.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#portfolio-optimisation">portfolio optimisation project</a> becomes a genuinely realistic exercise once cardinality and minimum-position constraints are added: solve the smooth version, then the constrained version, and report the difference in expected return as the price of tradability. The <a href="../../../projects.html#credit-risk">credit-risk project</a> has the same shape — a lending budget, indivisible facilities, and a capital constraint — and is the natural place to practise the fixed-charge and logical-implication formulations from this lesson.</p>
+
+<h2>Next action</h2>
+<p>Continue to <a href="lesson-04-lagrange-kkt.html">lesson 4: nonlinear optimisation, Lagrange, KKT and convex duality</a>, which supplies the smooth machinery for problems whose objective is quadratic rather than linear — and therefore for the nodes of a mixed-integer <em>quadratic</em> tree. Previous lesson: <a href="lesson-02-simplex-and-duality.html">The simplex algorithm and duality</a>. The <a href="../../year-2/operations-research.html">module hub</a> holds the overview, the topic checklist, the formula sheet, the problem set and the resources. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>optimisation</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y2-operations-research-l03">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

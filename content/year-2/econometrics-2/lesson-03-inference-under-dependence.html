@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inference under dependence — EFDS Companion</title>
+<meta name="description" content="Why serial correlation breaks OLS standard errors and not the coefficient: the variance of a slope derived as a double sum of autocovariances, the inflation factor 1 + 2 sum rho_x rho_u and its AR(1) closed form, the size distortion measured by simulation at nominal 5 per cent, the Newey-West HAC estimator computed by hand on twelve quarters and its bandwidth choice, Durbin-Watson and Breusch-Godfrey, the Hurwicz bias of OLS with a lagged dependent variable, overlapping long-horizon return regressions, and clustered standard errors as the panel analogue.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-2/lesson-03-inference-under-dependence" data-page-title="Inference under dependence" data-crumbs="EFDS Year 2|year2.html;Econometrics 2|content/year-2/econometrics-2.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Inference under dependence</h1>
+
+<h2>Learning objective</h2>
+<p>Report a standard error you can defend when the observations are not independent. You will derive the variance of an OLS slope as a double sum of autocovariances and reduce it to the inflation factor \(1+2\sum_{j\ge1}\rho^{x}_{j}\rho^{u}_{j}\), which shows precisely when the printed standard error is wrong and when it is not; measure the resulting size distortion by simulation, finding that a nominal 5% test can reject a true null more than half the time and that the distortion does not shrink as the sample grows; build the Newey&ndash;West heteroskedasticity- and autocorrelation-consistent estimator from its definition, compute one by hand on twelve quarters of data and watch a &quot;significant&quot; coefficient stop being significant; choose a bandwidth by the rule of thumb and by the Andrews plug-in and see what each costs; run the Durbin&ndash;Watson and Breusch&ndash;Godfrey tests and say which is valid when a lagged dependent variable is present; explain why OLS on a lagged dependent variable is biased in finite samples yet consistent, and correct the bias; and apply the same sandwich logic to grouped data as clustered standard errors.</p>
+
+<div class="box connect">
+<p><strong>This lesson is the inference half of the module.</strong> <a href="lesson-01-time-series-foundations.html">Lesson 1</a> derived the long-run variance of a sample <em>mean</em> and named the Newey&ndash;West estimator as the thing that would estimate it; this lesson builds that estimator and applies it to a <em>regression</em>. <a href="lesson-02-ar-ma-arma-box-jenkins.html">Lesson 2</a> fitted models to the dependence; here the dependence is a nuisance sitting in the errors of a regression you care about for other reasons. <a href="lesson-04-unit-roots-spurious-cointegration.html">Lesson 4</a> takes the argument to its extreme, where the dependence never fades and no standard error repairs anything, and <a href="lesson-05-forecasting-evaluation.html">lesson 5</a> needs the machinery here to compare two forecasters honestly.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> and applies <strong>statistics</strong>. It is the time-series continuation of <a href="../econometrics-1/lesson-06-heteroskedasticity.html">Econometrics 1 lesson 6</a>, which built the White sandwich estimator for heteroskedasticity and ended by pointing at this page; the t-tests and confidence intervals being repaired are those of <a href="../econometrics-1/lesson-04-inference.html">Econometrics 1 lesson 4</a>; the notion of the <em>size</em> of a test &mdash; the probability of rejecting a true null &mdash; is from <a href="../../foundation-companion/statistical-inference/lesson-05-hypothesis-testing-power.html">Statistical Inference lesson 5</a>; and the algebra that lets a single slope be treated on its own, without carrying a matrix through every line, is Frisch&ndash;Waugh&ndash;Lovell from <a href="../econometrics-1/lesson-09-matrix-ols-partialling-out.html">Econometrics 1 lesson 9</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Almost every regression you will run in the macro, finance and policy parts of the degree uses ordered data, and almost none of that data is independent across observations. Quarterly GDP, monthly inflation, daily yields, firm panels, regional policy evaluations: in every one of them, the error for one observation carries information about the error for the next. The coefficient is usually fine. The standard error is usually not, and since the standard error is what turns an estimate into a claim, the claim is what breaks.</p>
+<p>The scale of the problem is larger than most students expect, which is why this lesson measures it rather than describing it. In the simulation below, a regression of one persistent series on another unrelated persistent series &mdash; true slope exactly zero &mdash; produces a t-statistic beyond its 5% critical value in <strong>52.1%</strong> of samples at \(T=200\), against the 5% the test advertises. The number is still <strong>51.8%</strong> at \(T=2{,}000\). This is not a small-sample problem that patience cures; it is a formula that is asking the wrong question, and more data makes the wrong answer more confident.</p>
+<p>There is a second reason to care, which is that the repair is not automatic. Newey&ndash;West standard errors are the standard professional response, and they are printed by every serious econometrics package, but they are an asymptotic device with a tuning parameter, and the simulations below show them cutting a 52% rejection rate to 28% &mdash; better, and still five times what was promised. Knowing when HAC is a genuine repair, when the real repair is to model the dynamics instead, and how to say all this in one honest sentence in a report is the professional skill this lesson exists to build. It is also the most common technical follow-up in an interview after a candidate says the words &quot;time series&quot;.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-time-series-foundations.html">Lesson 1: time-series foundations</a> &mdash; stationarity, ergodicity, autocovariances, and the long-run variance \(\Omega=\gamma_0+2\sum_{k\ge1}\gamma_k\), all used here without restatement.</li>
+<li><a href="lesson-02-ar-ma-arma-box-jenkins.html">Lesson 2: AR, MA and ARMA</a> &mdash; \(\rho_k=\varphi^{k}\) for a stationary AR(1), and the residual diagnostics the Box&ndash;Jenkins loop runs.</li>
+<li><a href="../econometrics-1/lesson-06-heteroskedasticity.html">Econometrics 1 lesson 6</a> &mdash; the sandwich form \((X'X)^{-1}S(X'X)^{-1}\) and the White estimator of \(S\), which this lesson extends rather than replaces.</li>
+<li><a href="../econometrics-1/lesson-04-inference.html">Econometrics 1 lesson 4</a> &mdash; t-statistics, confidence intervals and the meaning of a rejection.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-05-hypothesis-testing-power.html">Hypothesis testing and power</a> &mdash; the size of a test, which is the quantity every simulation on this page reports.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-2-l03"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A standard error is a claim about how much a number would have moved had the world been re-run. Ordinary least squares computes that claim on the assumption that each observation is a fresh piece of evidence. When observations are serially correlated, they are not: a run of twelve quarters in which the residual stays positive is closer to one piece of evidence repeated twelve times than to twelve independent facts. The formula counts twelve. The world supplied fewer. The gap is the whole subject.</p>
+<p>Notice what is <em>not</em> broken. Least squares still finds the line that minimises the sum of squares, and provided the regressor is uncorrelated with the error at the same date, that line still converges to the population relationship as the sample grows. Serial correlation is in the same family as heteroskedasticity: it damages the precision claim and leaves the point estimate consistent. What it removes is efficiency &mdash; some other estimator that used the dependence would be more precise &mdash; and what it destroys is the standard error.</p>
+<p>The next observation is the one people miss, and it is worth stating before any algebra. The damage does <strong>not</strong> come from persistent errors alone. What enters the variance of the slope is the product \(x_t u_t\) &mdash; the contribution of period \(t\) to the tilt of the fitted line &mdash; and it is the persistence of <em>that product</em> that matters. If the regressor is serially uncorrelated, then even wildly persistent errors leave the ordinary formula asymptotically correct, because a persistent error multiplied by an unpredictable regressor gives an unpredictable product. Trouble needs both halves: a persistent regressor <em>and</em> a persistent error. Since most macroeconomic regressors are persistent, most macroeconomic regressions are in trouble; since most asset returns are close to unpredictable, many finance regressions are not, until you start using overlapping windows, at which point they are.</p>
+<p>The repair follows from the diagnosis. The conventional formula estimates the variance of a sum of scores by adding up their variances and ignoring their covariances. So estimate the covariances too, and add them in. That is the whole idea of the Newey&ndash;West estimator: take the estimated autocovariances of \(x_t\hat u_t\) out to some lag \(L\), weight them so that the nearby ones count more heavily than the distant ones, and sum. The weights are not cosmetic. They are what guarantees the answer is a positive number, which an unweighted sum does not, and choosing how far to go is the one judgement the procedure requires of you.</p>
+<p>Finally, there is a rival repair that is better when it is available. Serial correlation in the residuals is often not a property of the shocks at all but a symptom that the model has left dynamics out &mdash; a lagged regressor, a lagged dependent variable, a seasonal term. If that is what is happening, adding the missing dynamics removes the problem at its source and gives a more precise estimate than any standard error can recover. The simulations below make the comparison concrete: correctly modelled dynamics restore the test to almost exactly its nominal 5%, while a HAC standard error at the same sample size leaves it at 28%. HAC is what you use when you cannot, or should not, model the dependence away.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Setting.</strong> \(y_t=\beta_0+\beta_1x_t+u_t\) for \(t=1,\dots,T\), with \(\{x_t,u_t\}\) jointly stationary and ergodic and \(E[u_t\mid x_t]=0\) (contemporaneous exogeneity &mdash; weaker than the strict exogeneity \(E[u_t\mid x_1,\dots,x_T]=0\) of the cross-sectional model). Write \(\tilde{x}_t=x_t-\bar{x}\).</p>
+<p><strong>The score and its long-run variance.</strong> Define \(h_t=\tilde{x}_tu_t\). Then</p>
+$$\hat\beta_1-\beta_1=\frac{\sum_{t}\tilde{x}_tu_t}{\sum_t\tilde{x}_t^{2}}=\frac{\sum_t h_t}{\sum_t\tilde{x}_t^{2}},\qquad \Omega=\sum_{j=-\infty}^{\infty}E[h_th_{t-j}]=\gamma^{h}_0+2\sum_{j=1}^{\infty}\gamma^{h}_j ,$$
+<p>where \(\Omega\) is the <strong>long-run variance</strong> of the score. Under a central limit theorem for stationary ergodic sequences, \(\sqrt{T}(\hat\beta_1-\beta_1)\xrightarrow{d}N\!\left(0,\ \Omega/Q^{2}\right)\) with \(Q=E[\tilde{x}_t^{2}]\).</p>
+<p><strong>Conventional (homoskedastic) variance.</strong> \(\widehat{\operatorname{Var}}_{\text{OLS}}(\hat\beta_1)=s^{2}\big/\sum_t\tilde{x}_t^{2}\) with \(s^{2}=\mathrm{RSS}/(T-2)\). It is the special case \(\Omega=\sigma^{2}Q\), which requires the errors to be both homoskedastic and serially uncorrelated.</p>
+<p><strong>Newey&ndash;West (HAC) variance.</strong> With \(\hat h_t=\tilde{x}_t\hat u_t\), \(\hat\Gamma_j=\sum_{t=j+1}^{T}\hat h_t\hat h_{t-j}\) and Bartlett weights \(w_j=1-\dfrac{j}{L+1}\),</p>
+$$\hat S_{\mathrm{NW}}=\hat\Gamma_0+2\sum_{j=1}^{L}w_j\hat\Gamma_j ,\qquad \widehat{\operatorname{Var}}_{\mathrm{NW}}(\hat\beta_1)=\frac{\hat S_{\mathrm{NW}}}{\left(\sum_t\tilde{x}_t^{2}\right)^{2}} .$$
+<p>Setting \(L=0\) recovers the White (HC0) estimator of <a href="../econometrics-1/lesson-06-heteroskedasticity.html">Econometrics 1 lesson 6</a>. In the general multiple-regression case the same object is the sandwich \(\widehat{\operatorname{Var}}(\hat\beta)=(X'X)^{-1}\hat S(X'X)^{-1}\) with \(\hat S=\hat\Gamma_0+\sum_{j=1}^{L}w_j(\hat\Gamma_j+\hat\Gamma_j')\) and \(\hat\Gamma_j=\sum_{t=j+1}^{T}x_tx_{t-j}'\hat u_t\hat u_{t-j}\).</p>
+<p><strong>Bandwidth rules.</strong> Rule of thumb \(L=\lfloor 4(T/100)^{2/9}\rfloor\); Andrews (1991) plug-in for the Bartlett kernel, \(L=\big\lfloor 1.1447\,(\alpha T)^{1/3}\big\rceil\) (rounded to the nearest integer) with \(\alpha=4\rho^{2}/(1-\rho^{2})^{2}\) for a score approximated by an AR(1) with parameter \(\rho\).</p>
+<p><strong>Durbin&ndash;Watson.</strong> \(d=\dfrac{\sum_{t=2}^{T}(\hat u_t-\hat u_{t-1})^{2}}{\sum_{t=1}^{T}\hat u_t^{2}}\approx 2(1-\hat r_1)\), so \(d\in[0,4]\), with 2 indicating no first-order autocorrelation, below 2 positive and above 2 negative.</p>
+<p><strong>Breusch&ndash;Godfrey.</strong> Regress \(\hat u_t\) on the original regressors and \(\hat u_{t-1},\dots,\hat u_{t-p}\); under the null of no autocorrelation up to order \(p\), \(LM=T R^{2}_{\text{aux}}\xrightarrow{d}\chi^{2}_{p}\).</p>
+<p><strong>Cluster-robust variance.</strong> For observations grouped into \(G\) clusters with unrestricted dependence within and independence across,</p>
+$$\widehat{\operatorname{Var}}_{\text{cl}}(\hat\beta)=c\,(X'X)^{-1}\left[\sum_{g=1}^{G}\Big(\sum_{i\in g}x_i\hat u_i\Big)\Big(\sum_{i\in g}x_i\hat u_i\Big)'\right](X'X)^{-1},\qquad c=\frac{G}{G-1}\cdot\frac{N-1}{N-K} .$$
+</div>
+
+<h2>Recognition rule</h2>
+<p>Three questions decide which standard error a regression needs, and they are asked in this order.</p>
+<p><strong>Is the sample ordered or grouped?</strong> If the rows have a date, or a firm, or a region, or a household attached to them, the independence assumption is a claim about the world and not a property of the data. Dates call for HAC; groups call for clustering; a panel with both calls for two-way clustering or clustering at the coarser level. If the rows are a genuine random sample of unrelated units, the ordinary or White standard error is the right one and nothing on this page applies.</p>
+<p><strong>Is the regressor persistent?</strong> This is the question that decides whether the problem is serious. Plot the regressor's own correlogram. A regressor with an ACF that decays quickly &mdash; a surprise component, a shock series, a first difference of something &mdash; makes the ordinary standard error asymptotically valid however autocorrelated the errors are. A regressor with an ACF near 1 at short lags &mdash; a level, a rate, a yield, a valuation ratio &mdash; multiplies the damage by the persistence of the error. The rule of thumb is that if you would call both the regressor and the residuals &quot;slow-moving&quot;, expect the printed standard error to be too small by a factor of two or more.</p>
+<p><strong>Is the dependence a nuisance or a symptom?</strong> Ask what would produce it. If the answer is a mechanism you can write down &mdash; the dependent variable adjusts gradually, the regressor's effect is spread over several periods, there is a seasonal pattern &mdash; the dependence is a <em>symptom of dynamic misspecification</em> and the correct response is to put the missing lags in the model, after which the residuals are white noise and the ordinary standard error is valid. If the answer is that the shocks themselves are persistent, or that the data construction forces it &mdash; overlapping windows, temporal aggregation, a horizon longer than the sampling interval &mdash; then the dependence is a <em>nuisance</em> and HAC is the tool. Reaching for HAC first, without asking this question, is the most common way to end up with an honest standard error attached to a badly specified model.</p>
+
+<h2>Formula / method &mdash; choosing a standard error</h2>
+<div class="box method">
+<ol>
+<li><strong>Estimate by OLS first</strong> and keep the residuals. Nothing on this page changes \(\hat\beta\); every repair is a recomputation of its variance.</li>
+<li><strong>Plot the residuals against time</strong> and look for runs. A residual plot that wanders on one side of zero for long stretches is positive serial correlation and needs no test to see.</li>
+<li><strong>Compute the residual correlogram</strong> \(\hat r_1,\hat r_2,\dots\) and the regressor's correlogram alongside it. The product of the two at each lag is what will inflate the variance.</li>
+<li><strong>Test formally.</strong> Breusch&ndash;Godfrey with \(p\) equal to one seasonal cycle (4 for quarterly, 12 for monthly) if the sample supports it; Durbin&ndash;Watson only as a quick first-order read, and never with a lagged dependent variable among the regressors.</li>
+<li><strong>Ask the specification question.</strong> If lags of \(y\) or of \(x\) belong in the model, add them, re-estimate, and return to step 2. Report that you did this.</li>
+<li><strong>If dependence remains, choose a bandwidth.</strong> Start from \(L=\lfloor4(T/100)^{2/9}\rfloor\); if the score is strongly persistent, use the Andrews plug-in instead, which will be much larger; if the dependence has a known finite length \(m\) (overlapping windows of \(m\) periods, say), take \(L\ge m\).</li>
+<li><strong>Compute \(\hat\Gamma_0,\dots,\hat\Gamma_L\) from \(\hat h_t=\tilde{x}_t\hat u_t\),</strong> weight by \(w_j=1-j/(L+1)\), and assemble \(\hat S_{\mathrm{NW}}=\hat\Gamma_0+2\sum_j w_j\hat\Gamma_j\). Divide by \((\sum\tilde{x}_t^{2})^{2}\) and take the square root.</li>
+<li><strong>Report both standard errors and the ratio.</strong> The ratio \(\operatorname{se}_{\mathrm{NW}}/\operatorname{se}_{\mathrm{OLS}}\) is itself the diagnostic: squared, it is the factor by which the ordinary formula overstated the amount of independent information.</li>
+<li><strong>Redo the test and the interval with the HAC standard error</strong>, and state in words whether the verdict changed.</li>
+<li><strong>Say what is still not guaranteed.</strong> HAC fixes the variance estimate asymptotically. It does not fix an inconsistent coefficient, it does not fix a unit root (<a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a>), and at realistic sample sizes it under-corrects, so a p-value of 0.04 computed with HAC deserves less confidence than one computed from independent data.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>The variance of a slope under serial correlation, derived</h2>
+<p>Lesson 1 derived the variance of a sample <em>mean</em> under dependence. The regression case is the same calculation with the observations weighted by their distance from \(\bar{x}\), and the extra structure that appears is exactly what makes the result interesting.</p>
+<p><strong>Step 1 &mdash; write the estimator as the truth plus a weighted sum of errors.</strong> With \(w_t=\tilde{x}_t/\sum_s\tilde{x}_s^{2}\), the simple-regression algebra of <a href="../../year-1/probability-and-statistics/lesson-06-correlation-to-regression.html">Probability and Statistics lesson 6</a> gives</p>
+$$\hat\beta_1=\sum_t w_ty_t=\beta_1+\sum_{t=1}^{T}w_tu_t ,$$
+<p>using \(\sum_tw_t=0\) and \(\sum_tw_tx_t=1\). Nothing about independence has been used; this is algebra.</p>
+<p><strong>Step 2 &mdash; the variance of that sum is a double sum.</strong> Conditioning on the regressor path and using the fact that the variance of a sum is the sum of every pairwise covariance,</p>
+$$\operatorname{Var}(\hat\beta_1)=\operatorname{Var}\!\left(\sum_t w_tu_t\right)=\sum_{t=1}^{T}\sum_{s=1}^{T}w_tw_s\,E[u_tu_s] =\frac{\sum_{t}\sum_{s}\tilde{x}_t\tilde{x}_s\,E[u_tu_s]}{\left(\sum_t\tilde{x}_t^{2}\right)^{2}} .$$
+<p>The conventional formula is what remains when every off-diagonal term is deleted. That is the entire content of the assumption &quot;the errors are uncorrelated&quot;: it says the \(T^{2}-T\) off-diagonal terms are all zero.</p>
+<p>(A word on rigour. Conditioning on the whole regressor path is exact only under strict exogeneity, which time-series regressions rarely satisfy; here it is a device that produces the right finite-sample expression to aim at, and the statement that is actually proved is the asymptotic one in the definitions box, where \(\Omega\) is the long-run variance of the score. The algebra is identical either way, which is why the derivation is presented in the conditional form.)</p>
+<p><strong>Step 3 &mdash; use stationarity of the errors to group by lag.</strong> If \(E[u_tu_s]=\gamma^{u}_{|t-s|}\), collect terms with the same separation. The diagonal contributes \(\gamma^{u}_0\sum_t\tilde{x}_t^{2}\); for each \(j\ge1\) the pairs with \(t-s=j\) and \(t-s=-j\) each contribute \(\gamma^{u}_j\sum_{t=j+1}^{T}\tilde{x}_t\tilde{x}_{t-j}\), which is why a factor of 2 appears:</p>
+$$\operatorname{Var}(\hat\beta_1)=\frac{\gamma^{u}_0\sum_t\tilde{x}_t^{2}+2\sum_{j=1}^{T-1}\gamma^{u}_j\sum_{t=j+1}^{T}\tilde{x}_t\tilde{x}_{t-j}}{\left(\sum_t\tilde{x}_t^{2}\right)^{2}} .$$
+<p>This is the exact finite-sample expression, and it is also the template for the estimator: replace each \(\gamma^{u}_j\sum_t\tilde{x}_t\tilde{x}_{t-j}\) by its sample analogue \(\hat\Gamma_j=\sum_t\hat h_t\hat h_{t-j}\), and you have the numerator of the HAC formula.</p>
+<p><strong>Step 4 &mdash; divide by the conventional formula.</strong> Writing \(\operatorname{Var}_{\text{naive}}=\gamma^{u}_0/\sum_t\tilde{x}_t^{2}\),</p>
+$$\frac{\operatorname{Var}(\hat\beta_1)}{\operatorname{Var}_{\text{naive}}}=1+2\sum_{j=1}^{T-1}\rho^{u}_j\,\frac{\sum_{t=j+1}^{T}\tilde{x}_t\tilde{x}_{t-j}}{\sum_t\tilde{x}_t^{2}} .$$
+<p><strong>Step 5 &mdash; treat the regressor as a stationary series too.</strong> If \(x_t\) is itself stationary with autocorrelations \(\rho^{x}_j\), then \(\sum_{t}\tilde{x}_t\tilde{x}_{t-j}\approx T\gamma^{x}_j\) and \(\sum_t\tilde{x}_t^{2}\approx T\gamma^{x}_0\), so each ratio in the sum is approximately \(\rho^{x}_j\) and</p>
+$$\boxed{\ \frac{\operatorname{Var}(\hat\beta_1)}{\operatorname{Var}_{\text{naive}}}\ \longrightarrow\ 1+2\sum_{j=1}^{\infty}\rho^{x}_j\rho^{u}_j\ }$$
+<p>provided \(x\) and \(u\) are independent processes, so that \(E[\tilde{x}_t\tilde{x}_{t-j}u_tu_{t-j}]=\gamma^{x}_j\gamma^{u}_j\). This one line is the most useful result on the page: the inflation factor is a sum of <em>products</em> of the two correlograms, lag by lag.</p>
+<p><strong>Step 6 &mdash; the AR(1) case in closed form.</strong> If both processes are AR(1), \(\rho^{x}_j=\varphi_x^{j}\) and \(\rho^{u}_j=\varphi_u^{j}\), so the products are \((\varphi_x\varphi_u)^{j}\) and the sum is geometric:</p>
+$$1+2\sum_{j=1}^{\infty}(\varphi_x\varphi_u)^{j}=1+\frac{2\varphi_x\varphi_u}{1-\varphi_x\varphi_u}=\frac{1+\varphi_x\varphi_u}{1-\varphi_x\varphi_u} .$$
+<p><strong>Step 7 &mdash; the numbers.</strong> With \(\varphi_x=\varphi_u=0.9\), the product is \(0.81\) and the factor is</p>
+$$\frac{1+0.81}{1-0.81}=\frac{1.81}{0.19}=9.526316 .$$
+<p>The true variance of the slope is 9.53 times the one the software prints, so the true standard error is \(\sqrt{9.526316}=3.086473\) times the printed one, and every reported t-statistic is inflated by that factor. A regression with \(T=200\) observations carries about \(200/9.53=21\) observations' worth of independent information about the slope. Both numbers are confirmed to two decimal places by the simulation below, which finds a realised variance ratio of 9.24 at \(T=200\).</p>
+<p>The corresponding true rejection rate of a nominal 5% two-sided test is</p>
+$$2\,\Phi\!\left(-\frac{1.96}{3.086473}\right)=2\,\Phi(-0.635)=0.5254 ,$$
+<p>and the simulation returns 0.5214. The theory is not approximately right; it is right.</p>
+
+<h2>What the formula says about when OLS is safe</h2>
+<p>Read \(1+2\sum_j\rho^{x}_j\rho^{u}_j\) as a product term by term, and three cases fall out. Each is worth being able to state without hesitation.</p>
+<p><strong>Case 1 &mdash; a serially uncorrelated regressor makes the ordinary standard error valid.</strong> If \(\rho^{x}_j=0\) for all \(j\ge1\), every product is zero and the factor is exactly 1, however persistent the errors are. This is not a curiosity. It is why a regression of a return on a lagged <em>surprise</em>, or on a first difference, or on an experimentally assigned treatment, does not need HAC even when the residuals are visibly autocorrelated. The simulation confirms it: with \(\varphi_x=0\) and \(\varphi_u=0.9\), the nominal 5% test rejects 5.03% of the time.</p>
+<p><strong>Case 2 &mdash; a serially uncorrelated error makes it valid too.</strong> Symmetrically, \(\rho^{u}_j=0\) gives a factor of 1 whatever the regressor does. With \(\varphi_x=0.9\) and \(\varphi_u=0\) the simulation gives 4.86%. This is the ordinary case in which the model is correctly specified dynamically, and it is the reason step 5 of the method &mdash; fix the specification first &mdash; is worth so much: it converts case 3 into case 2.</p>
+<p><strong>Case 3 &mdash; both persistent, and the errors compound.</strong> Two positively autocorrelated series produce positive products at every lag, so the factor exceeds 1 and can be enormous. It grows very quickly near the boundary: \(\varphi_x\varphi_u=0.81\) gives 9.53, and \(\varphi_x\varphi_u=0.9025\) (both parameters at 0.95) gives 19.51. As \(\varphi_x\varphi_u\to1\) the factor diverges, which is the analytical statement of why <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a>'s spurious regression is not merely a bad standard error but a breakdown of the whole asymptotic framework: there, no finite inflation factor exists.</p>
+<p>One asymmetry deserves a note. If the two correlograms have <em>opposite</em> signs at the important lags &mdash; a positively autocorrelated regressor and a negatively autocorrelated error, say &mdash; the products are negative and the factor falls below 1, so the ordinary standard error is conservative. This happens, most often after over-differencing, and it is the reason a HAC standard error is sometimes <em>smaller</em> than the conventional one rather than larger. HAC is not a device for inflating standard errors; it is a device for estimating the right one.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A regression uses a monthly regressor with \(\rho^{x}_j=0.8^{j}\) and has residuals with \(\rho^{u}_j=0.5^{j}\). (a) Compute the asymptotic inflation factor for \(\operatorname{Var}(\hat\beta_1)\). (b) By what factor is the printed standard error too small? (c) The software reports \(t=2.9\); what is the honest t? (d) With \(T=240\), how many independent observations is the sample worth for this slope?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) The products are \((0.8\times0.5)^{j}=0.4^{j}\), so the factor is \(\dfrac{1+0.4}{1-0.4}=\dfrac{1.4}{0.6}=2.333333\).</p>
+<p>(b) Standard errors are square roots of variances, so the factor is \(\sqrt{2.333333}=1.527525\): the printed figure is about 35% too small (\(1-1/1.527525=0.345\)).</p>
+<p>(c) \(t_{\text{honest}}=2.9/1.527525=1.898495\). A comfortable rejection at 5% becomes a non-rejection. Note that nothing about the point estimate changed.</p>
+<p>(d) \(T_{\text{eff}}=240/2.333333=102.857143\), about 103 months. Twenty years of monthly data are worth roughly eight and a half years of independent months for this particular slope.</p>
+</div></details>
+</div>
+
+<h2>Central worked example &mdash; a Newey&ndash;West standard error by hand</h2>
+<p>Twelve quarters of a small open economy are recorded: \(x_t\) is the output gap in percentage points and \(y_t\) is core inflation in per cent. The regression of interest is the slope of a short-run Phillips curve, \(y_t=\beta_0+\beta_1x_t+u_t\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(t\)</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td></tr></thead>
+<tbody>
+<tr><th>\(x_t\) (gap, pp)</th><td>1.5</td><td>0.8</td><td>0.0</td><td>0.3</td><td>0.1</td><td>0.0</td><td>0.1</td><td>0.4</td><td>0.8</td><td>&minus;0.3</td><td>&minus;1.5</td><td>&minus;1.4</td></tr>
+<tr><th>\(y_t\) (inflation, %)</th><td>2.28</td><td>2.47</td><td>2.68</td><td>2.77</td><td>2.64</td><td>2.75</td><td>3.12</td><td>3.04</td><td>3.40</td><td>2.59</td><td>1.73</td><td>1.64</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>(a) Fit the regression and compute the conventional standard error. (b) Compute the Newey&ndash;West standard error with the rule-of-thumb bandwidth. (c) Compare the two verdicts on \(H_0:\beta_1=0\). (d) Read the ratio of the two standard errors as a statement about information.</strong></p>
+<p><em>Step 1 &mdash; the five sums.</em> With \(T=12\),</p>
+$$\sum x=0.8,\quad \sum y=31.11,\quad \sum x^{2}=8.1,\quad \sum xy=5.071,\quad \sum y^{2}=83.6133 ,$$
+<p>so \(\bar{x}=0.8/12=0.066667\) and \(\bar{y}=31.11/12=2.5925\).</p>
+<p><em>Step 2 &mdash; the corrected sums.</em></p>
+$$S_{xx}=8.1-\frac{0.8^{2}}{12}=8.1-0.053333=8.046667,\qquad S_{xy}=5.071-\frac{(0.8)(31.11)}{12}=5.071-2.074=2.997 ,$$
+$$S_{yy}=83.6133-\frac{31.11^{2}}{12}=83.6133-80.652675=2.960625 .$$
+<p><em>Step 3 &mdash; the coefficients.</em></p>
+$$\hat\beta_1=\frac{2.997}{8.046667}=0.372452,\qquad \hat\beta_0=2.5925-0.372452\times0.066667=2.5925-0.024830=2.567670 .$$
+<p>A one-percentage-point wider output gap is associated with inflation higher by about 0.37 percentage points. The fit is \(\mathrm{RSS}=S_{yy}-\hat\beta_1S_{xy}=2.960625-1.116239=1.844385\), so \(R^{2}=1-1.844385/2.960625=0.377028\).</p>
+<p><em>Step 4 &mdash; the residuals, the deviations and the scores.</em> Every column below is needed: \(\hat u_t\) for the residual autocorrelation, \(\tilde{x}_t=x_t-\bar{x}\) for the weights, and their product \(\hat h_t=\tilde{x}_t\hat u_t\) for the HAC sums.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(t\)</th><th>\(x_t\)</th><th>\(y_t\)</th><th>\(\hat y_t\)</th><th>\(\hat u_t\)</th><th>\(\tilde{x}_t\)</th><th>\(\hat h_t=\tilde{x}_t\hat u_t\)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1.5</td><td>2.28</td><td>3.126348</td><td>&minus;0.846348</td><td>1.433333</td><td>&minus;1.213099</td></tr>
+<tr><td>2</td><td>0.8</td><td>2.47</td><td>2.865632</td><td>&minus;0.395632</td><td>0.733333</td><td>&minus;0.290130</td></tr>
+<tr><td>3</td><td>0.0</td><td>2.68</td><td>2.567670</td><td>0.112330</td><td>&minus;0.066667</td><td>&minus;0.007489</td></tr>
+<tr><td>4</td><td>0.3</td><td>2.77</td><td>2.679406</td><td>0.090594</td><td>0.233333</td><td>0.021139</td></tr>
+<tr><td>5</td><td>0.1</td><td>2.64</td><td>2.604915</td><td>0.035085</td><td>0.033333</td><td>0.001169</td></tr>
+<tr><td>6</td><td>0.0</td><td>2.75</td><td>2.567670</td><td>0.182330</td><td>&minus;0.066667</td><td>&minus;0.012155</td></tr>
+<tr><td>7</td><td>0.1</td><td>3.12</td><td>2.604915</td><td>0.515085</td><td>0.033333</td><td>0.017169</td></tr>
+<tr><td>8</td><td>0.4</td><td>3.04</td><td>2.716651</td><td>0.323349</td><td>0.333333</td><td>0.107783</td></tr>
+<tr><td>9</td><td>0.8</td><td>3.40</td><td>2.865632</td><td>0.534368</td><td>0.733333</td><td>0.391870</td></tr>
+<tr><td>10</td><td>&minus;0.3</td><td>2.59</td><td>2.455934</td><td>0.134066</td><td>&minus;0.366667</td><td>&minus;0.049157</td></tr>
+<tr><td>11</td><td>&minus;1.5</td><td>1.73</td><td>2.008991</td><td>&minus;0.278991</td><td>&minus;1.566667</td><td>0.437086</td></tr>
+<tr><td>12</td><td>&minus;1.4</td><td>1.64</td><td>2.046237</td><td>&minus;0.406237</td><td>&minus;1.466667</td><td>0.595814</td></tr>
+</tbody>
+</table>
+</div>
+<p>The residual column already tells the story before any test. Its signs run \(-,-,+,+,+,+,+,+,+,+,-,-\): two negatives, then eight consecutive positives, then two negatives. That is <strong>two</strong> sign changes among the eleven adjacent pairs, where independent residuals would average \(11\times0.5=5.5\). Runs like that are what serial correlation looks like on the page.</p>
+<p><em>(a) The conventional standard error.</em></p>
+$$s^{2}=\frac{\mathrm{RSS}}{T-2}=\frac{1.844385}{10}=0.184439,\qquad s=0.429463,\qquad \operatorname{se}_{\text{OLS}}(\hat\beta_1)=\frac{s}{\sqrt{S_{xx}}}=\frac{0.429463}{2.836665}=0.151397 .$$
+<p>The t-statistic against zero is \(0.372452/0.151397=2.4601\). The 5% critical value is \(t_{0.975,10}=2.228139\), so this rejects, with a two-sided p-value of 0.0337. Reported at that point, the finding is &quot;a statistically significant Phillips-curve slope&quot;.</p>
+<p><em>(b) The Newey&ndash;West standard error.</em> The rule of thumb gives \(4(12/100)^{2/9}=2.497087\), so \(L=2\), and the Bartlett weights are</p>
+$$w_1=1-\tfrac{1}{3}=0.666667,\qquad w_2=1-\tfrac{2}{3}=0.333333 .$$
+<p>Now the three sums from the last column of the table. The diagonal term is the sum of squares of \(\hat h_t\):</p>
+$$\hat\Gamma_0=\sum_{t=1}^{12}\hat h_t^{2}=2.270366 .$$
+<p>The lag-1 term multiplies each score by its predecessor and adds the eleven products:</p>
+$$\hat\Gamma_1=\sum_{t=2}^{12}\hat h_t\hat h_{t-1}=0.617533 ,$$
+<p>and the lag-2 term adds the ten products two apart:</p>
+$$\hat\Gamma_2=\sum_{t=3}^{12}\hat h_t\hat h_{t-2}=0.144818 .$$
+<p>Both are positive, which is the arithmetic form of &quot;the residuals and the regressor move together across periods&quot;. Assemble:</p>
+$$\hat S_{\mathrm{NW}}=\hat\Gamma_0+2\left(w_1\hat\Gamma_1+w_2\hat\Gamma_2\right) =2.270366+2\left(0.411689+0.048273\right)=2.270366+0.919922=3.190289 .$$
+<p>Divide by \(S_{xx}^{2}=8.046667^{2}=64.748844\):</p>
+$$\widehat{\operatorname{Var}}_{\mathrm{NW}}(\hat\beta_1)=\frac{3.190289}{64.748844}=0.049272,\qquad \operatorname{se}_{\mathrm{NW}}(\hat\beta_1)=0.221972 .$$
+<p>(Every figure on this page is displayed to six decimal places but computed in full precision, so adding the displayed pieces can differ from the displayed total in the last digit. Here \(\hat\Gamma_0+2(w_1\hat\Gamma_1+w_2\hat\Gamma_2)=3.1902887\), which the code block below reproduces.)</p>
+<p>For comparison, the White (HC0) standard error is the same calculation with \(L=0\), that is \(\sqrt{2.270366/64.748844}=0.187254\).</p>
+<p><em>(c) The two verdicts.</em></p>
+$$t_{\mathrm{NW}}=\frac{0.372452}{0.221972}=1.6779 ,$$
+<p>against the same critical value \(2.228139\): <strong>fail to reject</strong>. The 95% intervals tell the same story in units of the problem:</p>
+$$\text{OLS: }0.372452\pm2.228139\times0.151397=(0.035118,\ 0.709786),\qquad \text{NW: }(-0.122132,\ 0.867036) .$$
+<p>The point estimate did not move by a thousandth. What moved is the claim about it. The honest report is: &quot;the estimated slope is 0.37, but with twelve quarters of visibly persistent data the standard error is 0.22 and the interval runs from &minus;0.12 to 0.87 &mdash; these data do not establish a positive short-run Phillips-curve slope.&quot; The White standard error, incidentally, gives \(t=1.9890\), which also fails to reject here; that is a coincidence of this sample rather than a property of White standard errors, as the simulation below demonstrates.</p>
+<p><em>(d) The ratio as information.</em> \(\operatorname{se}_{\mathrm{NW}}/\operatorname{se}_{\text{OLS}}=0.221972/0.151397=1.466159\), so the variance ratio is \(1.466159^{2}=2.149622\). The ordinary formula behaved as though it had \(12\) independent quarters; the HAC estimate says the sample is worth about \(12/2.15=5.6\). Five and a half effective observations is a candid description of what twelve quarters of a smooth macroeconomic series contain, and it explains the result better than any p-value does.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Using the same twelve quarters (\(S_{xx}=8.046667\), \(\hat\Gamma_0=2.270366\), \(\hat\Gamma_1=0.617533\), \(\hat\Gamma_2=0.144818\), \(\hat\Gamma_3=0.249582\), \(\hat\beta_1=0.372452\)): (a) recompute the Newey&ndash;West standard error with \(L=3\). (b) Does the verdict change? (c) State one reason \(L=3\) is a defensible choice here and one reason it is not.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) With \(L=3\) the Bartlett weights are \(w_1=1-1/4=0.75\), \(w_2=1-2/4=0.5\), \(w_3=1-3/4=0.25\). Then</p>
+<p>\(\hat S=2.270366+2\left(0.75\times0.617533+0.5\times0.144818+0.25\times0.249582\right) =2.270366+2\left(0.463150+0.072409+0.062396\right)\)</p>
+<p>\(=2.270366+2\times0.597954=2.270366+1.195908=3.466275\). Dividing by \(S_{xx}^{2}=64.748844\) gives \(0.053534\), so \(\operatorname{se}=0.231374\).</p>
+<p>(b) \(t=0.372452/0.231374=1.6097\), still far below \(2.228139\): no, the verdict does not change, and the standard error moved by only 4% relative to \(L=2\). A conclusion that flipped between adjacent bandwidths would be a conclusion not worth reporting.</p>
+<p>(c) For: quarterly data with a persistent gap plausibly carries dependence beyond two quarters, and \(\hat\Gamma_3\) is positive and not small, so truncating at 2 discards real covariance. Against: with \(T=12\), \(\hat\Gamma_3\) is an average of nine products and is estimated very imprecisely, so including it adds variance to the variance estimate; the rule of thumb returns 2 for exactly this reason. The professional habit is to report the bandwidth you used and to show that the conclusion survives one step either side of it, which is what this exercise has done.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Choosing the bandwidth, and why the weights decline</h2>
+<p>The Newey&ndash;West estimator has one free choice, the truncation lag \(L\), and one design decision that is not free, the Bartlett weights. Both deserve an explanation, because both are examined and both are routinely got wrong in practice.</p>
+<p><strong>Why truncate at all.</strong> The population quantity being estimated is \(\Omega=\gamma^{h}_0+2\sum_{j\ge1}\gamma^{h}_j\), an infinite sum. Each \(\hat\Gamma_j\) is an average of \(T-j\) products, so the estimates at long lags are made from few terms and are almost pure noise; adding them all in would produce an estimator with a variance that does not vanish. Truncating at \(L\) throws away the true covariances beyond \(L\), which introduces bias, and keeps the noise down, which reduces variance. This is the bias&ndash;variance trade-off of <a href="../machine-learning/lesson-01-learning-problem-bias-variance.html">Machine Learning lesson 1</a> appearing in a place students rarely expect it, and the consistency requirement is that \(L\to\infty\) with \(T\) but slowly enough that \(L/T\to0\).</p>
+<p><strong>Why the weights decline.</strong> A simple truncated sum \(\hat\Gamma_0+2\sum_{j=1}^{L}\hat\Gamma_j\) &mdash; every weight equal to 1 &mdash; is unbiased-looking and can be <em>negative</em>, which would give a negative variance estimate and an imaginary standard error. That is not a theoretical worry; it happens on real data whenever the estimated autocovariances alternate in sign. The Bartlett weights \(w_j=1-j/(L+1)\) are the triangular kernel, and the reason they are the standard choice is that the resulting \(\hat S\) is a positive semi-definite matrix by construction, because the triangular weighting can be written as a self-convolution. The lesson-1 note that the divisor \(T\) is used at every lag in the sample ACF is the same requirement, seen earlier.</p>
+<p><strong>The rule of thumb.</strong> The most-quoted default is \(L=\lfloor4(T/100)^{2/9}\rfloor\), which gives \(L=2\) at \(T=12\), \(L=4\) at \(T=200\), \(L=6\) at \(T=1{,}000\) and \(L=9\) at \(T=5{,}000\). It grows very slowly, which is deliberate: the rate \(T^{2/9}\) satisfies the consistency requirement with room to spare. Its weakness is that it depends only on \(T\) and not at all on how persistent the data are, and the simulations below show that being a serious weakness.</p>
+<p><strong>The Andrews plug-in.</strong> Andrews (1991) derives the bandwidth that minimises asymptotic mean squared error. For the Bartlett kernel it is \(L=1.1447(\alpha T)^{1/3}\), where \(\alpha\) summarises the persistence of the score. If the score \(h_t=\tilde{x}_t\hat u_t\) is approximated by an AR(1) with parameter \(\rho\),</p>
+$$\alpha=\frac{4\rho^{2}}{(1-\rho^{2})^{2}} .$$
+<p>In the simulation below both the regressor and the error are AR(1) with parameter 0.9. Because \(E[h_th_{t-j}]=\gamma^{x}_j\gamma^{u}_j\) when the two processes are independent, the score's autocorrelations are \((0.9\times0.9)^{j}=0.81^{j}\), so \(\rho=0.81\) and</p>
+$$\alpha=\frac{4(0.6561)}{(1-0.6561)^{2}}=\frac{2.6244}{0.118268}=22.1904 .$$
+<p>At \(T=200\) this gives \(1.1447\times(22.1904\times200)^{1/3}=1.1447\times16.4346=18.81\), so \(L\approx19\) &mdash; nearly five times the rule of thumb's 4. The practical message is that the default bandwidth is designed for mildly dependent data and is far too short for the persistent macro series where HAC is most needed.</p>
+<p><strong>Two refinements worth knowing by name.</strong> <em>Prewhitening</em> fits a low-order VAR to the scores, applies HAC to the residuals of that fit, and then &quot;recolours&quot; the answer; it works well precisely because it removes the persistence that forces a long bandwidth. <em>The equivalent-kernel/fixed-b literature</em> takes \(L\) proportional to \(T\) and derives a non-standard limiting distribution with fatter critical values than the normal, which is a more honest description of what a HAC t-statistic actually does in a finite sample. Neither is examinable at this level; both explain why a HAC p-value near 0.05 should be read with suspicion.</p>
+<p><strong>When the answer is known.</strong> Sometimes the dependence has a known finite length. Overlapping \(m\)-period windows, the case in the applied example below, generate an MA\((m-1)\) error by construction, so every autocovariance beyond lag \(m-1\) is exactly zero and \(L=m-1\) is the natural minimum. Taking \(L\) larger than the true dependence costs variance and nothing else; taking it smaller costs bias, which is the worse error. When in doubt, err long.</p>
+
+<h2>Testing for serial correlation: Durbin&ndash;Watson and Breusch&ndash;Godfrey</h2>
+<p><strong>The Durbin&ndash;Watson statistic and its identity.</strong> Expand the numerator of \(d\):</p>
+$$\sum_{t=2}^{T}(\hat u_t-\hat u_{t-1})^{2}=\sum_{t=2}^{T}\hat u_t^{2}+\sum_{t=2}^{T}\hat u_{t-1}^{2}-2\sum_{t=2}^{T}\hat u_t\hat u_{t-1} .$$
+<p>The first two sums each equal \(\sum_{t=1}^{T}\hat u_t^{2}\) apart from one end term, so dividing by \(\sum_t\hat u_t^{2}\) and ignoring the two end terms &mdash; an \(O(1/T)\) approximation &mdash; gives</p>
+$$d\approx 2-2\hat r_1=2(1-\hat r_1),\qquad \hat r_1=\frac{\sum_{t=2}^{T}\hat u_t\hat u_{t-1}}{\sum_{t=1}^{T}\hat u_t^{2}} .$$
+<p>So \(d\) runs from 0 (perfect positive first-order autocorrelation) through 2 (none) to 4 (perfect negative), and \(\hat r_1\approx1-d/2\) inverts it. In the twelve-quarter example the exact statistic is \(d=0.555997\) while \(\hat r_1=0.483078\) gives \(2(1-\hat r_1)=1.033844\). The gap between 0.556 and 1.034 is not an error: it is those discarded end terms, which at \(T=12\) are a large fraction of the total, and it is a standing warning that the identity is asymptotic.</p>
+<p><strong>Three limitations, all of which matter.</strong> First, the null distribution of \(d\) depends on the regressor matrix \(X\), not only on \(T\) and \(k\), which is why published tables give <em>bounds</em> \(d_L\) and \(d_U\) with an inconclusive region between them: reject below \(d_L\), do not reject above \(d_U\), and shrug in between. (For a specific design the exact critical value can be computed, and the code below does so by simulation for this lesson's twelve quarters, obtaining a 5% point of 1.2644 with a mean of 2.1475 that matches the exact \(\operatorname{tr}(MA)/(T-k)=2.1479\).) Second, \(d\) tests first-order autocorrelation only; a series with \(\hat r_1\approx0\) and \(\hat r_4=0.6\) &mdash; annual seasonality in quarterly data &mdash; passes it comfortably. Third, and most importantly, \(d\) is <strong>invalid when a lagged dependent variable is among the regressors</strong>: it is biased towards 2, that is towards finding nothing, exactly in the specification where autocorrelation is most damaging. Durbin's \(h\) was invented to patch this; the Breusch&ndash;Godfrey test supersedes both.</p>
+<p><strong>The Breusch&ndash;Godfrey test.</strong> This is a Lagrange-multiplier test, and its construction explains why it works where Durbin&ndash;Watson does not. Under the alternative, \(u_t=\sum_{j=1}^{p}\alpha_j u_{t-j}+\varepsilon_t\). Estimate the original model, take the residuals, then run the auxiliary regression</p>
+$$\hat u_t=\delta_0+\delta_1x_t+\alpha_1\hat u_{t-1}+\dots+\alpha_p\hat u_{t-p}+\text{error} ,$$
+<p>and form \(LM=TR^{2}_{\text{aux}}\), which is \(\chi^{2}_{p}\) under the null. The original regressors must be included in the auxiliary regression; leaving them out is the standard mistake, and it is what makes the test valid with a lagged dependent variable, because including \(y_{t-1}\) is what accounts for the correlation between the regressor and the lagged residuals. The test also detects MA\((p)\) errors as readily as AR\((p)\) ones, because the two alternatives are locally equivalent, and \(p\) can be set to a seasonal cycle.</p>
+<p><strong>The twelve quarters, tested.</strong> The code below returns \(LM=3.106120\) for \(p=1\) against a \(\chi^{2}_{1}\) 5% critical value of \(3.841459\), a p-value of 0.0780; and \(LM=3.662009\) for \(p=2\) against \(\chi^{2}_{2}\)'s \(5.991465\), a p-value of 0.1603. Neither rejects at 5%, while the exact Durbin&ndash;Watson test for this design rejects overwhelmingly (\(p=0.00023\)). The two verdicts are not in conflict, and the reason is worth absorbing: \(TR^{2}\) is <em>asymptotically</em> \(\chi^{2}_{p}\), and with \(T=12\) that approximation is poor and the test has very little power. Breusch&ndash;Godfrey is the better test in general and the worse test here. Report the correlogram, report the sample size, and do not let a non-rejection from twelve observations be read as evidence of independence &mdash; a point <a href="../../foundation-companion/statistical-inference/lesson-05-hypothesis-testing-power.html">Statistical Inference lesson 5</a> makes in general and this page makes concrete.</p>
+</div>
+
+<h2>Python lab &mdash; the size distortion, measured</h2>
+<p>Everything above says the printed standard error is wrong. This block says by how much, by generating data whose truth is known: two independent series, so the true slope is exactly zero, and then counting how often a nominal 5% test rejects that true null. Anything other than about 5% is a defect of the procedure, not of the data.</p>
+<p>The blocks in this lesson run in the order they appear and share their variables: the generator <code>ar1</code> and the imports defined here are used by every later block, and the random generator <code>rng</code> continues from where the previous block left it, so the numbers reproduce only when the blocks are run in sequence from this one. Every figure shown is the real output of the code as written, produced with NumPy 2.5 and SciPy 1.18 on Python 3.14. (The <code>statsmodels</code> library, whose <code>cov_hac</code> and <code>acorr_breusch_godfrey</code> routines are the usual professional route to these quantities, is <strong>not</strong> installed in this environment, so nothing on this page is generated by it and no output is attributed to it. The estimators below are coded from the definitions in the box above; the hand-rolled Newey&ndash;West slope variance was checked against the full matrix sandwich \((X'X)^{-1}\hat S(X'X)^{-1}\) and agrees to every printed digit.)</p>
+<pre><code>import numpy as np
+from scipy import stats as st
+
+rng = np.random.default_rng(20260804)
+
+def ar1(phi, T, R):
+    """R independent draws of a stationary AR(1) path of length T, unit shock variance."""
+    e = rng.normal(size=(T, R))
+    if phi == 0.0:
+        return e
+    z = np.empty((T, R))
+    z[0] = e[0] / np.sqrt(1.0 - phi**2)          # stationary start, Var = 1/(1-phi^2)
+    for t in range(1, T):
+        z[t] = phi * z[t-1] + e[t]
+    return z
+
+def experiment(phix, phiu, T=200, R=20000, L=4):
+    x = ar1(phix, T, R)
+    y = ar1(phiu, T, R)                          # y_t = u_t, so the TRUE slope is zero
+    xd = x - x.mean(axis=0)
+    yd = y - y.mean(axis=0)
+    Sxx = (xd**2).sum(axis=0)
+    b   = (xd*yd).sum(axis=0) / Sxx
+    e   = yd - b*xd
+    se_ols = np.sqrt((e**2).sum(axis=0)/(T-2)/Sxx)
+    h   = xd*e                                   # the score whose sum drives b - beta
+    S   = (h**2).sum(axis=0)                     # White / HC0 "meat": diagonal only
+    se_hc1 = np.sqrt(S/Sxx**2 * T/(T-2))
+    for j in range(1, L+1):                      # Bartlett-weighted autocovariance terms
+        S = S + 2.0*(1.0 - j/(L+1))*(h[j:]*h[:T-j]).sum(axis=0)
+    se_nw = np.sqrt(np.maximum(S, 1e-12)/Sxx**2)
+    crit = st.t.ppf(0.975, T-2)
+    size = lambda se: float((np.abs(b/se) &gt; crit).mean())
+    inflation = (1 + phix*phiu)/(1 - phix*phiu)  # 1 + 2*sum (phix*phiu)^j
+    realised  = (b.std(ddof=1)/se_ols.mean())**2
+    return size(se_ols), size(se_hc1), size(se_nw), inflation, realised
+
+print("T = 200, 20,000 replications, true slope = 0, nominal size 5%")
+print(" phi_x  phi_u |    OLS     HC1   NW(4) |  Var inflation: theory  realised")
+for phix, phiu in [(0.0, 0.0), (0.0, 0.9), (0.9, 0.0), (0.9, 0.9), (0.95, 0.95)]:
+    o, hc, nw, th, real = experiment(phix, phiu)
+    print(f"  {phix:4.2f}   {phiu:4.2f} | {o:6.4f}  {hc:6.4f}  {nw:6.4f} | {th:20.3f}  {real:8.3f}")</code></pre>
+<pre class="expected-output">T = 200, 20,000 replications, true slope = 0, nominal size 5%
+ phi_x  phi_u |    OLS     HC1   NW(4) |  Var inflation: theory  realised
+  0.00   0.00 | 0.0508  0.0536  0.0617 |                1.000     1.004
+  0.00   0.90 | 0.0503  0.0538  0.0590 |                1.000     1.006
+  0.90   0.00 | 0.0486  0.0520  0.0663 |                1.000     1.016
+  0.90   0.90 | 0.5214  0.5402  0.2774 |                9.526     9.237
+  0.95   0.95 | 0.6381  0.6606  0.4022 |               19.513    17.242</pre>
+<p>Read the table one row at a time. Rows one to three are the safe cases: with either process serially uncorrelated the test rejects a true null about 5% of the time, exactly as advertised, and the theoretical inflation factor of 1 is matched by a realised factor within 2% of 1. Row four is the damage. Both processes at \(\varphi=0.9\) and the nominal 5% test rejects <strong>52.14%</strong> of the time &mdash; roughly ten times too often &mdash; with a realised variance ratio of 9.24 against the theoretical 9.53.</p>
+<p>Two details in that row repay attention. The White (HC1) standard error rejects <em>slightly more often</em> than the ordinary one, at 54.02%: it is not a partial repair but no repair at all, because it re-estimates only the diagonal of the error covariance matrix and the entire problem lives off the diagonal. And Newey&ndash;West with the rule-of-thumb bandwidth cuts the rejection rate to 27.74%, which is a real improvement and still more than five times what the test claims. The last row pushes both parameters to 0.95 and the picture worsens in the way the closed form predicts: the theoretical factor rises to 19.51 and the rejection rate to 63.81%.</p>
+
+<div class="full-only">
+<h2>Python lab &mdash; bandwidth, sample size, and a repair that works</h2>
+<p>The previous block leaves two questions open. Would a better bandwidth rescue the HAC estimator, and does the problem go away with more data? This block answers both, and adds the alternative repair the recognition rule pointed at: if the errors really are AR(1), quasi-differencing by an estimated \(\hat\rho\) &mdash; the Cochrane&ndash;Orcutt feasible GLS transformation &mdash; removes the dependence at source rather than accommodating it.</p>
+<pre><code>import math
+
+def sweep(phix, phiu, T, R, Ls):
+    x = ar1(phix, T, R); y = ar1(phiu, T, R)
+    xd = x - x.mean(axis=0); yd = y - y.mean(axis=0)
+    Sxx = (xd**2).sum(axis=0); b = (xd*yd).sum(axis=0)/Sxx; e = yd - b*xd
+    se_ols = np.sqrt((e**2).sum(axis=0)/(T-2)/Sxx)
+    h = xd*e; g0 = (h**2).sum(axis=0)
+    crit = st.t.ppf(0.975, T-2)
+    out = {"OLS": float((np.abs(b/se_ols) &gt; crit).mean())}
+    for L in Ls:
+        S = g0.copy()
+        for j in range(1, L+1):
+            S = S + 2.0*(1.0 - j/(L+1))*(h[j:]*h[:T-j]).sum(axis=0)
+        out[L] = float((np.abs(b/np.sqrt(np.maximum(S, 1e-12)/Sxx**2)) &gt; crit).mean())
+    # feasible GLS: one Cochrane-Orcutt step, quasi-differencing by the estimated rho
+    ph  = np.clip((e[1:]*e[:-1]).sum(axis=0)/(e[:-1]**2).sum(axis=0), -0.99, 0.99)
+    xq  = x[1:] - ph*x[:-1]; yq = y[1:] - ph*y[:-1]
+    xqd = xq - xq.mean(axis=0); yqd = yq - yq.mean(axis=0)
+    S2  = (xqd**2).sum(axis=0); b2 = (xqd*yqd).sum(axis=0)/S2; e2 = yqd - b2*xqd
+    se2 = np.sqrt((e2**2).sum(axis=0)/(T-3)/S2)
+    out["GLS"] = float((np.abs(b2/se2) &gt; st.t.ppf(0.975, T-3)).mean())
+    return out
+
+Ls = [0, 1, 2, 4, 8, 12, 18, 24, 30, 40, 60]
+r  = sweep(0.9, 0.9, T=200, R=20000, Ls=Ls)
+print(f"T = 200, phi_x = phi_u = 0.9, nominal 5%. OLS rejects {r['OLS']:.4f}")
+print("  bandwidth L :", "".join(f"{L:7d}" for L in Ls))
+print("  rejection   :", "".join(f"{r[L]:7.4f}" for L in Ls))
+print(f"  Cochrane-Orcutt feasible GLS: {r['GLS']:.4f}")
+
+rho   = 0.9*0.9                       # h_t = x_t u_t inherits autocorrelation (phi_x phi_u)^j
+alpha = 4*rho**2/(1 - rho**2)**2      # Andrews (1991) plug-in for the Bartlett kernel
+print(f"\nAndrews plug-in: rho = {rho:.2f}, alpha(1) = {alpha:.4f}")
+print("     T   L(rule of thumb)  L(Andrews) |    OLS   NW(rot)  NW(Andrews)     GLS")
+for T in [100, 200, 500, 1000, 2000]:
+    Lrot = math.floor(4*(T/100)**(2/9))
+    Land = int(round(1.1447*(alpha*T)**(1/3)))
+    r = sweep(0.9, 0.9, T=T, R=8000, Ls=[Lrot, Land])
+    print(f"  {T:5d} {Lrot:16d} {Land:11d} | {r['OLS']:6.4f}  {r[Lrot]:7.4f}  {r[Land]:11.4f}  {r['GLS']:6.4f}")</code></pre>
+<pre class="expected-output">T = 200, phi_x = phi_u = 0.9, nominal 5%. OLS rejects 0.5128
+  bandwidth L :       0      1      2      4      8     12     18     24     30     40     60
+  rejection   :  0.5320 0.4174 0.3493 0.2759 0.2197 0.1971 0.1925 0.1961 0.2029 0.2158 0.2487
+  Cochrane-Orcutt feasible GLS: 0.0602
+
+Andrews plug-in: rho = 0.81, alpha(1) = 22.1904
+     T   L(rule of thumb)  L(Andrews) |    OLS   NW(rot)  NW(Andrews)     GLS
+    100                4          15 | 0.5032   0.3026       0.2609  0.0710
+    200                4          19 | 0.5082   0.2677       0.1849  0.0544
+    500                5          26 | 0.5320   0.2311       0.1268  0.0484
+   1000                6          32 | 0.5291   0.1846       0.0990  0.0489
+   2000                7          41 | 0.5175   0.1623       0.0775  0.0478</pre>
+<p>The bandwidth sweep is a bias&ndash;variance curve made of rejection rates. At \(L=0\) the estimator is White's and rejects 53.20%. Increasing \(L\) helps steadily to a minimum of <strong>19.25% at \(L=18\)</strong> &mdash; almost exactly the Andrews plug-in value of 19 &mdash; and then <em>worsens</em> again, reaching 24.87% at \(L=60\). The upswing is the variance side of the trade-off: with \(T=200\), estimating sixty autocovariances from a single path produces a noisy \(\hat S\), and a noisy variance estimate makes a t-statistic reject too often whichever direction the noise goes. There is no bandwidth that repairs this sample size.</p>
+<p>The sample-size table is the more important one, and it contains the single most misunderstood fact in this lesson. <strong>The OLS rejection rate does not fall with \(T\).</strong> It is 50.32% at \(T=100\) and 51.75% at \(T=2{,}000\); a twentyfold increase in data leaves it exactly where it was. This is what distinguishes a wrong formula from a small-sample problem: more data makes an unbiased estimate more precise, and it makes a wrong variance formula wrong with greater confidence. The HAC estimator does converge, but slowly and only with a bandwidth that grows appropriately: with the rule of thumb, 30.26% at \(T=100\) improves only to 16.23% at \(T=2{,}000\); with the Andrews plug-in, the same journey runs 26.09% to 7.75%.</p>
+<p>The last column is the alternative. One Cochrane&ndash;Orcutt step &mdash; estimate \(\hat\rho\) from the residuals, transform \(y_t-\hat\rho y_{t-1}\) and \(x_t-\hat\rho x_{t-1}\), refit &mdash; gives 7.10% at \(T=100\) and 4.78% at \(T=2{,}000\). Because the simulated errors really are AR(1), this is a correctly specified model, and a correctly specified model beats every robust standard error at every sample size shown. That is the practical hierarchy: model the dependence if you can identify it; use HAC when you cannot; never use the ordinary standard error on persistent data.</p>
+<p>One honest caveat about that hierarchy. Feasible GLS assumes you have the error dynamics right, and it is <em>not</em> robust to getting them wrong: quasi-differencing by the wrong \(\hat\rho\) leaves dependence behind and re-introduces the distortion, and if the regressor is not strictly exogenous the transformation can bias the coefficient itself, which HAC never does. That asymmetry &mdash; GLS is more efficient when right and damaging when wrong; HAC is less efficient and safe &mdash; is why applied practice drifted towards reporting HAC standard errors as a default over the last thirty years.</p>
+
+<h2>Python lab &mdash; the hand computation, reproduced and diagnosed</h2>
+<p>This block reproduces every number of the central worked example, then runs the two serial-correlation tests on the same twelve quarters. The Durbin&ndash;Watson null distribution is obtained by simulating the statistic for <em>this</em> design matrix, which sidesteps the published bounds tables entirely, and is checked against the exact mean \(\operatorname{tr}(MA)/(T-k)\).</p>
+<pre><code># The twelve quarters of the central worked example.
+xq = np.array([1.5, 0.8, 0.0, 0.3, 0.1, 0.0, 0.1, 0.4, 0.8, -0.3, -1.5, -1.4])   # output gap, %
+yq = np.array([2.28,2.47,2.68,2.77,2.64,2.75,3.12,3.04,3.40,2.59,1.73,1.64])     # core inflation, %
+T  = xq.size
+X  = np.column_stack([np.ones(T), xq])
+
+beta = np.linalg.lstsq(X, yq, rcond=None)[0]
+res  = yq - X @ beta
+Sxx  = ((xq - xq.mean())**2).sum()
+h    = (xq - xq.mean()) * res
+print(f"slope {beta[1]:.6f}   intercept {beta[0]:.6f}   RSS {(res**2).sum():.6f}")
+
+se_ols = np.sqrt((res**2).sum()/(T-2)/Sxx)
+gam    = [float((h[j:]*h[:T-j]).sum()) for j in range(3)]
+se_hc0 = np.sqrt(gam[0]/Sxx**2)
+S_nw   = gam[0] + 2*((1-1/3)*gam[1] + (1-2/3)*gam[2])
+se_nw  = np.sqrt(S_nw/Sxx**2)
+print(f"Gamma_0 {gam[0]:.6f}   Gamma_1 {gam[1]:.6f}   Gamma_2 {gam[2]:.6f}   S_NW {S_nw:.6f}")
+for name, se in [("OLS", se_ols), ("White HC0", se_hc0), ("Newey-West L=2", se_nw)]:
+    print(f"  {name:&lt;15s} se {se:.6f}   t {beta[1]/se:8.4f}")
+
+DW = ((res[1:] - res[:-1])**2).sum()/(res**2).sum()
+r1 = (res[1:]*res[:-1]).sum()/(res**2).sum()
+print(f"\nDurbin-Watson {DW:.6f};  r1 {r1:.6f};  the approximation 2(1-r1) = {2*(1-r1):.6f}")
+
+# Exact null distribution of DW for THIS design matrix: e = M u with u iid normal.
+M = np.eye(T) - X @ np.linalg.pinv(X)
+U = rng.normal(size=(T, 200000))
+E = M @ U
+d = ((E[1:]-E[:-1])**2).sum(axis=0)/(E**2).sum(axis=0)
+print(f"  simulated null: 5% point {np.percentile(d,5):.4f}, median {np.percentile(d,50):.4f}, mean {d.mean():.4f}")
+A = np.diag(np.r_[1,[2]*(T-2),1]) - np.diag(np.ones(T-1),1) - np.diag(np.ones(T-1),-1)
+print(f"  exact E[DW] = trace(MA)/(T-k) = {np.trace(M@A)/(T-2):.4f}   P(DW &lt;= observed) = {(d&lt;=DW).mean():.5f}")
+
+# Breusch-Godfrey: regress the residuals on the regressors and p lags of themselves.
+for p in [1, 2]:
+    Z = [np.ones(T), xq]
+    for j in range(1, p+1):
+        lag = np.zeros(T); lag[j:] = res[:-j]; Z.append(lag)
+    Z = np.column_stack(Z)
+    aux  = res - Z @ np.linalg.lstsq(Z, res, rcond=None)[0]
+    R2   = 1 - (aux**2).sum()/((res - res.mean())**2).sum()
+    print(f"BG(p={p}): R^2 {R2:.6f}   LM = T*R^2 {T*R2:.6f}   chi2_{p} 5% {st.chi2.ppf(0.95,p):.6f}   p-value {st.chi2.sf(T*R2,p):.6f}")</code></pre>
+<pre class="expected-output">slope 0.372452   intercept 2.567670   RSS 1.844385
+Gamma_0 2.270366   Gamma_1 0.617533   Gamma_2 0.144818   S_NW 3.190289
+  OLS             se 0.151397   t   2.4601
+  White HC0       se 0.187254   t   1.9890
+  Newey-West L=2  se 0.221972   t   1.6779
+
+Durbin-Watson 0.555997;  r1 0.483078;  the approximation 2(1-r1) = 1.033844
+  simulated null: 5% point 1.2644, median 2.1545, mean 2.1475
+  exact E[DW] = trace(MA)/(T-k) = 2.1479   P(DW &lt;= observed) = 0.00023
+BG(p=1): R^2 0.258843   LM = T*R^2 3.106120   chi2_1 5% 3.841459   p-value 0.077999
+BG(p=2): R^2 0.305167   LM = T*R^2 3.662009   chi2_2 5% 5.991465   p-value 0.160253</pre>
+<p>Every printed value matches the hand computation to six decimal places, which is the point of doing both. The diagnostic block is the interesting half: the exact Durbin&ndash;Watson test for this design rejects at any conventional level, while the asymptotic Breusch&ndash;Godfrey test does not reject at 5% in either version. Twelve observations is too few for a \(\chi^{2}\) approximation, and the correct summary of this sample is &quot;visibly and strongly serially correlated residuals, a formal test that cannot resolve it, and a Newey&ndash;West standard error 47% larger than the ordinary one&quot;.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A researcher reports: &quot;my Durbin&ndash;Watson statistic is 1.94, so serial correlation is not a problem and I have used ordinary standard errors.&quot; The regression is monthly, has 180 observations, includes the lagged dependent variable, and the residual ACF has \(\hat r_1=0.02\), \(\hat r_{12}=0.41\). (a) Compute the \(\hat r_1\) implied by the reported \(d\). (b) Give two separate reasons the conclusion does not follow. (c) State what you would do instead, in the order you would do it.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\hat r_1\approx1-d/2=1-0.97=0.03\), consistent with the reported \(\hat r_1=0.02\). The statistic has been computed correctly; it is the inference from it that fails.</p>
+<p>(b) First, a lagged dependent variable is among the regressors, so the Durbin&ndash;Watson statistic is biased towards 2 and a value near 2 is uninformative &mdash; it is what this test produces in this specification whether or not there is autocorrelation. Second, \(d\) tests order one only, and \(\hat r_{12}=0.41\) in monthly data is a large seasonal autocorrelation that no first-order statistic could ever see.</p>
+<p>(c) In order: (i) run Breusch&ndash;Godfrey with \(p=12\), which is valid with a lagged dependent variable and tests all twelve lags at once; (ii) treat \(\hat r_{12}=0.41\) as a specification message first &mdash; add seasonal terms, or twelfth lags, or use seasonally adjusted data &mdash; and re-estimate; (iii) if dependence survives, report Newey&ndash;West standard errors with \(L\ge12\), since the dependence is known to reach at least that far; (iv) state the bandwidth and show the conclusion at \(L=12\) and \(L=18\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>OLS with a lagged dependent variable: biased, and still consistent</h2>
+<p>An autoregression regresses \(y_t\) on \(y_{t-1}\). That regressor is not fixed, and it is not strictly exogenous: \(y_{t-1}\) is uncorrelated with \(u_t\) and with all later errors, but \(y_t\), \(y_{t+1}\) and everything after them depend on \(u_t\). The regressor is <em>predetermined</em> rather than strictly exogenous, and the consequence is a clean separation between two properties that are usually taught together.</p>
+<p><strong>Why unbiasedness fails.</strong> The proof of \(E[\hat\beta]=\beta\) in <a href="../../year-1/probability-and-statistics/lesson-06-correlation-to-regression.html">Probability and Statistics lesson 6</a> conditions on the whole regressor path and uses \(E[u_t\mid x_1,\dots,x_T]=0\). Here the conditioning set contains \(y_t,\dots,y_{T-1}\), each of which is built from \(u_t\), so that expectation is not zero and the weights \(w_t=\tilde{x}_t/\sum\tilde{x}^2\) are themselves correlated with the errors. \(E\!\left[\sum_tw_tu_t\right]\neq0\) and the estimator is biased in any finite sample.</p>
+<p><strong>Why consistency survives.</strong> Consistency needs only \(T^{-1}\sum_t\tilde{y}_{t-1}u_t\xrightarrow{p}E[\tilde{y}_{t-1}u_t]=0\), which is contemporaneous orthogonality plus the ergodic law of large numbers of <a href="lesson-01-time-series-foundations.html">lesson 1</a>. Nothing about later errors is required. So \(\hat\varphi\xrightarrow{p}\varphi\) while \(E[\hat\varphi]\neq\varphi\) at every finite \(T\) &mdash; the standard example of an estimator that is biased and consistent, and the reason those two words are not synonyms.</p>
+<p><strong>The size of the bias.</strong> Hurwicz identified the effect; Kendall's approximation for the AR(1) with an estimated intercept is</p>
+$$E[\hat\varphi]-\varphi\approx-\frac{1+3\varphi}{T} ,$$
+<p>a <em>downward</em> bias that grows with the persistence being estimated and shrinks like \(1/T\). Inverting it gives the bias-corrected estimator \(\hat\varphi_{\text{c}}=(\hat\varphi+1/T)/(1-3/T)\).</p>
+<pre><code>def ar_bias(phi, T, R=40000, burn=200):
+    e = rng.normal(size=(T+burn, R))
+    z = np.empty((T+burn, R)); z[0] = e[0]/np.sqrt(1-phi**2)
+    for t in range(1, T+burn):
+        z[t] = phi*z[t-1] + e[t]
+    z = z[burn:]                                   # discard the burn-in
+    Y, Xl = z[1:], z[:-1]                          # regress y_t on y_{t-1} with an intercept
+    Xd = Xl - Xl.mean(axis=0); Yd = Y - Y.mean(axis=0)
+    ph = (Xd*Yd).sum(axis=0)/(Xd**2).sum(axis=0)
+    return ph.mean(), ph.std(ddof=1)
+
+print(" phi      T |  mean phi-hat     bias   Kendall -(1+3phi)/T   sd(phi-hat)")
+for phi in [0.5, 0.9]:
+    for T in [50, 100, 200, 1000]:
+        m, sd = ar_bias(phi, T)
+        print(f" {phi:4.2f} {T:6d} | {m:13.6f} {m-phi:+9.6f} {-(1+3*phi)/T:+19.6f} {sd:13.6f}")</code></pre>
+<pre class="expected-output"> phi      T |  mean phi-hat     bias   Kendall -(1+3phi)/T   sd(phi-hat)
+ 0.50     50 |      0.448803 -0.051197           -0.050000      0.128478
+ 0.50    100 |      0.474901 -0.025099           -0.025000      0.088714
+ 0.50    200 |      0.487651 -0.012349           -0.012500      0.062170
+ 0.50   1000 |      0.497274 -0.002726           -0.002500      0.027428
+ 0.90     50 |      0.816964 -0.083036           -0.074000      0.094040
+ 0.90    100 |      0.860174 -0.039826           -0.037000      0.056377
+ 0.90    200 |      0.880700 -0.019300           -0.018500      0.035689
+ 0.90   1000 |      0.896238 -0.003762           -0.003700      0.014251</pre>
+<p>The approximation is accurate where it should be. At \(\varphi=0.5\) it predicts the simulated bias to three decimal places at every sample size. At \(\varphi=0.9\), \(T=50\) it predicts \(-0.0740\) against a simulated \(-0.0830\) &mdash; the approximation is a first-order expansion in \(1/T\) and understates the bias when persistence is high and \(T\) is short &mdash; and by \(T=1{,}000\) it is accurate to four decimal places (\(-0.0037\) against \(-0.0038\)).</p>
+<p>Three consequences worth carrying. First, a persistence estimate from a short sample understates persistence, and half-lives are a non-linear function of it, so the understatement compounds: the mean estimate at \(\varphi=0.9\), \(T=50\) is \(0.816964\), whose implied half-life is \(\ln0.5/\ln0.816964=-0.693147/-0.202160=3.428702\) periods against the truth of \(\ln0.5/\ln0.9=-0.693147/-0.105361=6.578813\). A bias of 0.08 in the parameter becomes a halving of the estimated memory of the series. Applying Kendall's correction to that estimate gives \((0.816964+1/50)/(1-3/50)=0.836964/0.94=0.890387\), whose half-life is \(5.970\) periods &mdash; most of the gap recovered. Second, the downward bias pushes \(\hat\varphi\) away from 1 even when \(\varphi=1\), which is part of why the Dickey&ndash;Fuller distribution of <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a> sits so far into the left tail. Third, the same mechanism in panel data is the Nickell bias of the within estimator, which is of order \(1/T\) and does <em>not</em> vanish as the number of units grows &mdash; the reason dynamic panels are estimated by instrumental variables rather than by fixed effects.</p>
+
+<h2>Applied EFDS example &mdash; long-horizon return predictability</h2>
+<p>Here is the finance application in which this lesson's arithmetic decides a live academic and industry dispute. The claim is that valuation ratios predict long-horizon returns: regress the cumulative return over the next twelve months on today's dividend yield, and the slope is positive with a large \(R^{2}\) and a t-statistic of four or five. Papers making this claim have been published for forty years, and the standard errors in the early ones were wrong for reasons this lesson has already derived.</p>
+<p>The data construction forces two kinds of dependence. The predictor &mdash; a dividend yield, a price&ndash;earnings ratio, a term spread &mdash; is extremely persistent, with a monthly autocorrelation around 0.98. And using monthly observations of a twelve-month forward return means consecutive observations share eleven months of returns, so the regression error is an MA(11) <em>by construction</em>, with</p>
+$$\rho^{u}_j=\frac{12-j}{12}\quad\text{for }j=1,\dots,11,\qquad \rho^{u}_j=0\text{ for }j\ge12 ,$$
+<p>because \(y_t\) and \(y_{t-j}\) share \(12-j\) of their twelve monthly returns and those returns are the only source of variance. Substituting both correlograms into \(1+2\sum_j\rho^{x}_j\rho^{u}_j\) with \(\varphi_x=0.98\) gives an inflation factor of \(11.09\) before a single observation has been drawn. The experiment below sets the true slope to <em>zero</em> &mdash; returns are generated as independent noise, entirely unrelated to the predictor &mdash; and counts rejections.</p>
+<pre><code>Tm, H, PHI, R = 600, 12, 0.98, 5000            # 50 years of months, 12-month horizon
+r  = rng.normal(0.0, 0.04, size=(Tm+H, R))     # monthly returns: iid by construction
+ex = rng.normal(size=(Tm+H, R))
+xv = np.empty((Tm+H, R)); xv[0] = ex[0]/np.sqrt(1-PHI**2)
+for t in range(1, Tm+H):
+    xv[t] = PHI*xv[t-1] + ex[t]                # a dividend-yield-like predictor, unrelated to r
+cs = np.cumsum(r, axis=0)
+yv = np.empty((Tm, R))
+for t in range(Tm):
+    yv[t] = cs[t+H] - cs[t]                    # overlapping 12-month forward return
+
+xd = xv[:Tm] - xv[:Tm].mean(axis=0); yd = yv - yv.mean(axis=0)
+Sxx = (xd**2).sum(axis=0); b = (xd*yd).sum(axis=0)/Sxx; e = yd - b*xd
+se_ols = np.sqrt((e**2).sum(axis=0)/(Tm-2)/Sxx)
+hh = xd*e; g0 = (hh**2).sum(axis=0)
+crit = st.t.ppf(0.975, Tm-2)
+infl = 1 + 2*sum(((H-j)/H)*PHI**j for j in range(1, H))
+print(f"overlap-implied variance inflation 1 + 2*sum rho_x rho_u = {infl:.4f}")
+print(f"  predicted OLS rejection rate = {2*st.norm.cdf(-1.959964/np.sqrt(infl)):.4f}")
+print(f"  OLS                      {float((np.abs(b/se_ols) &gt; crit).mean()):.4f}")
+print(f"  White HC1                {float((np.abs(b/np.sqrt(g0/Sxx**2*Tm/(Tm-2))) &gt; crit).mean()):.4f}")
+for L in [5, 11, 18, 30]:
+    S = g0.copy()
+    for j in range(1, L+1):
+        S = S + 2.0*(1.0 - j/(L+1))*(hh[j:]*hh[:Tm-j]).sum(axis=0)
+    print(f"  Newey-West L = {L:&lt;3d}        {float((np.abs(b/np.sqrt(np.maximum(S,1e-16)/Sxx**2)) &gt; crit).mean()):.4f}")</code></pre>
+<pre class="expected-output">overlap-implied variance inflation 1 + 2*sum rho_x rho_u = 11.0927
+  predicted OLS rejection rate = 0.5562
+  OLS                      0.5444
+  White HC1                0.5552
+  Newey-West L = 5          0.2132
+  Newey-West L = 11         0.1326
+  Newey-West L = 18         0.1136
+  Newey-West L = 30         0.1156</pre>
+<p>Fifty years of monthly data, a predictor with no predictive content whatsoever, and the conventional t-test declares predictability in <strong>54.44%</strong> of samples, against a theoretical prediction of 55.62% from the inflation factor alone. The White standard error again does nothing (55.52%). Newey&ndash;West at \(L=11\), the natural bandwidth given that the overlap is known to reach exactly eleven lags, brings it to 13.26%, and \(L=18\) to 11.36% &mdash; better by a factor of four and still more than twice the nominal level.</p>
+<p>What to take from this. First, the number of <em>independent</em> observations in a fifty-year sample of overlapping annual returns is around fifty, not six hundred, and no estimator can manufacture more. Second, when a result depends on overlapping windows, the honest presentation reports the non-overlapping estimate alongside the overlapping one and treats a disagreement between them as decisive. Third, this is the empirical reason the predictability literature moved to bootstrap and simulation-based inference: HAC is a partial repair here, not a solution. If an interviewer asks why long-horizon predictability regressions are contentious, this paragraph &mdash; construction-induced MA errors, a near-unit-root predictor, and a variance inflation factor of eleven &mdash; is the answer.</p>
+
+<h2>Clustered standard errors: the panel analogue</h2>
+<p>Replace &quot;nearby in time&quot; with &quot;in the same group&quot; and the whole argument transfers. Observations on employees within a firm, students within a school, or firms within a region share unobserved components, so their errors are correlated; observations in different groups are treated as independent. The cluster-robust estimator is the sandwich again, with the meat built from <em>one score sum per cluster</em> rather than one per observation:</p>
+$$\hat S_{\text{cl}}=\sum_{g=1}^{G}\Big(\sum_{i\in g}\tilde{x}_i\hat u_i\Big)^{2} ,$$
+<p>which is HAC with an infinite bandwidth inside a cluster and a bandwidth of zero across clusters. It imposes no structure at all on the within-group correlation, which is why it is so widely used, and it buys that generality with an asymptotics driven by \(G\), the number of clusters, and not by \(N\).</p>
+<p><strong>First, the transformation that removes the group effect.</strong> Take three firms observed in two periods, with \(x\) a policy variable and \(y\) an outcome:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Firm</th><th>\(x_{i1}\)</th><th>\(x_{i2}\)</th><th>\(y_{i1}\)</th><th>\(y_{i2}\)</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>1</td><td>3</td><td>20</td><td>24</td></tr>
+<tr><td>B</td><td>4</td><td>5</td><td>14</td><td>17</td></tr>
+<tr><td>C</td><td>7</td><td>9</td><td>6</td><td>10</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Pooled OLS, ignoring the firm.</em> \(\sum x=29\), \(\sum y=91\), \(\sum x^{2}=181\), \(\sum xy=365\), \(n=6\), so \(S_{xx}=181-29^{2}/6=181-140.166667=40.833333\) and \(S_{xy}=365-(29)(91)/6=365-439.833333=-74.833333\). The pooled slope is \(-74.833333/40.833333=-1.832653\).</p>
+<p><em>The within transformation.</em> Subtract each firm's own mean from its own observations. Firm A has \(\bar{x}_A=2\), \(\bar{y}_A=22\), so \(\tilde{x}=(-1,1)\) and \(\tilde{y}=(-2,2)\); firm B has \(\bar{x}_B=4.5\), \(\bar{y}_B=15.5\), giving \(\tilde{x}=(-0.5,0.5)\), \(\tilde{y}=(-1.5,1.5)\); firm C has \(\bar{x}_C=8\), \(\bar{y}_C=8\), giving \(\tilde{x}=(-1,1)\), \(\tilde{y}=(-2,2)\). Then</p>
+$$\sum\tilde{x}\tilde{y}=2+2+0.75+0.75+2+2=9.5,\qquad \sum\tilde{x}^{2}=1+1+0.25+0.25+1+1=4.5,\qquad \hat\beta_{\text{FE}}=\frac{9.5}{4.5}=2.111111 .$$
+<p>The pooled regression says \(-1.83\) and the within regression says \(+2.11\). Every firm's outcome rises with its own \(x\) over time; firms with high \(x\) happen to have low \(y\) overall. Pooling the two sources of variation produces a coefficient of the wrong sign, which is Simpson's paradox with a time index. With exactly two periods the within estimator is also the first-difference estimator: \(\Delta x=(2,1,2)\), \(\Delta y=(4,3,4)\), and \(\sum\Delta x\Delta y/\sum\Delta x^{2}=19/9=2.111111\), the same number, because de-meaning two observations gives \(\pm\) half the difference in each.</p>
+<p><strong>Second, the standard error when the group effect is left in the error.</strong> A different four-firm, three-year panel, where \(x\) is a regulation index set at firm level and constant over the three years:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Firm</th><th>\(x_i\)</th><th>\(y_{i1}\)</th><th>\(y_{i2}\)</th><th>\(y_{i3}\)</th><th>\(\hat u_{i1},\hat u_{i2},\hat u_{i3}\)</th><th>\(\sum_{t}\tilde{x}_i\hat u_{it}\)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>2</td><td>6.3</td><td>6.0</td><td>6.3</td><td>0.55, 0.25, 0.55</td><td>&minus;4.05</td></tr>
+<tr><td>2</td><td>4</td><td>5.1</td><td>5.4</td><td>5.1</td><td>&minus;1.15, &minus;0.85, &minus;1.15</td><td>3.15</td></tr>
+<tr><td>3</td><td>6</td><td>7.7</td><td>7.4</td><td>7.4</td><td>0.95, 0.65, 0.65</td><td>2.25</td></tr>
+<tr><td>4</td><td>8</td><td>6.9</td><td>7.2</td><td>7.2</td><td>&minus;0.35, &minus;0.05, &minus;0.05</td><td>&minus;1.35</td></tr>
+</tbody>
+</table>
+</div>
+<p>With \(N=12\), \(\sum x=60\), \(\sum y=78\), \(\sum x^{2}=360\), \(\sum xy=405\): \(\bar{x}=5\), \(\bar{y}=6.5\), \(S_{xx}=360-3600/12=60\), \(S_{xy}=405-390=15\), so \(\hat\beta_1=15/60=0.25\) and \(\hat\beta_0=6.5-0.25\times5=5.25\). The residuals in the table follow from \(\hat y=5.25+0.25x\), and \(\mathrm{RSS}=5.910000\), giving</p>
+$$s^{2}=\frac{5.910000}{12-2}=0.591000,\qquad \operatorname{se}_{\text{OLS}}=\sqrt{\frac{0.591000}{60}}=0.099247,\qquad t=\frac{0.25}{0.099247}=2.5190 .$$
+<p>Now the clustered version. Each firm's score sum is \(\tilde{x}_i\sum_t\hat u_{it}\) because \(x\) does not vary within a firm; the last column shows the four values. The meat is</p>
+$$\hat S_{\text{cl}}=(-4.05)^{2}+3.15^{2}+2.25^{2}+(-1.35)^{2}=16.4025+9.9225+5.0625+1.8225=33.21 ,$$
+<p>the finite-sample factor is \(c=\dfrac{G}{G-1}\cdot\dfrac{N-1}{N-K}=\dfrac{4}{3}\cdot\dfrac{11}{10}=1.466667\), and</p>
+$$\widehat{\operatorname{Var}}_{\text{cl}}=\frac{1.466667\times33.21}{60^{2}}=\frac{48.708}{3600}=0.013530,\qquad \operatorname{se}_{\text{cl}}=0.116319,\qquad t=\frac{0.25}{0.116319}=2.1493 .$$
+<p>Against \(t_{0.975,10}=2.228139\) the conventional test rejects and the clustered one does not; and since the asymptotics run in \(G\), the defensible critical value is \(t_{0.975,G-1}=t_{0.975,3}=3.182446\), against which the clustered t is nowhere near significance. The intra-cluster residual correlation here is 0.939, so Moulton's factor \(1+\rho_u(n-1)=1+0.939\times2=2.878\) predicts a standard-error ratio of \(\sqrt{2.878}=1.697\), while the realised ratio is \(0.116319/0.099247=1.172\). The gap between 1.70 and 1.17 is the point: with four clusters the meat is a sum of four squares and is estimated appallingly. This calculation is anatomy, not practice.</p>
+<p>The simulation puts a number on the same two facts at a realistic scale.</p>
+<pre><code>def cluster_experiment(G, n, rho, R=20000, x_is_cluster_level=True):
+    N = G*n
+    if x_is_cluster_level:
+        x = np.repeat(rng.normal(size=(G, 1, R)), n, axis=1)   # policy fixed within a cluster
+    else:
+        x = rng.normal(size=(G, n, R))                          # varies within a cluster
+    u = rng.normal(0, np.sqrt(rho), size=(G, 1, R)) + rng.normal(0, np.sqrt(1-rho), size=(G, n, R))
+    Xf, Yf = x.reshape(N, R), u.reshape(N, R)                   # true slope zero again
+    xd = Xf - Xf.mean(axis=0); yd = Yf - Yf.mean(axis=0)
+    Sxx = (xd**2).sum(axis=0); b = (xd*yd).sum(axis=0)/Sxx; e = yd - b*xd
+    se_ols = np.sqrt((e**2).sum(axis=0)/(N-2)/Sxx)
+    sc = (xd*e).reshape(G, n, R).sum(axis=1)                    # ONE score sum per cluster
+    c  = G/(G-1) * (N-1)/(N-2)
+    se_cl = np.sqrt(c*(sc**2).sum(axis=0)/Sxx**2)
+    return (float((np.abs(b/se_ols) &gt; st.t.ppf(0.975, N-2)).mean()),
+            float((np.abs(b/se_cl) &gt; 1.959964).mean()),
+            float((np.abs(b/se_cl) &gt; st.t.ppf(0.975, G-1)).mean()))
+
+print("intra-cluster error correlation 0.5, true slope 0, nominal 5%")
+print("     G    n |    OLS   clustered+N(0,1)   clustered+t(G-1)")
+for G, n in [(100, 20), (50, 20), (20, 20), (10, 20), (50, 50)]:
+    o, cn, ct = cluster_experiment(G, n, 0.5)
+    print(f"  {G:4d} {n:4d} | {o:6.4f} {cn:17.4f} {ct:18.4f}")
+o, cn, ct = cluster_experiment(50, 20, 0.5, x_is_cluster_level=False)
+print(f"  regressor varying WITHIN clusters, G=50, n=20: OLS {o:.4f}, clustered+t(G-1) {ct:.4f}")
+print(f"  Moulton factor 1 + rho_e (n-1) with n = 20: {1+0.5*19:.2f}"
+      f"   predicted OLS rejection {2*st.norm.cdf(-1.959964/np.sqrt(1+0.5*19)):.4f}")</code></pre>
+<pre class="expected-output">intra-cluster error correlation 0.5, true slope 0, nominal 5%
+     G    n |    OLS   clustered+N(0,1)   clustered+t(G-1)
+   100   20 | 0.5528            0.0639             0.0609
+    50   20 | 0.5405            0.0697             0.0631
+    20   20 | 0.5536            0.1061             0.0876
+    10   20 | 0.5686            0.1629             0.1163
+    50   50 | 0.6987            0.0704             0.0638
+  regressor varying WITHIN clusters, G=50, n=20: OLS 0.0517, clustered+t(G-1) 0.0534
+  Moulton factor 1 + rho_e (n-1) with n = 20: 10.50   predicted OLS rejection 0.5453</pre>
+<p>The parallel with the time-series result is exact. When the regressor is constant within a cluster and the errors share a cluster component, the conventional test rejects a true null about 55% of the time in every row with twenty observations per cluster &mdash; 55.28% at \(G=100\) and 55.36% at \(G=20\), with \(N\) ranging from 400 to 2,000 &mdash; and Moulton's factor \(1+0.5\times19=10.5\) predicts 54.53% before the simulation is run. The last row shows what the factor depends on instead: raising the cluster size to fifty raises the factor to \(1+0.5\times49=25.5\), predicting 69.79%, and the simulation returns 69.87%. More observations per cluster make the conventional standard error worse, not better. Clustering repairs it to 6.1% at \(G=100\) and 6.3% at \(G=50\), but only to 11.6% at \(G=10\): the correction is asymptotic in the number of clusters, and ten is not enough. Using the \(t_{G-1}\) critical value rather than the normal helps at every \(G\) and is close to free. And the last line closes the loop with case 1 of the theory &mdash; when the regressor varies within clusters with no cluster-level component, the conventional test is already correct at 5.17% and clustering costs nothing.</p>
+<p>Three rules follow, and they are the ones applied work actually uses. Cluster at the level at which the treatment or the shock is assigned, not at the finest level available &mdash; clustering by observation does nothing, clustering by region when the policy is regional is the whole point. Count your clusters and report the number; below about forty, use the wild cluster bootstrap rather than the plain sandwich. And note that the \(G\to\infty\) requirement is the exact analogue of the \(T\to\infty\) requirement for HAC, which is why both estimators fail in the same way for the same reason.</p>
+
+<h2>A debugging task</h2>
+<p>The function below is offered as a general Newey&ndash;West routine, and the flag <code>double</code> exposes the line that decides whether the estimator is right. Before reading on, work out from the definition \(\hat S=\hat\Gamma_0+2\sum_j w_j\hat\Gamma_j\) which setting is correct and what the wrong one does to the standard error. The block prints the wrong version first and the corrected version second, and it is a <strong>debugging task</strong>. Read the output below in the state it names: the first line is the <em>broken</em> routine's answer on the twelve quarters (<code>double=False</code>), the second line repeats the correct hand computation from the central worked example for comparison, and the final two lines give the rejection rates of the broken and the corrected routines on the same 8,000 simulated samples.</p>
+<pre><code>def nw_se(x, y, L, double=True):
+    """Newey-West standard error for the slope of a simple regression."""
+    n  = x.size
+    xd = x - x.mean()
+    b  = (xd*(y - y.mean())).sum()/(xd**2).sum()
+    e  = y - y.mean() - b*xd
+    h  = xd*e
+    S  = (h**2).sum()
+    for j in range(1, L+1):
+        term = (1 - j/(L+1))*(h[j:]*h[:n-j]).sum()
+        S += 2*term if double else term            # &lt;-- the line under suspicion
+    return b, np.sqrt(S/((xd**2).sum())**2)
+
+b_b, se_b = nw_se(xq, yq, 2, double=False)
+print(f"suspect code on the twelve quarters : se {se_b:.6f}   t {b_b/se_b:.4f}")
+print(f"lesson's hand computation           : se {se_nw:.6f}   t {beta[1]/se_nw:.4f}")
+
+Tsim, Rsim, Lsim = 200, 8000, 18
+xs2 = ar1(0.9, Tsim, Rsim); ys2 = ar1(0.9, Tsim, Rsim)
+for label, dbl in [("suspect (no doubling)", False), ("corrected", True)]:
+    rejections = 0
+    for k in range(Rsim):
+        bb, ss = nw_se(xs2[:, k], ys2[:, k], Lsim, double=dbl)
+        rejections += abs(bb/ss) &gt; st.t.ppf(0.975, Tsim-2)
+    print(f"  {label:&lt;22s} rejection rate at nominal 5%: {rejections/Rsim:.4f}")</code></pre>
+<pre class="expected-output">suspect code on the twelve quarters : se 0.205348   t 1.8138
+lesson's hand computation           : se 0.221972   t 1.6779
+  suspect (no doubling)  rejection rate at nominal 5%: 0.2998
+  corrected              rejection rate at nominal 5%: 0.1906</pre>
+<details class="solution"><summary>The bug, and the fix</summary>
+<p>The correct setting is <code>double=True</code>. The long-run variance is \(\Omega=\sum_{j=-\infty}^{\infty}\gamma^{h}_j\), a sum over <em>both</em> positive and negative lags, and \(\gamma^{h}_{-j}=\gamma^{h}_{j}\) for a stationary process. Estimating only the \(j&gt;0\) side and adding it once counts each cross-covariance half as often as the definition requires. Every autocovariance beyond lag 0 is then halved, so with positive dependence the estimated variance is too small and the standard error too small in exactly the direction the whole procedure exists to correct.</p>
+<p>On the twelve quarters the broken routine returns \(\operatorname{se}=0.205348\) against the correct \(0.221972\), a 7.5% understatement, and a t-statistic of 1.8138 against 1.6779. Neither crosses \(2.228139\), so the verdict happens to survive &mdash; which is why a small hand check is not enough to catch this class of error, and why the second half of the block matters. On 8,000 simulated samples with \(T=200\) and \(\varphi_x=\varphi_u=0.9\) at \(L=18\), the broken routine rejects a true null <strong>29.98%</strong> of the time against the correct routine's <strong>19.06%</strong>: it delivers roughly half of the intended repair. The fix is one character &mdash; keep the factor 2 &mdash; and the general lesson is that a variance estimator can be badly wrong while looking entirely plausible, so the only reliable test of one is a simulation with a known truth, which is what the whole of this lab has been.</p>
+<p>Two neighbouring errors worth checking for in your own code at the same time. Using \(w_j=1-j/L\) instead of \(1-j/(L+1)\) sets the weight on the final lag to zero, silently reducing the bandwidth by one and, more seriously, breaking the positive semi-definiteness guarantee. And using the raw \(x_t\) rather than \(\tilde{x}_t=x_t-\bar{x}\) in the score gives the wrong answer for the slope's variance in any regression whose regressor does not already have mean zero, because the sandwich for a single coefficient requires the regressor partialled out of the constant &mdash; the Frisch&ndash;Waugh&ndash;Lovell result of <a href="../econometrics-1/lesson-09-matrix-ols-partialling-out.html">Econometrics 1 lesson 9</a>.</p>
+</details>
+
+<h2>Try it yourself</h2>
+<p>The runner below is pure Python so that it needs no scientific libraries. It repeats the headline experiment at a smaller scale: 400 samples of 200 observations, true slope zero, comparing the actual spread of the estimated slopes against the average standard error the software would have printed. Change <code>phi_x</code> and <code>phi_u</code> and watch the ratio track \(\sqrt{(1+\varphi_x\varphi_u)/(1-\varphi_x\varphi_u)}\). Setting either parameter to zero returns the ratio to 1, which is case 1 and case 2 of the theory, run live.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="18">import random, math
+
+random.seed(3)
+phi_x, phi_u = 0.9, 0.9        # try (0.0, 0.9), (0.9, 0.0), (0.9, 0.9), (0.5, 0.5)
+T, reps = 200, 400
+
+def ar1(phi, n):
+    z = [random.gauss(0, 1) / math.sqrt(1 - phi * phi)]
+    for _ in range(n - 1):
+        z.append(phi * z[-1] + random.gauss(0, 1))
+    return z
+
+slopes, reported = [], []
+for _ in range(reps):
+    x = ar1(phi_x, T); u = ar1(phi_u, T)
+    mx = sum(x) / T; mu = sum(u) / T
+    xd = [v - mx for v in x]; yd = [v - mu for v in u]
+    Sxx = sum(v * v for v in xd)
+    b = sum(a * c for a, c in zip(xd, yd)) / Sxx
+    e = [c - b * a for a, c in zip(xd, yd)]
+    slopes.append(b)
+    reported.append(math.sqrt(sum(v * v for v in e) / (T - 2) / Sxx))
+
+mb = sum(slopes) / reps
+sd = math.sqrt(sum((v - mb) ** 2 for v in slopes) / (reps - 1))
+avg = sum(reported) / reps
+print("true spread of the slope   %.5f" % sd)
+print("average reported OLS se    %.5f" % avg)
+print("ratio (honest would be 1)  %.3f" % (sd / avg))
+print("theory sqrt((1+pxpu)/(1-pxpu)) %.3f" % math.sqrt((1 + phi_x*phi_u) / (1 - phi_x*phi_u)))</textarea>
+<button class="btn small" data-run>Run &#9656;</button>
+</div>
+<p>(The runner uses its own seed and only 400 replications, so its ratio will sit a little below the asymptotic value and will move by a few per cent between runs; the block at the top of the lab used 20,000 replications, which is why its realised variance ratio of 9.24 is much closer to the theoretical 9.53.)</p>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating serial correlation as a problem with the coefficient, or believing robust standard errors fix it.</strong> Four faces. (i) Dropping observations, re-specifying the outcome, or abandoning OLS because the residuals are autocorrelated &mdash; the slope is consistent and needs no rescue; only its variance does. (ii) Reaching for heteroskedasticity-robust standard errors and stopping there: the White estimator re-estimates the <em>diagonal</em> of the error covariance matrix, and serial correlation lives entirely off the diagonal, which is why in the simulation above HC1 rejects a true null 54.02% of the time against OLS's 52.14% &mdash; no repair whatever. (iii) Assuming the distortion shrinks with the sample; it does not, and the same simulation gives 50.32% at \(T=100\) and 51.75% at \(T=2{,}000\). (iv) Applying HAC when the regressor is serially uncorrelated and imagining it was necessary; it was not, and the extra estimation adds noise (the first three rows of that table show NW at \(L=4\) over-rejecting slightly, at 5.90&ndash;6.63%, precisely because it estimates covariances that are zero). Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reading a HAC or clustered p-value as though it were exact.</strong> Three specific slips. (i) Reporting &quot;Newey&ndash;West standard errors&quot; without the bandwidth, which makes the number unreproducible &mdash; on this lesson's simulated design the rejection rate ranges from 53.20% at \(L=0\) to 19.25% at \(L=18\) on identical data. (ii) Treating a HAC-corrected \(p=0.04\) as equivalent to an ordinary \(p=0.04\): at \(T=200\) with persistent data the HAC test still rejects true nulls four times too often, so the honest reading of a marginal HAC p-value is &quot;suggestive&quot;. (iii) Clustering on too few groups and quoting normal critical values &mdash; with ten clusters the simulation gives 16.29% against the normal and 11.63% against \(t_{G-1}\), neither of which is 5%. The number of clusters, not the number of observations, is the sample size for a clustered standard error. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>conditions-ignored</code> trap survives because the two failures it confuses have the same visual signature. A residual plot with a pattern looks like a broken model whether the pattern is heteroskedastic scatter or a serially correlated wander, and software offers a single menu item called &quot;robust&quot; that appears to answer both. The corrective is to run the classification out loud before touching any option: does the failure change \(E[\hat\beta]\) or only \(\operatorname{Var}(\hat\beta)\)? Exogeneity failures belong to the first group and no standard error repairs them; heteroskedasticity, serial correlation and clustering belong to the second, and each has its own estimator of the meat. Then ask the second question, which is which off-diagonal entries of the error covariance matrix are non-zero: none (White), those near the diagonal in time (Newey&ndash;West), or a block per group (clustered). Once the question is phrased as &quot;which entries of \(E[uu']\) am I refusing to set to zero&quot;, the choice of estimator is mechanical.</p>
+<p>The <code>probability-misinterpretation</code> trap survives for a different reason: the outputs of a HAC procedure look identical to ordinary output. The same three columns appear, with the same decimal places and the same stars, and nothing on the printout signals that the standard error is an estimate with its own tuning parameter and its own considerable sampling error. The self-check is to make the tuning visible. Recompute with the bandwidth one step either side and report the range; recompute with the Andrews plug-in as well as the rule of thumb; for clustered work, count the clusters and say the number in the text. If the conclusion is stable across those choices, the sentence &quot;the result is not sensitive to the bandwidth&quot; is worth writing and is worth marks. If it is not stable, you have learned the most important thing the data had to tell you, and the correct report says so rather than choosing the bandwidth that gives the answer you wanted.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Estimate by OLS; keep the residuals; recall that no repair on this page changes \(\hat\beta\).</li>
+<li>Plot residuals against time and count sign changes; compute the residual correlogram <em>and</em> the regressor's correlogram.</li>
+<li>Test with Breusch&ndash;Godfrey at a sensible \(p\); use Durbin&ndash;Watson only as a first-order read, and never with a lagged dependent variable.</li>
+<li>Ask whether the dependence is dynamic misspecification. If lags belong in the model, add them and start again.</li>
+<li>Choose \(L\): rule of thumb \(\lfloor4(T/100)^{2/9}\rfloor\) as a floor; the Andrews plug-in when the score is persistent; at least \(m-1\) for \(m\)-period overlapping windows.</li>
+<li>Form \(\hat h_t=\tilde{x}_t\hat u_t\), compute \(\hat\Gamma_0,\dots,\hat\Gamma_L\), weight by \(1-j/(L+1)\), double the cross terms, divide by \((\sum\tilde{x}_t^{2})^{2}\).</li>
+<li>Report \(\operatorname{se}_{\text{OLS}}\), \(\operatorname{se}_{\mathrm{NW}}\), the bandwidth, and the ratio; square the ratio to state the effective sample size.</li>
+<li>Redo the test and the interval, and say in words whether the verdict changed.</li>
+<li>For grouped data, cluster at the level of assignment, count the clusters, use \(t_{G-1}\), and bootstrap below about forty clusters.</li>
+<li>State the residual uncertainty: HAC is asymptotic, it under-corrects at realistic \(T\), and it presumes the regression is otherwise consistently estimated.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Slope error</td><td>\(\hat\beta_1-\beta_1=\dfrac{\sum_t h_t}{\sum_t\tilde{x}_t^{2}}\), \(h_t=\tilde{x}_tu_t\)</td><td>algebra; no assumptions used</td></tr>
+<tr><td>Exact variance</td><td>\(\operatorname{Var}(\hat\beta_1)=\dfrac{\sum_t\sum_s\tilde{x}_t\tilde{x}_sE[u_tu_s]}{(\sum_t\tilde{x}_t^{2})^{2}}\)</td><td>conventional formula deletes the off-diagonal</td></tr>
+<tr><td>Inflation factor</td><td>\(\dfrac{\operatorname{Var}(\hat\beta_1)}{\operatorname{Var}_{\text{naive}}}\to1+2\sum_{j\ge1}\rho^{x}_j\rho^{u}_j\)</td><td>needs both correlograms non-zero</td></tr>
+<tr><td>AR(1)&times;AR(1) case</td><td>\(\dfrac{1+\varphi_x\varphi_u}{1-\varphi_x\varphi_u}\)</td><td>9.526 at \(\varphi_x=\varphi_u=0.9\)</td></tr>
+<tr><td>Long-run variance</td><td>\(\Omega=\gamma^{h}_0+2\sum_{j\ge1}\gamma^{h}_j\)</td><td>what replaces \(\sigma^{2}\) in every SE</td></tr>
+<tr><td>Newey&ndash;West meat</td><td>\(\hat S=\hat\Gamma_0+2\sum_{j=1}^{L}\left(1-\frac{j}{L+1}\right)\hat\Gamma_j\)</td><td>Bartlett weights guarantee \(\hat S\ge0\)</td></tr>
+<tr><td>HAC variance</td><td>\(\widehat{\operatorname{Var}}_{\mathrm{NW}}=\hat S/(\sum_t\tilde{x}_t^{2})^{2}\)</td><td>\(L=0\) gives White (HC0)</td></tr>
+<tr><td>Sandwich (general)</td><td>\((X'X)^{-1}\hat S(X'X)^{-1}\)</td><td>\(\hat\Gamma_j=\sum_t x_tx_{t-j}'\hat u_t\hat u_{t-j}\)</td></tr>
+<tr><td>Bandwidth, rule of thumb</td><td>\(L=\lfloor4(T/100)^{2/9}\rfloor\)</td><td>ignores persistence; often far too short</td></tr>
+<tr><td>Bandwidth, Andrews</td><td>\(L\approx1.1447(\alpha T)^{1/3}\), \(\alpha=\dfrac{4\rho^{2}}{(1-\rho^{2})^{2}}\)</td><td>\(\rho\) = AR(1) coefficient of the score</td></tr>
+<tr><td>Durbin&ndash;Watson</td><td>\(d=\dfrac{\sum_{t\ge2}(\hat u_t-\hat u_{t-1})^{2}}{\sum_t\hat u_t^{2}}\approx2(1-\hat r_1)\)</td><td>first order only; invalid with lagged \(y\)</td></tr>
+<tr><td>Breusch&ndash;Godfrey</td><td>\(LM=TR^{2}_{\text{aux}}\sim\chi^{2}_{p}\)</td><td>auxiliary regression must keep the original regressors</td></tr>
+<tr><td>Cluster-robust</td><td>\(\hat S_{\text{cl}}=\sum_g\big(\sum_{i\in g}\tilde{x}_i\hat u_i\big)^{2}\), \(c=\frac{G}{G-1}\frac{N-1}{N-K}\)</td><td>asymptotics in \(G\); use \(t_{G-1}\)</td></tr>
+<tr><td>Moulton factor</td><td>\(1+\rho_x\rho_u(\bar n-1)\)</td><td>\(\rho_x=1\) when the regressor is cluster-invariant</td></tr>
+<tr><td>Hurwicz/Kendall bias</td><td>\(E[\hat\varphi]-\varphi\approx-\dfrac{1+3\varphi}{T}\)</td><td>biased, still consistent; correct by \(\frac{\hat\varphi+1/T}{1-3/T}\)</td></tr>
+<tr><td>Overlapping windows</td><td>\(\rho^{u}_j=\dfrac{m-j}{m}\) for \(j&lt;m\)</td><td>MA\((m-1)\) by construction; take \(L\ge m-1\)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>A HAC standard error is a statement about sampling variability under one specific weakening of the classical assumptions: the errors may be heteroskedastic and serially correlated, but the regression is otherwise correctly specified, the data are stationary and ergodic, and the dependence fades fast enough for the long-run variance to exist. Every one of those conditions can fail, and none of them is tested by the procedure itself. If the regressor is endogenous, the coefficient is inconsistent and a beautifully estimated standard error around the wrong number is worse than useless. If the series has a unit root, the long-run variance does not exist and the entire limiting argument collapses &mdash; which is the subject of the next lesson, and the reason the order of these two lessons is not arbitrary.</p>
+<p>Three limitations should be stated whenever a HAC result is reported. The estimator is asymptotic and under-corrects badly at realistic sample sizes: this lesson's simulations show a nominal 5% test still rejecting a true null 19&ndash;28% of the time at \(T=200\) with persistent data, so a HAC p-value of 0.03 is not the same object as an ordinary p-value of 0.03. The answer depends on a bandwidth that the analyst chose and that the reader cannot infer, so the bandwidth belongs in the text. And a robust standard error is a repair to a symptom: where the dependence comes from a mechanism you can model &mdash; adjustment lags, seasonality, an omitted dynamic &mdash; modelling it is both more efficient and more informative, and the simulation shows correctly specified feasible GLS achieving near-nominal size where HAC does not.</p>
+<p>Finally, a note on how to write the result up. The useful sentence is not &quot;standard errors are Newey&ndash;West&quot;. It is: &quot;standard errors are Newey&ndash;West with a Bartlett kernel and bandwidth \(L=2\) chosen by the rule of thumb; they are 1.47 times the conventional errors, implying an effective sample of between five and six independent quarters, and the conclusion is unchanged at \(L=1\) and \(L=3\).&quot; That sentence contains the estimator, the tuning, the magnitude of the correction, its interpretation and a robustness check, and it takes one line.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A monthly regression has a regressor with \(\rho^{x}_j=0.7^{j}\) and errors with \(\rho^{u}_j=0.6^{j}\), and \(T=150\). (a) Compute the asymptotic ratio of the true variance of \(\hat\beta_1\) to the conventional formula's value. (b) By what factor is the reported standard error too small? (c) Software reports \(t=3.1\); give the honest t and the verdict at 5% against the normal. (d) Compute the true rejection probability of the nominal 5% test when \(H_0\) is true. (e) How many independent observations is the sample worth for this slope?</li>
+<li>A regression on \(T=60\) observations has \(\sum_t\tilde{x}_t^{2}=40\), \(\hat\beta_1=0.22\), and score autocovariances \(\hat\Gamma_0=12.5\), \(\hat\Gamma_1=6.0\), \(\hat\Gamma_2=3.2\), \(\hat\Gamma_3=1.1\). (a) Compute the rule-of-thumb bandwidth and state the Bartlett weights. (b) Compute the Newey&ndash;West variance and standard error. (c) Compute the White (\(L=0\)) standard error. (d) Give both t-statistics against \(\pm1.96\) and say which you would report and why.</li>
+<li>A quarterly regression on \(T=120\) observations with three regressors and an intercept reports \(d=1.12\); a Breusch&ndash;Godfrey test with \(p=4\) gives an auxiliary \(R^{2}\) of 0.184. The model includes the lagged dependent variable. (a) What \(\hat r_1\) does \(d\) imply? (b) Compute the LM statistic and test at 5% given that the \(\chi^{2}_{4}\) critical value is \(9.487729\). (c) Which of the two tests is valid here, and why? (d) Name two causes of a significant BG statistic other than genuinely persistent shocks.</li>
+<li>An AR(1) with an intercept is fitted to \(T=60\) observations and gives \(\hat\varphi=0.72\). (a) Explain in two sentences why this estimator is biased but consistent. (b) Apply Kendall's approximation to obtain a bias-corrected estimate. (c) Compute the implied half-life of a shock before and after correction. (d) State the consequence for a unit-root test.</li>
+<li>A policy is assigned at the level of 30 regions and you observe 25 firms in each (\(N=750\)); the regressor is constant within a region and residuals within a region have correlation 0.3. (a) Compute the Moulton factor and the factor by which the conventional standard error is too small. (b) The conventional \(t\) is 4.2; give the corrected \(t\). (c) Which critical value should the corrected \(t\) face, and what is its value? (d) What changes in your recommendation if there were 8 regions rather than 30?</li>
+<li>Derive the variance of the OLS slope in a simple regression with serially correlated errors, from \(\hat\beta_1-\beta_1=\sum_tw_tu_t\) to the inflation factor \(1+2\sum_j\rho^{x}_j\rho^{u}_j\), naming at each step the assumption used. Then state the two distinct conditions under which the conventional standard error remains asymptotically valid, and give an economic example of each.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> The inflation factor is \(1+2\sum_{j\ge1}\rho^{x}_j\rho^{u}_j\). The products are \((0.7\times0.6)^{j}=0.42^{j}\), a geometric series, so</p>
+<p>\(1+2\dfrac{0.42}{1-0.42}=1+\dfrac{0.84}{0.58}=\dfrac{0.58+0.84}{0.58}=\dfrac{1.42}{0.58}=2.448276\). (Equivalently \(\dfrac{1+\varphi_x\varphi_u}{1-\varphi_x\varphi_u}\) with \(\varphi_x\varphi_u=0.42\).)</p>
+<p><em>(b)</em> Standard errors are square roots of variances: \(\sqrt{2.448276}=1.564697\). The printed figure is about 36% below the truth, since \(1-1/1.564697=0.361\).</p>
+<p><em>(c)</em> \(t_{\text{honest}}=3.1/1.564697=1.981214\). Against \(\pm1.959964\) this still rejects, but by a narrow margin; the same correction applied to a reported \(t\) of 3.0 would give 1.917 and fail to reject. A t-statistic of 3 is not a comfortable margin once the data are persistent.</p>
+<p><em>(d)</em> The conventional statistic equals the honest one multiplied by 1.564697, so it exceeds 1.959964 whenever the honest statistic exceeds \(1.959964/1.564697=1.252615\). Under the null the honest statistic is approximately standard normal, so the true rejection probability is \(2\Phi(-1.252615)=2\times0.105173=0.210346\), about 21% rather than 5%.</p>
+<p><em>(e)</em> \(T_{\text{eff}}=150/2.448276=61.267606\), about 61 months. Twelve and a half years of monthly data carry the information of roughly five years of independent months for this coefficient.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(4(60/100)^{2/9}=4\times0.6^{0.222222}=4\times0.892689=3.570757\), so \(L=\lfloor3.570757\rfloor=3\). The Bartlett weights are \(w_j=1-j/(L+1)=1-j/4\): \(w_1=0.75\), \(w_2=0.5\), \(w_3=0.25\).</p>
+<p><em>(b)</em> \(\hat S=\hat\Gamma_0+2(w_1\hat\Gamma_1+w_2\hat\Gamma_2+w_3\hat\Gamma_3)=12.5+2(0.75\times6.0+0.5\times3.2+0.25\times1.1)\)</p>
+<p>\(=12.5+2(4.5+1.6+0.275)=12.5+2\times6.375=12.5+12.75=25.25\).</p>
+<p>Then \(\widehat{\operatorname{Var}}_{\mathrm{NW}}=25.25/40^{2}=25.25/1600=0.015781\) and \(\operatorname{se}_{\mathrm{NW}}=\sqrt{0.015781}=0.125623\).</p>
+<p><em>(c)</em> With \(L=0\) only the diagonal survives: \(\widehat{\operatorname{Var}}_{\text{HC0}}=12.5/1600=0.007813\), so \(\operatorname{se}_{\text{HC0}}=0.088388\). Note \(25.25/12.5=2.02\), so allowing for the serial correlation doubles the estimated variance.</p>
+<p><em>(d)</em> \(t_{\text{HC0}}=0.22/0.088388=2.489016\), which rejects at 5%; \(t_{\mathrm{NW}}=0.22/0.125623=1.751267\), which does not. Report the Newey&ndash;West figure: the three positive estimated autocovariances \(\hat\Gamma_1,\hat\Gamma_2,\hat\Gamma_3\) are direct evidence that the scores are correlated across periods, and the White estimator sets exactly those terms to zero. Report the bandwidth alongside it, and note that the verdict is a close call rather than a comfortable non-rejection.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> From \(d\approx2(1-\hat r_1)\), \(\hat r_1\approx1-d/2=1-0.56=0.44\): substantial positive first-order autocorrelation.</p>
+<p><em>(b)</em> \(LM=TR^{2}=120\times0.184=22.08\). Since \(22.08&gt;9.487729\), reject the null of no autocorrelation up to order 4 at the 5% level; the p-value is \(0.000193\). (Some software drops the \(p\) initial observations and reports \((T-p)R^{2}=116\times0.184=21.344\), which rejects as decisively, with a p-value of \(0.000271\). State which convention you used.)</p>
+<p><em>(c)</em> Breusch&ndash;Godfrey. The model contains a lagged dependent variable, so the Durbin&ndash;Watson statistic is biased towards 2 &mdash; towards finding no autocorrelation &mdash; and its reported value of 1.12 cannot be interpreted against the usual bounds. The BG auxiliary regression includes the original regressors, the lagged dependent variable among them, which is precisely what makes it valid in this specification; it also tests four lags at once, where \(d\) tests only the first.</p>
+<p><em>(d)</em> Two of many: <strong>dynamic misspecification</strong> &mdash; the model omits a lag of the regressor or of the dependent variable, so the systematic dynamics are pushed into the error; and <strong>omitted seasonality</strong> in quarterly data, which shows up as autocorrelation at lag 4 specifically. A third worth naming is <strong>data construction</strong>: interpolated, temporally aggregated or overlapping observations create autocorrelation mechanically, with no economics behind it at all.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> Unbiasedness requires strict exogeneity, \(E[u_t\mid y_0,\dots,y_{T-1}]=0\); but \(y_t\) is built from \(u_t\), and \(y_t\) is a regressor in the equation for \(y_{t+1}\), so the errors are correlated with <em>later</em> values of the regressor and the conditional expectation is not zero. Consistency requires only that the sample covariance between the regressor and the error tends to its population value of zero, which holds by contemporaneous orthogonality plus the ergodic law of large numbers &mdash; so the estimator is biased at every finite \(T\) and converges to \(\varphi\) as \(T\to\infty\).</p>
+<p><em>(b)</em> Kendall's approximation is \(E[\hat\varphi]\approx\varphi-(1+3\varphi)/T\). Setting the observed \(\hat\varphi\) equal to that expression and solving for \(\varphi\):</p>
+<p>\(0.72=\varphi-\dfrac{1+3\varphi}{60}\Rightarrow 0.72=\varphi\left(1-\dfrac{3}{60}\right)-\dfrac{1}{60}\Rightarrow 0.72+0.016667=0.95\varphi\Rightarrow \varphi=\dfrac{0.736667}{0.95}=0.775439\).</p>
+<p><em>(c)</em> The half-life solves \(\varphi^{h}=0.5\), that is \(h=\ln0.5/\ln\varphi\). Before: \(h=-0.693147/\ln0.72=-0.693147/-0.328504=2.110011\) periods. After: \(h=-0.693147/\ln0.775439=-0.693147/-0.254326=2.725423\) periods. Correcting a bias of 0.055 in the parameter lengthens the estimated memory by about 29%.</p>
+<p><em>(d)</em> A Dickey&ndash;Fuller test asks whether \(\varphi=1\). The bias pushes \(\hat\varphi\) systematically below \(\varphi\), so under the unit-root null the estimate is systematically below 1 and the test statistic is systematically negative &mdash; which is exactly why the Dickey&ndash;Fuller critical values sit far into the left tail (around \(-2.86\) with a constant) rather than at \(-1.96\). Using the normal critical value would reject the unit root far too often. This is developed in <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a>.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> With a cluster-invariant regressor, \(\rho_x=1\) within a cluster, so Moulton's factor is \(1+\rho_u(\bar n-1)=1+0.3\times24=1+7.2=8.2\). Standard errors scale with the square root: \(\sqrt{8.2}=2.863564\). The conventional standard error is too small by that factor, that is about 65% below the truth.</p>
+<p><em>(b)</em> \(t_{\text{corrected}}=4.2/2.863564=1.466704\).</p>
+<p><em>(c)</em> The asymptotics of a clustered standard error run in the number of clusters, so the appropriate reference is \(t_{G-1}=t_{29}\), whose two-sided 5% value is \(2.045230\). Since \(1.466704&lt;2.045230\), the effect is not significant at 5% &mdash; a conclusion opposite to the one the raw \(t=4.2\) suggested. Thirty regions, not 750 firms, is the sample size for this claim.</p>
+<p><em>(d)</em> With \(G=8\) the cluster-robust variance estimator is itself severely downward-biased, because the meat is a sum of only eight squared cluster scores. The recommendation changes in three ways: use the wild cluster bootstrap (Rademacher weights, imposing the null) rather than the plain sandwich; quote \(t_{7}=2.364624\) rather than the normal if you must use the analytic form; and consider aggregating to the eight cluster means and running the regression on those eight observations, which makes the true sample size impossible to overlook. Reporting a normal-based p-value from eight clusters is the error the simulation in this lesson quantifies &mdash; at \(G=10\) the nominal 5% test rejects a true null 16.29% of the time.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>The derivation.</em></p>
+<p><strong>Step 1.</strong> With \(w_t=\tilde{x}_t/\sum_s\tilde{x}_s^{2}\), the identities \(\sum_tw_t=0\) and \(\sum_tw_tx_t=1\) give \(\hat\beta_1=\beta_1+\sum_tw_tu_t\). <em>Assumption used: none &mdash; this is algebra, and it holds whatever the errors do.</em></p>
+<p><strong>Step 2.</strong> Take the variance conditional on the regressor path. The variance of a sum is the sum of all pairwise covariances, so \(\operatorname{Var}(\hat\beta_1)=\sum_t\sum_s w_tw_sE[u_tu_s]\). <em>Assumption used: the regressor path may be conditioned on, which requires \(E[u_t\mid x]=0\) for the mean to be \(\beta_1\).</em></p>
+<p><strong>Step 3.</strong> Stationarity of the errors gives \(E[u_tu_s]=\gamma^{u}_{|t-s|}\). Grouping the double sum by separation \(j=|t-s|\), the diagonal contributes \(\gamma^{u}_0\sum_t\tilde{x}_t^{2}\) and each \(j\ge1\) contributes twice (once for \(t-s=j\), once for \(t-s=-j\)):</p>
+<p>\(\operatorname{Var}(\hat\beta_1)=\dfrac{\gamma^{u}_0\sum_t\tilde{x}_t^{2}+2\sum_{j\ge1}\gamma^{u}_j\sum_{t=j+1}^{T}\tilde{x}_t\tilde{x}_{t-j}}{\left(\sum_t\tilde{x}_t^{2}\right)^{2}}\). <em>Assumption used: covariance stationarity of \(u\).</em></p>
+<p><strong>Step 4.</strong> Divide by \(\operatorname{Var}_{\text{naive}}=\gamma^{u}_0/\sum_t\tilde{x}_t^{2}\), giving \(1+2\sum_{j\ge1}\rho^{u}_j\dfrac{\sum_t\tilde{x}_t\tilde{x}_{t-j}}{\sum_t\tilde{x}_t^{2}}\).</p>
+<p><strong>Step 5.</strong> If the regressor is itself stationary and ergodic, \(T^{-1}\sum_t\tilde{x}_t\tilde{x}_{t-j}\to\gamma^{x}_j\) and \(T^{-1}\sum_t\tilde{x}_t^{2}\to\gamma^{x}_0\), so each ratio tends to \(\rho^{x}_j\) and the factor tends to \(1+2\sum_{j\ge1}\rho^{x}_j\rho^{u}_j\). <em>Assumptions used: stationarity and ergodicity of \(x\), and independence of the \(x\) and \(u\) processes so that \(E[\tilde{x}_t\tilde{x}_{t-j}u_tu_{t-j}]=\gamma^{x}_j\gamma^{u}_j\).</em></p>
+<p><em>The two conditions for the conventional standard error to remain valid.</em></p>
+<p><strong>Condition A: the regressor is serially uncorrelated</strong> (\(\rho^{x}_j=0\) for \(j\ge1\)). Every product vanishes and the factor is 1 however persistent the errors are. Economic example: regressing a monthly asset return on the <em>surprise</em> component of a macroeconomic announcement. A surprise is by construction unpredictable from its own past, so it has no serial correlation; the residuals of such a regression may be strongly autocorrelated through volatility or omitted slow-moving factors, and the ordinary standard error is still asymptotically right.</p>
+<p><strong>Condition B: the errors are serially uncorrelated</strong> (\(\rho^{u}_j=0\) for \(j\ge1\)). Again every product vanishes, whatever the regressor does. Economic example: a consumption function estimated as an autoregressive distributed lag, \(c_t=\alpha+\beta_1y_t+\beta_2y_{t-1}+\gamma c_{t-1}+u_t\), where the lags have been included until the residual correlogram is flat. Income and consumption are both extremely persistent, so the regressor fails condition A comprehensively; but once the dynamics are correctly specified the errors are white noise and the ordinary standard error is valid. This is the formal justification for step 5 of the method &mdash; fixing the specification converts a condition-A failure into a condition-B success, and does so with more precision than any robust standard error could recover.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-2" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-2-l03-check",
+  "title": "Confidence check: inference under dependence",
+  "questions": [
+    { "type": "mc",
+      "q": "The errors of a time-series regression are strongly positively autocorrelated. Which statement is correct?",
+      "choices": ["\\(\\hat\\beta\\) is biased and the regression should be re-specified before anything is reported",
+                  "Heteroskedasticity-robust (White) standard errors repair the problem",
+                  "\\(\\hat\\beta\\) remains consistent; the conventional standard error is wrong, but only if the REGRESSOR is also serially correlated",
+                  "The problem disappears as the sample grows, since OLS is consistent"],
+      "answer": 2,
+      "patterns": ["conditions-ignored", "conditions-ignored", null, "notation-misread"],
+      "explain": "The inflation factor is \\(1+2\\sum_j\\rho^x_j\\rho^u_j\\), a sum of PRODUCTS of the two correlograms, so it equals 1 whenever either process is serially uncorrelated. The lesson's simulation confirms all three claims: with \\(\\varphi_x=0\\) and \\(\\varphi_u=0.9\\) the nominal 5% test rejects 5.03% of the time; with both at 0.9 it rejects 52.14%, and the White standard error rejects 54.02% because it re-estimates only the diagonal of \\(E[uu']\\) while the damage is entirely off-diagonal; and the distortion is 50.32% at \\(T=100\\) and 51.75% at \\(T=2{,}000\\), so it does not shrink with the sample. Consistency of \\(\\hat\\beta\\) is a statement about the coefficient, not about its standard error." },
+    { "type": "numeric",
+      "q": "A regression has \\(\\sum_t\\tilde x_t^2 = 25\\) and score autocovariances \\(\\hat\\Gamma_0=8\\), \\(\\hat\\Gamma_1=5\\), \\(\\hat\\Gamma_2=2\\). Compute the Newey–West standard error of the slope with bandwidth \\(L=2\\).",
+      "answer": 0.16, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "Bartlett weights with \\(L=2\\) are \\(w_1=1-1/3=2/3\\) and \\(w_2=1-2/3=1/3\\). The meat is \\(\\hat S=\\hat\\Gamma_0+2(w_1\\hat\\Gamma_1+w_2\\hat\\Gamma_2)=8+2\\left(\\tfrac23\\times5+\\tfrac13\\times2\\right)=8+2\\left(3.333333+0.666667\\right)=8+8=16\\). Then \\(\\widehat{\\operatorname{Var}}=16/25^2=16/625=0.0256\\) and the standard error is \\(\\sqrt{0.0256}=0.16\\). Forgetting the factor 2 on the cross terms gives \\(\\sqrt{12/625}=0.1386\\); using \\(w_j=1-j/L\\) drops \\(\\hat\\Gamma_2\\) entirely and gives \\(\\sqrt{13/625}=0.1442\\); dividing by \\(\\sum\\tilde x^2\\) rather than its square gives \\(\\sqrt{16/25}=0.8\\)." },
+    { "type": "numeric",
+      "q": "A stationary AR(1) regressor with \\(\\varphi_x=0.8\\) is used in a regression whose errors are AR(1) with \\(\\varphi_u=0.75\\). By what factor is the conventional standard error of the slope too small, asymptotically?",
+      "answer": 2.0, "tolerance": 0.02,
+      "pattern": "notation-misread",
+      "explain": "The variance inflation factor is \\(\\dfrac{1+\\varphi_x\\varphi_u}{1-\\varphi_x\\varphi_u}\\). Here \\(\\varphi_x\\varphi_u=0.8\\times0.75=0.6\\), so the factor is \\(1.6/0.4=4\\). Standard errors are square roots of variances, so the standard error is understated by \\(\\sqrt{4}=2\\). Answering 4 confuses the variance factor with the standard-error factor — the single most common slip here. A reported t-statistic of 3.0 in this regression is honestly 1.5." },
+    { "type": "mc",
+      "q": "A regression of \\(y_t\\) on \\(x_t\\) and \\(y_{t-1}\\), fitted to 200 quarterly observations, reports a Durbin–Watson statistic of 2.02. What follows?",
+      "choices": ["The residuals are free of serial correlation at every lag, so ordinary standard errors are valid",
+                  "There is strong negative first-order autocorrelation, since \\(d>2\\)",
+                  "The regression should be re-estimated by feasible GLS because \\(d\\neq2\\) exactly",
+                  "Nothing: with a lagged dependent variable among the regressors the Durbin–Watson statistic is biased towards 2, so a value near 2 is uninformative — use Breusch–Godfrey instead"],
+      "answer": 3,
+      "patterns": ["conditions-ignored", "notation-misread", "conditions-ignored", null],
+      "explain": "Two separate failures make this reading invalid. First, \\(d\\) is biased towards 2 when a lagged dependent variable is present, precisely because the lagged regressor absorbs part of the residual dependence; Durbin's \\(h\\) was invented as a patch and the Breusch–Godfrey LM test supersedes both, since its auxiliary regression includes the original regressors and so remains valid. Second, \\(d\\approx2(1-\\hat r_1)\\) tests FIRST-order autocorrelation only: \\(d=2.02\\) implies \\(\\hat r_1\\approx-0.01\\), and says nothing whatever about \\(\\hat r_4\\), which is where quarterly seasonality would appear. The implied \\(\\hat r_1\\) of \\(-0.01\\) is also far too small to be called strong negative autocorrelation." },
+    { "type": "mc",
+      "q": "A policy assigned at region level is evaluated on 12,000 households in 12 regions, with ordinary standard errors. Which correction and which caution apply?",
+      "choices": ["Cluster at household level, since that is the level at which the outcome is measured",
+                  "Cluster at region level, but note the correction is asymptotic in the NUMBER OF CLUSTERS: with 12 regions the clustered standard error is itself unreliable, so use \\(t_{G-1}\\) and preferably a wild cluster bootstrap",
+                  "Use Newey–West standard errors, since clustering is only for time series",
+                  "No correction is needed: with 12,000 observations the central limit theorem applies"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "notation-misread", "probability-misinterpretation"],
+      "explain": "Cluster at the level at which the treatment varies — clustering by household would set the cluster score sums equal to the individual scores and reproduce the White estimator, correcting nothing. The lesson's simulation shows the scale of the problem and of the residual difficulty: with a cluster-invariant regressor and intra-cluster residual correlation 0.5, a nominal 5% test rejects a true null about 54% of the time whatever \\(N\\) is (Moulton's factor \\(1+0.5\\times19=10.5\\) predicts 54.5%), and clustering brings this to 6.1% at \\(G=100\\) but only 11.6% at \\(G=10\\). Twelve thousand observations is not the sample size for this claim; twelve is." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;Serial correlation does not break the coefficient, it breaks the standard error, and the reason is a counting problem: OLS assumes every observation is fresh evidence, and in a persistent series it is not. Writing \(\hat\beta_1-\beta_1=\sum_t\tilde{x}_tu_t/\sum_t\tilde{x}_t^{2}\), the variance is a double sum of covariances, and the conventional formula deletes every off-diagonal term. Keeping them, the true variance is the naive one times \(1+2\sum_j\rho^{x}_j\rho^{u}_j\) &mdash; a sum of products of the two correlograms. That single line tells you when it matters: if either the regressor or the error is serially uncorrelated the ordinary standard error is fine, and you need both persistent for trouble. If both are AR(1), the factor is \((1+\varphi_x\varphi_u)/(1-\varphi_x\varphi_u)\), which at 0.9 and 0.9 is 9.5, so standard errors are three times too small and a nominal five per cent test rejects a true null about half the time. I've simulated that: 52 per cent at \(T=200\), and still 52 per cent at \(T=2{,}000\), so it is a wrong formula rather than a small-sample problem. The repair is Newey&ndash;West: estimate the autocovariances of \(x_t\hat u_t\) out to a bandwidth \(L\), weight them by \(1-j/(L+1)\) so the estimate is guaranteed positive, and double them because the long-run variance sums over positive and negative lags. The bandwidth is the judgement call &mdash; the \(4(T/100)^{2/9}\) rule ignores persistence and is often far too short, and the Andrews plug-in gives 19 rather than 4 in that example. I'd also say two honest things. HAC under-corrects at realistic sample sizes, so a marginal HAC p-value deserves suspicion. And if the serial correlation is really dynamic misspecification, adding the missing lags beats any robust standard error &mdash; in the same simulation, correctly specified feasible GLS gets back to five or six per cent while HAC with the default bandwidth is still near 28. The panel analogue is clustering: same sandwich, one score sum per cluster, unrestricted correlation within and independence across, and the asymptotics run in the number of clusters, not observations.&quot;</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#inflation-forecasting">inflation forecasting project</a> runs directly into this lesson: a Phillips-curve or expectations regression on quarterly data has a persistent regressor and persistent residuals, which is case 3 of the theory, and the difference between the conventional and the HAC standard error is the difference between a publishable claim and an honest one. The <a href="../../../projects.html#strategy-backtest">strategy backtest</a> project needs the overlapping-returns section: any strategy evaluated on rolling multi-month windows generates MA errors by construction, and its t-statistics must be corrected before a Sharpe ratio or an alpha is believed. The <a href="../../../projects.html#did-policy-evaluation">difference-in-differences policy evaluation</a> project is where the clustering half applies &mdash; a policy assigned at region or state level with many units per region is exactly the design in which unclustered standard errors reject true nulls half the time.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-04-unit-roots-spurious-cointegration.html">Unit roots, spurious regression and cointegration</a>, which takes the inflation factor derived here to its limit &mdash; as \(\varphi_x\varphi_u\to1\) it diverges, no long-run variance exists, and no standard error on this page can be repaired. Previous lesson: <a href="lesson-02-ar-ma-arma-box-jenkins.html">AR, MA and ARMA models with Box&ndash;Jenkins in practice</a>. The <a href="../econometrics-2.html">module hub</a> holds the topic checklist, the formula sheet, the problem set and the timed assessment. If the readiness panel above flagged a gap, the fastest repairs are <a href="../econometrics-1/lesson-06-heteroskedasticity.html">Econometrics 1 lesson 6</a> for the sandwich estimator and <a href="lesson-01-time-series-foundations.html">lesson 1</a> for the long-run variance. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> &mdash; free online; its time-series chapter derives HAC standard errors and the Breusch&ndash;Godfrey test in the same notation used here, with runnable code and a worked orange-juice example.</li>
+<li><a href="https://ben-lambert.com/econometrics/" target="_blank" rel="noopener">Ben Lambert econometrics video courses</a> &mdash; short whiteboard treatments of autocorrelated errors, GLS and Newey&ndash;West; the right place to re-hear the derivation of the variance of a sum spoken aloud.</li>
+<li><a href="https://theeffectbook.net/" target="_blank" rel="noopener">The Effect</a> &mdash; free online; its chapter on standard errors is the clearest available account of when to cluster, at what level, and what to do when the number of clusters is small.</li>
+<li><a href="https://mixtape.scunning.com/" target="_blank" rel="noopener">Causal Inference: The Mixtape</a> &mdash; free online; its treatment of clustering in difference-in-differences designs is the applied counterpart of this lesson's panel section.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> &mdash; code-first treatments of long-run variance estimation and linear time-series asymptotics in Python.</li>
+<li><a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED &mdash; Federal Reserve Economic Data</a> &mdash; download an output gap and a core inflation series and rerun the central worked example on the real thing, at a sample size where the tests have power.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-2-l03">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

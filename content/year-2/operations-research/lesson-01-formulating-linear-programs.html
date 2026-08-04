@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formulating linear programs — EFDS Companion</title>
+<meta name="description" content="Decision variables, objectives and constraints; standard and canonical form with every conversion (min to max, greater-than to less-than, free variables, slack and surplus); the geometry of the feasible polyhedron with convexity proved and the fundamental theorem of linear programming argued; a two-variable product-mix problem solved graphically vertex by vertex; a blending problem and a portfolio problem with linear risk constraints formulated and solved; unbounded, infeasible and multiple-optimum cases; and a scipy.optimize.linprog lab reconciled with the hand answer.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/operations-research/lesson-01-formulating-linear-programs" data-page-title="Formulating linear programs" data-crumbs="EFDS Year 2|year2.html;Operations Research|content/year-2/operations-research.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Formulating linear programs</h1>
+
+<h2>Learning objective</h2>
+<p>Turn a decision described in words into a linear programme, and then read its solution back into the words. You will name decision variables with units, write a linear objective and linear constraints, and convert any formulation into standard and canonical form — including minimisation to maximisation, \(\geq\) to \(\leq\), equalities to pairs of inequalities, and free variables to differences of non-negative ones. You will prove that the feasible region of a linear programme is convex, argue from convexity and linearity why a finite optimum is always attained at a vertex, and use that fact to solve a two-variable problem graphically by enumerating corners. You will then formulate and solve three problems of different shapes — a product mix, a feed blend and a portfolio with linear risk constraints — recognise the three ways a linear programme can fail to have a unique finite answer, and reproduce every hand result with <code>scipy.optimize.linprog</code>.</p>
+
+<div class="box connect">
+<p><strong>Where this sits.</strong> This is the first lesson of Operations Research and the entry point to the whole optimisation strand of Year 2. It assumes the unconstrained optimisation routine of <a href="../../foundation-companion/optimisation/lesson-01-one-variable-routine.html">Optimisation lesson 1</a> and the convexity language of <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a>, and it hands over to <a href="lesson-02-simplex-and-duality.html">lesson 2</a>, which turns the corner-walking picture built here into an algorithm and prices every constraint.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>optimisation</strong> and <strong>linear-algebra</strong>. The constraint set is a system of linear inequalities, so the row-and-column reasoning of <a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> and the elimination practised in <a href="../../year-1/mathematical-foundations/lesson-04-matrices-elimination-rank.html">Mathematical Foundations lesson 4</a> is the machinery for finding where boundaries meet. The convexity argument reuses <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a> directly, and the multiplier interpretation previewed at the end is developed in <a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">Optimisation lesson 5</a> and made exact in <a href="lesson-02-simplex-and-duality.html">lesson 2</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Almost every resource-allocation question in economics and finance is a linear programme once it is written down carefully. A firm choosing a production mix under capacity limits, a fund choosing weights under exposure limits, an airline choosing how many seats to release at each fare, a bank choosing which loans to fund under a capital constraint — all of them have a linear objective in the decision variables and linear restrictions on what is achievable. The hard part is never the arithmetic; it is the translation, and the translation is what examinations and interviews test.</p>
+<p>Formulation is also where most marks are lost. Constraints get written with the wrong inequality direction, units are mixed between a constraint and its right-hand side, and the variables chosen make the objective non-linear when a different choice would have kept it linear. A formulation error is silent: the solver returns a confident number for a problem you did not intend to pose. The routine in this lesson exists to make that failure visible before it costs anything.</p>
+<p>The geometry earns its place for a different reason. Knowing that a linear optimum sits at a corner tells you three practical things at once. It tells you the answer is found by solving small square systems rather than by searching a continuum. It tells you that the binding constraints at the answer are the ones worth arguing about, because those are the ones whose relaxation would change the value. And it tells you why the answer is often ugly: a corner is where boundaries meet, and boundaries meet at fractions. The blending problem below has an optimum at \((240/17,\ 140/17)\) with a cost of exactly £10.00 — a reminder that a tidy objective value carries no promise of tidy decision variables, and a preview of why <a href="lesson-03-integer-programming.html">lesson 3</a> is needed the moment those variables have to be whole numbers.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../../foundation-companion/optimisation/lesson-01-one-variable-routine.html">Optimisation lesson 1</a> — what "optimise subject to" means, and the discipline of stating the feasible set before searching it.</li>
+<li><a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4: convexity and global optima</a> — the definition of a convex set and why convexity turns a local statement into a global one. Used, not restated, below.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> and <a href="../../year-1/mathematical-foundations/lesson-04-matrices-elimination-rank.html">Mathematical Foundations lesson 4</a> — solving \(A\mathbf{x}=\mathbf{b}\) by elimination, which is how the corners get located.</li>
+<li><a href="../../foundation-companion/inequalities.html">Inequalities</a> — in particular that multiplying an inequality by a negative number reverses it, the single most common formulation slip.</li>
+<li><a href="../../foundation-companion/python/lesson-01-numpy-vectorised-finance.html">NumPy arrays</a> — the array notation used in the Python section.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-operations-research-l01"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Picture a workshop with three scarce resources and two things it can make. Every hour of machine time, every hour of labour and every slot in the finishing bay is a wall you cannot pass. Draw the two production quantities on a pair of axes, and each resource limit becomes a straight line with everything on one side of it allowed and everything on the other side forbidden. Put all the walls up at once and what survives is a flat-sided region — a polygon in two dimensions, a polyhedron in three, and a polyhedron still in the fifty dimensions a real problem has, although you can no longer see it.</p>
+<p>Now think about profit. Because profit is a fixed amount per desk plus a fixed amount per chair, the set of production plans yielding exactly £1,200 is a straight line, the set yielding £1,500 is a parallel line further out, and so on. The whole family is a set of parallel rulers sweeping across the plane in one fixed direction. Optimising means pushing the ruler as far as it will go while still touching the allowed region. The last thing it touches, as it leaves, is a corner — unless it happens to leave along a whole edge, in which case every point of that edge is equally good and the corners at its ends are among them.</p>
+<p>That single picture carries the entire subject. It explains why linear programmes are solvable at all: the search is over a finite list of corners, not over a continuum. It explains what "binding" means: at the corner the ruler last touched, some walls are being pressed against and others are not, and only the pressed ones are limiting you. It explains the two ways the picture can break: if there is no allowed region at all, nothing can be optimised (infeasible), and if the region stretches away for ever in the direction the ruler is travelling, the ruler never leaves (unbounded).</p>
+<p>The rest is bookkeeping, and the bookkeeping is where the marks are. Decision variables must be named with units, or a constraint measured in hours will be set against a right-hand side measured in units of output. Every requirement in the problem statement must become an inequality with the correct direction. And the objective must be linear in the variables you chose — which is sometimes a matter of choosing them well. Deciding to work with the <em>number of kilograms of each ingredient</em> rather than the <em>proportion of the blend made up by each ingredient</em> can be the difference between a linear programme and a mess.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Linear programme.</strong> A linear programme is the problem of maximising or minimising a linear function of finitely many real variables subject to finitely many linear equality and inequality constraints. Writing \(\mathbf{x}\in\mathbb{R}^{n}\) for the vector of <em>decision variables</em> and \(\mathbf{c}\in\mathbb{R}^{n}\) for the objective coefficients, the <em>canonical maximisation form</em> is</p>
+$$\max_{\mathbf{x}}\ \mathbf{c}^{\top}\mathbf{x}\quad\text{subject to}\quad A\mathbf{x}\leq\mathbf{b},\qquad \mathbf{x}\geq\mathbf{0},$$
+<p>with \(A\in\mathbb{R}^{m\times n}\) and \(\mathbf{b}\in\mathbb{R}^{m}\), and all vector inequalities read component by component.</p>
+<p><strong>Standard (equality) form.</strong> Adding one non-negative <em>slack variable</em> per inequality converts the same problem into</p>
+$$\max_{\mathbf{x},\mathbf{s}}\ \mathbf{c}^{\top}\mathbf{x}\quad\text{subject to}\quad A\mathbf{x}+\mathbf{s}=\mathbf{b},\qquad \mathbf{x}\geq\mathbf{0},\ \mathbf{s}\geq\mathbf{0}.$$
+<p>The slack \(s_i=b_i-\mathbf{a}_i^{\top}\mathbf{x}\) is the unused amount of resource \(i\). Standard form is what <a href="lesson-02-simplex-and-duality.html">lesson 2</a> needs, because algorithms work with equations.</p>
+<p><strong>Feasible region.</strong> \(P=\{\mathbf{x}\in\mathbb{R}^{n}:A\mathbf{x}\leq\mathbf{b},\ \mathbf{x}\geq\mathbf{0}\}\). A point of \(P\) is <em>feasible</em>; a feasible point attaining the best objective value is <em>optimal</em>. A set of this shape — an intersection of finitely many closed half-spaces — is a <em>polyhedron</em>. A bounded polyhedron is a <em>polytope</em>.</p>
+<p><strong>Binding, slack, active.</strong> Constraint \(i\) is <em>binding</em> (equivalently <em>active</em>, equivalently <em>tight</em>) at \(\mathbf{x}\) if \(\mathbf{a}_i^{\top}\mathbf{x}=b_i\), and <em>slack</em> if \(\mathbf{a}_i^{\top}\mathbf{x}&lt;b_i\). The sign restrictions \(x_j\geq0\) count as constraints and can themselves be binding.</p>
+<p><strong>Vertex (extreme point).</strong> A point \(\mathbf{v}\in P\) is a vertex if it cannot be written as \(\mathbf{v}=\tfrac12(\mathbf{p}+\mathbf{q})\) for two distinct points \(\mathbf{p},\mathbf{q}\in P\) — that is, if it is not strictly inside any line segment lying in \(P\). Equivalently, \(\mathbf{v}\) is a vertex exactly when the constraints active at \(\mathbf{v}\) include \(n\) with linearly independent rows.</p>
+<p><strong>Three possible outcomes.</strong> Every linear programme is exactly one of: <em>infeasible</em> (\(P=\varnothing\)); <em>unbounded</em> (feasible, but the objective can be made arbitrarily good within \(P\)); or possessed of a <em>finite optimal value</em>, which may be attained at one vertex or at infinitely many points forming a face of \(P\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for a linear programme when a decision has three features at once. First, the quantities being chosen are <em>divisible</em> and can be described by real numbers — litres, hours, pounds, portfolio weights. Second, the thing being maximised or minimised is <em>proportional</em>: doubling every activity doubles the objective, and the contributions of different activities add up without interaction. Third, every restriction is a <em>weighted sum bounded by a number</em>: so much of this plus so much of that must not exceed a capacity, or must reach a requirement.</p>
+<p>Three signals say the model is not linear as stated, and each has a standard repair. If the objective contains a product of two decision variables or a square — portfolio variance \(\mathbf{w}^{\top}\Sigma\mathbf{w}\) is the standard example — the problem is quadratic, and either the objective is moved into a constraint or a quadratic solver is used; <a href="lesson-04-lagrange-kkt.html">lesson 4</a> handles that case. If a decision is a yes/no — build the plant or do not — the variable is binary and the problem is an integer programme, which is <a href="lesson-03-integer-programming.html">lesson 3</a>. If a price falls as volume rises, so that revenue is not proportional to quantity, the objective is non-linear in a way no relabelling will fix, although a piecewise-linear approximation with extra variables is often accepted.</p>
+<p>One more test is worth applying before writing anything down: ask what a solution would look like as a sentence. "Make 30 units of A and 40 units of B each week" is a linear-programming answer. "Make A on Mondays and B on Tuesdays" is a scheduling answer that needs binary variables. "Charge £14" is a pricing answer whose objective is usually quadratic. Naming the sentence first stops you from forcing the wrong tool onto the problem.</p>
+
+<h2>Formula / method — the formulation routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Name the decision variables with units.</strong> Write "\(x=\) desks produced per week" rather than "\(x=\) desks". Units are what make step 4 possible.</li>
+<li><strong>Write the objective</strong> as a linear function of those variables, state whether it is maximised or minimised, and state its units. If the objective is not linear in the variables you chose, change the variables before changing the model.</li>
+<li><strong>Write one constraint per restriction in the problem statement</strong>, in the same order the statement gives them, so that nothing is missed. Resource limits give \(\leq\); requirements and minimum standards give \(\geq\); definitional links and budget identities give \(=\).</li>
+<li><strong>Check units on every line.</strong> Each term of a constraint and its right-hand side must carry the same unit. A term in hours cannot be added to a term in kilograms, and this check catches most transcription errors.</li>
+<li><strong>Add the sign restrictions</strong> — usually \(x_j\geq0\) — and say explicitly which variables are free, because a free variable needs the substitution of the conversion table below.</li>
+<li><strong>Convert to standard or canonical form</strong> if an algorithm or a solver requires it, recording every sign flip.</li>
+<li><strong>Solve.</strong> Two variables: enumerate the vertices. More: use the simplex algorithm of <a href="lesson-02-simplex-and-duality.html">lesson 2</a> or a library routine.</li>
+<li><strong>Interpret.</strong> State the answer in the problem's own language, list which constraints bind, and say what the slack constraints mean — spare capacity that is worth nothing at the margin.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Standard form, canonical form and every conversion</h2>
+<p>Solvers and algorithms accept one shape. Real problems arrive in every shape. Five conversions cover all of them, and each is an identity rather than an approximation, so nothing is lost.</p>
+<p><strong>1. Minimisation to maximisation.</strong> For any function \(f\),</p>
+$$\min_{\mathbf{x}\in P} f(\mathbf{x}) = -\max_{\mathbf{x}\in P}\bigl(-f(\mathbf{x})\bigr),$$
+<p>and the minimising \(\mathbf{x}\) is the maximising \(\mathbf{x}\). So minimise \(\mathbf{c}^{\top}\mathbf{x}\) by maximising \(-\mathbf{c}^{\top}\mathbf{x}\) and negating the answer. The <em>argument</em> is unchanged; only the reported value flips sign. Forgetting to flip it back is the commonest slip in the Python section below.</p>
+<p><strong>2. A \(\geq\) constraint to a \(\leq\) constraint.</strong> Multiply through by \(-1\), which reverses the direction:</p>
+$$\mathbf{a}^{\top}\mathbf{x}\geq b \iff -\mathbf{a}^{\top}\mathbf{x}\leq -b .$$
+<p>Every coefficient and the right-hand side change sign. Changing the coefficients but not the right-hand side, or the reverse, silently moves the constraint to a different line.</p>
+<p><strong>3. An equality to a pair of inequalities.</strong> \(\mathbf{a}^{\top}\mathbf{x}=b\) is exactly \(\mathbf{a}^{\top}\mathbf{x}\leq b\) together with \(\mathbf{a}^{\top}\mathbf{x}\geq b\), the second of which becomes \(-\mathbf{a}^{\top}\mathbf{x}\leq-b\) by conversion 2. Most solvers accept equalities directly and this conversion is rarely needed in practice, but it shows that the canonical form loses no generality.</p>
+<p><strong>4. Slack and surplus variables.</strong> To turn inequalities into equations, add a non-negative variable on the small side:</p>
+$$\mathbf{a}^{\top}\mathbf{x}\leq b \iff \mathbf{a}^{\top}\mathbf{x}+s=b,\ s\geq0 \qquad\text{(slack)},$$
+$$\mathbf{a}^{\top}\mathbf{x}\geq b \iff \mathbf{a}^{\top}\mathbf{x}-e=b,\ e\geq0 \qquad\text{(surplus, sometimes called excess)}.$$
+<p>The slack has a meaning worth keeping: \(s_i\) is the unused amount of resource \(i\), measured in that resource's own units. When lesson 2 reads shadow prices off a tableau, it is reading them off the columns belonging to these slacks, so it is worth attaching names to them now — \(s_1\) is idle machine hours, \(s_2\) is idle labour hours, and so on.</p>
+<p><strong>5. Free variables.</strong> A variable allowed to take either sign is replaced by the difference of two non-negative variables:</p>
+$$x\ \text{free}\quad\Longrightarrow\quad x=x^{+}-x^{-},\qquad x^{+}\geq0,\ x^{-}\geq0 .$$
+<p>Every occurrence of \(x\) in the objective and in every constraint is replaced by \(x^{+}-x^{-}\), so the problem grows by one variable per free variable. In finance this is the standard device for allowing short positions: a portfolio weight that may be negative becomes a long part minus a short part, and once split, a transaction-cost term \(\gamma(x^{+}+x^{-})\) or a short-sale limit \(x^{-}\leq0.2\) can be attached to the pieces separately, which was impossible while \(x\) was a single signed number.</p>
+<p><strong>A worked conversion.</strong> Take</p>
+$$\min\ 4u-7v\quad\text{s.t.}\quad 3u+2v\geq12,\qquad u-v=5,\qquad u\geq0,\ v\ \text{free}.$$
+<p>Apply the conversions in order. Free variable: put \(v=v^{+}-v^{-}\) with \(v^{+},v^{-}\geq0\). Minimisation: maximise \(-4u+7(v^{+}-v^{-})\) and negate the value at the end. The \(\geq\) constraint: \(3u+2v^{+}-2v^{-}\geq12\) becomes \(-3u-2v^{+}+2v^{-}\leq-12\). The equality: \(u-v^{+}+v^{-}=5\) becomes the pair \(u-v^{+}+v^{-}\leq5\) and \(-u+v^{+}-v^{-}\leq-5\). The result is canonical:</p>
+$$\max\ -4u+7v^{+}-7v^{-}\quad\text{s.t.}\quad \begin{aligned} -3u-2v^{+}+2v^{-}&amp;\leq-12\\ u-v^{+}+v^{-}&amp;\leq5\\ -u+v^{+}-v^{-}&amp;\leq-5\end{aligned}\qquad u,v^{+},v^{-}\geq0,$$
+<p>with the original objective value recovered as minus the maximised value. Three variables and three constraints have replaced two and two, which is the price of uniformity.</p>
+
+<h2>The geometry: convexity, and why an optimum sits at a vertex</h2>
+<p>Two facts do all the work. The first is that the feasible region is convex. The second is that a linear function on a convex region attains its maximum, if it attains one at all, at an extreme point. Together they say that the search can be restricted to corners.</p>
+<p><strong>The feasible region is convex.</strong> Recall from <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a> that a set \(S\) is convex when, for any \(\mathbf{p},\mathbf{q}\in S\) and any \(\lambda\in[0,1]\), the point \(\lambda\mathbf{p}+(1-\lambda)\mathbf{q}\) also lies in \(S\) — every segment between members stays inside. Let \(\mathbf{p},\mathbf{q}\in P\), so \(A\mathbf{p}\leq\mathbf{b}\), \(A\mathbf{q}\leq\mathbf{b}\), \(\mathbf{p}\geq\mathbf{0}\), \(\mathbf{q}\geq\mathbf{0}\). Take \(\lambda\in[0,1]\) and set \(\mathbf{r}=\lambda\mathbf{p}+(1-\lambda)\mathbf{q}\). Then, using linearity of \(A\) and the fact that \(\lambda\geq0\) and \(1-\lambda\geq0\) preserve the direction of an inequality when multiplying:</p>
+$$A\mathbf{r}=\lambda A\mathbf{p}+(1-\lambda)A\mathbf{q}\leq\lambda\mathbf{b}+(1-\lambda)\mathbf{b}=\mathbf{b},$$
+<p>and componentwise \(r_j=\lambda p_j+(1-\lambda)q_j\geq0\) because it is a sum of two non-negative terms. So \(\mathbf{r}\in P\), and \(P\) is convex. Note where the non-negativity of \(\lambda\) was used: multiplying \(A\mathbf{p}\leq\mathbf{b}\) by a negative number would have reversed it and the argument would fail. This is the same fact as conversion 2 above, seen from the other side.</p>
+<p><strong>A linear objective has no interior maximum unless it is constant.</strong> Suppose \(\mathbf{x}^{\star}\) is optimal and lies strictly inside a segment of \(P\): \(\mathbf{x}^{\star}=\tfrac12(\mathbf{p}+\mathbf{q})\) with \(\mathbf{p}\neq\mathbf{q}\) both feasible. Linearity gives</p>
+$$\mathbf{c}^{\top}\mathbf{x}^{\star}=\tfrac12\mathbf{c}^{\top}\mathbf{p}+\tfrac12\mathbf{c}^{\top}\mathbf{q}.$$
+<p>An average cannot exceed both of the numbers averaged. So either \(\mathbf{c}^{\top}\mathbf{p}&gt;\mathbf{c}^{\top}\mathbf{x}^{\star}\) or \(\mathbf{c}^{\top}\mathbf{q}&gt;\mathbf{c}^{\top}\mathbf{x}^{\star}\) — contradicting optimality — or else \(\mathbf{c}^{\top}\mathbf{p}=\mathbf{c}^{\top}\mathbf{q}=\mathbf{c}^{\top}\mathbf{x}^{\star}\), in which case both endpoints are optimal too. Repeating the argument from an optimal point, moving each time to an optimal endpoint, walks outwards until no further segment can be extended within \(P\); the point reached is by definition an extreme point.</p>
+<p><strong>The fundamental theorem of linear programming.</strong> Putting the two together: <em>if a linear programme over a non-empty polyhedron \(P\) has a finite optimal value, that value is attained at a vertex of \(P\); and if it is attained at more than one point, the set of optimal points is a face of \(P\) whose own vertices are vertices of \(P\).</em> A complete proof needs one further ingredient — that a polyhedron with \(\mathbf{x}\geq\mathbf{0}\) contains no line, so the walk above terminates rather than running off to infinity — and the standard reference is Bertsimas and Tsitsiklis, listed on the <a href="../../year-2/operations-research.html">module hub</a>. The argument above is the reason the theorem is true, and it is the version to be able to give aloud.</p>
+<p><strong>Vertices are solutions of square systems.</strong> The equivalent algebraic characterisation is the operational one. At a vertex of a two-variable problem, two constraint boundaries cross, so the vertex solves a \(2\times2\) linear system. In \(n\) variables, a vertex has at least \(n\) active constraints with linearly independent rows, so it solves an \(n\times n\) system drawn from the active set. That is why vertex enumeration is finite: with \(m+n\) constraints in total (including sign restrictions), there are at most \(\binom{m+n}{n}\) candidate systems to solve. The number is finite but grows explosively — for \(m=n=20\) it exceeds \(1.3\times10^{11}\) — which is exactly why an intelligent walk from corner to corner, rather than an enumeration of corners, is needed. That walk is the simplex algorithm of <a href="lesson-02-simplex-and-duality.html">lesson 2</a>.</p>
+<p><strong>The role of the objective direction.</strong> The vector \(\mathbf{c}\) is perpendicular to the objective's level sets and points in the direction of increase; the "ruler" of the intuitive picture is the family of hyperplanes \(\mathbf{c}^{\top}\mathbf{x}=k\). Rotating \(\mathbf{c}\) slides the optimum from one vertex to a neighbouring one, and the angles at which the optimum changes hands are exactly the endpoints of the objective-coefficient ranges computed in <a href="lesson-02-simplex-and-duality.html">lesson 2</a>. Nothing about the feasible region changes when \(\mathbf{c}\) rotates, which is why sensitivity to prices and sensitivity to capacities are separate calculations.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Convert to canonical maximisation form, showing each conversion: \(\ \min\ 5p+3q\ \) subject to \(\ 2p+q\geq8\), \(\ p+q=6\), \(\ p\geq0\), \(\ q\) free. Then state how many variables and how many \(\leq\) rows the converted problem has.</p>
+<details><summary>Check your answer</summary><div>
+<p><em>Free variable.</em> Put \(q=q^{+}-q^{-}\) with \(q^{+},q^{-}\geq0\). The objective becomes \(5p+3q^{+}-3q^{-}\) and both constraints are rewritten in the same way.</p>
+<p><em>Minimisation.</em> Maximise \(-5p-3q^{+}+3q^{-}\), and negate the maximised value at the end to recover the minimum.</p>
+<p><em>The \(\geq\) row.</em> \(2p+q^{+}-q^{-}\geq8\) becomes \(-2p-q^{+}+q^{-}\leq-8\); every coefficient and the right-hand side change sign.</p>
+<p><em>The equality.</em> \(p+q^{+}-q^{-}=6\) becomes the pair \(p+q^{+}-q^{-}\leq6\) and \(-p-q^{+}+q^{-}\leq-6\).</p>
+<p><em>Result.</em> \(\max\ -5p-3q^{+}+3q^{-}\) subject to those three \(\leq\) rows with \(p,q^{+},q^{-}\geq0\): <strong>3 variables and 3 inequality rows</strong>, up from 2 variables and 2 rows. The growth is the cost of a uniform shape.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — a product mix solved at the corners</h2>
+<p><strong>The problem.</strong> Northbank Instruments assembles two products, a bench meter and a clamp meter. Each bench meter contributes £30 of profit and each clamp meter £20. Three resources are scarce in a week: the machining cell has 100 hours available, and a bench meter needs 2 hours while a clamp meter needs 1; the assembly team has 70 labour hours, and each unit of either product needs 1 hour; and the calibration bay can finish at most 50 clamp meters, bench meters needing no calibration. How many of each should be made, what is the weekly profit, and which resources are the binding ones?</p>
+<p><strong>Step 1 — decision variables with units.</strong> Let \(x\) be bench meters assembled per week and \(y\) clamp meters assembled per week. Both are counts per week; both are treated as divisible for now, and the consequences of insisting on whole numbers are the subject of <a href="lesson-03-integer-programming.html">lesson 3</a>.</p>
+<p><strong>Step 2 — objective.</strong> Weekly contribution in pounds is \(30x+20y\), to be maximised.</p>
+<p><strong>Step 3 — constraints, one per restriction, in the order stated.</strong></p>
+$$\text{machining hours:}\quad 2x+y\leq100,$$
+$$\text{labour hours:}\quad x+y\leq70,$$
+$$\text{calibration slots:}\quad y\leq50,$$
+$$\text{sign restrictions:}\quad x\geq0,\quad y\geq0 .$$
+<p><strong>Step 4 — units check.</strong> First row: \(2\ \text{h/unit}\times x\ \text{units}+1\ \text{h/unit}\times y\ \text{units}\) is in hours, against 100 hours. Second row likewise in hours. Third row is in clamp meters against 50 clamp meters. The objective is £/unit times units, giving pounds. Every line is dimensionally consistent.</p>
+<p><strong>The programme.</strong></p>
+$$\max_{x,y}\ 30x+20y\quad\text{s.t.}\quad 2x+y\leq100,\quad x+y\leq70,\quad y\leq50,\quad x,y\geq0 .$$
+<p><strong>Step 5 — locate the vertices.</strong> Each vertex solves a \(2\times2\) system taken from the five boundary lines \(2x+y=100\), \(x+y=70\), \(y=50\), \(x=0\), \(y=0\). Work anticlockwise from the origin.</p>
+<p><em>\(x=0\) with \(y=0\):</em> the origin \((0,0)\).</p>
+<p><em>\(y=0\) with \(2x+y=100\):</em> substituting \(y=0\) gives \(2x=100\), so \(x=50\); the point is \((50,0)\). Check the others: \(x+y=50\leq70\) ✓ and \(y=0\leq50\) ✓, so it is feasible. (The line \(x+y=70\) meets \(y=0\) at \((70,0)\), where \(2x+y=140&gt;100\) — infeasible, so that intersection is not a vertex of \(P\).)</p>
+<p><em>\(2x+y=100\) with \(x+y=70\):</em> subtract the second equation from the first, which eliminates \(y\): \((2x+y)-(x+y)=100-70\) gives \(x=30\). Then \(y=70-30=40\). The point is \((30,40)\); check \(y=40\leq50\) ✓, feasible.</p>
+<p><em>\(x+y=70\) with \(y=50\):</em> substituting gives \(x=20\), the point \((20,50)\); check \(2x+y=40+50=90\leq100\) ✓, feasible.</p>
+<p><em>\(y=50\) with \(x=0\):</em> the point \((0,50)\); check \(2(0)+50=50\leq100\) ✓ and \(0+50=50\leq70\) ✓, feasible.</p>
+<p>(The remaining intersection, \(2x+y=100\) with \(y=50\), is at \(x=25\), giving \((25,50)\), where \(x+y=75&gt;70\) — infeasible, and so not a vertex either. Checking feasibility of every candidate is not optional; two of the seven intersections here are outside \(P\).)</p>
+<p><strong>Step 6 — evaluate the objective at each vertex.</strong></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Vertex \((x,y)\)</th><th>\(30x+20y\)</th><th>Value (£)</th><th>Binding constraints</th></tr></thead>
+<tbody>
+<tr><td>\((0,0)\)</td><td>\(30(0)+20(0)\)</td><td>0</td><td>\(x\geq0\), \(y\geq0\)</td></tr>
+<tr><td>\((50,0)\)</td><td>\(30(50)+20(0)=1500+0\)</td><td>1500</td><td>machining, \(y\geq0\)</td></tr>
+<tr><td>\((30,40)\)</td><td>\(30(30)+20(40)=900+800\)</td><td><strong>1700</strong></td><td>machining, labour</td></tr>
+<tr><td>\((20,50)\)</td><td>\(30(20)+20(50)=600+1000\)</td><td>1600</td><td>labour, calibration</td></tr>
+<tr><td>\((0,50)\)</td><td>\(30(0)+20(50)=0+1000\)</td><td>1000</td><td>calibration, \(x\geq0\)</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Step 7 — conclude and interpret.</strong> The maximum is <strong>£1,700 per week at \((x,y)=(30,40)\)</strong>: assemble 30 bench meters and 40 clamp meters. At that plan the machining cell is fully used (\(2(30)+40=100\) hours, slack 0) and the assembly team is fully used (\(30+40=70\) hours, slack 0), while the calibration bay handles 40 of its 50 slots, leaving a slack of 10.</p>
+<p>The reading a manager wants is in the slacks. Ten spare calibration slots means an eleventh calibration slot is worth nothing: buying calibration capacity would not raise profit by a penny, because calibration is not what is stopping the workshop. Machining and labour are what is stopping it, and <a href="lesson-02-simplex-and-duality.html">lesson 2</a> attaches a price to each — £10 an hour for both, as it turns out — together with the range of extra hours over which that price remains valid. The vertex \((30,40)\) and the number 1,700 recur throughout that lesson; this is the problem the simplex tableau is run on and the problem whose dual is constructed.</p>
+<p><strong>Why the answer had to be a corner.</strong> Consider the objective line \(30x+20y=1700\). It passes through \((30,40)\) and has slope \(-30/20=-1.5\). The machining boundary \(2x+y=100\) has slope \(-2\) and the labour boundary \(x+y=70\) has slope \(-1\). The objective's slope lies strictly between them, which is the algebraic statement that the ruler leaves the region at the point where those two boundaries cross rather than along either of them. Were the profit per bench meter to rise above £40, the objective slope would pass \(-2\) and the optimum would slide to \((50,0)\); were it to fall below £20, the slope would pass \(-1\) and the optimum would slide to \((20,50)\). Both thresholds are computed exactly in lesson 2.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Using the same programme, suppose the calibration bay is cut from 50 slots to 30. (a) Which vertices change? (b) Find the new optimum by enumerating the vertices. (c) What is the new slack on labour? (d) Was the shadow price of calibration still zero?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Only vertices involving the calibration line move. The line is now \(y=30\).</p>
+<p>(b) Vertices: \((0,0)\); \((50,0)\) as before; \(2x+y=100\) with \(y=30\) gives \(2x=70\), so \(x=35\), the point \((35,30)\) — check \(x+y=65\leq70\) ✓; \(y=30\) with \(x=0\) gives \((0,30)\). The old vertex \((30,40)\) now violates \(y\leq30\), and \(x+y=70\) with \(y=30\) gives \(x=40\), where \(2x+y=110&gt;100\), infeasible. Values: \((0,0)\to0\); \((50,0)\to1500\); \((35,30)\to30(35)+20(30)=1050+600=1650\); \((0,30)\to600\). New optimum <strong>£1,650 at \((35,30)\)</strong>.</p>
+<p>(c) Labour used is \(35+30=65\) of 70 hours, so the labour slack is now 5 — labour has stopped binding, and machining and calibration bind instead.</p>
+<p>(d) No. Profit fell from 1,700 to 1,650 when 20 slots were removed, an average of £2.50 per slot lost. The shadow price of calibration was zero only while calibration was slack; once the cut pushed it into binding, it acquired a positive price. A shadow price is a local statement, valid over a stated range, and lesson 2 computes that range.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Second formulation — a blending problem with requirements rather than limits</h2>
+<p>Product mix maximises subject to \(\leq\). Blending minimises subject to \(\geq\), and the geometry looks entirely different: the feasible region is unbounded, stretching away from the origin, yet the optimum is still finite and still at a corner. Working an example of the opposite shape is what stops the two from being confused in an examination.</p>
+<p><strong>The problem.</strong> A feed merchant blends barley and soya into one kilogram of finished feed per batch. Barley costs £0.30 per kilogram and supplies 12 g of protein and 14 units of energy per kilogram; soya costs £0.70 per kilogram and supplies 45 g of protein and 10 units of energy per kilogram. A batch must deliver at least 540 g of protein and at least 280 units of energy. There is no upper limit on the total weight of the blend. Minimise the cost of a batch.</p>
+<p><strong>Variables.</strong> Let \(x\) be kilograms of barley per batch and \(y\) kilograms of soya per batch.</p>
+<p><strong>Programme.</strong></p>
+$$\min_{x,y}\ 0.30x+0.70y\quad\text{s.t.}\quad 12x+45y\geq540,\quad 14x+10y\geq280,\quad x,y\geq0 .$$
+<p>Units check: \(12\ \text{g/kg}\times x\ \text{kg}\) is grams, against 540 g ✓; \(14\ \text{units/kg}\times x\ \text{kg}\) is energy units, against 280 ✓; the objective is £/kg times kg, giving pounds ✓.</p>
+<p><strong>Vertices.</strong> With \(\geq\) constraints the feasible region lies above and to the right of both lines, so the corners are on the axes and at the crossing point.</p>
+<p><em>On the \(y\)-axis (\(x=0\)).</em> Protein needs \(45y\geq540\), so \(y\geq12\); energy needs \(10y\geq280\), so \(y\geq28\). The binding requirement is energy, and the corner is \((0,28)\). Cost \(=0.70\times28=£19.60\).</p>
+<p><em>On the \(x\)-axis (\(y=0\)).</em> Protein needs \(12x\geq540\), so \(x\geq45\); energy needs \(14x\geq280\), so \(x\geq20\). The binding requirement is protein, and the corner is \((45,0)\). Cost \(=0.30\times45=£13.50\).</p>
+<p><em>Where the two requirement lines cross.</em> Solve \(12x+45y=540\) and \(14x+10y=280\). From the second, divide by 10: \(1.4x+y=28\), so \(y=28-1.4x\). Substitute into the first:</p>
+$$12x+45(28-1.4x)=540 \;\Longrightarrow\; 12x+1260-63x=540 \;\Longrightarrow\; -51x=-720 \;\Longrightarrow\; x=\frac{720}{51}=\frac{240}{17}.$$
+<p>Then \(y=28-1.4\times\frac{240}{17}=\frac{476}{17}-\frac{336}{17}=\frac{140}{17}\). Numerically \(x=14.117647\) kg and \(y=8.235294\) kg to six decimal places. Cost:</p>
+$$0.30\times\frac{240}{17}+0.70\times\frac{140}{17}=\frac{72}{17}+\frac{98}{17}=\frac{170}{17}=£10.00\ \text{exactly}.$$
+<p><strong>Answer.</strong> The cheapest batch costs <strong>£10.00</strong> and uses \(240/17\approx14.12\) kg of barley and \(140/17\approx8.24\) kg of soya. Both requirements bind exactly: \(12(240/17)+45(140/17)=(2880+6300)/17=9180/17=540\) ✓ and \(14(240/17)+10(140/17)=(3360+1400)/17=4760/17=280\) ✓. Neither nutrient is oversupplied, which is what a cost minimiser would want.</p>
+<p><strong>Three lessons from the shape.</strong> First, the feasible region here is <em>unbounded</em> — you can always buy more of both ingredients — and yet the minimum is finite, because the objective decreases in the direction of the origin and the region has a boundary on that side. Unboundedness of the region and unboundedness of the problem are different things. Second, the optimum is at the interior corner rather than on an axis, so a blend beats either pure ingredient; that happens exactly when neither ingredient dominates the other on both cost per unit of protein and cost per unit of energy. Third, a clean objective value can sit above thoroughly unclean decision variables. Rounding \(14.117647\) to \(14\) would leave the protein requirement short: \(12(14)+45(8.235294)=168+370.588=538.59\) g against a requirement of 540 g. A blender who must work in whole kilograms has an integer programme, not a rounding exercise.</p>
+
+<h2>Third formulation — a portfolio with linear risk constraints</h2>
+<p>Portfolio choice is the standard finance application, and its standard textbook form — minimise \(\mathbf{w}^{\top}\Sigma\mathbf{w}\) — is quadratic rather than linear, which is why <a href="../../year-2/corporate-finance/lesson-05-portfolio-theory.html">Corporate Finance lesson 5</a> handles it with calculus and <a href="lesson-04-lagrange-kkt.html">lesson 4</a> with multipliers. But a large share of real mandate constraints are linear, and when risk is controlled by <em>exposure</em> limits rather than by a covariance matrix, the whole problem is a linear programme. That is the version desks solve dozens of times a day.</p>
+<p><strong>The problem.</strong> A fund allocates across three assets. Expected excess returns are \(3.5\%\), \(6.0\%\) and \(9.0\%\); their CAPM betas against the market are \(0.6\), \(1.0\) and \(1.6\). The mandate says: be fully invested; hold no short positions; hold no more than \(50\%\) in any single name; and keep the portfolio beta at or below \(1.0\). Maximise expected excess return.</p>
+<p><strong>Variables.</strong> \(w_1,w_2,w_3\), the fraction of the fund in each asset. Fractions, not pounds, because the constraints are all expressed as proportions.</p>
+<p><strong>Programme.</strong></p>
+$$\max_{\mathbf{w}}\ 3.5w_1+6.0w_2+9.0w_3\quad\text{s.t.}\quad w_1+w_2+w_3=1,$$
+$$0.6w_1+1.0w_2+1.6w_3\leq1.0,\qquad 0\leq w_i\leq0.5\ \ (i=1,2,3).$$
+<p>The budget row is an equality (fully invested); the beta row is a \(\leq\) because beta is being capped; the caps and the no-shorting rule are simple bounds on the variables, which solvers handle separately from the constraint matrix.</p>
+<p><strong>Solving by hand.</strong> Three variables cannot be drawn, but the structure collapses quickly. Start by arguing that the beta constraint binds at the optimum. Suppose it did not, so \(\boldsymbol\beta^{\top}\mathbf{w}&lt;1\). Since asset 3 has both the highest return and the highest beta, moving a small amount \(\varepsilon\) of weight out of asset 1 and into asset 3 raises the return by \((9.0-3.5)\varepsilon=5.5\varepsilon&gt;0\) and raises the beta by \((1.6-0.6)\varepsilon=1.0\varepsilon\), which stays within the cap for small enough \(\varepsilon\). Such a move is available unless \(w_1=0\) or \(w_3=0.5\); checking those cases directly, \(w_1=0\) with the budget and caps forces \(w_2+w_3=1\) with \(w_3\le 0.5\), hence \(w_2=w_3=0.5\) and a beta of \(0.5+0.8=1.3&gt;1\), which is infeasible, and \(w_3=0.5\) alone gives beta at least \(0.8+0.6(0.5)=1.1&gt;1\) once the remaining half is placed in the lowest-beta asset, also infeasible. So the beta constraint binds.</p>
+<p>With both the budget and the beta row holding as equalities, two equations pin down a one-parameter family. Write \(w_3=t\) and eliminate. From the budget, \(w_1=1-w_2-t\); substitute into the beta equality:</p>
+$$0.6(1-w_2-t)+1.0w_2+1.6t=1 \;\Longrightarrow\; 0.6+0.4w_2+1.0t=1 \;\Longrightarrow\; 0.4w_2=0.4-t .$$
+<p>Hence \(w_2=1-2.5t\), and then \(w_1=1-(1-2.5t)-t=1.5t\). The family is</p>
+$$(w_1,w_2,w_3)=(1.5t,\ 1-2.5t,\ t).$$
+<p>The bounds pin down the admissible \(t\). Non-negativity of \(w_2\) needs \(t\leq0.4\); the cap \(w_1\leq0.5\) needs \(1.5t\leq0.5\), so \(t\leq1/3\); the cap \(w_2\leq0.5\) needs \(1-2.5t\leq0.5\), so \(t\geq0.2\); non-negativity of \(w_1\) and \(w_3\) needs \(t\geq0\). Combining, \(t\in[0.2,\ 1/3]\).</p>
+<p>Now write the objective along the family:</p>
+$$3.5(1.5t)+6.0(1-2.5t)+9.0t = 5.25t+6.0-15t+9t = 6.0-0.75t .$$
+<p>The coefficient of \(t\) is \(-0.75\), so the objective <em>falls</em> as \(t\) rises: take \(t\) as small as allowed, \(t=0.2\).</p>
+<p><strong>Answer.</strong> \(w_1=1.5(0.2)=0.30\), \(w_2=1-2.5(0.2)=0.50\), \(w_3=0.20\), with expected excess return</p>
+$$3.5(0.30)+6.0(0.50)+9.0(0.20)=1.05+3.00+1.80=5.85\% .$$
+<p>Check the constraints: weights sum to \(0.30+0.50+0.20=1.00\) ✓; beta is \(0.6(0.30)+1.0(0.50)+1.6(0.20)=0.18+0.50+0.32=1.00\) ✓, binding; the cap binds on asset 2 at \(0.50\) and is slack on the others.</p>
+<p><strong>The economics of the answer.</strong> The result is counter-intuitive until the constraint is taken seriously. Asset 3 has the highest expected return, and a naive allocator loads it to the cap. But the scarce resource here is not capital, it is <em>beta</em>: the mandate allows one unit of market exposure and no more. Ranked by return per unit of beta, the assets stand at \(3.5/0.6=5.8\overline{3}\), \(6.0/1.0=6.000\) and \(9.0/1.6=5.625\) — and asset 3 is the <em>worst</em> of the three on that measure. The optimum therefore fills the middle asset to its cap and uses the low-beta asset to buy room for a modest holding of the high-return one. Three vertices, three active constraints (budget, beta cap, the cap on \(w_2\)), and a conclusion no amount of staring at the expected returns alone would produce. This is the ratio logic that returns in <a href="lesson-03-integer-programming.html">lesson 3</a>, where the same "value per unit of the scarce resource" ordering supplies the bound that makes branch-and-bound work.</p>
+
+<h2>When there is no single finite answer</h2>
+<p>Three outcomes other than a unique optimum arise, and each is diagnosed differently. Recognising which one you are in is examinable, and mistaking one for another wastes a great deal of time.</p>
+<p><strong>Infeasible: the region is empty.</strong> Take \(\max\ x+y\) subject to \(x+y\leq2\) and \(x+y\geq5\) with \(x,y\geq0\). No point satisfies both, because a number cannot be at most 2 and at least 5. The two constraints are parallel lines with incompatible sides. In practice infeasibility almost always means a modelling error — a requirement that exceeds a capacity, a demand forecast above what the plant can produce — and the useful response is to find the smallest set of constraints that is already inconsistent rather than to relax them all at once. A solver reports infeasibility rather than a solution; the Python section shows the message.</p>
+<p><strong>Unbounded: the objective improves for ever.</strong> Take \(\max\ x+y\) subject to \(x-y\leq1\) with \(x,y\geq0\). The point \((t,t)\) is feasible for every \(t\geq0\), since \(t-t=0\leq1\), and the objective there is \(2t\), which grows without limit. Nothing caps \(x+y\) from above. An unbounded linear programme in an applied setting is always a modelling error, because no real activity yields infinite profit; the missing constraint is usually a demand ceiling or a resource limit that was assumed rather than stated. Note that unboundedness requires an unbounded feasible <em>region</em>, but the converse fails: the blending problem above has an unbounded region and a perfectly finite optimum.</p>
+<p><strong>Multiple optima: the ruler leaves along an edge.</strong> If the objective's level sets are parallel to a binding constraint boundary, every point of that edge is optimal. In the product-mix example, raising the bench-meter contribution from £30 to exactly £40 makes the objective \(40x+20y\), whose level sets have slope \(-2\) — the slope of the machining boundary \(2x+y=100\). Both \((30,40)\) and \((50,0)\) then give \(40(30)+20(40)=1200+800=2000\) and \(40(50)+20(0)=2000\), and so does every point between them. A solver returns one of them without comment, which matters when the alternatives differ in some respect the model did not price, such as the number of distinct products to schedule. The diagnostic is a zero reduced cost on a non-basic variable in the final tableau of <a href="lesson-02-simplex-and-duality.html">lesson 2</a>.</p>
+<p><strong>Degeneracy: more binding constraints than dimensions.</strong> A fourth situation is not a failure but a nuisance: at some vertices more than \(n\) constraints are active at once, because three boundaries happen to pass through the same point in two dimensions. The vertex is then described by more than one basis, the simplex algorithm can pivot without moving, and shadow prices can fail to be unique. Degeneracy is named and handled in <a href="lesson-02-simplex-and-duality.html">lesson 2</a>; it is mentioned here so that the phrase is familiar when it appears.</p>
+
+<h2>Python lab — vertex enumeration, then a solver</h2>
+<p>The point of enumerating the vertices in code before calling a library is to make the fundamental theorem concrete: the answer really is one of a finite list, and the list really is the set of solutions of small square systems. The blocks below run in the order shown and share their variables — block 2 uses nothing from block 1, but blocks 3 and 4 reuse the imports and, in block 4, the arrays defined in block 3's discussion. Each block's stated output is what it prints when run in that order from a clean interpreter.</p>
+<p><strong>Block 1 — every vertex of the product-mix problem, located and scored.</strong> The code takes all pairs of boundary lines, solves the \(2\times2\) system each pair defines, discards the pairs that are parallel and the solutions that are infeasible, and scores what remains. The printed output corresponds to the problem exactly as formulated above, with the calibration bay at 50 slots.</p>
+<pre><code>import itertools
+import numpy as np
+
+# Product mix:  max 30x + 20y  s.t.  2x + y &lt;= 100,  x + y &lt;= 70,  y &lt;= 50,  x, y &gt;= 0
+# Every constraint is stored as (a, b, c) meaning a*x + b*y &lt;= c.
+cons = [(2.0, 1.0, 100.0),      # machine hours
+        (1.0, 1.0,  70.0),      # labour hours
+        (0.0, 1.0,  50.0),      # finishing capacity
+        (-1.0, 0.0,  0.0),      # -x &lt;= 0, i.e. x &gt;= 0
+        (0.0, -1.0,  0.0)]      # -y &lt;= 0, i.e. y &gt;= 0
+c_obj = np.array([30.0, 20.0])
+
+def feasible(p, tol=1e-9):
+    return all(a * p[0] + b * p[1] &lt;= c + tol for a, b, c in cons)
+
+vertices = []
+for (a1, b1, c1), (a2, b2, c2) in itertools.combinations(cons, 2):
+    M = np.array([[a1, b1], [a2, b2]])
+    if abs(np.linalg.det(M)) &lt; 1e-9:            # parallel boundaries never intersect
+        continue
+    p = np.linalg.solve(M, np.array([c1, c2]))
+    p = np.where(np.abs(p) &lt; 1e-12, 0.0, p)     # tidy away signed zeros
+    if feasible(p) and not any(np.allclose(p, q) for q in vertices):
+        vertices.append(p)
+
+print("feasible vertices and their objective values")
+for p in sorted(vertices, key=lambda v: (v[0], v[1])):
+    print(f"  (x, y) = ({p[0]:5.1f}, {p[1]:5.1f})   z = {c_obj @ p:7.1f}")
+
+best = max(vertices, key=lambda p: c_obj @ p)
+print(f"optimum at (x, y) = ({best[0]:.1f}, {best[1]:.1f}) with z = {c_obj @ best:.1f}")
+print(f"slacks: machine {100 - (2*best[0] + best[1]):.1f}, "
+      f"labour {70 - (best[0] + best[1]):.1f}, finishing {50 - best[1]:.1f}")</code></pre>
+<pre class="expected-output">feasible vertices and their objective values
+  (x, y) = (  0.0,   0.0)   z =     0.0
+  (x, y) = (  0.0,  50.0)   z =  1000.0
+  (x, y) = ( 20.0,  50.0)   z =  1600.0
+  (x, y) = ( 30.0,  40.0)   z =  1700.0
+  (x, y) = ( 50.0,   0.0)   z =  1500.0
+optimum at (x, y) = (30.0, 40.0) with z = 1700.0
+slacks: machine 0.0, labour 0.0, finishing 10.0</pre>
+<p>Five vertices, matching the hand table row for row, including the two intersections that were discarded as infeasible — they are among the ten pairs the loop considered and never reach the printed list. The slack line reproduces the interpretation: machining and labour are exhausted, calibration has ten spare slots.</p>
+<p><strong>Block 2 — the same problem through <code>scipy.optimize.linprog</code>.</strong> The library minimises, so a maximisation is passed with the objective negated and the reported value negated back. The printed output corresponds to the same problem as block 1.</p>
+<pre><code>from scipy.optimize import linprog
+
+# linprog MINIMISES, so a maximisation is passed with the objective negated.
+res = linprog(c=[-30.0, -20.0],                       # maximise 30x + 20y
+              A_ub=[[2.0, 1.0], [1.0, 1.0], [0.0, 1.0]],
+              b_ub=[100.0, 70.0, 50.0],
+              bounds=[(0, None), (0, None)])          # x, y &gt;= 0
+
+print("status :", res.status, "-", res.message)
+print(f"x = {res.x[0]:.6f}   y = {res.x[1]:.6f}")
+print(f"objective (maximised) = {-res.fun:.6f}")
+print("slack in each constraint:", [f"{s:.6f}" for s in res.slack])
+print("agreement with the graphical answer:",
+      f"{max(abs(res.x[0] - 30.0), abs(res.x[1] - 40.0)):.2e}")</code></pre>
+<pre class="expected-output">status : 0 - Optimization terminated successfully. (HiGHS Status 7: Optimal)
+x = 30.000000   y = 40.000000
+objective (maximised) = 1700.000000
+slack in each constraint: ['0.000000', '0.000000', '10.000000']
+agreement with the graphical answer: 0.00e+00</pre>
+<p>The solver and the hand enumeration agree exactly, to the last bit of a double-precision number. That is the certificate worth demanding of any formulation you intend to trust: solve the small case two ways before scaling it up, because a formulation error reproduces itself faithfully in both the solver's answer and yours, whereas an arithmetic error does not.</p>
+<p><strong>Block 3 — the blending and portfolio formulations.</strong> The blend needs the \(\geq\) rows converted by multiplying through by \(-1\); the portfolio needs an equality row and per-variable bounds. The printed output corresponds to the two formulations exactly as written above.</p>
+<pre><code>from fractions import Fraction
+from scipy.optimize import linprog
+
+# Diet blend:  min 0.30x + 0.70y  s.t.  12x + 45y &gt;= 540,  14x + 10y &gt;= 280,  x, y &gt;= 0
+# linprog takes &lt;= rows, so each &gt;= row is multiplied through by -1 (direction flips).
+diet = linprog(c=[0.30, 0.70],
+               A_ub=[[-12.0, -45.0], [-14.0, -10.0]],
+               b_ub=[-540.0, -280.0],
+               bounds=[(0, None), (0, None)])
+print("DIET  status:", diet.status)
+print(f"barley x = {diet.x[0]:.6f} kg   soya y = {diet.x[1]:.6f} kg   cost = GBP {diet.fun:.6f}")
+print("exact hand answer:", Fraction(240, 17), Fraction(140, 17),
+      f"= {float(Fraction(240,17)):.6f}, {float(Fraction(140,17)):.6f}")
+print("protein delivered:", f"{12*diet.x[0] + 45*diet.x[1]:.4f}",
+      " energy delivered:", f"{14*diet.x[0] + 10*diet.x[1]:.4f}")
+
+# Portfolio:  max 3.5w1 + 6.0w2 + 9.0w3  s.t. sum w = 1, 0.6w1 + 1.0w2 + 1.6w3 &lt;= 1, 0 &lt;= w &lt;= 0.5
+port = linprog(c=[-3.5, -6.0, -9.0],
+               A_ub=[[0.6, 1.0, 1.6]], b_ub=[1.0],
+               A_eq=[[1.0, 1.0, 1.0]], b_eq=[1.0],
+               bounds=[(0, 0.5)] * 3)
+print()
+print("PORTFOLIO  status:", port.status)
+print("weights:", [f"{w:.4f}" for w in port.x])
+print(f"expected excess return = {-port.fun:.4f} %   portfolio beta = {0.6*port.x[0] + 1.0*port.x[1] + 1.6*port.x[2]:.4f}")
+print(f"weights sum to {port.x.sum():.6f}")</code></pre>
+<pre class="expected-output">DIET  status: 0
+barley x = 14.117647 kg   soya y = 8.235294 kg   cost = GBP 10.000000
+exact hand answer: 240/17 140/17 = 14.117647, 8.235294
+protein delivered: 540.0000  energy delivered: 280.0000
+
+PORTFOLIO  status: 0
+weights: ['0.3000', '0.5000', '0.2000']
+expected excess return = 5.8500 %   portfolio beta = 1.0000
+weights sum to 1.000000</pre>
+<p>Both reproduce the hand answers: \(240/17\) and \(140/17\) kilograms at a cost of exactly £10.00, with both nutrient requirements met with equality; and weights \((0.30,\ 0.50,\ 0.20)\) for an expected excess return of \(5.85\%\) at a beta of exactly 1.00. The equality row is passed through <code>A_eq</code>/<code>b_eq</code> rather than being split into two inequalities, and the single-name caps are passed as bounds rather than as constraint rows, which is what any production solver expects.</p>
+<p><strong>Block 4 — what failure looks like.</strong> Reading the status code is a habit worth forming before the first real model. The printed output corresponds to the two deliberately pathological problems described in the section above.</p>
+<pre><code>from scipy.optimize import linprog
+
+# UNBOUNDED:  max x + y  s.t.  x - y &lt;= 1,  x, y &gt;= 0.  Nothing caps x + y from above.
+unb = linprog(c=[-1.0, -1.0], A_ub=[[1.0, -1.0]], b_ub=[1.0],
+              bounds=[(0, None), (0, None)])
+print("unbounded case  -&gt; status", unb.status, "|", unb.message)
+
+# INFEASIBLE:  x + y &lt;= 2 and x + y &gt;= 5 cannot both hold.
+inf = linprog(c=[1.0, 1.0], A_ub=[[1.0, 1.0], [-1.0, -1.0]], b_ub=[2.0, -5.0],
+              bounds=[(0, None), (0, None)])
+print("infeasible case -&gt; status", inf.status, "|", inf.message)</code></pre>
+<pre class="expected-output">unbounded case  -&gt; status 3 | The problem is unbounded. (HiGHS Status 10: model_status is Unbounded; primal_status is Feasible)
+infeasible case -&gt; status 2 | The problem is infeasible. (HiGHS Status 8: model_status is Infeasible; primal_status is None)</pre>
+<p>Status 0 is success, 2 is infeasible, 3 is unbounded. A script that reads <code>res.x</code> without checking <code>res.status</code> will happily process whatever the solver left in that field when it gave up, and the resulting number will look like an answer.</p>
+<p><strong>A debugging task.</strong> The block below is meant to solve the product-mix problem — to maximise \(30x+20y\) over the same three constraints — and it runs without any error, reports status 0, and returns a plan of making nothing at all. Find the bug, say why the solver was right to return what it returned, and state the fix.</p>
+<pre><code>from scipy.optimize import linprog
+
+# BROKEN: this is meant to MAXIMISE 30x + 20y over the product-mix constraints.
+res = linprog(c=[30.0, 20.0],
+              A_ub=[[2.0, 1.0], [1.0, 1.0], [0.0, 1.0]],
+              b_ub=[100.0, 70.0, 50.0],
+              bounds=[(0, None), (0, None)])
+print("status:", res.status)
+print(f"x = {res.x[0]:.4f}, y = {res.x[1]:.4f}, reported objective = {res.fun:.4f}")</code></pre>
+<pre class="expected-output">status: 0
+x = 0.0000, y = 0.0000, reported objective = 0.0000</pre>
+<details class="solution"><summary>Model answer</summary>
+<div>
+<p><strong>The bug.</strong> The objective was passed unnegated. <code>linprog</code> minimises, so the code as written asks for the plan that <em>minimises</em> \(30x+20y\) subject to those constraints — and since all coefficients are positive and \(x,y\geq0\) is feasible, the cheapest such plan is to produce nothing. The solver returned status 0 because it succeeded: it solved the problem it was given, which was not the problem intended.</p>
+<p><strong>Why nothing in the output flags it.</strong> The origin is a genuine vertex of the feasible region, the objective value 0 is genuine, and every constraint is satisfied with slack. There is no numerical symptom at all. The only symptoms are semantic: a production plan of zero when the resources are free to use, and a reported objective that never rises above zero however the capacities are changed.</p>
+<p><strong>The fix.</strong> Negate the objective going in and negate the value coming out, exactly as block 2 does: pass <code>c=[-30.0, -20.0]</code> and report <code>-res.fun</code>. With that single change the block prints <code>x = 30.0000, y = 40.0000</code> and a maximised objective of <code>1700.0000</code>. The defensive habit is to write a one-line assertion next to any call — for this problem, that the optimal value should be at least the value of some plan you already know is feasible, such as \((0,50)\) with value 1,000 — because that assertion fails loudly whereas the sign error does not.</p>
+</div>
+</details>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="12">from scipy.optimize import linprog
+
+# Change a capacity and watch the optimum move. Try 100 -> 106, or 50 -> 30.
+machine, labour, calibration = 100.0, 70.0, 50.0
+
+res = linprog(c=[-30.0, -20.0],
+              A_ub=[[2.0, 1.0], [1.0, 1.0], [0.0, 1.0]],
+              b_ub=[machine, labour, calibration],
+              bounds=[(0, None), (0, None)])
+print("x =", round(res.x[0], 4), " y =", round(res.x[1], 4),
+      " profit =", round(-res.fun, 2))
+print("slacks:", [round(s, 4) for s in res.slack])</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>(Raising the machine hours to 106 gives a profit of 1,760 — an extra £60 for six extra hours, which is the shadow price of £10 an hour that <a href="lesson-02-simplex-and-duality.html">lesson 2</a> derives. Cutting calibration to 30 reproduces the checkpoint answer of 1,650.)</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A bank has £120m of capital to allocate between two loan books. Corporate loans yield 7% and use 8p of regulatory capital per £1 lent; retail loans yield 5% and use 4p per £1. Regulatory capital available is £7.2m, the total lent may not exceed £120m, and the retail book may not exceed £80m. (a) Formulate the linear programme. (b) Find the optimum by enumerating vertices. (c) Which constraints bind?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Let \(x\) be £m lent to corporates and \(y\) £m lent to retail. Maximise \(0.07x+0.05y\) (£m of interest) subject to \(x+y\leq120\) (funds), \(0.08x+0.04y\leq7.2\) (capital, £m), \(y\leq80\), \(x,y\geq0\). Units: the capital row is \(\text{£m}\times\text{capital per £}\), giving £m against £7.2m ✓.</p>
+<p>(b) Multiply the capital row by 25 to clear decimals: \(2x+y\leq180\). Vertices. \((0,0)\to0\). On \(y=0\): funds allow \(x\le120\), capital allows \(2x\le180\) so \(x\le90\); the corner is \((90,0)\), value \(0.07(90)=6.30\). Where \(2x+y=180\) meets \(x+y=120\): subtracting gives \(x=60\), then \(y=60\); check \(y=60\leq80\) ✓; value \(0.07(60)+0.05(60)=4.2+3.0=7.20\). Where \(x+y=120\) meets \(y=80\): \((40,80)\); check capital \(2(40)+80=160\leq180\) ✓; value \(0.07(40)+0.05(80)=2.8+4.0=6.80\). Where \(y=80\) meets \(x=0\): \((0,80)\), value \(4.00\). Maximum <strong>£7.20m of interest at \((60,60)\)</strong>.</p>
+<p>(c) Funds and regulatory capital both bind (\(60+60=120\); \(2(60)+60=180\)); the retail cap is slack at \(60\) of \(80\). Extra retail capacity is worth nothing at the margin; extra capital or extra funding is worth something, and lesson 2 prices both.</p>
+</div></details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Getting the constraint direction or its units wrong.</strong> Four faces. (i) Multiplying a constraint by \(-1\) to change \(\geq\) into \(\leq\) and forgetting to reverse the inequality, or reversing it but leaving the right-hand side's sign alone — either moves the constraint to a different line, and the solver reports a confident answer to the wrong problem. (ii) Writing a requirement as a limit: "must contain at least 540 g of protein" is \(\geq540\), and writing \(\leq540\) turns a nutrition standard into a nutrition ceiling. (iii) Mixing units across a row, so that a term in hours per unit times units is added to a term in kilograms. (iv) Omitting the sign restrictions entirely, which quietly permits negative production or unlimited short positions. <em>(mistake pattern: inequality-direction)</em></p>
+</div>
+<div class="box trap">
+<p><strong>Mis-handling the objective and the outcome.</strong> Three specific slips. (i) Passing a maximisation to a minimising solver without negating the objective — the run succeeds, the status is 0, and the answer is the worst feasible plan rather than the best, as the debugging task above demonstrates. (ii) Reading <code>res.x</code> without checking <code>res.status</code>, so that an infeasible or unbounded model is processed as though it had a solution. (iii) Treating a fractional optimum as though it could be rounded: the blend's \(240/17\) kilograms of barley cannot be rounded down to 14 without breaching the protein requirement, and <a href="lesson-03-integer-programming.html">lesson 3</a> shows a case where rounding is both infeasible in one direction and materially suboptimal in the other. <em>(mistake pattern: sign-error)</em></p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>inequality-direction</code> family survives because a linear programme has no internal consistency check. Nothing in the arithmetic notices that a constraint faces the wrong way; the feasible region is merely a different region, and it still has corners, and one of them is still optimal. Three habits catch it. Write each constraint immediately beside the sentence in the problem statement that produced it, and tick the sentence off — this makes an omitted constraint visible, which is the failure no later check can find. Run the units check of step 4 as a separate pass rather than while writing, because the mind that wrote the row is the mind that will read it charitably. And test the finished model on a point you can classify by hand: a plan you know should be feasible and one you know should not. If the "should not" point passes, a direction is wrong.</p>
+<p>The <code>sign-error</code> family around the objective survives because the failure mode looks like success. A minimising solver handed a maximisation returns status 0 and a feasible point; a script that prints only the decision variables shows no symptom whatsoever. The repair is an assertion rather than an inspection: before trusting an optimal value, evaluate the objective at any feasible point you can construct by hand and check that the reported optimum is at least as good for a maximisation, or no worse for a minimisation. In the product-mix problem the plan \((0,50)\) is visibly feasible and worth 1,000, so any reported maximum below 1,000 is wrong by inspection. One line of code, and it fails loudly on exactly the bug that otherwise fails silently.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Decision variables named with units, and their divisibility considered — whole numbers mean <a href="lesson-03-integer-programming.html">lesson 3</a>, not rounding.</li>
+<li>Objective written as a linear function of those variables, with its direction and units stated.</li>
+<li>One constraint per sentence of the problem statement, each ticked off against the sentence that produced it.</li>
+<li>Units reconciled on every row, term by term, against its right-hand side.</li>
+<li>Sign restrictions written down; free variables split as \(x=x^{+}-x^{-}\).</li>
+<li>Conversions to canonical or standard form recorded, with both coefficients and right-hand sides sign-flipped together on every \(\geq\) row.</li>
+<li>Two variables: all pairs of boundaries intersected, every candidate tested for feasibility, and the objective scored at each surviving vertex.</li>
+<li>Solver output checked for status before value, and the value's sign restored if the objective was negated.</li>
+<li>Answer stated in the problem's language; binding constraints listed; slack constraints identified as worth nothing at the margin.</li>
+<li>Outcome classified: unique optimum, tied edge, unbounded, or infeasible.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Canonical maximisation form</td><td>\(\max\ \mathbf{c}^{\top}\mathbf{x}\) s.t. \(A\mathbf{x}\leq\mathbf{b}\), \(\mathbf{x}\geq\mathbf{0}\)</td><td>the shape every conversion targets</td></tr>
+<tr><td>Standard (equality) form</td><td>\(\max\ \mathbf{c}^{\top}\mathbf{x}\) s.t. \(A\mathbf{x}+\mathbf{s}=\mathbf{b}\), \(\mathbf{x},\mathbf{s}\geq\mathbf{0}\)</td><td>what the simplex algorithm needs</td></tr>
+<tr><td>Minimisation to maximisation</td><td>\(\min f=-\max(-f)\)</td><td>argument unchanged; negate the value back</td></tr>
+<tr><td>Reversing an inequality</td><td>\(\mathbf{a}^{\top}\mathbf{x}\geq b\iff-\mathbf{a}^{\top}\mathbf{x}\leq-b\)</td><td>coefficients <em>and</em> right-hand side flip</td></tr>
+<tr><td>Slack / surplus</td><td>\(\mathbf{a}^{\top}\mathbf{x}+s=b\); \(\ \mathbf{a}^{\top}\mathbf{x}-e=b\)</td><td>\(s,e\geq0\); \(s_i\) is unused resource \(i\)</td></tr>
+<tr><td>Free variable</td><td>\(x=x^{+}-x^{-}\), \(x^{+},x^{-}\geq0\)</td><td>one extra variable each; splits long from short</td></tr>
+<tr><td>Convexity of \(P\)</td><td>\(\mathbf{p},\mathbf{q}\in P\Rightarrow\lambda\mathbf{p}+(1-\lambda)\mathbf{q}\in P\)</td><td>needs \(\lambda\in[0,1]\) so directions are preserved</td></tr>
+<tr><td>Fundamental theorem of LP</td><td>finite optimum \(\Rightarrow\) attained at a vertex</td><td>ties make a whole face optimal</td></tr>
+<tr><td>Vertex count bound</td><td>at most \(\binom{m+n}{n}\) candidate systems</td><td>finite but explosive; hence simplex</td></tr>
+<tr><td>Three outcomes</td><td>infeasible / unbounded / finite optimum</td><td><code>linprog</code> status 2 / 3 / 0</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>A linear programme's answer is only as good as three assumptions, and each fails in recognisable circumstances. <em>Proportionality</em> says that doubling an activity doubles its contribution and its resource use — false wherever there are economies of scale, learning curves, quantity discounts or setup costs, and the last of those is repaired with binary variables in <a href="lesson-03-integer-programming.html">lesson 3</a>. <em>Additivity</em> says activities do not interact — false when two products share a changeover cost, or when portfolio risk depends on correlations rather than on a sum of exposures, which is why a genuine mean–variance problem is quadratic. <em>Divisibility</em> says fractional levels are meaningful — reasonable for litres and portfolio weights, meaningless for aircraft, staff and yes/no decisions.</p>
+<p>Two further limitations concern the data rather than the model. All the coefficients are treated as known with certainty, yet contribution margins are forecasts and nutrient contents are averages; a solution sitting at a corner can be sensitive to those numbers, which is exactly what the sensitivity analysis of <a href="lesson-02-simplex-and-duality.html">lesson 2</a> quantifies and what stochastic and robust formulations address beyond this module. And the optimum is a point, not a plan: it says nothing about how to get there from the current position, what it costs to change, or whether the constraints will still hold next quarter. Reporting an optimal plan without its binding constraints, its shadow prices and the range over which those prices hold is reporting a third of the answer.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Solve by vertex enumeration: maximise \(7x+5y\) subject to \(3x+2y\leq24\), \(x+3y\leq21\), \(x\leq6\), \(x,y\geq0\). Give the optimal point as exact fractions, the optimal value, and the binding constraints. Then say what would have to be true of the problem for this answer to be usable as it stands.</li>
+<li>Convert to canonical maximisation form, showing every step: \(\ \min\ 9a+4b-2c\ \) subject to \(\ a+b\geq10\), \(\ 2a-c=4\), \(\ b+c\leq15\), \(\ a,b\geq0\), \(\ c\) free. State the number of variables and rows before and after.</li>
+<li>A refinery blends two crudes into a fuel. Crude A costs £52 per barrel and yields 0.45 barrels of petrol and 0.30 of diesel per barrel processed; crude B costs £38 per barrel and yields 0.20 of petrol and 0.55 of diesel. Contracts require at least 90 barrels of petrol and at least 120 barrels of diesel. (a) Formulate the cost-minimising blend as a linear programme. (b) Solve it by enumerating vertices. (c) Are both contracts met exactly?</li>
+<li>Prove that the feasible region \(P=\{\mathbf{x}:A\mathbf{x}\leq\mathbf{b},\ \mathbf{x}\geq\mathbf{0}\}\) is convex, naming the property of inequalities used at the step where it is used. Then explain in two or three sentences why convexity plus linearity implies that a finite optimum is attained at a vertex.</li>
+<li>For each, say whether the programme is infeasible, unbounded or has a finite optimum, and give a one-line reason. (a) \(\max\ 2x+3y\) s.t. \(x-y\leq4\), \(x,y\geq0\). (b) \(\min\ 2x+3y\) s.t. \(x-y\leq4\), \(x,y\geq0\). (c) \(\max\ x\) s.t. \(x+y\leq3\), \(x+y\geq7\), \(x,y\geq0\). (d) \(\max\ 4x+2y\) s.t. \(2x+y\leq10\), \(x,y\geq0\).</li>
+<li>A fund may hold three assets with expected excess returns \(4\%\), \(7\%\) and \(10\%\) and betas \(0.5\), \(1.0\) and \(2.0\). It must be fully invested, may not short, may hold at most \(60\%\) in any one name, and must keep portfolio beta at or below \(1.2\). (a) Formulate the linear programme. (b) Show that the beta constraint binds at the optimum. (c) Reduce to a one-parameter family and solve. (d) Rank the assets by return per unit of beta and explain the answer in those terms.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>Boundary lines.</em> \(3x+2y=24\), \(x+3y=21\), \(x=6\), \(x=0\), \(y=0\).</p>
+<p><em>Candidate vertices.</em> \((0,0)\), feasible. On \(y=0\): \(3x\leq24\) gives \(x\leq8\) and \(x\leq6\) binds first, so \((6,0)\) — check \(x+3y=6\leq21\) ✓. On \(x=6\) with \(3x+2y=24\): \(18+2y=24\), so \(y=3\), the point \((6,3)\) — check \(6+9=15\leq21\) ✓. Where \(3x+2y=24\) meets \(x+3y=21\): multiply the first by 3 and the second by 2 to match the \(y\) terms, \(9x+6y=72\) and \(2x+6y=42\); subtracting, \(7x=30\), so \(x=30/7\); then \(3y=21-30/7=(147-30)/7=117/7\), giving \(y=39/7\) — check \(x=30/7\approx4.286\leq6\) ✓. On \(x=0\): \(3y\leq21\) gives \(y\leq7\) and \(2y\leq24\) gives \(y\leq12\), so \((0,7)\).</p>
+<p><em>Objective values.</em> \((0,0)\to0\). \((6,0)\to7(6)=42\). \((6,3)\to42+15=57\). \((30/7,39/7)\to7(30/7)+5(39/7)=30+195/7=(210+195)/7=405/7\). \((0,7)\to35\).</p>
+<p><em>Comparison.</em> \(405/7=57.857142\ldots\), which exceeds 57. The optimum is <strong>\(405/7\approx57.857\) at \((30/7,\ 39/7)\)</strong>, with the first two constraints binding and \(x\leq6\) slack (\(30/7\approx4.29&lt;6\)).</p>
+<p><em>Usability.</em> The answer requires \(x\) and \(y\) to be genuinely divisible — the decision must be something like litres, hours or a rate of production averaged over a long period. If \(x\) and \(y\) count physical items that must be produced whole, neither \(30/7\) nor its rounding is the answer, and the problem is the integer programme of <a href="lesson-03-integer-programming.html">lesson 3</a>.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>Before:</em> 3 variables (\(a,b,c\)) and 3 constraint rows, of mixed direction, with one free variable and a minimisation.</p>
+<p><em>Step 1, free variable.</em> \(c=c^{+}-c^{-}\), \(c^{+},c^{-}\geq0\). The objective is \(9a+4b-2c^{+}+2c^{-}\); the equality is \(2a-c^{+}+c^{-}=4\); the third row is \(b+c^{+}-c^{-}\leq15\).</p>
+<p><em>Step 2, direction of optimisation.</em> Maximise \(-9a-4b+2c^{+}-2c^{-}\), and negate the maximised value to recover the minimum.</p>
+<p><em>Step 3, the \(\geq\) row.</em> \(a+b\geq10\) becomes \(-a-b\leq-10\): every coefficient and the right-hand side change sign.</p>
+<p><em>Step 4, the equality.</em> \(2a-c^{+}+c^{-}=4\) becomes the pair \(2a-c^{+}+c^{-}\leq4\) and \(-2a+c^{+}-c^{-}\leq-4\).</p>
+<p><em>Step 5, the \(\leq\) row</em> is already in shape: \(b+c^{+}-c^{-}\leq15\).</p>
+<p><em>Result.</em></p>
+<p>$$\max\ -9a-4b+2c^{+}-2c^{-}\ \ \text{s.t.}\ \ \begin{aligned}-a-b&amp;\leq-10\\ 2a-c^{+}+c^{-}&amp;\leq4\\ -2a+c^{+}-c^{-}&amp;\leq-4\\ b+c^{+}-c^{-}&amp;\leq15\end{aligned}\qquad a,b,c^{+},c^{-}\geq0 .$$</p>
+<p><em>After:</em> 4 variables and 4 rows, up from 3 and 3. The original minimum equals minus the maximum of the converted problem.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a) Formulation.</em> Let \(x\) be barrels of crude A processed and \(y\) barrels of crude B processed. Minimise cost \(52x+38y\) (£) subject to petrol \(0.45x+0.20y\geq90\), diesel \(0.30x+0.55y\geq120\), \(x,y\geq0\). Units: barrels of output per barrel processed times barrels processed gives barrels of output, against barrels required ✓.</p>
+<p><em>(b) Vertices.</em> Clear the decimals by multiplying the petrol row by 20 and the diesel row by 20: \(9x+4y\geq1800\) and \(6x+11y\geq2400\).</p>
+<p>On \(x=0\): petrol needs \(4y\geq1800\), so \(y\geq450\); diesel needs \(11y\geq2400\), so \(y\geq218.18\). Petrol binds; corner \((0,450)\), cost \(38(450)=£17{,}100\).</p>
+<p>On \(y=0\): petrol needs \(9x\geq1800\), so \(x\geq200\); diesel needs \(6x\geq2400\), so \(x\geq400\). Diesel binds; corner \((400,0)\), cost \(52(400)=£20{,}800\).</p>
+<p>Where the two lines cross: from \(9x+4y=1800\), \(y=(1800-9x)/4\). Substituting into \(6x+11y=2400\): \(6x+11(1800-9x)/4=2400\); multiply through by 4: \(24x+19800-99x=9600\), so \(-75x=-10200\) and \(x=136\). Then \(y=(1800-1224)/4=576/4=144\). Cost \(=52(136)+38(144)=7072+5472=£12{,}544\).</p>
+<p><em>Optimum:</em> process <strong>136 barrels of A and 144 of B at a cost of £12,544</strong>, which beats both single-crude corners by a wide margin.</p>
+<p><em>(c)</em> Both contracts are met exactly. Petrol: \(0.45(136)+0.20(144)=61.2+28.8=90.0\) ✓. Diesel: \(0.30(136)+0.55(144)=40.8+79.2=120.0\) ✓. Both constraints bind, which is what makes the crossing point a vertex; a cost minimiser never oversupplies a requirement it is paying to meet.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>Convexity.</em> Let \(\mathbf{p},\mathbf{q}\in P\) and \(\lambda\in[0,1]\), and set \(\mathbf{r}=\lambda\mathbf{p}+(1-\lambda)\mathbf{q}\). Because \(A\) is linear, \(A\mathbf{r}=\lambda A\mathbf{p}+(1-\lambda)A\mathbf{q}\). Now the property used: <strong>multiplying an inequality by a non-negative number preserves its direction</strong>. Since \(\lambda\geq0\), \(A\mathbf{p}\leq\mathbf{b}\) gives \(\lambda A\mathbf{p}\leq\lambda\mathbf{b}\); since \(1-\lambda\geq0\), \(A\mathbf{q}\leq\mathbf{b}\) gives \((1-\lambda)A\mathbf{q}\leq(1-\lambda)\mathbf{b}\). Adding the two, \(A\mathbf{r}\leq\lambda\mathbf{b}+(1-\lambda)\mathbf{b}=\mathbf{b}\). Componentwise, \(r_j=\lambda p_j+(1-\lambda)q_j\geq0\) as a sum of products of non-negative numbers. So \(\mathbf{r}\in P\) and \(P\) is convex. Had \(\lambda\) been allowed to be negative, the first inequality would have reversed and the argument would fail — the same fact that makes multiplying a constraint by \(-1\) flip its direction.</p>
+<p><em>Why the optimum is at a vertex.</em> Suppose an optimal \(\mathbf{x}^{\star}\) lies strictly inside a segment of \(P\), so \(\mathbf{x}^{\star}=\tfrac12(\mathbf{p}+\mathbf{q})\) with \(\mathbf{p}\neq\mathbf{q}\) in \(P\). Linearity gives \(\mathbf{c}^{\top}\mathbf{x}^{\star}=\tfrac12\mathbf{c}^{\top}\mathbf{p}+\tfrac12\mathbf{c}^{\top}\mathbf{q}\), and an average cannot exceed both terms; so either one endpoint is strictly better, contradicting optimality, or both are equally good and are themselves optimal. Moving outwards to an optimal endpoint each time, the process ends at a point that lies strictly inside no segment of \(P\) — an extreme point. Hence some vertex attains the optimal value.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a) Unbounded.</em> The points \((t,t)\) satisfy \(t-t=0\leq4\) for every \(t\geq0\), and \(2t+3t=5t\to\infty\). The feasible region stretches to infinity in a direction in which the objective increases.</p>
+<p><em>(b) Finite optimum, value 0 at \((0,0)\).</em> The same region, but a minimisation of a non-negative objective over a region containing the origin. The region being unbounded says nothing about the problem being unbounded: the direction that matters is the one the objective improves in, and here that direction points at the origin, which is feasible.</p>
+<p><em>(c) Infeasible.</em> \(x+y\leq3\) and \(x+y\geq7\) cannot both hold, since one number cannot be at most 3 and at least 7. The feasible set is empty, so nothing can be optimal.</p>
+<p><em>(d) Finite optimum, with a tie.</em> The objective \(4x+2y\) has level sets of slope \(-2\), the same slope as the boundary \(2x+y=10\), so the objective is constant along that entire edge: \(4x+2y=2(2x+y)=20\) at every point of it. The optimum is 20, attained at \((5,0)\), at \((0,10)\) and at every point between — multiple optima, and a solver will report one of them without remarking on the others.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a) Formulation.</em> With \(w_1,w_2,w_3\) the portfolio weights,</p>
+<p>$$\max\ 4w_1+7w_2+10w_3\ \ \text{s.t.}\ \ w_1+w_2+w_3=1,\quad 0.5w_1+1.0w_2+2.0w_3\leq1.2,\quad 0\leq w_i\leq0.6 .$$</p>
+<p><em>(b) The beta constraint binds.</em> Suppose it did not. Asset 3 has both the highest return and the highest beta, so shifting a small weight \(\varepsilon\) from asset 1 to asset 3 raises the return by \((10-4)\varepsilon=6\varepsilon&gt;0\) and raises the beta by \((2.0-0.5)\varepsilon=1.5\varepsilon\), which remains under 1.2 for small enough \(\varepsilon\). Such a shift is blocked only if \(w_1=0\) or \(w_3=0.6\). If \(w_1=0\), the budget and caps force \(w_2+w_3=1\) with both at most 0.6; the smallest achievable beta is at \(w_2=0.6,w_3=0.4\), giving \(0.6+0.8=1.4&gt;1.2\), infeasible. If \(w_3=0.6\), beta is at least \(1.2+0.5(0.4)=1.4&gt;1.2\), also infeasible. So no optimum has slack beta.</p>
+<p><em>(c) One-parameter family.</em> Put \(w_3=t\). Budget: \(w_1=1-w_2-t\). Beta equality: \(0.5(1-w_2-t)+1.0w_2+2.0t=1.2\), that is \(0.5+0.5w_2+1.5t=1.2\), so \(0.5w_2=0.7-1.5t\) and \(w_2=1.4-3t\). Then \(w_1=1-(1.4-3t)-t=2t-0.4\).</p>
+<p>Bounds: \(w_1\geq0\) needs \(t\geq0.2\); \(w_1\leq0.6\) needs \(t\leq0.5\); \(w_2\geq0\) needs \(t\leq7/15=0.4\overline{6}\); \(w_2\leq0.6\) needs \(1.4-3t\leq0.6\), so \(t\geq4/15=0.2\overline{6}\); \(w_3\leq0.6\) needs \(t\leq0.6\). Combining, \(t\in[4/15,\ 7/15]\).</p>
+<p>Objective along the family: \(4(2t-0.4)+7(1.4-3t)+10t=8t-1.6+9.8-21t+10t=8.2-3t\). This falls in \(t\), so take \(t=4/15\).</p>
+<p>Then \(w_3=4/15\), \(w_2=1.4-12/15=1.4-0.8=0.6\), \(w_1=8/15-0.4=8/15-6/15=2/15\). Check: weights sum to \(2/15+9/15+4/15=15/15=1\) ✓; beta \(=0.5(2/15)+1.0(0.6)+2.0(4/15)=1/15+0.6+8/15=9/15+0.6=0.6+0.6=1.2\) ✓ binding; the cap binds on asset 2. Value \(=8.2-3(4/15)=8.2-0.8=\mathbf{7.4\%}\). Direct check: \(4(2/15)+7(0.6)+10(4/15)=8/15+4.2+40/15=48/15+4.2=3.2+4.2=7.4\) ✓.</p>
+<p><em>(d) Return per unit of beta:</em> \(4/0.5=8.00\), \(7/1.0=7.00\), \(10/2.0=5.00\). The scarce resource is beta, not capital, so the ranking that matters is this one — and it is the reverse of the ranking by raw expected return. The optimum fills the best ratio asset as far as the beta budget and the caps allow, uses asset 2 at its \(60\%\) cap, and holds the raw-return leader in the smallest quantity the binding beta constraint permits. Any allocator who sorted by expected return alone would hold \(60\%\) of asset 3 and breach the mandate.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-operations-research" data-subject="mathematics">
+<script type="application/json">
+{
+  "id": "y2-operations-research-l01-check",
+  "title": "Confidence check: formulating and solving linear programmes",
+  "questions": [
+    { "type": "numeric",
+      "q": "Maximise \\(5x+3y\\) subject to \\(2x+y\\leq16\\), \\(x+3y\\leq18\\), \\(x\\leq7\\), \\(x,y\\geq0\\). Compute the optimal objective value.",
+      "answer": 42, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "Enumerate the feasible vertices. \\((0,0)\\to0\\). On \\(y=0\\): \\(2x\\leq16\\) allows \\(x\\leq8\\) but \\(x\\leq7\\) binds first, giving \\((7,0)\\to35\\). On \\(x=7\\) with \\(2x+y=16\\): \\(14+y=16\\), so \\(y=2\\), giving \\((7,2)\\to35+6=41\\) (check \\(7+6=13\\leq18\\)). Where \\(2x+y=16\\) meets \\(x+3y=18\\): multiply the first by 3 to get \\(6x+3y=48\\) and subtract the second, giving \\(5x=30\\), so \\(x=6\\) and \\(y=4\\); check \\(x=6\\leq7\\); value \\(5(6)+3(4)=30+12=42\\). On \\(x=0\\): \\(3y\\leq18\\) gives \\((0,6)\\to18\\). The maximum is 42 at \\((6,4)\\), where the first two constraints bind and \\(x\\leq7\\) is slack." },
+    { "type": "mc",
+      "q": "Why does a linear programme with a finite optimal value always attain it at a vertex of the feasible region?",
+      "choices": ["Because the feasible region is convex and a linear objective evaluated at the midpoint of a segment is the average of its values at the endpoints, so an interior point can never be strictly better than both",
+                  "Because the feasible region is always bounded, so it has finitely many points to check",
+                  "Because the gradient of a linear objective is zero at the optimum",
+                  "Because every linear objective is maximised where its second derivative is negative"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "deriv-integral-confusion"],
+      "explain": "The argument has two halves. The feasible set is convex: any convex combination of feasible points is feasible, because multiplying \\(A\\mathbf{x}\\leq\\mathbf{b}\\) by a non-negative weight preserves the direction. And a linear objective satisfies \\(\\mathbf{c}^{\\top}\\tfrac12(\\mathbf{p}+\\mathbf{q})=\\tfrac12\\mathbf{c}^{\\top}\\mathbf{p}+\\tfrac12\\mathbf{c}^{\\top}\\mathbf{q}\\), and an average cannot exceed both terms — so a point strictly inside a segment is either beaten by an endpoint or tied with both. Walking outwards to an optimal endpoint each time ends at an extreme point. The region need not be bounded (the blending problem's is not), the gradient of a non-constant linear function is never zero, and second derivatives of a linear function are all zero." },
+    { "type": "numeric",
+      "q": "Minimise \\(4x+3y\\) subject to \\(x+y\\geq10\\), \\(3x+y\\geq18\\), \\(x,y\\geq0\\). Compute the minimum cost.",
+      "answer": 34, "tolerance": 0.01,
+      "pattern": "inequality-direction",
+      "explain": "With \\(\\geq\\) rows the feasible region lies above both lines and is unbounded, yet the minimum is finite because the objective decreases towards the origin. Corners: on \\(x=0\\), the requirements are \\(y\\geq10\\) and \\(y\\geq18\\), so the corner is \\((0,18)\\) with cost \\(3(18)=54\\); on \\(y=0\\), they are \\(x\\geq10\\) and \\(x\\geq6\\), so the corner is \\((10,0)\\) with cost \\(4(10)=40\\); where the lines cross, subtracting \\(x+y=10\\) from \\(3x+y=18\\) gives \\(2x=8\\), so \\(x=4\\) and \\(y=6\\), with cost \\(4(4)+3(6)=16+18=34\\). The minimum is 34 at \\((4,6)\\), with both requirements met exactly." },
+    { "type": "mc",
+      "q": "A model has a variable \\(v\\) that may take either sign and a constraint \\(3u+2v\\geq12\\). Which conversion produces a correct canonical form?",
+      "choices": ["Replace \\(v\\) by \\(v^{+}-v^{-}\\) with \\(v^{+},v^{-}\\geq0\\), and rewrite the row as \\(-3u-2v^{+}+2v^{-}\\leq-12\\)",
+                  "Replace \\(v\\) by \\(|v|\\) and rewrite the row as \\(-3u-2|v|\\leq-12\\)",
+                  "Replace \\(v\\) by \\(v^{+}-v^{-}\\) and rewrite the row as \\(-3u-2v^{+}+2v^{-}\\leq12\\)",
+                  "Leave \\(v\\) free and rewrite the row as \\(3u+2v\\leq-12\\)"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "sign-error", "inequality-direction"],
+      "explain": "A free variable is split as a difference of two non-negative variables, \\(v=v^{+}-v^{-}\\), which keeps everything linear; an absolute value does not, so the second choice leaves the model non-linear. Reversing a \\(\\geq\\) row means multiplying the whole row by \\(-1\\), which changes the sign of every coefficient AND of the right-hand side: \\(12\\) becomes \\(-12\\). The third choice flips the coefficients but leaves the right-hand side alone, moving the constraint to a different line; the fourth flips the right-hand side but not the direction, which does the same." },
+    { "type": "mc",
+      "q": "A linear programme is feasible and its feasible region is unbounded. What follows about the optimal value?",
+      "choices": ["Nothing on its own — the value is unbounded only if the objective improves without limit along some direction that stays inside the region",
+                  "The optimal value must be unbounded",
+                  "The optimal value must be finite, since the objective is linear",
+                  "The problem must be infeasible after conversion to standard form"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "conditions-ignored", "notation-misread"],
+      "explain": "An unbounded region and an unbounded problem are different things. The blending problem on this page has a feasible region stretching to infinity — you can always buy more of both ingredients — and a perfectly finite minimum of £10.00, because the objective improves towards the origin and the region is bounded on that side. Unboundedness of the objective needs a feasible direction along which the objective improves for ever, such as \\((t,t)\\) in \\(\\max\\ x+y\\) subject to \\(x-y\\leq4\\). Converting to standard form changes nothing about feasibility." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"A linear programme is a decision with a linear objective and linear constraints. I'd start by naming the decision variables with their units, write the objective, then write one constraint per sentence of the brief — resource limits as less-than, requirements as greater-than, budget identities as equalities — and check the units on every row before solving anything. The geometry is what makes it tractable: the constraints are half-spaces, so the feasible set is an intersection of half-spaces and therefore convex, and a linear objective evaluated at the midpoint of a segment is the average of its endpoint values, so an interior point can never beat both endpoints. Walking outwards from any optimum lands you on an extreme point — which is the fundamental theorem: a finite optimum is attained at a vertex, and if two vertices tie, the whole edge between them is optimal. Practically that means the search is over solutions of small square systems rather than a continuum, and it means the interesting output is not only the plan but which constraints bind, because those are the only ones whose relaxation changes anything. In the product-mix example I use, the answer is 30 and 40 units for £1,700 a week, machining and labour are exhausted, and calibration has ten spare slots — so extra calibration capacity is worth exactly nothing, while an extra machine hour is worth £10, which is the dual variable. The two failure modes to name are infeasible, meaning the constraints contradict each other, and unbounded, meaning the objective improves for ever — and in an applied model unbounded always means a constraint was left out."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/" target="_blank" rel="noopener">MIT OCW 18.06, Linear Algebra</a> — the solving of \(A\mathbf{x}=\mathbf{b}\) that locating vertices depends on, plus a lecture on linear programming and the geometry of the simplex method.</li>
+<li><a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> — the continuous-optimisation chapter states linear programming in the same notation used here and connects it to the convexity machinery.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — the linear-programming lectures work economic applications end to end in Python and are the natural next reading once formulation is comfortable.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — the array and <code>linalg.solve</code> reference used by the vertex-enumeration block.</li>
+<li><a href="https://www.econgraphs.org/" target="_blank" rel="noopener">EconGraphs</a> — interactive budget sets and level curves; the ruler-sweeping picture of an objective moving across a feasible set is easier to internalise when you can drag it.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#portfolio-optimisation">portfolio optimisation project</a> is where the third formulation above scales up: real return estimates, real constraint sets, and the question of what the mandate's exposure limits cost in expected return. Build the linear version first — maximise expected return subject to budget, no-shorting, single-name caps and a beta or sector limit — and record which constraints bind, because that list is the report. The <a href="../../../projects.html#credit-risk">credit-risk project</a> uses the same shape in the checkpoint's bank-lending guise, where regulatory capital rather than funding is usually the binding resource.</p>
+
+<h2>Next action</h2>
+<p>Continue to <a href="lesson-02-simplex-and-duality.html">lesson 2: the simplex algorithm and duality</a>, which takes the product-mix problem solved above, walks it corner to corner with a tableau, constructs its dual, and proves that the £10 an hour quoted here for machining and labour is the right price and states over what range it holds. The <a href="../../year-2/operations-research.html">module hub</a> keeps the overview, the topic checklist, the formula sheet, the problem set and the resources. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>optimisation</strong> and <strong>linear-algebra</strong> blocks.</p>
+
+<p><button class="btn" data-lesson-complete="y2-operations-research-l01">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

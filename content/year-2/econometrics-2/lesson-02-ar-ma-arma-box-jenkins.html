@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AR, MA and ARMA models with Box–Jenkins in practice — EFDS Companion</title>
+<meta name="description" content="The AR(1) solved by back-substitution into its infinite moving-average form, with the mean, variance and autocorrelations derived and the stationarity condition |phi| &lt; 1 proved; the lag operator, the characteristic equation and the roots-outside-the-unit-circle condition; MA(q) moments, invertibility and the non-uniqueness of an autocovariance function; ARMA models and the Wold decomposition; Yule-Walker equations solved for an AR(2) in both directions; the Box-Jenkins identify-estimate-diagnose loop with ACF and PACF signatures, AIC and BIC computed by hand and in code, and the Ljung-Box portmanteau test; applied to a monthly inflation series and a volatility proxy.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-2/lesson-02-ar-ma-arma-box-jenkins" data-page-title="AR, MA and ARMA" data-crumbs="EFDS Year 2|year2.html;Econometrics 2|content/year-2/econometrics-2.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>AR, MA and ARMA models with Box–Jenkins in practice</h1>
+
+<h2>Learning objective</h2>
+<p>Turn a correlogram into a fitted model you can defend. You will solve the AR(1) by back-substitution into its infinite moving-average form and derive its mean, variance and autocorrelation function from that form, proving on the way that \(|\varphi|&lt;1\) is exactly what makes the process stationary; write models in lag-operator notation and state the general stationarity condition as "all roots of the characteristic equation lie outside the unit circle"; derive the moments of MA(1) and MA(2) processes, show that two different moving averages can share an autocovariance function, and see why invertibility is the rule that picks one of them; combine the two families into ARMA models and place them inside the Wold decomposition; write and solve the Yule–Walker equations for an AR(2) in both directions; and run the Box–Jenkins loop end to end — identify orders from ACF and PACF signatures, estimate by least squares, choose between candidates with AIC and BIC computed by hand and in code, and test the residuals for remaining structure with the Ljung–Box statistic.</p>
+
+<div class="box connect">
+<p><strong>This lesson is the modelling core of the module.</strong> It takes the stationarity language of <a href="lesson-01-time-series-foundations.html">lesson 1</a> and builds the models that language was designed for. <a href="lesson-03-inference-under-dependence.html">Lesson 3</a> then asks what serial correlation does to a <em>regression</em>'s standard errors; <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a> handles the case where differencing is needed first, turning ARMA into ARIMA; and <a href="lesson-05-forecasting-evaluation.html">lesson 5</a> forecasts with the models fitted here and judges them out of sample.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> and applies <strong>statistics</strong>. The estimation is least squares from <a href="../econometrics-1/lesson-02-simple-ols.html">Econometrics 1 lesson 2</a>, extended to a regressor that is a lag of the dependent variable; the likelihood behind AIC and BIC is the Gaussian likelihood of <a href="../../foundation-companion/statistical-inference/lesson-03-maximum-likelihood.html">Statistical Inference lesson 3</a>; the geometric series that makes the AR(1) converge is from <a href="../../foundation-companion/sequences-series.html">Sequences and series</a>; and solving the Yule–Walker equations is a two-by-two linear system of the kind built in <a href="../../foundation-companion/linear-algebra.html">Linear algebra</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>ARMA models are the workhorse of applied time-series work, and they are the vocabulary in which almost every richer model is described. A GARCH volatility model is an ARMA in squared returns. A VAR is a vector AR. A state-space or unobserved-components model has an ARMA representation. Term-structure models, seasonal-adjustment routines and the benchmark forecasts every central bank publishes all sit inside this family. Learning to read a correlogram into a \((p,q)\) pair is learning the alphabet.</p>
+<p>There is also an economic reason to care about the distinction between the two halves of the family, and examiners return to it. An autoregression says that today's value depends on <em>yesterday's value</em> — a feedback mechanism, a stock adjusting slowly, an expectation updated partially. A moving average says that today's value depends on <em>yesterday's shock</em> — news that takes more than one period to be absorbed, a measurement error smeared across periods, an aggregation artefact. Both produce persistence; they attribute it to different mechanisms, and they imply different long-run behaviour. In an AR(1) a shock survives for ever with geometrically declining weight; in an MA(1) it is gone after one period exactly.</p>
+<p>The practical payoff is model selection you can justify. A one-lag model that leaves autocorrelated residuals is a model with information sitting unused; a five-lag model fitted to 60 observations is a model that has memorised noise. Box and Jenkins codified the middle path as a loop — identify, estimate, diagnose, repeat — and the loop's arithmetic is short enough to do by hand, which is what the worked examples below do before the code repeats it at scale. In the applied run at the end of this lesson, that loop recovers the true AR(2) from 480 monthly observations, and the same loop applied to the first 240 observations recovers neither: information criteria rank models, they do not reveal truth, and knowing the difference is the point.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-time-series-foundations.html">Lesson 1: time-series foundations</a> — stationarity, the autocovariance function, the sample ACF and PACF, and the Bartlett band, all used here without restatement.</li>
+<li><a href="../econometrics-1/lesson-02-simple-ols.html">Econometrics 1 lesson 2</a> — least squares as a minimiser, and the normal equations, which reappear as the estimator for an autoregression.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-03-maximum-likelihood.html">Maximum likelihood</a> — the Gaussian log-likelihood, from which AIC and BIC are built.</li>
+<li><a href="../../foundation-companion/sequences-series.html">Geometric series</a> — the convergence condition \(|r|&lt;1\) is precisely the stationarity condition derived below.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-2-l02"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Every model in this lesson is a rule for building a series out of a stream of unforecastable shocks. The two rules differ in how the shocks are wired together.</p>
+<p><strong>The autoregressive rule is feedback.</strong> Today's value is a fraction of yesterday's value plus fresh news: \(y_t=c+\varphi y_{t-1}+\varepsilon_t\). Because yesterday's value already contained a fraction of the day before's, a single shock echoes down the entire future with weight \(\varphi,\varphi^{2},\varphi^{3},\dots\). If \(|\varphi|&lt;1\) the echoes fade and the series has a level it returns to. If \(\varphi=1\) they never fade and you have the random walk of lesson 1. If \(|\varphi|&gt;1\) they grow and the series explodes. So the same parameter controls three qualitatively different worlds, and the boundary between them is the whole subject of <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a>.</p>
+<p><strong>The moving-average rule is a finite window.</strong> Today's value is a weighted sum of the last few shocks and nothing else: \(y_t=\mu+\varepsilon_t+\theta_1\varepsilon_{t-1}+\dots+\theta_q\varepsilon_{t-q}\). A shock matters for exactly \(q\) periods and then leaves the system entirely. That produces a correlogram with a cliff edge: dependence up to lag \(q\) and mathematically zero beyond it. The cliff is what identifies a moving average from data.</p>
+<p>The relationship between the two families is the interesting part. Substituting an AR(1) into itself over and over turns it into an infinite moving average — the same series, written as an infinite weighted sum of past shocks. Running the substitution the other way turns an MA(1) into an infinite autoregression. So the families overlap: a short autoregression is a long moving average and vice versa, and the reason to prefer one is parsimony, not truth. When neither is short on its own, the mixed ARMA model is often shorter than both.</p>
+<p>That flexibility has a cost, which is that the map from a model to its correlogram is not one-to-one. Two different MA(1) processes — one with \(\theta=0.5\) and shock variance 4, the other with \(\theta=2\) and shock variance 1 — have <em>identical</em> means, variances and autocovariances at every lag. No amount of data distinguishes them, because the data only reveal moments. The convention that breaks the tie is <strong>invertibility</strong>: keep the version with \(|\theta|&lt;1\), because only that one can be rewritten as a sensible autoregression in which the current shock is recovered from observable past values with declining weights.</p>
+<p>Finally, the practical loop. Look at the ACF and the PACF: decay in the ACF with a cut-off in the PACF says autoregression, and the lag where the PACF cuts off is \(p\); the reverse pattern says moving average; both tailing off says mixed. Estimate two or three candidates. Score them with a criterion that trades fit against parameter count. Then check the residuals: if the model has captured the linear structure, what remains should look like white noise, and if it does not, the correlogram of the residuals tells you which lag was missed. Repeat until the residuals are uninformative, then stop.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Lag operator.</strong> \(L\) shifts a series back one period: \(Ly_t=y_{t-1}\), \(L^{k}y_t=y_{t-k}\), \(L c=c\) for a constant. The first-difference operator is \(\Delta=1-L\).</p>
+<p><strong>AR(\(p\)).</strong> \(y_t=c+\varphi_1y_{t-1}+\dots+\varphi_py_{t-p}+\varepsilon_t\), or \(\varphi(L)y_t=c+\varepsilon_t\) with \(\varphi(L)=1-\varphi_1L-\dots-\varphi_pL^{p}\). The process is stationary if every root of the <strong>characteristic equation</strong> \(\varphi(z)=0\) satisfies \(|z|&gt;1\) — all roots outside the unit circle. For \(p=1\) this is \(|1/\varphi|&gt;1\), that is \(|\varphi|&lt;1\).</p>
+<p><strong>MA(\(q\)).</strong> \(y_t=\mu+\theta(L)\varepsilon_t\) with \(\theta(L)=1+\theta_1L+\dots+\theta_qL^{q}\). Every finite MA is stationary whatever the \(\theta\)s. It is <strong>invertible</strong> if every root of \(\theta(z)=0\) lies outside the unit circle, which for \(q=1\) is \(|\theta|&lt;1\).</p>
+<p><strong>ARMA(\(p,q\)).</strong> \(\varphi(L)y_t=c+\theta(L)\varepsilon_t\): stationary under the AR root condition, invertible under the MA root condition, and identified only if \(\varphi(L)\) and \(\theta(L)\) share no common factor.</p>
+<p><strong>AR(1) moments.</strong> For \(|\varphi|&lt;1\), with \(\{\varepsilon_t\}\) white noise of variance \(\sigma^{2}\):</p>
+$$\mu=\frac{c}{1-\varphi},\qquad \gamma_0=\frac{\sigma^{2}}{1-\varphi^{2}},\qquad \gamma_k=\varphi^{k}\gamma_0,\qquad \rho_k=\varphi^{k}.$$
+<p><strong>MA(1) moments.</strong> \(\gamma_0=(1+\theta^{2})\sigma^{2}\), \(\gamma_1=\theta\sigma^{2}\), \(\gamma_k=0\) for \(k\geq2\), so \(\rho_1=\theta/(1+\theta^{2})\) and \(|\rho_1|\leq1/2\).</p>
+<p><strong>MA(\(q\)) autocovariances.</strong> With \(\theta_0=1\), \(\ \gamma_k=\sigma^{2}\sum_{j=0}^{q-k}\theta_j\theta_{j+k}\) for \(0\leq k\leq q\), and \(\gamma_k=0\) for \(k&gt;q\).</p>
+<p><strong>Yule–Walker equations.</strong> For an AR(\(p\)), dividing the autocovariance recursion by \(\gamma_0\) gives \(\rho_k=\varphi_1\rho_{k-1}+\dots+\varphi_p\rho_{k-p}\) for \(k\geq1\), with \(\rho_{-j}=\rho_j\). For \(p=2\):</p>
+$$\rho_1=\frac{\varphi_1}{1-\varphi_2},\qquad \rho_2=\varphi_2+\varphi_1\rho_1,\qquad\text{and inversely}\qquad \varphi_1=\frac{\rho_1(1-\rho_2)}{1-\rho_1^{2}},\quad \varphi_2=\frac{\rho_2-\rho_1^{2}}{1-\rho_1^{2}}.$$
+<p><strong>Identification signatures.</strong> AR(\(p\)): ACF tails off, PACF cuts off after lag \(p\). MA(\(q\)): ACF cuts off after lag \(q\), PACF tails off. ARMA(\(p,q\)): both tail off.</p>
+<p><strong>Information criteria.</strong> For a model with \(k\) estimated parameters, maximised likelihood \(L\) and effective sample size \(n\):</p>
+$$\mathrm{AIC}=-2\ln L+2k,\qquad \mathrm{BIC}=-2\ln L+k\ln n .$$
+<p>For a Gaussian model, \(-2\ln L = n\ln(2\pi)+n\ln\hat\sigma^{2}+n\) with \(\hat\sigma^{2}=\mathrm{RSS}/n\), so up to a constant common to all candidates \(\mathrm{AIC}=n\ln\hat\sigma^{2}+2k\) and \(\mathrm{BIC}=n\ln\hat\sigma^{2}+k\ln n\). Smaller is better; every candidate must use the same \(n\).</p>
+<p><strong>Ljung–Box statistic.</strong> For residual autocorrelations \(\hat r_k\) and \(m\) lags,</p>
+$$Q(m)=n(n+2)\sum_{k=1}^{m}\frac{\hat r_k^{2}}{n-k}\ \sim\ \chi^{2}_{m-p-q}\quad\text{under the null of no remaining autocorrelation.}$$
+</div>
+
+<h2>Recognition rule</h2>
+<p>Read the two correlograms together; neither alone identifies a model. The decision table has three rows and one honest caveat.</p>
+<p><strong>ACF tails off, PACF cuts off at lag \(p\)</strong> — fit AR(\(p\)). The reason the PACF cuts off is structural: in an AR(\(p\)), once you have conditioned on \(p\) lags, no earlier lag adds anything to the best linear predictor, so the partial autocorrelation at lag \(p+1\) is exactly zero. In the simulation below an AR(2) shows PACF values \(+0.719,\ +0.321\), then \(+0.021,\ -0.003\) — a clean edge at lag 2.</p>
+<p><strong>ACF cuts off at lag \(q\), PACF tails off</strong> — fit MA(\(q\)). The cut-off is structural in the other direction: an MA(\(q\)) has \(\gamma_k=0\) for \(k&gt;q\) by construction, since \(y_t\) and \(y_{t-k}\) then share no shocks. The MA(2) below gives \(+0.528,\ +0.211\), then \(+0.005,\ +0.009\).</p>
+<p><strong>Both tail off</strong> — fit a mixed ARMA, starting small at \((1,1)\). The ARMA(1,1) below shows an ACF declining smoothly and a PACF that oscillates and decays rather than stopping.</p>
+<p><strong>The caveat.</strong> These are population statements read from noisy estimates. At any realistic sample size the edges are blurred, several \((p,q)\) pairs fit almost identically, and the ACF/PACF reading narrows the field rather than settling it. Treat identification as generating two or three candidates for the information criteria and the residual diagnostics to arbitrate, and be suspicious of any procedure that returns a single "correct" order without a diagnostic.</p>
+<p>Two further checks belong in the same glance. If the ACF has a spike at a seasonal lag — 4 in quarterly data, 12 in monthly — the model needs a seasonal term rather than a longer ordinary lag structure. And if the ACF barely declines at all, stop: that is the unit-root signature of lesson 1, and no ARMA model should be fitted to the level.</p>
+
+<h2>Formula / method — the Box–Jenkins loop</h2>
+<div class="box method">
+<ol>
+<li><strong>Make it stationary first.</strong> Plot the level; if the ACF fails to decay, difference (or log-difference) and work with that. Record the transformation — it is the "I" in ARIMA.</li>
+<li><strong>Identify candidates.</strong> Compute the ACF and PACF with Bartlett bands and read the signature table for two or three plausible \((p,q)\) pairs. Start small.</li>
+<li><strong>Fix a common estimation window.</strong> All candidates must be scored on the same observations, so drop the first \(p_{\max}\) observations from every fit, not only from the long ones.</li>
+<li><strong>Estimate.</strong> For a pure AR, ordinary least squares of \(y_t\) on a constant and \(p\) lags, or the Yule–Walker equations. For anything with an MA term, minimise the conditional sum of squares numerically, constrained to the stationary and invertible region.</li>
+<li><strong>Check the parameters are admissible.</strong> All AR roots outside the unit circle; all MA roots outside the unit circle; no near-common factor between the two polynomials.</li>
+<li><strong>Score.</strong> Compute \(\mathrm{AIC}=n\ln\hat\sigma^{2}+2k\) and \(\mathrm{BIC}=n\ln\hat\sigma^{2}+k\ln n\) for every candidate with the same \(k\) convention throughout. Differences under about 2 AIC units are not meaningful.</li>
+<li><strong>Diagnose.</strong> Compute the residual correlogram and the Ljung–Box \(Q(m)\) against \(\chi^{2}_{m-p-q}\). A significant \(Q\) means structure remains: return to step 2 and read the residual correlogram for the missing lag.</li>
+<li><strong>Prefer the parsimonious model</strong> among those that pass the diagnostics, and report the selection rule you used before you saw the results.</li>
+<li><strong>Interpret in the units of the problem</strong> — the implied long-run mean \(c/(1-\sum\varphi_i)\), the half-life of a shock \(\ln(0.5)/\ln\varphi\) for an AR(1), and the horizon beyond which the model says nothing.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Three correlograms are described. Name the model each suggests and the order. (a) ACF: \(0.72,\ 0.51,\ 0.37,\ 0.26\), all decaying; PACF: \(0.72,\ 0.01,\ -0.02,\ 0.03\). (b) ACF: \(0.54,\ 0.21,\ 0.01,\ 0.00\); PACF: \(0.54,\ -0.09,\ -0.10,\ 0.09\). (c) ACF: \(0.82,\ 0.58,\ 0.40,\ 0.29\); PACF: \(0.82,\ -0.31,\ 0.11,\ -0.01\).</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) <strong>AR(1).</strong> The ACF decays geometrically — note \(0.72^{2}=0.5184\approx0.51\) and \(0.72^{3}=0.373\approx0.37\), the geometric signature — and the PACF cuts off after lag 1.</p>
+<p>(b) <strong>MA(2).</strong> The ACF is a cliff: two non-zero values then nothing. The PACF decays and oscillates, which is what the infinite autoregressive representation of a moving average produces.</p>
+<p>(c) <strong>ARMA(1,1).</strong> Both functions tail off; neither has an edge. The ACF decay factor after lag 1 is close to constant (\(0.58/0.82=0.707\), \(0.40/0.58=0.690\), \(0.29/0.40=0.725\)), which is the \(\rho_k=\varphi\rho_{k-1}\) behaviour of an ARMA(1,1) for \(k\geq2\), pointing to \(\varphi\approx0.7\).</p>
+</div></details>
+</div>
+
+<h2>Central worked example — an AR(1)'s moments and an MA(1)'s twin</h2>
+<p>Take the autoregression</p>
+$$y_t=0.4+0.8\,y_{t-1}+\varepsilon_t,\qquad \varepsilon_t\sim\text{white noise}(0,\ \sigma^{2}=0.36).$$
+<p><strong>(a) Find the mean, variance and autocorrelations. (b) Find the half-life of a shock. (c) Show that the MA(1) processes \(y_t=\varepsilon_t+0.5\varepsilon_{t-1}\) with \(\sigma^{2}=4\) and \(y_t=\eta_t+2\eta_{t-1}\) with \(\sigma^{2}_{\eta}=1\) have identical autocovariance functions, and say which one an econometrician reports.</strong></p>
+<p><em>(a) The mean.</em> Assume stationarity and take expectations of both sides. Expectation is linear and \(E[\varepsilon_t]=0\):</p>
+$$E[y_t]=0.4+0.8\,E[y_{t-1}].$$
+<p>Stationarity makes both expectations the same number \(\mu\), so \(\mu=0.4+0.8\mu\). Subtract \(0.8\mu\): \(0.2\mu=0.4\). Divide by 0.2:</p>
+$$\mu=\frac{0.4}{0.2}=2 .$$
+<p><em>The variance.</em> Write the model in deviations. Since \(c=\mu(1-\varphi)\), subtracting \(\mu\) from both sides gives \(y_t-\mu=0.8(y_{t-1}-\mu)+\varepsilon_t\). Square and take expectations:</p>
+$$E[(y_t-\mu)^{2}]=0.64\,E[(y_{t-1}-\mu)^{2}]+2(0.8)E[(y_{t-1}-\mu)\varepsilon_t]+E[\varepsilon_t^{2}].$$
+<p>The middle term is zero because \(\varepsilon_t\) is uncorrelated with everything dated \(t-1\) or earlier. Writing \(\gamma_0\) for the common variance on both sides,</p>
+$$\gamma_0=0.64\gamma_0+0.36\ \Longrightarrow\ \gamma_0(1-0.64)=0.36\ \Longrightarrow\ \gamma_0=\frac{0.36}{0.36}=1 ,$$
+<p>so the standard deviation of the series is exactly 1. The parameters were chosen to make that come out whole; the general formula is \(\gamma_0=\sigma^{2}/(1-\varphi^{2})\), and it is positive and finite only when \(\varphi^{2}&lt;1\).</p>
+<p><em>The autocorrelations.</em> Multiply \(y_t-\mu=0.8(y_{t-1}-\mu)+\varepsilon_t\) by \(y_{t-k}-\mu\) for \(k\geq1\) and take expectations; the shock term drops out because \(\varepsilon_t\) is uncorrelated with the past, leaving \(\gamma_k=0.8\gamma_{k-1}\). Iterating down to \(\gamma_0=1\):</p>
+$$\rho_1=0.8,\quad \rho_2=0.64,\quad \rho_3=0.512,\quad \rho_4=0.4096,\qquad \rho_k=0.8^{k}.$$
+<p><em>(b) The half-life.</em> A shock's effect \(h\) periods later is \(\varphi^{h}\). Setting \(0.8^{h}=0.5\) and taking logs of both sides,</p>
+$$h=\frac{\ln 0.5}{\ln 0.8}=\frac{-0.693147}{-0.223144}=3.106284 ,$$
+<p>so about 3.1 periods. If these were months, half of any shock to the series is gone in a little over three months and 95% of it in \(\ln(0.05)/\ln(0.8)=13.4\) months. This is the single most useful number to quote from a fitted AR(1), because it translates a parameter into a sentence a non-specialist understands.</p>
+<p><em>(c) The two moving averages.</em> Use \(\gamma_0=(1+\theta^{2})\sigma^{2}\) and \(\gamma_1=\theta\sigma^{2}\), with \(\gamma_k=0\) for \(k\geq2\) in both cases.</p>
+<p>For \(\theta=0.5\), \(\sigma^{2}=4\): \(\gamma_0=(1+0.25)\times4=1.25\times4=5\) and \(\gamma_1=0.5\times4=2\).</p>
+<p>For \(\theta=2\), \(\sigma^{2}_{\eta}=1\): \(\gamma_0=(1+4)\times1=5\) and \(\gamma_1=2\times1=2\).</p>
+<p>The two autocovariance functions are identical — \(5,2,0,0,\dots\) — so \(\rho_1=2/5=0.4\) for both, and no sample of any size can tell them apart, because the data reveal only moments. The tie is broken by <strong>invertibility</strong>. The first has \(|\theta|=0.5&lt;1\) and can be rearranged into a convergent autoregression: from \(y_t=\varepsilon_t+0.5\varepsilon_{t-1}\), repeated substitution gives \(\varepsilon_t=y_t-0.5y_{t-1}+0.25y_{t-2}-0.125y_{t-3}+\dots\), with weights \((-0.5)^{j}\) that die away, so the current shock can be recovered from observable history. The second has \(|\theta|=2&gt;1\) and the same rearrangement produces weights \((-2)^{j}\) that explode, which is not a usable representation. An econometrician therefore reports \(\theta=0.5\) with \(\sigma^{2}=4\), and every estimation routine is constrained to return the invertible member of the pair.</p>
+<p><em>A general fact worth memorising.</em> Because \(\rho_1=\theta/(1+\theta^{2})\), calculus gives a maximum at \(\theta=1\) of \(\rho_1=1/2\). <strong>No MA(1) can have a first autocorrelation outside \([-0.5,\ 0.5]\).</strong> A sample \(\hat\rho_1\) of 0.8 with everything beyond lag 1 near zero is therefore incompatible with any MA(1), and is a signal that the model is wrong rather than that \(\theta\) is large.</p>
+
+<div class="full-only">
+<h2>The AR(1) as an infinite moving average, derived</h2>
+<p>The moments above were obtained by assuming stationarity and solving. That is efficient but it assumes what should be proved. The back-substitution route proves it.</p>
+<p><strong>Step 1 — substitute repeatedly.</strong> Start from \(y_t=c+\varphi y_{t-1}+\varepsilon_t\) and replace \(y_{t-1}\) by its own equation:</p>
+$$y_t=c+\varphi\big(c+\varphi y_{t-2}+\varepsilon_{t-1}\big)+\varepsilon_t=c(1+\varphi)+\varphi^{2}y_{t-2}+\varepsilon_t+\varphi\varepsilon_{t-1}.$$
+<p>Replacing \(y_{t-2}\) in the same way, and continuing for \(n\) steps,</p>
+$$y_t=c\sum_{j=0}^{n-1}\varphi^{j}+\varphi^{n}y_{t-n}+\sum_{j=0}^{n-1}\varphi^{j}\varepsilon_{t-j}.$$
+<p><strong>Step 2 — let \(n\to\infty\) and see where the condition comes from.</strong> Three terms, three requirements, and all three impose the same condition.</p>
+<p>The constant term is a geometric series, \(c\sum_{j=0}^{n-1}\varphi^{j}=c\dfrac{1-\varphi^{n}}{1-\varphi}\), which converges to \(c/(1-\varphi)\) if and only if \(|\varphi|&lt;1\).</p>
+<p>The carried-forward term \(\varphi^{n}y_{t-n}\) vanishes as \(n\to\infty\) if and only if \(|\varphi|&lt;1\). This is the step that matters conceptually: it says the influence of the distant past disappears, which is the memory-decay property ergodicity needed in <a href="lesson-01-time-series-foundations.html">lesson 1</a>. At \(\varphi=1\) the term is \(y_{t-n}\) with weight 1 for ever — the random walk, whose entire history stays in the level.</p>
+<p>The shock term \(\sum_{j=0}^{n-1}\varphi^{j}\varepsilon_{t-j}\) converges in mean square if and only if the squared weights are summable, \(\sum_j\varphi^{2j}&lt;\infty\), which again is \(|\varphi|&lt;1\).</p>
+<p><strong>Step 3 — the MA(\(\infty\)) representation.</strong> Under \(|\varphi|&lt;1\),</p>
+$$\boxed{\ y_t=\frac{c}{1-\varphi}+\sum_{j=0}^{\infty}\varphi^{j}\varepsilon_{t-j}=\mu+\sum_{j=0}^{\infty}\psi_j\varepsilon_{t-j},\qquad \psi_j=\varphi^{j}.\ }$$
+<p><strong>Step 4 — read the moments off the representation.</strong> Now nothing is assumed; everything is computed. Taking expectations term by term, every shock has mean zero, so \(E[y_t]=\mu=c/(1-\varphi)\), constant in \(t\) — condition (i) of weak stationarity, established rather than assumed.</p>
+<p>For the variance, the shocks are mutually uncorrelated, so the variance of the sum is the sum of the variances with the weights squared:</p>
+$$\gamma_0=\operatorname{Var}\!\left(\sum_{j=0}^{\infty}\varphi^{j}\varepsilon_{t-j}\right)=\sum_{j=0}^{\infty}\varphi^{2j}\sigma^{2}=\frac{\sigma^{2}}{1-\varphi^{2}},$$
+<p>using the geometric series with ratio \(\varphi^{2}&lt;1\). It is constant in \(t\) and finite — condition (ii).</p>
+<p>For the autocovariance at lag \(k\), align the two sums. \(y_t-\mu=\sum_{j\geq0}\varphi^{j}\varepsilon_{t-j}\) and \(y_{t-k}-\mu=\sum_{i\geq0}\varphi^{i}\varepsilon_{t-k-i}\). A term from the first sum matches a term from the second when \(t-j=t-k-i\), that is when \(j=k+i\). All other cross-products have expectation zero. So</p>
+$$\gamma_k=\sigma^{2}\sum_{i=0}^{\infty}\varphi^{k+i}\varphi^{i}=\sigma^{2}\varphi^{k}\sum_{i=0}^{\infty}\varphi^{2i}=\varphi^{k}\frac{\sigma^{2}}{1-\varphi^{2}}=\varphi^{k}\gamma_0 ,$$
+<p>which depends on \(k\) alone — condition (iii) — and gives \(\rho_k=\varphi^{k}\). All three conditions of weak stationarity have now been verified, and the proof shows they hold precisely when \(|\varphi|&lt;1\). \(\square\)</p>
+<p><strong>A numerical check on truncation.</strong> With \(\varphi=0.8\) and \(\sigma^{2}=0.36\), the first ten terms of the infinite sum account for a variance of \(\sigma^{2}(1-\varphi^{20})/(1-\varphi^{2})=1\times(1-0.64^{10})=1-0.011529=0.988471\), that is 98.85% of the total variance of 1. The remaining infinity of terms contributes 1.15%. This is why a long autoregression and a long moving average are near-substitutes in practice, and why truncating an MA(\(\infty\)) at a modest order is usually harmless when \(|\varphi|\) is comfortably below 1 — and dangerous when it is near 1.</p>
+<p><strong>The general \(\psi\)-weight view.</strong> Any stationary ARMA can be written as \(y_t=\mu+\sum_{j\geq0}\psi_j\varepsilon_{t-j}\) with \(\sum\psi_j^{2}&lt;\infty\), and then \(\gamma_k=\sigma^{2}\sum_{j\geq0}\psi_j\psi_{j+k}\). The \(\psi_j\) are the <em>impulse responses</em>: \(\psi_j=\partial y_{t+j}/\partial\varepsilon_t\), the effect of one unit of news \(j\) periods later. For the AR(1) they are \(\varphi^{j}\), decaying geometrically; for an MA(\(q\)) they are \(1,\theta_1,\dots,\theta_q,0,0,\dots\), stopping dead. Reporting impulse responses rather than raw coefficients is how time-series results are communicated in macroeconomics, and it is the same object that a vector autoregression generalises.</p>
+<p><strong>Wold's decomposition</strong> makes this representation universal. Any zero-mean weakly stationary process can be written as the sum of a linearly deterministic component (perfectly predictable from its own infinite past — a constant, or a fixed sine wave) and an MA(\(\infty\)) in uncorrelated innovations with square-summable weights. The practical reading is that the MA(\(\infty\)) form is not a modelling choice but a fact about stationary processes, and that fitting an ARMA model amounts to approximating the Wold weights with a ratio of two short polynomials, \(\theta(L)/\varphi(L)\). That is why a small ARMA can imitate a much longer pure AR or pure MA, and why parsimony is a real gain rather than an aesthetic preference. The theorem does not say the innovations are independent, only uncorrelated — the same gap that lesson 1's ARCH example exploited.</p>
+
+<h2>The lag operator and the characteristic equation</h2>
+<p>Lag-operator notation makes the algebra of these models mechanical. Writing \(Ly_t=y_{t-1}\), the AR(1) becomes \((1-\varphi L)y_t=c+\varepsilon_t\), and treating \((1-\varphi L)\) as something to be inverted,</p>
+$$y_t=(1-\varphi L)^{-1}(c+\varepsilon_t)=\left(\sum_{j=0}^{\infty}\varphi^{j}L^{j}\right)(c+\varepsilon_t)=\frac{c}{1-\varphi}+\sum_{j=0}^{\infty}\varphi^{j}\varepsilon_{t-j},$$
+<p>which reproduces the back-substitution result in one line, using the geometric expansion \((1-x)^{-1}=\sum x^{j}\) valid for \(|x|&lt;1\). The operator algebra is legitimate exactly when that expansion converges, so the notation does not hide the condition, it encodes it.</p>
+<p><strong>The general condition.</strong> For an AR(\(p\)), write \(\varphi(L)=1-\varphi_1L-\dots-\varphi_pL^{p}\) and consider the polynomial \(\varphi(z)\) in a complex variable \(z\). Factorising, \(\varphi(z)=\prod_{i=1}^{p}(1-\lambda_i z)\) where \(1/\lambda_i\) are the roots. Inverting factor by factor requires \(|\lambda_i|&lt;1\) for every \(i\), which is the same as</p>
+$$|z_i|&gt;1\ \text{for every root } z_i \text{ of } \varphi(z)=0 \quad\text{— "all roots outside the unit circle".}$$
+<p>Some texts state it as "all inverse roots (or eigenvalues of the companion matrix) inside the unit circle". The two are the same condition read from opposite ends, and mixing them up is a common slip: a root of \(1.12\) is stationary, an <em>inverse</em> root of \(1.12\) is not.</p>
+<p><strong>Worked instance.</strong> For the AR(2) \(y_t=0.375+0.5y_{t-1}+0.35y_{t-2}+\varepsilon_t\), the characteristic equation is</p>
+$$1-0.5z-0.35z^{2}=0\ \Longleftrightarrow\ 0.35z^{2}+0.5z-1=0 .$$
+<p>By the quadratic formula, \(z=\dfrac{-0.5\pm\sqrt{0.25+4(0.35)(1)}}{2(0.35)}=\dfrac{-0.5\pm\sqrt{1.65}}{0.7}\). With \(\sqrt{1.65}=1.284523\),</p>
+$$z_1=\frac{0.784523}{0.7}=1.120747,\qquad z_2=\frac{-1.784523}{0.7}=-2.549319 .$$
+<p>Both have modulus above 1, so the process is stationary — narrowly, since \(1.12\) is not far from the boundary. The inverse roots are \(0.892262\) and \(-0.392262\), both inside the unit circle, and the larger one is the dominant decay rate: shocks fade at roughly \(0.89\) per period, giving a half-life of \(\ln(0.5)/\ln(0.892262)=6.08\) periods, far longer than either individual coefficient suggests.</p>
+<p><strong>The AR(2) stationarity triangle.</strong> Working out where both roots lie outside the unit circle gives three linear conditions on \((\varphi_1,\varphi_2)\):</p>
+$$\varphi_1+\varphi_2&lt;1,\qquad \varphi_2-\varphi_1&lt;1,\qquad |\varphi_2|&lt;1 .$$
+<p>They cut out a triangle with vertices \((-2,-1)\), \((2,-1)\) and \((0,1)\). For \((0.5,0.35)\): \(0.85&lt;1\) ✓, \(-0.15&lt;1\) ✓, \(0.35&lt;1\) ✓. The first condition is the one that binds in applied work, because \(\varphi_1+\varphi_2\to1\) is the unit-root boundary — and \(\sum\varphi_i=1\) is exactly the null hypothesis an augmented Dickey–Fuller test examines in <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a>.</p>
+
+<h2>Moving averages: moments, invertibility and non-uniqueness</h2>
+<p><strong>MA(1) moments, derived.</strong> Let \(y_t=\mu+\varepsilon_t+\theta\varepsilon_{t-1}\). The mean is \(\mu\) because both shocks have mean zero. For the variance, the two shocks are uncorrelated, so</p>
+$$\gamma_0=\operatorname{Var}(\varepsilon_t)+\theta^{2}\operatorname{Var}(\varepsilon_{t-1})=(1+\theta^{2})\sigma^{2}.$$
+<p>For lag 1, expand the product and keep only terms with matching dates:</p>
+$$\gamma_1=E\big[(\varepsilon_t+\theta\varepsilon_{t-1})(\varepsilon_{t-1}+\theta\varepsilon_{t-2})\big] =E[\varepsilon_t\varepsilon_{t-1}]+\theta E[\varepsilon_{t-1}^{2}]+\theta E[\varepsilon_t\varepsilon_{t-2}]+\theta^{2}E[\varepsilon_{t-1}\varepsilon_{t-2}]=\theta\sigma^{2}.$$
+<p>For lag 2 and beyond, \(y_t\) involves \(\varepsilon_t,\varepsilon_{t-1}\) and \(y_{t-2}\) involves \(\varepsilon_{t-2},\varepsilon_{t-3}\): the two sets are disjoint, every cross-expectation is zero, and \(\gamma_k=0\). Hence \(\rho_1=\theta/(1+\theta^{2})\) and \(\rho_k=0\) for \(k\geq2\).</p>
+<p><strong>MA(2), and the general pattern.</strong> For \(y_t=\varepsilon_t+\theta_1\varepsilon_{t-1}+\theta_2\varepsilon_{t-2}\), collecting matching dates in the same way gives \(\gamma_0=(1+\theta_1^{2}+\theta_2^{2})\sigma^{2}\), \(\gamma_1=(\theta_1+\theta_1\theta_2)\sigma^{2}\), \(\gamma_2=\theta_2\sigma^{2}\) and \(\gamma_k=0\) for \(k\geq3\). With \(\theta_1=0.6\), \(\theta_2=0.3\) and \(\sigma^{2}=1\):</p>
+$$\gamma_0=1+0.36+0.09=1.45,\quad \gamma_1=0.6+0.18=0.78,\quad \gamma_2=0.3,$$
+$$\rho_1=\frac{0.78}{1.45}=0.537931,\qquad \rho_2=\frac{0.3}{1.45}=0.206897,\qquad \rho_3=0 .$$
+<p>The simulation below returns \(+0.528\) and \(+0.211\) at lags 1 and 2 from 4,000 observations, and \(+0.005\) at lag 3 — the cliff, confirmed. The general formula \(\gamma_k=\sigma^{2}\sum_{j=0}^{q-k}\theta_j\theta_{j+k}\) with \(\theta_0=1\) reproduces all of these and is the fastest way to write down the autocovariances of any finite moving average.</p>
+<p><strong>Invertibility, and why it is a convention with content.</strong> The central example showed \((\theta,\sigma^{2})=(0.5,4)\) and \((2,1)\) producing the same autocovariances \(5,2,0,\dots\). The general statement is that \(\theta\) and \(1/\theta\), with the shock variance rescaled by \(\theta^{2}\), always give the same second-moment structure, because</p>
+$$\rho_1(\theta)=\frac{\theta}{1+\theta^{2}}=\frac{1/\theta}{1/\theta^{2}+1}\cdot\frac{\theta^{2}}{\theta^{2}}=\rho_1(1/\theta).$$
+<p>Only one member of each pair is invertible. Inverting \(y_t-\mu=(1+\theta L)\varepsilon_t\) gives \(\varepsilon_t=(1+\theta L)^{-1}(y_t-\mu)=\sum_{j\geq0}(-\theta)^{j}(y_{t-j}-\mu)\), a convergent AR(\(\infty\)) if and only if \(|\theta|&lt;1\). Three consequences follow, and they are not merely aesthetic.</p>
+<p>First, forecasting needs invertibility. A forecast requires the current shock to be reconstructible from observed data; without invertibility that reconstruction diverges and the forecast recursion is unusable. Second, estimation routines impose it, so if your software reports \(|\hat\theta|\geq1\) something has gone wrong — often over-differencing, which injects an exact MA unit root. Third, the boundary case \(\theta=-1\) has a specific applied meaning: differencing a series that was already stationary produces \(\Delta y_t=\varepsilon_t-\varepsilon_{t-1}\), an MA(1) with \(\theta=-1\), exactly non-invertible. Seeing \(\hat\theta\) close to \(-1\) is therefore a diagnostic that you have differenced once too often.</p>
+<p><strong>The PACF of a moving average.</strong> Since an invertible MA(1) is an infinite autoregression with weights \(-(-\theta)^{j}\), its partial autocorrelations do not cut off: they decay, with alternating sign when \(\theta&gt;0\). The exact expression is \(\phi_{kk}=-\dfrac{(-\theta)^{k}(1-\theta^{2})}{1-\theta^{2(k+1)}}\). This is the mirror image of the AR case and is why the two functions have to be read together.</p>
+
+<h2>ARMA models and the Yule–Walker equations</h2>
+<p><strong>The mixed model.</strong> \(\varphi(L)y_t=c+\theta(L)\varepsilon_t\) combines feedback and a finite shock window. Its ACF has a transient part for the first \(q\) lags and then obeys the pure autoregressive recursion: for an ARMA(1,1),</p>
+$$\rho_1=\frac{(1+\varphi\theta)(\varphi+\theta)}{1+2\varphi\theta+\theta^{2}},\qquad \rho_k=\varphi\rho_{k-1}\ \text{ for } k\geq2 .$$
+<p>With \(\varphi=0.7\) and \(\theta=0.4\): the numerator is \((1+0.28)(1.1)=1.28\times1.1=1.408\), the denominator is \(1+0.56+0.16=1.72\), so \(\rho_1=1.408/1.72=0.818605\) and \(\rho_2=0.7\times0.818605=0.573023\). The simulation below returns \(+0.823\) and \(+0.578\) from 4,000 observations.</p>
+<p><strong>Identification requires no common factor.</strong> If \(\varphi(L)\) and \(\theta(L)\) share a root, it cancels and the model collapses to a smaller one — an ARMA(1,1) with \(\varphi=\theta^{*}\) where \(\theta(L)=1-\varphi L\) is white noise dressed up. Near-cancellation is worse than exact cancellation because it leaves a flat, badly conditioned likelihood surface in which an optimiser can wander to the boundary. In the Python lab below, that pathology appears: on a 240-observation sample, AIC selects an ARMA(2,2) whose roots sit almost on the unit circle. The practical rules are to start small, to inspect the roots of both polynomials, and to treat a "better" fit from a larger model with near-equal roots as a numerical artefact rather than a discovery.</p>
+<p><strong>The Yule–Walker equations.</strong> For an AR(\(p\)) in deviations, \(y_t-\mu=\sum_{i}\varphi_i(y_{t-i}-\mu)+\varepsilon_t\). Multiply by \(y_{t-k}-\mu\) for \(k\geq1\) and take expectations; the shock term vanishes because \(\varepsilon_t\) is uncorrelated with the past, leaving</p>
+$$\gamma_k=\varphi_1\gamma_{k-1}+\dots+\varphi_p\gamma_{k-p}\quad\Longrightarrow\quad \rho_k=\varphi_1\rho_{k-1}+\dots+\varphi_p\rho_{k-p}.$$
+<p><strong>The AR(2) case, forwards.</strong> Taking \(k=1\) and \(k=2\), and using \(\rho_0=1\), \(\rho_{-1}=\rho_1\):</p>
+$$\rho_1=\varphi_1+\varphi_2\rho_1\ \Longrightarrow\ \rho_1(1-\varphi_2)=\varphi_1\ \Longrightarrow\ \rho_1=\frac{\varphi_1}{1-\varphi_2},$$
+$$\rho_2=\varphi_1\rho_1+\varphi_2 .$$
+<p>For \(\varphi_1=0.5\), \(\varphi_2=0.35\): \(\rho_1=0.5/0.65=0.769231\) and \(\rho_2=0.35+0.5\times0.769231=0.35+0.384615=0.734615\). The variance is</p>
+$$\gamma_0=\frac{(1-\varphi_2)\,\sigma^{2}}{(1+\varphi_2)\big[(1-\varphi_2)^{2}-\varphi_1^{2}\big]}=\frac{0.65\,\sigma^{2}}{1.35\,(0.4225-0.25)}=\frac{0.65\,\sigma^{2}}{0.232875}=2.791197\,\sigma^{2}.$$
+<p>With \(\sigma=0.35\) this gives \(\gamma_0=2.791197\times0.1225=0.341922\) and a standard deviation of \(0.584741\) — against the \(0.5579\) that the 480-observation simulation of exactly this process reports below, an agreement well within sampling error for a variance estimated from a persistent series.</p>
+<p><strong>The AR(2) case, backwards — the Yule–Walker estimator.</strong> Given sample autocorrelations, solve the same two equations for the parameters. Substituting \(\rho_1=\varphi_1/(1-\varphi_2)\) into the second equation and rearranging,</p>
+$$\varphi_1=\frac{\rho_1(1-\rho_2)}{1-\rho_1^{2}},\qquad \varphi_2=\frac{\rho_2-\rho_1^{2}}{1-\rho_1^{2}} .$$
+<p>Replace the population \(\rho\)s by sample \(\hat\rho\)s and you have estimates. With \(\hat\rho_1=0.6\) and \(\hat\rho_2=0.5\): \(1-\hat\rho_1^{2}=1-0.36=0.64\), so</p>
+$$\hat\varphi_1=\frac{0.6\times0.5}{0.64}=\frac{0.3}{0.64}=0.46875,\qquad \hat\varphi_2=\frac{0.5-0.36}{0.64}=\frac{0.14}{0.64}=0.21875 ,$$
+<p>and \(\hat\varphi_1+\hat\varphi_2=0.6875&lt;1\), inside the stationarity triangle. Notice the second formula: \(\hat\varphi_2\) is positive exactly when \(\hat\rho_2&gt;\hat\rho_1^{2}\), that is when the lag-2 autocorrelation exceeds what a pure AR(1) with the same \(\rho_1\) would predict. That is the arithmetic behind the PACF signature — \(\phi_{22}\) and \(\hat\varphi_2\) are the same quantity — and it is worth carrying as intuition: the second lag earns its place only if it explains more than the first lag already implies.</p>
+<p>Yule–Walker estimates are consistent and always deliver a stationary model, which is their advantage; ordinary least squares of \(y_t\) on its lags is asymptotically equivalent and usually slightly more accurate in finite samples. In the lab below the two agree to three decimal places on 4,000 observations.</p>
+<p><strong>A finite-sample warning that examiners like.</strong> Regressing \(y_t\) on \(y_{t-1}\) violates the strict-exogeneity assumption of <a href="../econometrics-1/lesson-04-inference.html">Econometrics 1</a>, because the regressor \(y_{t-1}\) is correlated with earlier shocks even though it is uncorrelated with the current one. The consequence is that \(\hat\varphi\) is <strong>biased in finite samples</strong> — the Hurwicz bias, approximately \(-(1+3\varphi)/T\) for an AR(1) with an intercept — while remaining consistent, so the bias shrinks as \(T\) grows. With \(\varphi=0.8\) and \(T=100\) the approximate bias is \(-(1+2.4)/100=-0.034\), which matters for a half-life calculation and matters a great deal near the unit-root boundary, where it biases tests towards finding stationarity. Consistency without unbiasedness is the general rule for dynamic models, and stating it correctly is a standard interview question.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>An AR(2) has \(\varphi_1=0.6\) and \(\varphi_2=0.2\), with \(\sigma^{2}=1\). (a) Check stationarity with the triangle conditions. (b) Compute \(\rho_1\) and \(\rho_2\). (c) A second series has sample autocorrelations \(\hat\rho_1=0.5\), \(\hat\rho_2=0.4\); compute the Yule–Walker estimates \(\hat\varphi_1,\hat\varphi_2\). (d) Would a pure AR(1) have been adequate for the second series?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\varphi_1+\varphi_2=0.8&lt;1\) ✓; \(\varphi_2-\varphi_1=-0.4&lt;1\) ✓; \(|\varphi_2|=0.2&lt;1\) ✓. Stationary.</p>
+<p>(b) \(\rho_1=\dfrac{\varphi_1}{1-\varphi_2}=\dfrac{0.6}{0.8}=0.75\); \(\rho_2=\varphi_1\rho_1+\varphi_2=0.6\times0.75+0.2=0.45+0.2=0.65\).</p>
+<p>(c) \(1-\hat\rho_1^{2}=1-0.25=0.75\). \(\hat\varphi_1=\dfrac{0.5(1-0.4)}{0.75}=\dfrac{0.3}{0.75}=0.4\); \(\hat\varphi_2=\dfrac{0.4-0.25}{0.75}=\dfrac{0.15}{0.75}=0.2\).</p>
+<p>(d) No. An AR(1) with \(\rho_1=0.5\) implies \(\rho_2=0.25\), but the sample shows 0.40. The excess, \(0.40-0.25=0.15\), is exactly the numerator of \(\hat\varphi_2\), and a second lag with coefficient 0.2 is what closes the gap. Whether 0.2 is <em>significantly</em> different from zero depends on the sample size: the approximate standard error of \(\phi_{22}\) under an AR(1) null is \(1/\sqrt{T}\), so with \(T=100\) it is 0.1 and the estimate is about two standard errors from zero.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Choosing \(p\) and \(q\): information criteria computed by hand</h2>
+<p>Adding a lag can never increase the residual sum of squares, so fit alone always favours the largest model. Information criteria add a price per parameter. Both of the standard ones start from the same Gaussian likelihood.</p>
+<p><strong>Where the formula comes from.</strong> For \(n\) observations with independent normal errors of variance \(\sigma^{2}\), the log-likelihood at its maximum, with \(\hat\sigma^{2}=\mathrm{RSS}/n\), is</p>
+$$\ln L=-\frac{n}{2}\ln(2\pi)-\frac{n}{2}\ln\hat\sigma^{2}-\frac{n}{2},$$
+<p>so \(-2\ln L=n\ln(2\pi)+n\ln\hat\sigma^{2}+n\). The first and third terms are the same for every candidate fitted to the same \(n\) observations, so they can be dropped when ranking. What remains is</p>
+$$\mathrm{AIC}=n\ln\hat\sigma^{2}+2k,\qquad \mathrm{BIC}=n\ln\hat\sigma^{2}+k\ln n .$$
+<p>Two cautions that cost marks. The two criteria differ only in the penalty per parameter — 2 against \(\ln n\) — so BIC penalises more heavily whenever \(n&gt;e^{2}\approx7.39\), which is always. And the value of \(k\) must follow one convention throughout: adding a constant to every model's \(k\) shifts every score by the same amount and leaves the ranking unchanged, but mixing conventions between models is a genuine error. The convention used here counts the intercept, the ARMA parameters and \(\sigma^{2}\).</p>
+<p><strong>Worked comparison.</strong> Three models are fitted to the same \(n=200\) observations, all starting from the same date so the samples are comparable:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Model</th><th>RSS</th><th>\(\hat\sigma^{2}=\mathrm{RSS}/n\)</th><th>\(k\)</th><th>\(n\ln\hat\sigma^{2}\)</th><th>AIC</th><th>BIC</th></tr></thead>
+<tbody>
+<tr><td>AR(1)</td><td>204.0</td><td>1.020</td><td>3</td><td>3.960525</td><td>9.960525</td><td>19.855478</td></tr>
+<tr><td>AR(2)</td><td>200.0</td><td>1.000</td><td>4</td><td>0.000000</td><td><strong>8.000000</strong></td><td>21.193269</td></tr>
+<tr><td>AR(3)</td><td>199.0</td><td>0.995</td><td>5</td><td>−1.002508</td><td>8.997492</td><td>25.489078</td></tr>
+</tbody>
+</table>
+</div>
+<p>The arithmetic, line by line. For AR(1): \(\hat\sigma^{2}=204/200=1.02\), \(\ln 1.02=0.019803\), \(200\times0.019803=3.960525\); \(\mathrm{AIC}=3.960525+2\times3=9.960525\); with \(\ln 200=5.298317\), \(\mathrm{BIC}=3.960525+3\times5.298317=3.960525+15.894952=19.855478\). For AR(2): \(\hat\sigma^{2}=1\) exactly, \(\ln 1=0\); \(\mathrm{AIC}=0+8=8.000000\); \(\mathrm{BIC}=0+4\times5.298317=21.193269\). For AR(3): \(\hat\sigma^{2}=0.995\), \(\ln 0.995=-0.005013\), \(200\times(-0.005013)=-1.002508\); \(\mathrm{AIC}=-1.002508+10=8.997492\); \(\mathrm{BIC}=-1.002508+5\times5.298317=-1.002508+26.491587=25.489078\).</p>
+<p><strong>The verdicts disagree, and the disagreement is the lesson.</strong> AIC ranks AR(2) best at 8.000, then AR(3) at 8.997, then AR(1) at 9.961. BIC ranks AR(1) best at 19.855, then AR(2) at 21.193, then AR(3) at 25.489. The heavier BIC penalty — \(5.298\) per parameter against AIC's 2 — is enough to overturn the ordering entirely.</p>
+<p>Which is right depends on what you want. BIC is <em>consistent</em>: if the true model is in the candidate set and is finite-dimensional, BIC selects it with probability tending to 1. AIC is not consistent — it retains a positive probability of over-fitting however large the sample — but it is <em>efficient</em> for prediction, targeting the model with the smallest expected forecast error when the truth is not in the candidate set at all, which for economic data is the realistic case. The usual practice is to report both, prefer the smaller model when they disagree, and let out-of-sample performance settle it. Note also the AIC gap between AR(2) and AR(3): \(8.997-8.000=0.997\), under the conventional threshold of about 2 units, so those two models are not distinguishable by this evidence and the parsimonious one wins on principle rather than on score.</p>
+<p>One more caution. The criteria compare models fitted to the <em>same</em> data. If AR(3) drops one more initial observation than AR(1), its \(n\) differs and the comparison is void — a silent and common error, which is why step 3 of the method fixes a common estimation window before anything is fitted.</p>
+
+<h2>Diagnosing the residuals: the Ljung–Box test</h2>
+<p>A fitted model claims to have extracted all the linear structure. The test of that claim is whether the residuals look like white noise. Eyeballing the residual correlogram against Bartlett bands is the first check; the Ljung–Box statistic makes it a joint test across many lags at once, which matters because with 20 lags plotted, one excursion beyond a 5% band is expected by chance.</p>
+<p><strong>The statistic.</strong> With residual autocorrelations \(\hat r_k\) and effective sample size \(n\),</p>
+$$Q(m)=n(n+2)\sum_{k=1}^{m}\frac{\hat r_k^{2}}{n-k} .$$
+<p>Under the null of no remaining autocorrelation, \(Q(m)\) is approximately \(\chi^{2}\) with \(m-p-q\) degrees of freedom: the subtraction accounts for the parameters already fitted, without which the test would reject far too often. Large \(Q\) means the residuals still carry structure. (The simpler Box–Pierce statistic drops the \(n(n+2)/(n-k)\) weighting; Ljung–Box has better small-sample behaviour and is the one to use.)</p>
+<p><strong>Worked computation.</strong> An AR(1) is fitted to \(n=100\) observations and the first five residual autocorrelations are \(0.18,\ -0.05,\ 0.09,\ 0.02,\ -0.11\). Take \(m=5\).</p>
+<p>Compute each term \(\hat r_k^{2}/(n-k)\):</p>
+$$\frac{0.18^{2}}{99}=\frac{0.0324}{99}=0.000327273,\qquad \frac{(-0.05)^{2}}{98}=\frac{0.0025}{98}=0.000025510,\qquad \frac{0.09^{2}}{97}=\frac{0.0081}{97}=0.000083505,$$
+$$\frac{0.02^{2}}{96}=\frac{0.0004}{96}=0.000004167,\qquad \frac{(-0.11)^{2}}{95}=\frac{0.0121}{95}=0.000127368 .$$
+<p>The sum is \(0.000567823\). Multiply by \(n(n+2)=100\times102=10{,}200\):</p>
+$$Q(5)=10{,}200\times0.000567823=5.791796 .$$
+<p>Degrees of freedom: \(m-p-q=5-1-0=4\). The 5% critical value of \(\chi^{2}_{4}\) is \(9.487729\) and the p-value is \(0.215246\). Since \(5.79&lt;9.49\), the null is not rejected: the residuals are consistent with white noise, and the AR(1) has done its job. Had the lag-1 residual autocorrelation been \(0.40\) instead of \(0.18\), that single term would contribute \(0.16/99=0.001616\), pushing \(Q\) to roughly \(10{,}200\times0.001857=18.94\) and rejecting decisively — and the location of the offending spike would say which lag to add.</p>
+<p><strong>How to use a rejection.</strong> A significant \(Q\) is a direction, not a verdict. Look at <em>which</em> residual autocorrelations are large. A spike at lag 1 says add an AR or MA term at lag 1. A spike at lag 12 in monthly data says the series is seasonal. A pattern of alternating signs says the order is wrong in a way a single extra lag will not fix. And a residual correlogram that is clean while the correlogram of the <em>squared</em> residuals is not says the mean equation is fine and the variance equation is missing — the ARCH structure of <a href="lesson-01-time-series-foundations.html">lesson 1</a>, and the reason financial applications fit a volatility model on top of an ARMA mean.</p>
+</div>
+
+<h2>Applied EFDS example — monthly inflation, and the volatility proxy</h2>
+<p><strong>The macro application.</strong> Monthly inflation is the canonical ARMA target. It is a rate of change, so it is a plausible I(0) candidate; it is persistent, because price setting is staggered and expectations adjust slowly; and its forecast is an input to a policy rule. The lab below runs the full loop on a simulated stand-in for a monthly inflation rate — 480 observations, mean 2.5% a year, generated by an AR(2) with \(\varphi_1=0.5\), \(\varphi_2=0.35\) and shock standard deviation 0.35 — because a simulation is the only setting in which the answer is known and the method can be audited.</p>
+<p>The loop delivers what it should. The ACF decays from \(+0.745\) and the PACF has values \(+0.745,\ +0.303\) then \(+0.049,\ -0.071\) against a band of \(\pm0.0895\): an autoregressive signature with an edge at lag 2. Both AIC and BIC then select ARMA(2,0) from a grid of twelve candidates. The estimates are \(\hat c=+0.4184\), \(\hat\varphi_1=+0.5206\), \(\hat\varphi_2=+0.3031\) against truths of \(0.375\), \(0.5\) and \(0.35\), implying a long-run mean \(\hat c/(1-\hat\varphi_1-\hat\varphi_2)=2.3731\)% against the true 2.5%. The residual correlogram is inside the band at every one of the first six lags and \(Q(12)=14.122\) on 10 degrees of freedom gives \(p=0.1675\): nothing left to model. Translated into a sentence, the fitted model has a dominant inverse root of \(0.869280\) and therefore a shock half-life of \(\ln(0.5)/\ln(0.869280)=4.95\) months, against \(6.08\) months implied by the true parameters — a 19% understatement of persistence from a sample of 480, which is a fair measure of how hard persistence is to pin down.</p>
+<p><strong>What the same loop does on half the data.</strong> Repeated on the first 240 observations — twenty years of monthly data, a perfectly normal applied sample — AIC selects ARMA(2,2) and BIC selects ARMA(1,1). Neither recovers the truth. Nothing has gone wrong with the code; the information in 240 observations of a persistent series is not sufficient to separate models that imply nearly the same autocovariance function. Three habits follow. Report the selected order as a choice, not a discovery. Check that the substantive conclusion — the implied persistence, the half-life, the forecast — is similar across the top two or three candidates, because if it is not, the conclusion is being driven by the selection step. And settle disputes out of sample, which is the whole design of <a href="lesson-05-forecasting-evaluation.html">lesson 5</a>.</p>
+<p><strong>The finance application: a volatility proxy.</strong> Fitting an ARMA model to daily returns typically finds almost nothing, and that finding is correct — <a href="lesson-01-time-series-foundations.html">lesson 1</a> showed returns behaving as white noise to four decimal places. Fitting the same machinery to <em>squared</em> or <em>absolute</em> returns finds strong, slowly decaying structure, because volatility clusters. The bridge is algebraic: an ARCH(1) rearranges to \(y_t^{2}=\omega+\alpha y_{t-1}^{2}+v_t\), an AR(1) in the squares, and the workhorse GARCH(1,1) rearranges to \(y_t^{2}=\omega+(\alpha+\beta)y_{t-1}^{2}+v_t-\beta v_{t-1}\), which is an ARMA(1,1) in the squares. So a GARCH model is an ARMA model in disguise, and everything in this lesson — identification from the ACF and PACF, information criteria, Ljung–Box on the residuals — transfers directly, with \(\alpha+\beta\) playing the role of \(\varphi\) and typically estimated close to 0.98 on daily equity data, implying a shock half-life of \(\ln(0.5)/\ln(0.98)=34.3\) days. That single number is why a turbulent week changes a risk model's output for more than a month, and it is a standard answer to "why does your VaR stay elevated after the crisis has passed?".</p>
+<p><strong>The reporting discipline.</strong> Whatever the series, translate the fitted parameters into sentences. "\(\hat\varphi_1=0.52\), \(\hat\varphi_2=0.30\)" says little; "inflation reverts to a long-run mean of about 2.4% a year, with roughly half of any shock gone within five months" says what the model claims, and invites the reader to disagree with something meaningful.</p>
+
+<div class="full-only">
+<h2>Python lab — identify, estimate, select, diagnose</h2>
+<p>The lab codes the whole Box–Jenkins loop from its definitions: the sample ACF and PACF, a simulator for any ARMA, a conditional-sum-of-squares estimator constrained to the stationary and invertible region, information criteria on a common sample, and the Ljung–Box statistic. The three blocks run in the order shown and share their variables — block 2 uses <code>rng</code>, <code>acf</code>, <code>simulate</code> and the <code>series</code> dictionary from block 1, and block 3 uses the estimator defined in block 2. Every figure shown is the real output of the code as written (NumPy 2.5, SciPy 1.18). The <code>statsmodels</code> library, which supplies <code>ARIMA</code>, <code>acf</code> and <code>acorr_ljungbox</code> in professional work, is not installed in this environment, so no output on this page comes from it; the estimators here are the textbook ones coded directly, which is the better way to meet them for the first time in any case.</p>
+<p><strong>Block 1 — the three signatures.</strong> Four thousand observations of an AR(2), an MA(2) and an ARMA(1,1), with their sample ACFs and PACFs printed next to the population values.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(20260214)
+T = 4000
+
+def acf(y, K):
+    d = y - y.mean(); g0 = (d * d).sum() / y.size
+    return np.array([(d[k:] * d[:-k]).sum() / y.size / g0 for k in range(1, K + 1)])
+
+def pacf(rho):
+    K = rho.size; phi = np.zeros((K + 1, K + 1)); out = np.zeros(K)
+    phi[1, 1] = rho[0]; out[0] = rho[0]
+    for k in range(2, K + 1):
+        num = rho[k-1] - sum(phi[k-1, j] * rho[k-j-1] for j in range(1, k))
+        den = 1.0 - sum(phi[k-1, j] * rho[j-1] for j in range(1, k))
+        phi[k, k] = num / den
+        for j in range(1, k):
+            phi[k, j] = phi[k-1, j] - phi[k, k] * phi[k-1, k-j]
+        out[k-1] = phi[k, k]
+    return out
+
+def simulate(c, phis, thetas, n, sd=1.0, burn=500):
+    p, q = len(phis), len(thetas)
+    e = rng.standard_normal(n + burn) * sd
+    y = np.zeros(n + burn)
+    for t in range(max(p, q), n + burn):
+        y[t] = c + sum(phis[i] * y[t-1-i] for i in range(p)) \
+                 + e[t] + sum(thetas[j] * e[t-1-j] for j in range(q))
+    return y[burn:]
+
+series = {
+    "AR(2) 0.5, 0.3": simulate(0.0, [0.5, 0.3], [], T),
+    "MA(2) 0.6, 0.3": simulate(0.0, [], [0.6, 0.3], T),
+    "ARMA(1,1) 0.7, 0.4": simulate(0.0, [0.7], [0.4], T),
+}
+band = 1.96 / np.sqrt(T)
+print(f"T = {T},  Bartlett band +/-{band:.4f}\n")
+for name, y in series.items():
+    r = acf(y, 6); pc = pacf(r)
+    print(name)
+    print("   ACF :", "  ".join(f"{v:+.3f}" for v in r))
+    print("   PACF:", "  ".join(f"{v:+.3f}" for v in pc))
+
+print("\ntheory check (population values)")
+print(f"   AR(2)     rho1 = phi1/(1-phi2) = {0.5/0.7:.4f}, rho2 = phi2 + phi1*rho1 = {0.3 + 0.5*(0.5/0.7):.4f}")
+print(f"   MA(2)     rho1 = (th1+th1*th2)/(1+th1^2+th2^2) = {(0.6+0.6*0.3)/(1+0.36+0.09):.4f}, rho2 = th2/(...) = {0.3/1.45:.4f}")
+r1_arma = (1 + 0.7*0.4) * (0.7 + 0.4) / (1 + 2*0.7*0.4 + 0.4**2)
+print(f"   ARMA(1,1) rho1 = {r1_arma:.4f}, rho2 = phi*rho1 = {0.7*r1_arma:.4f}")</code></pre>
+<pre class="expected-output">T = 4000,  Bartlett band +/-0.0310
+
+AR(2) 0.5, 0.3
+   ACF : +0.719  +0.672  +0.568  +0.496  +0.432  +0.391
+   PACF: +0.719  +0.321  +0.021  -0.003  +0.008  +0.036
+MA(2) 0.6, 0.3
+   ACF : +0.528  +0.211  +0.005  +0.009  +0.004  -0.000
+   PACF: +0.528  -0.093  -0.095  +0.090  -0.025  -0.015
+ARMA(1,1) 0.7, 0.4
+   ACF : +0.823  +0.578  +0.402  +0.290  +0.220  +0.177
+   PACF: +0.823  -0.308  +0.114  -0.005  +0.020  +0.024
+
+theory check (population values)
+   AR(2)     rho1 = phi1/(1-phi2) = 0.7143, rho2 = phi2 + phi1*rho1 = 0.6571
+   MA(2)     rho1 = (th1+th1*th2)/(1+th1^2+th2^2) = 0.5379, rho2 = th2/(...) = 0.2069
+   ARMA(1,1) rho1 = 0.8186, rho2 = phi*rho1 = 0.5730</pre>
+<p>The three signatures are exactly as the table promises. The AR(2)'s PACF has an edge at lag 2 (\(+0.719,\ +0.321\), then \(+0.021\) and below, all inside the \(\pm0.0310\) band). The MA(2)'s ACF has an edge at lag 2 (\(+0.528,\ +0.211\), then \(+0.005\)), while its PACF decays with alternating signs. The ARMA(1,1) has neither edge. Sample values sit close to the population ones — \(+0.719\) against \(0.7143\), \(+0.528\) against \(0.5379\), \(+0.823\) against \(0.8186\) — which is the check that the simulator and the estimators agree with the algebra.</p>
+<p><strong>Block 2 — three estimators, and what a misspecified model leaves behind.</strong> Yule–Walker in closed form, ordinary least squares, and conditional sum of squares for the mixed model. The last part deliberately fits an AR(1) to ARMA(1,1) data to show the diagnostic working.</p>
+<pre><code># Continues from the block above: rng, acf, pacf and simulate are defined.
+from scipy.optimize import minimize
+
+def outside_unit_circle(coeffs):
+    """True if every root of 1 - c1 z - c2 z^2 - ... lies at least 1% outside the unit circle."""
+    if coeffs.size == 0:
+        return True
+    return np.all(np.abs(np.roots(np.r_[-coeffs[::-1], 1.0])) &gt; 1.01)
+
+def css_residuals(params, y, p, q, start):
+    """Conditional-sum-of-squares residuals: pre-sample shocks set to zero."""
+    c = params[0]; phis = params[1:1+p]; thetas = params[1+p:]
+    e = np.zeros(y.size)
+    for t in range(start, y.size):
+        pred = c + sum(phis[i] * y[t-1-i] for i in range(p)) \
+                 + sum(thetas[j] * e[t-1-j] for j in range(q))
+        e[t] = y[t] - pred
+    return e[start:]
+
+def fit_arma(y, p, q, start):
+    """Estimate an ARMA(p,q) by minimising the conditional sum of squares,
+       constrained to the stationary and invertible region."""
+    def obj(b):
+        if not (outside_unit_circle(b[1:1+p]) and outside_unit_circle(-b[1+p:])):
+            return 1e12                      # refuse non-stationary or non-invertible points
+        return (css_residuals(b, y, p, q, start) ** 2).sum()
+    x0 = np.zeros(1 + p + q); x0[0] = y.mean() * 0.5
+    res = minimize(obj, x0, method="Nelder-Mead",
+                   options={"maxiter": 20000, "xatol": 1e-9, "fatol": 1e-9})
+    n = y.size - start
+    return res.x, res.fun, res.fun / n        # parameters, RSS, sigma-hat^2
+
+yar2 = series["AR(2) 0.5, 0.3"]
+
+# (a) Yule-Walker from the sample ACF, in closed form
+r = acf(yar2, 2); r1, r2 = r[0], r[1]
+phi1_yw = r1 * (1 - r2) / (1 - r1**2)
+phi2_yw = (r2 - r1**2) / (1 - r1**2)
+print(f"Yule-Walker  : phi1 = {phi1_yw:.4f}, phi2 = {phi2_yw:.4f}   (true 0.5000, 0.3000)")
+
+# (b) OLS of y_t on (1, y_{t-1}, y_{t-2})
+X = np.column_stack([np.ones(T-2), yar2[1:-1], yar2[:-2]])
+b_ols = np.linalg.lstsq(X, yar2[2:], rcond=None)[0]
+print(f"OLS          : phi1 = {b_ols[1]:.4f}, phi2 = {b_ols[2]:.4f}, c = {b_ols[0]:+.4f}")
+
+# (c) conditional sum of squares on the ARMA(1,1) series
+yarma = series["ARMA(1,1) 0.7, 0.4"]
+pars, rss, s2 = fit_arma(yarma, 1, 1, start=4)
+print(f"CSS ARMA(1,1): phi = {pars[1]:.4f}, theta = {pars[2]:.4f}, c = {pars[0]:+.4f}   (true 0.7000, 0.4000, 0.0000)")
+print(f"               RSS = {rss:.2f}, sigma-hat^2 = {s2:.4f}   (true 1.0000)")
+
+# (d) fitting the WRONG model to the same data, and reading its residuals
+pars_ar1, rss_ar1, s2_ar1 = fit_arma(yarma, 1, 0, start=4)
+e_ar1 = css_residuals(pars_ar1, yarma, 1, 0, 4)
+print(f"CSS AR(1) on the same data: phi = {pars_ar1[1]:.4f}, sigma-hat^2 = {s2_ar1:.4f}")
+print(f"   residual ACF at lags 1-3: " + "  ".join(f"{v:+.4f}" for v in acf(e_ar1, 3)))</code></pre>
+<pre class="expected-output">Yule-Walker  : phi1 = 0.4884, phi2 = 0.3208   (true 0.5000, 0.3000)
+OLS          : phi1 = 0.4888, phi2 = 0.3205, c = +0.0087
+CSS ARMA(1,1): phi = 0.7112, theta = 0.3917, c = +0.0241   (true 0.7000, 0.4000, 0.0000)
+               RSS = 4066.90, sigma-hat^2 = 1.0177   (true 1.0000)
+CSS AR(1) on the same data: phi = 0.8228, sigma-hat^2 = 1.1371
+   residual ACF at lags 1-3: +0.2533  -0.1202  -0.1250</pre>
+<p>Yule–Walker and least squares agree to three decimal places (0.4884 against 0.4888; 0.3208 against 0.3205), which is the asymptotic equivalence made concrete. The conditional-sum-of-squares routine recovers the ARMA(1,1) parameters to within \(0.011\) and \(0.008\) of the truth. And the misspecified AR(1) is caught by exactly the diagnostic the loop prescribes: it reports \(\hat\varphi=0.8228\), which is close to the ARMA's \(\rho_1=0.8186\) rather than to its \(\varphi=0.7\), it has a residual variance 12% larger than the correct model's, and its residual autocorrelation at lag 1 is \(+0.2533\) — far outside the \(\pm0.0310\) band, announcing that a moving-average term is missing.</p>
+<p><strong>Block 3 — the full loop on a monthly series, twice.</strong> Forty years of monthly data, then the same exercise on the first twenty years.</p>
+<pre><code># Continues from the blocks above.
+from scipy import stats
+
+# A stand-in for a monthly inflation rate (% a year): AR(2), mean 2.5, shock sd 0.35,
+# 40 years of monthly observations.
+infl = simulate(0.375, [0.5, 0.35], [], 480, sd=0.35)
+START = 3                       # every candidate model uses the SAME effective sample
+print(f"simulated monthly series: T = {infl.size}, mean = {infl.mean():.4f} "
+      f"(true 2.5000), sd = {infl.std(ddof=1):.4f}")
+r = acf(infl, 8); pc = pacf(r)
+print("ACF :", "  ".join(f"{v:+.3f}" for v in r))
+print("PACF:", "  ".join(f"{v:+.3f}" for v in pc))
+print(f"Bartlett band +/-{1.96/np.sqrt(infl.size):.4f}")
+
+def select(y, show=False):
+    """Fit every ARMA(p,q) with p&lt;=3, q&lt;=2 and score it by AIC and BIC."""
+    n = y.size - START
+    out = {}
+    for p in range(0, 4):
+        for q in range(0, 3):
+            pars, rss, s2 = fit_arma(y, p, q, START)
+            k = 1 + p + q + 1                       # c, the ARMA parameters, and sigma^2
+            out[(p, q)] = (pars, s2, n*np.log(s2) + 2*k, n*np.log(s2) + k*np.log(n))
+    if show:
+        print(f"\nselection on the common effective sample n = {n}; "
+              f"k counts c, the ARMA parameters and sigma^2")
+        print(" p  q |  sigma-hat^2 |   AIC    |   BIC")
+        for key, (_, s2, a, b) in out.items():
+            print(f" {key[0]}  {key[1]} |   {s2:.5f}    | {a:8.3f} | {b:8.3f}")
+    return out
+
+table = select(infl, show=True)
+best_aic = min(table, key=lambda key: table[key][2])
+best_bic = min(table, key=lambda key: table[key][3])
+print(f"\nAIC selects ARMA{best_aic};  BIC selects ARMA{best_bic}   (truth: AR(2), i.e. (2, 0))")
+
+pars, s2 = table[best_bic][0], table[best_bic][1]
+p, q = best_bic
+e = css_residuals(pars, infl, p, q, START)
+n = infl.size - START
+re_ = acf(e, 12)
+Q = n * (n + 2) * sum(re_[k-1]**2 / (n - k) for k in range(1, 13))
+dof = 12 - p - q
+print(f"\nchosen model: c = {pars[0]:+.4f}, "
+      + ", ".join(f"phi{i+1} = {pars[1+i]:+.4f}" for i in range(p))
+      + f"   (true c = 0.3750, phi1 = 0.5000, phi2 = 0.3500)")
+print(f"implied long-run mean c/(1 - sum phi) = {pars[0]/(1-pars[1:1+p].sum()):.4f}   (true 2.5000)")
+print("residual ACF lags 1-6: " + "  ".join(f"{v:+.4f}" for v in re_[:6]))
+print(f"Ljung-Box Q(12) = {Q:.3f} on {dof} d.f., p = {1 - stats.chi2.cdf(Q, dof):.4f}")
+
+half = select(infl[:240])
+print(f"\nsame exercise on the FIRST HALF of the sample (n = {240-START}): "
+      f"AIC picks {min(half, key=lambda key: half[key][2])}, "
+      f"BIC picks {min(half, key=lambda key: half[key][3])}")</code></pre>
+<pre class="expected-output">simulated monthly series: T = 480, mean = 2.3811 (true 2.5000), sd = 0.5579
+ACF : +0.745  +0.690  +0.604  +0.504  +0.460  +0.375  +0.288  +0.256
+PACF: +0.745  +0.303  +0.049  -0.071  +0.049  -0.052  -0.098  +0.043
+Bartlett band +/-0.0895
+
+selection on the common effective sample n = 477; k counts c, the ARMA parameters and sigma^2
+ p  q |  sigma-hat^2 |   AIC    |   BIC
+ 0  0 |   0.31251    | -550.811 | -542.476
+ 0  1 |   0.20466    | -750.722 | -738.220
+ 0  2 |   0.16558    | -849.790 | -833.120
+ 1  0 |   0.13863    | -936.532 | -924.030
+ 1  1 |   0.12689    | -976.746 | -960.076
+ 1  2 |   0.12549    | -980.015 | -959.178
+ 2  0 |   0.12594    | -980.335 | -963.665
+ 2  1 |   0.12574    | -979.094 | -958.256
+ 2  2 |   0.13862    | -930.557 | -905.552
+ 3  0 |   0.12567    | -979.350 | -958.513
+ 3  1 |   0.12520    | -979.114 | -954.109
+ 3  2 |   0.12548    | -976.051 | -946.878
+
+AIC selects ARMA(2, 0);  BIC selects ARMA(2, 0)   (truth: AR(2), i.e. (2, 0))
+
+chosen model: c = +0.4184, phi1 = +0.5206, phi2 = +0.3031   (true c = 0.3750, phi1 = 0.5000, phi2 = 0.3500)
+implied long-run mean c/(1 - sum phi) = 2.3731   (true 2.5000)
+residual ACF lags 1-6: -0.0145  -0.0102  +0.0565  -0.0559  +0.0962  +0.0206
+Ljung-Box Q(12) = 14.122 on 10 d.f., p = 0.1675
+
+same exercise on the FIRST HALF of the sample (n = 237): AIC picks (2, 2), BIC picks (1, 1)</pre>
+<p>With 480 observations the loop works: identification points at an AR(2), both criteria agree, the parameters land near the truth, the residual correlogram is inside the band and \(Q(12)=14.122\) with \(p=0.1675\) leaves the white-noise null intact. With 240 observations the same code selects ARMA(2,2) by AIC and ARMA(1,1) by BIC, and the AIC winner is the near-cancellation pathology warned about above: without the \(1.01\) margin in <code>outside_unit_circle</code> the optimiser drives the moving-average root onto the unit circle, buying apparent fit with an inadmissible model. Two conclusions to carry into applied work. Model selection is a ranking device with a sampling error of its own, and it needs a sample size proportionate to the number of candidates. And a constraint that keeps the estimator inside the admissible region is not a technicality: without it, the best-scoring model can be one no forecaster should ship.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="18">import random
+
+random.seed(3)
+# An MA(1). Change theta and watch rho_1 = theta/(1+theta^2). Try 0.5, then 2.0.
+theta, T = 0.5, 4000
+e = [random.gauss(0, 1) for _ in range(T + 1)]
+y = [e[t] + theta * e[t - 1] for t in range(1, T + 1)]
+
+m = sum(y) / T
+d = [v - m for v in y]
+g0 = sum(v * v for v in d) / T
+for k in (1, 2, 3):
+    gk = sum(d[t] * d[t - k] for t in range(k, T)) / T
+    print(f"lag {k}: sample rho = {gk/g0:+.4f}")
+print(f"theory rho_1 = theta/(1+theta^2) = {theta/(1+theta**2):+.4f}, rho_k = 0 for k >= 2")
+print(f"the non-invertible twin theta = {1/theta:.2f} gives the same rho_1")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>(The runner uses the standard library only. Setting <code>theta = 2.0</code> reproduces the same lag-1 autocorrelation as <code>theta = 0.5</code> up to sampling error, which is the non-uniqueness result of the central example seen in data.)</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>An AR(1) is fitted to \(n=150\) observations; the first four residual autocorrelations are \(0.05,\ -0.03,\ 0.02,\ 0.04\). (a) Compute the Ljung–Box \(Q(4)\). (b) State the degrees of freedom and compare with the 5% critical value of \(\chi^{2}_{3}\), which is \(7.814728\). (c) What would you conclude, and what would change your mind?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) The terms \(\hat r_k^{2}/(n-k)\) are \(0.0025/149=0.000016779\), \(0.0009/148=0.000006081\), \(0.0004/147=0.000002721\) and \(0.0016/146=0.000010959\); the sum is \(0.000036540\). With \(n(n+2)=150\times152=22{,}800\), \(Q(4)=22{,}800\times0.000036540=0.833118\).</p>
+<p>(b) Degrees of freedom \(m-p-q=4-1-0=3\). Since \(0.833118&lt;7.814728\), the null of no remaining autocorrelation is not rejected; the p-value is 0.8415.</p>
+<p>(c) The AR(1) has captured the linear structure in the mean, so no further ARMA terms are warranted on this evidence. Two things would change the assessment: a large autocorrelation at a seasonal lag beyond the four examined (test more lags), or structure in the <em>squared</em> residuals, which the Ljung–Box test on the levels cannot see and which would call for a volatility model.</p>
+</div></details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Reading the ACF alone.</strong> The ACF cannot separate an AR from an ARMA, because both tail off. Identification needs the PACF alongside it: the cut-off lag in one function gives the order in the other family. Quoting "the ACF decays so it is an AR(1)" without checking that the PACF cuts off at lag 1 is the single most common identification error. <em>(mistake pattern: <code>notation-misread</code>)</em></p>
+<p><strong>Fitting an ARMA to a non-stationary series.</strong> An ACF that stays near 1 is a unit root, not a rich autoregression. The model's algebra presumes \(|\varphi|&lt;1\), the estimator will report \(\hat\varphi\) near 1 with a standard error from the wrong distribution, and the forecasts will inherit the error. Difference first. <em>(mistake pattern: <code>conditions-ignored</code>)</em></p>
+<p><strong>Comparing AIC or BIC across different samples or different \(k\) conventions.</strong> A larger \(p\) usually costs initial observations, so unless every candidate is fitted from the same start date the scores are not comparable and the criterion silently rewards whichever model threw away the hardest observations. Mixing conventions for \(k\) — counting \(\sigma^{2}\) in one model and not another — has the same effect. <em>(mistake pattern: <code>conditions-ignored</code>)</em></p>
+<p><strong>Treating the selected order as the truth.</strong> The loop above recovered the true AR(2) from 480 observations and recovered neither the truth nor a consistent answer from 240. Information criteria rank candidates under sampling noise; they do not identify a data-generating process. Report the order as a choice, check that the substantive conclusion survives the runners-up, and settle disputes out of sample. <em>(mistake pattern: <code>probability-misinterpretation</code>)</em></p>
+<p><strong>Ignoring invertibility, or over-differencing into it.</strong> Reporting \(|\hat\theta|\geq1\) means the estimate lies outside the region where the model can be inverted and forecast, and it usually signals over-differencing: differencing a stationary series produces \(\Delta y_t=\varepsilon_t-\varepsilon_{t-1}\), an MA(1) with \(\theta=-1\) exactly on the boundary. Test for a unit root before differencing rather than differencing by reflex. <em>(mistake pattern: <code>conditions-ignored</code>)</em></p>
+<p><strong>Using \(\pm1.96\) standard-normal reasoning on the Ljung–Box statistic, or forgetting its degrees of freedom.</strong> \(Q(m)\) is a \(\chi^{2}\) statistic on \(m-p-q\) degrees of freedom; using \(m\) degrees of freedom makes the test too conservative and lets a misspecified model through. And a single residual autocorrelation outside its Bartlett band, in a plot of twenty lags, is expected by chance — that is what the joint test exists to handle. <em>(mistake pattern: <code>conditions-ignored</code>)</em></p>
+<p><strong>Believing that a lagged-dependent-variable regression is unbiased.</strong> OLS on \(y_{t-1}\) is consistent but biased in finite samples, by roughly \(-(1+3\varphi)/T\) for an AR(1) with an intercept. With \(\varphi=0.8\) and \(T=100\) that is about \(-0.034\), which distorts a half-life and biases unit-root tests towards stationarity. <em>(mistake pattern: <code>conditions-ignored</code>)</em></p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The identification mistakes come from treating the ACF as the whole diagnostic, which happens because it is the plot most software puts first and because "decays therefore autoregressive" is a memorable half-truth. Two habits repair it. Always print the two functions side by side and say out loud which one has the edge before naming a model — "the PACF cuts off at 2, so AR(2)" is a sentence with a testable structure, and "the ACF looks autoregressive" is not. Then check the implied constraint: an MA(1) cannot produce \(|\rho_1|&gt;0.5\), an AR(1) implies \(\rho_2=\rho_1^{2}\), and an ARMA(1,1) implies \(\rho_k/\rho_{k-1}\) is constant for \(k\geq2\). Each of these is a one-line arithmetic test against the sample values that catches a misidentification before any estimation.</p>
+<p>The selection mistakes come from a category error: an information criterion is an estimate, with sampling variation, of a model's out-of-sample performance. The corrective is to treat differences under about 2 AIC units as no evidence, to look at the top three candidates rather than the top one, and to ask the question that actually matters — does the conclusion change? If AR(2) and ARMA(1,1) imply half-lives of 6.1 and 6.4 periods, the selection dispute is immaterial and should be reported as such. If they imply 6 and 30, the model is not identified by the data and no criterion will fix that.</p>
+<p>The <code>conditions-ignored</code> failures around stationarity and invertibility share the same self-check, which is to look at the roots rather than the coefficients. Print the roots of \(\varphi(z)\) and \(\theta(z)\) after every fit. A root of 1.02 says the model is on the edge of non-stationarity and its forecasts should not be trusted at long horizons; an MA root at 1.00 says the series has been differenced once too often; a pair of near-equal AR and MA roots says the model is over-parameterised and the extra terms are fitting the optimiser's path rather than the data. None of these is visible in a coefficient table, and all of them are visible in four numbers.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Series confirmed stationary, or differenced until it is, with the transformation recorded as the \(d\) in ARIMA(\(p,d,q\)).</li>
+<li>ACF and PACF computed together with Bartlett bands, and the signature named before any model is fitted.</li>
+<li>Two or three candidate \((p,q)\) pairs written down, starting small.</li>
+<li>A common estimation window fixed, so every candidate is scored on identical observations.</li>
+<li>Pure autoregressions estimated by OLS or Yule–Walker; anything with a moving-average term by constrained conditional sum of squares.</li>
+<li>Roots of \(\varphi(z)\) and \(\theta(z)\) inspected: all outside the unit circle, none nearly shared between the two.</li>
+<li>AIC and BIC computed with one \(k\) convention, and differences under about 2 units treated as ties.</li>
+<li>Residual correlogram plotted and Ljung–Box \(Q(m)\) compared with \(\chi^{2}_{m-p-q}\), not \(\chi^{2}_{m}\).</li>
+<li>Squared residuals checked separately, so that a missing volatility model is not mistaken for a clean fit.</li>
+<li>Parameters translated into a sentence: long-run mean \(c/(1-\sum\varphi_i)\), shock half-life, and the horizon beyond which the forecast is the mean.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Conditions / notes</th></tr></thead>
+<tbody>
+<tr><td>Lag operator</td><td>\(L^{k}y_t=y_{t-k}\); \(\Delta=1-L\)</td><td>AR(\(p\)): \(\varphi(L)y_t=c+\varepsilon_t\); MA(\(q\)): \(y_t=\mu+\theta(L)\varepsilon_t\)</td></tr>
+<tr><td>Stationarity condition</td><td>all roots of \(\varphi(z)=0\) satisfy \(|z|&gt;1\)</td><td>equivalently all inverse roots inside the unit circle; \(p=1\) gives \(|\varphi|&lt;1\)</td></tr>
+<tr><td>AR(2) triangle</td><td>\(\varphi_1+\varphi_2&lt;1\), \(\varphi_2-\varphi_1&lt;1\), \(|\varphi_2|&lt;1\)</td><td>\(\sum\varphi_i=1\) is the unit-root boundary</td></tr>
+<tr><td>AR(1) as MA(\(\infty\))</td><td>\(y_t=\mu+\sum_{j\geq0}\varphi^{j}\varepsilon_{t-j}\)</td><td>converges iff \(|\varphi|&lt;1\); \(\psi_j=\varphi^{j}\) are the impulse responses</td></tr>
+<tr><td>AR(1) moments</td><td>\(\mu=\frac{c}{1-\varphi}\), \(\gamma_0=\frac{\sigma^{2}}{1-\varphi^{2}}\), \(\rho_k=\varphi^{k}\)</td><td>derived from the MA(\(\infty\)) form, not assumed</td></tr>
+<tr><td>Shock half-life</td><td>\(h=\ln(0.5)/\ln\varphi\)</td><td>the number to quote from a fitted AR(1)</td></tr>
+<tr><td>MA(1) moments</td><td>\(\gamma_0=(1+\theta^{2})\sigma^{2}\), \(\gamma_1=\theta\sigma^{2}\), \(\rho_1=\frac{\theta}{1+\theta^{2}}\)</td><td>\(|\rho_1|\leq1/2\); \(\theta\) and \(1/\theta\) give the same ACF</td></tr>
+<tr><td>MA(\(q\)) autocovariance</td><td>\(\gamma_k=\sigma^{2}\sum_{j=0}^{q-k}\theta_j\theta_{j+k}\), \(\theta_0=1\)</td><td>zero for \(k&gt;q\) — the cut-off</td></tr>
+<tr><td>Invertibility</td><td>all roots of \(\theta(z)=0\) outside the unit circle</td><td>\(q=1\): \(|\theta|&lt;1\); \(\theta=-1\) is the over-differencing signature</td></tr>
+<tr><td>Yule–Walker</td><td>\(\rho_k=\varphi_1\rho_{k-1}+\dots+\varphi_p\rho_{k-p}\), \(k\geq1\)</td><td>AR(2): \(\rho_1=\frac{\varphi_1}{1-\varphi_2}\), \(\rho_2=\varphi_2+\varphi_1\rho_1\)</td></tr>
+<tr><td>Yule–Walker estimator, \(p=2\)</td><td>\(\hat\varphi_1=\frac{\hat\rho_1(1-\hat\rho_2)}{1-\hat\rho_1^{2}}\), \(\hat\varphi_2=\frac{\hat\rho_2-\hat\rho_1^{2}}{1-\hat\rho_1^{2}}\)</td><td>\(\hat\varphi_2=\phi_{22}\), the sample PACF at lag 2</td></tr>
+<tr><td>AR(2) variance</td><td>\(\gamma_0=\dfrac{(1-\varphi_2)\sigma^{2}}{(1+\varphi_2)[(1-\varphi_2)^{2}-\varphi_1^{2}]}\)</td><td>positive throughout the stationarity triangle</td></tr>
+<tr><td>ARMA(1,1) ACF</td><td>\(\rho_1=\frac{(1+\varphi\theta)(\varphi+\theta)}{1+2\varphi\theta+\theta^{2}}\), \(\rho_k=\varphi\rho_{k-1}\) for \(k\geq2\)</td><td>both ACF and PACF tail off</td></tr>
+<tr><td>Identification table</td><td>AR: ACF tails, PACF cuts at \(p\). MA: ACF cuts at \(q\), PACF tails. ARMA: both tail</td><td>population statements read from noisy estimates</td></tr>
+<tr><td>AIC / BIC</td><td>\(n\ln\hat\sigma^{2}+2k\) and \(n\ln\hat\sigma^{2}+k\ln n\)</td><td>same \(n\) and same \(k\) convention for every candidate; gaps under 2 are ties</td></tr>
+<tr><td>Ljung–Box</td><td>\(Q(m)=n(n+2)\sum_{k=1}^{m}\frac{\hat r_k^{2}}{n-k}\sim\chi^{2}_{m-p-q}\)</td><td>degrees of freedom net of fitted parameters</td></tr>
+<tr><td>Finite-sample AR bias</td><td>\(E[\hat\varphi]-\varphi\approx-(1+3\varphi)/T\)</td><td>consistent but biased; worst near the unit root</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>An ARMA model is a description of linear dependence in the conditional mean, and that is all it is. Three limits follow directly. It says nothing about the conditional variance, so a model with impeccable Ljung–Box diagnostics can still be useless for risk, which is why the squared residuals get their own correlogram. It says nothing about non-linear dependence, so threshold effects, regime switches and asymmetries pass through unnoticed. And it says nothing about causes: an AR(2) fitted to inflation is a statement about inflation's own history, not about monetary policy, and reading its coefficients as structural is a category error that <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a> and the multivariate topics on the <a href="../econometrics-2.html">module hub</a> take up properly.</p>
+<p>Two further caveats belong in any write-up. The model is fitted on a sample period during which the process is assumed unchanged; a policy regime change, a currency-peg break or a pandemic makes the parameters period-specific, and the honest report names the sample. And the selected order carries selection uncertainty that the reported standard errors ignore — they are computed as though \((p,q)\) had been known in advance, so a confidence interval on \(\hat\varphi_1\) understates the true uncertainty by an amount nobody usually quantifies. Presenting results for the top two or three candidates is the cheap partial remedy.</p>
+<p>Finally, on parsimony. The Wold theorem says every stationary process has an MA(\(\infty\)) representation, so any series can be fitted arbitrarily well by a long enough model. The reason to prefer a short one is not that reality is simple but that estimating many parameters from a short dependent sample produces estimates dominated by noise, and noise does not forecast. That is the whole content of the penalty term in AIC and BIC, and it is the argument to make when someone asks why you did not add more lags and be done with it.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>For the AR(1) \(y_t=1.5+0.6y_{t-1}+\varepsilon_t\) with \(\sigma^{2}=0.64\): (a) find \(\mu\), \(\gamma_0\) and \(\rho_1,\rho_2,\rho_3\); (b) write the MA(\(\infty\)) representation and state its first four impulse responses; (c) compute the half-life of a shock; (d) what fraction of the variance is contributed by the first five terms of the MA(\(\infty\)) sum?</li>
+<li>Derive the AR(1) MA(\(\infty\)) representation by back-substitution, stating at each of the three limiting steps why \(|\varphi|&lt;1\) is required, and then derive \(\gamma_k\) from the representation.</li>
+<li>An MA(2) has \(\theta_1=-0.4\), \(\theta_2=0.2\) and \(\sigma^{2}=2\). (a) Compute \(\gamma_0,\gamma_1,\gamma_2,\gamma_3\) and the corresponding autocorrelations. (b) A colleague proposes an MA(1) with \(\rho_1=-0.7\). Explain why no MA(1) can produce that value. (c) State the invertibility condition for this MA(2) and explain what would go wrong without it.</li>
+<li>An AR(2) has \(\varphi_1=0.9\) and \(\varphi_2=-0.2\), with \(\sigma^{2}=1\). (a) Verify stationarity using the triangle conditions and by solving the characteristic equation. (b) Compute \(\rho_1\), \(\rho_2\) and \(\rho_3\). (c) Compute \(\gamma_0\). (d) A second series has \(\hat\rho_1=0.7\) and \(\hat\rho_2=0.45\); compute the Yule–Walker estimates and say whether an AR(1) would have sufficed.</li>
+<li>Four models are fitted to the same \(n=300\) observations, all from a common start date, with \(k\) counting the intercept, the ARMA parameters and \(\sigma^{2}\): ARMA(0,0) with RSS 480; AR(1) with RSS 372; AR(2) with RSS 366; ARMA(1,1) with RSS 365. (a) Compute \(\hat\sigma^{2}\), AIC and BIC for each. (b) State each criterion's choice. (c) The AR(2) and ARMA(1,1) residual correlograms are both clean. Which model do you report, and why?</li>
+<li>An ARMA(1,1) with \(p=1\), \(q=1\) is fitted to \(n=250\) observations; the first six residual autocorrelations are \(0.03,\ 0.11,\ -0.02,\ 0.06,\ -0.01,\ 0.24\), and the data are monthly. (a) Compute \(Q(6)\). (b) State the degrees of freedom and test at 5% given that the critical value of \(\chi^{2}_{4}\) is \(9.487729\). (c) Interpret the pattern of the residual autocorrelations and say what you would fit next.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\mu=\dfrac{c}{1-\varphi}=\dfrac{1.5}{1-0.6}=\dfrac{1.5}{0.4}=3.75\). \(\gamma_0=\dfrac{\sigma^{2}}{1-\varphi^{2}}=\dfrac{0.64}{1-0.36}=\dfrac{0.64}{0.64}=1\). \(\rho_k=\varphi^{k}\), so \(\rho_1=0.6\), \(\rho_2=0.36\), \(\rho_3=0.216\).</p>
+<p><em>(b)</em> \(y_t=3.75+\sum_{j\geq0}0.6^{j}\varepsilon_{t-j}\). Impulse responses: \(\psi_0=1\), \(\psi_1=0.6\), \(\psi_2=0.36\), \(\psi_3=0.216\).</p>
+<p><em>(c)</em> \(h=\dfrac{\ln0.5}{\ln0.6}=\dfrac{-0.693147}{-0.510826}=1.356915\) periods, so about 1.36 periods — a much faster-forgetting series than the \(\varphi=0.8\) example in the lesson, whose half-life is 3.11.</p>
+<p><em>(d)</em> The first five terms contribute \(\sigma^{2}\sum_{j=0}^{4}\varphi^{2j}=\sigma^{2}\dfrac{1-\varphi^{10}}{1-\varphi^{2}}=\gamma_0(1-0.6^{10})\). With \(0.6^{10}=0.006047\), the fraction is \(1-0.006047=0.993953\), that is 99.40%. Fast decay means a short truncation is nearly exact — the opposite of the near-unit-root case, where truncation is dangerous.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>Back-substitution.</em> From \(y_t=c+\varphi y_{t-1}+\varepsilon_t\), substituting the equation for \(y_{t-1}\) and then for \(y_{t-2}\), and continuing \(n\) times, gives</p>
+<p>\(y_t=c\sum_{j=0}^{n-1}\varphi^{j}+\varphi^{n}y_{t-n}+\sum_{j=0}^{n-1}\varphi^{j}\varepsilon_{t-j}\).</p>
+<p><em>Three limits, one condition.</em> (i) The constant term is geometric: \(c\frac{1-\varphi^{n}}{1-\varphi}\to\frac{c}{1-\varphi}\) requires \(|\varphi|&lt;1\), since otherwise \(\varphi^{n}\) does not vanish. (ii) The carried term \(\varphi^{n}y_{t-n}\to0\) requires \(|\varphi|&lt;1\); this is the statement that the distant past is forgotten, and it fails exactly at the random walk. (iii) The shock sum converges in mean square if \(\sum_j\varphi^{2j}&lt;\infty\), again \(|\varphi|&lt;1\).</p>
+<p><em>The representation.</em> \(y_t=\mu+\sum_{j\geq0}\varphi^{j}\varepsilon_{t-j}\) with \(\mu=c/(1-\varphi)\).</p>
+<p><em>Autocovariances from it.</em> Write \(y_t-\mu=\sum_{j\geq0}\varphi^{j}\varepsilon_{t-j}\) and \(y_{t-k}-\mu=\sum_{i\geq0}\varphi^{i}\varepsilon_{t-k-i}\). The expectation of a product of two distinct shocks is zero, so only terms with \(t-j=t-k-i\), that is \(j=k+i\), survive:</p>
+<p>\(\gamma_k=E\big[(y_t-\mu)(y_{t-k}-\mu)\big]=\sigma^{2}\sum_{i\geq0}\varphi^{k+i}\varphi^{i}=\sigma^{2}\varphi^{k}\sum_{i\geq0}\varphi^{2i}=\varphi^{k}\dfrac{\sigma^{2}}{1-\varphi^{2}}\),</p>
+<p>which is \(\varphi^{k}\gamma_0\), depends on \(k\) alone, and gives \(\rho_k=\varphi^{k}\). Setting \(k=0\) recovers \(\gamma_0=\sigma^{2}/(1-\varphi^{2})\).</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> Using \(\gamma_0=(1+\theta_1^{2}+\theta_2^{2})\sigma^{2}\), \(\gamma_1=(\theta_1+\theta_1\theta_2)\sigma^{2}\), \(\gamma_2=\theta_2\sigma^{2}\), \(\gamma_3=0\), with \(\theta_1=-0.4\), \(\theta_2=0.2\), \(\sigma^{2}=2\):</p>
+<p>\(\gamma_0=(1+0.16+0.04)\times2=1.20\times2=2.4\); \(\gamma_1=(-0.4+(-0.4)(0.2))\times2=(-0.4-0.08)\times2=-0.48\times2=-0.96\); \(\gamma_2=0.2\times2=0.4\); \(\gamma_3=0\).</p>
+<p>Autocorrelations: \(\rho_1=-0.96/2.4=-0.4\); \(\rho_2=0.4/2.4=0.166667\); \(\rho_3=0\).</p>
+<p><em>(b)</em> For an MA(1), \(\rho_1=\theta/(1+\theta^{2})\). Differentiating, \(\frac{d\rho_1}{d\theta}=\frac{(1+\theta^{2})-\theta(2\theta)}{(1+\theta^{2})^{2}}=\frac{1-\theta^{2}}{(1+\theta^{2})^{2}}\), which is zero at \(\theta=\pm1\), giving extrema \(\rho_1=\pm1/2\). So \(|\rho_1|\leq0.5\) for every MA(1), and \(-0.7\) is unattainable. A sample \(\hat\rho_1\) of \(-0.7\) with \(\hat\rho_k\approx0\) beyond lag 1 therefore indicates a misspecification, not a large \(\theta\) — most often an over-differenced series, whose MA(1) representation sits at the non-invertible boundary.</p>
+<p><em>(c)</em> Invertibility requires both roots of \(\theta(z)=1-0.4z+0.2z^{2}=0\) to lie outside the unit circle. The discriminant is \((-0.4)^{2}-4(0.2)(1)=0.16-0.8=-0.64&lt;0\), so the roots are complex: \(z=\frac{0.4\pm\sqrt{-0.64}}{2(0.2)}=1\pm2i\), with modulus \(\sqrt{1+4}=\sqrt5=2.236068&gt;1\). The condition holds. Without it the representation \(\varepsilon_t=\theta(L)^{-1}(y_t-\mu)\) diverges, so the current shock cannot be recovered from observed history and the forecast recursion — which needs \(\hat\varepsilon_t\) at every step — has nothing to run on.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> Triangle: \(\varphi_1+\varphi_2=0.9-0.2=0.7&lt;1\) ✓; \(\varphi_2-\varphi_1=-0.2-0.9=-1.1&lt;1\) ✓; \(|\varphi_2|=0.2&lt;1\) ✓. Characteristic equation: \(1-0.9z+0.2z^{2}=0\), that is \(0.2z^{2}-0.9z+1=0\). Discriminant \(0.81-4(0.2)(1)=0.81-0.8=0.01\), \(\sqrt{0.01}=0.1\), so \(z=\frac{0.9\pm0.1}{0.4}\), giving \(z_1=2.5\) and \(z_2=2.0\). Both moduli exceed 1 ✓, and the inverse roots \(0.4\) and \(0.5\) are inside the unit circle.</p>
+<p><em>(b)</em> \(\rho_1=\dfrac{\varphi_1}{1-\varphi_2}=\dfrac{0.9}{1.2}=0.75\); \(\rho_2=\varphi_1\rho_1+\varphi_2=0.9\times0.75-0.2=0.675-0.2=0.475\); \(\rho_3=\varphi_1\rho_2+\varphi_2\rho_1=0.9\times0.475-0.2\times0.75=0.4275-0.15=0.2775\).</p>
+<p><em>(c)</em> \(\gamma_0=\dfrac{(1-\varphi_2)\sigma^{2}}{(1+\varphi_2)[(1-\varphi_2)^{2}-\varphi_1^{2}]}=\dfrac{1.2}{0.8\,[1.44-0.81]}=\dfrac{1.2}{0.8\times0.63}=\dfrac{1.2}{0.504}=2.380952\).</p>
+<p><em>(d)</em> \(1-\hat\rho_1^{2}=1-0.49=0.51\). \(\hat\varphi_1=\dfrac{0.7(1-0.45)}{0.51}=\dfrac{0.385}{0.51}=0.754902\); \(\hat\varphi_2=\dfrac{0.45-0.49}{0.51}=\dfrac{-0.04}{0.51}=-0.078431\). An AR(1) with \(\rho_1=0.7\) implies \(\rho_2=0.49\); the sample gives 0.45, a shortfall of only 0.04, and the resulting \(\hat\varphi_2\) is small and negative. With, say, \(T=200\) the approximate standard error of \(\phi_{22}\) is \(1/\sqrt{200}=0.070711\), so \(-0.0784\) is about 1.1 standard errors from zero: an AR(1) would very likely suffice, and BIC would say so.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> \(\hat\sigma^{2}=\mathrm{RSS}/300\), \(\ln 300=5.703782\), and \(k=1+p+q+1\) throughout.</p>
+<p>Line by line for the AR(1) row: \(\hat\sigma^{2}=372/300=1.24\); \(\ln 1.24=0.215111\); \(300\times0.215111=64.5334\); \(k=3\), so \(\mathrm{AIC}=64.5334+6=70.5334\) and \(\mathrm{BIC}=64.5334+3\times5.703782=64.5334+17.111347=81.6448\). The other rows follow identically.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Model</th><th>RSS</th><th>\(\hat\sigma^{2}\)</th><th>\(k\)</th><th>\(300\ln\hat\sigma^{2}\)</th><th>AIC</th><th>BIC</th></tr></thead>
+<tbody>
+<tr><td>ARMA(0,0)</td><td>480</td><td>1.600000</td><td>2</td><td>141.0011</td><td>145.0011</td><td>152.4087</td></tr>
+<tr><td>AR(1)</td><td>372</td><td>1.240000</td><td>3</td><td>64.5334</td><td>70.5334</td><td><strong>81.6448</strong></td></tr>
+<tr><td>AR(2)</td><td>366</td><td>1.220000</td><td>4</td><td>59.6553</td><td>67.6553</td><td>82.4704</td></tr>
+<tr><td>ARMA(1,1)</td><td>365</td><td>1.216667</td><td>4</td><td>58.8345</td><td><strong>66.8345</strong></td><td>81.6496</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>(b)</em> AIC selects <strong>ARMA(1,1)</strong> at \(66.8345\), with AR(2) second at \(67.6553\) — a gap of \(0.82\), well under the 2-unit threshold, so those two are not distinguishable by this evidence. BIC selects <strong>AR(1)</strong> at \(81.6448\), with ARMA(1,1) at \(81.6496\) essentially tied (a gap of \(0.005\)) and AR(2) third at \(82.4704\). The heavier BIC penalty — \(\ln300=5.703782\) per parameter against AIC's 2 — is what promotes the smaller model. Both criteria reject the white-noise model ARMA(0,0) by a wide margin, which is the one unambiguous conclusion here.</p>
+<p><em>(c)</em> Report the <strong>AR(1)</strong>, or present AR(1) and ARMA(1,1) side by side. Every criterion gap here is under one unit, so the evidence does not separate the candidates; both correlograms are clean, so no model is rejected on diagnostics; and the parsimony rule then applies — fewer parameters, more stable forecasts, and an interpretation a reader can check. Adding that the residual diagnostics passed, and that the choice was made on parsimony rather than on a 0.8-unit AIC difference, is the honest write-up.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> With \(n=250\), the terms \(\hat r_k^{2}/(n-k)\) are:</p>
+<p>\(0.03^{2}/249=0.0009/249=0.000003614\); \(0.11^{2}/248=0.0121/248=0.000048790\); \((-0.02)^{2}/247=0.0004/247=0.000001619\); \(0.06^{2}/246=0.0036/246=0.000014634\); \((-0.01)^{2}/245=0.0001/245=0.000000408\); \(0.24^{2}/244=0.0576/244=0.000236066\).</p>
+<p>The sum is \(0.000305132\). With \(n(n+2)=250\times252=63{,}000\),</p>
+<p>\(Q(6)=63{,}000\times0.000305132=19.223\).</p>
+<p><em>(b)</em> Degrees of freedom \(m-p-q=6-1-1=4\). Since \(19.223&gt;9.487729\), reject the null at the 5% level: the residuals still contain autocorrelation. (The p-value is \(0.0007\).)</p>
+<p><em>(c)</em> The rejection is driven almost entirely by lag 6: that single term contributes \(63{,}000\times0.000236066=14.87\) of the total 19.22, so removing it would leave \(Q\approx4.35\) on the remaining lags, comfortably inside the critical value. A large isolated spike at lag 6 in monthly data points to a half-yearly seasonal pattern rather than to a missing ordinary lag. The next model to fit is therefore a seasonal term at lag 6 — in Box–Jenkins notation an ARMA(1,1) with a seasonal MA or AR component at period 6 — rather than an ARMA(2,1) or ARMA(1,2), both of which add a short lag that the evidence does not call for. Extending the test to \(m=12\) and looking for a companion spike at lag 12 would confirm the diagnosis.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-2" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-2-l02-check",
+  "title": "Confidence check: AR, MA, ARMA and model selection",
+  "questions": [
+    { "type": "numeric",
+      "q": "An MA(1) is \\(y_t = \\mu + \\varepsilon_t + 0.8\\,\\varepsilon_{t-1}\\). Compute its lag-1 autocorrelation \\(\\rho_1\\) to four decimal places.",
+      "answer": 0.4878, "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\gamma_0=(1+\\theta^2)\\sigma^2=1.64\\sigma^2\\) and \\(\\gamma_1=\\theta\\sigma^2=0.8\\sigma^2\\), so \\(\\rho_1=0.8/1.64=0.487805\\). Answering 0.8 confuses \\(\\theta\\) with \\(\\rho_1\\) — an easy slip because for an AR(1) the parameter IS the lag-1 autocorrelation, but for an MA(1) it is not. Note also that \\(\\rho_1=\\theta/(1+\\theta^2)\\) is maximised at \\(\\theta=1\\) with value 0.5, so no MA(1) can have \\(|\\rho_1|>0.5\\)." },
+    { "type": "mc",
+      "q": "A sample correlogram shows an ACF of \\(+0.53,\\ +0.21,\\ +0.01,\\ +0.00\\) and a PACF of \\(+0.53,\\ -0.09,\\ -0.10,\\ +0.09\\), against a Bartlett band of \\(\\pm0.03\\). Which model does this identify?",
+      "choices": ["AR(2), because the ACF has two large values",
+                  "MA(2), because the ACF cuts off after lag 2 while the PACF tails off",
+                  "ARMA(1,1), because both functions are non-zero at lag 1",
+                  "A random walk, because the first autocorrelation is positive"],
+      "answer": 1,
+      "patterns": ["notation-misread", null, "notation-misread", "conditions-ignored"],
+      "explain": "The identification rule reads the two functions together. An MA(q) has \\(\\gamma_k=0\\) for \\(k>q\\) by construction, since \\(y_t\\) and \\(y_{t-k}\\) then share no shocks — so its ACF has a cliff at lag q, here lag 2. Its PACF does not cut off: an invertible MA(1) is an AR(\\(\\infty\\)) with weights \\(-(-\\theta)^j\\), so the partial autocorrelations decay with alternating signs, exactly the \\(-0.09, -0.10, +0.09\\) pattern shown. An AR(2) would show the reverse (decaying ACF, PACF cutting off at lag 2), an ARMA(1,1) would show neither cut-off, and a random walk would have an ACF near 1 at every lag." },
+    { "type": "numeric",
+      "q": "A stationary AR(2) has sample autocorrelations \\(\\hat\\rho_1 = 0.6\\) and \\(\\hat\\rho_2 = 0.5\\). Compute the Yule-Walker estimate \\(\\hat\\varphi_2\\).",
+      "answer": 0.21875, "tolerance": 0.002,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\hat\\varphi_2 = \\dfrac{\\hat\\rho_2 - \\hat\\rho_1^2}{1-\\hat\\rho_1^2} = \\dfrac{0.5-0.36}{1-0.36} = \\dfrac{0.14}{0.64} = 0.21875\\). (The companion estimate is \\(\\hat\\varphi_1 = \\hat\\rho_1(1-\\hat\\rho_2)/(1-\\hat\\rho_1^2) = 0.3/0.64 = 0.46875\\), and the two sum to 0.6875, inside the stationarity triangle.) The numerator says the second lag earns its coefficient only in so far as \\(\\hat\\rho_2\\) exceeds the \\(\\hat\\rho_1^2\\) that a pure AR(1) would already imply — which is why \\(\\hat\\varphi_2\\) and the sample PACF at lag 2 are the same number." },
+    { "type": "mc",
+      "q": "The MA(1) processes \\(y_t=\\varepsilon_t+0.5\\varepsilon_{t-1}\\) with \\(\\sigma^2=4\\) and \\(y_t=\\eta_t+2\\eta_{t-1}\\) with \\(\\sigma^2_\\eta=1\\) both have \\(\\gamma_0=5\\), \\(\\gamma_1=2\\) and \\(\\gamma_k=0\\) beyond. Which is reported, and why?",
+      "choices": ["The \\(\\theta=2\\) version, because a larger coefficient fits better",
+                  "The \\(\\theta=0.5\\) version, because it is invertible: only \\(|\\theta|<1\\) gives a convergent AR(\\(\\infty\\)) representation, so only it lets the current shock be recovered from observed history and forecast from",
+                  "Either — the choice makes no difference to any calculation",
+                  "Neither: the ambiguity means the data cannot be modelled"],
+      "answer": 1,
+      "patterns": ["notation-misread", null, "conditions-ignored", "probability-misinterpretation"],
+      "explain": "The two have identical second moments, so no sample distinguishes them: the likelihood is the same. Invertibility is the convention that selects one. Inverting \\(y_t=(1+\\theta L)\\varepsilon_t\\) gives \\(\\varepsilon_t=\\sum_{j\\ge0}(-\\theta)^j y_{t-j}\\), which converges only for \\(|\\theta|<1\\); with \\(\\theta=2\\) the weights \\((-2)^j\\) explode and the current shock cannot be reconstructed, so the forecast recursion has nothing to run on. Estimation routines therefore constrain the search to the invertible region, and \\(|\\hat\\theta|\\) at or above 1 is a warning sign — most often of over-differencing, which produces \\(\\theta=-1\\) exactly." },
+    { "type": "mc",
+      "q": "Two models are fitted to the same \\(n=200\\) observations: AR(1) with \\(\\hat\\sigma^2=1.02\\) and \\(k=3\\); AR(2) with \\(\\hat\\sigma^2=1.00\\) and \\(k=4\\). Using \\(\\mathrm{AIC}=n\\ln\\hat\\sigma^2+2k\\) and \\(\\mathrm{BIC}=n\\ln\\hat\\sigma^2+k\\ln n\\), which does each criterion select?",
+      "choices": ["Both select AR(2), since it fits better",
+                  "AIC selects AR(2) (8.000 against 9.961); BIC selects AR(1) (19.855 against 21.193), because its penalty of \\(\\ln 200 = 5.298\\) per parameter is heavier than AIC's 2",
+                  "Both select AR(1), since it has fewer parameters",
+                  "Neither can be computed without the value of the likelihood constant"],
+      "answer": 1,
+      "patterns": ["notation-misread", null, "notation-misread", "conditions-ignored"],
+      "explain": "AR(1): \\(200\\ln 1.02 = 200\\times0.019803 = 3.960525\\), so AIC \\(= 3.960525+6 = 9.960525\\) and BIC \\(= 3.960525+3\\times5.298317 = 19.855478\\). AR(2): \\(200\\ln 1.00 = 0\\), so AIC \\(= 8.000000\\) and BIC \\(= 4\\times5.298317 = 21.193269\\). The two criteria disagree because BIC charges \\(\\ln n\\) per parameter rather than 2, and \\(\\ln n > 2\\) for any \\(n > e^2 \\approx 7.4\\). The likelihood constants \\(n\\ln(2\\pi)+n\\) are identical across models fitted to the same \\(n\\), so they cancel in every comparison and need not be computed." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"An autoregression makes today a fraction of yesterday plus news; a moving average makes today a weighted window over the last few pieces of news. If you back-substitute an AR(1) into itself you get \(y_t=\mu+\sum_j\varphi^{j}\varepsilon_{t-j}\), an infinite moving average, and the three things that have to converge — the constant, the carried-forward term \(\varphi^{n}y_{t-n}\), and the shock sum — all require \(|\varphi|&lt;1\). That is where stationarity comes from, and reading the moments off that representation gives \(\mu=c/(1-\varphi)\), \(\gamma_0=\sigma^{2}/(1-\varphi^{2})\) and \(\rho_k=\varphi^{k}\). In general the condition is that the roots of the characteristic polynomial lie outside the unit circle. Identification uses both correlograms: an AR(\(p\)) has an ACF that tails off and a PACF that cuts off at \(p\), an MA(\(q\)) has the reverse, and an ARMA has neither cut-off. Moving averages have a wrinkle — \(\theta\) and \(1/\theta\) give identical autocovariances, so the model is not identified by the data, and invertibility picks the \(|\theta|&lt;1\) version, the only one you can invert into a convergent autoregression and forecast from. Then it is the Box–Jenkins loop: identify, estimate on a common sample, score with AIC and BIC — same \(k\) convention, gaps under two units are ties — and test the residuals with Ljung–Box on \(m-p-q\) degrees of freedom. Two things I'd stress. Model selection is not truth-finding: on 480 simulated observations both criteria found the true AR(2), and on the first 240 of the same series AIC picked ARMA(2,2) and BIC picked ARMA(1,1). And OLS on a lagged dependent variable is consistent but biased in finite samples, roughly \(-(1+3\varphi)/T\), which matters most exactly where you care — near the unit root."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#inflation-forecasting">inflation forecasting project</a> is this lesson applied end to end on real UK data: identify from the correlogram, estimate two or three candidates, select with AIC and BIC on a common sample, and diagnose with Ljung–Box before a single forecast is produced. The <a href="../../../projects.html#var-engine">value-at-risk engine</a> project uses the volatility-proxy bridge above — a GARCH(1,1) is an ARMA(1,1) in squared returns, and its persistence \(\alpha+\beta\) is the number that decides how long a risk model stays elevated after a shock. The <a href="../../../projects.html#boe-rate-analysis">Bank of England rate analysis</a> project needs the half-life translation to say anything a policymaker would recognise.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-03-inference-under-dependence.html">Inference under dependence</a>, which turns the question round — instead of modelling the serial correlation, it asks what serial correlation does to the standard errors of a regression that ignores it, and how to repair them. Previous lesson: <a href="lesson-01-time-series-foundations.html">Time-series foundations: stationarity, ergodicity and dependence</a>. The <a href="../econometrics-2.html">module hub</a> holds the topic checklist, the formula sheet, the problem set and the timed assessment. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> — its autoregression chapter covers AR and ADL models, lag-length selection by information criteria and the same diagnostics, with runnable code.</li>
+<li><a href="https://ben-lambert.com/econometrics/" target="_blank" rel="noopener">Ben Lambert econometrics video courses</a> — short derivations of ARMA properties, the lag operator, invertibility and the Yule–Walker equations.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — linear stochastic processes, the Wold representation and spectral analysis, all with Python implementations that go beyond this lesson.</li>
+<li><a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED — Federal Reserve Economic Data</a> — download a monthly inflation or industrial-production series and run the loop on data nobody simulated.</li>
+<li><a href="https://aeturrell.github.io/coding-for-economists/" target="_blank" rel="noopener">Coding for Economists</a> — its time-series chapter shows the professional Python workflow for the same steps, including the library routines this page codes by hand.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-2-l02">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

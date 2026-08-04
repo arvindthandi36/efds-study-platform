@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic programming and the Bellman equation — EFDS Companion</title>
+<meta name="description" content="Sequential decisions solved backwards: the principle of optimality stated and justified, the Bellman equation derived for a finite horizon, a three-period consumption–saving problem solved by backward induction with a full table of values and policies, the continuous log-utility case with its closed-form policy, finite-horizon Markov decision processes with a two-period stochastic inventory example, infinite horizons with the contraction-mapping argument proved and value iteration verified against backward induction in Python, the curse of dimensionality counted, and American-option exercise as backward induction.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/operations-research/lesson-05-dynamic-programming-bellman" data-page-title="Dynamic programming and Bellman" data-crumbs="EFDS Year 2|year2.html;Operations Research|content/year-2/operations-research.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Dynamic programming and the Bellman equation</h1>
+
+<h2>Learning objective</h2>
+<p>Solve decision problems that unfold over time by working backwards from the end. You will state Bellman's principle of optimality and see why it is true rather than merely plausible; derive the Bellman equation for a finite-horizon problem from the definition of the value function; run backward induction on a three-period consumption–saving problem and produce a complete table of the value function and the optimal policy at every date and every wealth level; solve the continuous version with logarithmic utility and interest, obtaining a closed-form consumption rule and checking it numerically; extend to uncertainty by defining a finite-horizon Markov decision process and solving a two-period stochastic inventory problem, including the loss from behaving myopically; take the horizon to infinity, discount, prove that the Bellman operator is a contraction in the sup norm and use the contraction to bound the error of value iteration; quantify the curse of dimensionality; and price an American put by backward induction, which is the same recursion in the language of derivatives.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> The one-shot constrained optimisation of <a href="lesson-04-lagrange-kkt.html">lesson 4</a> is the tool used inside each stage of the recursion, and its sign discipline is what handles a borrowing limit or a non-negativity requirement at a single date. What is new here is that there are many dates and today's choice moves tomorrow's constraint. The module hub carries a compact two-stage shortest-path illustration; this page states the principle that licenses it, proves the contraction that extends it to an infinite horizon, and adds uncertainty.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>optimisation</strong> and applies <strong>python</strong> and <strong>quant-finance-applications</strong>. It uses the expectation machinery of <a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Probability lesson 5</a> for the stochastic version, and the algorithmic cost accounting of <a href="../../year-1/data-structures-and-algorithms.html">Data Structures and Algorithms</a> for the curse-of-dimensionality section. It is the last lesson of the Operations Research sequence and the direct prerequisite for the intertemporal-choice material in <a href="../../year-3/financial-engineering-and-stochastic-calculus.html">Financial Engineering and Stochastic Calculus</a> and for American-option pricing in <a href="../../year-3/derivatives-and-structured-products.html">Derivatives and Structured Products</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>A great many decisions cannot be optimised one at a time, because each one changes the problem faced next. How much to consume this year determines the wealth available next year. How many discount airline seats to sell in January determines how many are left when the business travellers book in March. Whether to exercise an American option today forfeits the right to exercise it tomorrow. Whether to hold inventory now determines the stock available when demand arrives. In each case the naive procedure — do whatever looks best right now — is not merely imprecise; it is a different and worse policy, and the gap can be quantified. In the inventory problem below, the myopic rule costs \(0.28\) of expected profit against an optimum of \(2.78\), a loss of a little over 10% from one wrong ordering decision.</p>
+<p>Dynamic programming is the method that gets this right, and it rests on a single idea small enough to state in one sentence: whatever you do first, what follows must be optimal for the situation it creates. That idea converts a search over whole plans — of which there are exponentially many — into a sequence of small one-period problems solved from the end backwards. In the three-period consumption problem below, backward induction fills the entire table — the best action from every wealth level at every date — in 30 one-period comparisons, while brute force evaluates 35 complete plans and answers only for the one starting wealth; the advantage grows without limit as the horizon lengthens.</p>
+<p>Three EFDS destinations run on this page. <strong>Macroeconomics</strong> at intermediate and advanced level is written in Bellman equations: the consumption–saving problem below is the household block of essentially every modern macro model, and the value function is the object that the Euler equation is derived from. <strong>Derivatives pricing</strong> uses backward induction on a lattice for every early-exercise contract, and the American put computed below shows the exercise decision emerging from a comparison the recursion makes automatically at each node. <strong>Reinforcement learning</strong>, met in <a href="../machine-learning.html">Machine Learning</a>, is dynamic programming with the transition probabilities unknown and estimated from experience; value iteration is the algorithm at its centre, and the contraction property proved here is why it converges at all.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-04-lagrange-kkt.html">Lesson 4: Lagrange, KKT and convex duality</a> — the within-period optimisation, and the treatment of a constraint that may or may not bind.</li>
+<li><a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Expectation and variance</a> — the stochastic sections take expectations over a small discrete distribution at every step.</li>
+<li><a href="../../foundation-companion/optimisation/lesson-01-one-variable-routine.html">The one-variable optimisation routine</a> — each stage of the continuous example is a one-variable maximisation solved by a first-order condition.</li>
+<li><a href="../../foundation-companion/exponents-logs/lesson-01-log-linearisation-elasticities.html">Logarithms in economics</a> — logarithmic utility is what makes the continuous example solvable in closed form.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-operations-research-l05"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Suppose you have four units of wealth and three weeks to live on it, and you enjoy each unit less the more you consume at once. Choosing a whole plan means choosing three numbers at once, and comparing every plan against every other. That is possible for four units and three weeks and hopeless for a realistic problem.</p>
+<p>Now turn the question round and ask it from the end. In the final week the answer needs no thought: consume whatever is left, because there is no later use for it. That gives a complete rule for the last week — a number for every possible wealth level you might arrive with. Step back one week. In week two you know exactly what any leftover wealth will be worth, because you have already worked out week three for every level. So the week-two decision becomes a one-week problem: enjoy something now, and add the already-computed value of what you carry forward. Solve it for every wealth level, and you have week two. Repeat once more, and you have week one — and with it, the whole plan.</p>
+<p>What makes this legitimate is Bellman's <strong>principle of optimality</strong>: no optimal plan contains a suboptimal continuation. If a plan is best overall, then from whatever situation it puts you in halfway through, the rest of it must be the best available from there — otherwise you could improve the whole plan by swapping in the better continuation, contradicting the assumption that it was best. That is the whole justification, and it is worth being able to state it in that form, because it is exactly the argument the backward recursion is a mechanisation of.</p>
+<p>Two objects carry the bookkeeping. The <strong>value function</strong> \(V_t(s)\) is the best total payoff obtainable from date \(t\) onwards when the situation — the <em>state</em> — is \(s\). The <strong>policy</strong> is the rule that attains it: which action to take in each state at each date. Backward induction computes both, and the policy is often the more useful output, because it tells you what to do in situations you have not yet reached and might.</p>
+<p>The catch is the state. The recursion works only if the state contains everything the future needs to know about the past — if, given today's state, yesterday is irrelevant to tomorrow. Getting that right is the modelling skill of the subject, and getting it wrong is the commonest failure. Add too little and the recursion is invalid; add too much and the table becomes too large to store, which is the curse of dimensionality quantified below.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>A finite-horizon deterministic dynamic programme.</strong> Dates \(t=1,\dots,T\); a state space \(S\); for each state a set of feasible actions \(A(s)\); an immediate payoff \(r_t(s,a)\); a transition \(s'=f_t(s,a)\); and a terminal payoff \(W(s)\) received at the end. A <em>policy</em> is a collection of maps \(\pi_t:S\to A\) with \(\pi_t(s)\in A(s)\). The problem is to maximise \(\sum_{t=1}^{T}r_t(s_t,a_t)+W(s_{T+1})\) subject to \(s_{t+1}=f_t(s_t,a_t)\) and \(s_1\) given.</p>
+<p><strong>Value function.</strong> \(V_t(s)\) is the maximum of \(\sum_{k=t}^{T}r_k(s_k,a_k)+W(s_{T+1})\) over all feasible continuations starting from \(s_t=s\).</p>
+<p><strong>Principle of optimality.</strong> If \((a_t^{\star},\dots,a_T^{\star})\) is optimal from state \(s\) at date \(t\), then \((a_{t+1}^{\star},\dots,a_T^{\star})\) is optimal from the state \(f_t(s,a_t^{\star})\) at date \(t+1\).</p>
+<p><strong>Bellman equation (finite horizon).</strong></p>
+$$V_t(s)=\max_{a\in A(s)}\Bigl\{\,r_t(s,a)+V_{t+1}\bigl(f_t(s,a)\bigr)\Bigr\},\qquad V_{T+1}(s)=W(s).$$
+<p>Use \(\min\) for cost problems. The maximiser is the optimal action \(\pi_t^{\star}(s)\).</p>
+<p><strong>Finite-horizon Markov decision process (the stochastic version).</strong> The transition is a distribution rather than a point: \(P(s'\mid s,a)\), with \(r_t(s,a)\) the expected immediate payoff. Then</p>
+$$V_t(s)=\max_{a\in A(s)}\Bigl\{\,r_t(s,a)+\textstyle\sum_{s'}P(s'\mid s,a)\,V_{t+1}(s')\Bigr\}.$$
+<p><strong>Infinite horizon with discounting.</strong> With a stationary problem, discount factor \(\beta\in[0,1)\) and bounded rewards, the value function solves</p>
+$$V(s)=\max_{a\in A(s)}\Bigl\{\,r(s,a)+\beta\textstyle\sum_{s'}P(s'\mid s,a)V(s')\Bigr\}\equiv(TV)(s),$$
+<p>and \(T\) is a contraction of modulus \(\beta\) in the sup norm \(\|V\|_{\infty}=\max_s|V(s)|\), so \(V\) exists, is unique, and is the limit of \(V_{k+1}=TV_k\) from any starting point — <strong>value iteration</strong>.</p>
+<p><strong>Error bound.</strong> \(\ \|V_k-V\|_{\infty}\le\dfrac{\beta^{k}}{1-\beta}\,\|V_1-V_0\|_{\infty}\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for dynamic programming when three features are present together. Decisions are made <em>in sequence</em>; each decision changes what is feasible or profitable later; and the situation can be summarised by a small number of variables that make the past irrelevant. The last of the three is the one to test explicitly. Ask: if I tell you today's state and nothing else about how we arrived here, can you compute today's payoff and tomorrow's state for any action? If yes, the state is adequate. If you find yourself needing the history — how much was spent last year, whether a machine has been repaired before — then the state is incomplete and must be enlarged before the recursion is valid.</p>
+<p>The signal that a problem is <em>not</em> a dynamic programme is that the decisions do not interact: if each period's choice can be made without reference to any other, the whole thing is \(T\) separate one-period problems and there is nothing to gain. The signal that it is a dynamic programme in disguise is a phrase like "and then", "before the deadline", "the option to wait", "carried over", "remaining budget" or "when to stop".</p>
+<p>Choose the horizon deliberately. A genuinely finite problem — three periods, twenty trading days, a fixed retirement date — is solved once by backward induction and the policy is date-dependent, which is why the inventory example below orders differently in period 1 and period 2 with identical stock. A stationary problem with no natural end is solved by value iteration and its policy is date-independent, which is a much smaller object to store and a much stronger claim about behaviour. Do not impose a stationary policy on a problem with a deadline; the last period is always different.</p>
+
+<h2>Formula / method — the backward-induction routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Define the state</strong> so that it contains everything the future needs to know about the past, and no more. Write down explicitly what is <em>not</em> in the state and why it does not matter.</li>
+<li><strong>Define the action set</strong> \(A(s)\) for each state, including every feasibility restriction: you cannot consume more than you hold, order beyond capacity, or exercise an option you have already exercised.</li>
+<li><strong>Write the immediate payoff</strong> \(r_t(s,a)\) and the <strong>transition</strong> \(s'=f_t(s,a)\), or the transition distribution \(P(s'\mid s,a)\) if there is uncertainty.</li>
+<li><strong>Write the terminal condition</strong> \(V_{T+1}(s)=W(s)\). This is the step most often left implicit and most often wrong. Ask what a unit of the state is worth when the problem ends: leftover cash may be worth its face value, leftover perishable stock nothing, and a final period may require the state to be exhausted.</li>
+<li><strong>Step backwards one date at a time.</strong> At each date, for <em>every</em> state, evaluate \(r+ \)continuation for every feasible action, record the maximum as \(V_t(s)\), and record the maximiser as \(\pi_t^{\star}(s)\).</li>
+<li><strong>Tabulate both</strong> \(V_t\) and \(\pi_t^{\star}\). The policy is the deliverable; the values are the certificate.</li>
+<li><strong>Read the plan forwards</strong> from the initial state, following the stored decisions and updating the state as you go.</li>
+<li><strong>Check.</strong> Verify the value of the recovered plan directly by summing its payoffs; on a small problem, verify against brute-force enumeration of all plans; and verify that the myopic policy is no better, which quantifies what the recursion bought.</li>
+<li><strong>For an infinite horizon</strong>, iterate the Bellman operator to convergence instead, monitor the sup-norm gap between sweeps, and stop when the error bound is below the tolerance you need.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Deriving the Bellman equation, and why the principle of optimality is true</h2>
+<p><strong>The principle, proved by exchange.</strong> Let \(\sigma^{\star}=(a_t^{\star},a_{t+1}^{\star},\dots,a_T^{\star})\) be an optimal continuation from state \(s\) at date \(t\), and write \(s'=f_t(s,a_t^{\star})\) for the state it moves to. Suppose, for contradiction, that the tail \((a_{t+1}^{\star},\dots,a_T^{\star})\) is <em>not</em> optimal from \(s'\) at date \(t+1\). Then some other feasible continuation \(\tilde\sigma\) from \(s'\) achieves a strictly larger total, say by \(\varepsilon&gt;0\). Now build a new plan from \(s\) at date \(t\): take the same first action \(a_t^{\star}\), then follow \(\tilde\sigma\). It is feasible, because feasibility of a continuation depends on the state it starts from and both plans start from \(s'\). Its total is</p>
+$$r_t(s,a_t^{\star})+\bigl[\text{total of }\tilde\sigma\text{ from }s'\bigr]=r_t(s,a_t^{\star})+\bigl[\text{total of the tail of }\sigma^{\star}\bigr]+\varepsilon,$$
+<p>which exceeds the total of \(\sigma^{\star}\) by \(\varepsilon\), contradicting the optimality of \(\sigma^{\star}\). Hence the tail is optimal. The proof uses one structural property of the objective — that it is <em>additively separable</em> across dates, so that the first payoff is a constant when comparing continuations. A criterion that is not separable in this way, such as maximising the ratio of total gain to maximum drawdown, does not satisfy the principle and cannot be solved by this recursion without enlarging the state.</p>
+<p><strong>The Bellman equation, derived from the definition.</strong> By definition, \(V_t(s)\) is the largest achievable total from \(t\) onwards starting at \(s\). Split any continuation into its first action \(a\) and the rest. The total is \(r_t(s,a)\) plus the total of the rest, which starts from \(f_t(s,a)\) at date \(t+1\). Maximising over the rest, with \(a\) held fixed, gives exactly \(V_{t+1}(f_t(s,a))\) — and this step is where the principle of optimality is used, since it asserts that the best continuation from \(f_t(s,a)\) can be chosen without reference to how the state was reached. So the best total achievable with first action \(a\) is \(r_t(s,a)+V_{t+1}(f_t(s,a))\), and maximising over the finitely many feasible \(a\) gives</p>
+$$V_t(s)=\max_{a\in A(s)}\Bigl\{r_t(s,a)+V_{t+1}\bigl(f_t(s,a)\bigr)\Bigr\}.$$
+<p><strong>Why this is cheaper.</strong> Enumerating whole plans costs a product over dates of the number of actions available at each; the recursion costs a sum. With \(|S|\) states, \(|A|\) actions and \(T\) dates, backward induction performs \(T\,|S|\,|A|\) evaluations, whereas enumerating plans performs of order \(|A|^{T}\). For \(T=20\) and \(|A|=5\) that is \(100|S|\) against \(9.5\times10^{13}\). The saving comes from re-use: a state reached by many different histories is solved once.</p>
+<p><strong>Why greedy fails.</strong> The greedy rule maximises \(r_t(s,a)\) alone, dropping the continuation term. It coincides with the optimum only when the action that pays best now also leads to the best state, which is a coincidence rather than a rule. The inventory example below is a clean counterexample: at zero stock in period 1 the immediate reward is maximised by ordering one unit (immediate \(1.10\) against \(0.70\) for two), but ordering two is optimal once the continuation value is included, and the myopic choice costs \(0.28\).</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A delivery travels A → (B1 or B2) → (C1 or C2) → D. Arc costs: A–B1: 5, A–B2: 3; B1–C1: 2, B1–C2: 6; B2–C1: 9, B2–C2: 8; C1–D: 3, C2–D: 2. (a) Write the Bellman equation for this shortest-path problem. (b) Solve by backward induction, giving the value of every node. (c) Give the optimal route and cost. (d) Compute the cost of the greedy route and state the loss.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Let \(V(s)\) be the minimum cost from node \(s\) to D. Then \(V(s)=\min_{a}\{c(s,a)+V(s_a)\}\), where \(a\) ranges over the arcs leaving \(s\) and \(s_a\) is the node that arc reaches, with terminal condition \(V(D)=0\).</p>
+<p>(b) Stage C: \(V(C1)=3+V(D)=3\); \(V(C2)=2\). Stage B: \(V(B1)=\min\{2+3,\ 6+2\}=\min\{5,8\}=5\), decision C1; \(V(B2)=\min\{9+3,\ 8+2\}=\min\{12,10\}=10\), decision C2. Stage A: \(V(A)=\min\{5+5,\ 3+10\}=\min\{10,13\}=10\), decision B1.</p>
+<p>(c) Following the stored decisions: A → B1 → C1 → D, cost \(5+2+3=10=V(A)\) ✓.</p>
+<p>(d) Greedy takes the cheapest arc available at each step: A–B2 (3 beats 5), then B2–C2 (8 beats 9), then C2–D (2), total \(3+8+2=13\). The loss is \(13-10=3\), 30% of the optimal cost. The cheap first arc leads into an expensive part of the network, which is precisely what the continuation value \(V(B2)=10\) records and the greedy comparison discards.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — consumption and saving over three periods</h2>
+<p><strong>The problem.</strong> A household begins with wealth \(w_1=4\) (in £000s, whole units only) and lives for three periods. In each period it divides its wealth between two uses: consumption now, and wealth carried forward to the next period. Utility from consuming \(c\) is \(u(c)=\sqrt{c}\), and future utility is discounted at \(\beta=0.9\) per period. There is no interest on savings, and any wealth left after period 3 is worth nothing. The household maximises</p>
+$$\sqrt{c_1}+0.9\sqrt{c_2}+0.81\sqrt{c_3}\qquad\text{subject to}\qquad c_1+c_2+c_3\le4,\quad c_t\in\{0,1,2,3,4\}.$$
+<p><em>Step 1 — the ingredients.</em> The state is wealth on hand at the start of a period, \(w\in\{0,1,2,3,4\}\); it is a sufficient state because the payoff and next period's wealth depend on the past only through it. The action is consumption \(c\in\{0,1,\dots,w\}\). The immediate payoff is \(\sqrt{c}\). The transition is \(w'=w-c\). The terminal condition is that wealth after period 3 is worthless.</p>
+<p><em>Step 2 — period 3, the last period.</em> With nothing after it, consuming less than everything wastes utility, so \(c_3^{\star}(w)=w\) and \(V_3(w)=\sqrt{w}\):</p>
+$$V_3(0)=0,\quad V_3(1)=1,\quad V_3(2)=1.414214,\quad V_3(3)=1.732051,\quad V_3(4)=2 .$$
+<p><em>Step 3 — period 2.</em> The Bellman equation is \(V_2(w)=\max_{0\le c\le w}\{\sqrt{c}+0.9\,V_3(w-c)\}\). Evaluating every action at every state:</p>
+<ul>
+<li>\(w=0\): only \(c=0\), so \(V_2(0)=0\).</li>
+<li>\(w=1\): \(c=0\) gives \(0+0.9(1)=0.9\); \(c=1\) gives \(1+0=1\). Maximum \(1\) at \(c^{\star}=1\).</li>
+<li>\(w=2\): \(c=0\) gives \(0.9(1.414214)=1.272792\); \(c=1\) gives \(1+0.9(1)=1.9\); \(c=2\) gives \(1.414214+0=1.414214\). Maximum \(1.9\) at \(c^{\star}=1\).</li>
+<li>\(w=3\): \(c=0\) gives \(0.9(1.732051)=1.558846\); \(c=1\) gives \(1+0.9(1.414214)=2.272792\); \(c=2\) gives \(1.414214+0.9(1)=2.314214\); \(c=3\) gives \(1.732051\). Maximum \(2.314214\) at \(c^{\star}=2\).</li>
+<li>\(w=4\): \(c=0\) gives \(0.9(2)=1.8\); \(c=1\) gives \(1+0.9(1.732051)=2.558846\); \(c=2\) gives \(1.414214+0.9(1.414214)=2.687006\); \(c=3\) gives \(1.732051+0.9(1)=2.632051\); \(c=4\) gives \(2\). Maximum \(2.687006\) at \(c^{\star}=2\).</li>
+</ul>
+<p><em>Step 4 — period 1.</em> Now \(V_1(w)=\max_{0\le c\le w}\{\sqrt{c}+0.9\,V_2(w-c)\}\), using the \(V_2\) column computed above. At \(w=4\): \(c=0\) gives \(0.9(2.687006)=2.418306\); \(c=1\) gives \(1+0.9(2.314214)=3.082792\); \(c=2\) gives \(1.414214+0.9(1.9)=3.124214\); \(c=3\) gives \(1.732051+0.9(1)=2.632051\); \(c=4\) gives \(2\). Maximum \(3.124214\) at \(c^{\star}=2\).</p>
+<p><em>Step 5 — the complete table.</em> Values to six decimal places, with the optimal action beside each:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Wealth \(w\)</th><th>\(V_1(w)\)</th><th>\(c_1^{\star}\)</th><th>\(V_2(w)\)</th><th>\(c_2^{\star}\)</th><th>\(V_3(w)\)</th><th>\(c_3^{\star}\)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>0.000000</td><td>0</td><td>0.000000</td><td>0</td><td>0.000000</td><td>0</td></tr>
+<tr><td>1</td><td>1.000000</td><td>1</td><td>1.000000</td><td>1</td><td>1.000000</td><td>1</td></tr>
+<tr><td>2</td><td>1.900000</td><td>1</td><td>1.900000</td><td>1</td><td>1.414214</td><td>2</td></tr>
+<tr><td>3</td><td>2.710000</td><td>1</td><td>2.314214</td><td>2</td><td>1.732051</td><td>3</td></tr>
+<tr><td>4</td><td>3.124214</td><td>2</td><td>2.687006</td><td>2</td><td>2.000000</td><td>4</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 6 — read the plan forwards.</em> Start at \(w_1=4\). The table gives \(c_1^{\star}=2\), leaving \(w_2=2\); then \(c_2^{\star}(2)=1\), leaving \(w_3=1\); then \(c_3^{\star}(1)=1\). The plan is \((c_1,c_2,c_3)=(2,1,1)\), and its value is</p>
+$$\sqrt2+0.9\sqrt1+0.81\sqrt1=1.414214+0.9+0.81=3.124214,$$
+<p>matching \(V_1(4)\) exactly, which is the arithmetic audit worth performing every time.</p>
+<p><em>Step 7 — verify against brute force.</em> There are 35 plans with \(c_1+c_2+c_3\le4\) in non-negative integers. Enumerating all of them returns the same maximiser \((2,1,1)\) with the same value \(3.124214\). Backward induction reached it with 30 action evaluations — 15 for the \(V_2\) column and 15 for the \(V_1\) column — and delivered the optimal policy from every wealth level rather than from \(w_1=4\) alone.</p>
+<p><strong>What the table teaches beyond the answer.</strong> Three readings. Consumption is <em>smoothed</em>: with a concave utility the household spreads four units as \((2,1,1)\) rather than spending early or hoarding, and discounting is what tilts the profile forward rather than making it flat. The policy is <em>date-dependent</em>: at \(w=3\) the household consumes 1 in period 1 but 2 in period 2, because there is less future left to save for — a stationary rule would get this wrong. And \(V_1(w)=V_2(w)\) for \(w\le2\), because two units cannot be divided into three positive integer parts, so the extra period is worthless at low wealth; that is an artefact of the integer grid and it disappears in the continuous version below.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Repeat the routine with \(\beta=0.8\) and starting wealth \(w_1=3\), the rest unchanged. (a) Compute \(V_2\) and its policy for \(w=0,1,2,3\). (b) Compute \(V_1(3)\) and \(c_1^{\star}(3)\). (c) State the optimal plan and verify its value directly. (d) Say in one sentence how the lower \(\beta\) changed the profile.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(V_3(w)=\sqrt{w}\) as before. Then \(V_2(w)=\max_c\{\sqrt c+0.8\sqrt{w-c}\}\): at \(w=0\), \(V_2=0\); at \(w=1\), \(\max\{0.8,\ 1\}=1\) at \(c=1\); at \(w=2\), \(\max\{0.8(1.414214),\ 1+0.8,\ 1.414214\}=\max\{1.131371,1.8,1.414214\}=1.8\) at \(c=1\); at \(w=3\), \(\max\{0.8(1.732051),\ 1+0.8(1.414214),\ 1.414214+0.8,\ 1.732051\}=\max\{1.385641,2.131371,2.214214,1.732051\}=2.214214\) at \(c=2\).</p>
+<p>(b) \(V_1(3)=\max_c\{\sqrt c+0.8V_2(3-c)\}=\max\{0.8(2.214214),\ 1+0.8(1.8),\ 1.414214+0.8(1),\ 1.732051\}=\max\{1.771371,\ 2.44,\ 2.214214,\ 1.732051\}=2.44\) at \(c_1^{\star}=1\).</p>
+<p>(c) Following the policy: \(c_1=1\) leaves \(w_2=2\), where \(c_2^{\star}=1\), leaving \(w_3=1\) and \(c_3=1\). Plan \((1,1,1)\), value \(1+0.8(1)+0.64(1)=2.44\) ✓.</p>
+<p>(d) Heavier discounting makes the household less willing to defer, but with only three units and an integer grid the plan is forced to be flat; the effect shows instead in the <em>values</em>, which are uniformly lower than at \(\beta=0.9\) because later utility counts for less.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The continuous version: log utility, interest, and a closed-form policy</h2>
+<p>The integer grid was chosen to make the table readable. The same problem in continuous time-free form has an exact solution, which is worth having because it shows what the recursion is computing and gives a benchmark for numerical work.</p>
+<p><strong>The problem.</strong> Wealth \(w_1=100\), three periods, gross interest \(R=1.05\) on savings, discount \(\beta=0.9\), utility \(u(c)=\ln c\):</p>
+$$\max_{c_1,c_2,c_3}\ \ln c_1+\beta\ln c_2+\beta^{2}\ln c_3\qquad\text{subject to}\qquad w_{t+1}=R\,(w_t-c_t),\quad w_4\ge0 .$$
+<p><em>Period 3.</em> Consume everything: \(c_3=w\) and \(V_3(w)=\ln w\).</p>
+<p><em>Period 2.</em> \(V_2(w)=\max_c\{\ln c+\beta\ln\bigl(R(w-c)\bigr)\}=\max_c\{\ln c+\beta\ln R+\beta\ln(w-c)\}\). The first-order condition is</p>
+$$\frac{1}{c}-\frac{\beta}{w-c}=0\ \Longrightarrow\ w-c=\beta c\ \Longrightarrow\ c=\frac{w}{1+\beta},$$
+<p>and the second derivative \(-1/c^{2}-\beta/(w-c)^{2}\) is negative throughout, so this is the maximum. Substituting back and collecting logarithms,</p>
+$$V_2(w)=(1+\beta)\ln w+K_2,\qquad K_2=\beta\ln R+\beta\ln\beta-(1+\beta)\ln(1+\beta)=-1.270436 .$$
+<p><em>Period 1.</em> \(V_1(w)=\max_c\{\ln c+\beta V_2(R(w-c))\}=\max_c\{\ln c+\beta(1+\beta)\ln(w-c)\}+\text{constants}\). The first-order condition is \(1/c=\beta(1+\beta)/(w-c)\), giving</p>
+$$c=\frac{w}{1+\beta+\beta^{2}} .$$
+<p><em>The pattern.</em> With \(n\) periods remaining, consume the fraction \(1/(1+\beta+\dots+\beta^{n-1})\) of current wealth. Two features of that rule repay attention. The consumption fraction rises as the horizon shortens — \(1/2.71=0.369004\) with three periods left, \(1/1.9=0.526316\) with two, and \(1\) in the last — which is the date-dependence the integer table also showed. And the rule does not contain \(R\) at all: under logarithmic utility the income and substitution effects of a change in the interest rate cancel exactly, so the <em>saving rate</em> is invariant to the return, though the wealth path is not.</p>
+<p><em>The numbers.</em> Starting from \(w_1=100\):</p>
+$$c_1=\frac{100}{2.71}=36.900369,\qquad w_2=1.05(100-36.900369)=66.254613,$$
+$$c_2=\frac{66.254613}{1.9}=34.870849,\qquad w_3=1.05(66.254613-34.870849)=32.952952,\qquad c_3=32.952952 .$$
+<p>Total utility \(=\ln(36.900369)+0.9\ln(34.870849)+0.81\ln(32.952952)=9.635723\). Numerical maximisation over \((c_1,c_2)\) with Nelder–Mead returns \((36.900370,\ 34.870847)\) and the same value \(9.635723\), agreeing to six decimal places. The value function is \(V_1(w)=(1+\beta+\beta^{2})\ln w+K_1\) with \(K_1=-2.844288\); at \(w=100\) that is \(2.71\times4.605170-2.844288=9.635723\) ✓.</p>
+
+<h2>Adding uncertainty: finite-horizon Markov decision processes</h2>
+<p>When the transition is random the recursion changes in one place only: the continuation value becomes an <em>expected</em> continuation value. Everything else — the terminal condition, the backwards sweep, the tabulation of a policy — is unchanged. A finite-horizon MDP is the tuple \((S,A,P,r,T)\) with \(P(s'\mid s,a)\) the probability of moving to \(s'\), and</p>
+$$V_t(s)=\max_{a\in A(s)}\Bigl\{r_t(s,a)+\sum_{s'}P(s'\mid s,a)V_{t+1}(s')\Bigr\},\qquad V_{T+1}=W .$$
+<p>The subtlety worth stating is that the maximum of an expectation is not the expectation of a maximum: the optimal policy is chosen <em>before</em> the randomness is realised at each date, so you cannot compute the answer by solving the deterministic problem for each possible demand path and averaging. That mistake reverses the order of \(\max\) and \(\mathbb{E}\), and it always overstates the achievable value, because it credits the decision-maker with knowledge they do not have.</p>
+
+<h3>Worked example — a two-period stochastic inventory problem</h3>
+<p><strong>The problem.</strong> A retailer sells a product over two periods. At the start of each period it observes its stock \(s\in\{0,1,2\}\) and orders \(a\) units at £1 each, subject to a warehouse capacity of 2 units, so \(0\le a\le 2-s\). Ordered stock arrives immediately. Demand \(D\) is then realised, independently each period, with</p>
+$$\Pr(D=0)=0.3,\qquad \Pr(D=1)=0.5,\qquad \Pr(D=2)=0.2 .$$
+<p>Each unit sold earns £3. Unmet demand is lost. Unsold units are carried to the next period at no holding cost, and anything left after period 2 is worthless.</p>
+<p><em>Step 1 — expected sales and transitions.</em> With \(x=s+a\) units available, sales are \(\min(D,x)\):</p>
+$$\mathbb{E}[\min(D,0)]=0,\qquad \mathbb{E}[\min(D,1)]=0(0.3)+1(0.5)+1(0.2)=0.7,\qquad \mathbb{E}[\min(D,2)]=0(0.3)+1(0.5)+2(0.2)=0.9 .$$
+<p>Leftover stock is \(s'=x-\min(D,x)\), so the transition rows are</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Stock available \(x\)</th><th>\(\Pr(s'=0)\)</th><th>\(\Pr(s'=1)\)</th><th>\(\Pr(s'=2)\)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>1.0</td><td>0.0</td><td>0.0</td></tr>
+<tr><td>1</td><td>0.7</td><td>0.3</td><td>0.0</td></tr>
+<tr><td>2</td><td>0.2</td><td>0.5</td><td>0.3</td></tr>
+</tbody>
+</table>
+</div>
+<p>The expected immediate profit is \(r(s,a)=-a+3\,\mathbb{E}[\min(D,s+a)]\).</p>
+<p><em>Step 2 — period 2, the last period.</em> Leftovers are worthless, so \(V_3\equiv0\) and \(V_2(s)=\max_a r(s,a)\):</p>
+<ul>
+<li>\(s=0\): \(a=0\to0\); \(a=1\to-1+3(0.7)=1.10\); \(a=2\to-2+3(0.9)=0.70\). So \(V_2(0)=1.10\), \(a^{\star}=1\).</li>
+<li>\(s=1\): \(a=0\to 3(0.7)=2.10\); \(a=1\to-1+3(0.9)=1.70\). So \(V_2(1)=2.10\), \(a^{\star}=0\).</li>
+<li>\(s=2\): \(a=0\to3(0.9)=2.70\). So \(V_2(2)=2.70\), \(a^{\star}=0\).</li>
+</ul>
+<p><em>Step 3 — the expected continuation values.</em> Using the transition table and the \(V_2\) column:</p>
+$$\mathbb{E}[V_2\mid x=0]=1.10,\qquad \mathbb{E}[V_2\mid x=1]=0.7(1.10)+0.3(2.10)=0.77+0.63=1.40,$$
+$$\mathbb{E}[V_2\mid x=2]=0.2(1.10)+0.5(2.10)+0.3(2.70)=0.22+1.05+0.81=2.08 .$$
+<p><em>Step 4 — period 1.</em> Now \(V_1(s)=\max_a\{r(s,a)+\mathbb{E}[V_2\mid x=s+a]\}\):</p>
+<ul>
+<li>\(s=0\): \(a=0\to0+1.10=1.10\); \(a=1\to1.10+1.40=2.50\); \(a=2\to0.70+2.08=2.78\). So \(V_1(0)=2.78\), \(a^{\star}=2\).</li>
+<li>\(s=1\): \(a=0\to2.10+1.40=3.50\); \(a=1\to1.70+2.08=3.78\). So \(V_1(1)=3.78\), \(a^{\star}=1\).</li>
+<li>\(s=2\): \(a=0\to2.70+2.08=4.78\). So \(V_1(2)=4.78\), \(a^{\star}=0\).</li>
+</ul>
+<p><em>Step 5 — read the policy.</em> In period 1 the optimal rule is <strong>order up to 2</strong> from every state; in period 2 it is order up to 1 from an empty warehouse and order nothing otherwise. The starting value from an empty warehouse is \(V_1(0)=2.78\).</p>
+<p><em>Step 6 — the cost of myopia.</em> A manager who maximises this period's expected profit alone would order \(a=1\) in period 1 from \(s=0\), because \(1.10&gt;0.70\). The true two-period value of that choice is \(1.10+\mathbb{E}[V_2\mid x=1]=1.10+1.40=2.50\), against the optimum \(2.78\). Myopia costs \(0.28\), a little over 10% of the achievable value, from a single wrong ordering decision. The reason is visible in the arithmetic: the second unit loses \(0.40\) of immediate expected profit but adds \(0.68\) of expected continuation value, because unsold stock is not wasted when there is a period left to sell it in.</p>
+<p><em>Step 7 — the date-dependence.</em> At the same state \(s=0\), period 1 orders 2 and period 2 orders 1. Nothing about the demand distribution or the costs changed; what changed is the horizon. This is the general reason a finite-horizon policy must be indexed by date, and the reason an end-of-life or end-of-season inventory rule differs from a steady-state one.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Rework the inventory problem with demand probabilities \(0.25,\,0.5,\,0.25\) for \(D=0,1,2\), the same £1 order cost, £3 selling price and capacity 2. (a) Compute \(\mathbb{E}[\min(D,x)]\) for \(x=1,2\). (b) Solve period 2. (c) Compute the three expected continuation values. (d) Solve period 1 and state the policy and \(V_1(0)\).</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\mathbb{E}[\min(D,1)]=0(0.25)+1(0.5)+1(0.25)=0.75\); \(\mathbb{E}[\min(D,2)]=0(0.25)+1(0.5)+2(0.25)=1.0\).</p>
+<p>(b) \(s=0\): \(a=0\to0\); \(a=1\to-1+3(0.75)=1.25\); \(a=2\to-2+3(1.0)=1.00\). So \(V_2(0)=1.25\), \(a^{\star}=1\). \(s=1\): \(a=0\to3(0.75)=2.25\); \(a=1\to-1+3(1.0)=2.00\). So \(V_2(1)=2.25\), \(a^{\star}=0\). \(s=2\): \(a=0\to3(1.0)=3.00\), so \(V_2(2)=3.00\).</p>
+<p>(c) Transition rows: from \(x=1\), \(s'=1\) with probability \(0.25\) and \(s'=0\) with probability \(0.75\); from \(x=2\), \(s'=2,1,0\) with probabilities \(0.25,0.5,0.25\). Hence \(\mathbb{E}[V_2\mid x=0]=1.25\); \(\mathbb{E}[V_2\mid x=1]=0.25(2.25)+0.75(1.25)=0.5625+0.9375=1.50\); \(\mathbb{E}[V_2\mid x=2]=0.25(3.00)+0.5(2.25)+0.25(1.25)=0.75+1.125+0.3125=2.1875\).</p>
+<p>(d) \(s=0\): \(a=0\to1.25\); \(a=1\to1.25+1.50=2.75\); \(a=2\to1.00+2.1875=3.1875\) — so \(a^{\star}=2\) and \(V_1(0)=3.1875\). \(s=1\): \(a=0\to2.25+1.50=3.75\); \(a=1\to2.00+2.1875=4.1875\) — so \(a^{\star}=1\), \(V_1(1)=4.1875\). \(s=2\): \(a=0\to3.00+2.1875=5.1875\). The period-1 policy is again order up to 2, and \(V_1(0)=3.1875\). Myopia would order 1 and realise \(1.25+1.50=2.75\), a loss of \(0.4375\).</p>
+</div></details>
+</div>
+
+<h2>Infinite horizons, discounting and the contraction argument</h2>
+<p>A stationary problem with no natural end has no last period to start from, so backward induction has nowhere to begin. Discounting supplies the substitute. Define the <strong>Bellman operator</strong> \(T\), which maps a candidate value function to another:</p>
+$$(TV)(s)=\max_{a\in A(s)}\Bigl\{r(s,a)+\beta\sum_{s'}P(s'\mid s,a)\,V(s')\Bigr\}.$$
+<p>The value function is a <em>fixed point</em> of \(T\): applying the operator to the true value function returns it unchanged. Fixed points are found by iteration when the operator is a contraction, and \(T\) is.</p>
+<p><strong>Lemma.</strong> For any two bounded functions \(\phi,\psi\) on a finite set, \(\bigl|\max_a\phi(a)-\max_a\psi(a)\bigr|\le\max_a|\phi(a)-\psi(a)|\). <em>Proof.</em> Let \(a_1\) attain \(\max\phi\). Then \(\max\phi-\max\psi\le\phi(a_1)-\psi(a_1)\le\max_a|\phi-\psi|\), since \(\max\psi\ge\psi(a_1)\). Swapping the roles of \(\phi\) and \(\psi\) gives the same bound for the other sign, and taking the larger of the two gives the absolute value. ∎</p>
+<p><strong>Theorem (contraction).</strong> \(\|TV-TW\|_{\infty}\le\beta\|V-W\|_{\infty}\). <em>Proof.</em> Fix a state \(s\) and apply the lemma with \(\phi(a)=r(s,a)+\beta\sum_{s'}P(s'\mid s,a)V(s')\) and \(\psi(a)\) the same with \(W\). The immediate rewards cancel, so</p>
+$$|(TV)(s)-(TW)(s)|\le\max_{a}\Bigl|\beta\sum_{s'}P(s'\mid s,a)\bigl[V(s')-W(s')\bigr]\Bigr|\le\beta\max_a\sum_{s'}P(s'\mid s,a)\,\|V-W\|_{\infty}=\beta\|V-W\|_{\infty},$$
+<p>using that each \(|V(s')-W(s')|\le\|V-W\|_{\infty}\) and that the probabilities sum to 1. Taking the maximum over \(s\) gives the result. ∎</p>
+<p><strong>What follows.</strong> By the Banach fixed-point theorem on the complete space of bounded functions with the sup norm, \(T\) has exactly one fixed point \(V\), and the iterates \(V_{k+1}=TV_k\) converge to it from <em>any</em> starting function at a geometric rate. Two consequences are used constantly. The gaps between successive sweeps shrink by a factor of at least \(\beta\) each time, so watching \(\|V_{k+1}-V_k\|_{\infty}\) is a valid convergence monitor. And the a-priori bound</p>
+$$\|V_k-V\|_{\infty}\le\frac{\beta^{k}}{1-\beta}\,\|V_1-V_0\|_{\infty}$$
+<p>says how many sweeps are needed in advance: with \(\beta=0.9\) and a first-sweep change of 2, reaching an error below \(0.01\) requires \(0.9^{k}\times20\le0.01\), that is \(0.9^{k}\le5\times10^{-4}\), so \(k\ge\ln(5\times10^{-4})/\ln(0.9)=72.14\) and 73 sweeps suffice. Note where the difficulty lies: as \(\beta\to1\) the factor \(1/(1-\beta)\) explodes, so patient agents are numerically expensive — a discount factor of \(0.999\) needs roughly ten times as many sweeps for the same accuracy as \(0.99\).</p>
+<p><strong>The inventory problem with no end.</strong> Take the same retailer, now operating for ever with \(\beta=0.95\). Value iteration from \(V_0=\mathbf{0}\) converges to \(V^{\star}=(34.9,\ 35.9,\ 36.9)\) with greedy policy "order up to 2 from every state" — a <em>base-stock</em> policy, the classical form for this class of problem. The answer can be verified exactly. Under that policy every period starts with \(x=2\) available, expected profit is \(r(s,2-s)=-(2-s)+3(0.9)=0.7+s\), and the next state has mean \(0(0.2)+1(0.5)+2(0.3)=1.1\). Guessing \(V(s)=V(0)+s\) — which the numbers confirm, the three values differing by exactly 1 — gives</p>
+$$V(0)=0.7+0.95\bigl(V(0)+1.1\bigr)\ \Longrightarrow\ 0.05\,V(0)=0.7+1.045=1.745\ \Longrightarrow\ V(0)=34.9 ,$$
+<p>matching the iteration to every printed digit. The unit spacing has an economic reading: an extra unit of stock is worth exactly its purchase price of £1, because holding it saves precisely one unit of ordering and nothing else — a consequence of costless storage and a base-stock policy that always tops up to the same level.</p>
+
+<h2>The curse of dimensionality</h2>
+<p>Backward induction costs \(T\,|S|\,|A|\) evaluations, and that is linear in each factor. The difficulty is that \(|S|\) is not a free parameter: it is a product across state variables. Discretising \(d\) continuous state variables on a grid of \(n\) points each gives \(|S|=n^{d}\), so the table grows exponentially in the <em>number of things you need to remember</em>, not in the fineness of the grid.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>State variables \(d\)</th><th>States at 50 grid points each</th><th>Evaluations with \(T=100\), \(|A|=20\)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>50</td><td>100,000</td></tr>
+<tr><td>2</td><td>2,500</td><td>5,000,000</td></tr>
+<tr><td>3</td><td>125,000</td><td>250,000,000</td></tr>
+<tr><td>4</td><td>6,250,000</td><td>—</td></tr>
+<tr><td>6</td><td>15,625,000,000</td><td>—</td></tr>
+</tbody>
+</table>
+</div>
+<p>A single state variable is a table you can print. Three is a serious computation. Six is beyond a table of any kind: at eight bytes a value, \(1.5625\times10^{10}\) states is 125 gigabytes for the value function alone, before any action loop. The measured cost of merely sweeping such tables scales the same way — 200 passes over a \(50^{3}\) table take about 12 ms on the machine used here, and over a \(50^{4}\) table about 734 ms, a factor of roughly 60 for a factor of 50 in size, with the excess coming from memory traffic. Those timings are machine-dependent and are quoted only for their ratio.</p>
+<p>Four practical responses, in the order they are usually tried. <strong>Shrink the state:</strong> ask whether every variable is genuinely needed, since a variable that affects payoffs only through a summary can be replaced by that summary. <strong>Exploit structure:</strong> if the optimal policy is known to be of base-stock or threshold form, search over the one number defining the threshold rather than over all policies. <strong>Approximate the value function</strong> by a parametric family fitted at sampled states rather than tabulated at all of them, which is approximate dynamic programming and, with a neural network as the family, is deep reinforcement learning. <strong>Simulate rather than enumerate:</strong> replace the exact expectation by a Monte Carlo average over sampled transitions, trading the exponential state count for sampling error that falls as \(1/\sqrt{n}\).</p>
+
+<h2>Application — American-option exercise as backward induction</h2>
+<p>An American option can be exercised at any date up to expiry, so its holder faces a sequential decision: exercise now for a known payoff, or hold and keep the right. That is a dynamic programme with two actions, and the value function is the option price.</p>
+<p><strong>The set-up.</strong> A two-step binomial tree with \(S_0=100\), up factor \(u=1.1\), down factor \(d=1/u=0.909091\), and a risk-free return of 2% per step. The risk-neutral probability is</p>
+$$q=\frac{(1+r)-d}{u-d}=\frac{1.02-0.909091}{1.1-0.909091}=\frac{0.110909}{0.190909}=0.580952 .$$
+<p>Value an American put with strike \(K=105\). Terminal prices and payoffs \(\max(K-S,0)\) are \(S_{uu}=121\to0\); \(S_{ud}=100\to5\); \(S_{dd}=82.644628\to22.355372\).</p>
+<p><strong>The recursion.</strong> At each earlier node the value is the larger of exercising now and the discounted risk-neutral expectation of continuing:</p>
+$$V(t,j)=\max\Bigl\{\underbrace{K-S(t,j)}_{\text{exercise}},\ \underbrace{\tfrac{q\,V(t+1,j)+(1-q)V(t+1,j+1)}{1+r}}_{\text{continue}}\Bigr\}.$$
+<p><em>Up node,</em> \(S=110\): continuation \(=\dfrac{0.580952(0)+0.419048(5)}{1.02}=\dfrac{2.095238}{1.02}=2.054155\); exercise value \(\max(105-110,0)=0\). Hold, \(V=2.054155\).</p>
+<p><em>Down node,</em> \(S=90.909091\): continuation \(=\dfrac{0.580952(5)+0.419048(22.355372)}{1.02}=\dfrac{2.904762+9.367965}{1.02}=12.032086\); exercise value \(105-90.909091=14.090909\). <strong>Exercise</strong>, \(V=14.090909\).</p>
+<p><em>Root,</em> \(S=100\): continuation \(=\dfrac{0.580952(2.054155)+0.419048(14.090909)}{1.02}=6.958949\); exercise value \(105-100=5\). Hold, \(V=6.958949\).</p>
+<p><strong>Reading the answer.</strong> The American put is worth \(6.958949\). Running the identical recursion without the exercise comparison gives the European put at \(6.113121\), so the right to exercise early is worth \(0.845829\) — 12.2% of the American put's value, equivalently 13.8% of the European price — and it comes entirely from the one node where exercising dominates. That node is deep in the money, which is the general pattern: early exercise of a put is attractive when the intrinsic value is large, because the interest earned on the strike received now outweighs the remaining optionality. The same recursion with a call and no dividends never exercises early, which is a theorem worth proving from the same comparison. The full apparatus — replication, risk-neutral valuation, the passage to Black–Scholes — is developed in <a href="../../year-3/derivatives-and-structured-products.html">Derivatives and Structured Products</a>; what this page contributes is that the American feature is not an extra pricing technique but the same backward induction with a \(\max\) inserted at each node.</p>
+
+<h2>Python lab — backward induction, value iteration, and a check that they agree</h2>
+<p>The blocks below run in the order shown and share their variables: block 3 uses the reward and transition functions defined in block 2, and block 5 is standalone. Every output shown is the actual printed output of the block above it.</p>
+<p><strong>Block 1 — the consumption table, and a brute-force check.</strong> This reproduces the table in the central worked example, then verifies it by enumerating every plan.</p>
+<pre><code>import math
+
+beta, W, T = 0.9, 4, 3
+u = lambda c: math.sqrt(c)
+
+V = {T: {w: u(w) for w in range(W + 1)}}          # last period: consume everything
+C = {T: {w: w    for w in range(W + 1)}}
+for t in (2, 1):
+    V[t], C[t] = {}, {}
+    for w in range(W + 1):
+        best = max((u(c) + beta * V[t + 1][w - c], c) for c in range(w + 1))
+        V[t][w], C[t][w] = best
+
+print("BLOCK 1 — backward induction, u(c)=sqrt(c), beta=0.9, no interest")
+print("  w |   V1     c1* |   V2     c2* |   V3     c3*")
+for w in range(W + 1):
+    print(f"  {w} | {V[1][w]:.6f}  {C[1][w]}  | {V[2][w]:.6f}  {C[2][w]}  | {V[3][w]:.6f}  {C[3][w]}")
+
+w, plan = W, []
+for t in (1, 2, 3):
+    plan.append(C[t][w]); w -= C[t][w]
+print(f"  optimal plan from w=4: {tuple(plan)}   value {V[1][W]:.6f}")
+
+best = max((u(a) + beta*u(b) + beta**2*u(c), (a, b, c))
+           for a in range(W+1) for b in range(W+1-a) for c in range(W+1-a-b))
+print(f"  brute force over all {sum(1 for a in range(W+1) for b in range(W+1-a) for c in range(W+1-a-b))}"
+      f" integer plans: {best[1]} worth {best[0]:.6f}")</code></pre>
+<pre class="expected-output">BLOCK 1 — backward induction, u(c)=sqrt(c), beta=0.9, no interest
+  w |   V1     c1* |   V2     c2* |   V3     c3*
+  0 | 0.000000  0  | 0.000000  0  | 0.000000  0
+  1 | 1.000000  1  | 1.000000  1  | 1.000000  1
+  2 | 1.900000  1  | 1.900000  1  | 1.414214  2
+  3 | 2.710000  1  | 2.314214  2  | 1.732051  3
+  4 | 3.124214  2  | 2.687006  2  | 2.000000  4
+  optimal plan from w=4: (2, 1, 1)   value 3.124214
+  brute force over all 35 integer plans: (2, 1, 1) worth 3.124214</pre>
+<p>The recursion and the enumeration agree on both the plan and its value. Backward induction used 30 action evaluations and produced the optimal action for every state at every date; the enumeration used 35 complete plans and answered only for \(w_1=4\). The comparison tilts further with each extra period, since the recursion's cost grows linearly in the horizon and the enumeration's grows geometrically.</p>
+<p><strong>Block 2 — the two-period stochastic inventory problem.</strong> The transitions are built from the demand distribution rather than assumed, so changing one probability changes everything downstream consistently.</p>
+<pre><code>import numpy as np
+
+demand_p = np.array([0.3, 0.5, 0.2])       # demand 0, 1, 2 units
+price, order_cost, CAP = 3.0, 1.0, 2
+
+def expected_sales(x):
+    return sum(demand_p[d] * min(d, x) for d in range(3))
+
+def transition(x):                          # distribution of leftover stock
+    row = np.zeros(3)
+    for d in range(3):
+        row[x - min(d, x)] += demand_p[d]
+    return row
+
+reward = lambda s, a: -order_cost * a + price * expected_sales(s + a)
+
+print()
+print("BLOCK 2 — two-period stochastic inventory, solved backwards")
+V2 = np.zeros(3); A2 = np.zeros(3, int)
+for s in range(3):
+    opts = [(reward(s, a), a) for a in range(CAP - s + 1)]
+    V2[s], A2[s] = max(opts)
+    print(f"  period 2, s={s}: " + ", ".join(f"a={a} -&gt; {v:.4f}" for v, a in opts) +
+          f"   V2={V2[s]:.4f}, a*={A2[s]}")
+V1 = np.zeros(3); A1 = np.zeros(3, int)
+for s in range(3):
+    opts = [(reward(s, a) + transition(s + a) @ V2, a) for a in range(CAP - s + 1)]
+    V1[s], A1[s] = max(opts)
+    print(f"  period 1, s={s}: " + ", ".join(f"a={a} -&gt; {v:.4f}" for v, a in opts) +
+          f"   V1={V1[s]:.4f}, a*={A1[s]}")
+myopic = reward(0, 1) + transition(1) @ V2
+print(f"  myopic period-1 order at s=0 is a=1; its true two-period value {myopic:.4f}"
+      f"  vs optimal {V1[0]:.4f}  (cost of myopia {V1[0]-myopic:.4f})")</code></pre>
+<pre class="expected-output">BLOCK 2 — two-period stochastic inventory, solved backwards
+  period 2, s=0: a=0 -&gt; 0.0000, a=1 -&gt; 1.1000, a=2 -&gt; 0.7000   V2=1.1000, a*=1
+  period 2, s=1: a=0 -&gt; 2.1000, a=1 -&gt; 1.7000   V2=2.1000, a*=0
+  period 2, s=2: a=0 -&gt; 2.7000   V2=2.7000, a*=0
+  period 1, s=0: a=0 -&gt; 1.1000, a=1 -&gt; 2.5000, a=2 -&gt; 2.7800   V1=2.7800, a*=2
+  period 1, s=1: a=0 -&gt; 3.5000, a=1 -&gt; 3.7800   V1=3.7800, a*=1
+  period 1, s=2: a=0 -&gt; 4.7800   V1=4.7800, a*=0
+  myopic period-1 order at s=0 is a=1; its true two-period value 2.5000  vs optimal 2.7800  (cost of myopia 0.2800)</pre>
+<p>Every number matches the hand computation above, including the date-dependence: at \(s=0\) the optimal order is 2 in period 1 and 1 in period 2.</p>
+<p><strong>Block 3 — the infinite-horizon problem three ways.</strong> Value iteration, backward induction from a long finite horizon, and exact evaluation of the greedy policy by solving \((I-\beta P_\pi)V=r_\pi\). Agreement of all three is the check the brief of this lesson asks for.</p>
+<pre><code>print()
+print("BLOCK 3 — infinite horizon: value iteration, backward induction and the exact fixed point")
+disc = 0.95
+def bellman(V):
+    return np.array([max(reward(s, a) + disc * transition(s + a) @ V
+                         for a in range(CAP - s + 1)) for s in range(3)])
+
+V, gaps = np.zeros(3), []
+for k in range(1, 1001):
+    Vn = bellman(V); gaps.append(np.abs(Vn - V).max()); V = Vn
+    if gaps[-1] &lt; 1e-13:
+        break
+print(f"  value iteration converged in {k} sweeps to V* = {np.round(V, 8)}")
+print("  sup-norm gap, sweeps 1-6: " + ", ".join(f"{g:.6f}" for g in gaps[:6]))
+print("  successive ratios:        " + ", ".join(f"{gaps[i+1]/gaps[i]:.6f}" for i in range(5)))
+
+Vfin = np.zeros(3)
+for t in range(400):
+    Vfin = bellman(Vfin)
+print(f"  backward induction, 400-period horizon:   {np.round(Vfin, 8)}")
+print(f"  largest disagreement with value iteration: {np.abs(Vfin - V).max():.2e}")
+
+policy = np.array([max(range(CAP - s + 1),
+                       key=lambda a: reward(s, a) + disc * transition(s + a) @ V) for s in range(3)])
+Pmat = np.array([transition(s + policy[s]) for s in range(3)])
+rvec = np.array([reward(s, policy[s]) for s in range(3)])
+Vexact = np.linalg.solve(np.eye(3) - disc * Pmat, rvec)
+print(f"  greedy policy: order up to 2 from every state -&gt; a = {policy}")
+print(f"  exact policy evaluation (I - beta P)^-1 r =   {np.round(Vexact, 8)}")
+print(f"  largest disagreement with value iteration: {np.abs(Vexact - V).max():.2e}")</code></pre>
+<pre class="expected-output">BLOCK 3 — infinite horizon: value iteration, backward induction and the exact fixed point
+  value iteration converged in 596 sweeps to V* = [34.9 35.9 36.9]
+  sup-norm gap, sweeps 1-6: 2.700000, 1.976000, 1.611200, 1.530640, 1.454108, 1.381403
+  successive ratios:        0.731852, 0.815385, 0.950000, 0.950000, 0.950000
+  backward induction, 400-period horizon:   [34.89999996 35.89999996 36.89999996]
+  largest disagreement with value iteration: 4.39e-08
+  greedy policy: order up to 2 from every state -&gt; a = [2 1 0]
+  exact policy evaluation (I - beta P)^-1 r =   [34.9 35.9 36.9]
+  largest disagreement with value iteration: 1.80e-12</pre>
+<p>Three readings. The three methods agree: exact policy evaluation matches value iteration to \(1.8\times10^{-12}\), and the 400-period backward induction to \(4.4\times10^{-8}\), the latter being the residual truncation error of stopping at a finite horizon rather than a disagreement of principle — its own bound is \(0.95^{400}/0.05\times2.7\), of order \(10^{-8}\). The successive ratios settle at exactly \(0.950000=\beta\), which is the contraction constant appearing in a measurement rather than in a theorem; the first two ratios are smaller because the policy is still changing. And the fixed point \((34.9,35.9,36.9)\) matches the closed-form \(V(0)=1.745/0.05=34.9\) derived above, with the unit spacing that says a spare unit of stock is worth its £1 purchase price.</p>
+<p><strong>Block 4 — the American put.</strong> The same recursion in the language of derivatives, with the European price computed alongside so that the early-exercise premium is visible.</p>
+<pre><code>print()
+print("BLOCK 4 — an American put as backward induction")
+S0, up, rate, K, n = 100.0, 1.1, 0.02, 105.0, 2
+dn = 1 / up
+q  = (1 + rate - dn) / (up - dn)
+print(f"  u = {up}, d = 1/u = {dn:.6f}, risk-neutral probability q = {q:.6f}")
+price_at = lambda t, j: S0 * up**(t - j) * dn**j
+
+amer = {(n, j): max(K - price_at(n, j), 0.0) for j in range(n + 1)}
+euro = dict(amer)
+for t in (1, 0):
+    for j in range(t + 1):
+        cont_a = (q * amer[(t+1, j)] + (1-q) * amer[(t+1, j+1)]) / (1 + rate)
+        cont_e = (q * euro[(t+1, j)] + (1-q) * euro[(t+1, j+1)]) / (1 + rate)
+        exer   = max(K - price_at(t, j), 0.0)
+        amer[(t, j)] = max(cont_a, exer)
+        euro[(t, j)] = cont_e
+        print(f"  t={t} j={j}: S={price_at(t,j):9.6f}  continuation={cont_a:9.6f}  exercise={exer:9.6f}"
+              f"  -&gt; V={amer[(t,j)]:9.6f}  {'EXERCISE' if exer &gt; cont_a else 'hold'}")
+print(f"  American put = {amer[(0,0)]:.6f}   European put = {euro[(0,0)]:.6f}"
+      f"   early-exercise premium = {amer[(0,0)] - euro[(0,0)]:.6f}")</code></pre>
+<pre class="expected-output">BLOCK 4 — an American put as backward induction
+  u = 1.1, d = 1/u = 0.909091, risk-neutral probability q = 0.580952
+  t=1 j=0: S=110.000000  continuation= 2.054155  exercise= 0.000000  -&gt; V= 2.054155  hold
+  t=1 j=1: S=90.909091  continuation=12.032086  exercise=14.090909  -&gt; V=14.090909  EXERCISE
+  t=0 j=0: S=100.000000  continuation= 6.958949  exercise= 5.000000  -&gt; V= 6.958949  hold
+  American put = 6.958949   European put = 6.113121   early-exercise premium = 0.845829</pre>
+<p><strong>Block 5 — the curse of dimensionality, counted and then timed.</strong> The timing lines are machine-dependent and are informative for their ratios rather than their absolute values.</p>
+<pre><code>print()
+print("BLOCK 5 — the curse of dimensionality, counted then timed")
+import time
+for d in (1, 2, 3, 4, 6):
+    print(f"  {d} state variable(s), 50 grid points each: {50**d:&gt;18,} states")
+for d in (1, 2, 3):
+    print(f"  cost of backward induction T|S||A| with T=100, |A|=20, d={d}: {100*50**d*20:&gt;15,} evaluations")
+for d in (1, 2, 3, 4):
+    tab = np.zeros([50]*d)
+    t0 = time.perf_counter()
+    for _ in range(200):
+        tab = np.maximum(0.95 * tab + 1.0, tab)
+    ms = (time.perf_counter() - t0) * 1000
+    print(f"  200 sweeps over a 50^{d} = {50**d:&gt;10,}-state table: {ms:8.2f} ms   (machine-dependent)")</code></pre>
+<pre class="expected-output">BLOCK 5 — the curse of dimensionality, counted then timed
+  1 state variable(s), 50 grid points each:                 50 states
+  2 state variable(s), 50 grid points each:              2,500 states
+  3 state variable(s), 50 grid points each:            125,000 states
+  4 state variable(s), 50 grid points each:          6,250,000 states
+  6 state variable(s), 50 grid points each:     15,625,000,000 states
+  cost of backward induction T|S||A| with T=100, |A|=20, d=1:         100,000 evaluations
+  cost of backward induction T|S||A| with T=100, |A|=20, d=2:       5,000,000 evaluations
+  cost of backward induction T|S||A| with T=100, |A|=20, d=3:     250,000,000 evaluations
+  200 sweeps over a 50^1 =         50-state table:     0.17 ms   (machine-dependent)
+  200 sweeps over a 50^2 =      2,500-state table:     0.45 ms   (machine-dependent)
+  200 sweeps over a 50^3 =    125,000-state table:    12.39 ms   (machine-dependent)
+  200 sweeps over a 50^4 =  6,250,000-state table:   734.15 ms   (machine-dependent)</pre>
+
+<h2>Debugging task — the discount factor in the wrong place</h2>
+<p>This is a <strong>debugging task</strong>. The code below is a deliberately broken version of block 1: it attaches the discount factor to the immediate utility instead of to the continuation value. The bug does not raise an error and produces a table that looks plausible, which is what makes it worth meeting. Run it, compare its table with the correct one in block 1, and identify both the wrong line and the economic symptom before opening the solution. <em>The output shown below is the output of the broken code as written, not of the corrected version.</em></p>
+<pre><code>import math
+beta, W, T = 0.9, 4, 3
+u = lambda c: math.sqrt(c)
+
+Vb = {T: {w: u(w) for w in range(W + 1)}}
+Cb = {T: {w: w    for w in range(W + 1)}}
+for t in (2, 1):
+    Vb[t], Cb[t] = {}, {}
+    for w in range(W + 1):
+        best = max((beta * u(c) + Vb[t + 1][w - c], c) for c in range(w + 1))   # &lt;-- suspect line
+        Vb[t][w], Cb[t][w] = best
+
+print("broken table")
+print("  w |   V1     c1* |   V2     c2*")
+for w in range(W + 1):
+    print(f"  {w} | {Vb[1][w]:.6f}  {Cb[1][w]}  | {Vb[2][w]:.6f}  {Cb[2][w]}")
+w, plan = W, []
+for t in (1, 2, 3):
+    plan.append(Cb[t][w]); w -= Cb[t][w]
+print("  plan it recommends:", tuple(plan))
+print("  true discounted value of that plan:",
+      round(sum(beta**(t-1)*u(c) for t, c in enumerate(plan, 1)), 6))
+print("  true optimal value: 3.124214")</code></pre>
+<pre class="expected-output">broken table
+  w |   V1     c1* |   V2     c2*
+  0 | 0.000000  0  | 0.000000  0
+  1 | 1.000000  0  | 1.000000  0
+  2 | 1.900000  1  | 1.900000  1
+  3 | 2.800000  1  | 2.314214  1
+  4 | 3.214214  1  | 2.687006  2
+  plan it recommends: (1, 1, 2)
+  true discounted value of that plan: 3.045513
+  true optimal value: 3.124214</pre>
+<details class="solution"><summary>Solution — find and fix the bug</summary>
+<p><strong>The wrong line.</strong> The Bellman equation for this problem is \(V_t(w)=\max_c\{u(c)+\beta V_{t+1}(w-c)\}\): the discount factor multiplies the <em>continuation value</em>, because that value is received a period later. The broken line multiplies the immediate utility instead, which discounts the present and leaves the future undiscounted. The correction is one edit:</p>
+<pre><code>        best = max((u(c) + beta * Vb[t + 1][w - c], c) for c in range(w + 1))</code></pre>
+<p>With that line restored the code reproduces block 1 exactly: the table reads \(V_1(4)=3.124214\) with \(c_1^{\star}=2\), \(V_1(3)=2.710000\) with \(c_1^{\star}=1\), and the recommended plan is \((2,1,1)\) worth \(3.124214\).</p>
+<p><strong>The three symptoms, in order of how quickly they should be spotted.</strong> First, the recommended plan \((1,1,2)\) defers consumption to the end, the opposite of what impatience implies — the bug has reversed the direction of time preference by over-weighting the future. Second, the reported value \(3.214214\) exceeds the true optimum \(3.124214\), yet the plan it recommends is worth only \(3.045513\) when evaluated honestly: a value function that reports more than any achievable plan delivers is a self-inconsistency, and checking \(V_1(w_1)\) against the directly summed value of the recovered plan catches it immediately. Third, and most diagnostic, the entry \(c_1^{\star}(1)=0\) says the household holds one unit and consumes nothing in the first of three periods, which is not a defensible policy for a strictly increasing utility with no interest on saving.</p>
+<p><strong>The habit that prevents it.</strong> Always audit a dynamic programme by recovering the plan forwards and summing its payoffs directly, then comparing with \(V_1(s_1)\). The two must agree exactly. That single check catches misplaced discount factors, off-by-one errors in the terminal condition, and continuation values read from the wrong date.</p>
+</details>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Optimising forwards, or with an incomplete state.</strong> Four faces. (i) Choosing each period's best immediate payoff — the greedy rule — which ignores the continuation value and is a genuinely different policy: it costs 3 out of 10 on the network in the first checkpoint and \(0.28\) out of \(2.78\) in the inventory problem. (ii) Solving forwards from the start, which cannot be done because the value of a state depends on the future, not the past. (iii) Choosing a state that omits something the future needs — a variable that determines a later payoff or constraint — which makes the recursion invalid rather than merely inaccurate; the test is whether payoff and next state can be computed from the current state and action alone. (iv) Imposing a date-independent policy on a finite-horizon problem, which gets the last periods wrong: the retailer above orders 2 in period 1 and 1 in period 2 from the same empty warehouse. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Terminal conditions, discounting and the order of max and expectation.</strong> Three specific slips. (i) Leaving the terminal value implicit or setting it to zero when leftovers are worth something, or to their value when they are worthless — every number in the table depends on it, since it is the seed of the recursion. (ii) Attaching the discount factor to the immediate payoff instead of the continuation, which reverses time preference and produces a value function larger than any achievable plan, as the debugging task above demonstrates numerically. (iii) Computing \(\mathbb{E}[\max]\) instead of \(\max\mathbb{E}\) by solving the deterministic problem for each demand path and averaging: that credits the decision-maker with foresight they lack and always overstates the value. Mistake-pattern id: <code>compounding-convention</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>conditions-ignored</code> trap persists because the greedy rule feels like optimisation — a maximum is being taken at each step, so it looks like the method is being applied. The correction is to write the two terms of the Bellman equation separately at every decision and to name the second one out loud: "immediate payoff, plus the value of the state this puts me in". Once the continuation term is on the page it is hard to drop. For the state-definition failure, the self-check is a written sentence of the form "given \(s_t\) and \(a_t\), the payoff is ... and the next state is ...", completed without reference to any earlier date; if the sentence cannot be completed, the state is too small, and the repair is to add whatever you found yourself reaching for.</p>
+<p>The <code>compounding-convention</code> trap survives because discount factors and terminal conditions are written once at the top of a program and then never looked at again, while the visible output is a plausible table. Two habits catch it. Recover the optimal plan forwards, sum its payoffs directly, and check that the total equals \(V_1(s_1)\) to full precision — an equality that holds by construction when the code is right and fails immediately when a discount factor or a date index is misplaced. And sanity-check the last period on its own: whatever the model, the final-period policy usually has an obvious form — consume everything, sell everything, order nothing — and if the table disagrees with that, the terminal condition is wrong and nothing else needs to be examined yet.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>State defined and justified: everything the future needs, nothing it does not; write the "given \(s_t\) and \(a_t\)" sentence.</li>
+<li>Action set written per state, including feasibility limits (cannot consume more than held, cannot exceed capacity).</li>
+<li>Immediate payoff and transition written explicitly; for uncertainty, the transition <em>distribution</em>.</li>
+<li>Terminal condition stated and defended — what is the state worth when the problem ends?</li>
+<li>Discount factor attached to the continuation value, not to the immediate payoff.</li>
+<li>Backward sweep over every date and every state, recording both the value and the maximising action.</li>
+<li>Policy tabulated as the deliverable; values retained as the certificate.</li>
+<li>Plan recovered forwards and its payoffs summed directly, checked equal to \(V_1(s_1)\).</li>
+<li>Greedy or myopic policy evaluated for comparison, so the gain from the recursion is quantified.</li>
+<li>For an infinite horizon: convergence monitored by the sup-norm gap, the error bound \(\beta^{k}\|V_1-V_0\|_{\infty}/(1-\beta)\) used to choose the number of sweeps, and the greedy policy evaluated exactly where possible.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Principle of optimality</td><td>every tail of an optimal plan is optimal from the state it starts in</td><td>needs an additively separable objective</td></tr>
+<tr><td>Bellman equation (finite, deterministic)</td><td>\(V_t(s)=\max_a\{r_t(s,a)+V_{t+1}(f_t(s,a))\}\)</td><td>\(\min\) for costs; \(V_{T+1}=W\)</td></tr>
+<tr><td>Bellman equation (finite, stochastic)</td><td>\(V_t(s)=\max_a\{r_t(s,a)+\sum_{s'}P(s'\mid s,a)V_{t+1}(s')\}\)</td><td>\(\max\mathbb{E}\), never \(\mathbb{E}\max\)</td></tr>
+<tr><td>Bellman equation (infinite, discounted)</td><td>\(V(s)=\max_a\{r(s,a)+\beta\sum_{s'}P(s'\mid s,a)V(s')\}\)</td><td>stationary policy; \(\beta&lt;1\)</td></tr>
+<tr><td>Contraction</td><td>\(\|TV-TW\|_{\infty}\le\beta\|V-W\|_{\infty}\)</td><td>unique fixed point; value iteration converges</td></tr>
+<tr><td>Value-iteration error bound</td><td>\(\|V_k-V\|_{\infty}\le\dfrac{\beta^{k}}{1-\beta}\|V_1-V_0\|_{\infty}\)</td><td>cost explodes as \(\beta\to1\)</td></tr>
+<tr><td>Policy evaluation</td><td>\(V_\pi=(I-\beta P_\pi)^{-1}r_\pi\)</td><td>exact value of a fixed policy on a finite state space</td></tr>
+<tr><td>Backward-induction cost</td><td>\(T\,|S|\,|A|\) evaluations</td><td>against \(|A|^{T}\) for enumerating plans</td></tr>
+<tr><td>Curse of dimensionality</td><td>\(|S|=n^{d}\) for \(d\) gridded state variables</td><td>exponential in the number of state variables</td></tr>
+<tr><td>Log-utility consumption rule</td><td>\(c_t=w_t\big/\sum_{k=0}^{T-t}\beta^{k}\)</td><td>independent of the interest rate \(R\)</td></tr>
+<tr><td>American option node value</td><td>\(V=\max\{\text{exercise},\ \frac{qV_u+(1-q)V_d}{1+r}\}\)</td><td>\(q=\frac{(1+r)-d}{u-d}\)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>A value function is a promise conditional on a model. \(V_t(s)\) states the best achievable total from \(s\) onwards <em>given</em> the payoffs, the transitions and the horizon you wrote down. Change the demand distribution and every number moves; change the terminal condition and every number moves; extend the horizon and the early policies change even though the problem's parameters did not. A policy read off a table therefore carries the same warranty as the model behind it, and the honest report of a dynamic-programming answer names the terminal condition and the horizon alongside the number.</p>
+<p>Three limitations to state whenever such a result is used. The method needs an additively separable objective; criteria such as maximising a Sharpe ratio or minimising a maximum drawdown are not separable across dates, and forcing them into a recursion requires enlarging the state until they are — often to the point of intractability. The state space must be small enough to enumerate or to approximate, and the table above shows how quickly that fails: six gridded state variables is already 125 gigabytes of value function. And the transition probabilities are usually estimated, not known; an MDP solved on estimated transitions inherits their sampling error, and a policy that is optimal for the estimated model can be materially suboptimal for the true one, which is the reason reinforcement learning devotes so much attention to exploration and to robustness rather than to solving the Bellman equation faster.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A household has \(w_1=3\) units of wealth, three periods, \(u(c)=\sqrt{c}\), \(\beta=0.8\), no interest, integer consumption, and no value for leftovers. (a) Give \(V_3\). (b) Compute \(V_2(w)\) and \(c_2^{\star}(w)\) for \(w=0,1,2,3\). (c) Compute \(V_1(3)\) and \(c_1^{\star}(3)\). (d) State the plan and verify its value directly.</li>
+<li>Rework the two-period inventory problem with demand probabilities \(0.25,0.5,0.25\) on \(D=0,1,2\), unit order cost £1, selling price £3, capacity 2, worthless leftovers. (a) Compute \(\mathbb{E}[\min(D,x)]\) for \(x=0,1,2\). (b) Solve period 2 and give \(V_2\) and the policy. (c) Compute the three expected continuation values. (d) Solve period 1, state the policy, and compute the cost of the myopic order at \(s=0\).</li>
+<li>State Bellman's principle of optimality precisely and prove it by an exchange argument. Then derive the finite-horizon Bellman equation from the definition of the value function, naming the exact step at which the principle is used, and give one example of an objective for which the principle fails.</li>
+<li>Prove that the discounted Bellman operator \(T\) is a contraction of modulus \(\beta\) in the sup norm, including a proof of the lemma \(|\max_a\phi-\max_a\psi|\le\max_a|\phi-\psi|\). Then, with \(\beta=0.9\) and \(\|V_1-V_0\|_{\infty}=2\), compute the smallest number of value-iteration sweeps whose a-priori error bound is below \(0.01\).</li>
+<li>Value a two-step American put with \(S_0=100\), \(u=1.1\), \(d=1/u\), \(r=2\%\) per step and \(K=105\). (a) Compute \(q\). (b) Give the three terminal payoffs. (c) Value both date-1 nodes, stating the exercise decision at each. (d) Value the option at the root and compute the early-exercise premium against the European put worth \(6.113121\).</li>
+<li>A firm's dynamic programme has four continuous state variables, each discretised on a grid of 50 points, 20 feasible actions per state and a horizon of 100 periods. (a) How many states are there? (b) How many action evaluations does backward induction require? (c) Storing each value as an 8-byte number, how much memory does one value function need? (d) Name two ways to make the problem tractable and say what each gives up.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> Nothing follows period 3 and utility is increasing, so the whole of wealth is consumed: \(c_3^{\star}(w)=w\) and \(V_3(w)=\sqrt{w}\), giving \(V_3(0)=0\), \(V_3(1)=1\), \(V_3(2)=1.414214\), \(V_3(3)=1.732051\).</p>
+<p><em>(b)</em> \(V_2(w)=\max_{0\le c\le w}\{\sqrt c+0.8\sqrt{w-c}\}\).</p>
+<p>\(w=0\): only \(c=0\), so \(V_2(0)=0\), \(c_2^{\star}=0\).</p>
+<p>\(w=1\): \(c=0\to0+0.8(1)=0.8\); \(c=1\to1+0=1\). So \(V_2(1)=1\), \(c_2^{\star}=1\).</p>
+<p>\(w=2\): \(c=0\to0.8(1.414214)=1.131371\); \(c=1\to1+0.8(1)=1.8\); \(c=2\to1.414214\). So \(V_2(2)=1.8\), \(c_2^{\star}=1\).</p>
+<p>\(w=3\): \(c=0\to0.8(1.732051)=1.385641\); \(c=1\to1+0.8(1.414214)=2.131371\); \(c=2\to1.414214+0.8(1)=2.214214\); \(c=3\to1.732051\). So \(V_2(3)=2.214214\), \(c_2^{\star}=2\).</p>
+<p><em>(c)</em> \(V_1(3)=\max_c\{\sqrt c+0.8V_2(3-c)\}\): \(c=0\to0.8(2.214214)=1.771371\); \(c=1\to1+0.8(1.8)=1+1.44=2.44\); \(c=2\to1.414214+0.8(1)=2.214214\); \(c=3\to1.732051+0=1.732051\). So \(V_1(3)=2.44\) at \(c_1^{\star}=1\).</p>
+<p><em>(d)</em> Following the stored decisions: \(c_1=1\) leaves \(w_2=2\), where \(c_2^{\star}(2)=1\), leaving \(w_3=1\) and \(c_3=1\). Plan \((1,1,1)\). Direct value: \(\sqrt1+0.8\sqrt1+0.64\sqrt1=1+0.8+0.64=2.44\), equal to \(V_1(3)\) ✓.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(\mathbb{E}[\min(D,0)]=0\). \(\mathbb{E}[\min(D,1)]=0(0.25)+1(0.5)+1(0.25)=0.75\). \(\mathbb{E}[\min(D,2)]=0(0.25)+1(0.5)+2(0.25)=1.0\).</p>
+<p><em>(b)</em> With \(V_3\equiv0\), \(V_2(s)=\max_a\{-a+3\mathbb{E}[\min(D,s+a)]\}\).</p>
+<p>\(s=0\): \(a=0\to0\); \(a=1\to-1+3(0.75)=1.25\); \(a=2\to-2+3(1.0)=1.00\). So \(V_2(0)=1.25\), \(a^{\star}=1\).</p>
+<p>\(s=1\): \(a=0\to3(0.75)=2.25\); \(a=1\to-1+3(1.0)=2.00\). So \(V_2(1)=2.25\), \(a^{\star}=0\).</p>
+<p>\(s=2\): \(a=0\to3(1.0)=3.00\). So \(V_2(2)=3.00\), \(a^{\star}=0\).</p>
+<p><em>(c)</em> Leftover is \(x-\min(D,x)\). From \(x=0\): \(s'=0\) with probability 1. From \(x=1\): \(s'=1\) when \(D=0\) (probability \(0.25\)), else \(s'=0\) (probability \(0.75\)). From \(x=2\): \(s'=2,1,0\) with probabilities \(0.25,0.5,0.25\). Hence</p>
+<p>\(\mathbb{E}[V_2\mid x=0]=1.25\); \(\mathbb{E}[V_2\mid x=1]=0.25(2.25)+0.75(1.25)=0.5625+0.9375=1.50\); \(\mathbb{E}[V_2\mid x=2]=0.25(3.00)+0.5(2.25)+0.25(1.25)=0.75+1.125+0.3125=2.1875\).</p>
+<p><em>(d)</em> \(s=0\): \(a=0\to0+1.25=1.25\); \(a=1\to1.25+1.50=2.75\); \(a=2\to1.00+2.1875=3.1875\). So \(V_1(0)=3.1875\) with \(a^{\star}=2\). \(s=1\): \(a=0\to2.25+1.50=3.75\); \(a=1\to2.00+2.1875=4.1875\). So \(V_1(1)=4.1875\), \(a^{\star}=1\). \(s=2\): \(a=0\to3.00+2.1875=5.1875\). The period-1 policy is order up to 2 from every state. The myopic order at \(s=0\) is \(a=1\), since \(1.25&gt;1.00\) on immediate profit; its true two-period value is \(1.25+1.50=2.75\), so myopia costs \(3.1875-2.75=0.4375\).</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>The principle.</em> If \((a_t^{\star},\dots,a_T^{\star})\) is an optimal continuation from state \(s\) at date \(t\), then \((a_{t+1}^{\star},\dots,a_T^{\star})\) is an optimal continuation from \(s'=f_t(s,a_t^{\star})\) at date \(t+1\).</p>
+<p><em>Proof by exchange.</em> Suppose not. Then some feasible continuation \(\tilde\sigma\) from \(s'\) at \(t+1\) achieves a total exceeding that of the tail by \(\varepsilon&gt;0\). Construct the plan from \(s\) at \(t\) that takes \(a_t^{\star}\) and then follows \(\tilde\sigma\). It is feasible, because feasibility of a continuation depends only on the state it starts from, and both continuations start from \(s'\). Its total is \(r_t(s,a_t^{\star})+[\text{total of }\tilde\sigma]=r_t(s,a_t^{\star})+[\text{total of the tail}]+\varepsilon\), which exceeds the total of the supposedly optimal plan by \(\varepsilon\) — a contradiction. Hence the tail is optimal. ∎</p>
+<p><em>Derivation of the Bellman equation.</em> By definition \(V_t(s)\) is the supremum over feasible continuations of the total from \(t\) onwards. Split a continuation into its first action \(a\) and its tail. Its total is \(r_t(s,a)+[\text{total of the tail from }f_t(s,a)\text{ at }t+1]\). Holding \(a\) fixed and maximising over tails, the second bracket becomes \(V_{t+1}(f_t(s,a))\) — <strong>this is the step that uses the principle</strong>, since it asserts that the best tail from \(f_t(s,a)\) may be chosen without reference to the fact that we arrived there via \(a\) from \(s\). Maximising over the finitely many feasible \(a\) gives \(V_t(s)=\max_a\{r_t(s,a)+V_{t+1}(f_t(s,a))\}\).</p>
+<p><em>An objective for which the principle fails.</em> Maximising the ratio of total return to maximum drawdown, or any objective that is not additively separable across dates — for instance one containing a term \((\sum_t c_t)^{2}\), or a constraint linking two non-adjacent dates. The exchange argument breaks because the first payoff is no longer a constant when tails are compared: replacing the tail changes the value of the whole-path term, so the swap that produced the contradiction is no longer valid. The repair is to enlarge the state until the objective becomes separable — for a running maximum, by adding that maximum to the state — at the cost of a larger table.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>The lemma.</em> Let \(\phi,\psi\) be bounded functions on a finite action set and let \(a_1\) attain \(\max_a\phi(a)\). Then, since \(\max_a\psi(a)\ge\psi(a_1)\),</p>
+<p>\(\max_a\phi(a)-\max_a\psi(a)\le\phi(a_1)-\psi(a_1)\le\max_a|\phi(a)-\psi(a)|\).</p>
+<p>Swapping the roles of \(\phi\) and \(\psi\) gives \(\max_a\psi-\max_a\phi\le\max_a|\phi-\psi|\). Since the absolute value of a real number is the larger of it and its negative, \(|\max_a\phi-\max_a\psi|\le\max_a|\phi-\psi|\). ∎</p>
+<p><em>The contraction.</em> Fix a state \(s\) and set \(\phi(a)=r(s,a)+\beta\sum_{s'}P(s'\mid s,a)V(s')\) and \(\psi(a)=r(s,a)+\beta\sum_{s'}P(s'\mid s,a)W(s')\). By definition \((TV)(s)=\max_a\phi(a)\) and \((TW)(s)=\max_a\psi(a)\), so by the lemma</p>
+<p>\(|(TV)(s)-(TW)(s)|\le\max_a|\phi(a)-\psi(a)|=\max_a\Bigl|\beta\sum_{s'}P(s'\mid s,a)[V(s')-W(s')]\Bigr|\).</p>
+<p>The immediate rewards cancelled. Bounding each difference by the sup norm and using \(\sum_{s'}P(s'\mid s,a)=1\),</p>
+<p>\(\le\beta\max_a\sum_{s'}P(s'\mid s,a)\|V-W\|_{\infty}=\beta\|V-W\|_{\infty}\).</p>
+<p>The right-hand side does not depend on \(s\), so taking the maximum over \(s\) gives \(\|TV-TW\|_{\infty}\le\beta\|V-W\|_{\infty}\). ∎ By Banach's theorem the fixed point exists and is unique, and value iteration converges to it geometrically from any start.</p>
+<p><em>The sweep count.</em> The bound is \(\|V_k-V\|_{\infty}\le\frac{\beta^{k}}{1-\beta}\|V_1-V_0\|_{\infty}=\frac{0.9^{k}}{0.1}\times2=20\times0.9^{k}\). Requiring \(20\times0.9^{k}\le0.01\) gives \(0.9^{k}\le5\times10^{-4}\); taking logarithms and dividing by \(\ln 0.9&lt;0\), which reverses the inequality, \(k\ge\ln(5\times10^{-4})/\ln(0.9)=(-7.600902)/(-0.105361)=72.142\). So \(k=73\) sweeps suffice. Check: \(20\times0.9^{73}=0.009136\le0.01\) ✓, while \(20\times0.9^{72}=0.010151&gt;0.01\), so 72 is not enough.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> \(d=1/1.1=0.909091\), so \(q=\dfrac{(1+r)-d}{u-d}=\dfrac{1.02-0.909091}{1.1-0.909091}=\dfrac{0.110909}{0.190909}=0.580952\), and \(1-q=0.419048\).</p>
+<p><em>(b)</em> Terminal prices: \(S_{uu}=100(1.1)^{2}=121\); \(S_{ud}=100(1.1)(0.909091)=100\); \(S_{dd}=100(0.909091)^{2}=82.644628\). Put payoffs \(\max(105-S,0)\): \(0\), \(5\), and \(105-82.644628=22.355372\).</p>
+<p><em>(c)</em> Up node, \(S=110\): continuation \(=\dfrac{0.580952(0)+0.419048(5)}{1.02}=\dfrac{2.095238}{1.02}=2.054155\); exercise value \(\max(105-110,0)=0\). Since \(2.054155&gt;0\), hold; \(V=2.054155\).</p>
+<p>Down node, \(S=90.909091\): continuation \(=\dfrac{0.580952(5)+0.419048(22.355372)}{1.02}=\dfrac{2.904762+9.367965}{1.02}=\dfrac{12.272727}{1.02}=12.032086\); exercise value \(105-90.909091=14.090909\). Since \(14.090909&gt;12.032086\), <strong>exercise</strong>; \(V=14.090909\).</p>
+<p><em>(d)</em> Root: continuation \(=\dfrac{0.580952(2.054155)+0.419048(14.090909)}{1.02}=\dfrac{1.193366+5.904762}{1.02}=\dfrac{7.098128}{1.02}=6.958949\); exercise value \(105-100=5\). Hold, so the American put is worth \(6.958949\). The early-exercise premium is \(6.958949-6.113121=0.845829\), which is 12.2% of the American put's value and 13.8% of the European price, and it arises entirely from the down node where exercising dominates continuing.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> \(|S|=50^{4}=6{,}250{,}000\) states.</p>
+<p><em>(b)</em> \(T|S||A|=100\times6{,}250{,}000\times20=12{,}500{,}000{,}000\) action evaluations — one-and-a-quarter times \(10^{10}\), which at an optimistic \(10^{8}\) evaluations per second is over two minutes of pure arithmetic per solve, before any interpolation between grid points.</p>
+<p><em>(c)</em> \(6{,}250{,}000\times8\) bytes \(=50{,}000{,}000\) bytes \(=50\) MB for one value function. That is manageable; the difficulty is that a fifth state variable multiplies it by 50 to 2.5 GB, and a sixth by 50 again to 125 GB. The growth is in the exponent, not the base.</p>
+<p><em>(d)</em> Two of several. <strong>Exploit known policy structure:</strong> if the optimal policy is known to be of threshold or base-stock form, search over the one or two numbers that define the threshold instead of over the whole action space at every state — this gives up generality, since the structural result must be proved or assumed for the problem at hand. <strong>Approximate the value function</strong> with a parametric family fitted at sampled states rather than tabulated everywhere — this gives up exactness, replacing a guaranteed optimum with one that is optimal for the approximation, and it introduces an approximation error that is hard to bound. Two further options worth naming: reduce the state by replacing variables that matter only through a summary with that summary; and replace exact expectations by Monte Carlo averages, trading the state count for sampling error of order \(1/\sqrt{n}\).</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-operations-research" data-subject="mathematics">
+<script type="application/json">
+{
+  "id": "y2-operations-research-l05-check",
+  "title": "Confidence check: backward induction, MDPs and value iteration",
+  "questions": [
+    { "type": "numeric",
+      "q": "A delivery travels A → (B1 or B2) → (C1 or C2) → D. Arc costs: A–B1: 5, A–B2: 3; B1–C1: 2, B1–C2: 6; B2–C1: 9, B2–C2: 8; C1–D: 3, C2–D: 2. Compute the minimum total cost by backward induction.",
+      "answer": 10, "tolerance": 0.01,
+      "pattern": "conditions-ignored",
+      "explain": "Stage C: \\(V(C1)=3\\), \\(V(C2)=2\\). Stage B: \\(V(B1)=\\min\\{2+3,\\ 6+2\\}=5\\) via C1; \\(V(B2)=\\min\\{9+3,\\ 8+2\\}=10\\) via C2. Stage A: \\(V(A)=\\min\\{5+5,\\ 3+10\\}=10\\), choosing B1. The optimal route is A→B1→C1→D at cost \\(5+2+3=10\\). Answering 13 follows the greedy rule — cheapest arc at each step, A–B2 then B2–C2 then C2–D — which pays 3 now and lands in a node worth 10, exactly the trap the continuation value is there to expose." },
+    { "type": "mc",
+      "q": "What must a correctly specified state contain in a dynamic programme?",
+      "choices": ["Everything the future needs to know about the past — enough that the immediate payoff and the next state can be computed from the current state and action alone", "The full history of actions taken so far", "The current date only, since the rest is captured by the value function", "The optimal action, so that the policy can be read off directly"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "notation-misread"],
+      "explain": "This is the Markov property applied to a decision problem, and it is the modelling skill of the subject. Carrying the full history is valid but makes the state space explode, so the craft is to find the smallest sufficient summary. The date alone is not a state — the retailer above orders differently at the same date depending on stock. And the state cannot contain the optimal action, since the action is the output of the recursion rather than an input to it; putting it in the state is circular." },
+    { "type": "numeric",
+      "q": "A machine yields a certain payoff of 4 per period for ever, with discount factor \\(\\beta=0.92\\) and no decisions to make. Compute its value.",
+      "answer": 50, "tolerance": 0.05,
+      "pattern": "compounding-convention",
+      "explain": "With no action the Bellman equation collapses to \\(V=r+\\beta V\\), so \\(V(1-\\beta)=r\\) and \\(V=r/(1-\\beta)=4/0.08=50\\). Equivalently it is the geometric series \\(4(1+0.92+0.92^{2}+\\cdots)=4/(1-0.92)\\). Answering 4.32 computes only one extra period; answering 3.68 discounts the current payoff, which is received now and should not be discounted. Note how sensitive the answer is to \\(\\beta\\): raising it to 0.96 doubles the value to 100." },
+    { "type": "numeric",
+      "q": "Value iteration runs with \\(\\beta=0.9\\) and a first-sweep change \\(\\|V_1-V_0\\|_\\infty=2\\). Using the bound \\(\\|V_k-V\\|_\\infty\\leq\\beta^{k}\\|V_1-V_0\\|_\\infty/(1-\\beta)\\), how many sweeps guarantee an error below 0.01?",
+      "answer": 73, "tolerance": 0.5,
+      "pattern": "algebra-slip",
+      "explain": "The bound is \\(20\\times0.9^{k}\\), since \\(2/(1-0.9)=20\\). Requiring \\(20\\times0.9^{k}\\leq0.01\\) gives \\(0.9^{k}\\leq5\\times10^{-4}\\); taking logarithms and dividing by \\(\\ln0.9<0\\), which reverses the inequality, gives \\(k\\geq72.142\\), so \\(k=73\\). Check: \\(20\\times0.9^{73}=0.009136\\) is under the tolerance while \\(20\\times0.9^{72}=0.010151\\) is not. Forgetting the \\(1/(1-\\beta)\\) factor gives 51 and understates the work by more than 20 sweeps." },
+    { "type": "mc",
+      "q": "In the two-period inventory problem, the optimal order from an empty warehouse is 2 units in period 1 but only 1 unit in period 2. Why?",
+      "choices": ["The horizon differs: unsold stock has continuation value in period 1 and none in period 2, so the optimal policy in a finite-horizon problem is date-dependent", "The demand distribution changes between the periods", "Ordering costs rise in the second period", "It is an artefact of rounding in the expected-sales calculation"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "conditions-ignored", "notation-misread"],
+      "explain": "Nothing about demand or costs changes; what changes is what happens to leftovers. In period 1 the second unit sacrifices 0.40 of immediate expected profit (1.10 falls to 0.70) but adds 0.68 of expected continuation value (1.40 rises to 2.08), so it is worth ordering. In period 2 leftovers are worthless, so only the immediate term counts and the second unit is a loss. This is the general reason a finite-horizon policy carries a date subscript, and why an end-of-season rule differs from a steady-state one." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Dynamic programming solves sequential decisions by working backwards from the end. It rests on the principle of optimality: no optimal plan contains a suboptimal continuation, which you prove by exchange — if the tail weren't optimal you'd swap in a better one and improve the whole plan, contradicting optimality. That licenses the Bellman equation, \(V_t(s)=\max_a\{r_t(s,a)+V_{t+1}(s')\}\): today's payoff plus the value of the state you land in. The practical payoff is that a search over whole plans, which costs actions-to-the-power-of-periods, becomes a sum: \(T\) times states times actions. The hard part is the state — it has to contain everything the future needs to know about the past, and choosing it well is most of the modelling. Under uncertainty nothing changes except that the continuation becomes an expected continuation, and the order matters: it's the max of an expectation, not the expectation of a max, because you choose before the randomness resolves. With an infinite horizon there's no last period to start from, so you use discounting instead: the Bellman operator is a contraction of modulus \(\beta\) in the sup norm, so it has a unique fixed point and value iteration converges geometrically from anywhere, with error bounded by \(\beta^k/(1-\beta)\) times the first sweep's change. Two things I'd flag. Greedy is a genuinely different and worse policy — in a small inventory problem I solved, myopic ordering cost 0.28 out of 2.78, about ten per cent, from one decision. And the cost is exponential in the number of state variables, not the grid: six gridded variables at fifty points each is fifteen billion states, which is why approximate dynamic programming and reinforcement learning exist."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#strategy-backtest">trading-strategy backtest</a> project is a sequential decision problem run with a fixed policy: the moving-average rule says when to be in and out of the market, and the backtest evaluates it. Dynamic programming is what you would use to ask the harder question the project raises at the end — what the <em>best</em> entry and exit rule would have been given transaction costs, which is an optimal-stopping problem with the same structure as the American put priced above. The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> project meets the recursion from the risk side: a multi-period risk limit is a constraint that links dates, and choosing positions under it is a dynamic programme rather than a sequence of independent one-period optimisations.</p>
+
+<h2>Next action</h2>
+<p>This is the final lesson of the module. Previous lesson: <a href="lesson-04-lagrange-kkt.html">Nonlinear optimisation: Lagrange, KKT and convex duality</a>, whose multipliers price the within-period constraints that appear at every date here. Return to the <a href="../operations-research.html">module hub</a> for the topic checklist, the formula sheet, the Monte Carlo case study and the problem sets — and sit the cumulative module test now that all five lessons are complete. The natural continuations are <a href="../../year-3/financial-engineering-and-stochastic-calculus.html">Financial Engineering and Stochastic Calculus</a>, which develops intertemporal choice and risk-neutral pricing, and <a href="../../year-3/derivatives-and-structured-products.html">Derivatives and Structured Products</a>, which takes the binomial recursion of the American put to multi-step trees and to Black–Scholes. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>optimisation</strong> block.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — the definitive free treatment of exactly this material in Python: shortest paths, the cake-eating problem, the McCall search model, value-function iteration and the contraction-mapping theorem, all with runnable code.</li>
+<li><a href="https://ocw.mit.edu/courses/14-02-principles-of-macroeconomics-spring-2023/" target="_blank" rel="noopener">MIT OCW 14.02, Principles of Macroeconomics</a> — background on the consumption–saving problem and why intertemporal smoothing is the central mechanism of the household block.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — the array and linear-algebra references behind the vectorised value-iteration and policy-evaluation code above.</li>
+<li><a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> — the optimisation chapters give the analytic background against which the recursion here should be read, and the book is the natural bridge to the reinforcement-learning literature.</li>
+<li><a href="https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/" target="_blank" rel="noopener">MIT OCW 18.01SC, Single Variable Calculus</a> — for the first-order conditions used inside each stage of the continuous consumption problem.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y2-operations-research-l05">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

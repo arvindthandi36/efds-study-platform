@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forecasting and out-of-sample evaluation — EFDS Companion</title>
+<meta name="description" content="The conditional mean proved optimal under squared-error loss and the median under absolute loss; h-step AR forecasts and their error variances derived from the moving-average weights, with the widening interval tabulated; the strictly ex-ante rolling and expanding window, with a leakage assertion that is run and passed; MSE, MAE and QLIKE compared; the Diebold-Mariano test worked by hand and applied; and a demonstration that in-sample fit ranks models by flexibility rather than by predictive value.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-2/lesson-05-forecasting-evaluation" data-page-title="Forecasting and evaluation" data-crumbs="EFDS Year 2|year2.html;Econometrics 2|content/year-2/econometrics-2.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+<h1>Forecasting and out-of-sample evaluation</h1>
+
+<h2>Learning objective</h2>
+<p>Produce a forecast you can defend and a comparison you can trust. You will prove that the conditional mean is the optimal point forecast under squared-error loss and identify what replaces it under other losses; derive the \(h\)-step forecast and its error variance for an AR model from the moving-average weights, and show why the interval widens towards the unconditional standard deviation; build a strictly ex-ante rolling or expanding-window evaluation and verify by assertion that no future observation entered any forecast; choose between mean squared error, mean absolute error and QLIKE with reasons rather than habit; test whether one model genuinely forecasts better with a Diebold&ndash;Mariano test; and demonstrate, on data whose truth you control, why in-sample fit is a poor guide to out-of-sample accuracy.</p>
+
+<div class="box connect">
+<p><strong>This is the module's closing lesson and its examination.</strong> Everything built earlier &mdash; stationarity in <a href="lesson-01-time-series-foundations.html">lesson 1</a>, ARMA specification in <a href="lesson-02-ar-ma-arma-box-jenkins.html">lesson 2</a>, valid standard errors in <a href="lesson-03-inference-under-dependence.html">lesson 3</a>, the unit-root and cointegration machinery in <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a> &mdash; exists so that something can be predicted. This lesson is where the models are made to earn their place, and where the most valuable professional habit in the module is installed: judging a model only on data it has never seen.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> and <strong>data-analysis</strong>, and applies the estimation theory of <a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Statistical Inference lesson 2</a> in a new direction: a forecast is an estimator of a future random variable, so it has a bias, a variance and a mean squared error, and the bias&ndash;variance trade-off met there reappears here as the choice of model size. The Diebold&ndash;Mariano test is a \(t\) test on a mean, which is <a href="../../foundation-companion/statistical-inference/lesson-05-hypothesis-testing-power.html">lesson 5</a> of that module applied to a series of loss differences.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Forecast evaluation is the discipline that separates a quantitative result from a story. A model fitted to a sample can be made to fit it arbitrarily well &mdash; the table below shows in-sample \(R^{2}\) rising monotonically from 0.5027 to 0.5328 as lags are added, while out-of-sample accuracy deteriorates from 0.9953 to 1.0141 over the same range. Fit is not evidence. The only evidence is performance on observations that played no part in building the model, and constructing that test honestly is harder than it looks: the leak is rarely a deliberate cheat, and usually a line of code that standardises, selects, cleans or tunes using the whole sample.</p>
+<p>In finance this is backtest hygiene, and it is the difference between a strategy and an artefact. A backtest is a forecast evaluation with money attached: the model says which assets will do well, the past says whether they did, and every look-ahead in between inflates the apparent result. The one-index slip demonstrated in this lesson's debugging task takes a root mean squared error of 0.9953 to 0.4577 &mdash; a 54% &quot;improvement&quot; from a single character &mdash; and nothing in the output announces it. In macroeconomics and central banking the same machinery decides which inflation model informs policy, and the comparison against a naive benchmark is the profession's standard of honesty: a model that cannot beat &quot;next quarter equals this quarter&quot; has not earned attention.</p>
+<p>Three things here are examined and asked at interview. The proof that the conditional mean minimises expected squared error, because it is the reason regression targets \(E[Y\mid X]\) at all and the reason a different loss function gives a different target. The derivation of the \(h\)-step error variance, because it is what makes a forecast interval and it explains why long-horizon forecasts are nearly useless for a stationary series. And the Diebold&ndash;Mariano test, because &quot;model A has a lower RMSE&quot; is not a finding until someone asks whether the difference could be luck &mdash; and in this lesson's own evaluation, a 1.7% RMSE advantage over 200 forecasts turns out not to be statistically distinguishable from zero.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-02-ar-ma-arma-box-jenkins.html">Lesson 2: AR, MA and ARMA models</a> &mdash; the lag operator, the moving-average representation and the ARMA estimation used throughout.</li>
+<li><a href="lesson-01-time-series-foundations.html">Lesson 1: stationarity and dependence</a> &mdash; the unconditional variance \(\gamma_0\), which is the ceiling every forecast-error variance converges to.</li>
+<li><a href="lesson-04-unit-roots-spurious-cointegration.html">Lesson 4: unit roots and cointegration</a> &mdash; whether the series should be modelled in levels or differences, which is settled before a forecast is produced, not after.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Estimators and their properties</a> &mdash; bias, variance and the mean-squared-error decomposition, reused here for forecasts.</li>
+<li><a href="../econometrics-1/lesson-07-python-implementation.html">Econometrics 1 lesson 7</a> &mdash; the OLS pipeline in Python, which the rolling harness below rebuilds so that every slice of data can be audited.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-2-l05"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A forecast is a single number offered in place of a distribution. Tomorrow's inflation is not knowable; what is knowable, if the model is right, is the distribution of tomorrow's inflation given everything observed so far. Compressing that distribution into one number requires deciding what a mistake costs, and the answer changes with the cost. Under squared-error loss the best single number is the mean of the predictive distribution; under absolute-error loss it is the median; for a variance forecast used in risk management, where under-predicting is far more dangerous than over-predicting, it is neither. There is no such thing as &quot;the&quot; forecast independent of a loss function, and reporting one without naming the other leaves the reader to guess.</p>
+<p>Given a loss, the forecasting problem has a clean shape for the models of this module. A stationary AR process forgets: the effect of today's position decays geometrically, so the forecast glides towards the unconditional mean and gets there quickly. Uncertainty runs the opposite way. One step ahead you face one shock; two steps ahead you face two, one of them amplified by the model's own feedback; and so on, so the forecast interval widens with the horizon. It does not widen without limit, though. For a stationary series the error variance climbs to the unconditional variance \(\gamma_0\) and stops, because the worst you can ever do is not know where the series is at all, and even then you know its distribution. In the central example below the interval is 7.84 units wide one step ahead and 9.80 units wide in the limit &mdash; a 25% widening that is almost complete by the fourth step. That is the honest picture of what a stationary model can offer: sharp forecasts for a few periods, then the unconditional mean with the unconditional spread.</p>
+<p>The second half of the lesson is not a formula but a discipline, and it is worth stating as a rule. <em>At the moment a forecast is made, only information that existed at that moment may touch it.</em> That includes the parameters, the lag order, the standardisation constants, the outlier rules, the variable selection, and any decision made by looking at a chart. The rule takes one sentence to state and is violated without noticing, because the natural way to write analysis code is to load the whole dataset and operate on it. The remedy is structural: write the forecast as a function of a data slice and an origin date, then test the claim by re-running every forecast on data whose future has been replaced with different numbers. If nothing moves, nothing leaked. That test is implemented and run below, and it is the single most valuable habit in this lesson.</p>
+<p>Finally, comparing forecasts is a statistical problem, not an arithmetic one. Two models will always have different root mean squared errors, and the interesting question is whether the gap is bigger than luck. Turning the comparison into a hypothesis test takes one idea: form the series of loss differences period by period, and ask whether its mean differs from zero. That is a \(t\) test on a mean, with the usual caveat that the differences may be autocorrelated at horizons beyond one. In this lesson's evaluation the correctly specified model beats the naive benchmark with a \(p\) value of 0.0077, and beats the under-specified model with a \(p\) value of 0.2675 &mdash; the first is a finding, the second is not.</p>
+
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Information set and forecast.</strong> Write \(\mathcal{I}_T=\{y_T,y_{T-1},\dots\}\) for everything known at time \(T\). An \(h\)-step forecast is any function \(g(\mathcal{I}_T)\) offered as a prediction of \(y_{T+h}\). The <em>forecast error</em> is \(e_{T+h}=y_{T+h}-g(\mathcal{I}_T)\).</p>
+<p><strong>Loss function.</strong> A function \(L(e)\geq0\) with \(L(0)=0\), measuring the cost of an error. The three used here are</p>
+$$L_{\mathrm{MSE}}(e)=e^{2},\qquad L_{\mathrm{MAE}}(e)=|e|,\qquad L_{\mathrm{QLIKE}}(\hat\sigma^{2},\sigma^{2})=\ln\hat\sigma^{2}+\frac{\sigma^{2}}{\hat\sigma^{2}} ,$$
+<p>the last defined on variance forecasts rather than on the error itself.</p>
+<p><strong>Optimal forecast.</strong> \(g^{*}=\arg\min_{g}E\bigl[L(y_{T+h}-g(\mathcal{I}_T))\bigr]\). Under squared-error loss \(g^{*}=E[y_{T+h}\mid\mathcal{I}_T]\); under absolute-error loss \(g^{*}\) is the conditional median; under QLIKE, on variance forecasts, \(g^{*}\) is the conditional variance.</p>
+<p><strong>Moving-average representation and the \(h\)-step error.</strong> For a stationary ARMA process, Wold's theorem gives \(y_t=\mu+\sum_{i=0}^{\infty}\psi_i\varepsilon_{t-i}\) with \(\psi_0=1\) and \(\sum\psi_i^{2}&lt;\infty\). Then</p>
+$$\hat y_{T+h\mid T}=\mu+\sum_{i=h}^{\infty}\psi_i\varepsilon_{T+h-i},\qquad e_{T+h}=\sum_{i=0}^{h-1}\psi_i\varepsilon_{T+h-i},\qquad \operatorname{Var}(e_{T+h})=\sigma^{2}\sum_{i=0}^{h-1}\psi_i^{2} .$$
+<p><strong>AR(1) special case.</strong> \(\psi_i=\varphi^{i}\), so</p>
+$$\hat y_{T+h\mid T}=\mu+\varphi^{h}(y_T-\mu),\qquad \operatorname{Var}(e_{T+h})=\sigma^{2}\,\frac{1-\varphi^{2h}}{1-\varphi^{2}}\ \longrightarrow\ \gamma_0=\frac{\sigma^{2}}{1-\varphi^{2}} .$$
+<p><strong>AR(\(p\)) \(\psi\) recursion.</strong> \(\psi_0=1\) and \(\psi_i=\sum_{j=1}^{p}\varphi_j\psi_{i-j}\) for \(i\geq1\), with \(\psi_k=0\) for \(k&lt;0\).</p>
+<p><strong>Forecast interval.</strong> With normal shocks, a \(100(1-\alpha)\%\) interval is \(\hat y_{T+h\mid T}\pm z_{1-\alpha/2}\sqrt{\operatorname{Var}(e_{T+h})}\). This ignores parameter uncertainty and is therefore too narrow in short samples.</p>
+<p><strong>Evaluation windows.</strong> With observations \(1,\dots,T\) and a split at \(R\): an <em>expanding</em> (recursive) window estimates on \(1,\dots,t\) for each origin \(t=R,\dots,T-1\); a <em>rolling</em> window of length \(w\) estimates on \(t-w,\dots,t-1\). Both re-estimate at every origin; a <em>fixed</em> scheme estimates once on \(1,\dots,R\) and never again.</p>
+<p><strong>Accuracy measures.</strong> Over \(H\) forecasts, \(\mathrm{MSE}=\frac1H\sum_h e_h^{2}\), \(\mathrm{RMSE}=\sqrt{\mathrm{MSE}}\), \(\mathrm{MAE}=\frac1H\sum_h|e_h|\). Report each relative to a benchmark; the standard benchmark for a difference-stationary series is the <em>naive</em> forecast \(\hat y_{t+1}=y_t\).</p>
+<p><strong>Diebold&ndash;Mariano test.</strong> With loss differences \(d_t=L(e_{1t})-L(e_{2t})\) and \(H\) evaluation points,</p>
+$$\mathrm{DM}=\frac{\bar d}{\sqrt{\widehat{\operatorname{Var}}(\bar d)}},\qquad \widehat{\operatorname{Var}}(\bar d)=\frac1H\Bigl(\hat\gamma_0+2\sum_{k=1}^{h-1}\hat\gamma_k\Bigr),$$
+<p>testing \(H_0:E[d_t]=0\) against a standard normal. The Harvey&ndash;Leybourne&ndash;Newbold correction multiplies \(\mathrm{DM}\) by \(\sqrt{\bigl(H+1-2h+h(h-1)/H\bigr)/H}\) and compares with \(t_{H-1}\).</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Four questions identify the right procedure, and the first is the one most often skipped.</p>
+<p><strong>What does an error cost?</strong> If large errors are disproportionately expensive &mdash; a hedge that fails, a capital buffer that runs out &mdash; squared-error loss is right and the target is the conditional mean. If the cost is roughly proportional to the size of the miss, absolute-error loss is right and the target is the conditional median; on a skewed variable those two targets differ substantially, and the numbers below put a lognormal's mean at 1.6487 against a median of 1.0000. If the object being forecast is a variance, use QLIKE rather than squared error, because squared error on variances is dominated by the few high-volatility days and treats a factor-of-two under-forecast as cheaper than a factor-of-two over-forecast, which is backwards for risk management.</p>
+<p><strong>Is the question about the point or the interval?</strong> A point forecast without an interval is close to useless for a decision, and the interval requires the error variance, which requires the model's \(\psi\) weights. If the horizon is long relative to the persistence of the series, say so plainly: a stationary model's forecast at long horizons is the unconditional mean with the unconditional spread, and no model can improve on that.</p>
+<p><strong>Which window scheme, and re-estimated how often?</strong> Expanding windows use more data and are appropriate when the process is stable; rolling windows discard the distant past and are appropriate when it may not be, which for financial data it usually is not. Re-estimating at every origin is the honest default. A fixed scheme &mdash; estimate once, forecast for years &mdash; is defensible only if you state it, because it quietly uses a parameter set chosen with knowledge of no data after the split, which is fine, but it also ignores everything learned since, which is a real cost.</p>
+<p><strong>Is the comparison a finding or a rounding?</strong> A difference in RMSE is a sample statistic. Before reporting &quot;model A wins&quot;, run a Diebold&ndash;Mariano test on the loss differences, and be prepared for the answer to be &quot;cannot tell&quot;. With a hundred or two evaluation points, differences of a few per cent in RMSE are routinely indistinguishable from noise.</p>
+
+<h2>Formula / method &mdash; the honest forecasting routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Fix the loss function first</strong>, from the decision the forecast serves, and record it. The loss determines what you are trying to predict.</li>
+<li><strong>Fix the split date and the window scheme before looking at any results.</strong> Write down \(R\), the horizon \(h\), and whether the window expands or rolls.</li>
+<li><strong>Write the forecast as a function of (data, origin)</strong>, so that the only data it can see is a slice you can inspect. Never write a loop that indexes into a globally standardised array.</li>
+<li><strong>Do everything inside the window:</strong> estimation, lag selection, standardisation, outlier handling, variable selection. Anything decided once, on the whole sample, is a leak.</li>
+<li><strong>Assert the absence of look-ahead:</strong> re-run every forecast with the data from the origin onwards replaced by different numbers, and check that not one forecast changes.</li>
+<li><strong>Always include a benchmark:</strong> the naive &quot;no change&quot; forecast for a difference-stationary series, the training-window mean for a stationary one, and the seasonal naive forecast for seasonal data.</li>
+<li><strong>Report RMSE and MAE, both relative to the benchmark</strong>, over an evaluation window whose length you state.</li>
+<li><strong>Test the difference</strong> with Diebold&ndash;Mariano on the loss differentials, applying the small-sample correction and comparing with \(t_{H-1}\).</li>
+<li><strong>Report how many models you tried.</strong> The minimum RMSE over twenty candidates is not an unbiased estimate of anything; the experiment below shows three of twenty pure-noise predictors &quot;beating&quot; a correctly specified model.</li>
+<li><strong>State the interval, not only the point</strong>, and note that intervals from estimated parameters are too narrow.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A risk desk forecasts next month's realised variance. Its predictive distribution has mean 36 and median 25, in squared-percent units. (a) Which number should be reported if the forecast will be scored by mean squared error, and which if it will be scored by mean absolute error? (b) The realised variance turns out to be 30. Compute the squared-error loss of a forecast of 20 and of a forecast of 45, and say which squared error prefers. (c) Compute the QLIKE loss of the same two forecasts and say which QLIKE prefers. (d) Explain in one sentence why the two losses disagree and which is appropriate here.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Squared error targets the conditional mean, so report 36; absolute error targets the conditional median, so report 25. The gap of 11 units is the skewness of the predictive distribution, and it is why quoting &quot;the variance forecast&quot; without naming the loss leaves the reader guessing.</p>
+<p>(b) \((30-20)^{2}=100\) and \((30-45)^{2}=225\). Squared error prefers the <em>under</em>-forecast of 20, by a factor of 2.25.</p>
+<p>(c) \(L=\ln\hat\sigma^{2}+\sigma^{2}/\hat\sigma^{2}\). For 20: \(\ln20+30/20=2.995732+1.5=4.495732\). For 45: \(\ln45+30/45=3.806662+0.666667=4.473329\). QLIKE prefers the <em>over</em>-forecast of 45. (Its minimum is at the truth: \(\ln30+1=4.401197\), so the excess losses are \(0.094535\) and \(0.072132\).)</p>
+<p>(d) Squared error is symmetric in the level of the variance, so a miss of 10 below counts less than a miss of 15 above purely because of the arithmetic of the gap; QLIKE is built on the ratio \(\sigma^{2}/\hat\sigma^{2}\), so it charges more for under-stating variance than for over-stating it. For a risk application &mdash; where under-stating variance means holding too little capital &mdash; QLIKE has the appropriate asymmetry and squared error has it backwards.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The optimal point forecast is the conditional mean, proved</h2>
+<p>The claim is that among all functions of the information available, the one minimising expected squared error is the conditional expectation. The proof is three lines and repays knowing, because the same argument identifies the target under any other loss.</p>
+<p><strong>Set-up.</strong> Write \(\mu(\mathcal{I}_T)=E[y_{T+h}\mid\mathcal{I}_T]\) and let \(g(\mathcal{I}_T)\) be any competing forecast with finite second moment. Add and subtract \(\mu\):</p>
+$$E\bigl[(y_{T+h}-g)^{2}\bigr]=E\bigl[\bigl((y_{T+h}-\mu)+(\mu-g)\bigr)^{2}\bigr]=E\bigl[(y_{T+h}-\mu)^{2}\bigr]+2E\bigl[(y_{T+h}-\mu)(\mu-g)\bigr]+E\bigl[(\mu-g)^{2}\bigr].$$
+<p><strong>The cross term vanishes.</strong> Both \(\mu\) and \(g\) are functions of \(\mathcal{I}_T\), so conditioning on \(\mathcal{I}_T\) treats them as constants. By the law of iterated expectations,</p>
+$$E\bigl[(y_{T+h}-\mu)(\mu-g)\bigr]=E\Bigl[E\bigl[(y_{T+h}-\mu)(\mu-g)\bigm|\mathcal{I}_T\bigr]\Bigr]=E\Bigl[(\mu-g)\,\underbrace{E\bigl[y_{T+h}-\mu\bigm|\mathcal{I}_T\bigr]}_{=\ 0}\Bigr]=0 ,$$
+<p>the inner expectation being zero by the definition of \(\mu\).</p>
+<p><strong>The conclusion.</strong></p>
+$$E\bigl[(y_{T+h}-g)^{2}\bigr]=\underbrace{E\bigl[(y_{T+h}-\mu)^{2}\bigr]}_{\text{irreducible}}+\underbrace{E\bigl[(\mu-g)^{2}\bigr]}_{\geq0}\ \geq\ E\bigl[(y_{T+h}-\mu)^{2}\bigr],$$
+<p>with equality if and only if \(g=\mu\) almost surely. So the conditional mean is optimal, uniquely so, and the decomposition also names the two parts of any forecast's error: the part no model can remove, and the squared distance between your forecast and the conditional mean. Every modelling effort is an attempt to shrink the second term; the first is the process's own noise.</p>
+<p><strong>Three consequences.</strong> First, this is why regression exists: the population regression function <em>is</em> the conditional mean, so fitting one is an attempt at the optimal squared-error forecast. Second, the optimal forecast error is unforecastable &mdash; \(E[e_{T+h}\mid\mathcal{I}_T]=0\) &mdash; so if a residual series can be predicted from information available at the time, the forecast was not optimal. That is a testable implication and the basis of forecast-rationality tests. Third, at horizon \(h=1\) the irreducible term is \(\sigma^{2}\), the innovation variance, which is the floor no amount of modelling can go below.</p>
+<p><strong>What changes under a different loss.</strong> For absolute-error loss, differentiate \(E|y-m|\) with respect to \(m\): the derivative is \(P(y&lt;m)-P(y&gt;m)\), which vanishes when \(m\) is the median. So absolute-error loss targets the conditional <em>median</em>. For a symmetric predictive distribution the two coincide; for a skewed one they do not, and the gap is not small. The block below measures both on a lognormal predictive distribution and then illustrates why a variance forecast needs a third loss altogether.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(20260805)
+
+# A deliberately skewed predictive distribution: log Y ~ N(0,1), so Y is lognormal.
+Y      = rng.lognormal(0.0, 1.0, 500_000)
+mean_Y = np.exp(0.5)          # theoretical mean   e^{m + s^2/2}
+med_Y  = 1.0                  # theoretical median e^{m}
+
+grid = np.linspace(0.5, 3.0, 251)
+mse  = np.array([np.mean((Y - g) ** 2)     for g in grid])
+mae  = np.array([np.mean(np.abs(Y - g))    for g in grid])
+
+print(f"theoretical mean   = {mean_Y:.6f}   grid-minimiser of squared-error loss  = {grid[mse.argmin()]:.4f}")
+print(f"theoretical median = {med_Y:.6f}   grid-minimiser of absolute-error loss = {grid[mae.argmin()]:.4f}")
+print(f"squared-error loss at the mean {np.mean((Y-mean_Y)**2):.4f}  vs at the median {np.mean((Y-med_Y)**2):.4f}")
+print(f"absolute-error loss at the mean {np.mean(np.abs(Y-mean_Y)):.4f}  vs at the median {np.mean(np.abs(Y-med_Y)):.4f}")
+
+# QLIKE on a VARIANCE forecast: L = log(f) + a/f, with a the realised variance.
+qlike = lambda f, a: np.log(f) + a / f
+true_var = 4.0
+print("\nvariance forecast   squared-error loss    QLIKE    QLIKE above its minimum")
+for f in (2.0, 4.0, 8.0):
+    print(f"{f:14.1f} {(true_var-f)**2:19.4f} {qlike(f,true_var):9.6f} {qlike(f,true_var)-qlike(true_var,true_var):19.6f}")</code></pre>
+<pre class="expected-output">theoretical mean   = 1.648721   grid-minimiser of squared-error loss  = 1.6500
+theoretical median = 1.000000   grid-minimiser of absolute-error loss = 1.0000
+squared-error loss at the mean 4.7633  vs at the median 5.1887
+absolute-error loss at the mean 1.2663  vs at the median 1.1288
+
+variance forecast   squared-error loss    QLIKE    QLIKE above its minimum
+           2.0              4.0000  2.693147            0.306853
+           4.0              0.0000  2.386294            0.000000
+           8.0             16.0000  2.579442            0.193147</pre>
+<p>The grid search recovers the theory: the squared-error loss is minimised at 1.6500 against a theoretical mean of 1.6487, and the absolute-error loss at 1.0000, the exact median. The two lower lines show the cost of using the wrong summary &mdash; forecasting the median raises squared-error loss from 4.7633 to 5.1887, and forecasting the mean raises absolute-error loss from 1.1288 to 1.2663. Neither number is a mistake; they answer different questions, and the question is set by the loss.</p>
+<p>The variance table makes the QLIKE point. Both a forecast of 2 and a forecast of 8 are wrong by a factor of two when the truth is 4. Squared-error loss charges 4 for the under-forecast and 16 for the over-forecast, so it punishes over-prediction four times as heavily. QLIKE charges 0.3069 for the under-forecast and 0.1931 for the over-forecast, so it punishes <em>under</em>-prediction more &mdash; which is what a risk manager needs, since under-stating a variance means holding too little capital. QLIKE is also scale-free in a way squared error is not: squared error on variances is dominated by the handful of high-volatility days in any sample, so a model that fits the quiet 95% perfectly and misses the crises can still be ranked well by it.</p>
+</div>
+
+
+<h2>Central worked example &mdash; \(h\)-step forecasts and intervals from an AR(1)</h2>
+<p>A monthly series is modelled as \(y_t=1.2+0.6\,y_{t-1}+\varepsilon_t\) with \(\varepsilon_t\) white noise of variance \(\sigma^{2}=4\). The latest observation is \(y_T=8\).</p>
+<p><strong>(a) Find the unconditional mean and variance. (b) Compute the forecasts for \(h=1,2,3\). (c) Derive and compute the forecast-error variances for the same horizons. (d) Give 95% intervals and describe how they change with \(h\). (e) State the limits as \(h\to\infty\) and what they mean for practice.</strong></p>
+<p><em>(a) The unconditional moments.</em> Taking expectations of both sides under stationarity, \(\mu=1.2+0.6\mu\), so \(0.4\mu=1.2\) and</p>
+$$\mu=\frac{1.2}{0.4}=3 .$$
+<p>Taking variances, and using that \(\varepsilon_t\) is uncorrelated with \(y_{t-1}\), \(\gamma_0=0.6^{2}\gamma_0+4\), so \(\gamma_0(1-0.36)=4\) and</p>
+$$\gamma_0=\frac{4}{0.64}=6.25,\qquad \sqrt{\gamma_0}=2.5 .$$
+<p>The current value \(y_T=8\) is therefore \(8-3=5\) above the mean, which is two unconditional standard deviations &mdash; a high but not extraordinary reading.</p>
+<p><em>(b) The point forecasts.</em> Write the model in deviations, \(y_t-\mu=0.6(y_{t-1}-\mu)+\varepsilon_t\). One step ahead, taking the conditional expectation and using \(E[\varepsilon_{T+1}\mid\mathcal{I}_T]=0\):</p>
+$$\hat y_{T+1\mid T}=\mu+0.6(y_T-\mu)=3+0.6\times5=3+3.0=6.0 .$$
+<p>Two steps ahead, by the law of iterated expectations \(E[y_{T+2}\mid\mathcal{I}_T]=\mu+0.6\bigl(E[y_{T+1}\mid\mathcal{I}_T]-\mu\bigr)\), so</p>
+$$\hat y_{T+2\mid T}=3+0.6^{2}\times5=3+0.36\times5=3+1.8=4.8,\qquad \hat y_{T+3\mid T}=3+0.6^{3}\times5=3+0.216\times5=3+1.08=4.08 .$$
+<p>Each step closes 40% of the remaining gap to the mean, which is what \(1-\varphi=0.4\) means.</p>
+<p><em>(c) The error variances, derived.</em> Substitute the model forward. One step: \(y_{T+1}-\hat y_{T+1\mid T}=\varepsilon_{T+1}\). Two steps:</p>
+$$y_{T+2}-\mu=0.6(y_{T+1}-\mu)+\varepsilon_{T+2}=0.6\bigl[0.6(y_T-\mu)+\varepsilon_{T+1}\bigr]+\varepsilon_{T+2}=0.36(y_T-\mu)+0.6\varepsilon_{T+1}+\varepsilon_{T+2},$$
+<p>and subtracting the forecast \(0.36(y_T-\mu)\) leaves \(e_{T+2}=\varepsilon_{T+2}+0.6\varepsilon_{T+1}\). Continuing, \(e_{T+h}=\sum_{i=0}^{h-1}0.6^{i}\varepsilon_{T+h-i}\). The shocks are mutually uncorrelated, so variances add with squared coefficients:</p>
+$$\operatorname{Var}(e_{T+h})=\sigma^{2}\sum_{i=0}^{h-1}\varphi^{2i}=\sigma^{2}\,\frac{1-\varphi^{2h}}{1-\varphi^{2}} ,$$
+<p>the last step being the sum of a geometric series with ratio \(\varphi^{2}\). Substituting \(\sigma^{2}=4\) and \(\varphi=0.6\):</p>
+$$\operatorname{Var}(e_{T+1})=4,\qquad \operatorname{Var}(e_{T+2})=4(1+0.36)=5.44,\qquad \operatorname{Var}(e_{T+3})=4(1+0.36+0.1296)=5.9584 .$$
+<p>Standard deviations \(2.0000\), \(2.332381\) and \(2.440983\).</p>
+<p><em>(d) The intervals.</em> With normal shocks, \(\hat y_{T+h\mid T}\pm1.96\sqrt{\operatorname{Var}(e_{T+h})}\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(h\)</th><th>forecast</th><th>\(\operatorname{Var}(e_{T+h})\)</th><th>s.d.</th><th>95% interval</th><th>width</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>6.0000</td><td>4.0000</td><td>2.0000</td><td>\((2.0800,\ 9.9200)\)</td><td>7.8400</td></tr>
+<tr><td>2</td><td>4.8000</td><td>5.4400</td><td>2.3324</td><td>\((0.2285,\ 9.3715)\)</td><td>9.1429</td></tr>
+<tr><td>3</td><td>4.0800</td><td>5.9584</td><td>2.4410</td><td>\((-0.7043,\ 8.8643)\)</td><td>9.5687</td></tr>
+<tr><td>\(\infty\)</td><td>3.0000</td><td>6.2500</td><td>2.5000</td><td>\((-1.9000,\ 7.9000)\)</td><td>9.8000</td></tr>
+</tbody>
+</table>
+</div>
+<p>Two movements happen at once, and in opposite directions. The point forecast falls from 6.00 towards 3.00, because the model expects reversion. The interval widens from 7.84 towards 9.80, because more unknown shocks intervene. Notice how quickly both settle: by \(h=3\) the interval has already reached 97.6% of its limiting width, and by \(h=6\) the forecast is 3.2333, within a quarter of a unit of the mean.</p>
+<p><em>(e) The limits.</em> As \(h\to\infty\), \(\varphi^{h}\to0\) so \(\hat y_{T+h\mid T}\to\mu=3\), and \(\varphi^{2h}\to0\) so \(\operatorname{Var}(e_{T+h})\to\sigma^{2}/(1-\varphi^{2})=\gamma_0=6.25\). The long-horizon forecast of a stationary series is its unconditional mean, and the long-horizon interval is the unconditional interval. That is not a defect of the model; it is a statement about what a stationary process is. Any claim to forecast a mean-reverting series usefully twelve periods ahead is a claim that the series is not what the model says it is.</p>
+<p>The block below reproduces every number in this table and extends it, and does the same for an AR(2) using the \(\psi\)-weight recursion.</p>
+<pre><code>def ar1_path(c, phi, s2, yT, H):
+    mu = c / (1 - phi)
+    for h in range(1, H + 1):
+        f = mu + phi ** h * (yT - mu)
+        v = s2 * (1 - phi ** (2 * h)) / (1 - phi ** 2)
+        yield h, f, v
+
+print("AR(1):  y_t = 1.2 + 0.6 y_{t-1} + e_t,  sigma^2 = 4,  y_T = 8")
+print("   h   forecast   Var(e_h)    sd     95% interval          width")
+for h, f, v in ar1_path(1.2, 0.6, 4.0, 8.0, 6):
+    sd = np.sqrt(v)
+    print(f"{h:4d} {f:10.6f} {v:10.6f} {sd:7.4f}   ({f-1.96*sd:7.4f}, {f+1.96*sd:7.4f}) {2*1.96*sd:8.4f}")
+mu, g0 = 1.2 / 0.4, 4.0 / (1 - 0.36)
+print(f"   limits: forecast -&gt; {mu:.4f}, Var(e_h) -&gt; gamma_0 = {g0:.4f}, width -&gt; {2*1.96*np.sqrt(g0):.4f}")
+
+print("\nAR(2):  y_t = 0.5 + 0.6 y_{t-1} + 0.2 y_{t-2} + e_t,  sigma^2 = 1,  y_T = 4, y_{T-1} = 3")
+psi = [1.0]
+for i in range(1, 6):
+    psi.append(0.6 * psi[i - 1] + (0.2 * psi[i - 2] if i &gt;= 2 else 0.0))
+print("   psi weights:", [round(p, 6) for p in psi])
+prev2, prev1, cum = 3.0, 4.0, 0.0
+print("   h   forecast   Var(e_h)    sd     95% interval")
+for h in range(1, 6):
+    f = 0.5 + 0.6 * prev1 + 0.2 * prev2
+    cum += psi[h - 1] ** 2
+    sd = np.sqrt(cum)
+    print(f"{h:4d} {f:10.6f} {cum:10.6f} {sd:7.4f}   ({f-1.96*sd:7.4f}, {f+1.96*sd:7.4f})")
+    prev2, prev1 = prev1, f
+g0_ar2 = 1.0 * (1 - 0.2) / ((1 + 0.2) * ((1 - 0.2) ** 2 - 0.6 ** 2))
+print(f"   limits: forecast -&gt; {0.5/(1-0.8):.4f}, Var(e_h) -&gt; gamma_0 = {g0_ar2:.6f}")
+print(f"   stationarity: roots of 1 - 0.6z - 0.2z^2 are {np.round(np.roots([-0.2,-0.6,1]),4)} — both outside the unit circle")</code></pre>
+<pre class="expected-output">AR(1):  y_t = 1.2 + 0.6 y_{t-1} + e_t,  sigma^2 = 4,  y_T = 8
+   h   forecast   Var(e_h)    sd     95% interval          width
+   1   6.000000   4.000000  2.0000   ( 2.0800,  9.9200)   7.8400
+   2   4.800000   5.440000  2.3324   ( 0.2285,  9.3715)   9.1429
+   3   4.080000   5.958400  2.4410   (-0.7043,  8.8643)   9.5687
+   4   3.648000   6.145024  2.4789   (-1.2107,  8.5067)   9.7174
+   5   3.388800   6.212209  2.4924   (-1.4964,  8.2740)   9.7703
+   6   3.233280   6.236395  2.4973   (-1.6614,  8.1279)   9.7893
+   limits: forecast -&gt; 3.0000, Var(e_h) -&gt; gamma_0 = 6.2500, width -&gt; 9.8000
+
+AR(2):  y_t = 0.5 + 0.6 y_{t-1} + 0.2 y_{t-2} + e_t,  sigma^2 = 1,  y_T = 4, y_{T-1} = 3
+   psi weights: [1.0, 0.6, 0.56, 0.456, 0.3856, 0.32256]
+   h   forecast   Var(e_h)    sd     95% interval
+   1   3.500000   1.000000  1.0000   ( 1.5400,  5.4600)
+   2   3.400000   1.360000  1.1662   ( 1.1143,  5.6857)
+   3   3.240000   1.673600  1.2937   ( 0.7044,  5.7756)
+   4   3.124000   1.881536  1.3717   ( 0.4355,  5.8125)
+   5   3.022400   2.030223  1.4249   ( 0.2297,  5.8151)
+   limits: forecast -&gt; 2.5000, Var(e_h) -&gt; gamma_0 = 2.380952
+   stationarity: roots of 1 - 0.6z - 0.2z^2 are [-4.1926  1.1926] — both outside the unit circle</pre>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>For the same AR(1) (\(\mu=3\), \(\varphi=0.6\), \(\sigma^{2}=4\)) suppose instead \(y_T=1\). (a) Compute the forecasts for \(h=1,2,3\). (b) Do the error variances change? (c) Compute the 95% interval at \(h=2\). (d) At what horizon does the point forecast come within 0.1 of the mean?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) The gap is \(y_T-\mu=1-3=-2\). \(\hat y_{T+1}=3+0.6(-2)=3-1.2=1.8\); \(\hat y_{T+2}=3+0.36(-2)=3-0.72=2.28\); \(\hat y_{T+3}=3+0.216(-2)=3-0.432=2.568\). The forecast rises towards the mean from below, closing 40% of the gap each step.</p>
+<p>(b) No. \(\operatorname{Var}(e_{T+h})=\sigma^{2}(1-\varphi^{2h})/(1-\varphi^{2})\) depends on \(\sigma^{2}\), \(\varphi\) and \(h\) alone, not on where the series happens to be. Uncertainty about the future shocks is the same whatever today's level is &mdash; a consequence of the model's constant conditional variance, and something that stops being true for the volatility models met in later work.</p>
+<p>(c) \(2.28\pm1.96\times\sqrt{5.44}=2.28\pm1.96\times2.332381=2.28\pm4.571467\), that is \((-2.291467,\ 6.851467)\). The interval is the same width as before, 9.1429, shifted down.</p>
+<p>(d) Require \(|0.6^{h}\times(-2)|\leq0.1\), that is \(0.6^{h}\leq0.05\). Taking logarithms, \(h\geq\ln(0.05)/\ln(0.6)=(-2.995732)/(-0.510826)=5.8645\), so \(h=6\). Check: \(0.6^{6}=0.046656\) and \(0.046656\times2=0.093312\leq0.1\), while \(0.6^{5}\times2=0.155520&gt;0.1\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The \(h\)-step error variance for a general AR(\(p\))</h2>
+<p>The AR(1) formula is a special case of one general result, and knowing the general version means never memorising another forecast-variance formula.</p>
+<p><strong>The moving-average representation.</strong> Any stationary ARMA process can be written, by Wold's theorem, as a mean plus an infinite weighted sum of its own past shocks:</p>
+$$y_t=\mu+\sum_{i=0}^{\infty}\psi_i\varepsilon_{t-i},\qquad \psi_0=1,\qquad \sum_{i=0}^{\infty}\psi_i^{2}&lt;\infty .$$
+<p><strong>Splitting the sum at the forecast origin.</strong> Write the same expression at date \(T+h\) and split it into shocks that have already happened by time \(T\) and shocks that have not:</p>
+$$y_{T+h}=\mu+\underbrace{\sum_{i=0}^{h-1}\psi_i\varepsilon_{T+h-i}}_{\text{dated }T+1,\dots,T+h\ \text{— unknown}}+\underbrace{\sum_{i=h}^{\infty}\psi_i\varepsilon_{T+h-i}}_{\text{dated }T\ \text{or earlier — known}} .$$
+<p>Taking the conditional expectation, every future shock has mean zero and every past shock is known, so the optimal forecast is the second sum:</p>
+$$\hat y_{T+h\mid T}=\mu+\sum_{i=h}^{\infty}\psi_i\varepsilon_{T+h-i},\qquad e_{T+h}=y_{T+h}-\hat y_{T+h\mid T}=\sum_{i=0}^{h-1}\psi_i\varepsilon_{T+h-i} .$$
+<p><strong>The variance.</strong> The shocks are mutually uncorrelated with common variance \(\sigma^{2}\), so the variance of the sum is the sum of the squared coefficients times \(\sigma^{2}\):</p>
+$$\boxed{\ \operatorname{Var}(e_{T+h})=\sigma^{2}\sum_{i=0}^{h-1}\psi_i^{2}\ }$$
+<p>Three properties follow immediately and are worth stating as facts about all forecasts from stationary models. The variance is <em>non-decreasing</em> in \(h\), since each extra horizon adds a non-negative term \(\psi_{h-1}^{2}\). It <em>converges</em>, to \(\sigma^{2}\sum_{i=0}^{\infty}\psi_i^{2}=\gamma_0\), because square-summability of the \(\psi\) weights is exactly what stationarity guarantees. And at \(h=1\) it equals \(\sigma^{2}\), since \(\psi_0=1\): the one-step forecast error <em>is</em> the innovation, which is what makes \(\sigma^{2}\) the irreducible floor.</p>
+<p><strong>Getting the \(\psi\) weights for an AR(\(p\)).</strong> Matching coefficients in \(\varphi(L)\bigl(\sum_i\psi_iL^{i}\bigr)=1\) gives the recursion</p>
+$$\psi_0=1,\qquad \psi_i=\varphi_1\psi_{i-1}+\varphi_2\psi_{i-2}+\dots+\varphi_p\psi_{i-p}\quad(i\geq1),\qquad \psi_k=0\ \text{for }k&lt;0 .$$
+<p>The weights obey the same recursion as the process itself, which is a useful thing to remember: forecasting an AR is iterating its own difference equation, once for the level and once for the weights.</p>
+<p><strong>The AR(2) in the code block above.</strong> For \(y_t=0.5+0.6y_{t-1}+0.2y_{t-2}+\varepsilon_t\) with \(\sigma^{2}=1\): stationarity holds because the roots of \(1-0.6z-0.2z^{2}=0\) are \(1.1926\) and \(-4.1926\), both outside the unit circle. The mean is \(\mu=0.5/(1-0.6-0.2)=0.5/0.2=2.5\). The weights are \(\psi_0=1\), \(\psi_1=0.6\), \(\psi_2=0.6(0.6)+0.2(1)=0.56\), \(\psi_3=0.6(0.56)+0.2(0.6)=0.456\), and so on. Hence \(\operatorname{Var}(e_{T+1})=1\), \(\operatorname{Var}(e_{T+2})=1+0.36=1.36\), \(\operatorname{Var}(e_{T+3})=1+0.36+0.3136=1.6736\), converging to \(\gamma_0=2.380952\). With \(y_T=4\) and \(y_{T-1}=3\), the forecasts iterate the model directly: \(0.5+0.6(4)+0.2(3)=3.5\); then \(0.5+0.6(3.5)+0.2(4)=3.4\); then \(0.5+0.6(3.4)+0.2(3.5)=3.24\). Note that they do not decay monotonically towards 2.5 from the start &mdash; the two-step forecast is only a little below the one-step &mdash; because an AR(2) has richer dynamics than geometric decay.</p>
+<p><strong>One honesty caveat about intervals.</strong> Every interval above treats \(\mu\), \(\varphi\) and \(\sigma^{2}\) as known. In practice they are estimated, which adds a term of order \(1/T\) to the forecast-error variance, so the reported intervals are too narrow. With a few hundred observations the effect is modest; with fifty it is not, and it grows with the horizon because parameter error compounds through \(\varphi^{h}\). The practical remedies are to report intervals from a bootstrap over re-estimated parameters, or to state plainly that the interval ignores parameter uncertainty.</p>
+</div>
+
+<div class="full-only">
+<h2>Python lab &mdash; a rolling forecast that cannot see the future</h2>
+<p>The design below is the one to reuse for every forecasting exercise in the rest of the degree. Three features make it auditable. The forecast is a function of <code>(data, origin)</code> rather than a loop over globally prepared arrays, so the only data it can reach is one slice. Every competitor is evaluated over the identical window of 200 origins. And the no-look-ahead claim is asserted rather than asserted-by-hope: after all forecasts are made, every observation dated at or after each forecast date is replaced by a different number and each forecast is re-made; if a single one moves, the assertion fails and the script stops.</p>
+<p>The data are 600 observations from the AR(2) of the previous section, so an AR(1) is under-specified, an AR(8) over-specified and an AR(2) exactly right &mdash; a set-up in which the correct answer is known and the evaluation can be checked against it. One competitor is included that deliberately cheats: an AR(2) whose parameters were estimated once on the whole sample, including the evaluation window.</p>
+<pre><code># ---- the data: an AR(2), so an AR(1) is under-fitted and an AR(8) over-fitted ----
+T = 600
+y = np.empty(T); y[0] = y[1] = 2.5
+eps = rng.standard_normal(T)
+for t in range(2, T):
+    y[t] = 0.5 + 0.6 * y[t - 1] + 0.2 * y[t - 2] + eps[t]
+
+def fit_ar(window, p):
+    """OLS of y_t on a constant and p lags, using ONLY the array handed in."""
+    n  = len(window) - p
+    X  = np.column_stack([np.ones(n)] + [window[p - j: len(window) - j] for j in range(1, p + 1)])
+    return np.linalg.lstsq(X, window[p:], rcond=None)[0]
+
+def forecast_at(data, origin, p):
+    """One-step forecast made AT time `origin`, i.e. of data[origin].
+       The only slice touched is data[:origin] — nothing dated origin or later."""
+    train = data[:origin]
+    b = fit_ar(train, p)
+    return b[0] + sum(b[j] * train[-j] for j in range(1, p + 1))
+
+START   = 400
+origins = np.arange(START, T)
+actual  = y[origins]
+
+preds = {}
+preds["AR(1) expanding"] = np.array([forecast_at(y, t, 1) for t in origins])
+preds["AR(2) expanding"] = np.array([forecast_at(y, t, 2) for t in origins])
+preds["AR(8) expanding"] = np.array([forecast_at(y, t, 8) for t in origins])
+preds["AR(2) rolling 200"] = np.array([fit_ar(y[t-200:t], 2) @ np.array([1.0, y[t-1], y[t-2]]) for t in origins])
+preds["naive (no change)"] = y[origins - 1]
+preds["training mean"]     = np.array([y[:t].mean() for t in origins])
+b_full = fit_ar(y, 2)                                   # ESTIMATED ON THE WHOLE SAMPLE - a cheat
+preds["AR(2) full-sample fit (CHEAT)"] = np.array([b_full @ np.array([1.0, y[t-1], y[t-2]]) for t in origins])
+
+# ---- the leakage assertion -------------------------------------------------
+def uses_only_the_past(forecaster, origin, expected):
+    """Re-make the forecast after REPLACING every observation dated `origin` or later with
+       completely different numbers. A forecast that only looked backwards cannot notice."""
+    altered = y.copy()
+    altered[origin:] = y[origin:] + 100.0        # the future is now somewhere else entirely
+    return bool(np.isclose(forecaster(altered, origin), expected, atol=1e-12))
+
+checked = 0
+for p in (1, 2, 8):
+    key = f"AR({p}) expanding"
+    for k, t in enumerate(origins):
+        assert uses_only_the_past(lambda d, o: forecast_at(d, o, p), t, preds[key][k]), \
+               f"LEAK: {key} at origin {t} moved when the future was changed"
+        checked += 1
+print(f"leakage assertion passed: all {checked} forecasts are numerically unchanged when every "
+      f"observation dated at or after the forecast date is replaced")
+
+rmse = {k: float(np.sqrt(np.mean((actual - v) ** 2))) for k, v in preds.items()}
+mae  = {k: float(np.mean(np.abs(actual - v)))          for k, v in preds.items()}
+base = rmse["naive (no change)"]
+print(f"\n{len(origins)} one-step-ahead forecasts, origins {START}..{T-1}")
+print(f"{'method':32s}{'RMSE':&gt;9}{'MAE':&gt;9}{'RMSE / naive':&gt;15}")
+for k in sorted(rmse, key=rmse.get):
+    print(f"{k:32s}{rmse[k]:9.4f}{mae[k]:9.4f}{rmse[k]/base:15.4f}")</code></pre>
+<pre class="expected-output">leakage assertion passed: all 600 forecasts are numerically unchanged when every observation dated at or after the forecast date is replaced
+
+200 one-step-ahead forecasts, origins 400..599
+method                               RMSE      MAE   RMSE / naive
+AR(2) full-sample fit (CHEAT)      0.9914   0.7809         0.9153
+AR(2) expanding                    0.9953   0.7845         0.9189
+AR(2) rolling 200                  0.9998   0.7896         0.9230
+AR(8) expanding                    1.0018   0.7894         0.9249
+AR(1) expanding                    1.0124   0.7964         0.9346
+naive (no change)                  1.0832   0.8695         1.0000
+training mean                      1.4936   1.1992         1.3789</pre>
+<p><strong>The assertion is the important line.</strong> Six hundred forecasts &mdash; 200 origins for each of three model orders &mdash; are numerically unchanged when the future is replaced. That is not a proof of correctness, because a leak could in principle be insensitive to the particular corruption applied, but it catches every leak this lesson's debugging task and every leak in ordinary practice: full-sample scaling, look-ahead indexing, in-sample tuning and forward-filled data all fail it immediately.</p>
+<p><strong>The ranking is exactly what theory predicts.</strong> The correctly specified AR(2) expanding-window model achieves an RMSE of 0.9953, an 8.1% improvement on the naive benchmark of 1.0832. The under-specified AR(1) manages 1.0124; the over-specified AR(8) manages 1.0018, worse than the AR(2) despite nesting it, because the six redundant coefficients are estimated from noise and each one contributes estimation variance to every forecast. The training-window mean, which throws away all dynamics, is far behind at 1.4936.</p>
+<p><strong>The rolling window loses a little to the expanding one</strong> (0.9998 against 0.9953), which is the right answer for these data: the process is genuinely stable, so discarding old observations discards information for no benefit. On a series with structural change the ranking reverses, and that is the trade the choice of window is making. State which you used and why.</p>
+<p><strong>The cheat is instructive precisely because it is small.</strong> Fitting the AR(2) once on all 600 observations, evaluation window included, gives 0.9914 against the honest 0.9953 &mdash; a look-ahead advantage of only 0.4%. That is worth understanding. When the model is correctly specified, low-dimensional and estimated on a stable process, using the future to set two coefficients buys almost nothing. The damage from look-ahead is large when the future is used to make <em>choices</em> &mdash; which variables, which lag order, which sample to exclude &mdash; because choice is where the overfitting capacity lives. The next two blocks demonstrate that directly.</p>
+
+<h2>Why in-sample fit misleads</h2>
+<p>The first demonstration fits AR(\(p\)) for \(p=1,\dots,12\) on the training window alone and compares three numbers: in-sample \(R^{2}\), the information criteria, and honest out-of-sample RMSE. All twelve models are fitted to the <em>same</em> effective sample, dropping the first twelve observations in every case, since \(R^{2}\), AIC and BIC are comparable only across models fitted to identical data &mdash; a detail that silently invalidates a great many published comparisons.</p>
+<pre><code>PMAX = 12          # every model is fitted to the SAME effective sample, so R^2, AIC and BIC compare
+
+def in_sample_fit(window, p, pmax=PMAX):
+    n = len(window) - pmax
+    X = np.column_stack([np.ones(n)] + [window[pmax - j: len(window) - j] for j in range(1, p + 1)])
+    yv = window[pmax:]
+    b, *_ = np.linalg.lstsq(X, yv, rcond=None)
+    e   = yv - X @ b
+    rss = e @ e
+    r2  = 1 - rss / ((yv - yv.mean()) ** 2).sum()
+    k   = p + 2                                    # p slopes + intercept + error variance
+    ll  = -0.5 * n * (np.log(2 * np.pi) + np.log(rss / n) + 1)
+    return r2, -2 * ll + 2 * k, -2 * ll + k * np.log(n)
+
+train = y[:START]
+print(" p   in-sample R^2       AIC        BIC     out-of-sample RMSE")
+oos, aics, bics = {}, {}, {}
+for p in range(1, PMAX + 1):
+    r2, aics[p], bics[p] = in_sample_fit(train, p)
+    f = np.array([forecast_at(y, t, p) for t in origins])
+    oos[p] = float(np.sqrt(np.mean((actual - f) ** 2)))
+    print(f"{p:2d} {r2:14.6f} {aics[p]:10.2f} {bics[p]:10.2f} {oos[p]:18.4f}")
+print(f"AIC picks p = {min(aics, key=aics.get)};  BIC picks p = {min(bics, key=bics.get)};"
+      f"  best out-of-sample RMSE at p = {min(oos, key=oos.get)};  the true order is 2")
+r2_list = [in_sample_fit(train, p)[0] for p in range(1, PMAX + 1)]
+print(f"in-sample R^2 never falls as p grows: {all(r2_list[i] &lt;= r2_list[i+1] + 1e-12 for i in range(len(r2_list)-1))}"
+      f"  ({r2_list[0]:.6f} at p=1 rising to {r2_list[-1]:.6f} at p={PMAX})")
+print(f"out-of-sample RMSE: {oos[1]:.4f} (p=1) -&gt; {oos[2]:.4f} (p=2) -&gt; {oos[PMAX]:.4f} (p={PMAX})")</code></pre>
+<pre class="expected-output"> p   in-sample R^2       AIC        BIC     out-of-sample RMSE
+ 1       0.502734    1124.30    1136.18             1.0124
+ 2       0.523208    1109.98    1125.83             0.9953
+ 3       0.523209    1111.98    1131.79             0.9962
+ 4       0.523239    1113.96    1137.73             0.9964
+ 5       0.523394    1115.83    1143.56             0.9977
+ 6       0.525770    1115.89    1147.58             1.0005
+ 7       0.526153    1117.58    1153.23             1.0011
+ 8       0.526165    1119.57    1159.18             1.0018
+ 9       0.527365    1120.59    1164.16             1.0047
+10       0.530356    1120.12    1167.66             1.0090
+11       0.530779    1121.77    1173.27             1.0112
+12       0.532832    1122.07    1177.53             1.0141
+AIC picks p = 2;  BIC picks p = 2;  best out-of-sample RMSE at p = 2;  the true order is 2
+in-sample R^2 never falls as p grows: True  (0.502734 at p=1 rising to 0.532832 at p=12)
+out-of-sample RMSE: 1.0124 (p=1) -&gt; 0.9953 (p=2) -&gt; 1.0141 (p=12)</pre>
+<p>The in-sample column never falls: \(R^{2}\) climbs from 0.502734 at \(p=1\) to 0.532832 at \(p=12\), and it must, because adding a regressor to a nested model cannot increase the residual sum of squares. On that criterion the twelve-lag model is the best of the twelve, and it is the worst forecaster in the table. Out-of-sample RMSE bottoms out at \(p=2\) &mdash; the true order &mdash; at 0.9953, and rises steadily thereafter to 1.0141 at \(p=12\). The gap between the two columns is the whole argument for out-of-sample evaluation in a single table.</p>
+<p>The information criteria do their job here: both AIC and BIC select \(p=2\), matching the truth and the out-of-sample optimum. That agreement is reassuring but not guaranteed &mdash; AIC's lighter penalty of 2 per parameter makes it prone to over-selecting in larger samples, while BIC's penalty of \(\ln n\) makes it consistent for the true order but sometimes too conservative for forecasting. When they disagree, the out-of-sample comparison is the tie-breaker for a forecasting task, and BIC for an inference task.</p>
+<p>The second demonstration is the one that changes behaviour. Instead of choosing among sensible models, it augments the correctly specified AR(2) with a single extra predictor that is pure noise, generated with no connection to the data whatsoever &mdash; and does that twenty times. Every forecast is still made honestly, on an expanding window, with no look-ahead of any kind.</p>
+<pre><code>K     = 20
+noise = rng.standard_normal((K, T))          # twenty series with NO connection to y whatsoever
+
+def forecast_at_plus(data, extra, origin, p=2):
+    """AR(p) plus one extra predictor entered at lag 1. Still uses only data[:origin]."""
+    ty, tx = data[:origin], extra[:origin]
+    n = len(ty) - p
+    cols = [np.ones(n)] + [ty[p - j: len(ty) - j] for j in range(1, p + 1)] + [tx[p - 1: len(tx) - 1]]
+    b, *_ = np.linalg.lstsq(np.column_stack(cols), ty[p:], rcond=None)
+    return b[0] + sum(b[j] * ty[-j] for j in range(1, p + 1)) + b[p + 1] * tx[-1]
+
+snoop = []
+for k in range(K):
+    f = np.array([forecast_at_plus(y, noise[k], t) for t in origins])
+    snoop.append(float(np.sqrt(np.mean((actual - f) ** 2))))
+snoop = np.array(snoop)
+base_ar2 = rmse["AR(2) expanding"]
+print(f"AR(2) alone                       : RMSE {base_ar2:.4f}")
+print(f"AR(2) + one pure-noise predictor  : RMSE from {snoop.min():.4f} to {snoop.max():.4f} across {K} useless predictors")
+print(f"                                    {int((snoop &lt; base_ar2).sum())} of {K} 'beat' plain AR(2) out of sample")
+print(f"reporting only the winner would claim RMSE {snoop.min():.4f}, a {100*(1-snoop.min()/base_ar2):.2f}% improvement built entirely from noise")</code></pre>
+<pre class="expected-output">AR(2) alone                       : RMSE 0.9953
+AR(2) + one pure-noise predictor  : RMSE from 0.9877 to 1.0033 across 20 useless predictors
+                                    3 of 20 'beat' plain AR(2) out of sample
+reporting only the winner would claim RMSE 0.9877, a 0.77% improvement built entirely from noise</pre>
+<p>Three of twenty useless predictors beat the correctly specified model out of sample, and the best of them appears to improve RMSE by 0.77%. Nothing was cheated: each individual evaluation was honest. The dishonesty would enter at the reporting stage, in describing the winner as though it had been the only candidate. This is the mechanism behind most published trading signals and a fair share of published empirical findings: with enough candidates, out-of-sample performance stops being a check and becomes another thing to overfit. The defences are to report how many specifications were tried, to hold back a second evaluation period that no model has touched, and to adjust for multiplicity &mdash; White's reality check and Hansen's superior predictive ability test are the formal tools.</p>
+</div>
+
+<h2>Comparing two forecasts: the Diebold&ndash;Mariano test</h2>
+<p>&quot;Model A has a lower RMSE&quot; is a statement about one sample. Turning it into a claim about expected accuracy needs a test, and the Diebold&ndash;Mariano test supplies one with a single idea: work with the <em>series</em> of loss differences rather than with the two summary numbers.</p>
+<p>Define \(d_t=L(e_{1t})-L(e_{2t})\) for each of the \(H\) evaluation points, where \(L\) is the loss function chosen at step 1 of the routine. The null hypothesis is \(E[d_t]=0\), equal expected loss. Under it, and provided \(d_t\) is covariance stationary with finite variance, \(\bar d\) is asymptotically normal and</p>
+$$\mathrm{DM}=\frac{\bar d}{\sqrt{\widehat{\operatorname{Var}}(\bar d)}}\ \xrightarrow{\ d\ }\ N(0,1).$$
+<p>Two details decide whether the test is done correctly. For \(h\)-step forecasts with \(h&gt;1\) the loss differences are autocorrelated up to lag \(h-1\) by construction, because overlapping forecasts share shocks, so \(\widehat{\operatorname{Var}}(\bar d)\) must use a HAC estimator of the kind built in <a href="lesson-03-inference-under-dependence.html">lesson 3</a> rather than \(s_d^{2}/H\). And in the samples typical of forecast evaluation the normal approximation is optimistic, so the Harvey&ndash;Leybourne&ndash;Newbold correction multiplies the statistic by \(\sqrt{\bigl(H+1-2h+h(h-1)/H\bigr)/H}\) and refers it to \(t_{H-1}\).</p>
+<p><strong>Worked by hand.</strong> Two models are compared on \(H=60\) one-step-ahead forecasts under squared-error loss. The mean loss difference is \(\bar d=-0.42\) and the sample standard deviation of the differences is \(s_d=1.30\).</p>
+<p><em>Step 1 &mdash; the standard error.</em> At \(h=1\) there is no autocorrelation to correct, so</p>
+$$\widehat{\operatorname{se}}(\bar d)=\frac{s_d}{\sqrt H}=\frac{1.30}{\sqrt{60}}=\frac{1.30}{7.745967}=0.167829 .$$
+<p><em>Step 2 &mdash; the statistic.</em></p>
+$$\mathrm{DM}=\frac{-0.42}{0.167829}=-2.502543 .$$
+<p><em>Step 3 &mdash; the small-sample correction.</em> With \(h=1\) the factor is \(\sqrt{(H+1-2)/H}=\sqrt{59/60}=0.991632\), so</p>
+$$\mathrm{DM}^{*}=-2.502543\times0.991632=-2.481601 .$$
+<p><em>Step 4 &mdash; the verdict.</em> Compare with \(t_{59}\), whose two-sided 5% value is \(2.000995\). Since \(|-2.481601|&gt;2.000995\), equal predictive accuracy is rejected at the 5% level; the two-sided \(p\) value is \(0.015947\). The negative sign says the <em>first</em> model has the lower expected loss. Reporting stops there: the test says model 1 is more accurate, not that it is 0.42 units better in any population sense, since \(\bar d\) is an average of squared errors and its units are not the units of the data.</p>
+<p>Applied to the evaluation harness above, the same test settles which of its differences are real.</p>
+<pre><code>from scipy import stats
+
+def diebold_mariano(e1, e2, loss="sq", h=1):
+    """DM statistic and p-value for equal expected loss, with the Harvey-Leybourne-Newbold
+       small-sample correction. e1, e2 are forecast-error series over the SAME window."""
+    L  = (lambda e: e ** 2) if loss == "sq" else (lambda e: np.abs(e))
+    d  = L(e1) - L(e2)
+    H  = len(d)
+    dbar = d.mean()
+    var  = d.var(ddof=1) / H                       # h = 1: no autocorrelation correction needed
+    dm   = dbar / np.sqrt(var)
+    corr = np.sqrt((H + 1 - 2 * h + h * (h - 1) / H) / H)
+    hln  = dm * corr
+    return dbar, dm, hln, 2 * (1 - stats.t.cdf(abs(hln), H - 1))
+
+e_ar1   = actual - preds["AR(1) expanding"]
+e_ar2   = actual - preds["AR(2) expanding"]
+e_ar8   = actual - preds["AR(8) expanding"]
+e_naive = actual - preds["naive (no change)"]
+
+for lab, a, b in (("AR(2) vs naive", e_ar2, e_naive),
+                  ("AR(2) vs AR(1)", e_ar2, e_ar1),
+                  ("AR(2) vs AR(8)", e_ar2, e_ar8)):
+    dbar, dm, hln, p = diebold_mariano(a, b)
+    verdict = "reject equal accuracy" if p &lt; 0.05 else "cannot reject equal accuracy"
+    print(f"{lab:16s} mean loss difference {dbar:+9.5f}   DM {dm:+7.3f}   HLN {hln:+7.3f}   p = {p:.4f}   -&gt; {verdict}")
+print(f"(a NEGATIVE mean loss difference favours the first model; H = {len(e_ar2)} evaluation points,"
+      f" t critical value {stats.t.ppf(0.975, len(e_ar2)-1):.4f})")</code></pre>
+<pre class="expected-output">AR(2) vs naive   mean loss difference  -0.18257   DM  -2.697   HLN  -2.690   p = 0.0077   -&gt; reject equal accuracy
+AR(2) vs AR(1)   mean loss difference  -0.03419   DM  -1.115   HLN  -1.112   p = 0.2675   -&gt; cannot reject equal accuracy
+AR(2) vs AR(8)   mean loss difference  -0.01296   DM  -1.113   HLN  -1.110   p = 0.2681   -&gt; cannot reject equal accuracy
+(a NEGATIVE mean loss difference favours the first model; H = 200 evaluation points, t critical value 1.9720)</pre>
+<p>The AR(2) beats the naive benchmark decisively: a mean loss difference of \(-0.18257\) with \(p=0.0077\). Against the AR(1) it does not: \(p=0.2675\), despite a visible RMSE advantage of 0.9953 against 1.0124. Against the AR(8), likewise \(p=0.2681\). With 200 evaluation points, an RMSE gap of 1.7% is not distinguishable from luck &mdash; and the correct write-up says so rather than declaring a winner. That is a common and uncomfortable outcome, and it is the honest one: forecast comparisons need long evaluation windows, and the ranking from a short one should be treated as provisional.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two models are compared on \(H=100\) one-step-ahead forecasts under squared-error loss. Model A has \(\mathrm{MSE}=2.56\) and model B has \(\mathrm{MSE}=3.24\); the sample standard deviation of the loss differences \(d_t=e_{At}^{2}-e_{Bt}^{2}\) is \(3.20\). (a) Compute both RMSEs and their ratio. (b) Compute \(\bar d\), the Diebold&ndash;Mariano statistic and the Harvey&ndash;Leybourne&ndash;Newbold version. (c) Give the verdict at 5% using \(t_{99}=1.9842\). (d) Explain why the large standard deviation of \(d_t\) relative to \(\bar d\) is typical.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\mathrm{RMSE}_A=\sqrt{2.56}=1.6\) and \(\mathrm{RMSE}_B=\sqrt{3.24}=1.8\); the ratio is \(1.6/1.8=0.8889\), an 11.1% improvement.</p>
+<p>(b) The mean loss difference is the difference of the mean losses: \(\bar d=2.56-3.24=-0.68\). Then \(\widehat{\operatorname{se}}(\bar d)=3.20/\sqrt{100}=0.32\) and \(\mathrm{DM}=-0.68/0.32=-2.125\). The correction factor at \(h=1\) is \(\sqrt{99/100}=0.994987\), giving \(\mathrm{DM}^{*}=-2.125\times0.994987=-2.114348\).</p>
+<p>(c) \(|-2.114348|&gt;1.9842\), so equal predictive accuracy is rejected at 5%; the two-sided \(p\) value is \(0.036997\). Model A is the more accurate. Note how much closer this is to the boundary than the 11.1% RMSE gap suggests.</p>
+<p>(d) Squared errors are extremely skewed and heavy-tailed &mdash; most are small and a few are enormous &mdash; so their difference is a noisy series even when one model is consistently better. Here \(s_d=3.20\) against \(|\bar d|=0.68\), a ratio of nearly five, and only the averaging over 100 points brings the standard error down to 0.32. That is why forecast comparisons need long evaluation windows, and why an RMSE table without a test is close to uninformative.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>A debugging task</h2>
+<p>The following forecasting function contains one wrong character. It is a <strong>debugging task</strong>: find it, explain what it does, and say why nothing in the reported results would give it away.</p>
+<pre><code>def forecast_at_broken(data, origin, p=2):
+    train = data[:origin + 1]            # <-- one character too many
+    b = fit_ar(train, p)
+    return b[0] + sum(b[j] * train[-j] for j in range(1, p + 1))</code></pre>
+<details class="solution"><summary>Model answer</summary>
+<p><strong>The fault.</strong> The slice <code>data[:origin + 1]</code> includes <code>data[origin]</code>, which is the very value being forecast. Since the function then reads its lags from the end of that slice, <code>train[-1]</code> is \(y_{\text{origin}}\) rather than \(y_{\text{origin}-1}\): the forecast of \(y_t\) is built from \(y_t\) itself. This is the classic off-by-one leak, and it is the same shape as the &quot;shifted feature&quot; bug that ruins machine-learning pipelines on time-ordered data.</p>
+<p><strong>Why the output does not reveal it.</strong> Nothing errors, nothing prints a warning, and the coefficients look entirely sensible &mdash; they are still roughly \(0.5,\,0.6,\,0.2\), because the estimation step is unaffected. The only symptom is that the results are too good, and &quot;too good&quot; is a judgement that requires a benchmark you trust and a prior about what is achievable. That is exactly why the leakage assertion exists: it is a mechanical check that does not depend on judgement.</p>
+<p><strong>The corrected comparison and what it costs.</strong> The block below runs the broken function alongside the honest one over the same 200 origins, then applies the same leakage check to it. Its printed output is the state <em>with the bug present</em>, so that the size of the distortion is visible; the honest figure of 0.9953 is the one produced by the corrected code in the lab above, where the slice is <code>data[:origin]</code>.</p>
+<pre><code>def forecast_at_broken(data, origin, p=2):
+    train = data[:origin + 1]            # &lt;-- the bug
+    b = fit_ar(train, p)
+    return b[0] + sum(b[j] * train[-j] for j in range(1, p + 1))
+
+broken = np.array([forecast_at_broken(y, t) for t in origins])
+print(f"honest AR(2) expanding : RMSE {np.sqrt(np.mean((actual - preds['AR(2) expanding'])**2)):.4f}")
+print(f"broken AR(2) expanding : RMSE {np.sqrt(np.mean((actual - broken)**2)):.4f}  &lt;- 'better'")
+flagged = sum(0 if uses_only_the_past(forecast_at_broken, t, broken[k]) else 1
+              for k, t in enumerate(origins))
+print(f"the leakage check flags {flagged} of {len(origins)} of these forecasts as contaminated")
+
+# and the leak that is NOT a leak, for a linear model with an intercept:
+def forecast_at_scaled(data, origin, p=2):
+    m, s   = data.mean(), data.std()     # full-sample moments, future included
+    scaled = (data - m) / s
+    train  = scaled[:origin]
+    b = fit_ar(train, p)
+    return (b[0] + sum(b[j] * train[-j] for j in range(1, p + 1))) * s + m
+scaled = np.array([forecast_at_scaled(y, t) for t in origins])
+print(f"full-sample standardisation: largest change to any forecast = "
+      f"{np.max(np.abs(scaled - preds['AR(2) expanding'])):.2e}")</code></pre>
+<pre class="expected-output">honest AR(2) expanding : RMSE 0.9953
+broken AR(2) expanding : RMSE 0.4577  &lt;- 'better'
+the leakage check flags 200 of 200 of these forecasts as contaminated
+full-sample standardisation: largest change to any forecast = 9.33e-15</pre>
+<p>The bug takes the RMSE from 0.9953 to 0.4577 &mdash; an apparent 54% improvement, and a model that would look like a discovery in any write-up. The leakage check flags all 200 forecasts, because changing the future changes <code>train[-1]</code> and therefore the forecast.</p>
+<p><strong>A leak that is not a leak.</strong> The last line of that block is worth reading twice. Standardising the data with full-sample mean and standard deviation before fitting <em>is</em> a use of future information, and in a machine-learning pipeline it is a genuine and serious leak. For a linear model with an intercept it is exactly neutral: OLS is equivariant under affine rescaling of the dependent variable, so un-standardising the forecast returns the identical number, and the largest change across all 200 forecasts is \(9.33\times10^{-15}\) &mdash; floating-point noise. The lesson is not that full-sample standardisation is safe; it is that whether a leak bites depends on the estimator, so leakage must be <em>tested</em> rather than reasoned about case by case. The same standardisation in front of a ridge regression, a tree ensemble or any procedure with a tuning parameter is a real leak, because the penalty is not scale-equivariant.</p>
+</details>
+</div>
+
+<h2>Try it yourself</h2>
+<p>This runner uses only the Python standard library, so it executes in the browser. It builds an expanding-window one-step forecast for an AR(1) and scores it against the naive benchmark. Change <code>START</code> to see how the comparison behaves when the first forecast is made from very little training data, and change the true \(\varphi\) in the data-generating line to see how the gain over the naive forecast depends on persistence.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="24">import random
+
+random.seed(5)
+T, START = 300, 200         # change START and watch how much training data the first forecast gets
+
+# an AR(1) with phi = 0.7
+y = [2.0]
+for _ in range(T - 1):
+    y.append(0.6 + 0.7 * y[-1] + random.gauss(0, 1))
+
+def fit_ar1(window):                       # OLS of y_t on (1, y_{t-1}) inside the window only
+    n = len(window) - 1
+    x = window[:-1]; z = window[1:]
+    mx = sum(x) / n; mz = sum(z) / n
+    Sxx = sum((a - mx) ** 2 for a in x)
+    b1 = sum((a - mx) * (b - mz) for a, b in zip(x, z)) / Sxx
+    return mz - b1 * mx, b1
+
+err_model, err_naive = [], []
+for t in range(START, T):
+    train = y[:t]                          # STRICTLY before the forecast date
+    b0, b1 = fit_ar1(train)
+    err_model.append(y[t] - (b0 + b1 * train[-1]))
+    err_naive.append(y[t] - train[-1])
+
+rmse = lambda e: (sum(v * v for v in e) / len(e)) ** 0.5
+print("forecasts made:", len(err_model))
+print("RMSE AR(1) :", round(rmse(err_model), 4))
+print("RMSE naive :", round(rmse(err_naive), 4))
+print("ratio      :", round(rmse(err_model) / rmse(err_naive), 4))</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>The runner has its own seed and a different data-generating process from the lab above, so its numbers are not the lab's; what to watch is the ratio, which should sit below 1 for a persistent series and climb towards 1 as \(\varphi\) approaches 0, since a series with no memory cannot be forecast from its own past.</p>
+
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Letting information cross the forecast date.</strong> The leak is rarely deliberate. Four common routes: an off-by-one slice, which took this lesson's RMSE from 0.9953 to 0.4577 with a single extra character; standardising, winsorising or filling missing values using full-sample statistics; choosing the lag order, the variable set or the sample period by looking at the evaluation window; and re-indexing data so that a value published with a lag appears at its reference date rather than its release date. Every one of them is invisible in the output and detected in seconds by the assertion built above. Mistake-pattern id: <code>data-leakage</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Ranking models by in-sample fit.</strong> \(R^{2}\) cannot fall when a nested model is enlarged, so the largest model always wins in sample: the table above shows \(R^{2}\) rising monotonically from 0.5027 to 0.5328 as lags go from 1 to 12, while out-of-sample RMSE deteriorates from 0.9953 at the true order to 1.0141. Comparing \(R^{2}\), AIC or BIC across models fitted to <em>different effective samples</em> compounds the error, since dropping \(p\) observations changes the quantity every criterion is computed on. Fit all candidates to the same rows before comparing anything. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Declaring a winner from an RMSE table.</strong> Two models always differ; the question is whether the difference exceeds sampling noise. In this lesson's own evaluation the AR(2) beat the AR(1) on RMSE by 1.7% and the Diebold&ndash;Mariano \(p\) value was 0.2675 &mdash; no finding at all. A second version of the same error is to report the best of many candidates as if it had been the only one: three of twenty pure-noise predictors &quot;beat&quot; a correctly specified model here, the best of them by 0.77%. Report the test, the evaluation length, and the number of specifications tried. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Mismatching the loss function and the forecast.</strong> Reporting a conditional mean and evaluating it with mean absolute error, or the reverse, penalises the forecast for answering the question it was asked. On a skewed variable the two targets are far apart &mdash; a mean of 1.6487 against a median of 1.0000 for the lognormal above. Using squared error on variance forecasts is the finance-specific version: it charges 16 for a factor-of-two over-forecast and 4 for a factor-of-two under-forecast, exactly the wrong asymmetry for risk management, where QLIKE charges 0.1931 and 0.3069 respectively. Choose the loss from the decision, then forecast the corresponding functional. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>data-leakage</code> trap survives because the natural shape of analysis code invites it. A dataset is loaded, cleaned, standardised and modelled, and every one of those verbs applied to the whole array is a use of the future. Nothing in a leaked pipeline looks wrong: the code is shorter, the results are better, and there is no error message. The corrective is structural rather than attentive. Write forecasting code as <code>forecast(data, origin)</code> so that the slice is explicit and visible, keep every transformation inside that function, and finish with the corruption test &mdash; replace the future, re-run, compare. It takes four lines and it converts a judgement into a check. Where a result looks surprisingly good, treat that as a symptom rather than a success and run the check first.</p>
+<p>The <code>notation-misread</code> trap around in-sample fit persists because \(R^{2}\) has a bounded scale and an appealing name, which invites reading it as a score. The corrective is to ask what would move it. Adding a regressor always raises it; re-fitting on a shorter sample changes it; neither operation makes the model more likely to predict. A useful discipline is to compute the out-of-sample number <em>first</em> and look at the in-sample one afterwards, if at all &mdash; it reverses the anchoring, and it makes the gap between the two visible as information rather than as an inconvenience.</p>
+<p>The <code>probability-misinterpretation</code> trap around model comparison is a special case of forgetting that every number computed from a sample is a random variable. The self-check is to ask what the standard error of the comparison is, which for a forecast comparison means computing the standard deviation of the loss differences. That number is usually startling: in the checkpoint above, \(s_d=3.20\) against \(|\bar d|=0.68\). Seeing it once permanently changes how one reads an RMSE table. The companion habit is to record how many models were tried before the reported one, and to hold back a final evaluation period that no candidate has been allowed to touch.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Loss function chosen from the decision the forecast serves, and stated; the forecast targets the matching functional (mean for squared error, median for absolute error, conditional variance for QLIKE).</li>
+<li>Series classified as \(I(0)\) or \(I(1)\) before modelling, using <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a>, so that the forecast is produced in the right space and converted back if needed.</li>
+<li>Split date, horizon and window scheme (expanding, rolling of length \(w\), or fixed) fixed before any result is seen.</li>
+<li>Forecast written as a function of a data slice and an origin; estimation, scaling, cleaning and selection all performed inside the window.</li>
+<li>No-look-ahead assertion run and passed: every forecast unchanged when data from the origin onwards is replaced.</li>
+<li>Benchmark included &mdash; naive no-change for a difference-stationary series, training mean for a stationary one, seasonal naive for seasonal data.</li>
+<li>Point forecasts accompanied by intervals built from \(\operatorname{Var}(e_{T+h})=\sigma^{2}\sum_{i&lt;h}\psi_i^{2}\), with a note that parameter uncertainty is excluded.</li>
+<li>RMSE and MAE reported relative to the benchmark, over an evaluation window whose length is stated.</li>
+<li>Diebold&ndash;Mariano test run on the loss differentials, with a HAC variance when \(h&gt;1\) and the Harvey&ndash;Leybourne&ndash;Newbold correction against \(t_{H-1}\).</li>
+<li>Number of specifications tried disclosed; a final untouched evaluation period reserved where the stakes justify it.</li>
+<li>Conclusion phrased as &quot;A is more accurate than B on this window at this horizon under this loss&quot;, not as &quot;A is the better model&quot;.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Optimal forecast, squared-error loss</td><td>\(g^{*}(\mathcal{I}_T)=E[y_{T+h}\mid\mathcal{I}_T]\)</td><td>proved by the vanishing cross term</td></tr>
+<tr><td>Loss decomposition</td><td>\(E[(y-g)^{2}]=E[(y-\mu)^{2}]+E[(\mu-g)^{2}]\)</td><td>irreducible noise plus squared distance from the conditional mean</td></tr>
+<tr><td>Optimal forecast, absolute-error loss</td><td>conditional median</td><td>from \(P(y&lt;m)=P(y&gt;m)\)</td></tr>
+<tr><td>QLIKE loss</td><td>\(L=\ln\hat\sigma^{2}+\sigma^{2}/\hat\sigma^{2}\)</td><td>minimised at \(\hat\sigma^{2}=\sigma^{2}\); penalises under-forecasting more</td></tr>
+<tr><td>Wold / MA(\(\infty\)) form</td><td>\(y_t=\mu+\sum_{i\geq0}\psi_i\varepsilon_{t-i}\), \(\psi_0=1\)</td><td>exists for any stationary ARMA</td></tr>
+<tr><td>\(h\)-step forecast error</td><td>\(e_{T+h}=\sum_{i=0}^{h-1}\psi_i\varepsilon_{T+h-i}\)</td><td>only the shocks not yet observed</td></tr>
+<tr><td>\(h\)-step error variance</td><td>\(\operatorname{Var}(e_{T+h})=\sigma^{2}\sum_{i=0}^{h-1}\psi_i^{2}\)</td><td>non-decreasing in \(h\); limit \(\gamma_0\); equals \(\sigma^{2}\) at \(h=1\)</td></tr>
+<tr><td>AR(1) forecast and variance</td><td>\(\mu+\varphi^{h}(y_T-\mu)\); \(\sigma^{2}\dfrac{1-\varphi^{2h}}{1-\varphi^{2}}\)</td><td>glides to \(\mu\); width \(7.84\to9.80\) in the example</td></tr>
+<tr><td>AR(\(p\)) \(\psi\) recursion</td><td>\(\psi_i=\sum_{j=1}^{p}\varphi_j\psi_{i-j}\), \(\psi_0=1\)</td><td>same recursion as the process</td></tr>
+<tr><td>Forecast interval</td><td>\(\hat y_{T+h\mid T}\pm z_{1-\alpha/2}\sqrt{\operatorname{Var}(e_{T+h})}\)</td><td>ignores parameter uncertainty, so too narrow</td></tr>
+<tr><td>RMSE and MAE</td><td>\(\sqrt{\frac1H\sum e_h^{2}}\); \(\frac1H\sum|e_h|\)</td><td>always reported against a benchmark</td></tr>
+<tr><td>Diebold&ndash;Mariano</td><td>\(\mathrm{DM}=\bar d/\sqrt{\widehat{\operatorname{Var}}(\bar d)}\), \(d_t=L(e_{1t})-L(e_{2t})\)</td><td>HAC variance when \(h&gt;1\)</td></tr>
+<tr><td>Harvey&ndash;Leybourne&ndash;Newbold correction</td><td>\(\mathrm{DM}^{*}=\mathrm{DM}\sqrt{\dfrac{H+1-2h+h(h-1)/H}{H}}\)</td><td>compare with \(t_{H-1}\)</td></tr>
+<tr><td>AIC and BIC</td><td>\(-2\ln L+2k\); \(-2\ln L+k\ln n\)</td><td>comparable only across the same effective sample</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>An out-of-sample evaluation answers a narrow question precisely: over this window, at this horizon, under this loss, which of these specific procedures produced smaller expected loss. Every clause is load-bearing. A model that wins at one step can lose at twelve, because the ranking depends on which \(\psi\) weights matter. A model that wins under squared error can lose under absolute error, because they target different functionals of the same predictive distribution. And a model that wins over 2015&ndash;2019 can lose over 2020&ndash;2024, because a forecast evaluation is an estimate of past performance and its extrapolation to the future is exactly the assumption under test.</p>
+<p>Three limitations worth stating whenever a forecasting result is reported. <strong>The evaluation window is a sample.</strong> With 200 one-step forecasts, differences of a few per cent in RMSE are indistinguishable from noise, as the Diebold&ndash;Mariano results above show; a ranking from fifty forecasts should be treated as anecdote. <strong>Pseudo-out-of-sample is not out-of-sample.</strong> The data existed when the analysis was designed, the model class was chosen with knowledge of the literature, and the researcher knows what happened in the evaluation period even when the code does not. Only a genuine forward test, run on data that did not exist when the model was fixed, is free of that; everything short of it is an approximation whose quality depends on the discipline of the analyst. <strong>Intervals are optimistic.</strong> They treat estimated parameters as known and the model as correct, so they understate uncertainty on two counts, and the understatement grows with the horizon.</p>
+<p>The deepest limitation is that forecast accuracy and economic value are different objectives. A model with a marginally worse RMSE can be far more valuable if its errors are small when they matter &mdash; when a position is large, when a decision is close, when volatility is high &mdash; and a model with a beautiful RMSE can be worthless if its edge is smaller than transaction costs. The route to the second question is to build the loss function from the decision rather than from convention, which is why the routine in this lesson begins there rather than ending there.</p>
+
+
+<h2>Practice questions</h2>
+<ol>
+<li>A quarterly series follows \(y_t=3.6+0.4\,y_{t-1}+\varepsilon_t\) with \(\sigma^{2}=9\), and \(y_T=11\). (a) Compute \(\mu\) and \(\gamma_0\). (b) Compute the forecasts for \(h=1,2,3\). (c) Compute the forecast-error variances for the same horizons. (d) Give the 95% interval at \(h=2\) and state its width. (e) Give the limiting forecast, limiting variance and limiting interval width, and comment on how quickly the interval approaches its limit.</li>
+<li>A process is \(y_t=1.0+0.5\,y_{t-1}+0.3\,y_{t-2}+\varepsilon_t\) with \(\sigma^{2}=2\); the last two observations are \(y_T=6\) and \(y_{T-1}=4\). (a) Verify stationarity and compute \(\mu\). (b) Compute \(\psi_0,\psi_1,\psi_2\) from the recursion, showing the arithmetic. (c) Compute the forecasts and error variances for \(h=1,2,3\). (d) Compare \(\operatorname{Var}(e_{T+3})\) with \(\gamma_0=4.487179\) and say what fraction of the limiting uncertainty has already accumulated.</li>
+<li>(a) Prove that the conditional mean minimises expected squared forecast error, stating exactly where the law of iterated expectations is used. (b) Deduce that the optimal forecast error satisfies \(E[e_{T+h}\mid\mathcal{I}_T]=0\) and explain what that implies for a test of forecast rationality. (c) State, with a one-line argument, what functional is optimal under absolute-error loss. (d) A predictive distribution is lognormal with \(\ln y\sim N(0,1)\). Compute the optimal forecast under each of the two losses and comment on the gap.</li>
+<li>Two models are compared over \(H=144\) one-step-ahead forecasts under squared-error loss. Model A has \(\mathrm{MSE}=1.44\) and model B has \(\mathrm{MSE}=1.69\); the standard deviation of the loss differences is \(1.80\). (a) Compute both RMSEs and the ratio. (b) Compute \(\bar d\), the Diebold&ndash;Mariano statistic and the Harvey&ndash;Leybourne&ndash;Newbold version. (c) State the verdict at 5% using \(t_{143}=1.9769\). (d) The comparison is repeated at \(h=4\). State precisely what must change in the calculation and why.</li>
+<li>A researcher describes her backtest as follows. &quot;I loaded the whole ten-year sample, replaced missing values by the column mean, standardised each column, dropped the three most extreme observations, chose the lag order by minimising AIC on the full sample, then split the data at the seven-year mark, estimated the model on the first seven years and reported RMSE on the last three.&quot; (a) Identify every distinct look-ahead in that description. (b) Rank them by how much damage you would expect and justify the ranking. (c) Rewrite the procedure so that it is ex-ante at every step. (d) Describe the assertion you would add to prove it.</li>
+<li>An analyst fits AR(\(p\)) models for \(p=1,\dots,12\) to a training window and obtains in-sample \(R^{2}\) rising monotonically from 0.5027 to 0.5328, with AIC and BIC both minimised at \(p=2\) and out-of-sample RMSE of 1.0124, 0.9953 and 1.0141 at \(p=1,2,12\) respectively. (a) Explain why \(R^{2}\) must rise. (b) Explain why the \(p=12\) model forecasts worse despite containing the \(p=2\) model as a special case. (c) The analyst then tries twenty additional predictors, all pure noise, and reports the best, which lowers out-of-sample RMSE to 0.9877. State what is wrong and name two defences. (d) Under what circumstance would you prefer BIC's choice to the out-of-sample RMSE minimiser?</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> Under stationarity \(\mu=3.6+0.4\mu\), so \(0.6\mu=3.6\) and \(\mu=3.6/0.6=6\). The variance recursion is \(\gamma_0=\varphi^{2}\gamma_0+\sigma^{2}\), so \(\gamma_0=\dfrac{9}{1-0.16}=\dfrac{9}{0.84}=10.714286\), giving \(\sqrt{\gamma_0}=3.273268\).</p>
+<p><em>(b)</em> The gap from the mean is \(y_T-\mu=11-6=5\). Then \(\hat y_{T+h\mid T}=6+0.4^{h}\times5\):</p>
+<p>\(h=1\): \(6+0.4\times5=6+2.0=8.0\). \(h=2\): \(6+0.16\times5=6+0.8=6.8\). \(h=3\): \(6+0.064\times5=6+0.32=6.32\).</p>
+<p><em>(c)</em> \(\operatorname{Var}(e_{T+h})=\sigma^{2}\dfrac{1-\varphi^{2h}}{1-\varphi^{2}}\), equivalently \(\sigma^{2}(1+\varphi^{2}+\dots+\varphi^{2(h-1)})\):</p>
+<p>\(h=1\): \(9\). \(h=2\): \(9(1+0.16)=9\times1.16=10.44\). \(h=3\): \(9(1+0.16+0.0256)=9\times1.1856=10.6704\).</p>
+<p><em>(d)</em> \(\sqrt{10.44}=3.231099\), so the interval is \(6.8\pm1.96\times3.231099=6.8\pm6.332954\), that is \((0.467046,\ 13.132954)\), of width \(12.665907\).</p>
+<p><em>(e)</em> As \(h\to\infty\) the forecast tends to \(\mu=6\), the variance to \(\gamma_0=10.714286\) with standard deviation \(3.273268\), and the interval to \(6\pm6.415606=(-0.415606,\ 12.415606)\), of width \(12.831212\). The one-step width is \(2\times1.96\times3=11.76\), so 91.7% of the limiting width is present at the very first step, and at \(h=3\) the width of \(12.804914\) is 99.8% of the limit. With \(\varphi=0.4\) the process forgets quickly, so the model's advantage over the unconditional distribution is confined almost entirely to the first two or three quarters.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> The characteristic equation is \(1-0.5z-0.3z^{2}=0\), whose roots are \(z=1.173599\) and \(z=-2.840266\); both have modulus greater than 1, so the process is stationary. (The quick checks agree: \(\varphi_1+\varphi_2=0.8&lt;1\), \(\varphi_2-\varphi_1=-0.2&lt;1\) and \(|\varphi_2|=0.3&lt;1\).) The mean is \(\mu=\dfrac{1.0}{1-0.5-0.3}=\dfrac{1.0}{0.2}=5\).</p>
+<p><em>(b)</em> \(\psi_0=1\). \(\psi_1=\varphi_1\psi_0=0.5\times1=0.5\). \(\psi_2=\varphi_1\psi_1+\varphi_2\psi_0=0.5\times0.5+0.3\times1=0.25+0.3=0.55\). (For reference, \(\psi_3=0.5\times0.55+0.3\times0.5=0.275+0.15=0.425\).)</p>
+<p><em>(c)</em> Forecasts by iterating the model, replacing unknown shocks by zero:</p>
+<p>\(\hat y_{T+1}=1.0+0.5(6)+0.3(4)=1.0+3.0+1.2=5.2\).</p>
+<p>\(\hat y_{T+2}=1.0+0.5(5.2)+0.3(6)=1.0+2.6+1.8=5.4\).</p>
+<p>\(\hat y_{T+3}=1.0+0.5(5.4)+0.3(5.2)=1.0+2.7+1.56=5.26\).</p>
+<p>Error variances from \(\operatorname{Var}(e_{T+h})=\sigma^{2}\sum_{i=0}^{h-1}\psi_i^{2}\) with \(\sigma^{2}=2\):</p>
+<p>\(h=1\): \(2\times1=2\). \(h=2\): \(2(1+0.25)=2.5\). \(h=3\): \(2(1+0.25+0.3025)=2\times1.5525=3.105\).</p>
+<p>Note that the forecasts do not fall monotonically towards 5: the two-step forecast of 5.4 is above the one-step 5.2, because an AR(2) can produce hump-shaped or oscillating adjustment that an AR(1) cannot.</p>
+<p><em>(d)</em> \(\operatorname{Var}(e_{T+3})/\gamma_0=3.105/4.487179=0.692\), so about 69.2% of the limiting uncertainty has accumulated by three steps &mdash; slower than the AR(1) of question 1 because this process is more persistent (\(\varphi_1+\varphi_2=0.8\) against 0.4).</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> Write \(\mu=E[y_{T+h}\mid\mathcal{I}_T]\) and let \(g\) be any other function of \(\mathcal{I}_T\) with finite second moment. Adding and subtracting \(\mu\) and expanding the square,</p>
+<p>\(E[(y_{T+h}-g)^{2}]=E[(y_{T+h}-\mu)^{2}]+2E[(y_{T+h}-\mu)(\mu-g)]+E[(\mu-g)^{2}]\).</p>
+<p>For the cross term, condition on \(\mathcal{I}_T\). Both \(\mu\) and \(g\) are functions of \(\mathcal{I}_T\), so they come outside the inner expectation:</p>
+<p>\(E[(y_{T+h}-\mu)(\mu-g)]=E\bigl[E[(y_{T+h}-\mu)(\mu-g)\mid\mathcal{I}_T]\bigr]=E\bigl[(\mu-g)E[y_{T+h}-\mu\mid\mathcal{I}_T]\bigr]=E[(\mu-g)\times0]=0\).</p>
+<p>The law of iterated expectations is used exactly once, in the first equality, to introduce the conditioning under which \(\mu\) and \(g\) become constants. Hence \(E[(y_{T+h}-g)^{2}]=E[(y_{T+h}-\mu)^{2}]+E[(\mu-g)^{2}]\geq E[(y_{T+h}-\mu)^{2}]\), with equality if and only if \(g=\mu\) almost surely.</p>
+<p><em>(b)</em> With \(g=\mu\) the error is \(e_{T+h}=y_{T+h}-E[y_{T+h}\mid\mathcal{I}_T]\), so \(E[e_{T+h}\mid\mathcal{I}_T]=E[y_{T+h}\mid\mathcal{I}_T]-E[y_{T+h}\mid\mathcal{I}_T]=0\). The optimal forecast error is therefore unpredictable from anything known at the forecast origin. That gives a testable implication: regress realised errors on variables in \(\mathcal{I}_T\) &mdash; past errors, the forecast itself, other series &mdash; and any significant coefficient is evidence that the forecast was not optimal, because the information it identifies could have been used. The Mincer&ndash;Zarnowitz regression \(y_{T+h}=a+b\hat y_{T+h\mid T}+u\) with the joint null \(a=0,b=1\) is the standard version.</p>
+<p><em>(c)</em> The conditional median. Differentiating \(E|y-m|\) with respect to \(m\) gives \(P(y&lt;m)-P(y&gt;m)\); setting that to zero requires the two tail probabilities to be equal, which defines the median. The objective is convex in \(m\), so the stationary point is the minimum.</p>
+<p><em>(d)</em> For \(\ln y\sim N(m,s^{2})\), the mean is \(e^{m+s^{2}/2}\) and the median is \(e^{m}\). With \(m=0\) and \(s=1\): the squared-error-optimal forecast is \(e^{0.5}=1.648721\) and the absolute-error-optimal forecast is \(e^{0}=1\). The gap is 65% of the median, which is far too large to treat as a technicality: a report that quotes &quot;the forecast&quot; without naming the loss is ambiguous by more than half. The simulation in this lesson confirms both, recovering 1.6500 and 1.0000 from a grid search over half a million draws.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> \(\mathrm{RMSE}_A=\sqrt{1.44}=1.2\), \(\mathrm{RMSE}_B=\sqrt{1.69}=1.3\), ratio \(1.2/1.3=0.923077\) &mdash; a 7.7% improvement.</p>
+<p><em>(b)</em> \(\bar d=1.44-1.69=-0.25\). At \(h=1\) the standard error needs no autocorrelation correction: \(\widehat{\operatorname{se}}(\bar d)=1.80/\sqrt{144}=1.80/12=0.15\). Hence \(\mathrm{DM}=-0.25/0.15=-1.666667\). The correction factor is \(\sqrt{(144+1-2)/144}=\sqrt{143/144}=0.996523\), so \(\mathrm{DM}^{*}=-1.666667\times0.996523=-1.660872\).</p>
+<p><em>(c)</em> \(|-1.660872|&lt;1.9769\), so equal predictive accuracy is <strong>not</strong> rejected at 5%. Despite a 7.7% RMSE advantage over 144 forecasts, the difference is within sampling noise. The honest conclusion is that model A is preferred on the point estimate and that the data cannot distinguish the two &mdash; not that A forecasts better.</p>
+<p><em>(d)</em> At \(h=4\) the forecasts overlap: errors made at consecutive origins share three of their four shocks, so the loss differences \(d_t\) are autocorrelated up to lag \(h-1=3\) by construction. The variance of \(\bar d\) must then be estimated by a HAC formula \(\widehat{\operatorname{Var}}(\bar d)=\frac1H\bigl(\hat\gamma_0+2\sum_{k=1}^{3}\hat\gamma_k\bigr)\) rather than \(s_d^{2}/H\); with positive autocorrelation the correct standard error is larger, so ignoring it overstates significance. The Harvey&ndash;Leybourne&ndash;Newbold factor also changes, to \(\sqrt{(144+1-8+12/144)/144}=\sqrt{137.083333/144}=0.975767\).</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Four distinct look-aheads, all before the split. <strong>(i) Missing-value imputation by the column mean</strong> computed over ten years: the mean contains the evaluation period. <strong>(ii) Standardisation</strong> using full-sample means and standard deviations: same fault. <strong>(iii) Dropping the three most extreme observations</strong>: extremeness is judged against the full sample, and if any of the three lie in the evaluation window, the hardest observations to forecast have been removed from the test. <strong>(iv) Choosing the lag order by AIC on the full sample</strong>: the model's specification was selected with knowledge of the data it is about to be scored on. Note that estimating on the first seven years, which is the only step she describes as ex-ante, is the one step that was already correct.</p>
+<p><em>(b)</em> Worst first. <strong>(iii)</strong> is the most damaging, because removing outliers from the evaluation window removes precisely the observations where models differ most, and it can flatter a fragile model enormously. <strong>(iv)</strong> is next: specification choice is where overfitting capacity lives, and this lesson's noise experiment showed three of twenty useless predictors &quot;winning&quot; when selection is allowed to see the scoring data. <strong>(i)</strong> follows: mean imputation with a future-informed mean injects information directly into individual observations, and its severity scales with how many values are missing. <strong>(ii)</strong> is the mildest and, for a linear model with an intercept, exactly neutral &mdash; the lesson's own check found a maximum change of \(9.33\times10^{-15}\) &mdash; though it is a genuine leak for any procedure that is not scale-equivariant, such as a penalised regression.</p>
+<p><em>(c)</em> Fix the split date first. Then, at each forecast origin \(t\), and using only \(y_1,\dots,y_{t-1}\): compute the imputation constants; compute the standardisation constants; apply the outlier rule with thresholds derived from the window; select the lag order by AIC over that window; estimate the parameters; forecast \(y_t\). Advance \(t\) and repeat, expanding or rolling the window as declared. Every quantity is then a function of the past alone, and the lag order is allowed to change over time, which is a feature rather than a nuisance.</p>
+<p><em>(d)</em> After all forecasts are produced, loop over origins; for each, copy the data, replace every observation dated at or after that origin with different numbers, re-run the entire forecasting function, and assert that the forecast is numerically unchanged. In this lesson's lab that check passed for all 600 honest forecasts and flagged all 200 forecasts produced by a one-character slicing bug. It is four lines of code and it converts &quot;I was careful&quot; into evidence.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> The AR(\(p\)) models are nested: the AR(\(p+1\)) contains every AR(\(p\)) fit as the special case \(\varphi_{p+1}=0\). Since OLS minimises the residual sum of squares over a larger set, \(\mathrm{RSS}\) cannot rise, so \(R^{2}=1-\mathrm{RSS}/\mathrm{TSS}\) cannot fall. The rise from 0.5027 to 0.5328 is therefore guaranteed by construction and carries no information about model quality. (This comparison is valid only because all twelve models were fitted to the same effective sample; had each dropped its own \(p\) initial observations, \(\mathrm{TSS}\) would differ across rows and even the monotonicity would fail.)</p>
+<p><em>(b)</em> Every estimated coefficient carries estimation error, and that error propagates into every forecast. The AR(12) contains the AR(2) as a special case, but it does not <em>know</em> that: it estimates ten coefficients whose true values are zero, and each estimate is a random number near zero that adds variance to the prediction without adding any signal. This is the bias&ndash;variance trade-off of <a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Statistical Inference lesson 2</a> in forecasting form: the AR(1) is biased by omitting a real lag and loses accordingly; the AR(12) is unbiased and loses more, from variance.</p>
+<p><em>(c)</em> Reporting the best of twenty-one candidates as though it were the only one. The minimum of twenty-one sample statistics is a biased estimate of the corresponding population quantity, and biased downward for a loss &mdash; so 0.9877 is not an estimate of anything achievable in future. The predictors are noise by construction, so the entire 0.77% &quot;improvement&quot; is selection. Two defences: <strong>disclose and adjust</strong> for the number of specifications, formally through White's reality check or Hansen's superior predictive ability test, which compute the distribution of the <em>best</em> of many under the null that none is better than the benchmark; and <strong>hold out a second evaluation period</strong> that no candidate has touched, scoring only the single specification chosen on the first. A third, weaker defence is to require an economic rationale for a predictor before it is allowed into the candidate set.</p>
+<p><em>(d)</em> When the object is inference rather than prediction &mdash; when the lag order will be reported as a property of the process, or used to justify a structural interpretation &mdash; BIC is preferable because it is consistent for the true order, selecting it with probability tending to one as the sample grows, whereas the out-of-sample RMSE minimiser is a noisy statistic that will pick a different order on a different window. BIC is also the safer choice when the evaluation window is short, since a ranking based on fifty or a hundred forecasts is barely distinguishable from a coin toss, as the Diebold&ndash;Mariano results in this lesson show even at 200.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-2" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-2-l05-check",
+  "title": "Confidence check: forecasting and out-of-sample evaluation",
+  "questions": [
+    { "type": "numeric",
+      "q": "For a stationary AR(1) with \\(\\varphi=0.5\\) and \\(\\sigma^{2}=9\\), compute the three-step-ahead forecast-error variance \\(\\operatorname{Var}(e_{T+3})\\), to 4 decimal places.",
+      "answer": 11.8125, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "The error is \\(e_{T+3}=\\varepsilon_{T+3}+\\varphi\\varepsilon_{T+2}+\\varphi^{2}\\varepsilon_{T+1}\\), so with uncorrelated shocks the variance is \\(\\sigma^{2}(1+\\varphi^{2}+\\varphi^{4})=9(1+0.25+0.0625)=9\\times1.3125=11.8125\\). Equivalently \\(\\sigma^{2}(1-\\varphi^{6})/(1-\\varphi^{2})=9(1-0.015625)/0.75=11.8125\\). Answering 9 uses the one-step variance; answering 27 multiplies by \\(h\\) as though the shocks were undamped, which is the random-walk formula and does not apply to a stationary process; and the limit here is \\(\\gamma_0=9/0.75=12\\), so three steps has already accumulated 98.4% of all the uncertainty there will ever be." },
+    { "type": "mc",
+      "q": "Why is the conditional mean \\(E[y_{T+h}\\mid\\mathcal{I}_T]\\) the optimal point forecast under squared-error loss?",
+      "choices": ["Because \\(E[(y-g)^{2}]=E[(y-\\mu)^{2}]+E[(\\mu-g)^{2}]\\): the cross term vanishes by the law of iterated expectations, leaving a non-negative penalty that is zero only at \\(g=\\mu\\)",
+                  "Because the mean is always closer to the data than the median",
+                  "Because the shocks are assumed normally distributed",
+                  "Because ordinary least squares is unbiased"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "conditions-ignored", "notation-misread"],
+      "explain": "Add and subtract \\(\\mu=E[y_{T+h}\\mid\\mathcal{I}_T]\\) inside the square. The cross term is \\(2E[(y-\\mu)(\\mu-g)]\\), and conditioning on \\(\\mathcal{I}_T\\) makes both \\(\\mu\\) and \\(g\\) constants, so it becomes \\(2E[(\\mu-g)E[y-\\mu\\mid\\mathcal{I}_T]]=0\\). What survives is the irreducible noise plus \\(E[(\\mu-g)^{2}]\\geq0\\), which is zero only when \\(g=\\mu\\). No distributional assumption is used, so normality is irrelevant; under ABSOLUTE-error loss the optimum is the conditional median instead, which for a lognormal predictive distribution with \\(\\ln y\\sim N(0,1)\\) is 1.0000 against a mean of 1.6487; and unbiasedness of OLS is a statement about parameters, not about forecasts." },
+    { "type": "numeric",
+      "q": "A Diebold–Mariano comparison over \\(H=64\\) one-step-ahead forecasts gives a mean loss difference \\(\\bar d=-0.35\\) with a sample standard deviation of the differences of \\(1.40\\). Compute the DM statistic (before any small-sample correction).",
+      "answer": -2.0, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "At one step ahead the loss differences are serially uncorrelated, so \\(\\widehat{\\operatorname{se}}(\\bar d)=s_d/\\sqrt H=1.40/\\sqrt{64}=1.40/8=0.175\\), and \\(\\mathrm{DM}=-0.35/0.175=-2.0\\). Dividing by \\(s_d\\) alone gives \\(-0.25\\) and forgets that the statistic concerns the MEAN of the differences, whose standard error shrinks with \\(\\sqrt H\\). The Harvey–Leybourne–Newbold correction multiplies by \\(\\sqrt{63/64}=0.992157\\), giving \\(-1.984\\), which against \\(t_{63}\\) (two-sided 5% value about 1.998) no longer rejects — a verdict that flips on the correction and should be reported as marginal. At horizons beyond one, overlapping forecasts make the differences autocorrelated and a HAC variance is required." },
+    { "type": "mc",
+      "q": "Which of these steps, performed once on the full sample before a train/test split, is a genuine look-ahead that would change the reported out-of-sample accuracy of a linear AR model?",
+      "choices": ["Choosing the lag order by minimising AIC over the whole sample",
+                  "Standardising the series with the full-sample mean and standard deviation",
+                  "Recording the sample size",
+                  "Plotting the series to decide the deterministic terms in a unit-root test"],
+      "answer": 0,
+      "patterns": [null, "data-leakage", "notation-misread", "data-leakage"],
+      "explain": "Specification choice is where overfitting capacity lives, so selecting the lag order with knowledge of the evaluation window contaminates the comparison directly — the lesson's noise experiment had three of twenty useless predictors 'beating' a correctly specified model when selection was allowed to see the scoring data. Full-sample standardisation IS a use of future information, but for a linear model with an intercept OLS is equivariant under affine rescaling, so the forecasts are numerically identical: the lesson's check found a maximum change of \\(9.33\\times10^{-15}\\). It becomes a real leak in front of a penalised or tree-based model. Recording the sample size changes nothing. Choosing deterministic terms from a plot is a judgement made by a human rather than fitted from data, and while it should be documented, it does not enter the arithmetic; the dangerous version is choosing them after seeing which gives the desired test outcome." },
+    { "type": "mc",
+      "q": "In-sample \\(R^{2}\\) rises monotonically from 0.5027 at \\(p=1\\) to 0.5328 at \\(p=12\\) for nested AR models, while out-of-sample RMSE is 1.0124, 0.9953 and 1.0141 at \\(p=1,2,12\\). The correct reading is:",
+      "choices": ["\\(R^{2}\\) cannot fall when a nested model is enlarged, so it ranks by flexibility rather than by predictive value; the ten superfluous coefficients in the AR(12) are estimated from noise and add variance to every forecast",
+                  "The out-of-sample results must contain an error, since a larger model nests a smaller one and therefore cannot forecast worse",
+                  "The AR(12) is the better model and the evaluation window was too short",
+                  "\\(R^{2}\\) and RMSE measure the same thing on different scales, so one of them was computed incorrectly"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "probability-misinterpretation", "notation-misread"],
+      "explain": "Enlarging a nested model cannot increase the residual sum of squares, so \\(R^{2}\\) is non-decreasing in \\(p\\) by construction and carries no information about forecasting ability. Nesting guarantees a weakly better FIT, not a weakly better FORECAST: the AR(12) must estimate ten coefficients whose true values are zero, and each estimate is a random number that propagates into every prediction — the bias–variance trade-off in forecasting form. Here AIC and BIC both select \\(p=2\\), matching both the true order and the out-of-sample optimum, which is the reassuring case. Note that \\(R^{2}\\) is comparable across these rows only because every model was fitted to the same effective sample." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;The best point forecast depends on the loss function. Under squared error it is the conditional mean, and the proof is one line: write the expected squared error of any forecast \(g\), add and subtract the conditional mean, and the cross term vanishes by iterated expectations because both \(g\) and the conditional mean are known at the origin &mdash; what is left is irreducible noise plus the squared distance from the conditional mean, so \(g\) equal to the conditional mean is optimal and uniquely so. Under absolute error the answer is the conditional median instead, and on a skewed variable those are far apart. For an AR model the \(h\)-step forecast comes from iterating the model with future shocks set to zero, and the error is the sum of the shocks you have not seen weighted by the moving-average coefficients, so the error variance is \(\sigma^{2}\sum_{i<h}\psi_i^{2}\) &mdash; increasing in \(h\) and converging to the unconditional variance, which is why long-horizon forecasts of a stationary series are just the mean with the unconditional spread. The part I would emphasise is evaluation. In-sample fit ranks models by flexibility, not by predictive value: \(R^{2}\) cannot fall when you add a lag, and in an experiment I ran, \(R^{2}\) rose from 0.50 to 0.53 as lags went from one to twelve while out-of-sample error got steadily worse. So I evaluate on an expanding or rolling window where every step &mdash; estimation, scaling, lag selection &mdash; happens inside the window, and I assert the absence of look-ahead by re-running every forecast with the future replaced by different numbers and checking nothing moves. A one-character slicing bug in that harness took RMSE from 0.9953 to 0.4577, which is why I want a mechanical check rather than care. Finally I would test the comparison rather than declare a winner: Diebold&ndash;Mariano on the loss differences, with a HAC variance if the horizon exceeds one. In my own evaluation the correct model beat the naive benchmark with a \(p\) value of 0.008 but beat an under-specified rival with a \(p\) value of 0.27, so only one of those two 'wins' was real.&quot;</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> &mdash; free online; its forecasting chapters cover pseudo-out-of-sample evaluation, information criteria and forecast intervals at exactly this level.</li>
+<li><a href="https://ben-lambert.com/econometrics/" target="_blank" rel="noopener">Ben Lambert econometrics video courses</a> &mdash; short derivations of the optimal-forecast result and the AR forecast-error variance, useful for re-hearing a proof you have already worked through.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> &mdash; state-space and linear-prediction lectures in Python, where the Wold representation and the \(\psi\)-weight machinery appear in code.</li>
+<li><a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED &mdash; Federal Reserve Economic Data</a> &mdash; the natural source for a real rolling-origin exercise; note that most series are revised, so the vintage you download is not what a forecaster had at the time.</li>
+<li><a href="https://aeturrell.github.io/coding-for-economists/" target="_blank" rel="noopener">Coding for Economists</a> &mdash; practical patterns for dated data, expanding windows and reproducible pipelines, which is most of the plumbing behind an honest backtest.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#inflation-forecasting">inflation forecasting project</a> is this lesson applied end to end: a rolling origin on real UK data, a seasonal-naive benchmark, and the question of whether a model beats it by more than luck. Two features of real data make it harder than the lab above &mdash; macro series are <em>revised</em>, so the vintage available at the forecast date differs from today's history, and they are <em>released with a lag</em>, so an observation dated March is not information at the end of March. Both are look-aheads that the assertion built here will not catch, because they are in the data rather than in the code; they have to be handled by using real-time vintages. The <a href="../../../projects.html#volatility-forecasting">volatility forecasting project</a> is the natural home for the QLIKE material, since it forecasts a variance rather than a level and the choice of loss function changes the ranking of models. The <a href="../../../projects.html#strategy-backtest">strategy backtest</a> is the same discipline with money attached.</p>
+
+<h2>Next action</h2>
+<p>This is the final lesson of the module. Previous lesson: <a href="lesson-04-unit-roots-spurious-cointegration.html">Unit roots, spurious regression and cointegration</a>. Return to the <a href="../econometrics-2.html">module hub</a> for the topic checklist, the formula sheet, the two timed problem sets and the cumulative module test &mdash; sit the test now that all five lessons are complete, since it samples every one of them. The natural continuations are <a href="../machine-learning.html">Machine Learning</a>, where the bias&ndash;variance trade-off and the cross-validation discipline of this lesson become the organising principles of a whole module, and <a href="../../year-3/investment-and-portfolio-management.html">Investment and Portfolio Management</a>, where forecast evaluation becomes performance evaluation. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> and <strong>data-analysis</strong> blocks.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-2-l05">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

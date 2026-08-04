@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trees, bagging, random forests and boosting — EFDS Companion</title>
+<meta name="description" content="Recursive binary splitting derived and executed by hand with Gini, entropy and variance impurity; cost-complexity pruning worked as a complete path; why a single tree is high variance; the bagging variance formula rho sigma-squared plus (1 minus rho) sigma-squared over B derived from scratch; out-of-bag error and the 0.632 fraction; random forests and the decorrelation role of mtry measured; gradient boosting as stagewise additive fitting with three rounds computed by hand; and feature importance with its cardinality and correlation traps exposed by permutation importance in a NumPy lab.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/machine-learning/lesson-04-trees-forests-boosting" data-page-title="Trees, forests and boosting" data-crumbs="EFDS Year 2|year2.html;Machine Learning|content/year-2/machine-learning.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Trees, bagging, random forests and boosting</h1>
+
+<h2>Learning objective</h2>
+<p>Build, prune and combine decision trees, and explain in formulas why the combination works. You will grow a classification tree by recursive binary splitting, choosing the split by hand from a twelve-row table using both the Gini index and entropy; grow a regression tree with the variance criterion on a second table; prune the result by cost-complexity and read off the complete sequence of subtrees with the two values of \(\alpha\) at which the tree changes; state and derive the variance of an average of \(B\) correlated predictors, \(\rho\sigma^{2}+(1-\rho)\sigma^{2}/B\), and use it to explain what bootstrap aggregation buys and what it cannot buy; derive the out-of-bag fraction \(1-(1-1/n)^{n}\to1-e^{-1}\) and use out-of-bag predictions as a free validation set; explain the decorrelation role of <code>mtry</code> in a random forest and measure the correlation it removes; run three rounds of gradient boosting by hand as stagewise additive fitting, tracking the residual sum of squares from 220 to 20.59; and read a feature-importance table without being deceived by high-cardinality features or by two variables carrying the same signal.</p>
+
+<div class="box connect">
+<p><strong>Where this sits.</strong> Lessons <a href="lesson-01-learning-problem-bias-variance.html">1</a> and <a href="lesson-02-penalised-regression-cv.html">2</a> established the bias–variance trade-off and the discipline of choosing a tuning parameter by cross-validation. A single deep tree is the purest example of the high-variance extreme those lessons warned about — it fits its training sample exactly and a fresh sample gives a different tree. Everything on this page is a device for spending that variance well: pruning trades a little bias for a lot of stability, bagging averages the variance away, random forests make the averaging work harder, and boosting runs the trade in the other direction, starting from a high-bias stump and adding flexibility in controlled increments.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>statistics</strong> and <strong>data-analysis</strong>. It reuses the variance-of-a-sum algebra from <a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Probability and Statistics lesson 3</a> — the bagging derivation is that algebra applied to \(B\) equicorrelated tree predictions — and the mean-squared-error decomposition from <a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Estimators and their properties</a>. The residual-fitting view of boosting is the same gradient logic as <a href="../../foundation-companion/optimisation/lesson-06-numerical-optimisation-python.html">numerical optimisation</a>, carried out in a space of functions rather than a space of coefficients.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Gradient-boosted trees are the working default for tabular prediction in banks, insurers and quantitative funds, and they win because of the properties this lesson derives rather than because of anything mysterious. A probability-of-default scorecard, a fraud flag, a churn model, a claims-severity model and a cross-sectional return forecast are all supervised problems on tables of mixed-type features with thresholds, interactions and missing values — exactly what trees handle natively and what a linear model handles only after a modeller has hand-specified every threshold and every interaction.</p>
+<p>Two features of trees suit economic and financial data. They are invariant to any monotone transformation of a feature, so taking logs of assets, winsorising a ratio or converting a price to a rank changes nothing about which splits are available. And they represent interactions without being told about them — a rule reading "if leverage is above 0.6 <em>and</em> interest cover is below 2 then default risk is high" is two splits deep and needs no product term.</p>
+<p>The reason to derive the ensemble formula rather than accept that "forests beat trees" is that the formula says when the promise fails. The variance of an average of \(B\) tree predictions with pairwise correlation \(\rho\) is \(\rho\sigma^{2}+(1-\rho)\sigma^{2}/B\); the second term vanishes as \(B\) grows and the first does not, so adding trees runs into a hard floor at \(\rho\sigma^{2}\). Every design choice that matters — the bootstrap, the random feature subset, the depth of each tree — is a device for lowering \(\rho\). When a colleague reports that going from 500 to 5,000 trees "did not help", the formula says that was to be expected and points at the correlation instead.</p>
+<p>The last section separates a modeller from a button-pusher. A feature-importance bar chart is the most-reproduced and least-interrogated output in applied machine learning, and the lab below shows a pure-noise feature with a distinct value for every firm receiving five times the impurity credit of an equally worthless binary feature. Every interview for a data role asks what such a plot means; the answer that earns the mark names the measure, names its bias, and names the check.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-learning-problem-bias-variance.html">Lesson 1: the learning problem and the bias–variance trade-off</a> — the decomposition that explains why averaging helps and why pruning helps.</li>
+<li><a href="lesson-02-penalised-regression-cv.html">Lesson 2: penalised regression and cross-validation</a> — cost-complexity pruning is a penalty on model size, chosen by cross-validation, in a different family.</li>
+<li><a href="lesson-03-classification-metrics.html">Lesson 3: classification and honest evaluation</a> — the misclassification and probability metrics used to score the classification tree below.</li>
+<li><a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Probability and Statistics lesson 3</a> — the variance of a sum of correlated random variables, used verbatim in the bagging derivation.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt.html">Sampling distributions</a> — the bootstrap resamples the sample to imitate resampling the population.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-machine-learning-l04"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A decision tree is the model a credit officer would write on a whiteboard. Ask one question about one variable, split the applicants into two groups by the answer, then ask another question inside each group, and keep going until each group is homogeneous enough to give a single verdict. The result is a set of nested rectangles in feature space, and the prediction in each rectangle is the average outcome of the training observations that landed there. Nothing about the model is linear, nothing is smooth, and nothing requires the features to be on comparable scales.</p>
+<p>The question at each stage is chosen greedily: try every variable and every possible cut point, score each candidate by how much more homogeneous the two resulting groups are than the parent, and take the winner. "More homogeneous" needs a number, and that number is an <em>impurity</em>: the Gini index or entropy for a class label, the variance for a continuous outcome. Greedy means the algorithm never reconsiders — a split that looks best now is kept even if a different first split would have permitted a much better pair of second splits. That myopia is the price of being able to search a huge space of models in seconds.</p>
+<p>Left alone, the procedure keeps splitting until every leaf holds a single observation, at which point the tree reproduces the training data exactly and has learned the noise along with the signal. Two repairs exist. The first is to grow the tree fully and then cut it back, charging a price \(\alpha\) for every leaf and keeping the subtree that minimises error plus price — cost-complexity pruning, which is the penalised-regression idea of lesson 2 applied to model size. The second, and in practice the more powerful, is to keep the unstable trees and average many of them.</p>
+<p>Averaging works because the instability is largely idiosyncratic. Grow a tree on a bootstrap resample of the data and you get a somewhat different tree; grow five hundred and average their predictions, and the sample-specific wobble cancels while the common signal survives. That is <strong>bagging</strong>. Its limit is that the trees see almost the same data and therefore make correlated mistakes, and correlated mistakes do not cancel. A <strong>random forest</strong> attacks precisely that limit by forcing each split to choose among a random subset of the features, which stops every tree from opening with the same dominant variable and lowers the correlation between them. Each individual tree becomes slightly worse and the average becomes better — a trade that the variance formula below makes exact.</p>
+<p><strong>Boosting</strong> comes at the problem from the opposite end. Rather than averaging many low-bias, high-variance trees, it adds together many high-bias, low-variance ones: fit a stub of a tree, look at what it got wrong, fit another stub to those errors, add a fraction of it, and repeat. The model is built up in small, deliberate steps, and the fraction — the learning rate — controls how fast bias is removed and therefore how soon variance starts to accumulate. Averaging reduces variance; boosting reduces bias. Knowing which of the two a problem needs is most of the skill.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Regression and classification trees (CART).</strong> A tree partitions the feature space into \(M\) disjoint rectangles \(R_1,\dots,R_M\) and predicts a constant on each:</p>
+$$\hat f(x)=\sum_{m=1}^{M}c_m\,\mathbf{1}\{x\in R_m\},$$
+<p>with \(c_m=\bar y_{R_m}\) (the mean of the training outcomes in \(R_m\)) for squared-error regression, and \(c_m\) the majority class, or the class proportions \(\hat p_{mk}\), for classification.</p>
+<p><strong>Impurity.</strong> For a node \(m\) containing \(n_m\) observations with class proportions \(\hat p_{mk}\):</p>
+$$\text{Gini } G_m=\sum_{k}\hat p_{mk}(1-\hat p_{mk})=1-\sum_k\hat p_{mk}^{2},\qquad
+\text{entropy } H_m=-\sum_k\hat p_{mk}\log_2\hat p_{mk},$$
+$$\text{misclassification } E_m=1-\max_k\hat p_{mk},\qquad
+\text{variance (regression) } Q_m=\frac{1}{n_m}\sum_{i\in R_m}(y_i-\bar y_{R_m})^{2}.$$
+<p>For two classes with \(\hat p\) the proportion in class 1, \(G=2\hat p(1-\hat p)\) and \(H=-\hat p\log_2\hat p-(1-\hat p)\log_2(1-\hat p)\).</p>
+<p><strong>Recursive binary splitting.</strong> At a node holding \(n\) observations, over all features \(j\) and cut points \(s\) define the children \(L=\{x_j\leq s\}\), \(R=\{x_j&gt;s\}\) and choose the pair maximising the impurity decrease</p>
+$$\Delta(j,s)=I_{\text{parent}}-\frac{n_L}{n}I_L-\frac{n_R}{n}I_R .$$
+<p>Recurse on each child until a stopping rule (maximum depth, minimum leaf size, zero impurity) fires. The search is greedy: a split is never revisited.</p>
+<p><strong>Cost-complexity pruning.</strong> For a subtree \(T\subseteq T_0\) of the fully grown tree with \(|T|\) terminal nodes and training risk \(R(T)\),</p>
+$$R_\alpha(T)=R(T)+\alpha\,|T| ,\qquad \alpha\geq0 .$$
+<p>For each \(\alpha\) there is a smallest minimising subtree \(T_\alpha\), and as \(\alpha\) increases from 0 the sequence \(T_\alpha\) is nested and changes at finitely many values of \(\alpha\). \(\alpha\) is chosen by cross-validation.</p>
+<p><strong>Bootstrap aggregation (bagging).</strong> Draw \(B\) bootstrap samples of size \(n\) with replacement, fit a tree \(\hat f^{*b}\) to each, and predict</p>
+$$\hat f_{\text{bag}}(x)=\frac{1}{B}\sum_{b=1}^{B}\hat f^{*b}(x)\quad\text{(regression)},\qquad\text{majority vote or mean probability (classification)}.$$
+<p><strong>Random forest.</strong> Bagging with one extra device: at each split, only a random subset of \(m_{\text{try}}\) of the \(p\) features is available as a candidate. Common defaults are \(m_{\text{try}}=\lfloor p/3\rfloor\) for regression and \(\lfloor\sqrt p\rfloor\) for classification, but \(m_{\text{try}}\) is a tuning parameter.</p>
+<p><strong>Out-of-bag (OOB) prediction.</strong> \(\hat f^{\text{oob}}(x_i)\) averages only those trees whose bootstrap sample excluded observation \(i\). The OOB error is the resulting held-out error estimate, obtained without a separate validation set.</p>
+<p><strong>Forward stagewise additive modelling and gradient boosting.</strong> With \(F_0(x)=\arg\min_c\sum_iL(y_i,c)\), for \(m=1,\dots,M\):</p>
+$$r_{im}=-\left[\frac{\partial L(y_i,F(x_i))}{\partial F(x_i)}\right]_{F=F_{m-1}},\qquad
+h_m=\arg\min_{h\in\mathcal H}\sum_i\bigl(r_{im}-h(x_i)\bigr)^{2},\qquad
+F_m=F_{m-1}+\nu\,h_m .$$
+<p>Under squared-error loss \(L=\tfrac12(y-F)^{2}\) the pseudo-residual is the ordinary residual \(r_{im}=y_i-F_{m-1}(x_i)\). The shrinkage factor (learning rate) \(\nu\in(0,1]\), the number of rounds \(M\) and the depth of each \(h_m\) are the three tuning parameters, and \(\nu\) and \(M\) trade off against one another.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for a tree-based method when the outcome depends on the features through thresholds and interactions rather than through a smooth global function; when the features are of mixed type and mixed scale; when a modeller cannot be trusted to have guessed the right transformations in advance; and when the sample is large enough that a flexible model has something to learn from. A default-risk table with ratios, dummies, dates and a few counts is the canonical case.</p>
+<p>Prefer a <em>single, shallow</em> tree when the deliverable is a rule that a committee must approve and a colleague must apply from a sheet of paper. Five leaves that a credit committee can read aloud may be worth more than two points of area under the curve from a forest nobody can audit. Prefer a <em>forest</em> when prediction quality matters, a held-out estimate is wanted without spending data on a validation set (use out-of-bag), and there is little time to tune — forests are close to their best performance with default settings. Prefer <em>boosting</em> when prediction quality matters most, tuning time exists, and the signal is weak enough that squeezing bias out slowly pays; boosted trees usually beat forests on tabular data and usually require more care to stop them overfitting.</p>
+<p>Avoid all of them when the relationship is smooth and monotone and extrapolation is required: a tree predicts a constant outside the range of its training data, because the outermost rectangle extends to infinity with the leaf mean attached, so forecasting a series that trends beyond every observed value is a task trees perform badly and a linear model with a trend term performs well — a point taken up in <a href="../econometrics-2.html">Econometrics 2</a>. Avoid them too when the estimand is a causal parameter rather than a prediction: that distinction is the whole of <a href="lesson-05-ml-for-economic-analysis.html">lesson 5</a>.</p>
+
+<h2>Formula / method — grow, prune, ensemble</h2>
+<div class="box method">
+<ol>
+<li><strong>State the loss</strong> before anything else: squared error for a number, and for a class label decide whether the deliverable is a hard label (misclassification), a ranking (area under the ROC curve) or a calibrated probability (log-loss). The impurity used to grow and the metric used to judge need not be the same, and usually are not.</li>
+<li><strong>Split the data</strong> into training and test before touching a feature. Every transformation, every impurity computation and every choice of \(\alpha\), \(m_{\text{try}}\) or \(M\) happens inside the training set.</li>
+<li><strong>Grow greedily.</strong> At each node, evaluate \(\Delta(j,s)\) for every feature and every cut point between consecutive distinct values, and take the maximum. Use Gini or entropy to grow a classifier; use misclassification only to prune.</li>
+<li><strong>Stop late, prune afterwards.</strong> Growing to near-purity and pruning back beats stopping early, because a weak split can be the gateway to a strong one and an early-stopping rule never finds out.</li>
+<li><strong>Prune by cost complexity.</strong> Compute the weakest-link sequence \(T_0\supset T_1\supset\dots\supset\{\text{root}\}\) with its thresholds \(\alpha_1&lt;\alpha_2&lt;\dots\), then choose \(\alpha\) by \(k\)-fold cross-validation, optionally by the one-standard-error rule (the smallest tree within one standard error of the best).</li>
+<li><strong>If variance is the problem, average.</strong> Bag \(B\) deep, unpruned trees; increase \(B\) until the out-of-bag error stops moving. \(B\) is not a parameter that overfits — more trees never hurt, they only stop helping.</li>
+<li><strong>Lower the correlation.</strong> Tune \(m_{\text{try}}\) on the out-of-bag error. Small \(m_{\text{try}}\) decorrelates hard but starves each tree of good splits; large \(m_{\text{try}}\) recovers bagging.</li>
+<li><strong>If bias is the problem, boost.</strong> Fix a small depth (2–6 for interactions of that order), set \(\nu\) small (0.01–0.1), and choose \(M\) by early stopping on a validation fold or on out-of-bag improvement. Halving \(\nu\) roughly doubles the \(M\) required.</li>
+<li><strong>Report the honest number,</strong> which is the test-set or out-of-bag score, never the training score, and state the metric.</li>
+<li><strong>Interrogate importance</strong> with a permutation measure on held-out data, and state explicitly that importance is a statement about the fitted model's reliance on a variable, not about the variable's effect in the world.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Impurity measures compared: Gini, entropy and variance</h2>
+<p>All three impurities share a shape: each is zero when the node is homogeneous, maximal when it is most heterogeneous, and concave as a function of the class proportion. Concavity is what makes any split weakly reduce the weighted impurity, so the criterion never rewards a split that scrambles a node.</p>
+<p>For two classes with proportion \(\hat p\) in class 1, the three curves are</p>
+$$E=\min(\hat p,1-\hat p),\qquad G=2\hat p(1-\hat p),\qquad H=-\hat p\log_2\hat p-(1-\hat p)\log_2(1-\hat p),$$
+<p>with maxima \(0.5\), \(0.5\) and \(1\) respectively at \(\hat p=1/2\). The Gini index has a second reading worth carrying: if you predicted a class at random from the node's own proportions, \(G\) is the probability of being wrong, since \(\sum_k\hat p_k(1-\hat p_k)\) sums the chance of drawing class \(k\) and then guessing anything else. Entropy is the expected number of bits needed to transmit the label, so information gain \(H_{\text{parent}}-\sum(n_c/n)H_c\) is the number of bits the split saves.</p>
+<p><strong>Why misclassification is not used to grow.</strong> \(E\) is piecewise linear in \(\hat p\), not strictly concave, so a split that changes the composition of a node without changing which class is in the majority in either child scores a decrease of exactly zero. Consider a node of 400 observations, 200 in each class, and a split producing children of \((300,100)\) and \((100,300)\). Misclassification: the parent errs on \(200/400=0.5\); each child errs on \(100/400\) of the whole, total \(0.5\) — no improvement recorded, yet the split is plainly informative. Gini: the parent is \(2(0.5)(0.5)=0.5\), each child is \(2(0.75)(0.25)=0.375\), weighted \(0.375\), a decrease of \(0.125\). Gini and entropy see the improvement because they are strictly concave; misclassification does not. Misclassification remains the natural risk \(R(T)\) for <em>pruning</em>, where the tree is already built and the question is how much error each leaf actually costs.</p>
+<p><strong>Regression.</strong> With squared-error loss the node impurity is the within-node variance, and the weighted-impurity criterion is identical to minimising the total within-node sum of squares</p>
+$$\text{SSE}(j,s)=\sum_{i\in L}(y_i-\bar y_L)^{2}+\sum_{i\in R}(y_i-\bar y_R)^{2},$$
+<p>because the parent sum of squares is fixed. The constant fitted in each leaf is the leaf mean for the same reason that the sample mean minimises the sum of squared deviations — the one-parameter case of the normal equations of <a href="../../year-1/probability-and-statistics/lesson-06-correlation-to-regression.html">Probability and Statistics lesson 6</a>.</p>
+<p><strong>Cut points.</strong> Only midpoints between consecutive distinct values of a feature need be considered, because the partition of the observations changes only when the cut crosses an observed value. A feature with \(d\) distinct values therefore offers \(d-1\) candidate splits, which is why a feature with a distinct value for every row offers \(n-1\) chances to look good by luck — the origin of the cardinality bias documented below.</p>
+</div>
+
+<h2>Central worked example — choosing a split by hand</h2>
+<p>A lender records twelve applicants. The features are the debt-to-income ratio (DTI, in per cent) and years in the current job; the outcome is whether the loan defaulted.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Applicant</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th></tr></thead>
+<tbody>
+<tr><th>DTI (%)</th><td>10</td><td>15</td><td>20</td><td>24</td><td>28</td><td>32</td><td>36</td><td>40</td><td>45</td><td>50</td><td>55</td><td>62</td></tr>
+<tr><th>Years in job</th><td>9</td><td>7</td><td>8</td><td>3</td><td>6</td><td>5</td><td>2</td><td>1</td><td>4</td><td>7</td><td>6</td><td>2</td></tr>
+<tr><th>Defaulted</th><td>0</td><td>0</td><td>0</td><td><strong>1</strong></td><td>0</td><td>0</td><td><strong>1</strong></td><td><strong>1</strong></td><td>0</td><td>0</td><td><strong>1</strong></td><td><strong>1</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Task. (a) Compute the root impurity under both Gini and entropy. (b) Evaluate the candidate splits and choose the first one. (c) Continue to a fully grown tree. (d) Comment on what the tree has learned.</strong></p>
+
+<p><em>Step 1 — the root.</em> Five of the twelve defaulted, so \(\hat p=5/12\) and \(1-\hat p=7/12\).</p>
+$$G_{\text{root}}=1-\left(\tfrac{5}{12}\right)^{2}-\left(\tfrac{7}{12}\right)^{2}=1-\tfrac{25}{144}-\tfrac{49}{144}=\tfrac{70}{144}=0.486111 .$$
+$$H_{\text{root}}=-\tfrac{5}{12}\log_2\tfrac{5}{12}-\tfrac{7}{12}\log_2\tfrac{7}{12}=0.979869\ \text{bits}.$$
+
+<p><em>Step 2 — candidate cut points.</em> Sorting by DTI gives eleven midpoints (12.5, 17.5, 22, 26, 30, 34, 38, 42.5, 47.5, 52.5, 58.5); sorting by years gives eight (1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5 — fewer, because two applicants share 2 years, two share 6 and two share 7). Nineteen candidates in all, each scored by \(\Delta=G_{\text{root}}-\frac{n_L}{12}G_L-\frac{n_R}{12}G_R\).</p>
+
+<p><em>Step 3 — four candidates in full.</em> The remaining fifteen are in the code block below; these four carry the argument.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Candidate</th><th>Left \((n_L,\text{defaults})\)</th><th>Right \((n_R,\text{defaults})\)</th><th>\(G_L\)</th><th>\(G_R\)</th><th>Weighted \(G\)</th><th>Gini gain</th><th>Info gain</th></tr></thead>
+<tbody>
+<tr><td>DTI \(\leq\) 34</td><td>(6, 1)</td><td>(6, 4)</td><td>0.277778</td><td>0.444444</td><td>0.361111</td><td>0.125000</td><td>0.195710</td></tr>
+<tr><td>DTI \(\leq\) 52.5</td><td>(10, 3)</td><td>(2, 2)</td><td>0.420000</td><td>0.000000</td><td>0.350000</td><td>0.136111</td><td>0.245460</td></tr>
+<tr><td>Years \(\leq\) 2.5</td><td>(3, 3)</td><td>(9, 2)</td><td>0.000000</td><td>0.345679</td><td>0.259259</td><td>0.226852</td><td>0.406715</td></tr>
+<tr><td><strong>Years \(\leq\) 3.5</strong></td><td>(4, 4)</td><td>(8, 1)</td><td>0.000000</td><td>0.218750</td><td>0.145833</td><td><strong>0.340278</strong></td><td><strong>0.617492</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p>Take the winner line by line. Years \(\leq3.5\) sends applicants 4, 7, 8 and 12 to the left, and all four defaulted, so \(G_L=1-0^{2}-1^{2}=0\). The right child holds the other eight, of whom one (applicant 11) defaulted:</p>
+$$G_R=1-\left(\tfrac18\right)^{2}-\left(\tfrac78\right)^{2}=1-\tfrac{1}{64}-\tfrac{49}{64}=\tfrac{14}{64}=0.218750 .$$
+$$\text{weighted }G=\tfrac{4}{12}(0)+\tfrac{8}{12}(0.218750)=0.145833,\qquad \Delta=0.486111-0.145833=0.340278 .$$
+<p>No other candidate comes close: the runner-up, years \(\leq2.5\), scores 0.226852. Both criteria agree on the winner, and both agree on the runner-up.</p>
+
+<p><em>Step 4 — a place where Gini and entropy disagree.</em> They rank the champion identically but not the whole field. Years \(\leq4.5\) scores a Gini gain of 0.209921 against 0.173611 for years \(\leq6.5\); measured in bits the order reverses, 0.333923 against 0.343579. The two criteria are close cousins and pick the same split in the great majority of cases, but "close cousins" is not "identical", and a report that a tree changed when the criterion changed is not evidence of a bug.</p>
+
+<p><em>Step 5 — the second split.</em> The left child is pure and becomes a leaf predicting default. The right child holds applicants 1, 2, 3, 5, 6, 9, 10 and 11, with impurity 0.218750. Searching its twelve candidates, the winner is DTI \(\leq52.5\), which isolates applicant 11 (DTI 55, six years in the job, defaulted) in a leaf of its own and leaves seven non-defaulters in the other. Both children are pure, so \(G_L=G_R=0\), the weighted impurity is 0 and the gain is the whole 0.218750.</p>
+
+<p><em>Step 6 — the grown tree, and what it has learned.</em></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Leaf</th><th>Rule</th><th>Members</th><th>Prediction</th><th>Training errors</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>years \(\leq3.5\)</td><td>4, 7, 8, 12</td><td>Default</td><td>0</td></tr>
+<tr><td>B</td><td>years \(&gt;3.5\) and DTI \(\leq52.5\)</td><td>1, 2, 3, 5, 6, 9, 10</td><td>Repay</td><td>0</td></tr>
+<tr><td>C</td><td>years \(&gt;3.5\) and DTI \(&gt;52.5\)</td><td>11</td><td>Default</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+<p>Training error is zero, and that is the warning rather than the achievement. Leaf C exists to accommodate one applicant. The rule it encodes — "a borrower with six years in the job defaults if the debt-to-income ratio exceeds 52.5%" — rests on a single observation, and a second dataset drawn from the same lender would place that boundary somewhere else or not at all. Leaf A, by contrast, rests on four observations that agree, and its rule ("short tenure predicts default") is the one a credit officer would have guessed. Distinguishing the two is the job of pruning, done next.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A node holds 10 firms, 6 of which beat their earnings forecast (class 1) and 4 of which missed. Two splits are available. <em>Split A</em>: left branch 4 firms, all 4 beat; right branch 6 firms, 2 beat. <em>Split B</em>: left branch 5 firms, 4 beat; right branch 5 firms, 2 beat. (a) Compute the parent Gini index. (b) Compute the weighted Gini after each split and the gain. (c) Which split does CART take? (d) Repeat (b) with entropy and check the verdict is the same.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\hat p=6/10=0.6\), so \(G=1-0.6^{2}-0.4^{2}=1-0.36-0.16=0.48\).</p>
+<p>(b) <em>Split A.</em> Left is pure: \(G_L=1-1^{2}-0^{2}=0\). Right has \(\hat p=2/6=1/3\): \(G_R=1-\frac19-\frac49=\frac49=0.444444\). Weighted \(=\frac{4}{10}(0)+\frac{6}{10}(0.444444)=0.266667\); gain \(=0.48-0.266667=0.213333\).</p>
+<p><em>Split B.</em> Left \(\hat p=0.8\): \(G_L=1-0.64-0.04=0.32\). Right \(\hat p=0.4\): \(G_R=1-0.16-0.36=0.48\). Weighted \(=0.5(0.32)+0.5(0.48)=0.400000\); gain \(=0.48-0.40=0.080000\).</p>
+<p>(c) Split A, whose gain of 0.213333 is more than two and a half times B's 0.080000. A buys a pure child; B moves both children only a little from the parent.</p>
+<p>(d) Parent entropy \(=-0.6\log_2 0.6-0.4\log_2 0.4=0.970951\). Split A: \(H_L=0\), \(H_R=-\frac13\log_2\frac13-\frac23\log_2\frac23=0.918296\), weighted \(0.550978\), information gain \(0.419973\) bits. Split B: \(H_L=-0.8\log_2 0.8-0.2\log_2 0.2=0.721928\), \(H_R=0.970951\), weighted \(0.846439\), gain \(0.124511\) bits. Same verdict, and by a similar margin.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Cost-complexity pruning, worked as a complete path</h2>
+<p>Take \(R(T)\) to be the training misclassification rate — the fraction of the twelve applicants that the subtree \(T\) gets wrong — and count leaves. Three subtrees of the grown tree are nested inside one another:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Subtree</th><th>Description</th><th>Leaves \(|T|\)</th><th>Misclassified</th><th>\(R(T)\)</th><th>\(R_\alpha(T)=R(T)+\alpha|T|\)</th></tr></thead>
+<tbody>
+<tr><td>\(T_0\)</td><td>the grown tree, leaves A, B, C</td><td>3</td><td>0</td><td>\(0/12=0\)</td><td>\(0+3\alpha\)</td></tr>
+<tr><td>\(T_1\)</td><td>collapse the DTI split: leaves A and (B∪C)</td><td>2</td><td>1 (applicant 11)</td><td>\(1/12=0.083333\)</td><td>\(\tfrac{1}{12}+2\alpha\)</td></tr>
+<tr><td>\(T_2\)</td><td>the root alone</td><td>1</td><td>5 (all defaulters)</td><td>\(5/12=0.416667\)</td><td>\(\tfrac{5}{12}+\alpha\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>In \(T_1\) the merged node holds seven non-defaulters and applicant 11, so its majority prediction is "repay" and it misclassifies applicant 11 alone. In \(T_2\) the root holds seven non-defaulters and five defaulters, so it predicts "repay" and misclassifies all five defaulters.</p>
+<p><strong>The first threshold.</strong> \(T_0\) is preferred to \(T_1\) while \(R_\alpha(T_0)\leq R_\alpha(T_1)\):</p>
+$$0+3\alpha\leq\tfrac{1}{12}+2\alpha\;\Longrightarrow\;\alpha\leq\tfrac{1}{12}=0.083333 .$$
+<p><strong>The second threshold.</strong> \(T_1\) is preferred to \(T_2\) while</p>
+$$\tfrac{1}{12}+2\alpha\leq\tfrac{5}{12}+\alpha\;\Longrightarrow\;\alpha\leq\tfrac{4}{12}=\tfrac13=0.333333 .$$
+<p>The general formula behind both lines is the weakest-link rule: collapsing an internal node \(t\) with subtree \(T_t\) becomes worthwhile at</p>
+$$\alpha(t)=\frac{R(t)-R(T_t)}{|T_t|-1},$$
+<p>the extra training error per leaf saved. Here the DTI node has \(R(t)=1/12\), \(R(T_t)=0\), \(|T_t|=2\), giving \(\alpha=\frac{1/12}{1}=1/12\); the root node has \(R(t)=5/12\), \(R(T_1\text{'s subtree})=1/12\), \(|T|=2\), giving \(\alpha=\frac{4/12}{1}=1/3\).</p>
+<p><strong>The complete path.</strong></p>
+$$T_\alpha=\begin{cases}T_0 & 0\leq\alpha&lt;1/12\\ T_1 & 1/12&lt;\alpha&lt;1/3\\ T_2 & \alpha&gt;1/3\end{cases}$$
+<p>with ties at the two thresholds resolved in favour of the smaller tree, which is the convention that makes \(T_\alpha\) the <em>smallest</em> minimising subtree. Read economically: a penalty of one twelfth of an observation per leaf is enough to delete the rule invented for applicant 11, and a penalty of a third is enough to delete the tenure rule as well. Cross-validation is what turns that arithmetic into a decision — it estimates, on data the tree has not seen, which of \(T_0\), \(T_1\) and \(T_2\) actually predicts better, and with twelve observations the honest answer is that it cannot tell, which is itself the lesson about small samples.</p>
+<p>Two properties of the path are worth memorising. It is <em>nested</em>: every subtree in the sequence contains the next, so the whole path is found by repeatedly collapsing the current weakest link rather than by searching all \(2^{|T_0|}\) subtrees. And \(R(T)\) is <em>weighted</em> by node size in the general definition, \(R(T)=\sum_{m}\frac{n_m}{n}E_m\), which is what makes the twelfths above appear; using unweighted leaf error rates instead is a common and consequential slip.</p>
+</div>
+
+<div class="full-only">
+<h2>Why a single tree is high variance, and what bagging does about it</h2>
+<p><strong>The instability, stated precisely.</strong> A tree's structure is a step function of the data. A cut point sits at a midpoint between two observations; move one observation across that midpoint and the cut moves; change which candidate wins at the root by a hair and the entire subtree beneath it is rebuilt on a different partition. Small perturbations of the sample therefore produce discontinuous changes in the fitted function. In the language of <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a>, \(\operatorname{Var}(\hat f(x_0))\) across resamples is large, while the bias of a deep tree is small because a sufficiently deep partition can approximate any function.</p>
+<p><strong>The bootstrap.</strong> Since the population cannot be resampled, resample the sample: draw \(n\) rows with replacement from the \(n\) training rows, refit, and repeat \(B\) times. Each resample is a plausible alternative dataset, so the spread of \(\hat f^{*b}(x_0)\) across \(b\) imitates the sampling variability the estimator would show across genuinely fresh datasets — the same logic as the sampling distributions of <a href="../../foundation-companion/statistical-inference/lesson-01-sampling-distributions-clt.html">Statistical Inference lesson 1</a>, run on the empirical distribution.</p>
+<p><strong>The variance of the average, derived.</strong> Let \(Z_1,\dots,Z_B\) be the \(B\) tree predictions at a fixed point \(x_0\). They are identically distributed (the bootstrap treats every \(b\) alike) with common variance \(\sigma^{2}\) and common pairwise correlation \(\rho\), so \(\operatorname{Cov}(Z_b,Z_{b'})=\rho\sigma^{2}\) for \(b\neq b'\). Then</p>
+$$\operatorname{Var}\!\left(\frac{1}{B}\sum_{b=1}^{B}Z_b\right)=\frac{1}{B^{2}}\operatorname{Var}\!\left(\sum_{b}Z_b\right)
+=\frac{1}{B^{2}}\left[\sum_{b}\operatorname{Var}(Z_b)+\sum_{b\neq b'}\operatorname{Cov}(Z_b,Z_{b'})\right],$$
+<p>using the variance of a sum from <a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Probability and Statistics lesson 3</a>. There are \(B\) variance terms and \(B(B-1)\) covariance terms, so</p>
+$$=\frac{1}{B^{2}}\left[B\sigma^{2}+B(B-1)\rho\sigma^{2}\right]=\frac{\sigma^{2}}{B}+\frac{B-1}{B}\rho\sigma^{2}
+=\rho\sigma^{2}+\frac{1-\rho}{B}\sigma^{2}.$$
+<p>The last equality is a rearrangement: \(\frac{\sigma^{2}}{B}+\rho\sigma^{2}-\frac{\rho\sigma^{2}}{B}=\rho\sigma^{2}+\frac{(1-\rho)\sigma^{2}}{B}\). Three readings follow immediately.</p>
+<ul>
+<li><strong>Independent trees.</strong> \(\rho=0\) gives \(\sigma^{2}/B\): the textbook \(1/B\) variance reduction, and the reason averaging is worth anything at all.</li>
+<li><strong>The floor.</strong> As \(B\to\infty\) the variance tends to \(\rho\sigma^{2}\), which does not depend on \(B\). Beyond a few hundred trees the second term is negligible and further trees buy nothing.</li>
+<li><strong>Bias is untouched.</strong> \(E[\hat f_{\text{bag}}(x_0)]=E[Z_1]\), the expectation of a single bootstrap tree. Averaging therefore reduces variance and leaves bias where it was — which is why the trees inside a bag are grown deep and left unpruned. Pruning them would buy stability the averaging already provides, at the cost of bias the averaging cannot remove.</li>
+</ul>
+<p><strong>A worked instance.</strong> Take \(\sigma^{2}=4\) and \(B=100\). At \(\rho=0.6\) the ensemble variance is \(0.6\times4+0.4\times4/100=2.4+0.016=2.416\), which is \(60.4\%\) of a single tree's variance — a reduction of \(39.6\%\). Halving the correlation to \(\rho=0.3\) gives \(0.3\times4+0.7\times4/100=1.2+0.028=1.228\), which is \(30.7\%\) of a single tree — a reduction of \(69.3\%\), and a further \(49.2\%\) cut relative to \(\rho=0.6\). The whole design problem of a random forest is contained in those two lines: at \(B=100\) the \(1/B\) term is already worth 0.016 out of 2.416, so the only remaining lever is \(\rho\).</p>
+<p><strong>Classification.</strong> For a vote rather than an average the variance algebra does not apply directly, but a stronger statement does. If \(B\) independent classifiers each have accuracy \(q&gt;1/2\), the majority vote's accuracy tends to 1 as \(B\to\infty\) by the law of large numbers applied to the indicator of a correct vote — Condorcet's jury theorem. The requirement \(q&gt;1/2\) is not decorative: averaging classifiers that are worse than a coin makes matters worse, and it is dependence between them that spoils the theorem in practice, exactly as \(\rho\) spoils the regression formula.</p>
+</div>
+
+<div class="full-only">
+<h2>Out-of-bag error: a validation set that costs nothing</h2>
+<p>Each bootstrap sample draws \(n\) rows with replacement from \(n\). For a given observation \(i\), each of the \(n\) draws misses \(i\) with probability \(1-1/n\), and the draws are independent, so</p>
+$$P(i\notin\text{bootstrap sample } b)=\left(1-\frac1n\right)^{n}.$$
+<p>Take logarithms and expand: \(n\ln(1-1/n)=n\left(-\frac1n-\frac{1}{2n^{2}}-\dots\right)\to-1\), so the probability tends to \(e^{-1}=0.367879\). The complement, the expected share of distinct original rows appearing in a bootstrap sample, tends to \(1-e^{-1}=0.632121\) — the "0.632" that appears throughout the bootstrap literature. Convergence is quick from above:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(n\)</th><th>5</th><th>10</th><th>25</th><th>100</th><th>1000</th><th>100 000</th><th>limit</th></tr></thead>
+<tbody>
+<tr><th>Out-of-bag share \((1-1/n)^n\)</th><td>0.327680</td><td>0.348678</td><td>0.360397</td><td>0.366032</td><td>0.367695</td><td>0.367878</td><td>0.367879</td></tr>
+<tr><th>In-bag share</th><td>0.672320</td><td>0.651322</td><td>0.639603</td><td>0.633968</td><td>0.632305</td><td>0.632122</td><td>0.632121</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>The estimator.</strong> For each \(i\), average (or vote among) only the trees whose bootstrap sample excluded \(i\), and score those predictions against \(y_i\). Roughly \(0.368B\) trees qualify for each observation, so with \(B=500\) the out-of-bag prediction of any given row is an average of about 184 trees. Every row contributes, and no data is set aside.</p>
+<p><strong>Two caveats that examiners reward.</strong> First, out-of-bag error estimates the performance of an ensemble of about \(0.368B\) trees, not of the full \(B\); for small \(B\) it is therefore pessimistic, and the bias disappears as \(B\) grows. Second, out-of-bag validity requires the rows to be exchangeable. With time-series data, out-of-bag observations are interleaved with in-bag ones in time, so a tree can use tomorrow to predict today and the out-of-bag error is optimistic for the same reason that a random split is optimistic — the point pursued at length in <a href="../econometrics-2.html">Econometrics 2</a>. Panel data with repeated firms carries the same hazard: bootstrap by firm, not by row, or the same firm sits on both sides of the fence.</p>
+</div>
+
+<div class="full-only">
+<h2>Random forests: what <code>mtry</code> is for</h2>
+<p>Bagged trees are correlated for a concrete reason. If one feature is much the strongest predictor, almost every bootstrap sample will award it the root split, and the trees will share their most consequential structure. Their errors then move together, \(\rho\) stays high, and the formula caps the benefit of averaging at \(\rho\sigma^{2}\).</p>
+<p>The random forest breaks the pattern with one line of code: at each split, sample \(m_{\text{try}}\) of the \(p\) features at random and search only those. The dominant feature is unavailable at a given node with probability \(1-m_{\text{try}}/p\), so a share of trees are forced to open with the second- or third-best variable and to develop a different structure beneath. The sampling is done <em>per split</em>, not once per tree, so a tree is not permanently deprived of a variable.</p>
+<p><strong>The trade, made explicit.</strong> Lowering \(m_{\text{try}}\) lowers \(\rho\), which lowers the ensemble variance floor; it also lowers the quality of each individual tree, which raises \(\sigma^{2}\) and the bias. The product \(\rho\sigma^{2}\) is what the ensemble pays, and it need not be monotone in \(m_{\text{try}}\). The lab below measures all three quantities on a simulated panel of 1,500 firms with 12 features: as \(m_{\text{try}}\) rises from 1 to 12, the average single tree improves from an out-of-sample \(R^{2}\) of 0.7659 to 0.8364, the estimated pairwise correlation of tree predictions rises from 0.8396 to 0.9160, and the ensemble \(R^{2}\) peaks in between, at 0.9226 for \(m_{\text{try}}=4\) against 0.9190 for full bagging. Both curves behave as the formula demands, and the optimum sits where they cross in value rather than at either end.</p>
+<p><strong>How to choose it.</strong> Sweep \(m_{\text{try}}\) over a handful of values and read the out-of-bag error, which costs nothing extra. Small \(m_{\text{try}}\) suits many weakly informative, correlated features (a wide cross-section of accounting ratios); large \(m_{\text{try}}\) suits a few strong ones, because starving trees of the informative variables damages them faster than decorrelation helps. When \(m_{\text{try}}=p\) the forest is bagging.</p>
+<p><strong>What forests do not fix.</strong> They do not extrapolate, they do not produce a rule anyone can recite, and they do not become causal by being accurate. They also inherit the class-imbalance problems of <a href="lesson-03-classification-metrics.html">lesson 3</a>: a forest trained on a 2% default rate will happily predict "no default" everywhere unless the loss, the thresholds or the sampling is adjusted.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>An ensemble averages \(B\) trees whose predictions at a point each have variance \(\sigma^{2}=9\) with pairwise correlation \(\rho=0.5\). (a) Compute the ensemble variance at \(B=10\), \(B=100\) and in the limit. (b) By what percentage does going from \(B=100\) to \(B=1000\) reduce the variance? (c) Tuning <code>mtry</code> lowers \(\rho\) to 0.2 while raising \(\sigma^{2}\) to 10. Is that a good trade at \(B=100\)? (d) What does the answer to (b) say about how to spend a computing budget?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(V(B)=\rho\sigma^{2}+(1-\rho)\sigma^{2}/B=4.5+4.5/B\). At \(B=10\): \(4.5+0.45=4.95\). At \(B=100\): \(4.5+0.045=4.545\). Limit: \(4.5\).</p>
+<p>(b) \(V(1000)=4.5+0.0045=4.5045\). Reduction \(=(4.545-4.5045)/4.545=0.0405/4.545=0.008911\), that is \(0.89\%\) — for ten times the computation.</p>
+<p>(c) New variance \(=0.2\times10+0.8\times10/100=2+0.08=2.08\), against 4.545. The trade cuts the variance by \((4.545-2.08)/4.545=54.2\%\), so yes, decisively — provided the bias has not risen, which the ensemble score is what checks. Note the individual trees became <em>worse</em> (\(\sigma^{2}\) rose from 9 to 10) and the ensemble improved anyway.</p>
+<p>(d) Once \(B\) is in the hundreds the \((1-\rho)\sigma^{2}/B\) term is spent; the marginal return to more trees is under one per cent while the marginal return to lowering \(\rho\) is tens of per cent. Spend the budget on tuning \(m_{\text{try}}\) and the tree depth, not on more trees.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Boosting: stagewise additive fitting, three rounds by hand</h2>
+<p><strong>The idea in one sentence.</strong> Rather than averaging models fitted independently to the same target, fit them in sequence, each to what the running total has left over, and add a shrunken fraction of each. Formally the model is additive, \(F_M(x)=F_0(x)+\nu\sum_{m=1}^{M}h_m(x)\), and it is fitted <em>stagewise</em>: earlier terms are never refitted when later ones are added. That restriction is the whole difference from ordinary additive modelling, and it is what makes boosting a regulariser rather than an unconstrained fit.</p>
+<p><strong>Why the residual is a gradient.</strong> Under squared-error loss \(L(y,F)=\tfrac12(y-F)^{2}\), the derivative with respect to the prediction is \(\partial L/\partial F=-(y-F)\), so the negative gradient evaluated at the current model is exactly the residual \(y_i-F_{m-1}(x_i)\). Fitting a tree to the residuals is therefore a step of gradient descent taken in the space of functions, with the tree supplying the best available approximation to the descent direction and \(\nu\) playing the part of the step size in <a href="../../foundation-companion/optimisation/lesson-06-numerical-optimisation-python.html">numerical optimisation</a>. For other losses the pseudo-residual is a different quantity — for the logistic loss of <a href="lesson-03-classification-metrics.html">lesson 3</a> it is \(y_i-p_i\), the observed label minus the current fitted probability — but the recipe is unchanged.</p>
+<p><strong>The data.</strong> Eight technology firms, with R&amp;D intensity (per cent of sales) as the single feature and next-year revenue growth (per cent) as the outcome.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>R&amp;D intensity \(x\) (%)</th><td>2</td><td>4</td><td>6</td><td>8</td><td>10</td><td>12</td><td>14</td><td>16</td></tr></thead>
+<tbody><tr><th>Revenue growth \(y\) (%)</th><td>1</td><td>4</td><td>7</td><td>6</td><td>11</td><td>10</td><td>17</td><td>16</td></tr></tbody>
+</table>
+</div>
+<p><em>Initialisation.</em> Under squared error the constant minimiser is the mean: \(F_0=\frac{1+4+7+6+11+10+17+16}{8}=\frac{72}{8}=9\). The residual sum of squares is</p>
+$$\text{SSE}(F_0)=(-8)^{2}+(-5)^{2}+(-2)^{2}+(-3)^{2}+2^{2}+1^{2}+8^{2}+7^{2}=64+25+4+9+4+1+64+49=220 .$$
+
+<p><em>The variance criterion for a stump.</em> With seven candidate cut points, each stump splits the eight residuals into two blocks and predicts the block mean. The winner minimises the total within-block sum of squares:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Cut</th><th>\(x\leq3\)</th><th>\(x\leq5\)</th><th>\(x\leq7\)</th><th>\(x\leq9\)</th><th>\(x\leq11\)</th><th>\(x\leq13\)</th><th>\(x\leq15\)</th></tr></thead>
+<tbody>
+<tr><th>Total within-block SSE</th><td>146.8571</td><td>107.3333</td><td>100.0000</td><td><strong>58.0000</strong></td><td>83.4667</td><td>70.0000</td><td>164.0000</td></tr>
+</tbody>
+</table>
+</div>
+<p>The winner is \(x\leq9\), which is the same computation as the first split of a regression tree: the leaf means there are \(\bar y_L=\frac{1+4+7+6}{4}=4.5\) and \(\bar y_R=\frac{11+10+17+16}{4}=13.5\), with within-leaf sums of squares \(21\) and \(37\), total \(58\), and a reduction of \(220-58=162\).</p>
+
+<p><em>Round 1.</em> The residuals from \(F_0\) are \((-8,-5,-2,-3,2,1,8,7)\). The stump splits at \(x\leq9\) with \(\gamma_L=\frac{-8-5-2-3}{4}=-4.5\) and \(\gamma_R=\frac{2+1+8+7}{4}=+4.5\). With \(\nu=0.5\),</p>
+$$F_1=9+0.5\times(\mp4.5):\qquad 6.75 \text{ for } x\leq9,\quad 11.25 \text{ for } x&gt;9 .$$
+$$\text{SSE}(F_1)=(1-6.75)^{2}+(4-6.75)^{2}+(7-6.75)^{2}+(6-6.75)^{2}+(11-11.25)^{2}+(10-11.25)^{2}+(17-11.25)^{2}+(16-11.25)^{2}$$
+$$=33.0625+7.5625+0.0625+0.5625+0.0625+1.5625+33.0625+22.5625=98.5 .$$
+
+<p><em>Round 2.</em> The new residuals are \((-5.75,-2.75,0.25,-0.75,-0.25,-1.25,5.75,4.75)\). Re-searching all seven cuts, the winner is now <strong>\(x\leq13\)</strong>, with \(\gamma_L=\frac{-5.75-2.75+0.25-0.75-0.25-1.25}{6}=\frac{-10.5}{6}=-1.75\) and \(\gamma_R=\frac{5.75+4.75}{2}=+5.25\). Updating,</p>
+$$F_2:\quad 6.75-0.875=5.875 \text{ for } x\leq9,\qquad 11.25-0.875=10.375 \text{ for } 9&lt;x\leq13,\qquad 11.25+2.625=13.875 \text{ for } x&gt;13,$$
+<p>and \(\text{SSE}(F_2)=43.375\).</p>
+
+<p><em>Round 3.</em> Residuals \((-4.875,-1.875,1.125,0.125,0.625,-0.375,3.125,2.125)\); the winner is <strong>\(x\leq5\)</strong> with \(\gamma_L=\frac{-4.875-1.875}{2}=-3.375\) and \(\gamma_R=\frac{1.125+0.125+0.625-0.375+3.125+2.125}{6}=\frac{6.75}{6}=+1.125\). Then</p>
+$$F_3=(4.1875,\,4.1875,\,6.4375,\,6.4375,\,10.9375,\,10.9375,\,14.4375,\,14.4375),\qquad \text{SSE}(F_3)=20.59375 .$$
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Round \(m\)</th><th>0</th><th>1</th><th>2</th><th>3</th></tr></thead>
+<tbody>
+<tr><th>Split chosen</th><td>—</td><td>\(x\leq9\)</td><td>\(x\leq13\)</td><td>\(x\leq5\)</td></tr>
+<tr><th>\(\text{SSE}(F_m)\)</th><td>220</td><td>98.5</td><td>43.375</td><td>20.59375</td></tr>
+<tr><th>Distinct fitted values</th><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+</tbody>
+</table>
+</div>
+<p>Three points to take from the table. The three rounds chose <em>three different</em> cut points, so the ensemble of stumps is a four-step staircase that no single stump could produce — additivity buys flexibility. The residual sum of squares falls steeply and then less steeply, which is the profile that makes early stopping a live question rather than a formality. And nothing in the procedure ever revisits round 1's split: stagewise fitting leaves earlier terms alone, which is what keeps the model from collapsing into an unregularised fit of eight points by eight parameters.</p>
+<p><strong>The role of \(\nu\).</strong> With \(\nu=1\) the first stump would have taken the fitted values straight to 4.5 and 13.5, reaching \(\text{SSE}=58\) in one round and then chasing the remaining noise. Shrinkage spreads the same work over many small steps, and many small steps in slightly different directions generalise better than a few large ones — the same reason a small learning rate helps in gradient descent. The cost is arithmetic: halving \(\nu\) roughly doubles the \(M\) needed to reach the same training fit, so \(\nu\) and \(M\) must be chosen together, with \(M\) fixed by early stopping on held-out data rather than by taste.</p>
+<p><strong>Boosting versus bagging, in one line each.</strong> Bagging fits \(B\) independent deep trees to resampled data and averages them, attacking variance and leaving bias alone; \(B\) cannot be too large. Boosting fits \(M\) dependent shallow trees to running residuals and adds them, attacking bias and accumulating variance; \(M\) certainly can be too large, which is why boosting always needs a stopping rule and bagging never does.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Four observations: \(x=(1,2,3,4)\), \(y=(2,4,10,12)\). Run gradient boosting with squared-error loss, stumps and \(\nu=0.5\). (a) Give \(F_0\) and \(\text{SSE}(F_0)\). (b) Find round 1's split and \(\gamma_L,\gamma_R\), then \(F_1\) and \(\text{SSE}(F_1)\). (c) Do round 2. (d) What is the smallest SSE any stump-based ensemble can reach here, and why?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(F_0=\frac{2+4+10+12}{4}=7\); \(\text{SSE}=(-5)^{2}+(-3)^{2}+3^{2}+5^{2}=25+9+9+25=68\).</p>
+<p>(b) Residuals \((-5,-3,3,5)\). The three candidate cuts give total within-block SSE: \(x\leq1.5\) gives \(0+34.6667=34.6667\); \(x\leq2.5\) gives \(1+1+1+1=4\); \(x\leq3.5\) gives \(34.6667\). The winner is \(x\leq2.5\), with \(\gamma_L=\frac{-5-3}{2}=-4\) and \(\gamma_R=\frac{3+5}{2}=+4\). Then \(F_1=7-0.5(4)=5\) on the left and \(7+2=9\) on the right, so \(\text{SSE}(F_1)=(2-5)^{2}+(4-5)^{2}+(10-9)^{2}+(12-9)^{2}=9+1+1+9=20\).</p>
+<p>(c) Residuals \((-3,-1,1,3)\). Cuts score \(8\), \(4\), \(8\), so \(x\leq2.5\) wins again with \(\gamma_L=-2\), \(\gamma_R=+2\). \(F_2=5-1=4\) on the left, \(9+1=10\) on the right, and \(\text{SSE}(F_2)=4+0+0+4=8\).</p>
+<p>(d) With one feature and one available cut that matters, every stump splits the same two blocks, so the ensemble can only converge to the two block means \(\frac{2+4}{2}=3\) and \(\frac{10+12}{2}=11\). The floor is \(\text{SSE}=(2-3)^{2}+(4-3)^{2}+(10-11)^{2}+(12-11)^{2}=4\). Indeed the sequence \(68,20,8\) obeys \(\text{SSE}(F_m)=4+64\times(0.5^{m})^{2}\): \(4+64=68\), \(4+16=20\), \(4+4=8\). The gap to the floor shrinks geometrically at rate \((1-\nu)^{2}\) per round, which is the clearest possible statement of what the learning rate controls.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Feature importance and its traps</h2>
+<p><strong>Impurity ("Gini") importance.</strong> Every split credits the feature it used with the impurity decrease it produced, weighted by the number of observations at that node; totalling those credits over every split of every tree and normalising gives the bar chart that software prints by default. It is free to compute, since the numbers are already in the tree, and it has two biases that are not optional extras but structural consequences of how the credit is assigned.</p>
+<p><strong>Trap 1 — cardinality bias.</strong> A feature with \(d\) distinct values offers \(d-1\) candidate cut points. A continuous feature, or an identifier with a distinct value per row, therefore gets many more chances to produce the largest impurity decrease by luck than a binary feature does, and the maximum of many noise draws exceeds the maximum of few. Impurity importance consequently over-rewards high-cardinality features even when they carry no signal whatsoever. The lab below plants three features that are pure noise, independent of everything — one with a distinct value for each of the 1,500 firms, one with ten levels and one with two — and the fitted forest awards them impurity shares of \(0.0055\), \(0.0030\) and \(0.0011\). None of them is related to the outcome in any way; the ratio of five to one between the first and the third is entirely an artefact of how many cut points each offers.</p>
+<p><strong>Trap 2 — correlated features split the credit.</strong> When two features carry the same information, each split can use either, so the credit is divided and neither looks decisive. The lab plants a near-copy of the strongest feature (correlation above 0.99) and the pair's impurity shares come out at \(0.1709\) and \(0.1482\): a single variable's importance has been halved by the presence of its twin. Deleting the twin would roughly double the survivor's importance without changing the model's predictions materially — which is enough to show that impurity importance is a property of the fitted ensemble, not of the world.</p>
+<p><strong>Permutation importance.</strong> Fit the model, score it on held-out data, then shuffle one feature's column and score again. The drop in score is that feature's permutation importance: how much the model's accuracy depended on the true values of that column. It is measured on data the model has not seen, in the units of whatever metric matters, and it is immune to cardinality bias, because shuffling destroys the information in a 1,500-level noise feature exactly as thoroughly as in a binary one. The lab confirms this: the three noise features record permutation drops of \(-0.0006\), \(-0.0001\) and \(-0.0002\) in \(R^{2}\) — indistinguishable from zero, and negative because shuffling an irrelevant column occasionally helps by chance.</p>
+<p><strong>Permutation importance is not a cure for correlation.</strong> Shuffling one of two near-identical columns leaves the model able to read the other, so the score barely falls and both look unimportant. In the lab, the strongest feature and its copy record permutation drops of \(0.0406\) and \(0.0307\), while a genuinely unique signal of the same strength records \(0.1301\) — three times as much, purely because it has no substitute. Permutation importance answers "what would this model lose if this column were destroyed", and when a backup exists the honest answer is "not much". The repairs are to permute correlated variables as a <em>group</em>, to use a conditional permutation scheme that shuffles within strata of the correlated partners, or to drop one of the pair and refit. Reporting either measure without saying which was used, and without a word about correlation among the features, is the error to avoid.</p>
+<p><strong>A further hazard: extrapolation under permutation.</strong> Shuffling breaks the joint distribution of the features, so the model is asked to predict at combinations that never occur — a firm with the leverage of one company and the cash holdings of another. Predictions there are extrapolations, and the measured drop mixes genuine reliance with nonsense inputs. This is another reason to treat permutation importance as a diagnostic ranking rather than a quantity with an economic interpretation.</p>
+<p><strong>A pointer to SHAP.</strong> Shapley additive explanations take the game-theoretic route: treat the features as players in a cooperative game whose payoff is the prediction for a given observation, and allocate the prediction among them by the Shapley value, the unique allocation satisfying efficiency (the parts sum to the prediction minus a baseline), symmetry (features contributing identically receive identical credit), the dummy property (a feature that never changes the payoff receives nothing) and additivity across games. The result is a <em>local</em> attribution — one number per feature per observation, so a rejected loan applicant can be told which characteristics moved their score, which parts of the regulatory framework around automated decisions increasingly expect. Averaging the absolute local values gives a global importance that behaves better than impurity importance. Two caveats keep the pointer honest: the exact Shapley value requires evaluating all \(2^{p}\) feature coalitions and practical implementations use approximations whose accuracy depends on the model and the sampling scheme; and correlated features still create ambiguity, because "the coalition without this feature" has to be defined by some form of marginalisation and different choices give different answers. SHAP explains a model. It does not, on its own, tell you what would happen if a feature were changed — that is the subject of <a href="lesson-05-ml-for-economic-analysis.html">lesson 5</a>.</p>
+</div>
+
+<h2>What the methods deliver — the headline comparison</h2>
+<p>The lab below simulates a panel of 1,500 training and 1,000 test firms with twelve features. Eight carry genuine signal through thresholds and one interaction; one is a near-copy of the strongest; three are pure noise with 1,500, ten and two distinct values. The outcome is a revenue-growth number with normal noise of standard deviation 2. Every figure in the table was produced by the code that follows, on the run shown.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Model</th><th>Training \(R^{2}\)</th><th>Test \(R^{2}\)</th><th>Reading</th></tr></thead>
+<tbody>
+<tr><td>One tree, grown to purity</td><td>1.0000</td><td>0.8049</td><td>memorisation: perfect in sample, worst out of sample</td></tr>
+<tr><td>One tree, stopped at depth 4</td><td>0.8721</td><td>0.8581</td><td>bias bought stability, and the trade paid</td></tr>
+<tr><td>Bagging, \(B=100\), \(m_{\text{try}}=12\)</td><td>—</td><td>0.9190</td><td>averaging 100 unstable trees beats the best single tree</td></tr>
+<tr><td>Random forest, \(B=100\), \(m_{\text{try}}=4\)</td><td>—</td><td><strong>0.9226</strong></td><td>decorrelation adds a little more; out-of-bag \(R^{2}\) 0.9079 agrees</td></tr>
+<tr><td>Gradient boosting, \(M=200\), \(\nu=0.10\), depth 3</td><td>0.9571</td><td><strong>0.9258</strong></td><td>best of all, and the only method that needed a stopping rule</td></tr>
+<tr><td>Gradient boosting, \(M=25\), \(\nu=1.00\), depth 3</td><td>0.9452</td><td>0.8766</td><td>no shrinkage: fits fast, generalises worst of the ensembles</td></tr>
+</tbody>
+</table>
+</div>
+<p>Read the ordering rather than the third decimal place. A single deep tree is the weakest model on the list despite fitting its training data perfectly; a single shallow tree beats it; averaging beats both; decorrelated averaging beats plain averaging by a small margin; and slow, shrunken boosting beats everything by a slightly larger one. The gaps between the ensembles are worth a few thousandths of \(R^{2}\) and the gap between the ensembles and the single deep tree is worth twelve hundredths — a useful reminder about where effort is repaid.</p>
+
+<div class="full-only">
+<h2>Python lab — trees, forests and boosting from scratch</h2>
+<p>This platform's Python environment has NumPy, SciPy, pandas, Matplotlib and SymPy, and does <strong>not</strong> have scikit-learn, so every algorithm below is implemented directly. That is the better exercise in any case: the point of coding recursive binary splitting yourself is to own the details — which cut points are candidates, what the minimum leaf size does, where the impurity decrease is accumulated for the importance table — that a library call hides. The blocks run in the order shown and share their variables: block 4 uses the tree code from block 1 and the data it built.</p>
+
+<p><strong>Block 1 — the by-hand classification example, verified.</strong> The output corresponds to the pedagogical state of the central worked example above: the twelve applicants exactly as tabulated, the root search, then the search inside the right child after the first split has been made.</p>
+<pre><code>from math import log2
+
+# twelve applicants: (id, debt-to-income %, years in job, defaulted?)
+rows = [(1,10,9,0),(2,15,7,0),(3,20,8,0),(4,24,3,1),(5,28,6,0),(6,32,5,0),
+        (7,36,2,1),(8,40,1,1),(9,45,4,0),(10,50,7,0),(11,55,6,1),(12,62,2,1)]
+
+def gini(s):
+    if not s: return 0.0
+    p = sum(r[3] for r in s)/len(s)
+    return 1 - p*p - (1-p)**2
+
+def entropy(s):
+    if not s: return 0.0
+    p = sum(r[3] for r in s)/len(s)
+    return 0.0 if p in (0,1) else -p*log2(p) - (1-p)*log2(1-p)
+
+def candidates(node, col):
+    vals = sorted({r[col] for r in node})
+    for a, b in zip(vals[:-1], vals[1:]):
+        t = (a+b)/2
+        yield t, [r for r in node if r[col] &lt;= t], [r for r in node if r[col] &gt; t]
+
+def search(node, name):
+    n = len(node)
+    print(f"{name}: n={n}, defaults={sum(r[3] for r in node)}, "
+          f"Gini={gini(node):.6f}, entropy={entropy(node):.6f}")
+    best = None
+    for col, tag in ((1,"DTI"), (2,"YRS")):
+        for t, L, R in candidates(node, col):
+            wg = len(L)/n*gini(L)    + len(R)/n*gini(R)
+            we = len(L)/n*entropy(L) + len(R)/n*entropy(R)
+            print(f"   {tag} &lt;= {t:5.1f} | nL={len(L):2d} dL={sum(r[3] for r in L)} "
+                  f"nR={len(R):2d} dR={sum(r[3] for r in R)} | "
+                  f"Gini gain {gini(node)-wg:.6f} | info gain {entropy(node)-we:.6f}")
+            if best is None or gini(node)-wg &gt; best[0] + 1e-12:
+                best = (gini(node)-wg, tag, t, L, R)
+    print(f"   --&gt; chosen: {best[1]} &lt;= {best[2]}, Gini gain {best[0]:.6f}\n")
+    return best
+
+g, tag, t, L, R = search(rows, "ROOT")
+print("left  child members:", [r[0] for r in L], "labels", [r[3] for r in L])
+print("right child members:", [r[0] for r in R], "labels", [r[3] for r in R])
+print()
+search(R, "RIGHT CHILD (years &gt; 3.5)")</code></pre>
+<pre class="expected-output">ROOT: n=12, defaults=5, Gini=0.486111, entropy=0.979869
+   DTI &lt;=  12.5 | nL= 1 dL=0 nR=11 dR=5 | Gini gain 0.031566 | info gain 0.068674
+   DTI &lt;=  17.5 | nL= 2 dL=0 nR=10 dR=5 | Gini gain 0.069444 | info gain 0.146535
+   DTI &lt;=  22.0 | nL= 3 dL=0 nR= 9 dR=5 | Gini gain 0.115741 | info gain 0.236562
+   DTI &lt;=  26.0 | nL= 4 dL=1 nR= 8 dR=4 | Gini gain 0.027778 | info gain 0.042776
+   DTI &lt;=  30.0 | nL= 5 dL=1 nR= 7 dR=4 | Gini gain 0.067063 | info gain 0.104349
+   DTI &lt;=  34.0 | nL= 6 dL=1 nR= 6 dR=4 | Gini gain 0.125000 | info gain 0.195710
+   DTI &lt;=  38.0 | nL= 7 dL=2 nR= 5 dR=3 | Gini gain 0.048016 | info gain 0.071819
+   DTI &lt;=  42.5 | nL= 8 dL=3 nR= 4 dR=2 | Gini gain 0.006944 | info gain 0.010246
+   DTI &lt;=  47.5 | nL= 9 dL=3 nR= 3 dR=2 | Gini gain 0.041667 | info gain 0.061573
+   DTI &lt;=  52.5 | nL=10 dL=3 nR= 2 dR=2 | Gini gain 0.136111 | info gain 0.245460
+   DTI &lt;=  58.5 | nL=11 dL=4 nR= 1 dR=1 | Gini gain 0.061869 | info gain 0.113013
+   YRS &lt;=   1.5 | nL= 1 dL=1 nR=11 dR=4 | Gini gain 0.061869 | info gain 0.113013
+   YRS &lt;=   2.5 | nL= 3 dL=3 nR= 9 dR=2 | Gini gain 0.226852 | info gain 0.406715
+   YRS &lt;=   3.5 | nL= 4 dL=4 nR= 8 dR=1 | Gini gain 0.340278 | info gain 0.617492
+   YRS &lt;=   4.5 | nL= 5 dL=4 nR= 7 dR=1 | Gini gain 0.209921 | info gain 0.333923
+   YRS &lt;=   5.5 | nL= 6 dL=4 nR= 6 dR=1 | Gini gain 0.125000 | info gain 0.195710
+   YRS &lt;=   6.5 | nL= 8 dL=5 nR= 4 dR=0 | Gini gain 0.173611 | info gain 0.343579
+   YRS &lt;=   7.5 | nL=10 dL=5 nR= 2 dR=0 | Gini gain 0.069444 | info gain 0.146535
+   YRS &lt;=   8.5 | nL=11 dL=5 nR= 1 dR=0 | Gini gain 0.031566 | info gain 0.068674
+   --&gt; chosen: YRS &lt;= 3.5, Gini gain 0.340278
+
+left  child members: [4, 7, 8, 12] labels [1, 1, 1, 1]
+right child members: [1, 2, 3, 5, 6, 9, 10, 11] labels [0, 0, 0, 0, 0, 0, 0, 1]
+
+RIGHT CHILD (years &gt; 3.5): n=8, defaults=1, Gini=0.218750, entropy=0.543564
+   DTI &lt;=  12.5 | nL= 1 dL=0 nR= 7 dR=1 | Gini gain 0.004464 | info gain 0.025851
+   DTI &lt;=  17.5 | nL= 2 dL=0 nR= 6 dR=1 | Gini gain 0.010417 | info gain 0.056048
+   DTI &lt;=  24.0 | nL= 3 dL=0 nR= 5 dR=1 | Gini gain 0.018750 | info gain 0.092359
+   DTI &lt;=  30.0 | nL= 4 dL=0 nR= 4 dR=1 | Gini gain 0.031250 | info gain 0.137925
+   DTI &lt;=  38.5 | nL= 5 dL=0 nR= 3 dR=1 | Gini gain 0.052083 | info gain 0.199204
+   DTI &lt;=  47.5 | nL= 6 dL=0 nR= 2 dR=1 | Gini gain 0.093750 | info gain 0.293564
+   DTI &lt;=  52.5 | nL= 7 dL=0 nR= 1 dR=1 | Gini gain 0.218750 | info gain 0.543564
+   YRS &lt;=   4.5 | nL= 1 dL=0 nR= 7 dR=1 | Gini gain 0.004464 | info gain 0.025851
+   YRS &lt;=   5.5 | nL= 2 dL=0 nR= 6 dR=1 | Gini gain 0.010417 | info gain 0.056048
+   YRS &lt;=   6.5 | nL= 4 dL=1 nR= 4 dR=0 | Gini gain 0.031250 | info gain 0.137925
+   YRS &lt;=   7.5 | nL= 6 dL=1 nR= 2 dR=0 | Gini gain 0.010417 | info gain 0.056048
+   YRS &lt;=   8.5 | nL= 7 dL=1 nR= 1 dR=0 | Gini gain 0.004464 | info gain 0.025851
+   --&gt; chosen: DTI &lt;= 52.5, Gini gain 0.218750</pre>
+<p>Every figure quoted in the worked example appears here, including the Gini-versus-entropy reversal at years \(\leq4.5\) against years \(\leq6.5\) (0.209921 versus 0.173611 on Gini; 0.333923 versus 0.343579 in bits).</p>
+
+<p><strong>Block 2 — the boosting trace, verified.</strong> This reproduces the three hand-computed rounds on the eight technology firms, printing the full stump search at round 1 so the variance criterion can be checked line by line, and the chosen stump only for rounds 2 and 3.</p>
+<pre><code>x = [2, 4, 6, 8, 10, 12, 14, 16]        # R&amp;D intensity, % of sales
+y = [1, 4, 7, 6, 11, 10, 17, 16]        # next-year revenue growth, %
+n = len(y)
+cuts = [(a+b)/2 for a, b in zip(sorted(set(x))[:-1], sorted(set(x))[1:])]
+
+def stump(res, show=False):
+    best = None
+    for t in cuts:
+        Li = [i for i in range(n) if x[i] &lt;= t]; Ri = [i for i in range(n) if x[i] &gt; t]
+        gL = sum(res[i] for i in Li)/len(Li);    gR = sum(res[i] for i in Ri)/len(Ri)
+        sse = sum((res[i]-gL)**2 for i in Li) + sum((res[i]-gR)**2 for i in Ri)
+        if show: print(f"     x &lt;= {t:4.1f}:  gL = {gL:+8.4f}  gR = {gR:+8.4f}  SSE = {sse:9.4f}")
+        if best is None or sse &lt; best[0] - 1e-12: best = (sse, t, gL, gR, Li, Ri)
+    return best
+
+mean = sum(y)/n
+print(f"F0 = mean(y) = {mean}   SSE(F0) = {sum((v-mean)**2 for v in y):.5f}")
+print("  the first stump is chosen by the SAME variance criterion, on the raw y:")
+stump([v - mean for v in y], show=True)
+
+nu = 0.5
+F = [mean]*n
+for m in (1, 2, 3):
+    res = [y[i] - F[i] for i in range(n)]
+    print(f"\nround {m}: residuals {[round(r,4) for r in res]}")
+    sse, t, gL, gR, Li, Ri = stump(res)
+    print(f"   stump: split x &lt;= {t}, gamma_L = {gL:+.6f}, gamma_R = {gR:+.6f}")
+    for i in Li: F[i] += nu*gL
+    for i in Ri: F[i] += nu*gR
+    print(f"   F{m} = {[round(v,6) for v in F]}")
+    print(f"   SSE(F{m}) = {sum((y[i]-F[i])**2 for i in range(n)):.6f}")</code></pre>
+<pre class="expected-output">F0 = mean(y) = 9.0   SSE(F0) = 220.00000
+  the first stump is chosen by the SAME variance criterion, on the raw y:
+     x &lt;=  3.0:  gL =  -8.0000  gR =  +1.1429  SSE =  146.8571
+     x &lt;=  5.0:  gL =  -6.5000  gR =  +2.1667  SSE =  107.3333
+     x &lt;=  7.0:  gL =  -5.0000  gR =  +3.0000  SSE =  100.0000
+     x &lt;=  9.0:  gL =  -4.5000  gR =  +4.5000  SSE =   58.0000
+     x &lt;= 11.0:  gL =  -3.2000  gR =  +5.3333  SSE =   83.4667
+     x &lt;= 13.0:  gL =  -2.5000  gR =  +7.5000  SSE =   70.0000
+     x &lt;= 15.0:  gL =  -1.0000  gR =  +7.0000  SSE =  164.0000
+
+round 1: residuals [-8.0, -5.0, -2.0, -3.0, 2.0, 1.0, 8.0, 7.0]
+   stump: split x &lt;= 9.0, gamma_L = -4.500000, gamma_R = +4.500000
+   F1 = [6.75, 6.75, 6.75, 6.75, 11.25, 11.25, 11.25, 11.25]
+   SSE(F1) = 98.500000
+
+round 2: residuals [-5.75, -2.75, 0.25, -0.75, -0.25, -1.25, 5.75, 4.75]
+   stump: split x &lt;= 13.0, gamma_L = -1.750000, gamma_R = +5.250000
+   F2 = [5.875, 5.875, 5.875, 5.875, 10.375, 10.375, 13.875, 13.875]
+   SSE(F2) = 43.375000
+
+round 3: residuals [-4.875, -1.875, 1.125, 0.125, 0.625, -0.375, 3.125, 2.125]
+   stump: split x &lt;= 5.0, gamma_L = -3.375000, gamma_R = +1.125000
+   F3 = [4.1875, 4.1875, 6.4375, 6.4375, 10.9375, 10.9375, 14.4375, 14.4375]
+   SSE(F3) = 20.593750</pre>
+
+<p><strong>Block 3 — the two ensemble formulas.</strong> The first table evaluates \(\rho\sigma^{2}+(1-\rho)\sigma^{2}/B\) at \(\sigma^{2}=1\); the second evaluates \((1-1/n)^{n}\).</p>
+<pre><code>sigma2 = 1.0
+print("Var of an average of B identically distributed trees, each Var = 1:")
+print("   rho     B=1      B=10     B=50     B=100    B-&gt;inf")
+for rho in (0.0, 0.2, 0.5, 0.8, 0.9, 1.0):
+    row = [rho*sigma2 + (1-rho)*sigma2/B for B in (1, 10, 50, 100)]
+    print(f"  {rho:4.1f}  " + "  ".join(f"{v:7.4f}" for v in row) + f"  {rho*sigma2:7.4f}")
+
+print("\nOut-of-bag share: P(observation i never drawn) = (1 - 1/n)^n")
+import math
+for n in (5, 10, 25, 100, 1000, 100000):
+    out = (1 - 1/n)**n
+    print(f"   n = {n:6d}:  out-of-bag {out:.6f}   in-bag {1-out:.6f}")
+print(f"   limit    :  out-of-bag {1/math.e:.6f}   in-bag {1-1/math.e:.6f}")</code></pre>
+<pre class="expected-output">Var of an average of B identically distributed trees, each Var = 1:
+   rho     B=1      B=10     B=50     B=100    B-&gt;inf
+   0.0   1.0000   0.1000   0.0200   0.0100   0.0000
+   0.2   1.0000   0.2800   0.2160   0.2080   0.2000
+   0.5   1.0000   0.5500   0.5100   0.5050   0.5000
+   0.8   1.0000   0.8200   0.8040   0.8020   0.8000
+   0.9   1.0000   0.9100   0.9020   0.9010   0.9000
+   1.0   1.0000   1.0000   1.0000   1.0000   1.0000
+
+Out-of-bag share: P(observation i never drawn) = (1 - 1/n)^n
+   n =      5:  out-of-bag 0.327680   in-bag 0.672320
+   n =     10:  out-of-bag 0.348678   in-bag 0.651322
+   n =     25:  out-of-bag 0.360397   in-bag 0.639603
+   n =    100:  out-of-bag 0.366032   in-bag 0.633968
+   n =   1000:  out-of-bag 0.367695   in-bag 0.632305
+   n = 100000:  out-of-bag 0.367878   in-bag 0.632122
+   limit    :  out-of-bag 0.367879   in-bag 0.632121</pre>
+<p>The \(\rho=1.0\) row is the degenerate case worth staring at: perfectly correlated trees make identical mistakes, and averaging a thousand of them leaves the variance exactly where a single tree left it.</p>
+
+<p><strong>Block 4 — a CART regression tree, and one tree against another.</strong> Here <code>best_split</code> evaluates every cut point of a feature in one vectorised pass using cumulative sums, which is what makes the later ensembles run in seconds rather than minutes. The output corresponds to two fitted trees on the simulated panel: one grown until every leaf is pure, one stopped at depth 4 with at least 30 observations per leaf.</p>
+<pre><code>import numpy as np, time
+
+class Node:
+    __slots__ = ("feat","thr","left","right","value","gain")
+    def __init__(self):
+        self.feat = -1; self.thr = 0.0; self.left = None
+        self.right = None; self.value = 0.0; self.gain = 0.0
+
+def best_split(X, y, feats, min_leaf):
+    n = y.size; best = (0.0, -1, 0.0)
+    parent = ((y - y.mean())**2).sum()
+    for j in feats:
+        o  = np.argsort(X[:, j], kind="stable")
+        xs, ys = X[o, j], y[o]
+        k  = np.arange(1, n)
+        cs = np.cumsum(ys)[:-1]; cq = np.cumsum(ys*ys)[:-1]
+        tot, totq = ys.sum(), (ys*ys).sum()
+        sse = (cq - cs**2/k) + ((totq - cq) - (tot - cs)**2/(n - k))   # left SSE + right SSE
+        ok  = (xs[:-1] &lt; xs[1:]) &amp; (k &gt;= min_leaf) &amp; (n - k &gt;= min_leaf)
+        if not ok.any(): continue
+        red = np.where(ok, parent - sse, -np.inf)
+        i   = int(np.argmax(red))
+        if red[i] &gt; best[0] + 1e-12: best = (float(red[i]), j, 0.5*(xs[i] + xs[i+1]))
+    return best
+
+def grow(X, y, depth, max_depth, min_leaf, mtry, rng):
+    nd = Node(); nd.value = float(y.mean())
+    if depth &gt;= max_depth or y.size &lt; 2*min_leaf or np.ptp(y) == 0: return nd
+    p = X.shape[1]
+    feats = np.arange(p) if mtry &gt;= p else rng.choice(p, mtry, replace=False)
+    red, j, thr = best_split(X, y, feats, min_leaf)
+    if j &lt; 0: return nd
+    m = X[:, j] &lt;= thr
+    nd.feat, nd.thr, nd.gain = j, thr, red
+    nd.left  = grow(X[m],  y[m],  depth+1, max_depth, min_leaf, mtry, rng)
+    nd.right = grow(X[~m], y[~m], depth+1, max_depth, min_leaf, mtry, rng)
+    return nd
+
+def predict(nd, X):
+    out = np.empty(X.shape[0]); stack = [(nd, np.arange(X.shape[0]))]
+    while stack:
+        node, ix = stack.pop()
+        if node.feat &lt; 0 or ix.size == 0:
+            out[ix] = node.value; continue
+        m = X[ix, node.feat] &lt;= node.thr
+        stack.append((node.left, ix[m])); stack.append((node.right, ix[~m]))
+    return out
+
+def r2(y, f): return 1 - ((y - f)**2).sum() / ((y - y.mean())**2).sum()
+
+NAMES = ["capex","rd_int","leverage","cash","age","exports","hhi","sentiment",
+         "capex_copy","client_ref","region","listed"]
+rng = np.random.default_rng(2026)
+
+def simulate(n):
+    common = rng.standard_normal(n)                                   # one macro factor
+    Z = 0.85*common[:, None] + np.sqrt(1 - 0.85**2)*rng.standard_normal((n, 12))
+    X = 1/(1 + np.exp(-1.8*Z))                                        # squashed to (0,1)
+    X[:, 8]  = np.clip(X[:, 0] + 0.01*rng.standard_normal(n), 0, 1)   # near-copy of capex
+    X[:, 9]  = rng.permutation(n)/n            # a distinct value per firm: noise, n levels
+    X[:, 10] = rng.integers(0, 10, n)/9.0      # ten levels: noise
+    X[:, 11] = (rng.random(n) &lt; 0.5).astype(float)                    # two levels: noise
+    f = sum(2.0*(X[:, j] &gt; 0.5) for j in range(8)) + 3.0*(X[:, 0] &gt; 0.5)*(X[:, 1] &gt; 0.5)
+    return X, f + rng.normal(0, 2.0, n)
+
+Xtr, ytr = simulate(1500)
+Xte, yte = simulate(1000)
+t0 = time.time()
+full  = grow(Xtr, ytr, 0, 40, 1,  99, rng)
+small = grow(Xtr, ytr, 0,  4, 30, 99, rng)
+print("tree grown to purity : train R2 %.4f   test R2 %.4f" % (r2(ytr, predict(full, Xtr)),  r2(yte, predict(full, Xte))))
+print("tree stopped depth 4 : train R2 %.4f   test R2 %.4f" % (r2(ytr, predict(small, Xtr)), r2(yte, predict(small, Xte))))
+print("elapsed %.2f s (machine-dependent)" % (time.time() - t0))</code></pre>
+<pre class="expected-output">tree grown to purity : train R2 1.0000   test R2 0.8049
+tree stopped depth 4 : train R2 0.8721   test R2 0.8581
+elapsed 0.18 s (machine-dependent)</pre>
+<p>Training \(R^{2}\) of exactly 1.0000 is the tree reciting its training set, and the eight-hundredths of test \(R^{2}\) it gives up relative to the depth-4 tree is the price of that recital. Elapsed times on this page are machine-dependent and are reported only to show the order of magnitude.</p>
+
+<p><strong>Block 5 — bagging, the <code>mtry</code> sweep, and out-of-bag error.</strong> This block continues from block 4 and uses its <code>grow</code>, <code>predict</code>, <code>r2</code> and simulated data. The \(\hat\rho\) column is the mean pairwise correlation between the individual trees' test-set predictions — the \(\rho\) of the variance formula, measured.</p>
+<pre><code>def forest(X, y, B, mtry, max_depth=40, min_leaf=5, seed=0):
+    r = np.random.default_rng(seed); n = X.shape[0]
+    trees, s, c = [], np.zeros(n), np.zeros(n)
+    for _ in range(B):
+        idx = r.integers(0, n, n)                       # bootstrap: draw n rows WITH replacement
+        t = grow(X[idx], y[idx], 0, max_depth, min_leaf, mtry, r)
+        trees.append(t)
+        oob = np.setdiff1d(np.arange(n), idx)           # rows this tree never saw
+        s[oob] += predict(t, X[oob]); c[oob] += 1
+    return trees, s, c
+
+t0 = time.time(); store = {}
+print(" mtry   mean single-tree R2   rho-hat   ensemble R2   OOB R2")
+for mtry in (1, 2, 4, 6, 8, 12):
+    trees, s, c = forest(Xtr, ytr, 100, mtry, seed=7)
+    P = np.array([predict(t, Xte) for t in trees])
+    C = np.corrcoef(P); rho = (C.sum() - len(C))/(len(C)*(len(C) - 1))
+    print(f" {mtry:4d}   {np.mean([r2(yte, p) for p in P]):17.4f}   {rho:7.4f}"
+          f"   {r2(yte, P.mean(axis=0)):11.4f}   {r2(ytr[c&gt;0], (s/np.maximum(c,1))[c&gt;0]):6.4f}")
+    store[mtry] = (trees, s, c)
+print("elapsed %.1f s (machine-dependent)" % (time.time() - t0))</code></pre>
+<pre class="expected-output"> mtry   mean single-tree R2   rho-hat   ensemble R2   OOB R2
+    1              0.7659    0.8396        0.9072   0.8906
+    2              0.8140    0.8891        0.9190   0.9035
+    4              0.8361    0.9107        0.9226   0.9079
+    6              0.8399    0.9162        0.9217   0.9061
+    8              0.8403    0.9170        0.9212   0.9055
+   12              0.8364    0.9160        0.9190   0.9041
+elapsed 10.3 s (machine-dependent)</pre>
+<p>Read the four columns together, because the story is in their disagreement. Individual trees get monotonically better as <code>mtry</code> rises (0.7659 to 0.8403) and their predictions get monotonically more correlated (0.8396 to 0.9170, with the last row's 0.9160 within simulation noise of the row above). The ensemble, which pays \(\rho\sigma^{2}\), peaks in the middle at \(m_{\text{try}}=4=\lfloor p/3\rfloor\), the standard regression default. The out-of-bag column, computed without any test data at all, picks the same winner — which is the practical argument for the whole out-of-bag apparatus. The margin over full bagging (0.9226 against 0.9190) is small here because two of the twelve features carry most of the signal; with many weak correlated predictors the margin is larger, and with a single dominant predictor it can vanish.</p>
+
+<p><strong>Block 6 — gradient boosting.</strong> Continues from blocks 4 and 5. Four settings are fitted, holding the tree depth at 3 and varying the learning rate and the number of rounds so that the shrinkage argument can be read off directly.</p>
+<pre><code>def gboost(X, y, M, nu, max_depth=3, min_leaf=20, seed=0):
+    r = np.random.default_rng(seed)
+    F0 = float(y.mean()); F = np.full(y.size, F0); trees = []
+    for _ in range(M):
+        t = grow(X, y - F, 0, max_depth, min_leaf, X.shape[1], r)   # fit the residuals
+        F += nu*predict(t, X); trees.append(t)                       # shrunken update
+    return F0, trees
+
+def gpred(F0, trees, nu, X):
+    out = np.full(X.shape[0], F0)
+    for t in trees: out += nu*predict(t, X)
+    return out
+
+t0 = time.time()
+for M, nu in ((25, 1.00), (50, 0.30), (200, 0.10), (600, 0.05)):
+    F0, gt = gboost(Xtr, ytr, M, nu, seed=5)
+    print(f"boosting M={M:4d}  nu={nu:.2f}  depth 3 : "
+          f"train R2 {r2(ytr, gpred(F0, gt, nu, Xtr)):.4f}   test R2 {r2(yte, gpred(F0, gt, nu, Xte)):.4f}")
+print("elapsed %.1f s (machine-dependent)" % (time.time() - t0))</code></pre>
+<pre class="expected-output">boosting M=  25  nu=1.00  depth 3 : train R2 0.9452   test R2 0.8766
+boosting M=  50  nu=0.30  depth 3 : train R2 0.9507   test R2 0.9217
+boosting M= 200  nu=0.10  depth 3 : train R2 0.9571   test R2 0.9258
+boosting M= 600  nu=0.05  depth 3 : train R2 0.9651   test R2 0.9250
+elapsed 2.4 s (machine-dependent)</pre>
+<p>Two comparisons carry the argument. Unshrunken boosting (\(\nu=1\), 25 rounds) reaches a training \(R^{2}\) of 0.9452 and a test \(R^{2}\) of only 0.8766 — worse out of sample than the random forest's 0.9226, and far worse than the \(\nu=0.30\) model's 0.9217, even though the two fit the training data almost identically (0.9452 against 0.9507). Near-identical training fit with a four-and-a-half-point gap in test performance is the cleanest available statement of what shrinkage buys. Shrinking to \(\nu=0.10\) over 200 rounds gives the best test score on the page, 0.9258. The last row is the one to dwell on: at \(\nu=0.05\) over 600 rounds the training fit is the best of the four (0.9651, up from 0.9571) while the test score stops improving and edges down (0.9250, from 0.9258). The margin is small, but its direction is the signature of a run that has passed its optimum — the failure mode boosting always has and bagging never has, and the reason the number of rounds is fixed by early stopping on a validation fold rather than by a fixed budget.</p>
+
+<p><strong>Block 7 — importance, and the two traps.</strong> Continues from blocks 4–6, reusing the \(m_{\text{try}}=4\) forest stored above. Impurity importance accumulates the recorded split gains; permutation importance shuffles one held-out column at a time, five times each, and records the average fall in test \(R^{2}\).</p>
+<pre><code>def impurity_importance(nd, p):
+    imp = np.zeros(p); stack = [nd]
+    while stack:
+        node = stack.pop()
+        if node.feat &lt; 0: continue
+        imp[node.feat] += node.gain           # total SSE reduction credited to that feature
+        stack += [node.left, node.right]
+    return imp
+
+trees = store[4][0]
+p = Xtr.shape[1]
+imp = sum(impurity_importance(t, p) for t in trees); imp /= imp.sum()
+
+base = r2(yte, np.mean([predict(t, Xte) for t in trees], axis=0))
+rp = np.random.default_rng(99); perm = np.zeros(p)
+for j in range(p):
+    d = []
+    for _ in range(5):                                    # average over five shuffles
+        Xp = Xte.copy(); Xp[:, j] = rp.permutation(Xp[:, j])
+        d.append(base - r2(yte, np.mean([predict(t, Xp) for t in trees], axis=0)))
+    perm[j] = np.mean(d)
+
+truth = ["signal"]*8 + ["near-copy of capex", "noise, 1500 levels", "noise, 10 levels", "noise, 2 levels"]
+print(f"\nforest test R2 before any shuffling: {base:.4f}")
+print(" feature       what it really is      impurity share   permutation drop")
+for j in range(p):
+    print(f" {NAMES[j]:&lt;12}  {truth[j]:&lt;21} {imp[j]:13.4f}   {perm[j]:16.4f}")</code></pre>
+<pre class="expected-output">forest test R2 before any shuffling: 0.9226
+ feature       what it really is      impurity share   permutation drop
+ capex         signal                       0.1709             0.0406
+ rd_int        signal                       0.2524             0.1301
+ leverage      signal                       0.0613             0.0387
+ cash          signal                       0.0589             0.0336
+ age           signal                       0.0540             0.0316
+ exports       signal                       0.0626             0.0282
+ hhi           signal                       0.1017             0.0310
+ sentiment     signal                       0.0806             0.0450
+ capex_copy    near-copy of capex           0.1482             0.0307
+ client_ref    noise, 1500 levels           0.0055            -0.0006
+ region        noise, 10 levels             0.0030            -0.0001
+ listed        noise, 2 levels              0.0011            -0.0002</pre>
+<p>Four readings, all of them checkable against the table. <em>Cardinality bias:</em> the last three rows are pure noise by construction, yet impurity credits them 0.0055, 0.0030 and 0.0011 in exact order of how many cut points each offers, while permutation importance puts all three at zero to three decimal places. <em>Split credit:</em> <code>capex</code> and <code>capex_copy</code> carry identical information and receive 0.1709 and 0.1482 of the impurity, so a reader of the bar chart would conclude that two moderately useful variables exist where in truth there is one strong one. <em>Permutation is not immune either:</em> <code>capex</code> enters the outcome with the same coefficient as <code>rd_int</code> and additionally shares the interaction term, yet records a permutation drop of 0.0406 against <code>rd_int</code>'s 0.1301, purely because a backup copy of <code>capex</code> survives the shuffle and no backup of <code>rd_int</code> exists. <em>And the metric matters:</em> permutation importance is reported in units of test \(R^{2}\), so the eight signal features together account for far less than the model's 0.9226 — importances do not decompose the score, because the features share their work.</p>
+
+<p><strong>A debugging task.</strong> A colleague reports that their bagging implementation gives an out-of-bag \(R^{2}\) that is suspiciously close to the training \(R^{2}\) and rises towards 1 as the trees get deeper. Their bootstrap line reads</p>
+<pre><code>idx = r.permutation(n)                  # BROKEN: sampling WITHOUT replacement
+t = grow(X[idx], y[idx], 0, 40, 5, mtry, r)
+oob = np.setdiff1d(np.arange(n), idx)
+s[oob] += predict(t, X[oob]); c[oob] += 1</code></pre>
+<p>Identify the fault, explain the symptom it produces, and state the one-line fix.</p>
+<details class="solution"><summary>Solution — the bootstrap must sample with replacement</summary>
+<p><code>r.permutation(n)</code> returns a rearrangement of all \(n\) indices, so every tree is fitted on the entire training set in a shuffled order. Three consequences follow, and each matches a symptom.</p>
+<p><em>First</em>, <code>np.setdiff1d(np.arange(n), idx)</code> is empty for every tree, so <code>c</code> stays zero everywhere and the out-of-bag numerator and denominator are both empty. Depending on how the guard is written, the reported out-of-bag score is then either an error, a division by zero, or — if the code falls back to <code>np.maximum(c,1)</code> as the block above does — an average over <em>no</em> trees, which returns 0 and produces a nonsense score. In the colleague's version the guard evidently lets the in-bag predictions through, which is why the "out-of-bag" figure tracks the training figure and marches towards 1 as the trees deepen: it <em>is</em> the training figure.</p>
+<p><em>Second</em>, there is no resampling at all. Every tree sees identical data, so any remaining variation between trees comes only from the <code>mtry</code> feature sampling. With <code>mtry = p</code> the trees become identical and the "ensemble" is one tree; in the language of the variance formula, \(\rho=1\) and \(\rho\sigma^{2}+(1-\rho)\sigma^{2}/B=\sigma^{2}\) whatever \(B\) is.</p>
+<p><em>Third</em>, the diagnostic that would have caught it in one line is to print <code>len(np.unique(idx))</code>. A correct bootstrap gives roughly \(0.632n\) distinct rows — 948 of 1500 on average, by the calculation in block 3 — and the broken version gives exactly \(n\).</p>
+<p>The fix is to draw with replacement:</p>
+<pre><code>idx = r.integers(0, n, n)               # n draws, with replacement, from {0, ..., n-1}</code></pre>
+<p>An equivalent form is <code>r.choice(n, n, replace=True)</code>. After the change, <code>oob</code> holds about 37% of the rows for each tree, <code>c</code> counts roughly \(0.368B\) trees per observation, and the out-of-bag score becomes a genuine held-out estimate that sits below the training score.</p>
+</details>
+</div>
+
+<div class="full-only">
+<h2>Applied EFDS example — boosted trees for a cross-sectional return forecast</h2>
+<p>The most common quantitative-finance use of this material is a monthly cross-sectional forecast: for each stock in a universe, predict next month's return from a panel of characteristics — book-to-market, momentum over 12 months skipping the most recent, size, profitability, asset growth, accruals, idiosyncratic volatility, turnover, analyst dispersion — and go long the top decile and short the bottom. Trees suit the task for three reasons and fail it in four ways, and a candidate who can list both sets is doing well.</p>
+<p><strong>Why the tool fits.</strong> The documented relationships are non-linear and non-monotone (the value premium is concentrated in small stocks; momentum reverses at long horizons), which is a threshold-and-interaction structure; the characteristics are on wildly different scales and heavily skewed, and trees are invariant to the monotone transformations one would otherwise spend a week arguing about; and the interactions that matter appear at depth 2 with no product terms specified.</p>
+<p><strong>How the evaluation must differ from the lab above.</strong> The lab split rows at random, which is legitimate when the rows are exchangeable and is indefensible here.</p>
+<ul>
+<li><strong>Split by time, never at random.</strong> Train on months \(1\dots T\), validate on \(T+1\dots T+k\), test on later months still, and roll the window forward. A random split lets the model learn from June 2024 to predict March 2024, and the resulting backtest is fiction. This is the <code>data-leakage</code> pattern in its most expensive form.</li>
+<li><strong>Respect the information calendar.</strong> A characteristic computed from an annual report may not be used before that report was public, and a price-based signal must use only closes available at the decision time. The most common leak in equity research is not a modelling error at all but a date error.</li>
+<li><strong>Out-of-bag is not valid here.</strong> Out-of-bag rows are interleaved in time with in-bag ones, so an out-of-bag estimate on a stock-month panel is optimistic. Use a rolling time-series split for every tuning decision.</li>
+<li><strong>Cluster the uncertainty.</strong> Returns within a month are strongly cross-correlated through common factors, so the effective number of independent observations is closer to the number of months than to the number of stock-months. Standard errors that ignore this overstate significance dramatically — the dependence problem treated in <a href="../econometrics-2.html">Econometrics 2</a>.</li>
+</ul>
+<p><strong>What to expect and how to read it.</strong> Monthly cross-sectional \(R^{2}\) values in this literature are small — a fraction of one per cent out of sample is publishable — because almost all of a month's return is unforecastable. A boosted-tree model reporting an out-of-sample \(R^{2}\) of 0.05 on stock-month returns has almost certainly leaked something, and the productive response to a surprisingly good backtest is to look for the leak before looking for the champagne. Evaluate the portfolio, not the \(R^{2}\): the decile spread's mean, its volatility, its turnover, its transaction costs, and its exposure to known factors, because a "new" signal that is 90% momentum is not new. The <a href="../../../projects.html#strategy-backtest">strategy backtest project</a> builds exactly this pipeline with the time-series discipline enforced, and the <a href="../../../projects.html#credit-risk">credit-risk scorecard project</a> runs the same algorithms on a problem where a random split <em>is</em> defensible.</p>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Reading a feature-importance chart as a statement about the world.</strong> Four faces. (i) Quoting impurity importance without saying so, when it over-rewards features with many distinct values — the lab's three pure-noise features score 0.0055, 0.0030 and 0.0011 in strict order of cardinality. (ii) Concluding that a variable is unimportant when a near-copy of it is also in the model, so the credit was split (0.1709 and 0.1482 for one underlying signal). (iii) Treating a permutation drop as immune to correlation, when a variable with a backup records 0.0406 against an equally strong variable with no backup at 0.1301. (iv) Reading any importance measure as an effect: importance says how much <em>this fitted model</em> leans on a column, and says nothing about what would happen if the column changed. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Validating an ensemble dishonestly.</strong> Three specific slips. (i) Reporting the training score of a deep tree or a bagged ensemble; a tree grown to purity scores exactly 1.0000 in sample and 0.8049 out of sample in the lab, and the first number is a property of the algorithm rather than of the data. (ii) Using out-of-bag error on data whose rows are not exchangeable — time series, or panels with repeated firms — where out-of-bag rows sit between in-bag rows in time and the estimate is optimistic. (iii) Choosing the number of boosting rounds by the training curve, which improves monotonically for ever; the lab's \(\nu=0.05\), \(M=600\) run has the best training \(R^{2}\) of the four boosting settings (0.9651 against 0.9571) and a test score that has stopped improving and turned down (0.9250 against 0.9258). Mistake-pattern id: <code>data-leakage</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Confusing the two ensembles and their tuning parameters.</strong> The number of trees \(B\) in a bag or a forest cannot cause overfitting — the variance formula's second term shrinks and the first is a constant — so "we reduced \(B\) to stop overfitting" is a statement about computation, not about generalisation. The number of rounds \(M\) in boosting certainly can, because each round adds flexibility. The mirror-image error is pruning the trees inside a bag, which removes the bias that averaging cannot fix and buys stability that averaging already provides. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>causal-misinterpretation</code> trap around importance persists because the output has a persuasive shape. A ranked bar chart looks like a finding, the software offers it without being asked, and no part of the display announces which measure produced it or what its biases are. Three habits repair it. First, name the measure in the caption every time — "impurity importance, training data" and "permutation importance, test data, five shuffles" are different claims and should never appear under the same label. Second, run the cardinality audit before reading anything: add a column of random numbers with a distinct value per row, refit, and see where it ranks; anything below it is noise, and the position of that plant is a measure of how much the chart is being driven by cut-point counting. Third, write the sentence you intend to say aloud before looking at the numbers, and check that it uses "the model relies on" rather than "this variable drives", because the upgrade from reliance to effect needs the identification argument of <a href="lesson-05-ml-for-economic-analysis.html">lesson 5</a> and cannot be supplied by any importance measure.</p>
+<p>The <code>data-leakage</code> trap around validation survives because the wrong number is always the flattering one, and flattering numbers are not investigated. The self-check is mechanical: for every score you are about to report, say out loud which rows the model had seen when it was fitted, and which rows produced the number. If the answer is "the same rows", the number is a training score. If the answer involves a random split of data with a time index, the number is optimistic and the split must be redone by date. And if a boosted model's reported score came from the last round of a fixed budget rather than from an early-stopping rule, the score has not been validated at all — it has been asserted.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Loss and evaluation metric stated before fitting; the growing impurity and the reporting metric distinguished.</li>
+<li>Train/test split made first, by date when the data has a date; every transformation and every tuning decision made inside the training set.</li>
+<li>Candidate cut points taken as midpoints between consecutive distinct values; impurity decrease computed as \(I_{\text{parent}}-\frac{n_L}{n}I_L-\frac{n_R}{n}I_R\), with the child impurities weighted by node size.</li>
+<li>Gini or entropy used to grow; misclassification used only to prune; the variance criterion used for a numeric outcome.</li>
+<li>Trees grown deep and pruned back, with cost complexity \(R_\alpha(T)=R(T)+\alpha|T|\) and \(\alpha\) chosen by cross-validation, not by eye.</li>
+<li>Bagging done with a bootstrap that samples <em>with replacement</em>, verified by checking that about 63.2% of rows are distinct; \(B\) increased until the out-of-bag error stops moving.</li>
+<li><code>mtry</code> tuned on the out-of-bag error; the trade recorded as the individual-tree score against the estimated correlation \(\hat\rho\).</li>
+<li>Boosting given a small depth, a small learning rate and a stopping rule; \(M\) chosen by early stopping, never by budget.</li>
+<li>Out-of-bag error used only where rows are exchangeable; a rolling time-series split used otherwise.</li>
+<li>Importance reported with its measure named, a permutation version computed on held-out data, correlated features grouped or one of them deleted, and the interpretation written as reliance rather than effect.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Tree prediction</td><td>\(\hat f(x)=\sum_m c_m\mathbf 1\{x\in R_m\}\)</td><td>\(c_m\) = leaf mean (regression) or majority class</td></tr>
+<tr><td>Gini index</td><td>\(G=1-\sum_k\hat p_k^{2}\); two classes: \(2\hat p(1-\hat p)\)</td><td>chance of error when guessing from the node's own proportions</td></tr>
+<tr><td>Entropy</td><td>\(H=-\sum_k\hat p_k\log_2\hat p_k\)</td><td>bits; maximum 1 for two equal classes</td></tr>
+<tr><td>Misclassification</td><td>\(E=1-\max_k\hat p_k\)</td><td>not strictly concave — use for pruning, not growing</td></tr>
+<tr><td>Regression impurity</td><td>\(\text{SSE}=\sum_{L}(y_i-\bar y_L)^{2}+\sum_{R}(y_i-\bar y_R)^{2}\)</td><td>minimising it maximises the variance decrease</td></tr>
+<tr><td>Split criterion</td><td>\(\Delta(j,s)=I_{\text{parent}}-\frac{n_L}{n}I_L-\frac{n_R}{n}I_R\)</td><td>greedy over all \(j\) and all midpoints \(s\)</td></tr>
+<tr><td>Cost complexity</td><td>\(R_\alpha(T)=R(T)+\alpha|T|\)</td><td>\(R(T)=\sum_m\frac{n_m}{n}E_m\); \(\alpha\) by cross-validation</td></tr>
+<tr><td>Weakest link</td><td>\(\alpha(t)=\dfrac{R(t)-R(T_t)}{|T_t|-1}\)</td><td>extra training error per leaf saved by collapsing node \(t\)</td></tr>
+<tr><td>Bagged prediction</td><td>\(\hat f_{\text{bag}}=\frac1B\sum_b\hat f^{*b}\)</td><td>bootstrap = \(n\) draws with replacement</td></tr>
+<tr><td>Ensemble variance</td><td>\(\operatorname{Var}=\rho\sigma^{2}+\dfrac{1-\rho}{B}\sigma^{2}\)</td><td>floor \(\rho\sigma^{2}\); bias unchanged by averaging</td></tr>
+<tr><td>Out-of-bag share</td><td>\((1-1/n)^{n}\to e^{-1}=0.367879\)</td><td>in-bag share \(\to0.632121\); \(\approx0.368B\) trees score each row</td></tr>
+<tr><td>Random forest</td><td>bagging \(+\) \(m_{\text{try}}\) random features per split</td><td>defaults \(\lfloor p/3\rfloor\) (regression), \(\lfloor\sqrt p\rfloor\) (classification)</td></tr>
+<tr><td>Boosting update</td><td>\(F_m=F_{m-1}+\nu\,h_m\), \(h_m\) fitted to \(r_{im}\)</td><td>\(r_{im}=-\partial L/\partial F\) at \(F_{m-1}\)</td></tr>
+<tr><td>Squared-error residual</td><td>\(r_{im}=y_i-F_{m-1}(x_i)\)</td><td>the negative gradient of \(\tfrac12(y-F)^{2}\)</td></tr>
+<tr><td>Permutation importance</td><td>\(\text{score}(\text{data})-\text{score}(\text{data with }X_j\text{ shuffled})\)</td><td>held-out data; unbiased for cardinality, not for correlation</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>A fitted tree is a partition plus a constant on each cell, so every statement it supports has the form "among training observations satisfying these conditions, the average outcome was this". Outside the region the training data populated, the model returns the value of whichever unbounded outermost rectangle the query falls into, which is why trees never extrapolate; a forest or a boosted ensemble smooths the partition without changing that, since the fitted function stays bounded by the range of the training outcomes.</p>
+<p>Three limitations to state whenever an ensemble is reported. First, an ensemble has no standard errors in the usual sense: the spread across trees measures algorithmic instability, not sampling uncertainty about a parameter, and quoting it as a confidence interval is a category error. Where genuine uncertainty is needed the honest routes are a held-out predictive interval, a bootstrap of the whole fitting procedure, or a model built for the purpose such as quantile regression forests. Second, the accuracy is a property of the joint distribution that generated both training and test data, so it survives only while that distribution holds; drift silently degrades the model, and monitoring is part of the deliverable. Third, flexibility makes an ensemble good at absorbing leakage — a feature encoding the answer will be found and exploited, and the score will look excellent — so the stronger the model, the more carefully the feature list must be audited for variables unknowable at decision time.</p>
+<p>Finally, the whole apparatus answers a prediction question. "Which applicants will default" and "what would happen if we lowered this applicant's debt-to-income ratio" are different questions with different mathematics, and no amount of test-set accuracy converts the first answer into the second. <a href="lesson-05-ml-for-economic-analysis.html">Lesson 5</a> takes that distinction apart.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A node holds 16 loan applications, 6 of which defaulted. Split A gives children of \((6,\,0\text{ defaults})\) and \((10,\,6)\); split B gives \((8,\,1)\) and \((8,\,5)\). (a) Compute the parent Gini index and entropy. (b) Compute the weighted impurity and the gain for each split under both criteria. (c) State which split CART takes and whether the two criteria agree. (d) Explain in one sentence why the misclassification criterion would be a poor choice for this comparison.</li>
+<li>A fully grown tree on \(n=40\) observations has 5 leaves and misclassifies 0. Collapsing the deepest split gives 4 leaves and 2 errors; collapsing again gives 3 leaves and 3 errors; collapsing again gives 2 leaves and 7 errors; the root alone gets 16 wrong. (a) Tabulate \(R(T)\) and \(R_\alpha(T)\) for all five subtrees. (b) Find the values of \(\alpha\) at which the preferred subtree changes. (c) State the subtree chosen at \(\alpha=0.05\) and at \(\alpha=0.15\). (d) Explain what role cross-validation plays given that you have computed the whole path exactly.</li>
+<li>An ensemble averages \(B\) trees whose predictions at a point have variance \(\sigma^{2}=16\) and pairwise correlation \(\rho\). (a) Derive the variance of the average from the variance of a sum, naming each step. (b) Evaluate it at \(\rho=0.7\) for \(B=25\), \(B=250\) and in the limit. (c) A change to <code>mtry</code> lowers \(\rho\) to 0.4 but raises \(\sigma^{2}\) to 20. At \(B=250\), is the change worth making? (d) How large would \(\sigma^{2}\) have to become before the change stopped being worth making at \(B=250\)?</li>
+<li>(a) Derive \(P(\text{observation }i\text{ is out of bag})\) for a bootstrap sample of size \(n\) from \(n\) rows, stating the independence step. (b) Evaluate it at \(n=10\) and \(n=1000\) and give the limit with its derivation. (c) With \(B=300\) trees, about how many score each observation out of bag? (d) Give one setting in which out-of-bag error is not a valid held-out estimate, and say what to use instead.</li>
+<li>Five observations: \(x=(1,2,3,4,5)\), \(y=(3,5,4,12,11)\). Run gradient boosting with squared-error loss, stumps and \(\nu=0.5\). (a) Give \(F_0\) and \(\text{SSE}(F_0)\). (b) Search all four candidate splits at round 1, giving the within-block SSE for each, and identify the winner. (c) Give \(F_1\) and \(\text{SSE}(F_1)\). (d) Explain why the same computation with \(\nu=1\) would give \(\text{SSE}(F_1)=14.5\), and say which of the two you would prefer and why.</li>
+<li>A random forest is fitted to 20 features. The impurity-importance chart puts a customer reference number third and a binary "is listed" flag last; a permutation importance computed on the test set puts both at approximately zero. (a) Explain the discrepancy for the reference number. (b) Explain why the binary flag ranks last on impurity even though it is equally worthless. (c) The chart also shows two accounting ratios, known to be almost perfectly correlated, in ninth and tenth place; state what a reader should conclude and what they should not. (d) Describe the one-line audit that would have exposed (a) before the chart was circulated.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\hat p=6/16=0.375\). Gini: \(G=1-0.375^{2}-0.625^{2}=1-0.140625-0.390625=0.468750\). Entropy: \(H=-0.375\log_2 0.375-0.625\log_2 0.625=0.375\times1.415037+0.625\times0.678072=0.530639+0.423795=0.954434\) bits.</p>
+<p><em>(b)</em> <strong>Split A.</strong> Left is pure, \(G_L=0\), \(H_L=0\). Right has \(\hat p=6/10=0.6\): \(G_R=1-0.36-0.16=0.480000\) and \(H_R=-0.6\log_2 0.6-0.4\log_2 0.4=0.970951\). Weighted Gini \(=\frac{6}{16}(0)+\frac{10}{16}(0.48)=0.300000\), gain \(=0.468750-0.300000=0.168750\). Weighted entropy \(=\frac{10}{16}(0.970951)=0.606844\), information gain \(=0.954434-0.606844=0.347590\) bits.</p>
+<p><strong>Split B.</strong> Left \(\hat p=1/8=0.125\): \(G_L=1-0.015625-0.765625=0.218750\), \(H_L=-0.125\log_2 0.125-0.875\log_2 0.875=0.375000+0.168709=0.543564\). Right \(\hat p=5/8=0.625\): \(G_R=1-0.390625-0.140625=0.468750\), \(H_R=0.954434\). Weighted Gini \(=0.5(0.218750)+0.5(0.468750)=0.343750\), gain \(=0.125000\). Weighted entropy \(=0.5(0.543564)+0.5(0.954434)=0.748999\), information gain \(=0.205435\) bits.</p>
+<p><em>(c)</em> CART takes split A: its Gini gain of 0.168750 exceeds B's 0.125000, and its information gain of 0.347590 bits exceeds B's 0.205435. The two criteria agree, as they usually but not always do — the lesson's own root table contains a case where they rank two runners-up in opposite orders.</p>
+<p><em>(d)</em> Because the misclassification criterion cannot tell the two splits apart. The parent misclassifies the 6 defaulters out of 16, a rate of \(0.375\). Split A leaves a pure child and a child of 10 with 6 defaulters, whose majority is "default" and which errs on 4, so the weighted rate is \(4/16=0.250\) and the decrease is \(0.125\). Split B leaves a child of 8 with 1 defaulter (majority "repay", 1 error) and a child of 8 with 5 defaulters (majority "default", 3 errors), a weighted rate of \(4/16=0.250\) and a decrease of \(0.125\) again. Identical scores, while Gini prefers A by 0.168750 to 0.125000 and entropy by 0.347590 to 0.205435 bits. Misclassification is piecewise linear in \(\hat p\) and therefore blind to how <em>lopsided</em> a child is beyond which class holds the majority; strict concavity is what Gini and entropy add, and it is why they are used to grow.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> With \(n=40\), \(R(T)\) is the error count divided by 40.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Subtree</th><th>\(|T|\)</th><th>Errors</th><th>\(R(T)\)</th><th>\(R_\alpha(T)\)</th></tr></thead>
+<tbody>
+<tr><td>\(T_0\)</td><td>5</td><td>0</td><td>0.000</td><td>\(0.000+5\alpha\)</td></tr>
+<tr><td>\(T_1\)</td><td>4</td><td>2</td><td>0.050</td><td>\(0.050+4\alpha\)</td></tr>
+<tr><td>\(T_2\)</td><td>3</td><td>3</td><td>0.075</td><td>\(0.075+3\alpha\)</td></tr>
+<tr><td>\(T_3\)</td><td>2</td><td>7</td><td>0.175</td><td>\(0.175+2\alpha\)</td></tr>
+<tr><td>\(T_4\)</td><td>1</td><td>16</td><td>0.400</td><td>\(0.400+\alpha\)</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>(b)</em> Each threshold is the weakest-link ratio \(\alpha=\Delta R/\Delta|T|\) between consecutive subtrees, since each step removes exactly one leaf.</p>
+<p>\(T_0\to T_1\): \(\alpha_1=(0.050-0.000)/(5-4)=0.050\). \(T_1\to T_2\): \(\alpha_2=(0.075-0.050)/(4-3)=0.025\). This is <em>smaller</em> than \(\alpha_1\), which cannot happen along a genuine weakest-link path; it means \(T_1\) is never the smallest minimiser for any \(\alpha\), because at \(\alpha=0.025\) the tree already prefers \(T_2\) to \(T_1\), and below that it prefers \(T_0\). Check directly: \(R_\alpha(T_0)\leq R_\alpha(T_2)\) requires \(5\alpha\leq0.075+3\alpha\), that is \(\alpha\leq0.0375\); and \(R_\alpha(T_0)\leq R_\alpha(T_1)\) requires \(\alpha\leq0.050\). So for \(\alpha&lt;0.0375\) the winner is \(T_0\), and at \(\alpha=0.0375\) the winner jumps straight to \(T_2\). Then \(T_2\) versus \(T_3\): \(0.075+3\alpha\leq0.175+2\alpha\) requires \(\alpha\leq0.100\). And \(T_3\) versus \(T_4\): \(0.175+2\alpha\leq0.400+\alpha\) requires \(\alpha\leq0.225\).</p>
+<p>The path is therefore \(T_0\) for \(\alpha&lt;0.0375\), \(T_2\) for \(0.0375&lt;\alpha&lt;0.100\), \(T_3\) for \(0.100&lt;\alpha&lt;0.225\), \(T_4\) for \(\alpha&gt;0.225\). \(T_1\) never appears — an instructive case, because the naive reading of "collapse one leaf at a time" would have included it. The weakest-link algorithm reaches the same conclusion by construction: it collapses whole internal nodes, and the node whose removal takes the tree from five leaves to three is the weakest link here, so the four-leaf subtree is never generated. Whenever a hand-supplied list of subtrees produces a non-increasing sequence of \(\Delta R/\Delta|T|\) ratios, as \(0.050\) followed by \(0.025\) does, the subtree in the middle is dominated and can be deleted from the list.</p>
+<p><em>(c)</em> At \(\alpha=0.05\): \(R_{0.05}=0.250,\;0.250,\;0.225,\;0.275,\;0.450\) for \(T_0\dots T_4\), so the winner is \(T_2\) with three leaves. At \(\alpha=0.15\): \(R_{0.15}=0.750,\;0.650,\;0.525,\;0.475,\;0.550\), so the winner is \(T_3\) with two leaves.</p>
+<p><em>(d)</em> The path is exact but it is computed on <em>training</em> error, which falls monotonically as leaves are added and therefore cannot say which subtree predicts best on new data. Cross-validation supplies the missing information: for each \(\alpha\) on the path it estimates held-out error by refitting the whole grow-and-prune procedure on folds, and the chosen \(\alpha\) is the one minimising that estimate (or the largest \(\alpha\) within one standard error of the minimum, which returns a smaller tree at a negligible cost in estimated error).</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> Let \(Z_1,\dots,Z_B\) be the tree predictions at the point, identically distributed with variance \(\sigma^{2}\) and \(\operatorname{Cov}(Z_b,Z_{b'})=\rho\sigma^{2}\) for \(b\neq b'\). Step 1, pull the constant out of the variance using \(\operatorname{Var}(aW)=a^{2}\operatorname{Var}(W)\) with \(a=1/B\). Step 2, expand the variance of a sum as the sum of all variances and all ordered covariances. Step 3, count: \(B\) variance terms and \(B(B-1)\) covariance terms. Step 4, collect:</p>
+<p>\(\operatorname{Var}\left(\frac1B\sum_bZ_b\right)=\frac{1}{B^{2}}\left[B\sigma^{2}+B(B-1)\rho\sigma^{2}\right]=\frac{\sigma^{2}}{B}+\frac{B-1}{B}\rho\sigma^{2}=\rho\sigma^{2}+\frac{(1-\rho)\sigma^{2}}{B}\).</p>
+<p><em>(b)</em> With \(\sigma^{2}=16\), \(\rho=0.7\): \(\rho\sigma^{2}=11.2\) and \((1-\rho)\sigma^{2}=4.8\). At \(B=25\): \(11.2+4.8/25=11.2+0.192=11.392\). At \(B=250\): \(11.2+0.0192=11.219200\). Limit: \(11.200000\). Increasing \(B\) tenfold bought a variance reduction of \(0.172800/11.392=1.52\%\).</p>
+<p><em>(c)</em> New values: \(\rho\sigma^{2}=0.4\times20=8\) and \((1-\rho)\sigma^{2}/B=0.6\times20/250=0.048\), total \(8.048000\) against \(11.219200\). The reduction is \(3.171200/11.219200=28.27\%\), so yes — comfortably worth making, even though each individual tree became worse (\(\sigma^{2}\) rose from 16 to 20).</p>
+<p><em>(d)</em> Set \(0.4\sigma^{2}+0.6\sigma^{2}/250=11.219200\). The bracket is \(\sigma^{2}(0.4+0.0024)=0.4024\,\sigma^{2}\), so \(\sigma^{2}=11.219200/0.4024=27.880716\). Beyond an individual-tree variance of about \(27.88\) — that is, more than a 74% increase over the original 16 — the decorrelation stops paying for itself, which is the quantitative version of "small <code>mtry</code> starves the trees".</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> A bootstrap sample is \(n\) draws, each uniform on the \(n\) rows and independent of the others. A single draw misses observation \(i\) with probability \(1-1/n\). Because the \(n\) draws are independent, the probability that <em>all</em> of them miss \(i\) is the product of the \(n\) individual probabilities: \(P(i\text{ out of bag})=(1-1/n)^{n}\). Independence is the step doing the work; without it the probabilities would not multiply.</p>
+<p><em>(b)</em> \(n=10\): \((0.9)^{10}=0.348678\). \(n=1000\): \((0.999)^{1000}=0.367695\). For the limit, take logarithms: \(n\ln(1-1/n)=n\left(-\frac1n-\frac{1}{2n^{2}}-\frac{1}{3n^{3}}-\dots\right)=-1-\frac{1}{2n}-\dots\to-1\), so the probability tends to \(e^{-1}=0.367879\) and the in-bag share to \(1-e^{-1}=0.632121\). The sequence approaches the limit from below, as the two evaluations show.</p>
+<p><em>(c)</em> About \(0.368\times300=110.4\), so roughly 110 trees score each observation. The out-of-bag estimate therefore describes an ensemble of about 110 trees rather than 300, which makes it slightly pessimistic relative to the full forest — a bias that shrinks as \(B\) grows.</p>
+<p><em>(d)</em> Any setting where the rows are not exchangeable. The clearest is a time series or a stock-month panel: an out-of-bag row for one tree is surrounded in time by in-bag rows, so the tree has effectively seen the neighbourhood of the point it is being scored on, and the estimate is optimistic. Panel data with repeated firms is the same hazard with a different index. Use a rolling or blocked time-series split instead, or bootstrap whole firms (a cluster or block bootstrap) rather than individual rows.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> \(F_0=\frac{3+5+4+12+11}{5}=\frac{35}{5}=7\). Residuals \((-4,-2,-3,5,4)\), so \(\text{SSE}(F_0)=16+4+9+25+16=70\).</p>
+<p><em>(b)</em> Four candidate cuts, each scored by the sum of within-block squared deviations from the block mean.</p>
+<p>\(x\leq1.5\): left \(\{-4\}\), mean \(-4\), SSE 0. Right \(\{-2,-3,5,4\}\), mean \(1\), SSE \(9+16+16+9=50\). Total \(50.0000\).</p>
+<p>\(x\leq2.5\): left \(\{-4,-2\}\), mean \(-3\), SSE \(1+1=2\). Right \(\{-3,5,4\}\), mean \(2\), SSE \(25+9+4=38\). Total \(40.0000\).</p>
+<p>\(x\leq3.5\): left \(\{-4,-2,-3\}\), mean \(-3\), SSE \(1+1+0=2\). Right \(\{5,4\}\), mean \(4.5\), SSE \(0.25+0.25=0.5\). Total \(\mathbf{2.5000}\).</p>
+<p>\(x\leq4.5\): left \(\{-4,-2,-3,5\}\), mean \(-1\), SSE \(9+1+4+36=50\). Right \(\{4\}\), SSE 0. Total \(50.0000\).</p>
+<p>The winner is \(x\leq3.5\), with \(\gamma_L=-3\) and \(\gamma_R=+4.5\).</p>
+<p><em>(c)</em> \(F_1=7+0.5(-3)=5.5\) for \(x\leq3\), and \(7+0.5(4.5)=9.25\) for \(x&gt;3\). Then</p>
+<p>\(\text{SSE}(F_1)=(3-5.5)^{2}+(5-5.5)^{2}+(4-5.5)^{2}+(12-9.25)^{2}+(11-9.25)^{2}=6.25+0.25+2.25+7.5625+3.0625=19.375\).</p>
+<p><em>(d)</em> With \(\nu=1\) the update takes the fitted values to the block means themselves, \(7-3=4\) and \(7+4.5=11.5\), so \(\text{SSE}(F_1)=(3-4)^{2}+(5-4)^{2}+(4-4)^{2}+(12-11.5)^{2}+(11-11.5)^{2}=1+1+0+0.25+0.25=2.5\) — which is exactly the within-block SSE computed in (b), as it must be, since fitting the block means is what that number measures. Prefer \(\nu=0.5\) (or smaller). The unshrunken step reaches the best single stump in one round and then spends every subsequent round chasing residual noise, whereas shrinkage spreads the same work over many rounds whose individual mistakes partly cancel. The lab confirms the preference on real-sized data: \(\nu=1\) gave a test \(R^{2}\) of 0.8766 against 0.9258 for \(\nu=0.10\).</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> The reference number has a distinct value for almost every row, so it offers roughly \(n-1\) candidate cut points at every node it is considered at, against one for a binary flag. Impurity importance accumulates the <em>largest</em> impurity decrease each feature achieves, and the maximum of many independent noise draws is larger than the maximum of one. The reference number therefore collects real impurity credit from splits that are pure luck. The permutation measure escapes this because shuffling destroys whatever the column contained, and destroying noise costs the model nothing: the lesson's lab records permutation drops of \(-0.0006\), \(-0.0001\) and \(-0.0002\) for planted noise features with 1500, 10 and 2 levels, against impurity shares of 0.0055, 0.0030 and 0.0011 for the same three columns.</p>
+<p><em>(b)</em> Exactly the same mechanism read in reverse. A binary flag offers one cut point per node, so it has one chance rather than many to look good by accident, and its accumulated luck is correspondingly small. Its last place is not evidence that it is more worthless than the reference number — both are equally worthless — but evidence that impurity importance is partly counting cut points.</p>
+<p><em>(c)</em> A reader should conclude that the model relies on the <em>pair</em> to a degree at least equal to the sum of their individual scores, and possibly more, because each split could have used either and the credit was divided. A reader should not conclude that either ratio is individually unimportant, nor that dropping one would cost little without checking, nor that ninth and tenth place reflects any economic ranking. The productive actions are to group the two and report a joint importance, to permute them together, or to delete one, refit, and observe how the survivor's score moves.</p>
+<p><em>(d)</em> Add a column of random numbers with a distinct value per row — a "sentinel" — before fitting, and read where it lands in the importance chart. Anything ranked below the sentinel is indistinguishable from noise, and the sentinel's own position measures how much of the chart is being generated by cut-point counting rather than by signal. It costs one line and one refit, and it converts a decorative chart into a chart with a floor marked on it.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-machine-learning" data-subject="machine-learning">
+<script type="application/json">
+{
+  "id": "y2-machine-learning-l04-check",
+  "title": "Confidence check: trees, bagging, forests and boosting",
+  "questions": [
+    { "type": "numeric",
+      "q": "A node holds 12 applicants, 5 of whom defaulted. A split sends 4 applicants (all defaulters) left and 8 (one defaulter) right. Compute the decrease in the Gini index, to 6 decimal places.",
+      "answer": 0.340278, "tolerance": 0.0005,
+      "pattern": "algebra-slip",
+      "explain": "Parent: \\(G=1-(5/12)^2-(7/12)^2=1-25/144-49/144=70/144=0.486111\\). Left is pure so \\(G_L=0\\). Right: \\(G_R=1-(1/8)^2-(7/8)^2=1-1/64-49/64=14/64=0.218750\\). Weighted child impurity \\(=\\frac{4}{12}(0)+\\frac{8}{12}(0.218750)=0.145833\\), so the decrease is \\(0.486111-0.145833=0.340278\\). The most common slip is to average the child impurities without weighting by node size, which gives \\(0.486111-0.109375=0.376736\\); the weights are what make the criterion respect how many observations each child holds." },
+    { "type": "mc",
+      "q": "Why are decision trees grown with the Gini index or entropy rather than with the misclassification rate?",
+      "choices": ["Gini and entropy are faster to compute than the misclassification rate",
+                  "Misclassification cannot be computed until the tree is fully grown",
+                  "Gini and entropy are strictly concave in the class proportion, so they record an improvement even when a split leaves the majority class unchanged in both children; misclassification is piecewise linear and can record exactly zero",
+                  "Gini and entropy give unbiased estimates of test error, whereas misclassification does not"],
+      "answer": 2,
+      "patterns": ["notation-misread", "notation-misread", null, "conditions-ignored"],
+      "explain": "Take a node of 400 with 200 in each class, split into children of (300,100) and (100,300). Misclassification: parent 0.5, children contribute \\(100/400+100/400=0.5\\) — no recorded improvement, although the split is plainly informative. Gini: parent \\(2(0.5)(0.5)=0.5\\), each child \\(2(0.75)(0.25)=0.375\\), weighted 0.375, a decrease of 0.125. Strict concavity is the property that makes the difference. Misclassification is cheaper, not dearer, to compute, and it IS used — for pruning, where the tree already exists and the question is what each leaf costs. Neither criterion estimates test error." },
+    { "type": "numeric",
+      "q": "An ensemble averages 100 trees whose predictions at a point each have variance 9 with pairwise correlation 0.5. Compute the variance of the ensemble prediction.",
+      "answer": 4.545, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\operatorname{Var}=\\rho\\sigma^2+\\frac{1-\\rho}{B}\\sigma^2=0.5\\times9+\\frac{0.5\\times9}{100}=4.5+0.045=4.545\\). Answering 0.09 uses \\(\\sigma^2/B\\), which is the independent-tree case \\(\\rho=0\\) and ignores the correlation entirely; answering 4.5 gives the \\(B\\to\\infty\\) floor and drops the second term. The gap between 4.545 and the floor of 4.5 is what all further trees can ever buy — about one per cent — which is why tuning the correlation matters more than adding trees." },
+    { "type": "mc",
+      "q": "A colleague reports that increasing the number of trees in a random forest from 500 to 5,000 did not improve out-of-bag error, and concludes that the forest is overfitting. What is the correct diagnosis?",
+      "choices": ["The forest is overfitting, and \\(B\\) should be reduced",
+                  "The ensemble variance is \\(\\rho\\sigma^2+(1-\\rho)\\sigma^2/B\\); by \\(B=500\\) the second term is already negligible and the first does not depend on \\(B\\), so no improvement was available — more trees never overfit, they only stop helping",
+                  "The bootstrap sample size should be increased above \\(n\\)",
+                  "Out-of-bag error is invalid for large \\(B\\) and a test set should be used instead"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "notation-misread", "conditions-ignored"],
+      "explain": "With \\(\\rho=0.9\\) and \\(\\sigma^2=1\\), the ensemble variance is 0.9010 at \\(B=100\\) and 0.9000 in the limit: everything beyond a few hundred trees is spent. Averaging does not change the expectation of a single bootstrap tree, so \\(B\\) affects variance only and cannot cause overfitting; the lever left is \\(\\rho\\), tuned through mtry and tree depth. Out-of-bag error becomes MORE reliable as \\(B\\) grows, since each observation is scored by about \\(0.368B\\) trees — it is small \\(B\\), not large \\(B\\), that makes it pessimistic." },
+    { "type": "mc",
+      "q": "A random forest is fitted with a column of customer reference numbers (a distinct value per row, carrying no information). It appears third in the impurity-importance chart and at zero in a permutation importance computed on the test set. Which reading is correct?",
+      "choices": ["The permutation measure is wrong, because the impurity chart uses all the training data",
+                  "The reference number must be correlated with a genuine predictor",
+                  "The forest has too few trees for the impurity chart to have converged",
+                  "Impurity importance over-rewards high-cardinality features because they offer many more candidate cut points and so more chances to reduce impurity by luck; the permutation measure, computed on held-out data, shows the true contribution of zero"],
+      "answer": 3,
+      "patterns": ["conditions-ignored", "causal-misinterpretation", "notation-misread", null],
+      "explain": "A feature with \\(d\\) distinct values offers \\(d-1\\) cut points at every node, and the maximum of many noise draws exceeds the maximum of few, so accumulated impurity credit rises with cardinality even for pure noise. The lesson's lab plants three noise features with 1500, 10 and 2 levels and records impurity shares of 0.0055, 0.0030 and 0.0011 alongside permutation drops of \\(-0.0006\\), \\(-0.0001\\) and \\(-0.0002\\). Correlation with a real predictor would show up in the permutation measure too, and more trees make the impurity bias more stable, not smaller. The one-line audit is to plant such a sentinel deliberately and treat everything below it as noise." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"A tree partitions the feature space by greedy binary splits and predicts a constant in each cell. At each node I'd score every feature and every midpoint between consecutive values by the impurity decrease, parent impurity minus the size-weighted average of the children's — Gini or entropy for a class label, within-node sum of squares for a number. I'd grow deep and prune back by cost complexity, error plus alpha times the number of leaves, with alpha chosen by cross-validation, because early stopping misses a weak split that opens onto a strong one. The reason a single tree is a poor model is that its structure is a step function of the data — move one point across a cut and the subtree below is rebuilt — so it is very high variance. Bagging fixes that by averaging trees fitted to bootstrap resamples, and the key formula is that the variance of an average of B identically distributed predictions with pairwise correlation rho is rho sigma-squared plus one minus rho, all over B, times sigma-squared. The second term vanishes in B and the first does not, so there is a hard floor at rho sigma-squared and adding trees past a few hundred buys nothing. That single formula is why random forests exist: sampling mtry features at each split stops every tree opening with the same dominant variable, which lowers rho at the cost of making each tree slightly worse. On simulated data I've measured exactly that — as mtry went from 1 to 12 the average single tree's test R-squared rose from 0.77 to 0.84 while the pairwise correlation rose from 0.84 to 0.92, and the ensemble peaked in the middle at mtry equal to p over 3. Out-of-bag error is free validation: each row is out of bag for a tree with probability one minus one over n, all to the n, which tends to one over e, about 0.368, so about 37% of the trees can score each row without any data being set aside — though that argument needs exchangeable rows and fails on time series. Boosting is the opposite trade: fit a shallow tree to the residuals, add a fraction nu of it, repeat. Under squared error the residual is exactly the negative gradient of the loss with respect to the prediction, so it is gradient descent in function space, and nu is the step size. Bagging attacks variance and cannot overfit in B; boosting attacks bias and certainly can overfit in M, so it always needs early stopping. Last thing I'd raise unprompted is feature importance: the default impurity measure over-rewards high-cardinality columns because they offer more cut points, and splits credit between correlated variables, so I use permutation importance on held-out data, group correlated features, and plant a random column as a noise floor — and I'd say 'the model relies on this variable', never 'this variable drives the outcome'."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.statlearning.com/" target="_blank" rel="noopener">An Introduction to Statistical Learning (ISLR / ISLP)</a> — chapter 8 is the closest published match to this lesson: trees, cost-complexity pruning, bagging, forests and boosting with the same notation and a lab in R or Python.</li>
+<li><a href="https://hastie.su.domains/ElemStatLearn/" target="_blank" rel="noopener">The Elements of Statistical Learning</a> — chapters 9, 10 and 15 give the mathematics behind the summaries here, including the forward stagewise derivation of boosting and the variance argument for random forests.</li>
+<li><a href="https://scikit-learn.org/stable/" target="_blank" rel="noopener">scikit-learn documentation and user guide</a> — the user guide's ensemble section documents the impurity-importance bias and the permutation alternative explicitly, and is the reference for the parameter names you will meet in production code.</li>
+<li><a href="https://statquest.org/" target="_blank" rel="noopener">StatQuest with Josh Starmer</a> — the tree, random forest and gradient boosting videos build the visual intuition for the residual-fitting loop before the algebra.</li>
+<li><a href="https://www.kaggle.com/learn" target="_blank" rel="noopener">Kaggle Learn</a> — short applied courses on tree ensembles and on model explainability, including permutation importance and SHAP, with runnable notebooks.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#credit-risk">credit-risk scorecard project</a> is the natural home for everything on this page: it builds a probability-of-default model on a table of applicant characteristics, where a random split is defensible, out-of-bag error is valid, and the comparison between a shallow interpretable tree and a boosted ensemble is a genuine business decision rather than an exercise. The <a href="../../../projects.html#strategy-backtest">strategy backtest project</a> runs the same algorithms on a stock-month panel and enforces the time-series discipline the applied section above insists on — it is the place to feel how much a leaked date is worth.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-05-ml-for-economic-analysis.html">Machine learning for economic analysis</a>, which takes the strongest predictor built here and asks what it can and cannot say about a policy — the prediction-versus-inference distinction made precise, and double machine learning as the repair. Previous lesson: <a href="lesson-03-classification-metrics.html">Classification: logistic regression and honest evaluation</a>. The <a href="../machine-learning.html">module hub</a> holds the overview, the topic checklist, the formula sheet, the problem sets and the cumulative module test. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>statistics</strong> and <strong>data-analysis</strong> blocks.</p>
+
+<p><button class="btn" data-lesson-complete="y2-machine-learning-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

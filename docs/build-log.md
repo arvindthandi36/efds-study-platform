@@ -90,3 +90,27 @@ At the 22:40 limit reset (auto-triggered): relaunch expansion workflow → re-ru
   10 logs updated
 - Module depth now: MF 67,132 words / 7 pages; P&S 67,815 / 7; fc-integration 41,863 / 11; econometrics-1 46,801 / 10; corporate-finance 49,802 / 10.
 - Zero open defects. A4 NOT launched.
+
+## Stage 11 · Depth upgrade — batch A4 (COMPLETE, Opus)
+- Scope as approved: Econometrics 2, Machine Learning, Operations Research. 15 lessons, 5 per module.
+  * Econometrics 2: stationarity/ergodicity/ACF; AR-MA-ARMA with Box-Jenkins; inference under dependence (HAC/Newey-West, DW, Breusch-Godfrey, clustering); unit roots, spurious regression, Dickey-Fuller, cointegration and ECM; forecasting with strict no-lookahead evaluation and Diebold-Mariano.
+  * Machine Learning: bias-variance decomposition derived; ridge/lasso/elastic net with cross-validation from scratch; logistic regression, full metric family, threshold-as-decision-problem and calibration; CART/bagging/random forests/boosting; ML for economic analysis incl. double/debiased ML demonstrated against a biased naive estimate.
+  * Operations Research: LP formulation and geometry; simplex with duality, weak duality proved, shadow prices tied to Lagrange multipliers; integer programming with branch-and-bound by hand; KKT and convex duality; dynamic programming and the Bellman equation with backward induction and value iteration.
+- Data: 3 registries (5 entries each), 3 question banks (+55 each), 3 second timed sets, 3 cumulative module tests, 3 additive hub rosters.
+- PRE-FLIGHT: working directory confirmed; fresh ID baseline; SHA-256 manifest of 257 A1-A3 files (docs/a1-a3-hashes.txt); LOCAL git checkpoint b3bd85d (337 files, zero remotes — a copied backup folder was rejected because check.py scans **/*.html recursively and would have been corrupted by it).
+- INTERRUPTION HANDLED: the econometrics-2 data agent stalled mid-stream (API). Its completed work (lessons 04-05, all 5 registry entries, hub roster) was left untouched; a single follow-up agent wrote only the 2 missing files (qbank, assessments-extra).
+- ALL ELEVEN GATES PASS:
+  1 build.py OK (35 assessment parts)
+  2 check.py QC clean (171 HTML files, 145 quizzes)
+  3 tests.html 19/19
+  4 runtime validation 0 issues
+  5 id-preservation: nothing lost (127->142 files, 123->138 lesson ids, 130->145 quiz ids, 73->76 PS; 53 module keys and 466 slugs unchanged)
+  6 A1-A3 SHA-256 integrity: of 257 hashed files, exactly 5 changed and all 5 were expected — the 3 A4 hub roster inserts plus the 2 build outputs. No A1-A3 content file modified.
+  7/11 rosters and internal links clean (18 multi-lesson modules, 89 lesson pages)
+  8 mathematical checks: all 34 A4 numeric quiz answers independently recomputed — 34/34 correct (3 initial flags were auditor error: a spurious factor in my HAC formula, an omitted irreducible-noise term, and using lambda=2 where the question sets lambda=1)
+  9 code execution: 75/75 new A4 blocks run; 259/259 platform-wide
+  10 duplicates: zero within-module duplicates platform-wide; 12 cross-module repeats reported as advisory (legitimate where one module builds on another)
+- DEFECT FOUND AND FIXED (A4 file, in scope): assessments-y2-machine-learning-extra.js used \[ ... \] display delimiters, which the renderer does not configure (it registers only $$...$$ and \(...\)); 11 display equations would have shown as literal text. Replaced with $$; verified in-browser (259 KaTeX renders, 0 literal delimiters). Flagged by the follow-up agent's own review.
+- CHECKER DEFECT FOUND AND FIXED (not a weakening): run_code_examples.py treated any "..." as a placeholder marker, so a block whose DOCSTRING contained an ellipsis was skipped, starving later blocks of its definitions and producing 3 false NameError failures. Now only a bare "..." statement line counts. This makes MORE blocks execute, not fewer.
+- Module depth: econometrics-2 6 lessons/61 bank questions; machine-learning 6/60; operations-research 6/61.
+- Stage A progress: 61 of ~87 lessons. Zero open defects. A5 NOT launched.

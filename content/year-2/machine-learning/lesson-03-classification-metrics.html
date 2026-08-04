@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classification: logistic regression and honest evaluation — EFDS Companion</title>
+<meta name="description" content="Logistic regression from the log-odds model to the fitted coefficients: the Bernoulli likelihood and log-likelihood derived, the score and Hessian obtained, concavity proved, why no closed form exists, and Newton-Raphson shown to be iteratively reweighted least squares; six borrowers fitted by hand through two Newton steps; coefficients read as odds ratios and as marginal effects; k-nearest neighbours as the non-parametric contrast; the confusion matrix and the full metric family with accuracy shown failing under imbalance; ROC and precision-recall curves computed by hand with tie handling and the pair-counting identity; threshold choice derived as a decision problem with an explicit cost matrix; calibration, reliability curves, the Brier score and its Murphy decomposition; and a complete credit-default screening pipeline in Python.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/machine-learning/lesson-03-classification-metrics" data-page-title="Classification: logistic regression and honest evaluation" data-crumbs="EFDS Year 2|year2.html;Machine Learning|content/year-2/machine-learning.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Classification: logistic regression and honest evaluation</h1>
+
+<h2>Learning objective</h2>
+<p>Estimate a probability for a binary outcome and then judge the result in a way that survives contact with an imbalanced dataset. You will write the logistic model as a linear model for the log-odds and say why that link is used rather than a straight line; derive the Bernoulli likelihood, its logarithm, the score vector \(X^{\top}(y-p)\) and the Hessian \(-X^{\top}WX\); prove the log-likelihood is concave and explain precisely why the score equations admit no closed-form solution; see Newton&ndash;Raphson rewritten as iteratively reweighted least squares and take two of its steps by hand on six borrowers; read a coefficient as an odds ratio and as a marginal effect, and know which of the two answers a given question; contrast the parametric fit with \(k\)-nearest neighbours computed by hand; build a confusion matrix and derive accuracy, precision, recall, specificity, \(F_1\), ROC-AUC and average precision from it, with a case where a 93.25% accurate model is worse than useless; compute an ROC curve and its area by hand two ways, including the tie rule; derive the cost-minimising threshold \(t^{*}=C_{\text{FP}}/(C_{\text{FP}}+C_{\text{FN}})\) and apply it to a screening decision worth &pound;464,400 on 6,000 applicants; and separate ranking from calibration using reliability curves, the Brier score and its Murphy decomposition.</p>
+
+<div class="box connect">
+<p><strong>This lesson turns the machinery of lessons 1 and 2 towards a categorical outcome.</strong> The bias&ndash;variance logic of <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a> and the pipeline discipline of <a href="lesson-02-penalised-regression-cv.html">lesson 2</a> carry over unchanged; what changes is the loss, the estimator (which now has no closed form) and above all the evaluation, which stops being a single number. The module hub's core lesson 3 introduces \(k\)-nearest neighbours and the curse of dimensionality and runs a miniature credit scorecard; this lesson supplies the model, the likelihood theory and the evaluation framework that the scorecard needs, and treats kNN as the contrast rather than the main subject.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>statistics</strong>, <strong>econometrics</strong> and <strong>data-analysis</strong>. The estimation half is maximum likelihood applied to a regression model, so it stands directly on <a href="../../foundation-companion/statistical-inference/lesson-03-maximum-likelihood.html">Statistical inference lesson 3</a> for the likelihood, the score, the information matrix and the asymptotic standard errors, and on <a href="../../foundation-companion/optimisation/lesson-06-numerical-optimisation-python.html">Optimisation lesson 6</a> for the Newton step. Concavity of the objective is the criterion of <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a>, and the negative-definiteness argument is the quadratic-form test of <a href="../../foundation-companion/optimisation/lesson-03-hessian-test-derived.html">Optimisation lesson 3</a>. The evaluation half rests on conditional probability and base rates from <a href="../../foundation-companion/probability/lesson-03-bayes-base-rates.html">Probability lesson 3</a>. Log this session against the <strong>statistics</strong> and <strong>econometrics</strong> blocks of <a href="../../../plan.html">your main plan</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Most decisions a financial institution makes about an individual are binary: lend or decline, pay or investigate, retain or let go, flag or clear. Each is scored by a model that outputs a probability, and each is then converted into an action by a threshold. The Imperial module's assessment, the industry's practice and every technical interview in the area all live at the join between those two steps, because that is where the reasoning is subtle and where most published work is weak.</p>
+<p>The reason it is weak is arithmetic. Default rates are small. In the simulated portfolio built at the end of this lesson the rate is 6.77%, so a rule that approves every applicant is right 93.23% of the time. The fitted logistic model, thresholded at the conventional 0.5, achieves 93.25% &mdash; two hundredths of a percentage point better &mdash; while catching 12 of the 406 defaults, a recall of 2.96%. Judged on accuracy the model is a triumph; judged as a lending policy it is indistinguishable from having no policy. Moving the threshold to the value the cost structure implies raises recall to 59.11% and cuts the expected loss from &pound;1,580,400 to &pound;1,116,000 on the same 6,000 applicants, with no change whatever to the fitted model. The threshold, not the model, did the work.</p>
+<p>Logistic regression is also the discrete-choice workhorse of applied economics, where it arrives from a different direction. A random-utility model in which the difference of two type-I extreme-value shocks drives choice produces exactly the logistic link, which is why the logit is the default in demand estimation, labour supply, migration and transport choice. Reading a coefficient as an odds ratio, converting it to a marginal effect on the probability scale, and knowing which of the two an examiner wants is a recurring source of marks in <a href="../econometrics-1.html">Econometrics 1</a> and of confusion in industry.</p>
+<p>The evaluation vocabulary matters for a further reason: it is contested. Precision and recall trade off against one another and cannot be maximised together; the area under the ROC curve is insensitive to the class balance while average precision is not; and a model can rank borrowers perfectly while stating probabilities that are wrong by a factor of three &mdash; a failure this lesson demonstrates by multiplying every odds by 3, which leaves the area under the ROC curve at 0.772237 to six decimal places and raises the Brier score from 0.056708 to 0.070315. Regulatory capital, expected-loss provisioning and pricing all need the probability to be right, not merely the ordering, so the distinction is not academic.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-learning-problem-bias-variance.html">Lesson 1</a> &mdash; loss, risk, empirical risk and the train/validation/test contract, all of which are reused here with a new loss.</li>
+<li><a href="lesson-02-penalised-regression-cv.html">Lesson 2</a> &mdash; cross-validation and the rule that the whole pipeline is refitted inside each fold; penalised logistic regression is the same penalty attached to the likelihood below.</li>
+<li><a href="../../foundation-companion/statistical-inference/lesson-03-maximum-likelihood.html">Maximum likelihood</a> &mdash; the likelihood, the log-likelihood, the score, Fisher information and standard errors from curvature.</li>
+<li><a href="../../foundation-companion/probability/lesson-03-bayes-base-rates.html">Bayes and base rates</a> &mdash; why the probability that a flagged case is genuine depends on the prevalence as much as on the test.</li>
+<li><a href="../../foundation-companion/optimisation/lesson-06-numerical-optimisation-python.html">Numerical optimisation</a> &mdash; Newton&ndash;Raphson and gradient methods, used here without re-derivation.</li>
+<li><a href="../econometrics-1/lesson-09-matrix-ols-partialling-out.html">Matrix OLS</a> &mdash; weighted least squares reappears inside every Newton step.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-machine-learning-l03"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Fitting a straight line to a 0/1 outcome goes wrong in a way anyone can see. The line has no reason to stop at 0 and 1, so a sufficiently indebted applicant is assigned a default probability of 1.4 and a sufficiently safe one a probability of &minus;0.2. Neither statement means anything, and the fitted slope is dragged about by the need to accommodate them.</p>
+<p>The repair is to model something that lives on the whole real line and then map it back. The odds of an event, \(p/(1-p)\), run from 0 to infinity as \(p\) runs from 0 to 1; the logarithm of the odds runs from minus infinity to plus infinity. So a linear model for the log-odds is unconstrained &mdash; every coefficient value is admissible &mdash; while the implied probability is automatically confined to the open interval between 0 and 1. That is the whole idea of logistic regression: linear in the log-odds, S-shaped in the probability.</p>
+<p>The price is that estimation no longer has a formula. Least squares gives \(\hat\beta\) by solving a linear system because the residual enters the objective linearly. Here the objective is the probability of the observed labels under the model, and the labels enter through an S-shaped function of \(\beta\), so setting the derivative to zero yields equations in which \(\beta\) sits inside an exponential and cannot be isolated. The answer is found by climbing the likelihood surface. Fortunately the surface is concave &mdash; there is one hill, not a range &mdash; and the standard climb, Newton&ndash;Raphson, turns out to be a weighted least-squares regression repeated a handful of times, which is why the method feels so familiar once you see the algebra.</p>
+<p>The second half of the lesson is about what to do with the probabilities the model produces. A probability is not a decision. Turning \(\hat p=0.11\) into "decline" requires a threshold, and the sensible threshold depends on what the two kinds of error cost. Since a missed default might cost &pound;4,000 and a wrongly declined applicant &pound;400 of foregone margin, the two errors are not interchangeable and the conventional cut at 0.5 has nothing to recommend it. Meanwhile the way a model is scored also has to reflect the imbalance: with a 6% event rate, accuracy is close to useless, and one has to look separately at how many of the flagged cases are genuine (precision), how many of the genuine cases are flagged (recall), how well the model ranks (the area under the ROC curve) and whether the numbers it produces are honest probabilities (calibration). Those four questions have four different answers, and a model can do well on some and badly on others.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Set-up.</strong> Observations \((x_i,y_i)_{i=1}^{n}\) with \(y_i\in\{0,1\}\) and \(x_i\in\mathbb{R}^{p}\), the first element being 1 so that \(\beta_1\) is an intercept. Write \(X\in\mathbb{R}^{n\times p}\) for the design matrix and \(y\) for the label vector.</p>
+<p><strong>The logistic (sigmoid) function.</strong> \(\sigma(z)=\dfrac{1}{1+e^{-z}}=\dfrac{e^{z}}{1+e^{z}}\), with \(\sigma(0)=\tfrac12\), \(\sigma(-z)=1-\sigma(z)\) and \(\sigma'(z)=\sigma(z)\bigl(1-\sigma(z)\bigr)\).</p>
+<p><strong>The model.</strong> Conditional on \(x\), the label is Bernoulli with</p>
+$$P(Y=1\mid X=x)=p(x)=\sigma(x^{\top}\beta)\qquad\Longleftrightarrow\qquad \ln\frac{p(x)}{1-p(x)}=x^{\top}\beta .$$
+<p>The quantity \(x^{\top}\beta\) is the <em>linear predictor</em> or <em>log-odds</em>, usually written \(\eta\); \(p/(1-p)\) is the <em>odds</em>.</p>
+<p><strong>Likelihood and log-likelihood.</strong> With \(p_i=\sigma(x_i^{\top}\beta)\) and independent observations,</p>
+$$L(\beta)=\prod_{i=1}^{n}p_i^{\,y_i}(1-p_i)^{1-y_i},\qquad \ell(\beta)=\sum_{i=1}^{n}\Bigl[y_i\,x_i^{\top}\beta-\ln\bigl(1+e^{x_i^{\top}\beta}\bigr)\Bigr].$$
+<p>Minimising \(-\ell\) is the same as minimising the <em>log-loss</em> (cross-entropy) \(-\sum_i[y_i\ln p_i+(1-y_i)\ln(1-p_i)]\).</p>
+<p><strong>Score and Hessian.</strong> With \(W=\operatorname{diag}\bigl(p_i(1-p_i)\bigr)\),</p>
+$$\nabla\ell(\beta)=X^{\top}(y-p),\qquad \nabla^{2}\ell(\beta)=-X^{\top}WX .$$
+<p><strong>Newton&ndash;Raphson / IRLS.</strong> \(\beta^{(t+1)}=\beta^{(t)}+\bigl(X^{\top}WX\bigr)^{-1}X^{\top}(y-p)=\bigl(X^{\top}WX\bigr)^{-1}X^{\top}Wz\) with working response \(z=\eta+W^{-1}(y-p)\).</p>
+<p><strong>Confusion matrix</strong> at threshold \(t\), where a case is flagged when \(\hat p\ge t\): true positives \(\mathrm{TP}\), false negatives \(\mathrm{FN}\), false positives \(\mathrm{FP}\), true negatives \(\mathrm{TN}\).</p>
+$$\text{accuracy}=\frac{\mathrm{TP}+\mathrm{TN}}{n},\quad \text{precision}=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}},\quad \text{recall}=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},\quad \text{specificity}=\frac{\mathrm{TN}}{\mathrm{TN}+\mathrm{FP}},$$
+$$F_1=\frac{2\cdot\text{precision}\cdot\text{recall}}{\text{precision}+\text{recall}}=\frac{2\mathrm{TP}}{2\mathrm{TP}+\mathrm{FP}+\mathrm{FN}} .$$
+<p><strong>ROC curve:</strong> the locus of \((\text{FPR},\text{TPR})=\bigl(1-\text{specificity},\ \text{recall}\bigr)\) as \(t\) sweeps from \(+\infty\) to \(-\infty\). <strong>AUC</strong> is the area beneath it, and equals \(P\bigl(\hat p(\text{a random positive})&gt;\hat p(\text{a random negative})\bigr)+\tfrac12P(\text{tie})\).</p>
+<p><strong>Precision&ndash;recall curve:</strong> the locus of \((\text{recall},\text{precision})\); its summary is <em>average precision</em> \(\mathrm{AP}=\sum_k(R_k-R_{k-1})P_k\). Its no-skill baseline is the prevalence, not 0.5.</p>
+<p><strong>Calibration.</strong> A score \(\hat p\) is calibrated when \(P(Y=1\mid \hat p=v)=v\) for every \(v\). The <strong>Brier score</strong> is \(\mathrm{BS}=\frac1n\sum_i(\hat p_i-y_i)^{2}\).</p>
+<p><strong>\(k\)-nearest neighbours.</strong> \(\hat p(x_0)=\frac{1}{k}\sum_{i\in N_k(x_0)}y_i\), the share of positives among the \(k\) training points closest to \(x_0\) under a stated metric.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for logistic regression when the outcome is binary, the sample is modest, the features number in the tens rather than the thousands, and someone will ask what the model says as well as what it predicts. It gives a probability rather than a label, its coefficients carry an interpretation on the odds scale, its standard errors come from standard likelihood theory, and it extrapolates in a manner a reader can anticipate. Those properties are why it remains the regulated default for credit scorecards, where a model that cannot be explained to a supervisor cannot be deployed at all.</p>
+<p>Reach for \(k\)-nearest neighbours when the boundary is irregular, the features are few and comparable in meaning, and there is enough data to populate the neighbourhoods. It assumes no functional form at all, which is its attraction and its weakness: with many features the nearest neighbours stop being near, for reasons <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a> makes precise, and the method degrades to the base rate.</p>
+<p>Choose the evaluation measure from the deliverable rather than from habit. If the deliverable is a ranked list to be worked down until a budget is exhausted &mdash; the top 500 accounts a fraud team can review this week &mdash; the model is a ranker and the relevant measures are ROC-AUC, average precision and precision at a fixed depth. If the deliverable is a decision, the model needs a threshold and the relevant measures are the confusion matrix and expected cost at that threshold. If the deliverable is a number that enters further arithmetic &mdash; expected loss, a provision, a price, a capital charge &mdash; the model needs to be calibrated, and the relevant measures are the reliability curve and the Brier score. A model can be excellent by the first standard and unusable by the third.</p>
+<p>The tell that classification is being done badly is a single headline accuracy figure with no mention of the base rate, or a threshold of 0.5 with no mention of what the two errors cost. Both appear constantly, and both are corrected below by arithmetic rather than by argument.</p>
+
+<h2>Formula / method &mdash; the classification routine</h2>
+<div class="box method">
+<ol>
+<li><strong>State the base rate</strong> before fitting anything. It sets the baseline that any model must beat and it decides which evaluation measures will be informative.</li>
+<li><strong>Split off a test set</strong>, then standardise and impute inside the training data only, exactly as in <a href="lesson-02-penalised-regression-cv.html">lesson 2</a>. Standardisation is optional for the fit but makes coefficients comparable and Newton's method better behaved.</li>
+<li><strong>Fit by maximum likelihood</strong>: maximise \(\ell(\beta)=\sum_i[y_i\eta_i-\ln(1+e^{\eta_i})]\) by Newton&ndash;Raphson (equivalently IRLS), starting from \(\beta=0\). Confirm convergence by watching \(\|\nabla\ell\|\to0\), and check for separation if any coefficient runs away.</li>
+<li><strong>Read the coefficients twice</strong>: \(e^{\beta_j}\) is the odds ratio for a one-unit change in \(x_j\), and \(\beta_j\hat p(1-\hat p)\) is the marginal effect on the probability at a stated point. Report which point.</li>
+<li><strong>Evaluate the ranking</strong> on the test set: ROC-AUC, and average precision when positives are rare. Compare against the prevalence baseline, never against 0.5.</li>
+<li><strong>Choose the threshold from the costs</strong>, not from convention: with \(C_{\text{FN}}\) the cost of a missed positive and \(C_{\text{FP}}\) the cost of a false alarm, flag when \(\hat p\ge t^{*}=C_{\text{FP}}/(C_{\text{FP}}+C_{\text{FN}})\).</li>
+<li><strong>Report the confusion matrix at that threshold</strong>, plus precision, recall and the realised cost. One number cannot describe a two-error problem.</li>
+<li><strong>Check calibration</strong> with a reliability table and the Brier score whenever the probability itself will be used in later arithmetic; recalibrate if the model was fitted on a re-balanced sample.</li>
+<li><strong>State the base rate again</strong> alongside every headline figure, so that a reader can tell skill from prevalence.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>The logistic model derived</h2>
+<p><strong>Why the log-odds and not the probability.</strong> A linear probability model sets \(P(Y=1\mid x)=x^{\top}\beta\), which is unbounded above and below, so fitted probabilities outside \([0,1]\) are not an anomaly but a certainty once the range of \(x\) is wide enough. The requirement is a function mapping \(\mathbb{R}\) onto \((0,1)\), strictly increasing, with an inverse in closed form. The logit \(g(p)=\ln\bigl(p/(1-p)\bigr)\) qualifies: it maps \((0,1)\) onto \(\mathbb{R}\), and inverting \(\eta=\ln\bigl(p/(1-p)\bigr)\) gives \(e^{\eta}=p/(1-p)\), then \(p=e^{\eta}-pe^{\eta}\), then \(p(1+e^{\eta})=e^{\eta}\), so</p>
+$$p=\frac{e^{\eta}}{1+e^{\eta}}=\frac{1}{1+e^{-\eta}}=\sigma(\eta).$$
+<p>Two further reasons make this the standard choice rather than one of many. The logit is the <em>canonical link</em> of the Bernoulli distribution written in exponential-family form, which is why the score takes the elegant form derived below. And in the random-utility model of discrete choice &mdash; where an agent picks the option with the higher \(u_j=v_j+\varepsilon_j\) and the shocks are independent type-I extreme value &mdash; the choice probability is exactly logistic in the difference \(v_1-v_0\). Economics arrives at the same functional form from behaviour, not from convenience.</p>
+<p><strong>The derivative of the sigmoid.</strong> Writing \(\sigma(z)=(1+e^{-z})^{-1}\) and using the chain rule,</p>
+$$\sigma'(z)=-(1+e^{-z})^{-2}\cdot(-e^{-z})=\frac{e^{-z}}{(1+e^{-z})^{2}}=\frac{1}{1+e^{-z}}\cdot\frac{e^{-z}}{1+e^{-z}}=\sigma(z)\bigl(1-\sigma(z)\bigr),$$
+<p>where the last step uses \(1-\sigma(z)=1-\frac{1}{1+e^{-z}}=\frac{e^{-z}}{1+e^{-z}}\). This identity is the reason every formula below is as clean as it is.</p>
+<p><strong>The likelihood.</strong> Each \(y_i\) is Bernoulli with its own success probability \(p_i=\sigma(x_i^{\top}\beta)\), so \(P(Y_i=y_i)=p_i^{y_i}(1-p_i)^{1-y_i}\) &mdash; a single expression covering both cases, since it equals \(p_i\) when \(y_i=1\) and \(1-p_i\) when \(y_i=0\). Independence across observations, conditional on the covariates, multiplies these:</p>
+$$L(\beta)=\prod_{i=1}^{n}p_i^{\,y_i}(1-p_i)^{1-y_i}.$$
+<p><strong>The log-likelihood.</strong> Taking logarithms turns the product into a sum:</p>
+$$\ell(\beta)=\sum_{i=1}^{n}\Bigl[y_i\ln p_i+(1-y_i)\ln(1-p_i)\Bigr]=\sum_{i=1}^{n}\Bigl[y_i\ln\frac{p_i}{1-p_i}+\ln(1-p_i)\Bigr],$$
+<p>where the second form collects the \(y_i\) terms. Now substitute the model. The first logarithm is the log-odds, which is \(\eta_i=x_i^{\top}\beta\) by construction. For the second, \(1-p_i=1-\sigma(\eta_i)=\frac{1}{1+e^{\eta_i}}\), so \(\ln(1-p_i)=-\ln(1+e^{\eta_i})\). Hence</p>
+$$\boxed{\ \ell(\beta)=\sum_{i=1}^{n}\Bigl[y_i\,x_i^{\top}\beta-\ln\bigl(1+e^{x_i^{\top}\beta}\bigr)\Bigr].\ }$$
+<p><strong>The score.</strong> Differentiate term by term with respect to the vector \(\beta\). The first piece gives \(y_ix_i\). For the second, \(\frac{\partial}{\partial\beta}\ln(1+e^{\eta_i})=\frac{e^{\eta_i}}{1+e^{\eta_i}}\,x_i=\sigma(\eta_i)x_i=p_ix_i\), using the chain rule and \(\partial\eta_i/\partial\beta=x_i\). Therefore</p>
+$$\nabla\ell(\beta)=\sum_{i=1}^{n}(y_i-p_i)\,x_i=X^{\top}(y-p).$$
+<p>Read that: the gradient is the design matrix transposed against the vector of <em>residuals</em> \(y_i-p_i\), the same shape as the OLS normal equations of <a href="../econometrics-1/lesson-09-matrix-ols-partialling-out.html">Econometrics 1 lesson 9</a>, with fitted probabilities in place of fitted values. Setting it to zero gives the score equations \(X^{\top}(y-p)=0\), which have an immediate consequence: <em>if the model contains an intercept, the first equation reads \(\sum_i(y_i-\hat p_i)=0\)</em>, so the fitted probabilities sum to the observed number of events. Logistic regression is automatically calibrated in the large, in sample. It says nothing about calibration out of sample, and nothing about calibration bin by bin.</p>
+<p><strong>The Hessian.</strong> Differentiate the score once more. Only \(p_i=\sigma(x_i^{\top}\beta)\) depends on \(\beta\), and \(\partial p_i/\partial\beta^{\top}=p_i(1-p_i)x_i^{\top}\), so</p>
+$$\nabla^{2}\ell(\beta)=-\sum_{i=1}^{n}p_i(1-p_i)\,x_ix_i^{\top}=-X^{\top}WX,\qquad W=\operatorname{diag}\bigl(p_i(1-p_i)\bigr).$$
+<p><strong>Concavity, proved.</strong> Take any \(v\neq0\) in \(\mathbb{R}^{p}\). Then</p>
+$$v^{\top}\bigl(X^{\top}WX\bigr)v=(Xv)^{\top}W(Xv)=\sum_{i=1}^{n}p_i(1-p_i)\,(x_i^{\top}v)^{2}\ \ge\ 0,$$
+<p>because each weight \(p_i(1-p_i)\) is positive for \(0&lt;p_i&lt;1\) and each squared term is non-negative. So \(X^{\top}WX\) is positive semi-definite, \(\nabla^{2}\ell\) is negative semi-definite, and \(\ell\) is concave everywhere &mdash; there are no local maxima other than global ones, by the criterion of <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a>. If in addition \(X\) has full column rank, then \(Xv\neq0\) for \(v\neq0\), the sum is strictly positive, the Hessian is negative definite and the maximiser is unique when it exists. Contrast this with the multimodal Cauchy likelihood of <a href="../../foundation-companion/statistical-inference/lesson-03-maximum-likelihood.html">Statistical inference lesson 3</a>, where a badly started optimiser converges to the wrong peak: here there is one hill, and any ascent method that keeps climbing arrives at its top.</p>
+<p><strong>Why there is no closed form.</strong> The score equations are</p>
+$$X^{\top}\bigl(y-\sigma(X\beta)\bigr)=0 .$$
+<p>In least squares the corresponding equations are \(X^{\top}(y-X\beta)=0\), linear in \(\beta\), so \(\beta\) can be collected on one side and the system inverted. Here \(\beta\) enters through \(\sigma\), an exponential-ratio function, and the equations become transcendental: for a single predictor with no intercept the first equation reads \(\sum_i x_iy_i=\sum_i x_i/(1+e^{-\beta x_i})\), an equation in which \(\beta\) appears inside \(n\) different exponentials with different multipliers and cannot be isolated by any finite sequence of algebraic operations. The one exception is the <em>saturated</em> case, where the predictors are a full set of dummies for a finite partition of the data: then each cell has its own parameter, the equations decouple, and the solution is the empirical log-odds within each cell &mdash; the case worked below.</p>
+<p><strong>Newton&ndash;Raphson.</strong> The Newton step for maximising \(\ell\) uses the update \(\beta^{(t+1)}=\beta^{(t)}-\bigl[\nabla^{2}\ell\bigr]^{-1}\nabla\ell\), which here is</p>
+$$\beta^{(t+1)}=\beta^{(t)}+\bigl(X^{\top}W^{(t)}X\bigr)^{-1}X^{\top}\bigl(y-p^{(t)}\bigr).$$
+<p>Because the Hessian does not depend on \(y\), the observed and expected information coincide, so Newton&ndash;Raphson and Fisher scoring are the same algorithm for this model. Convergence is quadratic near the optimum, which is why the run in the lab below reaches machine precision in eight iterations from a start of \(\beta=0\).</p>
+<p><strong>Newton is weighted least squares (IRLS).</strong> Define the <em>working response</em> \(z^{(t)}=\eta^{(t)}+\bigl(W^{(t)}\bigr)^{-1}\bigl(y-p^{(t)}\bigr)\) with \(\eta^{(t)}=X\beta^{(t)}\). Then</p>
+$$\bigl(X^{\top}WX\bigr)^{-1}X^{\top}Wz=\bigl(X^{\top}WX\bigr)^{-1}X^{\top}W\Bigl[X\beta^{(t)}+W^{-1}(y-p)\Bigr]=\beta^{(t)}+\bigl(X^{\top}WX\bigr)^{-1}X^{\top}(y-p),$$
+<p>using \(WW^{-1}=I\) and \(\bigl(X^{\top}WX\bigr)^{-1}X^{\top}WX=I\). The right-hand side is exactly the Newton step. So each iteration is a weighted least-squares regression of the working response on the same design matrix, with weights \(p_i(1-p_i)\) that are largest where the model is most uncertain (\(p_i=\tfrac12\), weight \(0.25\)) and near zero where it is confident. Observations the model has already explained contribute little to the next step. That is the sense in which logistic regression "is" regression, and it is how the method was implemented long before anyone wrote a dedicated solver.</p>
+<p><strong>Gradient ascent and its large-sample cousin.</strong> The alternative to Newton is to step along the gradient itself, \(\beta\leftarrow\beta+\alpha X^{\top}(y-p)\), which avoids forming and inverting the \(p\times p\) matrix \(X^{\top}WX\) at a cost of many more iterations and a step size \(\alpha\) that has to be chosen. For the sample sizes of economics, Newton wins outright. For \(n\) in the millions, each gradient evaluation is itself expensive, and stochastic gradient descent &mdash; estimating \(X^{\top}(y-p)\) from a small random batch of rows each step &mdash; is the standard method; the trade-offs are those of <a href="../../foundation-companion/optimisation/lesson-06-numerical-optimisation-python.html">Optimisation lesson 6</a>, and nothing about the model changes.</p>
+<p><strong>Standard errors.</strong> By the asymptotic theory of <a href="../../foundation-companion/statistical-inference/lesson-03-maximum-likelihood.html">Statistical inference lesson 3</a>, \(\hat\beta\ \dot\sim\ N\bigl(\beta,\ (X^{\top}\hat WX)^{-1}\bigr)\), so the standard errors are the square roots of the diagonal of the inverse observed information &mdash; the same matrix the last Newton step already computed. Tests on single coefficients use \(z=\hat\beta_j/\operatorname{se}(\hat\beta_j)\); tests on several use the likelihood-ratio statistic \(2\bigl(\ell_{\text{full}}-\ell_{\text{restricted}}\bigr)\), which is \(\chi^{2}\) with degrees of freedom equal to the number of restrictions.</p>
+<p><strong>When the maximum does not exist.</strong> If some hyperplane separates the two classes perfectly &mdash; every default above it, every repayment below &mdash; then pushing \(\|\beta\|\) to infinity along that direction drives every \(p_i\) to the correct 0 or 1 and \(\ell\) upwards towards 0 without ever attaining it. The MLE does not exist; software reports enormous coefficients with enormous standard errors and, sometimes, no warning at all. This is <em>complete separation</em>, and it is common in small samples with many dummies. The remedies are to add a penalty (the ridge penalty of <a href="lesson-02-penalised-regression-cv.html">lesson 2</a> attached to \(-\ell\) makes the objective strictly convex and the solution finite), to use Firth's bias-corrected likelihood, or to merge the offending categories. A coefficient of 27 with a standard error of 4,000 is the diagnostic.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A fitted scorecard has \(\ln\bigl(p/(1-p)\bigr)=-3.0+0.8x\), where \(x\) is leverage. (a) Compute the odds and the probability of default at \(x=1.5\). (b) State the odds ratio for a one-unit rise in leverage and use it to obtain the probability at \(x=2.5\) without recomputing the linear predictor. (c) Compute the marginal effect at \(x=1.5\) and compare it with the actual change in probability from part (b).</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(\eta=-3.0+0.8(1.5)=-3.0+1.2=-1.8\). The odds are \(e^{-1.8}=0.165299\), and \(p=\dfrac{0.165299}{1+0.165299}=\dfrac{0.165299}{1.165299}=0.141851\).</p>
+<p>(b) The odds ratio is \(e^{0.8}=2.225541\), so at \(x=2.5\) the odds are \(0.165299\times2.225541=0.367879\) (which is \(e^{-1}\), as the linear predictor \(-3.0+2.0=-1\) confirms). Converting back, \(p=\dfrac{0.367879}{1.367879}=0.268941\).</p>
+<p>(c) The marginal effect is \(\beta_1p(1-p)=0.8\times0.141851\times0.858149=0.097383\). The actual change is \(0.268941-0.141851=0.127090\). The derivative understates the move by 0.029707 because the probability curve is convex in this region &mdash; the marginal effect is the slope at a point, and a one-unit step is not a small step. Where the two differ materially, quote the discrete change and say over what interval, which is what a policy audience needs in any case.</p>
+</div></details>
+</div>
+
+<h2>Central worked example &mdash; six borrowers, fitted by hand</h2>
+<p>A lender has six small-business loans from a balanced review file: three that defaulted and three that did not. The predictor is leverage, debt divided by equity, and it is entered as \(x=(D/E)-3\) so that \(x=0\) is the middle of the range. The default indicator is \(y\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(D/E\)</th><td>0</td><td>1</td><td>2</td><td>4</td><td>5</td><td>6</td></tr></thead>
+<tbody>
+<tr><th>\(x=(D/E)-3\)</th><td>&minus;3</td><td>&minus;2</td><td>&minus;1</td><td>1</td><td>2</td><td>3</td></tr>
+<tr><th>\(y\) (1 = defaulted)</th><td>0</td><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td></tr>
+</tbody>
+</table>
+</div>
+<p>The design matrix has a column of ones and the column \(x\). Because \(\sum_ix_i=0\), the cross-product matrix is diagonal:</p>
+$$X^{\top}X=\begin{pmatrix}6&amp;0\\0&amp;28\end{pmatrix},\qquad X^{\top}y=\begin{pmatrix}\sum_iy_i\\ \sum_ix_iy_i\end{pmatrix}=\begin{pmatrix}3\\4\end{pmatrix},$$
+<p>since \(\sum x_i^{2}=9+4+1+1+4+9=28\) and \(\sum x_iy_i=(-1)(1)+(2)(1)+(3)(1)=-1+2+3=4\).</p>
+<p><strong>Step 0 &mdash; the starting point.</strong> At \(\beta=(0,0)^{\top}\) every fitted probability is \(\sigma(0)=0.5\), so</p>
+$$\ell(0)=\sum_{i=1}^{6}\bigl[y_i(0)-\ln(1+e^{0})\bigr]=-6\ln2=-4.158883 .$$
+<p>The score is \(X^{\top}(y-p)\) with every \(p_i=0.5\):</p>
+$$\nabla\ell=\begin{pmatrix}\sum_i(y_i-0.5)\\ \sum_ix_i(y_i-0.5)\end{pmatrix}=\begin{pmatrix}3-3\\ 4-0.5(0)\end{pmatrix}=\begin{pmatrix}0\\4\end{pmatrix},$$
+<p>using \(\sum_iy_i=3\), \(n(0.5)=3\), \(\sum_ix_iy_i=4\) and \(\sum_ix_i=0\). Every weight is \(p_i(1-p_i)=0.25\), so \(W=0.25I\) and</p>
+$$X^{\top}WX=0.25\begin{pmatrix}6&amp;0\\0&amp;28\end{pmatrix}=\begin{pmatrix}1.5&amp;0\\0&amp;7\end{pmatrix},\qquad \bigl(X^{\top}WX\bigr)^{-1}=\begin{pmatrix}2/3&amp;0\\0&amp;1/7\end{pmatrix}.$$
+<p><strong>Step 1.</strong> The Newton step is the inverse information times the score:</p>
+$$\beta^{(1)}=\begin{pmatrix}0\\0\end{pmatrix}+\begin{pmatrix}2/3&amp;0\\0&amp;1/7\end{pmatrix}\begin{pmatrix}0\\4\end{pmatrix}=\begin{pmatrix}0\\ 4/7\end{pmatrix}=\begin{pmatrix}0\\0.571429\end{pmatrix}.$$
+<p>The log-likelihood rises from \(-4.158883\) to \(-2.923060\). The intercept has not moved, and it never will: the data are antisymmetric, in that replacing \(x\) by \(-x\) replaces \(y\) by \(1-y\) at every point (\(x=-3\) pairs with \(x=3\), labels 0 and 1; \(x=-2\) with \(x=2\), labels 0 and 1; \(x=-1\) with \(x=1\), labels 1 and 0). Under that symmetry the intercept score \(\sum_i(y_i-p_i)\) is identically zero for any \(\beta_0=0\), so \(\hat\beta_0=0\) exactly. In a general dataset both coordinates move at every step; here the symmetry reduces the problem to one dimension and makes the hand arithmetic possible.</p>
+<p><strong>Step 2.</strong> With \(\beta_1=4/7\) the fitted probabilities are \(p_i=\sigma(0.571429x_i)\), and the ingredients of the next step are:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(x_i\)</th><th>\(\eta_i=0.571429x_i\)</th><th>\(p_i\)</th><th>\(y_i-p_i\)</th><th>\(x_i(y_i-p_i)\)</th><th>\(w_i=p_i(1-p_i)\)</th><th>\(x_i^{2}w_i\)</th></tr></thead>
+<tbody>
+<tr><td>&minus;3</td><td>&minus;1.714286</td><td>0.152609</td><td>&minus;0.152609</td><td>+0.457826</td><td>0.129319</td><td>1.163873</td></tr>
+<tr><td>&minus;2</td><td>&minus;1.142857</td><td>0.241796</td><td>&minus;0.241796</td><td>+0.483592</td><td>0.183331</td><td>0.733323</td></tr>
+<tr><td>&minus;1</td><td>&minus;0.571429</td><td>0.360907</td><td>+0.639093</td><td>&minus;0.639093</td><td>0.230653</td><td>0.230653</td></tr>
+<tr><td>+1</td><td>+0.571429</td><td>0.639093</td><td>&minus;0.639093</td><td>&minus;0.639093</td><td>0.230653</td><td>0.230653</td></tr>
+<tr><td>+2</td><td>+1.142857</td><td>0.758204</td><td>+0.241796</td><td>+0.483592</td><td>0.183331</td><td>0.733323</td></tr>
+<tr><td>+3</td><td>+1.714286</td><td>0.847391</td><td>+0.152609</td><td>+0.457826</td><td>0.129319</td><td>1.163873</td></tr>
+</tbody>
+</table>
+</div>
+<p>The slope score is the sum of the fifth column,</p>
+$$\nabla_{\beta_1}\ell=0.457826+0.483592-0.639093-0.639093+0.483592+0.457826=0.604651,$$
+<p>and the slope information is the sum of the last column, \(4.255699\). The step is therefore</p>
+$$\beta_1^{(2)}=0.571429+\frac{0.604651}{4.255699}=0.571429+0.142080=0.713509,$$
+<p>raising the log-likelihood to \(-2.877081\). Notice how far the score has fallen &mdash; from 4 to 0.604651 in one step &mdash; and how the weights behave: the two observations at \(x=\pm1\), where the model is least sure, carry weight \(0.230653\) each, while the confident ones at \(x=\pm3\) carry \(0.129319\).</p>
+<p><strong>Convergence.</strong> Two more iterations give \(0.732187\) and then \(0.732488\), after which the score is zero to six decimal places. The maximum-likelihood estimates are</p>
+$$\hat\beta_0=0,\qquad \hat\beta_1=0.732488,\qquad \ell(\hat\beta)=-2.876484 .$$
+<p><strong>Reading the fit.</strong> The odds ratio is \(e^{0.732488}=2.080249\): each additional unit of debt-to-equity slightly more than doubles the odds of default. The standard error comes from the inverse information at the optimum, where \(\sum_ix_i^{2}w_i=3.277983\) and so \(\operatorname{se}(\hat\beta_1)=1/\sqrt{3.277983}=0.552327\), giving \(z=0.732488/0.552327=1.326183\) &mdash; not significant at any conventional level, which is the honest verdict on six observations. The likelihood-ratio test against the intercept-only model gives \(2(-2.876484+4.158883)=2.564798\) on one degree of freedom, with \(p=0.109266\), and McFadden's pseudo-\(R^{2}\) is \(1-(-2.876484)/(-4.158883)=0.308352\). A high pseudo-\(R^{2}\) alongside an insignificant coefficient is a standard small-sample picture and a reminder that pseudo-\(R^{2}\) is not a test.</p>
+<p>The fitted probabilities are</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(D/E\)</th><td>0</td><td>1</td><td>2</td><td>4</td><td>5</td><td>6</td></tr></thead>
+<tbody>
+<tr><th>\(\hat p\)</th><td>0.099979</td><td>0.187708</td><td>0.324649</td><td>0.675351</td><td>0.812292</td><td>0.900021</td></tr>
+</tbody>
+</table>
+</div>
+<p>and they sum to exactly 3, matching the three observed defaults &mdash; the score identity \(\sum_i(y_i-\hat p_i)=0\) derived above, visible in arithmetic.</p>
+<p><strong>One warning about this fit.</strong> The sample was described as a balanced review file: three defaults and three survivors, drawn deliberately. If the underlying portfolio defaults at 6%, then \(\hat p=0.5\) at \(D/E=3\) is not the probability that such a borrower defaults; it is the probability within a sample constructed to be half defaults. The slope is unaffected by that construction but the intercept is not, and the correction is derived in the calibration section below.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A fraud model applied to 5,000 transactions, of which 300 are fraudulent, produces \(\mathrm{TP}=90\), \(\mathrm{FN}=210\), \(\mathrm{FP}=160\), \(\mathrm{TN}=4540\) at its chosen threshold. (a) Compute accuracy, and compare it with the accuracy of "clear everything". (b) Compute precision, recall and \(F_1\). (c) State in one sentence what the model is doing for the business.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Accuracy \(=(90+4540)/5000=4630/5000=0.926\). Clearing everything is correct on all 4,700 legitimate transactions, an accuracy of \(4700/5000=0.94\). The model is <em>less</em> accurate than doing nothing.</p>
+<p>(b) Precision \(=90/(90+160)=90/250=0.36\); recall \(=90/(90+210)=90/300=0.30\); \(F_1=2(0.36)(0.30)/(0.36+0.30)=0.216/0.66=0.327273\).</p>
+<p>(c) It catches 30% of the fraud while sending 250 transactions for review, of which 160 are legitimate customers inconvenienced for nothing &mdash; whether that is worth doing depends entirely on the cost of a missed fraud relative to the cost of a review, which is the calculation set out later in this lesson. The accuracy comparison in (a) shows only that accuracy is the wrong measure here, not that the model is worthless.</p>
+</div></details>
+</div>
+<div class="full-only">
+<h2>Reading the coefficients: odds ratios, marginal effects and the saturated case</h2>
+<p><strong>The odds ratio.</strong> Compare two applicants identical in every respect except that the second has one more unit of \(x_j\). Their log-odds differ by \(\beta_j\), so their odds differ by the factor \(e^{\beta_j}\):</p>
+$$\frac{\text{odds}(x_j+1)}{\text{odds}(x_j)}=\frac{\exp\bigl(\beta_0+\dots+\beta_j(x_j+1)+\dots\bigr)}{\exp\bigl(\beta_0+\dots+\beta_jx_j+\dots\bigr)}=e^{\beta_j}.$$
+<p>The ratio does not depend on where the other variables sit or on the starting value of \(x_j\), which is the property that makes the odds ratio the natural summary of a logistic fit. A coefficient of 0.732488 means an odds ratio of 2.080249, an increase of 108% in the odds. It does <em>not</em> mean an increase of 108% in the probability, and the difference is large whenever probabilities are not small.</p>
+<p><strong>The marginal effect.</strong> The effect on the probability scale is the derivative</p>
+$$\frac{\partial p(x)}{\partial x_j}=\sigma'(x^{\top}\beta)\,\beta_j=p(x)\bigl(1-p(x)\bigr)\beta_j,$$
+<p>which varies with \(x\): it is largest at \(p=0.5\), where \(p(1-p)=0.25\), and vanishes at either extreme. That gives the useful <em>divide-by-four rule</em>: the largest possible marginal effect of a one-unit change is \(\beta_j/4\), so a coefficient of 1.2 can never move the probability by more than 0.3 per unit. Two conventions exist for reporting a single number &mdash; the marginal effect at the mean (evaluate at \(\bar x\)) and the average marginal effect (evaluate at every observation and average). They differ because \(p(1-p)\) is not linear. For the six-borrower fit the effect at \(x=0\) is \(0.732488\times0.25=0.183122\), while the average across the six is \(0.112732\); reporting either without naming which one was used is an error an examiner will find.</p>
+<p><strong>Which one to report.</strong> The odds ratio when the audience is comparing groups, when the model will be transported to a population with a different base rate, or when the study is case-control (below). The marginal effect when the audience wants to know how many more defaults a policy produces, since only the probability scale aggregates to counts. A rise of 0.05 in probability across 20,000 borrowers is 1,000 extra defaults; an odds ratio of 1.4 is not a number of anything.</p>
+<p><strong>The saturated case, where a closed form does exist.</strong> Suppose the only predictor is a dummy \(d\in\{0,1\}\) for high leverage. Of 200 high-leverage loans 30 defaulted; of 300 low-leverage loans 15 defaulted. The model has two parameters and two cells, so the score equations decouple and the fit reproduces the cell proportions exactly: \(\hat p_1=30/200=0.15\) and \(\hat p_0=15/300=0.05\). Hence</p>
+$$\hat\beta_0=\ln\frac{0.05}{0.95}=\ln\frac{15}{285}=-2.944439,\qquad \hat\beta_1=\ln\frac{0.15/0.85}{0.05/0.95}=\ln\frac{0.176471}{0.052632}=\ln 3.352941=1.209838 .$$
+<p>The slope is the log of the cross-product ratio \((30\times285)/(170\times15)=8550/2550=3.352941\), which is why the odds ratio is sometimes called the cross-product ratio. Its standard error has the closed form \(\sqrt{1/30+1/170+1/15+1/285}=0.330743\), so \(z=1.209838/0.330743=3.657936\) and a 95% interval for the log odds ratio is \(1.209838\pm1.959964(0.330743)=(0.561593,\ 1.858083)\), which exponentiates to \((1.753464,\ 6.411433)\) for the odds ratio &mdash; asymmetric around 3.352941, as intervals on a ratio scale always are.</p>
+<p>Contrast the odds ratio of 3.352941 with the risk ratio \(0.15/0.05=3.0\). The two agree only when the event is rare in both groups, because then \(1-p\approx1\) and the odds are close to the risk. Here the event is not rare in the high-leverage cell, so the odds ratio overstates the relative risk by 12%. Reporting an odds ratio in the language of "three and a third times as likely" is the most common misreading of a logistic table.</p>
+</div>
+
+<div class="full-only">
+<h2>\(k\)-nearest neighbours: the non-parametric contrast</h2>
+<p>Logistic regression assumes a shape and estimates a handful of numbers. \(k\)-nearest neighbours assumes nothing and stores everything: the prediction at a new point is the share of positives among the \(k\) closest training points. It is the honest contrast because it fails where the logistic model succeeds and succeeds where the logistic model fails.</p>
+<p>Six past applicants have been scored on two standardised characteristics, \(z_1\) (utilisation) and \(z_2\) (recent enquiries), with \(y=1\) for default:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Applicant</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr></thead>
+<tbody>
+<tr><th>\((z_1,z_2)\)</th><td>(1,&nbsp;1)</td><td>(2,&nbsp;3)</td><td>(3,&nbsp;1)</td><td>(4,&nbsp;4)</td><td>(5,&nbsp;2)</td><td>(2,&nbsp;5)</td></tr>
+<tr><th>\(y\)</th><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td></tr>
+</tbody>
+</table>
+</div>
+<p>A new applicant sits at \(q=(3,3)\). Squared Euclidean distances, computed as \((z_1-3)^{2}+(z_2-3)^{2}\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Applicant</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr></thead>
+<tbody>
+<tr><th>\(d^{2}\)</th><td>\(4+4=8\)</td><td>\(1+0=1\)</td><td>\(0+4=4\)</td><td>\(1+1=2\)</td><td>\(4+1=5\)</td><td>\(1+4=5\)</td></tr>
+<tr><th>\(d\)</th><td>2.828427</td><td>1.000000</td><td>2.000000</td><td>1.414214</td><td>2.236068</td><td>2.236068</td></tr>
+</tbody>
+</table>
+</div>
+<p>Sorted, the neighbours are B (1.000000), D (1.414214), C (2.000000), then E and F tied at 2.236068, then A (2.828427). So:</p>
+<ul>
+<li>\(k=1\): the neighbour is B, label 1, giving \(\hat p=1\).</li>
+<li>\(k=3\): neighbours B, D, C with labels 1, 1, 0, giving \(\hat p=2/3=0.666667\).</li>
+<li>\(k=5\): E and F are equidistant, so the fifth neighbour is ambiguous. Taking both gives labels 1, 1, 0, 0, 1 and \(\hat p=3/5=0.6\); breaking the tie by index order would give \(2/4\) or \(3/4\) depending on the choice. Distance ties are settled arbitrarily by the software, which is one reason kNN results are harder to reproduce than they look.</li>
+</ul>
+<p>Three lessons follow from those three numbers. First, \(k\) is the flexibility dial: \(k=1\) interpolates every training label, including the wrong ones, while large \(k\) averages towards the base rate &mdash; the bias&ndash;variance trade-off of <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a> with an integer control. Second, kNN's probabilities are coarse: with \(k=5\) the only available values are \(0,0.2,0.4,0.6,0.8,1\), so a threshold of \(t^{*}=0.0909\) cannot be applied meaningfully at all, and the Brier scores in the lab below are correspondingly poor at small \(k\). Third, the metric is a modelling choice, not a fact. Suppose \(z_2\) had been left in its original units and happened to be ten times larger. The squared distances become \(404,\ 1,\ 400,\ 101,\ 104,\ 401\), so the three nearest neighbours are B, D and E instead of B, D and C: the prediction is now driven almost entirely by the second coordinate. Standardisation is not a nicety for a distance-based method; it defines what "near" means. Mistake-pattern id: <code>units-scaling</code>.</p>
+<p>The deeper limitation is the curse of dimensionality, which the module hub's core lesson 3 works through with the \(\ell=r^{1/p}\) calculation and <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a> revisits through distance concentration. The practical summary is that kNN is strong with a few well-chosen, comparably scaled features and weakens quickly as features multiply, which is exactly the regime economic datasets occupy.</p>
+</div>
+
+<h2>The confusion matrix and the metric family</h2>
+<p>A classifier that outputs probabilities becomes a classifier that outputs decisions only after a threshold is applied, and at that point every possible outcome falls into one of four cells. Take 2,000 loan applications of which 120 default &mdash; a prevalence of 6% &mdash; and a model thresholded so that 100 applications are declined:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Actually defaulted (120)</th><th>Actually repaid (1,880)</th></tr></thead>
+<tbody>
+<tr><th>Declined (flagged, 100)</th><td>\(\mathrm{TP}=42\)</td><td>\(\mathrm{FP}=58\)</td></tr>
+<tr><th>Approved (1,900)</th><td>\(\mathrm{FN}=78\)</td><td>\(\mathrm{TN}=1{,}822\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Every headline measure is a ratio of these four numbers, and each answers a different question:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Measure</th><th>Formula</th><th>Value</th><th>The question it answers</th></tr></thead>
+<tbody>
+<tr><td>Accuracy</td><td>\((\mathrm{TP}+\mathrm{TN})/n\)</td><td>\(1864/2000=0.932\)</td><td>How often is the decision right?</td></tr>
+<tr><td>Accuracy, approve everyone</td><td>\((\mathrm{FP}+\mathrm{TN})/n\)</td><td>\(1880/2000=0.94\)</td><td>What does doing nothing score?</td></tr>
+<tr><td>Precision</td><td>\(\mathrm{TP}/(\mathrm{TP}+\mathrm{FP})\)</td><td>\(42/100=0.42\)</td><td>Of those declined, how many would have defaulted?</td></tr>
+<tr><td>Recall (sensitivity)</td><td>\(\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})\)</td><td>\(42/120=0.35\)</td><td>Of the defaults, how many were caught?</td></tr>
+<tr><td>Specificity</td><td>\(\mathrm{TN}/(\mathrm{TN}+\mathrm{FP})\)</td><td>\(1822/1880=0.969149\)</td><td>Of the good applicants, how many were approved?</td></tr>
+<tr><td>False-positive rate</td><td>\(\mathrm{FP}/(\mathrm{FP}+\mathrm{TN})\)</td><td>\(58/1880=0.030851\)</td><td>What share of good applicants were refused?</td></tr>
+<tr><td>\(F_1\)</td><td>\(2\mathrm{TP}/(2\mathrm{TP}+\mathrm{FP}+\mathrm{FN})\)</td><td>\(84/220=0.381818\)</td><td>Harmonic mean of precision and recall.</td></tr>
+<tr><td>Balanced accuracy</td><td>\((\text{recall}+\text{specificity})/2\)</td><td>\(0.659574\)</td><td>Accuracy if the classes were equally common.</td></tr>
+<tr><td>Lift at this threshold</td><td>precision / prevalence</td><td>\(0.42/0.06=7.0\)</td><td>How much better than random selection?</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Accuracy is the measure to distrust.</strong> The model scores 0.932 while approving everyone scores 0.94, so on accuracy the model is worse than having no model &mdash; yet it identifies defaulters at seven times the base rate, which is a real and usable signal. The arithmetic behind the paradox is that accuracy weights the 1,880 negatives 15.7 times as heavily as the 120 positives, so any measure dominated by the majority class will be dominated by getting the majority class right. The rarer the event, the worse this gets: at a 1% default rate the do-nothing rule scores 99%.</p>
+<p><strong>Precision and recall trade off, and neither is optimisable alone.</strong> Lower the threshold and more applications are declined: recall rises (more defaults caught) and precision typically falls (more good applicants caught in the net). Raise it and the reverse. The extreme cases show why a single measure fails &mdash; flagging nobody gives perfect specificity and undefined precision (the ratio \(0/0\), which is what appears in the lab table below for the approve-everyone rule), while flagging everybody gives perfect recall and precision equal to the prevalence. \(F_1\) combines the two using the harmonic rather than the arithmetic mean, which penalises imbalance between them: precision 0.9 with recall 0.1 gives an arithmetic mean of 0.5 but an \(F_1\) of 0.18. \(F_1\) still contains an implicit judgement &mdash; that precision and recall matter equally &mdash; which is rarely what the accounts say, and is why the cost-based treatment below is preferable when the costs are known.</p>
+<p><strong>Precision depends on prevalence; recall and specificity do not.</strong> This is Bayes' theorem in disguise, and it is the base-rate reasoning of <a href="../../foundation-companion/probability/lesson-03-bayes-base-rates.html">Probability lesson 3</a>. Recall and specificity are conditional on the truth, so they are properties of the classifier alone; precision is conditional on the flag, so it mixes the classifier with the population it is applied to. A screening rule with 90% sensitivity and 95% specificity has a precision of 0.5 at a 5% prevalence but 0.087 at a 0.5% prevalence. Transporting a model to a book with a different default rate changes its precision without changing anything about the model.</p>
+
+<div class="full-only">
+<h2>ROC and precision&ndash;recall curves, computed by hand</h2>
+<p>The confusion matrix describes one threshold. A curve describes all of them at once, which is what one wants when the threshold has not been fixed. Ten applicants have been scored; four defaulted (D) and six repaid (R). Two of them &mdash; one of each &mdash; received the identical score 0.60, which is included deliberately, because ties are where hand calculations and software most often disagree.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Score</th><td>0.92</td><td>0.85</td><td>0.78</td><td>0.60</td><td>0.60</td><td>0.55</td><td>0.42</td><td>0.35</td><td>0.22</td><td>0.15</td></tr></thead>
+<tbody><tr><th>Outcome</th><td>D</td><td>D</td><td>R</td><td>D</td><td>R</td><td>R</td><td>D</td><td>R</td><td>R</td><td>R</td></tr></tbody>
+</table>
+</div>
+<p>Sweep the threshold down through the distinct scores, flagging every applicant with \(\hat p\ge t\), and record the counts. With \(P=4\) positives and \(N=6\) negatives, \(\mathrm{TPR}=\mathrm{TP}/4\) and \(\mathrm{FPR}=\mathrm{FP}/6\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(t\)</th><th>TP</th><th>FP</th><th>TPR (recall)</th><th>FPR</th><th>Precision</th></tr></thead>
+<tbody>
+<tr><td>0.92</td><td>1</td><td>0</td><td>0.2500</td><td>0.0000</td><td>1.0000</td></tr>
+<tr><td>0.85</td><td>2</td><td>0</td><td>0.5000</td><td>0.0000</td><td>1.0000</td></tr>
+<tr><td>0.78</td><td>2</td><td>1</td><td>0.5000</td><td>0.1667</td><td>0.6667</td></tr>
+<tr><td>0.60</td><td>3</td><td>2</td><td>0.7500</td><td>0.3333</td><td>0.6000</td></tr>
+<tr><td>0.55</td><td>3</td><td>3</td><td>0.7500</td><td>0.5000</td><td>0.5000</td></tr>
+<tr><td>0.42</td><td>4</td><td>3</td><td>1.0000</td><td>0.5000</td><td>0.5714</td></tr>
+<tr><td>0.35</td><td>4</td><td>4</td><td>1.0000</td><td>0.6667</td><td>0.5000</td></tr>
+<tr><td>0.22</td><td>4</td><td>5</td><td>1.0000</td><td>0.8333</td><td>0.4444</td></tr>
+<tr><td>0.15</td><td>4</td><td>6</td><td>1.0000</td><td>1.0000</td><td>0.4000</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>The area, by trapezoids.</strong> The ROC curve joins \((0,0)\) to the points \((\mathrm{FPR},\mathrm{TPR})\) in order and finishes at \((1,1)\). Between consecutive points the area is a trapezoid of width \(\Delta\mathrm{FPR}\) and average height. Working left to right:</p>
+$$\underbrace{0.166667\times0.5}_{\text{to }(0.1667,0.5)}+\underbrace{0.166667\times\frac{0.5+0.75}{2}}_{\text{the tie segment}}+\underbrace{0.166667\times0.75}_{\text{to }(0.5,0.75)}+\underbrace{0.5\times1}_{\text{the flat top}}$$
+$$=0.083333+0.104167+0.125000+0.500000=0.812500 .$$
+<p>The second term is the diagonal segment created by the tie: dropping the threshold to 0.60 admits one default and one repayment simultaneously, so the curve moves up and right together instead of in a staircase.</p>
+<p><strong>The area, by counting pairs.</strong> The equivalent definition is \(\mathrm{AUC}=P\bigl(\hat p_{+}&gt;\hat p_{-}\bigr)+\tfrac12P\bigl(\hat p_{+}=\hat p_{-}\bigr)\) over independently drawn positive and negative cases. There are \(4\times6=24\) such pairs. Counting for each default how many repayments it outscores:</p>
+<ul>
+<li>0.92 beats all six &rarr; 6</li>
+<li>0.85 beats all six &rarr; 6</li>
+<li>0.60 beats 0.55, 0.35, 0.22, 0.15 (four) and ties with 0.60 (half credit) &rarr; 4.5</li>
+<li>0.42 beats 0.35, 0.22, 0.15 &rarr; 3</li>
+</ul>
+<p>The total is \(6+6+4.5+3=19.5\), so \(\mathrm{AUC}=19.5/24=0.8125\), agreeing with the trapezoid computation to the last digit. This equivalence is worth knowing for two reasons: it explains why AUC is a ranking measure and nothing else &mdash; only the order of the scores enters &mdash; and it gives the fast implementation used in the lab below, where the rank-sum formula \(\mathrm{AUC}=\bigl(\sum_{i:y_i=1}r_i-n_1(n_1+1)/2\bigr)/(n_1n_0)\) with average ranks inside tie groups computes the same quantity in \(O(n\log n)\) instead of \(O(n_1n_0)\).</p>
+<p><strong>Reading an AUC.</strong> 0.5 is random ordering, 1.0 is perfect separation, and below 0.5 means the scores are ordered backwards (reversing them would give \(1-\mathrm{AUC}\)). Values of 0.70&ndash;0.80 are typical of credit models on cross-sectional data, and any classifier on economic data reporting 0.99 should be examined for leakage before it is admired. AUC is invariant to the class balance, which makes it comparable across portfolios, and invariant to any strictly increasing transformation of the scores, which is exactly why it says nothing about whether the probabilities are correct.</p>
+<p><strong>The precision&ndash;recall curve.</strong> Plotting precision against recall from the same table gives a curve whose summary is average precision, \(\mathrm{AP}=\sum_k(R_k-R_{k-1})P_k\), the precision achieved at each new positive weighted by the recall it adds. Here the recall increases at four thresholds:</p>
+$$\mathrm{AP}=0.25(1.0)+0.25(1.0)+0.25(0.6)+0.25(0.5714)=0.25+0.25+0.15+0.142857=0.792857 .$$
+<p>Its no-skill baseline is the prevalence, \(4/10=0.4\), not 0.5 &mdash; a random ranker has precision equal to the prevalence at every depth. This is the measure to prefer when positives are rare, because it ignores the true negatives entirely and so does not flatter a model for correctly clearing thousands of obvious cases. The contrast is sharp in the lab below, where the model's AUC of 0.7722 sounds respectable while its average precision of 0.2558 against a baseline of 0.0677 tells the more useful story: among the highest-scoring applicants, roughly one in four is a genuine default rather than one in fifteen.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A lender's analytics team estimates that letting a default through costs &pound;9,000 and that declining a good applicant costs &pound;600 of foregone margin. (a) Compute the cost-minimising threshold. (b) An applicant scores \(\hat p=0.05\); should the loan be approved? (c) Another scores \(\hat p=0.08\); should it? (d) What has to be true of \(\hat p\) for either answer to be trustworthy?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(t^{*}=\dfrac{C_{\text{FP}}}{C_{\text{FP}}+C_{\text{FN}}}=\dfrac{600}{600+9000}=\dfrac{600}{9600}=0.0625\).</p>
+<p>(b) \(0.05&lt;0.0625\), so approve. Checking directly: approving costs \(0.05\times9000=\pounds450\) in expectation; declining costs \(0.95\times600=\pounds570\). Approving is cheaper by &pound;120.</p>
+<p>(c) \(0.08&gt;0.0625\), so decline. Approving costs \(0.08\times9000=\pounds720\); declining costs \(0.92\times600=\pounds552\). Declining is cheaper by &pound;168.</p>
+<p>(d) The rule compares expected costs computed <em>using the model's own probability</em>, so it is only as good as the calibration of \(\hat p\). If the model systematically states 0.08 for applicants who default 4% of the time, the decisions are wrong even though the ranking may be perfect. Ranking quality (AUC) is not sufficient here; the numbers themselves must be right, which is the subject of the calibration section.</p>
+</div></details>
+</div>
+
+<h2>Threshold choice as a decision problem</h2>
+<p>The default threshold of 0.5 is the answer to a question nobody asked: it minimises the number of misclassifications, which is the correct objective only when the two errors cost the same. In screening problems they never do. Setting up the decision properly takes three lines.</p>
+<p>Let the four outcomes carry costs \(C_{\text{TP}},C_{\text{FN}},C_{\text{FP}},C_{\text{TN}}\), and consider one applicant whose default probability is \(p\). Flagging (declining) has expected cost \(pC_{\text{TP}}+(1-p)C_{\text{FP}}\); not flagging has expected cost \(pC_{\text{FN}}+(1-p)C_{\text{TN}}\). Flag when the first is smaller:</p>
+$$pC_{\text{TP}}+(1-p)C_{\text{FP}}\ \le\ pC_{\text{FN}}+(1-p)C_{\text{TN}}.$$
+<p>Collect the \(p\) terms on one side:</p>
+$$(1-p)\bigl(C_{\text{FP}}-C_{\text{TN}}\bigr)\ \le\ p\bigl(C_{\text{FN}}-C_{\text{TP}}\bigr)\quad\Longrightarrow\quad p\ \ge\ t^{*}=\frac{C_{\text{FP}}-C_{\text{TN}}}{\bigl(C_{\text{FP}}-C_{\text{TN}}\bigr)+\bigl(C_{\text{FN}}-C_{\text{TP}}\bigr)} .$$
+<p>With the usual normalisation that correct decisions cost nothing, \(C_{\text{TP}}=C_{\text{TN}}=0\), this reduces to</p>
+$$\boxed{\ t^{*}=\frac{C_{\text{FP}}}{C_{\text{FP}}+C_{\text{FN}}}\ }$$
+<p>which depends only on the <em>ratio</em> of the two error costs, not on their level, and not at all on the prevalence &mdash; the prevalence has already done its work inside \(p\). Setting \(C_{\text{FP}}=C_{\text{FN}}\) returns \(t^{*}=0.5\), so the conventional threshold is the special case in which a missed default and a lost customer are equally bad.</p>
+<p><strong>Worked decision.</strong> A lender values a missed default at \(C_{\text{FN}}=\pounds4{,}000\) (the expected loss on a &pound;10,000 facility at 40% loss given default) and a wrongly declined applicant at \(C_{\text{FP}}=\pounds400\) (the foregone lifetime margin). Then</p>
+$$t^{*}=\frac{400}{400+4000}=\frac{400}{4400}=0.090909 .$$
+<p>Ten applicants have been scored. Compare the expected cost of approving each (\(4000p\)) with the expected cost of declining (\(400(1-p)\)):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(\hat p\)</th><td>0.01</td><td>0.02</td><td>0.04</td><td>0.06</td><td>0.08</td><td>0.11</td><td>0.15</td><td>0.22</td><td>0.35</td><td>0.55</td></tr></thead>
+<tbody>
+<tr><th>Approve: \(4000p\)</th><td>40</td><td>80</td><td>160</td><td>240</td><td>320</td><td>440</td><td>600</td><td>880</td><td>1,400</td><td>2,200</td></tr>
+<tr><th>Decline: \(400(1-p)\)</th><td>396</td><td>392</td><td>384</td><td>376</td><td>368</td><td>356</td><td>340</td><td>312</td><td>260</td><td>180</td></tr>
+<tr><th>Decision</th><td>approve</td><td>approve</td><td>approve</td><td>approve</td><td>approve</td><td>decline</td><td>decline</td><td>decline</td><td>decline</td><td>decline</td></tr>
+</tbody>
+</table>
+</div>
+<p>The switch happens between 0.08 and 0.11, straddling \(t^{*}=0.090909\) exactly as the formula requires. Totalling the chosen column gives an expected cost of</p>
+$$4000(0.01+0.02+0.04+0.06+0.08)+400\bigl[(1-0.11)+(1-0.15)+(1-0.22)+(1-0.35)+(1-0.55)\bigr]$$
+$$=4000(0.21)+400(3.62)=840+1448=\pounds2{,}288 .$$
+<p>Compare the alternatives on the same ten applicants. Thresholding at 0.5 declines only the last applicant and costs \(4000(1.04)+400(0.45)=4160+180=\pounds4{,}340\) &mdash; 90% more. Approving everyone costs \(4000(1.59)=\pounds6{,}360\); declining everyone costs \(400(8.41)=\pounds3{,}364\). The cost-based threshold beats all three, and it does so with the model held fixed: no refitting, no extra data, one division.</p>
+<p><strong>Two cautions.</strong> First, the rule uses the model's probability as though it were correct, so it inherits any calibration error &mdash; a model whose probabilities are uniformly three times too high will decline far too many applicants at any threshold derived this way. Second, costs are rarely known to the precision the formula suggests. The practical response is to compute \(t^{*}\) across a range of plausible cost ratios and see whether the decision changes: if the answer is the same for \(C_{\text{FN}}/C_{\text{FP}}\) anywhere between 6 and 15, the imprecision does not matter, and if it is not, the modelling effort belongs in the accounting rather than in the classifier.</p>
+<div class="full-only">
+<h2>Calibration: are the probabilities themselves right?</h2>
+<p>A model that ranks perfectly can still state probabilities that are wrong by any factor you like, because the area under the ROC curve depends only on the order of the scores. Apply any strictly increasing transformation \(g\) to every score &mdash; square them, take their square roots, multiply every odds by 3 &mdash; and every pairwise comparison \(\hat p_+&gt;\hat p_-\) is preserved, so the AUC is unchanged to the last decimal. Nothing about ranking constrains the level. Wherever the number itself is used in later arithmetic &mdash; expected loss, a provision, a risk-based price, a capital charge, or the threshold rule derived above &mdash; the level is what matters.</p>
+<p><strong>Definition.</strong> A score is <em>calibrated</em> if, among the cases assigned probability \(v\), the event actually occurs a proportion \(v\) of the time: \(P(Y=1\mid\hat p=v)=v\) for every \(v\) in the range of the score. In practice one cannot condition on a single value, so the scores are grouped into bins &mdash; deciles of the score are standard &mdash; and the mean forecast within each bin is compared with the observed frequency. Plotting one against the other gives the <em>reliability curve</em>; perfect calibration is the 45-degree line, a curve below it means over-prediction and a curve above it means under-prediction.</p>
+<p><strong>The Brier score.</strong> The natural single number is the mean squared error of the probability forecast,</p>
+$$\mathrm{BS}=\frac1n\sum_{i=1}^{n}\bigl(\hat p_i-y_i\bigr)^{2}\in[0,1],$$
+<p>which is a <em>proper</em> scoring rule: its expectation is minimised by reporting the true probability, so it cannot be improved by shading forecasts towards 0 or 1. Log-loss \(-\frac1n\sum_i[y_i\ln\hat p_i+(1-y_i)\ln(1-\hat p_i)]\) is the other standard proper rule and is the objective the logistic model already maximises; it punishes confident mistakes far more harshly, being unbounded as \(\hat p\to0\) for a positive case.</p>
+<p><strong>The Murphy decomposition.</strong> Group the forecasts into \(K\) bins, and write \(n_k\) for the size of bin \(k\), \(\bar p_k\) for its mean forecast, \(\bar o_k\) for its observed event rate and \(\bar o\) for the overall event rate. Then</p>
+$$\mathrm{BS}=\underbrace{\frac1n\sum_k n_k\bigl(\bar p_k-\bar o_k\bigr)^{2}}_{\text{reliability (lower is better)}}-\underbrace{\frac1n\sum_k n_k\bigl(\bar o_k-\bar o\bigr)^{2}}_{\text{resolution (higher is better)}}+\underbrace{\bar o(1-\bar o)}_{\text{uncertainty}} ,$$
+<p>exactly when the forecasts within each bin are identical, and up to a small within-bin term otherwise. The derivation of the middle piece is one line of algebra worth seeing: since \(\sum_kn_k\bar o_k/n=\bar o\) and \(\sum_kn_k\bar o_k^{2}/n=\sum_kn_k(\bar o_k-\bar o)^{2}/n+\bar o^{2}\),</p>
+$$\frac1n\sum_kn_k\,\bar o_k(1-\bar o_k)=\bar o-\Bigl[\text{resolution}+\bar o^{2}\Bigr]=\bar o(1-\bar o)-\text{resolution},$$
+<p>so the within-bin variability of the outcome supplies "uncertainty minus resolution". The three terms answer three different questions. <em>Reliability</em> asks whether the stated probabilities match the observed frequencies &mdash; a pure calibration term, zero for an honest forecaster. <em>Resolution</em> asks whether the forecaster separates cases at all &mdash; zero for someone who always quotes the base rate, and larger the more the bins differ from one another. <em>Uncertainty</em> is a property of the data, not of the model: it is the Brier score of the base-rate forecast, and no model can reduce it.</p>
+<p><strong>A three-bin example, computed fully.</strong> Thirty forecasts fall into three bins of ten. Bin 1 was assigned 0.10 and one of its ten cases was positive; bin 2 was assigned 0.30 and two were positive; bin 3 was assigned 0.60 and seven were positive.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Bin</th><th>\(n_k\)</th><th>\(\bar p_k\)</th><th>\(\bar o_k\)</th><th>\(n_k(\bar p_k-\bar o_k)^{2}\)</th><th>\(n_k(\bar o_k-\bar o)^{2}\)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>10</td><td>0.10</td><td>0.10</td><td>0.000000</td><td>0.544444</td></tr>
+<tr><td>2</td><td>10</td><td>0.30</td><td>0.20</td><td>0.100000</td><td>0.177778</td></tr>
+<tr><td>3</td><td>10</td><td>0.60</td><td>0.70</td><td>0.100000</td><td>1.344444</td></tr>
+</tbody>
+</table>
+</div>
+<p>The overall rate is \(\bar o=(1+2+7)/30=10/30=0.333333\). Therefore reliability \(=0.200000/30=0.006667\), resolution \(=2.066667/30=0.068889\), uncertainty \(=0.333333\times0.666667=0.222222\), and</p>
+$$\mathrm{BS}=0.006667-0.068889+0.222222=0.160000 .$$
+<p>Checking directly from the definition: bin 1 contributes \(1(0.1-1)^{2}+9(0.1)^{2}=0.81+0.09=0.90\); bin 2 contributes \(2(0.3-1)^{2}+8(0.3)^{2}=0.98+0.72=1.70\); bin 3 contributes \(7(0.6-1)^{2}+3(0.6)^{2}=1.12+1.08=2.20\). The total is \(4.80/30=0.160000\), matching the decomposition exactly. Note what the numbers say: the reliability term is small (this forecaster is nearly honest) and most of the improvement over the uncertainty of 0.222222 comes from resolution &mdash; the forecaster distinguishes cases. A perfectly calibrated forecaster who always quotes 0.333333 would have reliability 0 and resolution 0 and score exactly the uncertainty, 0.222222.</p>
+<p><strong>Why a well-ranked model can be badly calibrated: the case-control mechanism.</strong> The commonest cause in credit and fraud work is deliberate. Defaults are rare, so modellers over-sample them: keep all the defaults and one in three of the non-defaults. Write \(S=1\) for inclusion in the sample and suppose the sampling depends on the label alone, with \(P(S=1\mid Y=1)=\tau_1\) and \(P(S=1\mid Y=0)=\tau_0\). By Bayes' theorem,</p>
+$$\frac{P(Y=1\mid x,S=1)}{P(Y=0\mid x,S=1)}=\frac{P(S=1\mid Y=1)\,P(Y=1\mid x)}{P(S=1\mid Y=0)\,P(Y=0\mid x)}=\frac{\tau_1}{\tau_0}\cdot\frac{P(Y=1\mid x)}{P(Y=0\mid x)} .$$
+<p>Taking logarithms, the sampled log-odds equal the population log-odds plus the constant \(\ln(\tau_1/\tau_0)\). <em>Only the intercept changes</em>: every slope, and therefore every odds ratio, is estimated consistently from the biased sample &mdash; the property that makes case-control designs usable at all. The repair is to subtract \(\ln(\tau_1/\tau_0)\) from the fitted intercept, or equivalently to divide every fitted odds by \(\tau_1/\tau_0\). Keeping one non-default in three gives \(\tau_1/\tau_0=3\) and a shift of \(\ln3=1.098612\); the lab below performs exactly this experiment and recovers a shift of \(1.0979\) against the theoretical \(1.0986\), with the slopes moving by at most \(0.06\).</p>
+<p>An uncorrected model of this kind is the textbook case of good ranking with bad probabilities. Multiplying every odds by 3 leaves every pairwise ordering intact, so the AUC is unchanged at \(0.772237\) to six decimal places, while the Brier score rises from \(0.056708\) to \(0.070315\) and the reliability term rises from \(0.000060\) to \(0.013662\) &mdash; a 228-fold deterioration in exactly the component that measures honesty, with no change whatever in the component that measures discrimination. Applied to the threshold rule, the same model would decline applicants whose true default probability is one third of what the model claims.</p>
+<p><strong>Recalibration.</strong> Where the miscalibration is not a known sampling design, two standard repairs exist. <em>Platt scaling</em> fits a one-variable logistic regression of the outcome on the model's log-odds using a held-out set, \(P(Y=1\mid\hat\eta)=\sigma(a+b\hat\eta)\), and is appropriate when the distortion is smooth; a well-calibrated model returns \(a=0,b=1\). <em>Isotonic regression</em> fits the best non-decreasing step function from score to probability, which is more flexible and more prone to overfitting on small validation sets. Both are monotone, so neither changes the AUC by construction: recalibration improves the probabilities and never the ranking.</p>
+</div>
+
+<div class="full-only">
+<h2>Applied EFDS example &mdash; screening a credit portfolio end to end</h2>
+<p>The blocks below are one continuous script; each depends on the one before, and every figure quoted in this lesson was produced by running them in this order. The setting is a consumer lender with 6,000 historical applications for training and 6,000 for testing. Four characteristics are recorded: debt service as a percentage of income, revolving utilisation, months in the current job and the count of prior delinquencies. The truth is a logistic model, so the best attainable performance is known in advance &mdash; a luxury real data never gives and the reason for simulating here. Debt service and utilisation are built to correlate at 0.5, as they do in practice; the realised sample correlation in the training data is 0.4929, the small shortfall coming from the clipping of utilisation to \([0.01,0.99]\).</p>
+<pre><code>import numpy as np
+rng = np.random.default_rng(20260804)
+
+n_tr = n_te = 6000
+def applicants(m):
+    z = rng.normal(size=(m, 3))
+    z[:, 1] = 0.5 * z[:, 0] + np.sqrt(0.75) * z[:, 1]        # dti and utilisation correlate
+    dti  = 20 + 8 * z[:, 0]                                  # debt service to income, per cent
+    util = np.clip(0.35 + 0.22 * z[:, 1], 0.01, 0.99)        # revolving utilisation
+    ten  = np.clip(np.exp(3.2 + 0.6 * z[:, 2]), 1, None)     # months in current job
+    delq = rng.poisson(0.25, size=m)                         # prior delinquencies
+    return np.column_stack([dti, util, ten, delq])
+
+beta_true = np.array([-5.40, 0.07, 3.00, -0.012, 0.85])      # intercept, then four slopes
+def outcomes(F):
+    p = 1 / (1 + np.exp(-(beta_true[0] + F @ beta_true[1:])))
+    return (rng.random(len(F)) &lt; p).astype(float), p
+
+Ftr = applicants(n_tr); ytr, ptr_true = outcomes(Ftr)
+Fte = applicants(n_te); yte, pte_true = outcomes(Fte)
+print(f&quot;train default rate {ytr.mean():.4f} ({int(ytr.sum())} defaults);  &quot;
+      f&quot;test default rate {yte.mean():.4f} ({int(yte.sum())} defaults)&quot;)
+print(f&quot;true default probability on test: min {pte_true.min():.4f}  &quot;
+      f&quot;median {np.median(pte_true):.4f}  max {pte_true.max():.4f}&quot;)
+
+mu, sd = Ftr.mean(0), Ftr.std(0)                             # training statistics only
+Xtr = np.column_stack([np.ones(n_tr), (Ftr - mu) / sd])
+Xte = np.column_stack([np.ones(n_te), (Fte - mu) / sd])
+
+def irls(X, y, tol=1e-10, maxit=25):
+    b = np.zeros(X.shape[1])
+    for it in range(1, maxit + 1):
+        eta = X @ b
+        p = 1 / (1 + np.exp(-eta))
+        g = X.T @ (y - p)                                    # score vector
+        H = X.T @ (X * (p * (1 - p))[:, None])               # observed information
+        step = np.linalg.solve(H, g)
+        print(f&quot;  iter {it:2d}  log-likelihood {np.sum(y*eta - np.logaddexp(0,eta)):12.6f}&quot;
+              f&quot;   max|score| {np.abs(g).max():10.6f}   ||step|| {np.linalg.norm(step):.3e}&quot;)
+        b = b + step
+        if np.linalg.norm(step) &lt; tol:
+            break
+    return b, np.linalg.inv(H)
+
+print(&quot;\nNewton / IRLS on the standardised design (start at beta = 0):&quot;)
+bhat, cov = irls(Xtr, ytr)
+se = np.sqrt(np.diag(cov))
+names = [&quot;intercept&quot;, &quot;dti&quot;, &quot;utilisation&quot;, &quot;tenure&quot;, &quot;delinquencies&quot;]
+print(f&quot;\n{&#x27;coefficient&#x27;:&lt;15}{&#x27;estimate&#x27;:&gt;10}{&#x27;se&#x27;:&gt;9}{&#x27;z&#x27;:&gt;8}{&#x27;odds ratio&#x27;:&gt;12}&quot;)
+for nm, b_, s_ in zip(names, bhat, se):
+    print(f&quot;{nm:&lt;15}{b_:&gt;10.4f}{s_:&gt;9.4f}{b_/s_:&gt;8.2f}{np.exp(b_):&gt;12.4f}&quot;)</code></pre>
+<pre class="expected-output">train default rate 0.0678 (407 defaults);  test default rate 0.0677 (406 defaults)
+true default probability on test: min 0.0008  median 0.0427  max 0.8724
+
+Newton / IRLS on the standardised design (start at beta = 0):
+  iter  1  log-likelihood -4158.883083   max|score| 2593.000000   ||step|| 1.745e+00
+  iter  2  log-likelihood -1598.811937   max|score| 518.017276   ||step|| 8.070e-01
+  iter  3  log-likelihood -1320.318891   max|score| 141.425324   ||step|| 5.618e-01
+  iter  4  log-likelihood -1262.015937   max|score|  35.345912   ||step|| 2.388e-01
+  iter  5  log-likelihood -1256.559138   max|score|   3.996385   ||step|| 3.138e-02
+  iter  6  log-likelihood -1256.488210   max|score|   0.059140   ||step|| 4.613e-04
+  iter  7  log-likelihood -1256.488195   max|score|   0.000013   ||step|| 9.768e-08
+  iter  8  log-likelihood -1256.488195   max|score|   0.000000   ||step|| 4.615e-15
+
+coefficient      estimate       se       z  odds ratio
+intercept         -3.1780   0.0754  -42.13      0.0417
+dti                0.6425   0.0647    9.94      1.9011
+utilisation        0.6403   0.0619   10.35      1.8971
+tenure            -0.1356   0.0597   -2.27      0.8732
+delinquencies      0.3699   0.0442    8.36      1.4476</pre>
+<p>The portfolio defaults at 6.78% in training and 6.77% in testing, and the true default probability ranges from 0.0008 to 0.8724 &mdash; a wide spread, so there is genuine signal to find. Newton&ndash;Raphson starting from \(\beta=0\) has a log-likelihood of \(-4158.883083\), which is \(6000\ln\frac12\) exactly, and reaches the maximum \(-1256.488195\) in eight iterations. Watch the quadratic convergence in the score column: the maximum absolute score falls \(2593\to518\to141\to35.3\to4.0\to0.059\to0.000013\to0\), roughly squaring the accuracy each time once it is close. This is the practical reason Newton is preferred to gradient ascent for problems of this size.</p>
+<p>The coefficients are on the standardised scale, so each is the change in log-odds for a one-standard-deviation change in that characteristic, and \(e^{\beta}\) is the corresponding odds ratio. A one-standard-deviation rise in debt service multiplies the odds of default by 1.9011; the same rise in utilisation multiplies them by 1.8971; an extra standard deviation of job tenure multiplies them by 0.8732, that is, cuts them by 12.7%. The \(z\) statistics show that tenure is the weakest of the four at \(-2.27\) and the others are decisive. The intercept, \(-3.1780\), gives \(\sigma(-3.1780)=0.0400\), the fitted default probability of an applicant who is average on every characteristic. That is below the portfolio rate of 6.78% because the relation between the characteristics and the probability is convex over most of this range, so the average probability exceeds the probability at the average.</p>
+<pre><code>pte = 1 / (1 + np.exp(-(Xte @ bhat)))
+
+def confusion(y, p, t):
+    d = p &gt;= t
+    return (int((d &amp; (y == 1)).sum()), int((~d &amp; (y == 1)).sum()),
+            int((d &amp; (y == 0)).sum()), int((~d &amp; (y == 0)).sum()))
+
+def auc_rank(y, s):
+    order = np.argsort(s, kind=&quot;mergesort&quot;); srt = s[order]
+    ranks = np.empty(len(s)); i = 0
+    while i &lt; len(s):
+        j = i
+        while j + 1 &lt; len(s) and srt[j + 1] == srt[i]:
+            j += 1
+        ranks[order[i:j + 1]] = (i + j) / 2 + 1               # average rank inside a tie group
+        i = j + 1
+    n1 = (y == 1).sum(); n0 = (y == 0).sum()
+    return (ranks[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)
+
+def avg_precision(y, s):
+    o = np.argsort(-s, kind=&quot;mergesort&quot;); ys = y[o]
+    tp = np.cumsum(ys); prec = tp / np.arange(1, len(ys) + 1); rec = tp / ys.sum()
+    return float(np.sum(np.diff(np.concatenate([[0.0], rec])) * prec))
+
+def report(tag, y, p, t):
+    TP, FN, FP, TN = confusion(y, p, t)
+    acc = (TP + TN) / len(y)
+    prec = TP / (TP + FP) if TP + FP else float(&quot;nan&quot;)
+    rec = TP / (TP + FN)
+    f1 = 2 * prec * rec / (prec + rec) if TP else 0.0
+    print(f&quot;{tag:&lt;22}{t:&gt;7.4f}{TP:&gt;6d}{FN:&gt;6d}{FP:&gt;6d}{TN:&gt;7d}{acc:&gt;10.4f}&quot;
+          f&quot;{prec:&gt;11.4f}{rec:&gt;9.4f}{f1:&gt;8.4f}&quot;)
+
+print(f&quot;\n{&#x27;rule&#x27;:&lt;22}{&#x27;thresh&#x27;:&gt;7}{&#x27;TP&#x27;:&gt;6}{&#x27;FN&#x27;:&gt;6}{&#x27;FP&#x27;:&gt;6}{&#x27;TN&#x27;:&gt;7}&quot;
+      f&quot;{&#x27;accuracy&#x27;:&gt;10}{&#x27;precision&#x27;:&gt;11}{&#x27;recall&#x27;:&gt;9}{&#x27;F1&#x27;:&gt;8}&quot;)
+report(&quot;logistic&quot;, yte, pte, 0.5)
+report(&quot;logistic&quot;, yte, pte, 0.20)
+report(&quot;logistic&quot;, yte, pte, 0.0909)
+report(&quot;approve everyone&quot;, yte, np.zeros(n_te), 0.5)
+print(f&quot;\nROC-AUC             {auc_rank(yte, pte):.4f}   (AUC of the TRUE &quot;
+      f&quot;probabilities {auc_rank(yte, pte_true):.4f})&quot;)
+print(f&quot;average precision   {avg_precision(yte, pte):.4f}   &quot;
+      f&quot;(baseline = prevalence {yte.mean():.4f})&quot;)
+print(f&quot;Brier score         {np.mean((pte - yte) ** 2):.6f}   &quot;
+      f&quot;(base-rate forecast {np.mean((ytr.mean() - yte) ** 2):.6f})&quot;)</code></pre>
+<pre class="expected-output">rule                   thresh    TP    FN    FP     TN  accuracy  precision   recall      F1
+logistic               0.5000    12   394    11   5583    0.9325     0.5217   0.0296  0.0559
+logistic               0.2000   123   283   270   5324    0.9078     0.3130   0.3030  0.3079
+logistic               0.0909   240   166  1130   4464    0.7840     0.1752   0.5911  0.2703
+approve everyone       0.5000     0   406     0   5594    0.9323        nan   0.0000  0.0000
+
+ROC-AUC             0.7722   (AUC of the TRUE probabilities 0.7733)
+average precision   0.2558   (baseline = prevalence 0.0677)
+Brier score         0.056708   (base-rate forecast 0.063088)</pre>
+<p>This is the table the lesson exists for. At the conventional threshold of 0.5 the model declines 23 applicants of 6,000, catches 12 of the 406 defaults, and records an accuracy of 0.9325. The rule that approves everyone records 0.9323. On accuracy, months of work have bought two hundredths of a percentage point; on recall, the model finds 2.96% of what it was built to find. Note also the <code>nan</code> in the approve-everyone row: precision is \(0/0\) when nothing is flagged, undefined rather than zero, which is a reminder that these ratios are not always defined at the extremes of the threshold range.</p>
+<p>Moving the threshold to 0.20 changes the picture: recall rises to 0.3030 and precision falls to 0.3130, with accuracy sliding to 0.9078 &mdash; the accuracy figure moves in the opposite direction to the usefulness of the model. At the cost-implied threshold of 0.0909, recall reaches 0.5911 at a precision of 0.1752, and accuracy falls to 0.7840. A manager who judged this project on accuracy alone would reject the version that makes money.</p>
+<p>The ranking measures tell the honest story. The AUC of 0.7722 sits within 0.0011 of the AUC of the true probabilities, 0.7733, which is the ceiling any model could reach on this data: the estimation has extracted essentially all of the available signal, and the remaining error is the irreducible noise of <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a> rather than a deficiency of the model. Average precision is 0.2558 against a prevalence baseline of 0.0677, so the model is close to four times better than random at the top of the list. The Brier score of 0.056708 beats the base-rate forecast's 0.063088 &mdash; a modest-looking improvement that the decomposition below breaks apart.</p>
+<pre><code>Ztr = (Ftr - mu) / sd; Zte = (Fte - mu) / sd
+d2 = ((Zte[:, None, :] - Ztr[None, :, :]) ** 2).sum(-1)      # 6000 x 6000 distances
+nn = np.argsort(d2, axis=1, kind=&quot;mergesort&quot;)
+print(f&quot;\n{&#x27;model&#x27;:&lt;18}{&#x27;AUC&#x27;:&gt;8}{&#x27;Brier&#x27;:&gt;10}{&#x27;acc@0.5&#x27;:&gt;10}{&#x27;recall@t*&#x27;:&gt;11}&quot;)
+print(f&quot;{&#x27;logistic&#x27;:&lt;18}{auc_rank(yte, pte):&gt;8.4f}{np.mean((pte-yte)**2):&gt;10.6f}&quot;
+      f&quot;{(confusion(yte,pte,0.5)[0]+confusion(yte,pte,0.5)[3])/n_te:&gt;10.4f}&quot;
+      f&quot;{confusion(yte,pte,0.0909)[0]/yte.sum():&gt;11.4f}&quot;)
+for k in (1, 25, 200):
+    pk = ytr[nn[:, :k]].mean(1)
+    TP, FN, FP, TN = confusion(yte, pk, 0.5)
+    print(f&quot;{&#x27;kNN, k=&#x27; + str(k):&lt;18}{auc_rank(yte, pk):&gt;8.4f}{np.mean((pk-yte)**2):&gt;10.6f}&quot;
+          f&quot;{(TP+TN)/n_te:&gt;10.4f}{confusion(yte,pk,0.0909)[0]/yte.sum():&gt;11.4f}&quot;)</code></pre>
+<pre class="expected-output">model                  AUC     Brier   acc@0.5  recall@t*
+logistic            0.7722  0.056708    0.9325     0.5911
+kNN, k=1            0.5485  0.109333    0.8907     0.1527
+kNN, k=25           0.7107  0.059881    0.9318     0.4877
+kNN, k=200          0.7555  0.058383    0.9323     0.5567</pre>
+<p>The non-parametric comparison is instructive. With \(k=1\) the neighbours' labels are copied wholesale, and since the outcome is intrinsically noisy, that is a copy of noise: the AUC of 0.5485 is barely better than a coin, and the Brier score of 0.109333 is over 1.7 times the base-rate forecast's 0.063088, because a prediction of exactly 0 or exactly 1 for every applicant is punished heavily whenever it is wrong. Raising \(k\) to 25 and then 200 averages the noise away and lifts the AUC to 0.7107 and 0.7555, approaching but not reaching the logistic model's 0.7722. This is the bias&ndash;variance dial of <a href="lesson-01-learning-problem-bias-variance.html">lesson 1</a> operating on a classifier, and it also shows the cost of assuming nothing: with only four features the parametric model, whose assumed shape happens to be correct here, does better at every \(k\). Note too that all four models have almost identical accuracy at 0.5 &mdash; between 0.8907 and 0.9325 &mdash; while their AUCs range from 0.5485 to 0.7722. Accuracy at a fixed threshold cannot distinguish a useful model from a useless one under imbalance.</p>
+<pre><code>C_FN, C_FP = 4000.0, 400.0
+t_star = C_FP / (C_FP + C_FN)
+print(f&quot;\ncost-optimal threshold t* = {C_FP:.0f}/({C_FP:.0f}+{C_FN:.0f}) = {t_star:.6f}&quot;)
+print(f&quot;{&#x27;threshold&#x27;:&gt;10}{&#x27;approved&#x27;:&gt;10}{&#x27;defaults let in&#x27;:&gt;17}{&#x27;good rejected&#x27;:&gt;15}&quot;
+      f&quot;{&#x27;total cost&#x27;:&gt;13}{&#x27;cost/applicant&#x27;:&gt;16}&quot;)
+grid = [0.5, 0.30, 0.20, 0.15, 0.12, t_star, 0.07, 0.05, 0.03, 0.01]
+for t in grid:
+    TP, FN, FP, TN = confusion(yte, pte, t)
+    cost = C_FN * FN + C_FP * FP
+    print(f&quot;{t:&gt;10.6f}{FN + TN:&gt;10d}{FN:&gt;17d}{FP:&gt;15d}{cost:&gt;13.0f}{cost / n_te:&gt;16.4f}&quot;)
+ts = np.unique(np.round(pte, 4))
+costs = np.array([C_FN * confusion(yte, pte, t)[1] + C_FP * confusion(yte, pte, t)[2] for t in ts])
+print(f&quot;empirical minimum on the test set: threshold {ts[costs.argmin()]:.4f}, &quot;
+      f&quot;cost {costs.min():.0f}&quot;)
+print(f&quot;cost at t = 0.5   {C_FN*confusion(yte,pte,0.5)[1] + C_FP*confusion(yte,pte,0.5)[2]:.0f}&quot;)
+print(f&quot;cost at t = t*    {C_FN*confusion(yte,pte,t_star)[1] + C_FP*confusion(yte,pte,t_star)[2]:.0f}&quot;)
+print(f&quot;cost, approve all {C_FN*yte.sum():.0f};  cost, reject all {C_FP*(n_te-yte.sum()):.0f}&quot;)</code></pre>
+<pre class="expected-output">cost-optimal threshold t* = 400/(400+4000) = 0.090909
+ threshold  approved  defaults let in  good rejected   total cost  cost/applicant
+  0.500000      5977              394             11      1580400        263.4000
+  0.300000      5842              335             87      1374800        229.1333
+  0.200000      5607              283            270      1240000        206.6667
+  0.150000      5340              250            504      1201600        200.2667
+  0.120000      5037              209            766      1142400        190.4000
+  0.090909      4630              166           1130      1116000        186.0000
+  0.070000      4156              121           1559      1107600        184.6000
+  0.050000      3517               89           2166      1222400        203.7333
+  0.030000      2468               51           3177      1474800        245.8000
+  0.010000       698                8           4904      1993600        332.2667
+empirical minimum on the test set: threshold 0.0824, cost 1084000
+cost at t = 0.5   1580400
+cost at t = t*    1116000
+cost, approve all 1624000;  cost, reject all 2237600</pre>
+<p>The cost table is the payoff. At the conventional 0.5 the portfolio loses &pound;1,580,400, almost all of it from the 394 defaults let through. At the cost-implied \(t^{*}=0.090909\) the loss falls to &pound;1,116,000, a saving of &pound;464,400 or 29.4%, achieved by changing one number. The composition changes completely: 166 defaults let through instead of 394, at the price of 1,130 good applicants refused instead of 11.</p>
+<p>Two honest qualifications belong with that result. First, the empirical minimum on this test set is at a threshold of 0.0824 with a cost of &pound;1,084,000, not at \(t^{*}\) &mdash; the realised cost curve is a noisy function of the sample, the difference of &pound;32,000 is 2.9%, and choosing the threshold by minimising realised cost on the test set is the same selection error that <a href="lesson-02-penalised-regression-cv.html">lesson 2</a> analysed for the cross-validation minimum. The theoretical \(t^{*}\) is the right rule; the empirical minimiser is an over-fitted echo of it. Second, the curve is flat: every threshold between 0.07 and 0.12 costs within 5.4% of the best figure found anywhere on the grid, and \(t^{*}\) itself within 3.0%, which is reassuring, because the cost inputs are themselves estimates. Note finally that approving everyone costs &pound;1,624,000 and declining everyone &pound;2,237,600, so the value added by the whole exercise, model and threshold together, is &pound;508,000 against the better of the two do-nothing policies.</p>
+<pre><code>def reliability(y, p, K=10):
+    edges = np.quantile(p, np.linspace(0, 1, K + 1)); edges[0] -= 1e-12
+    idx = np.clip(np.searchsorted(edges, p, side=&quot;left&quot;) - 1, 0, K - 1)
+    print(f&quot;{&#x27;bin&#x27;:&gt;4}{&#x27;n&#x27;:&gt;7}{&#x27;mean forecast&#x27;:&gt;16}{&#x27;observed rate&#x27;:&gt;16}{&#x27;gap&#x27;:&gt;10}&quot;)
+    rel = res = 0.0; obar = y.mean()
+    for k in range(K):
+        m = idx == k
+        pk, ok, nk = p[m].mean(), y[m].mean(), int(m.sum())
+        rel += nk * (pk - ok) ** 2; res += nk * (ok - obar) ** 2
+        print(f&quot;{k+1:&gt;4}{nk:&gt;7d}{pk:&gt;16.4f}{ok:&gt;16.4f}{pk-ok:&gt;+10.4f}&quot;)
+    rel /= len(y); res /= len(y); unc = obar * (1 - obar)
+    bs = np.mean((p - y) ** 2)
+    print(f&quot;Brier {bs:.6f} = reliability {rel:.6f} - resolution {res:.6f} + uncertainty &quot;
+          f&quot;{unc:.6f} + within-bin term {bs - (rel - res + unc):+.6f}&quot;)
+    return bs
+
+print(&quot;\nCalibration of the logistic model on the test set:&quot;)
+reliability(yte, pte)
+odds = pte / (1 - pte); p_bad = 3 * odds / (1 + 3 * odds)     # multiply every odds by 3
+print(&quot;\nSame model after multiplying every odds by 3 (an uncorrected balanced sample):&quot;)
+reliability(yte, p_bad)
+print(f&quot;AUC before {auc_rank(yte, pte):.6f}   AUC after {auc_rank(yte, p_bad):.6f}   &quot;
+      f&quot;Spearman-identical: {np.array_equal(np.argsort(pte), np.argsort(p_bad))}&quot;)</code></pre>
+<pre class="expected-output">Calibration of the logistic model on the test set:
+ bin      n   mean forecast   observed rate       gap
+   1    600          0.0060          0.0100   -0.0040
+   2    600          0.0121          0.0150   -0.0029
+   3    600          0.0183          0.0233   -0.0050
+   4    600          0.0253          0.0333   -0.0080
+   5    600          0.0334          0.0350   -0.0016
+   6    600          0.0450          0.0350   +0.0100
+   7    600          0.0613          0.0533   +0.0080
+   8    600          0.0853          0.0917   -0.0064
+   9    600          0.1269          0.1317   -0.0047
+  10    600          0.2643          0.2483   +0.0159
+Brier 0.056708 = reliability 0.000060 - resolution 0.004890 + uncertainty 0.063088 + within-bin term -0.001550
+
+Same model after multiplying every odds by 3 (an uncorrected balanced sample):
+ bin      n   mean forecast   observed rate       gap
+   1    600          0.0177          0.0100   +0.0077
+   2    600          0.0355          0.0150   +0.0205
+   3    600          0.0529          0.0233   +0.0296
+   4    600          0.0723          0.0333   +0.0389
+   5    600          0.0940          0.0350   +0.0590
+   6    600          0.1239          0.0350   +0.0889
+   7    600          0.1637          0.0533   +0.1104
+   8    600          0.2183          0.0917   +0.1267
+   9    600          0.3029          0.1317   +0.1712
+  10    600          0.5029          0.2483   +0.2546
+Brier 0.070315 = reliability 0.013662 - resolution 0.004890 + uncertainty 0.063088 + within-bin term -0.001546
+AUC before 0.772237   AUC after 0.772237   Spearman-identical: True</pre>
+<p>The reliability table shows a well-calibrated model: across ten deciles of predicted risk the largest gap between the mean forecast and the observed rate is 0.0159, in the top decile where 0.2643 was predicted and 0.2483 occurred. The decomposition puts numbers on the three questions. Reliability is 0.000060, essentially zero, so the probabilities are honest. Resolution is 0.004890, which is what the model earns by separating a bottom decile that defaults at 1.0% from a top decile that defaults at 24.8%. Uncertainty is 0.063088, the Brier score of quoting the base rate to everyone, and no model can beat that except through resolution. The within-bin term of \(-0.001550\) is the residual left when forecasts inside a bin are not identical.</p>
+<p>The second table is the same model with every odds multiplied by 3. Every ordering is preserved, so the AUC is unchanged at 0.772237 &mdash; identical to six decimal places, as the invariance argument requires. The reliability term rises from 0.000060 to 0.013662 and the Brier score from 0.056708 to 0.070315, now <em>worse</em> than quoting the base rate to everyone. The gaps in the table are all positive and grow with the score, reaching \(+0.2546\) in the top decile, where the model claims 0.5029 against an observed 0.2483. A ranking measure would report this model as unchanged; a lender using it would price and provision at roughly double the true risk.</p>
+<pre><code>rng2 = np.random.default_rng(7)
+i1 = np.where(ytr == 1)[0]; i0 = np.where(ytr == 0)[0]
+keep = np.concatenate([i1, rng2.choice(i0, size=len(i0) // 3, replace=False)])   # keep 1 in 3
+b_cc = np.zeros(Xtr.shape[1])
+for _ in range(30):
+    p = 1 / (1 + np.exp(-(Xtr[keep] @ b_cc)))
+    b_cc = b_cc + np.linalg.solve(Xtr[keep].T @ (Xtr[keep] * (p * (1 - p))[:, None]),
+                                  Xtr[keep].T @ (ytr[keep] - p))
+print(f&quot;\ndefault rate in the case-control sample = {ytr[keep].mean():.4f}&quot;)
+print(f&quot;{&#x27;coefficient&#x27;:&lt;15}{&#x27;full sample&#x27;:&gt;13}{&#x27;case-control&#x27;:&gt;14}{&#x27;difference&#x27;:&gt;12}&quot;)
+for nm, a_, c_ in zip(names, bhat, b_cc):
+    print(f&quot;{nm:&lt;15}{a_:&gt;13.4f}{c_:&gt;14.4f}{c_ - a_:&gt;+12.4f}&quot;)
+print(f&quot;theoretical intercept shift = ln(3) = {np.log(3):.4f}&quot;)</code></pre>
+<pre class="expected-output">default rate in the case-control sample = 0.1792
+coefficient      full sample  case-control  difference
+intercept            -3.1780       -2.0801     +1.0979
+dti                   0.6425        0.5872     -0.0553
+utilisation           0.6403        0.6556     +0.0153
+tenure               -0.1356       -0.1177     +0.0179
+delinquencies         0.3699        0.3541     -0.0159
+theoretical intercept shift = ln(3) = 1.0986</pre>
+<p>This block explains where such a distortion comes from in practice. All 407 defaults are kept along with one non-default in three, producing a training sample that defaults at 17.92% rather than 6.78%; the model is refitted on it without correction. Every slope survives &mdash; the largest change is 0.0553 on debt service, within one standard error &mdash; while the intercept moves from \(-3.1780\) to \(-2.0801\), a shift of \(+1.0979\) against the theoretical \(\ln3=1.0986\). The case-control result is not an approximation to be checked; it is an algebraic identity, and the tiny discrepancy here is sampling variation in the retained subsample. An analyst who over-samples defaults and forgets the correction ships a model with correct rankings, correct odds ratios and probabilities inflated by a known factor of three.</p>
+<h3>Debugging task</h3>
+<p>A colleague reviews the work and reports that the model is worthless: they computed the area under the ROC curve and obtained 0.5138, barely better than a coin. Their two lines are below. This is a <strong>debugging task</strong>: identify the fault before opening the solution, and predict what value the faulty code would return for <em>any</em> classifier whose confusion matrix at 0.5 is the one printed above.</p>
+<pre><code># broken: the reader is asked to find the fault before reading the solution
+decisions = (pte &gt;= 0.5).astype(float)
+print(auc_rank(yte, decisions))</code></pre>
+<details class="solution"><summary>Model answer</summary>
+<div>
+<p>The fault is that <code>auc_rank</code> has been handed the <em>decisions</em> rather than the <em>scores</em>. Thresholding destroys the ranking information the measure is built from: after the conversion there are only two distinct values, so all 5,977 applicants with a score below 0.5 are tied with one another and all 23 at or above it are tied too, and the tie rule awards half credit to every one of those comparisons.</p>
+<p>The value returned is not arbitrary. With hard 0/1 predictions, the pairs split into three groups: a positive predicted 1 against a negative predicted 0 (concordant, credit 1), a positive predicted 0 against a negative predicted 1 (discordant, credit 0), and every remaining pair (tied, credit \(\tfrac12\)). Writing \(a=\mathrm{TPR}\) and \(b=\mathrm{FPR}\), the fraction of pairs in the first group is \(a(1-b)\), in the second \((1-a)b\), and the rest \(1-a(1-b)-(1-a)b\) are ties, so</p>
+$$\mathrm{AUC}_{\text{hard}}=a(1-b)+\tfrac12\bigl[1-a(1-b)-(1-a)b\bigr]=\frac{1+a-b}{2}=\frac{\mathrm{TPR}+(1-\mathrm{FPR})}{2}=\frac{\text{sensitivity}+\text{specificity}}{2},$$
+<p>which is balanced accuracy, not the area under the curve. Running the diagnostic confirms it:</p>
+<pre><code>hard = (pte &gt;= 0.5).astype(float)
+print(f"AUC computed from the 0/1 decisions   = {auc_rank(yte, hard):.6f}")
+TP, FN, FP, TN = confusion(yte, pte, 0.5)
+print(f"(sensitivity + specificity) / 2        = "
+      f"{(TP/(TP+FN) + TN/(TN+FP))/2:.6f}")
+print(f"AUC computed from the probabilities    = {auc_rank(yte, pte):.6f}")</code></pre>
+<pre class="expected-output">AUC computed from the 0/1 decisions   = 0.513795
+(sensitivity + specificity) / 2        = 0.513795
+AUC computed from the probabilities    = 0.772237</pre>
+<p>The two agree to six decimal places, and the correct figure is 0.772237. The fix is to pass <code>pte</code>. The general lesson is that ROC-AUC, average precision and the Brier score are all functions of the <em>scores</em>; only the confusion-matrix measures are functions of the decisions. Handing a thresholded vector to a ranking measure silently reports balanced accuracy under another name, which in an imbalanced problem sits close to 0.5 and invites the conclusion that the model has no signal.</p>
+</div>
+</details>
+</div>
+
+<h2>Python: a runnable experiment</h2>
+<p>The runner below uses the standard library alone and reproduces the six-borrower fit computed by hand earlier in this lesson, printing the log-likelihood and both components of the score at every Newton step. Run it unchanged to reproduce the by-hand numbers exactly (\(\beta_1\): \(0\to0.571429\to0.713509\to0.732187\to0.732488\)), then change the third label from 1 to 0 &mdash; which makes the two classes perfectly separated by \(x&lt;0\) versus \(x&gt;0\) &mdash; and watch \(\beta_1\) grow without bound while the log-likelihood creeps towards zero. That is complete separation, and seeing it once is the fastest way to recognise it in a real fit.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="22">import math
+x = [-3, -2, -1, 1, 2, 3]          # leverage minus 3
+y = [0, 0, 1, 0, 1, 1]             # 1 = defaulted; try changing the third label to 0
+
+def fit(x, y, iters=8):
+    b0, b1 = 0.0, 0.0
+    print(" it        b0        b1   log-lik   score_0   score_1")
+    for it in range(iters + 1):
+        p = [1 / (1 + math.exp(-(b0 + b1 * xi))) for xi in x]
+        ll = sum(yi * math.log(pi) + (1 - yi) * math.log(1 - pi) for yi, pi in zip(y, p))
+        s0 = sum(yi - pi for yi, pi in zip(y, p))
+        s1 = sum(xi * (yi - pi) for xi, yi, pi in zip(x, y, p))
+        print(f"{it:3d}{b0:10.6f}{b1:10.6f}{ll:10.6f}{s0:10.6f}{s1:10.6f}")
+        w  = [pi * (1 - pi) for pi in p]
+        a  = sum(w)                                   # information matrix entries
+        bb = sum(xi * wi for xi, wi in zip(x, w))
+        c  = sum(xi * xi * wi for xi, wi in zip(x, w))
+        det = a * c - bb * bb
+        if det == 0:
+            break
+        b0 += ( c * s0 - bb * s1) / det               # Newton step = I^-1 score
+        b1 += (-bb * s0 +  a * s1) / det
+    return b0, b1
+
+b0, b1 = fit(x, y)
+print(f"odds ratio per unit of leverage = exp({b1:.6f}) = {math.exp(b1):.6f}")
+for xi in x:
+    print(f"leverage {xi + 3}: fitted P(default) = {1/(1+math.exp(-(b0+b1*xi))):.6f}")</textarea>
+<button class="btn small" data-run>Run &#9656;</button>
+</div>
+<p>(Nothing in the runner is random, so the unchanged code reproduces the hand-computed table to every digit.)</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Judging an imbalanced classifier by accuracy, and leaving the threshold at 0.5.</strong> The two errors travel together and reinforce one another. On the 6,000-applicant test set the fitted model at 0.5 scored an accuracy of 0.9325 against 0.9323 for approving everyone, while catching 12 of 406 defaults &mdash; a recall of 2.96%. Neither number is a fault of the model: its AUC of 0.7722 is within 0.0011 of the best attainable on that data. The fault is in the evaluation and the decision rule. Three specific slips make up the trap. (i) Reporting accuracy without the base rate, so a reader cannot separate skill from prevalence. (ii) Accepting 0.5 as a threshold when the cost ratio implies \(t^{*}=C_{\text{FP}}/(C_{\text{FP}}+C_{\text{FN}})\); here that is 0.0909, and moving to it cut expected loss by &pound;464,400 on the same predictions. (iii) Comparing a precision or an average-precision figure against 0.5 rather than against the prevalence &mdash; average precision of 0.2558 is a fourfold improvement when the baseline is 0.0677 and would be a catastrophe if the baseline were 0.5. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Treating a good ranking as a good probability, and a coefficient as an effect.</strong> Four faces. (i) Reporting AUC when the deliverable is a number that feeds later arithmetic: multiplying every odds by 3 left the AUC unchanged at 0.772237 while raising the reliability term from 0.000060 to 0.013662, so the ranking measure cannot detect a model that overstates every risk threefold. (ii) Fitting on a re-balanced sample and forgetting the intercept correction \(\ln(\tau_1/\tau_0)\) &mdash; the mechanism that produces exactly that distortion, demonstrated above with a shift of \(+1.0979\) against the theoretical \(\ln3=1.0986\). (iii) Reading \(e^{\beta_j}\) as a change in probability: it is a change in odds, and the probability change is \(\beta_j\hat p(1-\hat p)\), at most \(\beta_j/4\), evaluated at a point that must be stated. (iv) Reading either quantity as causal. The model conditions on the applicants a lender chose to accept and the characteristics it chose to record; a negative coefficient on tenure describes the sample, not the effect of lengthening anyone's employment. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The accuracy-and-0.5 trap survives because both defaults are invisible. Software prints accuracy first, chooses 0.5 without being asked, and reports no warning when the positive class is rare; nothing in the output announces that a decision has been made on the reader's behalf. Three habits close it. First, write the base rate at the top of every evaluation, before any model output, so the do-nothing benchmark is on the page and cannot be forgotten. Second, treat the threshold as a parameter of the <em>decision</em> rather than of the model, and derive it from the cost ratio, even when the costs are rough &mdash; a ratio accurate to a factor of two still lands far from 0.5 in any screening problem. Third, refuse to report a single number: the minimum honest summary is a confusion matrix at a named threshold plus one ranking measure plus the base rate, and if that will not fit in the space available, the space is the problem.</p>
+<p>The ranking-versus-calibration confusion persists because AUC is the number people ask for and it is genuinely useful for the question it answers. The corrective is to name the deliverable before choosing the measure. If the output is a queue to be worked down, ranking is all that matters and AUC or average precision is the right measure. If the output is a decision, the threshold and its costs matter and the confusion matrix is the right report. If the output is a number that will be multiplied by an exposure, calibration matters and the reliability table and Brier score are the right tools. A quick diagnostic covers the third case in one line: compare the mean predicted probability with the observed event rate on held-out data. They matched to four decimal places in the well-calibrated fit above and were out by a factor near three in the distorted one. When they disagree, ask first whether the training sample was re-balanced, since that is both the commonest cause and the one with an exact algebraic repair.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Base rate computed and stated before any model is fitted.</li>
+<li>Test set separated first; standardisation, imputation and screening refitted inside each fold, as in <a href="lesson-02-penalised-regression-cv.html">lesson 2</a>.</li>
+<li>Model fitted by maximum likelihood, convergence confirmed by \(\|\nabla\ell\|\to0\), and separation ruled out (no coefficient with an implausible magnitude and a huge standard error).</li>
+<li>Coefficients reported as odds ratios, with marginal effects added when the audience needs counts; the evaluation point named.</li>
+<li>Ranking assessed by ROC-AUC and, when positives are rare, by average precision compared against the prevalence baseline.</li>
+<li>Threshold derived from \(t^{*}=C_{\text{FP}}/(C_{\text{FP}}+C_{\text{FN}})\), with a sensitivity check across a plausible range of cost ratios.</li>
+<li>Confusion matrix, precision, recall and realised cost reported at the chosen threshold, never accuracy alone.</li>
+<li>Calibration checked with a reliability table and a Brier score whenever the probability enters later arithmetic.</li>
+<li>Intercept corrected by \(\ln(\tau_1/\tau_0)\) if the training sample over-sampled the rare class.</li>
+<li>Every claim about a coefficient phrased as association unless an identification argument has been supplied.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Logistic function</td><td>\(\sigma(z)=1/(1+e^{-z})\), \(\sigma'=\sigma(1-\sigma)\)</td><td>maps \(\mathbb{R}\) onto \((0,1)\)</td></tr>
+<tr><td>Model</td><td>\(\ln\frac{p}{1-p}=x^{\top}\beta\)</td><td>linear in the log-odds</td></tr>
+<tr><td>Log-likelihood</td><td>\(\ell(\beta)=\sum_i\bigl[y_ix_i^{\top}\beta-\ln(1+e^{x_i^{\top}\beta})\bigr]\)</td><td>equals minus the log-loss</td></tr>
+<tr><td>Score</td><td>\(\nabla\ell=X^{\top}(y-p)\)</td><td>with an intercept, \(\sum_i\hat p_i=\sum_iy_i\)</td></tr>
+<tr><td>Hessian</td><td>\(\nabla^{2}\ell=-X^{\top}WX\), \(W=\operatorname{diag}(p_i(1-p_i))\)</td><td>negative semi-definite, so \(\ell\) is concave</td></tr>
+<tr><td>Newton / IRLS step</td><td>\(\beta^{+}=\beta+(X^{\top}WX)^{-1}X^{\top}(y-p)=(X^{\top}WX)^{-1}X^{\top}Wz\)</td><td>\(z=\eta+W^{-1}(y-p)\); quadratic convergence</td></tr>
+<tr><td>Standard errors</td><td>\(\widehat{\operatorname{Var}}(\hat\beta)=(X^{\top}\hat WX)^{-1}\)</td><td>inverse observed information</td></tr>
+<tr><td>Odds ratio</td><td>\(e^{\beta_j}\)</td><td>per one-unit change, other variables held</td></tr>
+<tr><td>Marginal effect</td><td>\(\partial p/\partial x_j=\beta_j\,p(1-p)\le\beta_j/4\)</td><td>state the evaluation point</td></tr>
+<tr><td>Saturated \(2\times2\)</td><td>\(\hat\beta_1=\ln\frac{ad}{bc}\), \(\operatorname{se}=\sqrt{\frac1a+\frac1b+\frac1c+\frac1d}\)</td><td>the only closed-form logistic fit</td></tr>
+<tr><td>Confusion measures</td><td>precision \(=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}}\), recall \(=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}}\), \(F_1=\frac{2\mathrm{TP}}{2\mathrm{TP}+\mathrm{FP}+\mathrm{FN}}\)</td><td>precision depends on prevalence; recall does not</td></tr>
+<tr><td>AUC</td><td>\(P(\hat p_+&gt;\hat p_-)+\tfrac12P(\text{tie})=\frac{\sum_{i:y_i=1}r_i-n_1(n_1+1)/2}{n_1n_0}\)</td><td>rank-based; invariant to monotone transforms</td></tr>
+<tr><td>Average precision</td><td>\(\sum_k(R_k-R_{k-1})P_k\)</td><td>no-skill baseline is the prevalence</td></tr>
+<tr><td>Cost-optimal threshold</td><td>\(t^{*}=\dfrac{C_{\text{FP}}}{C_{\text{FP}}+C_{\text{FN}}}\)</td><td>needs calibrated \(\hat p\); ratio only</td></tr>
+<tr><td>Brier score</td><td>\(\frac1n\sum_i(\hat p_i-y_i)^{2}\)</td><td>proper scoring rule</td></tr>
+<tr><td>Murphy decomposition</td><td>\(\mathrm{BS}=\text{reliability}-\text{resolution}+\text{uncertainty}\)</td><td>uncertainty \(=\bar o(1-\bar o)\), model-free</td></tr>
+<tr><td>Case-control correction</td><td>\(\beta_0^{\text{pop}}=\beta_0^{\text{sample}}-\ln(\tau_1/\tau_0)\)</td><td>slopes and odds ratios unaffected</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Logistic regression estimates \(P(Y=1\mid X=x)\) for the population the training data came from, under the assumption that the log-odds are additive in the recorded variables. Both halves of that sentence are restrictive. The additivity means an interaction or a threshold effect exists in the model only if a modeller writes it in, which is precisely the weakness that <a href="lesson-04-trees-forests-boosting.html">lesson 4</a> exploits with tree-based methods. The population means the applicants a lender saw and accepted: outcomes are observed only for approved loans, so a scorecard trained on the accepted book is estimating a conditional probability given acceptance, and the resulting <em>reject inference</em> problem is a selection problem of the kind <a href="../econometrics-1/lesson-08-causality-preview.html">Econometrics 1 lesson 8</a> takes up.</p>
+<p>The evaluation apparatus has limits of its own. Every measure on this page assumes the test set is drawn from the same distribution as the training set; for credit that fails across the cycle, since a model fitted in an expansion meets a recession, and a random split of time-ordered data reports an optimism no honest procedure would produce. Thresholds inherit the same fragility: \(t^{*}\) is derived from cost estimates that move with recovery rates and funding costs, and it should be recomputed rather than frozen. And the whole framework optimises expected cost over a population, which says nothing about the distribution of errors across groups &mdash; a rule can minimise total loss while declining one group at several times the rate of another, and both the fairness question and the regulatory question begin exactly there.</p>
+<p>Finally, none of it is causal. The model answers "which applicants default", not "what would happen if this applicant's utilisation fell". A high coefficient on prior delinquencies reflects the information delinquencies carry about an unobserved propensity, not a mechanism that would respond to intervention, and a model whose predictions drive decisions changes the very data it will next be trained on. That loop, and the machinery that handles it, is the subject of <a href="lesson-05-ml-for-economic-analysis.html">lesson 5</a>.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Derive the estimator. (a) Write the likelihood for \(n\) independent Bernoulli observations with \(p_i=\sigma(x_i^{\top}\beta)\) and take logarithms, showing that \(\ell(\beta)=\sum_i[y_ix_i^{\top}\beta-\ln(1+e^{x_i^{\top}\beta})]\). (b) Obtain the score and the Hessian, naming every rule used. (c) Prove that \(\ell\) is concave, and state the extra condition under which the maximiser is unique. (d) Explain precisely why no closed-form solution exists, and name the one case in which one does. (e) State what happens to the MLE under complete separation and give one repair.</li>
+<li>Of 200 highly leveraged loans, 30 defaulted; of 300 less leveraged loans, 15 defaulted. Fit the saturated logistic model with a single dummy. (a) Compute both fitted probabilities and both odds. (b) Compute \(\hat\beta_0\) and \(\hat\beta_1\) exactly, and verify \(\hat\beta_1\) equals the log cross-product ratio. (c) Compute the standard error of \(\hat\beta_1\), the \(z\) statistic and a 95% confidence interval for the odds ratio. (d) Compute the risk ratio and explain why it differs from the odds ratio.</li>
+<li>Eight applicants are scored: \(0.90\,(D)\), \(0.75\,(R)\), \(0.62\,(D)\), \(0.55\,(D)\), \(0.40\,(R)\), \(0.31\,(R)\), \(0.20\,(D)\), \(0.10\,(R)\), where D denotes a default. (a) Tabulate TP, FP, TPR, FPR and precision at every distinct threshold. (b) Compute the AUC by trapezoids. (c) Compute it again by counting concordant pairs and confirm the two agree. (d) Compute average precision and state its no-skill baseline.</li>
+<li>A card issuer estimates that letting a fraudulent transaction through costs &pound;250 and that reviewing a legitimate one costs &pound;8. Six transactions are scored at \(\hat p=0.005,\,0.012,\,0.020,\,0.045,\,0.090,\,0.300\). (a) Compute \(t^{*}\). (b) State the decision for each transaction and verify two of them by comparing expected costs directly. (c) Compute the total expected cost of the optimal rule, of reviewing nothing, and of reviewing everything. (d) The issuer's model was fitted on a sample in which frauds were over-sampled ten to one and the intercept was never corrected. State what happens to the decisions and give the repair.</li>
+<li>Thirty forecasts are grouped into three bins of ten. Bin 1 was assigned 0.20 and two of its cases were positive; bin 2 was assigned 0.40 and five were positive; bin 3 was assigned 0.90 and eight were positive. (a) Compute the Brier score directly. (b) Compute reliability, resolution and uncertainty, and verify the decomposition. (c) State which bin is responsible for most of the reliability term. (d) The forecaster now reports \(\hat p^{2}\) instead of \(\hat p\) for every case. State what happens to the AUC and to the Brier score, with reasons.</li>
+<li>Using the six training applicants of the kNN example &mdash; A(1,1,\(y=0\)), B(2,3,1), C(3,1,0), D(4,4,1), E(5,2,0), F(2,5,1) &mdash; classify the query \(q=(4,2)\). (a) Compute all six squared distances. (b) Give the \(k=1\), \(k=3\) and \(k=5\) predicted probabilities. (c) The second feature is now recorded in units ten times larger, so every \(z_2\) and the query's second coordinate are multiplied by 10. Recompute the \(k=3\) neighbour set. (d) State what the comparison shows and name the mistake-pattern id.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> Each observation is Bernoulli, so \(P(Y_i=y_i)=p_i^{y_i}(1-p_i)^{1-y_i}\), an expression equal to \(p_i\) when \(y_i=1\) and to \(1-p_i\) when \(y_i=0\). Independence gives \(L(\beta)=\prod_ip_i^{y_i}(1-p_i)^{1-y_i}\), and taking logarithms turns the product into the sum \(\ell=\sum_i[y_i\ln p_i+(1-y_i)\ln(1-p_i)]\). Regrouping, \(\ell=\sum_i[y_i\ln\frac{p_i}{1-p_i}+\ln(1-p_i)]\). The first logarithm is the log-odds, which the model sets equal to \(x_i^{\top}\beta\). For the second, \(1-\sigma(\eta)=\frac{e^{-\eta}}{1+e^{-\eta}}=\frac{1}{1+e^{\eta}}\), so \(\ln(1-p_i)=-\ln(1+e^{x_i^{\top}\beta})\). Substituting gives the stated form.</p>
+<p><em>(b)</em> Differentiating \(y_ix_i^{\top}\beta\) with respect to \(\beta\) gives \(y_ix_i\) (the rule \(\partial(a^{\top}\beta)/\partial\beta=a\)). Differentiating \(\ln(1+e^{x_i^{\top}\beta})\) uses the chain rule twice: \(\frac{1}{1+e^{\eta_i}}\cdot e^{\eta_i}\cdot x_i=\sigma(\eta_i)x_i=p_ix_i\). Hence \(\nabla\ell=\sum_i(y_i-p_i)x_i=X^{\top}(y-p)\). For the Hessian, only \(p_i\) depends on \(\beta\), and \(\partial p_i/\partial\beta^{\top}=\sigma'(\eta_i)x_i^{\top}=p_i(1-p_i)x_i^{\top}\), so \(\nabla^{2}\ell=-\sum_ip_i(1-p_i)x_ix_i^{\top}=-X^{\top}WX\) with \(W=\operatorname{diag}(p_i(1-p_i))\).</p>
+<p><em>(c)</em> For any \(v\in\mathbb{R}^{p}\), \(v^{\top}X^{\top}WXv=(Xv)^{\top}W(Xv)=\sum_ip_i(1-p_i)(x_i^{\top}v)^{2}\ge0\), since each weight is positive for \(0&lt;p_i&lt;1\) and each square is non-negative. So \(X^{\top}WX\) is positive semi-definite and the Hessian is negative semi-definite everywhere, which is concavity. If \(X\) has full column rank then \(Xv\neq0\) for \(v\neq0\), the sum is strictly positive, the Hessian is negative definite, and the maximiser is unique when it exists.</p>
+<p><em>(d)</em> The first-order conditions are \(X^{\top}(y-\sigma(X\beta))=0\). In least squares the analogous conditions are linear in \(\beta\), so \(\beta\) can be collected and the system inverted. Here \(\beta\) sits inside \(n\) distinct exponentials with different multipliers, and no finite sequence of algebraic operations isolates it: the equations are transcendental. The exception is the saturated model, where the predictors are a full set of dummies for a partition of the data; then each cell contributes its own equation \(\sum_{i\in\text{cell}}(y_i-p)=0\), giving \(\hat p=\) the cell proportion and a closed form for the coefficients.</p>
+<p><em>(e)</em> Under complete separation a direction exists along which every fitted probability moves towards the correct 0 or 1, so \(\ell\) increases towards its supremum of 0 as \(\|\beta\|\to\infty\) and is never attained: the MLE does not exist. Software reports enormous coefficients with enormous standard errors. Repairs: add a ridge penalty to \(-\ell\), which makes the objective strictly convex and the solution finite; use Firth's penalised likelihood; or merge the categories that separate the data.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> With a dummy \(d=1\) for high leverage, the saturated model reproduces the cell proportions: \(\hat p_1=30/200=0.15\) and \(\hat p_0=15/300=0.05\). The odds are \(0.15/0.85=30/170=0.176471\) and \(0.05/0.95=15/285=0.052632\).</p>
+<p><em>(b)</em> \(\hat\beta_0\) is the log-odds in the baseline cell, \(\ln(15/285)=\ln 0.052632=-2.944439\). The slope is the difference of log-odds, \(\hat\beta_1=\ln(0.176471)-\ln(0.052632)=\ln(0.176471/0.052632)=\ln 3.352941=1.209838\). The cross-product ratio is \(\frac{30\times285}{170\times15}=\frac{8550}{2550}=3.352941\), whose logarithm is the same 1.209838, confirming the identity.</p>
+<p><em>(c)</em> \(\operatorname{se}(\hat\beta_1)=\sqrt{\frac1{30}+\frac1{170}+\frac1{15}+\frac1{285}}=\sqrt{0.033333+0.005882+0.066667+0.003509}=\sqrt{0.109391}=0.330743\). Then \(z=1.209838/0.330743=3.657936\), so the coefficient is significant at the 1% level. A 95% interval for the log odds ratio is \(1.209838\pm1.959964(0.330743)=(0.561593,\ 1.858083)\), and exponentiating gives \((1.753464,\ 6.411433)\) for the odds ratio. The interval is asymmetric about 3.352941 because the exponential is convex; intervals are always built on the log scale and then transformed.</p>
+<p><em>(d)</em> The risk ratio is \(0.15/0.05=3.0\), while the odds ratio is 3.352941. The two coincide only when the event is rare in both groups, since \(\text{odds}=p/(1-p)\approx p\) when \(p\) is small. Here 15% is not small, the factor \(1-p\) differs materially between the groups (0.85 against 0.95), and the odds ratio exceeds the risk ratio by 11.8%. Describing an odds ratio of 3.35 as "three and a third times as likely" therefore overstates the relative risk.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> With \(P=4\) defaults and \(N=4\) repayments, flagging every applicant with \(\hat p\ge t\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(t\)</th><th>TP</th><th>FP</th><th>TPR</th><th>FPR</th><th>Precision</th></tr></thead>
+<tbody>
+<tr><td>0.90</td><td>1</td><td>0</td><td>0.2500</td><td>0.0000</td><td>1.0000</td></tr>
+<tr><td>0.75</td><td>1</td><td>1</td><td>0.2500</td><td>0.2500</td><td>0.5000</td></tr>
+<tr><td>0.62</td><td>2</td><td>1</td><td>0.5000</td><td>0.2500</td><td>0.6667</td></tr>
+<tr><td>0.55</td><td>3</td><td>1</td><td>0.7500</td><td>0.2500</td><td>0.7500</td></tr>
+<tr><td>0.40</td><td>3</td><td>2</td><td>0.7500</td><td>0.5000</td><td>0.6000</td></tr>
+<tr><td>0.31</td><td>3</td><td>3</td><td>0.7500</td><td>0.7500</td><td>0.5000</td></tr>
+<tr><td>0.20</td><td>4</td><td>3</td><td>1.0000</td><td>0.7500</td><td>0.5714</td></tr>
+<tr><td>0.10</td><td>4</td><td>4</td><td>1.0000</td><td>1.0000</td><td>0.5000</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>(b)</em> The ROC points in order are \((0,0),(0,0.25),(0.25,0.25),(0.25,0.75),(0.5,0.75),(0.75,0.75),(0.75,1),(1,1)\). Summing trapezoids of width \(\Delta\mathrm{FPR}\): over \(0\le\mathrm{FPR}\le0.25\) the curve sits at height 0.25, contributing \(0.25\times0.25=0.0625\); over \(0.25\le\mathrm{FPR}\le0.5\) it sits at 0.75, contributing \(0.25\times0.75=0.1875\); over \(0.5\le\mathrm{FPR}\le0.75\) it is still at 0.75, contributing another \(0.1875\); and over \(0.75\le\mathrm{FPR}\le1\) it is at 1, contributing \(0.25\). The vertical segments have zero width and add nothing. Total \(=0.0625+0.1875+0.1875+0.25=0.6875\).</p>
+<p><em>(c)</em> There are \(4\times4=16\) pairs. The default at 0.90 outscores all four repayments (0.75, 0.40, 0.31, 0.10) &rarr; 4. The default at 0.62 outscores 0.40, 0.31, 0.10 &rarr; 3. The default at 0.55 outscores the same three &rarr; 3. The default at 0.20 outscores 0.10 only &rarr; 1. Total \(4+3+3+1=11\), so \(\mathrm{AUC}=11/16=0.6875\), agreeing with (b). There are no ties, so no half credits arise.</p>
+<p><em>(d)</em> Recall increases at \(t=0.90\) (to 0.25, precision 1.0000), \(t=0.62\) (to 0.50, precision 0.6667), \(t=0.55\) (to 0.75, precision 0.7500) and \(t=0.20\) (to 1.00, precision 0.5714). Hence \(\mathrm{AP}=0.25(1.0)+0.25(0.6667)+0.25(0.75)+0.25(0.5714)=0.25+0.166667+0.1875+0.142857=0.747024\). The no-skill baseline is the prevalence, \(4/8=0.5\), so the model adds real but modest ranking value.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> \(t^{*}=\dfrac{C_{\text{FP}}}{C_{\text{FP}}+C_{\text{FN}}}=\dfrac{8}{8+250}=\dfrac{8}{258}=0.031008\).</p>
+<p><em>(b)</em> Review when \(\hat p\ge0.031008\): allow 0.005, 0.012 and 0.020; review 0.045, 0.090 and 0.300. Verifying directly for \(\hat p=0.020\): allowing costs \(250(0.020)=\pounds5.00\), reviewing costs \(8(0.980)=\pounds7.84\), so allowing is cheaper by &pound;2.84. For \(\hat p=0.045\): allowing costs \(250(0.045)=\pounds11.25\), reviewing costs \(8(0.955)=\pounds7.64\), so reviewing is cheaper by &pound;3.61. Both agree with the threshold rule.</p>
+<p><em>(c)</em> Optimal rule: \(250(0.005+0.012+0.020)+8\bigl[(1-0.045)+(1-0.090)+(1-0.300)\bigr]=250(0.037)+8(2.565)=9.25+20.52=\pounds29.77\). Reviewing nothing: \(250(0.005+0.012+0.020+0.045+0.090+0.300)=250(0.472)=\pounds118.00\). Reviewing everything: \(8(6-0.472)=8(5.528)=\pounds44.22\). The optimal rule beats the better of the two blanket policies by \(44.22-29.77=\pounds14.45\) across six transactions.</p>
+<p><em>(d)</em> Over-sampling frauds ten to one and omitting the correction multiplies every fitted odds by \(\tau_1/\tau_0=10\), so the stated probabilities are far too high &mdash; a true \(p=0.005\) is reported as \(10p/(1+9p)=0.05/1.045=0.047847\), which exceeds \(t^{*}=0.031008\) and triggers a review the true probability does not justify. The same happens to 0.012 (reported 0.108) and 0.020 (reported 0.169), so all six transactions are reviewed and the realised expected cost becomes exactly the &pound;44.22 of reviewing everything &mdash; &pound;14.45 worse than the optimal rule. Since the ranking is untouched, the AUC will look unchanged and the fault will not appear in any ranking measure. The repair is to subtract \(\ln(\tau_1/\tau_0)=\ln10=2.302585\) from the fitted intercept, or equivalently to divide every fitted odds by 10, and then to re-derive the threshold decisions from the corrected probabilities.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Bin 1: two positives, so \(2(0.2-1)^{2}+8(0.2)^{2}=2(0.64)+8(0.04)=1.28+0.32=1.60\). Bin 2: five positives, \(5(0.4-1)^{2}+5(0.4)^{2}=5(0.36)+5(0.16)=1.80+0.80=2.60\). Bin 3: eight positives, \(8(0.9-1)^{2}+2(0.9)^{2}=8(0.01)+2(0.81)=0.08+1.62=1.70\). Total \(=1.60+2.60+1.70=5.90\), so \(\mathrm{BS}=5.90/30=0.196667\).</p>
+<p><em>(b)</em> The observed rates are \(\bar o_1=0.2\), \(\bar o_2=0.5\), \(\bar o_3=0.8\), and \(\bar o=(2+5+8)/30=15/30=0.5\). Reliability \(=\frac{1}{30}\bigl[10(0.2-0.2)^{2}+10(0.4-0.5)^{2}+10(0.9-0.8)^{2}\bigr]=\frac{1}{30}[0+0.1+0.1]=\frac{0.2}{30}=0.006667\). Resolution \(=\frac{1}{30}\bigl[10(0.2-0.5)^{2}+10(0.5-0.5)^{2}+10(0.8-0.5)^{2}\bigr]=\frac{1}{30}[0.9+0+0.9]=\frac{1.8}{30}=0.060000\). Uncertainty \(=0.5(0.5)=0.250000\). The decomposition gives \(0.006667-0.060000+0.250000=0.196667\), matching (a) exactly, as it must because the forecasts are constant within each bin.</p>
+<p><em>(c)</em> Bins 2 and 3 contribute equally, \(0.1/30=0.003333\) each, and bin 1 contributes nothing since its forecast of 0.20 matched its outcome rate of 0.20 exactly. Bin 2 under-forecasts (0.40 against 0.50) and bin 3 over-forecasts (0.90 against 0.80); the two errors are of equal size and opposite sign, which the squared reliability term treats identically.</p>
+<p><em>(d)</em> Squaring is strictly increasing on \([0,1]\), so every pairwise comparison between scores is preserved and the AUC is unchanged. The Brier score is not: the new forecasts are \(0.04,\ 0.16,\ 0.81\) against outcome rates \(0.2,\ 0.5,\ 0.8\), so the reliability term becomes \(\frac{1}{30}[10(0.04-0.2)^{2}+10(0.16-0.5)^{2}+10(0.81-0.8)^{2}]=\frac{1}{30}[0.256+1.156+0.001]=\frac{1.413}{30}=0.047100\). Resolution and uncertainty are properties of the outcomes and the bins, so they are unchanged at 0.060000 and 0.250000, giving \(\mathrm{BS}=0.047100-0.060000+0.250000=0.237100\), worse than the original 0.196667. The transformation has destroyed calibration while leaving discrimination untouched &mdash; the central point of the calibration section.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> With \(q=(4,2)\), the squared distances \((z_1-4)^{2}+(z_2-2)^{2}\) are: A\((1,1)\): \(9+1=10\); B\((2,3)\): \(4+1=5\); C\((3,1)\): \(1+1=2\); D\((4,4)\): \(0+4=4\); E\((5,2)\): \(1+0=1\); F\((2,5)\): \(4+9=13\). Sorted: E (1), C (2), D (4), B (5), A (10), F (13).</p>
+<p><em>(b)</em> \(k=1\): the neighbour is E with \(y=0\), so \(\hat p=0\). \(k=3\): E, C, D with labels 0, 0, 1, so \(\hat p=1/3=0.333333\). \(k=5\): E, C, D, B, A with labels 0, 0, 1, 1, 0, so \(\hat p=2/5=0.4\). The estimate rises as the neighbourhood widens because the nearer neighbours here happen to be non-defaulters; with only six training points every estimate is a coarse fraction, and no threshold finer than \(1/k\) can be applied.</p>
+<p><em>(c)</em> Multiplying the second coordinate by 10 gives A\((1,10)\), B\((2,30)\), C\((3,10)\), D\((4,40)\), E\((5,20)\), F\((2,50)\) and \(q=(4,20)\). The squared distances become: A \(9+100=109\); B \(4+100=104\); C \(1+100=101\); D \(0+400=400\); E \(1+0=1\); F \(4+900=904\). Sorted: E (1), C (101), B (104), A (109), D (400), F (904). The \(k=3\) set is now \(\{E,C,B\}\) with labels 0, 0, 1 rather than \(\{E,C,D\}\) with labels 0, 0, 1. The predicted probability happens to stay at \(1/3\), but the neighbours are different applicants and D &mdash; a default at distance 4 in the original units &mdash; has been pushed from third place to fifth.</p>
+<p><em>(d)</em> The comparison shows that the neighbour set, and therefore the prediction, is a property of the units in which the features happen to be recorded: rescaling one feature by a constant reweights the distance metric and can change every neighbourhood. Standardisation is therefore part of the method for any distance-based algorithm, not an optional refinement, and it must be computed on the training rows only, as in <a href="lesson-02-penalised-regression-cv.html">lesson 2</a>. Mistake-pattern id: <code>units-scaling</code>.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-machine-learning" data-subject="machine-learning">
+<script type="application/json">
+{
+  "id": "y2-machine-learning-l03-check",
+  "title": "Confidence check: logistic regression, metrics and thresholds",
+  "questions": [
+    { "type": "numeric",
+      "q": "A lender values a missed default at \\(C_{\\text{FN}}=\\pounds9{,}000\\) and a wrongly declined applicant at \\(C_{\\text{FP}}=\\pounds600\\). Compute the cost-minimising decision threshold, to 4 decimal places.",
+      "answer": 0.0625, "tolerance": 0.001,
+      "pattern": "conditions-ignored",
+      "explain": "Declining costs \\(600(1-p)\\) in expectation and approving costs \\(9000p\\); setting them equal gives \\(600-600p=9000p\\), so \\(p=600/9600=0.0625\\). The rule is \\(t^{*}=C_{\\text{FP}}/(C_{\\text{FP}}+C_{\\text{FN}})\\), which depends only on the RATIO of the two costs and not at all on the prevalence — the prevalence has already done its work inside \\(\\hat p\\). The conventional 0.5 is the special case in which the two errors cost the same, which they do not here: 9,000 against 600." },
+    { "type": "mc",
+      "q": "On 6,000 applications with 406 defaults, a logistic model thresholded at 0.5 achieves accuracy 0.9325, recall 0.0296 and ROC-AUC 0.7722; approving everyone achieves accuracy 0.9323. Which reading is correct?",
+      "choices": ["The model has no signal, since its accuracy is within 0.0002 of the do-nothing rule",
+                  "Accuracy is uninformative at a 6.8% base rate; the AUC of 0.7722 shows the model ranks well, and the failure is the threshold, which should be set from the cost ratio rather than left at 0.5",
+                  "The model is well specified and the low recall shows that defaults are unpredictable in principle",
+                  "Accuracy should be replaced by \\(F_1\\), which would report the model correctly at any threshold"],
+      "answer": 1,
+      "patterns": ["probability-misinterpretation", null, "conditions-ignored", "notation-misread"],
+      "explain": "Accuracy weights the 5,594 non-defaults against the 406 defaults, so it is dominated by the majority class and cannot separate a useful model from a useless one. The AUC of 0.7722 — within 0.0011 of the AUC of the TRUE probabilities on this simulated data — shows the ranking is close to the best attainable, so the model is not the problem. Lowering the threshold to \\(t^{*}=0.0909\\) raises recall to 0.5911 and cuts expected loss by 29.4% with no refitting. \\(F_1\\) is also threshold-dependent, so it does not rescue a badly chosen threshold either." },
+    { "type": "numeric",
+      "q": "A classifier flags 100 cases, of which 30 are genuine positives; 20 genuine positives are missed. Compute \\(F_1\\).",
+      "answer": 0.4, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "Precision \\(=\\mathrm{TP}/(\\mathrm{TP}+\\mathrm{FP})=30/100=0.3\\); recall \\(=\\mathrm{TP}/(\\mathrm{TP}+\\mathrm{FN})=30/(30+20)=30/50=0.6\\). Then \\(F_1=2(0.3)(0.6)/(0.3+0.6)=0.36/0.9=0.4\\), which also equals \\(2\\mathrm{TP}/(2\\mathrm{TP}+\\mathrm{FP}+\\mathrm{FN})=60/(60+70+20)=60/150=0.4\\). The arithmetic mean would have given 0.45; the harmonic mean sits below it and penalises the imbalance between the two." },
+    { "type": "mc",
+      "q": "A fitted model's probabilities are all transformed by multiplying the odds by 3. The ROC-AUC before and after is 0.772237 in both cases; the Brier score rises from 0.056708 to 0.070315 and the reliability term from 0.000060 to 0.013662. What does this establish?",
+      "choices": ["The transformation improved the model, since a higher Brier score means a better fit",
+                  "The AUC calculation must be in error, because changing every probability must change every measure",
+                  "AUC depends only on the ordering of the scores, so it cannot detect miscalibration; when the probability itself is used — for pricing, provisioning or a cost-based threshold — reliability and the Brier score are the measures that matter",
+                  "Resolution rose to compensate, which is why the ranking was preserved"],
+      "answer": 2,
+      "patterns": ["notation-misread", "conditions-ignored", null, "probability-misinterpretation"],
+      "explain": "Multiplying every odds by a constant is a strictly increasing transformation of the scores, so every pairwise comparison — and therefore the AUC, which is exactly \\(P(\\hat p_+>\\hat p_-)+\\tfrac12P(\\text{tie})\\) — is unchanged. The Brier score is a squared error on the probability scale, so it rises: LOWER is better for Brier. Resolution is a property of the bins' observed rates and was unchanged at 0.004890; the whole deterioration sits in the reliability term. This distortion is exactly what an uncorrected 3:1 over-sample of the rare class produces." },
+    { "type": "numeric",
+      "q": "Six applicants are scored \\(0.8\\,(D)\\), \\(0.7\\,(R)\\), \\(0.6\\,(D)\\), \\(0.5\\,(D)\\), \\(0.4\\,(R)\\), \\(0.3\\,(R)\\), where D is a default. Compute the ROC-AUC by counting concordant pairs, to 4 decimal places.",
+      "answer": 0.7778, "tolerance": 0.002,
+      "pattern": "notation-misread",
+      "explain": "There are \\(3\\times3=9\\) default–repayment pairs. The default at 0.8 outscores all three repayments (0.7, 0.4, 0.3) → 3. The default at 0.6 outscores 0.4 and 0.3 → 2. The default at 0.5 outscores 0.4 and 0.3 → 2. There are no ties, so the total is \\(3+2+2=7\\) and \\(\\mathrm{AUC}=7/9=0.777778\\). The single misordering — the repayment at 0.7 sitting above two defaults — costs exactly the two missing pairs." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Logistic regression models the log-odds as linear in the features, which keeps the fitted probability inside \((0,1)\) without constraining the coefficients. The likelihood is the Bernoulli product, so the log-likelihood is \(\sum_i[y_i x_i'\beta-\ln(1+e^{x_i'\beta})]\), the score is \(X'(y-p)\) and the Hessian is \(-X'WX\) with \(W\) holding \(p_i(1-p_i)\). That Hessian is negative semi-definite, so the problem is concave and there is a single optimum, but the score equations are transcendental — \(\beta\) sits inside the exponentials — so there is no closed form and you iterate. Newton&ndash;Raphson here is iteratively reweighted least squares: each step is a weighted regression of a working response, with weights largest where the model is least certain. On a 6,000-row problem it converges in eight iterations. I read coefficients twice: \(e^{\beta}\) is the odds ratio, and \(\beta p(1-p)\), at most \(\beta/4\), is the marginal effect on the probability, which is what you need if someone wants a number of defaults rather than a ratio. The part I would emphasise is evaluation. With a 6.8% default rate, accuracy is worthless: my model at the default 0.5 threshold scored 0.9325 against 0.9323 for approving everyone, while catching 12 of 406 defaults. Its AUC was 0.7722, within 0.001 of the AUC of the true probabilities, so the model was close to the ceiling and the threshold was the problem. The threshold is a decision, not a modelling choice: flag when \(p\ge C_{\text{FP}}/(C_{\text{FP}}+C_{\text{FN}})\), which at a 10:1 cost ratio is 0.0909, and that one change cut expected loss from &pound;1.58 million to &pound;1.12 million on the same predictions. Finally I separate ranking from calibration. Multiplying every odds by 3 leaves the AUC identical to six decimals and raises the Brier score from 0.0567 to 0.0703 &mdash; and that distortion is exactly what you get from over-sampling defaults three to one and forgetting to subtract \(\ln 3\) from the intercept. If the probability is going to be multiplied by an exposure, I check a reliability table before I quote it."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.statlearning.com/" target="_blank" rel="noopener">An Introduction to Statistical Learning (ISLP)</a> &mdash; free PDF; chapter 4 covers logistic regression, the confusion matrix and ROC curves at exactly this level, with the credit-default dataset used throughout.</li>
+<li><a href="https://hastie.su.domains/ElemStatLearn/" target="_blank" rel="noopener">The Elements of Statistical Learning</a> &mdash; free PDF; section 4.4 derives the logistic likelihood, the score and the IRLS algorithm in the notation used here, and chapter 13 covers nearest-neighbour methods.</li>
+<li><a href="https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/" target="_blank" rel="noopener">MIT 18.650 Statistics for Applications</a> &mdash; the generalised linear model lectures give the likelihood theory (score, information, asymptotic normality) that the standard errors on this page depend on.</li>
+<li><a href="https://statquest.org/" target="_blank" rel="noopener">StatQuest</a> &mdash; short, accurate videos on logistic regression, ROC and AUC, and precision versus recall; useful for a second pass on the geometry of the ROC curve.</li>
+<li><a href="https://scikit-learn.org/stable/" target="_blank" rel="noopener">scikit-learn user guide</a> &mdash; the model-evaluation page documents precisely how each metric is computed, including the tie handling in <code>roc_auc_score</code> and the step-function definition of <code>average_precision_score</code>.</li>
+</ul>
+<p>A translation note for the library, offered without claimed output because <code>scikit-learn</code> is not installed in this platform's Python environment and nothing was run: <code>LogisticRegression</code> applies an \(\ell_2\) penalty by default with strength \(C=1\), so it does <em>not</em> return the maximum-likelihood estimates computed on this page unless the penalty is switched off; its <code>predict</code> method thresholds at 0.5, so cost-based decisions must be made from <code>predict_proba</code> by hand; and <code>roc_auc_score</code> implements the same rank-based formula with the same half-credit tie rule derived above.</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#credit-risk">probability-of-default scorecard</a> project is this lesson applied end to end on real consumer-credit data, including the reject-inference and calibration steps that a simulation cannot pose. Note that its brief sets its own cost ratio, so the first thing to do is recompute \(t^{*}\) from that ratio rather than reusing the 0.0909 derived here. The <a href="../../../projects.html#news-sentiment">financial-news sentiment</a> project poses the same evaluation problem for a different outcome, where the rare-event framing and the ranking-versus-calibration distinction matter no less.</p>
+
+<h2>Next action</h2>
+<p>Continue to <a href="lesson-04-trees-forests-boosting.html">lesson 4, trees, bagging, random forests and boosting</a>, which keeps this lesson's evaluation framework and replaces the additive log-odds model with one that finds thresholds and interactions on its own. Previous lesson: <a href="lesson-02-penalised-regression-cv.html">penalised regression and cross-validation</a>. The <a href="../machine-learning.html">module hub</a> holds the topic checklist, the formula sheet, the problem set and the module quizzes. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>statistics</strong> and <strong>econometrics</strong> blocks.</p>
+
+<p><button class="btn" data-lesson-complete="y2-machine-learning-l03">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

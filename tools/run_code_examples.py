@@ -16,7 +16,10 @@ import glob, html, os, re, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 BLOCK = re.compile(r'<pre>\s*<code[^>]*>([\s\S]*?)</code>\s*</pre>(\s*<pre class="expected-output">([\s\S]*?)</pre>)?', re.I)
-SKIP_MARKERS = ('# broken', '# buggy', '# fix this', '...', 'your code here', 'TODO')
+SKIP_MARKERS = ('# broken', '# buggy', '# fix this', 'your code here', 'TODO')
+# A bare `...` on its own line is a placeholder to skip; an ellipsis inside
+# prose, a docstring or a comment is not (it appears in legitimate maths text).
+PLACEHOLDER_LINE = re.compile(r'^\s*\.\.\.\s*$', re.M)
 
 def clean(s):
     s = re.sub(r'<[^>]+>', '', s)
@@ -55,6 +58,8 @@ def looks_runnable(code):
         return False           # indented excerpt/fragment, not a program
     low = code.lower()
     if any(m in low for m in SKIP_MARKERS):
+        return False
+    if PLACEHOLDER_LINE.search(code):
         return False
     if re.search(r'\b(open|requests|urlopen|read_csv|to_csv|yfinance)\s*\(', code):
         return False           # needs files/network

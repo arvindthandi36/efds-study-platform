@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nonlinear optimisation: Lagrange, KKT and convex duality — EFDS Companion</title>
+<meta name="description" content="From equality-constrained Lagrange multipliers to inequality constraints: the Karush–Kuhn–Tucker conditions stated in full and motivated geometrically, constraint qualification and the standard counterexample, why KKT is sufficient for convex programmes with the proof written out, a utility-maximisation corner solution, a three-asset minimum-variance portfolio under a no-short-selling ban with every multiplier interpreted, the Lagrangian dual and weak duality, and a Python lab that verifies the KKT residuals numerically.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/operations-research/lesson-04-lagrange-kkt" data-page-title="Lagrange, KKT and convex duality" data-crumbs="EFDS Year 2|year2.html;Operations Research|content/year-2/operations-research.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Nonlinear optimisation: Lagrange, KKT and convex duality</h1>
+
+<h2>Learning objective</h2>
+<p>Extend constrained optimisation from equalities to inequalities and read the answer like an economist. You will state the Karush–Kuhn–Tucker conditions in full — stationarity, primal feasibility, dual feasibility and complementary slackness — and see where each one comes from geometrically; understand why a multiplier on an inequality carries a sign while a multiplier on an equality does not; know what a constraint qualification is, why the conditions can fail without one, and which qualification is used in practice; prove that for a convex programme any KKT point is a global minimum, so that the conditions stop being a screening device and become a certificate; solve a utility-maximisation problem whose optimum sits at a corner where one good is not bought at all; solve a three-asset minimum-variance portfolio under a no-short-selling ban and say precisely which constraints bind, what each multiplier is worth and what the ban costs in risk units; construct the Lagrangian dual and prove weak duality; and verify every KKT residual numerically with <code>scipy.optimize.minimize</code>.</p>
+
+<div class="box connect">
+<p><strong>What this lesson assumes and what it adds.</strong> The equality-constrained Lagrangian — the Lagrangian itself, the tangency condition \(\nabla f=\lambda\nabla g\), the envelope theorem and the shadow-price reading of \(\lambda\) — is derived in full in <a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">Optimisation lesson 5</a> and is not re-derived here. Convexity, concavity and the conditions under which a stationary point is a global optimum are <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a>. The numerical machinery — how <code>scipy.optimize.minimize</code> works and what SLSQP is doing — is <a href="../../foundation-companion/optimisation/lesson-06-numerical-optimisation-python.html">Optimisation lesson 6</a>, which previews the KKT conditions in a single box. This lesson is where that preview becomes the subject: the conditions are stated, motivated, qualified, proved sufficient under convexity, and then used on two problems whose answers cannot be reached by equality methods at all.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>constrained-optimisation</strong> and applies <strong>optimisation</strong>, <strong>multivariable-calculus</strong> and <strong>linear-algebra</strong>. It is the smooth-problem counterpart of the linear-programming duality of <a href="lesson-02-simplex-and-duality.html">lesson 2</a>: complementary slackness is the same idea in both, and the last section of this page shows the LP shadow prices of that lesson dropping out of the KKT conditions as a special case. It also supplies the sign discipline that <a href="lesson-05-dynamic-programming-bellman.html">lesson 5</a> assumes when a sequential problem has borrowing limits or non-negativity requirements at every date.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Almost every optimisation that a firm, a household or a portfolio manager actually faces has inequality constraints, not equalities. A budget can be under-spent. A factory can run below capacity. A regulator caps a position but does not require it. A short-selling ban forbids a negative weight but does not demand a positive one. The equality-constrained Lagrangian cannot represent any of this, because it insists that the constraint hold with equality at the optimum. The KKT conditions are the extension that lets a constraint be present in the model and absent from the answer — and the whole of the extension is contained in one product being zero.</p>
+<p>The economics is in the multipliers. A binding constraint carries a positive multiplier equal to the rate at which the optimal value would improve if the constraint were relaxed by one unit; a slack constraint carries a multiplier of exactly zero, because extra room you were not using is worth nothing. That is a testable statement about prices, and it is why the multiplier on a capital-adequacy constraint is quoted in basis points of return, why the multiplier on a plant's capacity is quoted in pounds per hour, and why the multiplier on a no-short-selling rule is quoted in variance. The portfolio example below computes exactly that last number: banning short sales in a small three-asset problem raises minimum monthly variance from \(3.011111\) to \(3.181818\) in percent-squared units, and the multiplier on the excluded asset predicts the improvement from a partial relaxation to four decimal places.</p>
+<p>Three EFDS destinations depend on this page. <strong>Microeconomics</strong> at intermediate level runs on corner solutions — the consumer who buys none of a good, the firm that hires no workers of one type — and the KKT conditions are what make "the optimum has \(y=0\)" a derived conclusion rather than an inspection. <strong>Portfolio theory</strong> in <a href="../../year-3/investment-and-portfolio-management.html">Investment and Portfolio Management</a> is a quadratic programme with inequality constraints from the first slide onwards, and the fact that every held asset at a long-only minimum-variance optimum has the <em>same</em> covariance with the portfolio is a KKT statement. <strong>Machine learning</strong> uses the conditions structurally: the support vectors of a support-vector machine are precisely the training points whose margin constraint binds, so complementary slackness is what makes the classifier depend on a handful of observations and ignore the rest.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">Lagrange multipliers</a> — the Lagrangian, the tangency argument, the envelope theorem and \(\lambda=dV/dc\). This lesson starts where that one stops.</li>
+<li><a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Convexity and global optima</a> — the gradient inequality for a convex function is the one tool the sufficiency proof below needs.</li>
+<li><a href="../../foundation-companion/multivariable/lesson-03-gradient-directional-derivatives.html">Gradients and directional derivatives</a> — the geometry of "the gradient points uphill and is normal to the level set" carries the whole informal derivation.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> — quadratic forms and definiteness: the portfolio objective \(\mathbf{w}^{\top}\Sigma\mathbf{w}\) is a quadratic form, and its positive definiteness is what makes the problem convex.</li>
+<li><a href="lesson-02-simplex-and-duality.html">Lesson 2: the simplex algorithm and duality</a> — complementary slackness in the linear case, generalised here.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-operations-research-l04"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Picture a hiker on a hillside trying to reach the highest point, with a fence running across the slope. If the summit lies on the hiker's side of the fence, the fence is irrelevant: the hiker walks to the top and the fence never enters the answer. If the summit lies on the far side, the hiker walks uphill until stopped by the fence and then walks <em>along</em> it until no direction along the fence goes further up. At that stopping point the uphill direction points straight into the fence, so the gradient of the objective is parallel to the gradient of the constraint — the tangency condition of the equality case. The novelty of an inequality is the first situation: the constraint may be present in the problem and absent from the solution.</p>
+<p>That gives the whole logic of the KKT conditions. Every inequality constraint is in one of two states at the optimum. It is <strong>slack</strong>, meaning the optimum sits strictly inside it, in which case the constraint may be deleted without changing anything and its multiplier is zero. Or it is <strong>active</strong>, meaning the optimum sits exactly on its boundary, in which case it behaves like an equality constraint and its multiplier may be positive. The single equation \(\mu_i\,g_i(\mathbf{x})=0\) — a product forced to zero — encodes exactly that disjunction, because a product of two numbers is zero only when at least one of them is. This is <strong>complementary slackness</strong>, and it is the mechanical heart of the method.</p>
+<p>The second novelty is the sign. With an equality constraint the multiplier can be either sign, because the constraint restricts you from both directions and relaxing it in one direction is the same as tightening it in the other. With an inequality \(g(\mathbf{x})\le 0\) there is a preferred direction: enlarging the feasible set can never make a maximum worse, so the value of relaxing the constraint is never negative. That is why an inequality multiplier is required to satisfy \(\mu\ge 0\), and why finding a negative multiplier at a candidate point is a proof that the candidate is not optimal — you would do better by moving off that constraint into the interior.</p>
+<p>The third idea is the one that separates the conditions from a certificate. The KKT conditions are, in general, only <em>necessary</em>: an optimum satisfies them (given a regularity condition), but a point that satisfies them need not be an optimum, in the same way that \(f'(x)=0\) is satisfied at maxima, minima and inflections alike. For a <strong>convex</strong> programme — convex objective being minimised, convex inequality constraints, affine equality constraints — the implication runs both ways, and any point satisfying the conditions is a global minimum. That is why so much applied optimisation works hard to write problems in convex form: it converts a local, first-order check into a global guarantee, with a proof short enough to write on one line of a report.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>The standard nonlinear programme.</strong> With \(f,g_1,\dots,g_m,h_1,\dots,h_p:\mathbb{R}^n\to\mathbb{R}\) continuously differentiable,</p>
+$$\min_{\mathbf{x}\in\mathbb{R}^{n}}\ f(\mathbf{x})\qquad\text{subject to}\qquad g_i(\mathbf{x})\le 0\ \ (i=1,\dots,m),\qquad h_j(\mathbf{x})=0\ \ (j=1,\dots,p).$$
+<p>Every problem can be written this way: a maximisation of \(U\) is the minimisation of \(-U\), and a constraint \(a(\mathbf{x})\ge b\) is \(b-a(\mathbf{x})\le0\). The <strong>active set</strong> at a feasible point \(\mathbf{x}\) is \(\mathcal{A}(\mathbf{x})=\{i: g_i(\mathbf{x})=0\}\); constraints outside it are <em>slack</em>.</p>
+<p><strong>The Lagrangian.</strong></p>
+$$\mathcal{L}(\mathbf{x},\boldsymbol{\mu},\boldsymbol{\nu})=f(\mathbf{x})+\sum_{i=1}^{m}\mu_i\,g_i(\mathbf{x})+\sum_{j=1}^{p}\nu_j\,h_j(\mathbf{x}).$$
+<p><strong>The Karush–Kuhn–Tucker conditions.</strong> The point \(\mathbf{x}^{\star}\) together with multipliers \(\boldsymbol{\mu}\in\mathbb{R}^{m}\), \(\boldsymbol{\nu}\in\mathbb{R}^{p}\) satisfies the KKT conditions if all four groups hold:</p>
+<ol>
+<li><strong>Stationarity:</strong> \(\displaystyle \nabla f(\mathbf{x}^{\star})+\sum_{i=1}^{m}\mu_i\nabla g_i(\mathbf{x}^{\star})+\sum_{j=1}^{p}\nu_j\nabla h_j(\mathbf{x}^{\star})=\mathbf{0}\).</li>
+<li><strong>Primal feasibility:</strong> \(g_i(\mathbf{x}^{\star})\le0\) for all \(i\), and \(h_j(\mathbf{x}^{\star})=0\) for all \(j\).</li>
+<li><strong>Dual feasibility:</strong> \(\mu_i\ge0\) for all \(i\). (The equality multipliers \(\nu_j\) are unrestricted in sign.)</li>
+<li><strong>Complementary slackness:</strong> \(\mu_i\,g_i(\mathbf{x}^{\star})=0\) for all \(i\) — each inequality is either active or has a zero multiplier, and possibly both.</li>
+</ol>
+<p><strong>Necessity.</strong> If \(\mathbf{x}^{\star}\) is a local minimum <em>and</em> a constraint qualification holds at \(\mathbf{x}^{\star}\), multipliers exist making all four groups true.</p>
+<p><strong>Sufficiency under convexity.</strong> If \(f\) and every \(g_i\) are convex and every \(h_j\) is affine, then any \(\mathbf{x}^{\star}\) satisfying the four groups is a <em>global</em> minimum. No constraint qualification is needed for this direction.</p>
+<p><strong>Sensitivity.</strong> Write \(V(\mathbf{u})\) for the optimal value of the problem with \(g_i(\mathbf{x})\le u_i\). Where \(V\) is differentiable, \(\partial V/\partial u_i=-\mu_i\): relaxing the \(i\)th constraint by one unit lowers the minimised objective by \(\mu_i\). For a maximisation the corresponding multiplier raises the maximised objective by the same amount.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Reach for KKT when a smooth optimisation has at least one constraint that <em>may or may not</em> bind. The tells are the words "at most", "no more than", "cannot exceed", "at least", "non-negative", "no short selling", "capacity", "limit" and "budget" when the budget need not be exhausted. If every constraint is an equality and there is no sign restriction, the equality Lagrangian of <a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">Optimisation lesson 5</a> suffices and KKT adds nothing.</p>
+<p>Before computing, ask a second question: is the problem convex? Check that the objective being minimised is convex (a positive-semidefinite quadratic form, a sum of convex pieces, a norm), that every \(\le\) constraint function is convex, and that every equality is affine. If the answer is yes, the KKT conditions will certify a global optimum and the case analysis below terminates with a proof. If the answer is no — a non-concave utility, a product of variables in a constraint, an integrality requirement smuggled in — then the conditions screen candidates but do not certify, and you must compare candidate values or appeal to a global argument. Integrality cannot be handled at all by this machinery; that is <a href="lesson-03-integer-programming.html">lesson 3</a>.</p>
+<p>The third question is how many inequality constraints there are, because the honest hand method enumerates active sets and there are \(2^{m}\) of them. With \(m=1\) there are two cases and the work is short. With \(m=3\) there are eight, most of which are eliminated in one line by feasibility or by a negative multiplier. Beyond about four constraints the enumeration stops being sensible by hand, and a solver is the right tool — with the KKT conditions used afterwards to <em>audit</em> what the solver returned, which is the discipline the Python lab below builds.</p>
+
+<h2>Formula / method — the KKT routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Put the problem in standard form:</strong> minimise \(f\), every inequality written as \(g_i(\mathbf{x})\le0\), every equality as \(h_j(\mathbf{x})=0\). Convert a maximisation by negating the objective, and record which way you converted so that the sign of the multiplier is read correctly at the end.</li>
+<li><strong>Write the Lagrangian</strong> with one multiplier per constraint: \(\mathcal{L}=f+\sum_i\mu_ig_i+\sum_j\nu_jh_j\). Non-negativity restrictions \(x_k\ge0\) are constraints like any other, written \(-x_k\le0\), and they earn their own multipliers.</li>
+<li><strong>Write the four condition groups</strong> explicitly, one line each, before solving anything. Stationarity gives \(n\) equations; complementary slackness gives \(m\) equations; feasibility and the sign conditions give the inequalities that filter the solutions.</li>
+<li><strong>Guess an active set</strong> — most usefully, start from the unconstrained optimum and see which constraints it violates. Constraints it satisfies strictly are candidates for slackness.</li>
+<li><strong>Solve the resulting equality system:</strong> set \(\mu_i=0\) for the constraints assumed slack, set \(g_i(\mathbf{x})=0\) for those assumed active, and solve stationarity plus the active equalities for \(\mathbf{x}\) and the active multipliers.</li>
+<li><strong>Test the guess.</strong> The candidate survives only if the constraints assumed slack are genuinely satisfied (\(g_i&lt;0\)) <em>and</em> every active multiplier is non-negative. A negative multiplier means the assumed-active constraint should be dropped; a violated slack constraint means it should be added.</li>
+<li><strong>Iterate over active sets</strong> until one survives. If the problem is convex, the survivor is the global minimum and you can stop. Otherwise collect every survivor and compare objective values.</li>
+<li><strong>Read the multipliers back into the problem's own language:</strong> units of objective per unit of constraint. State the value of relaxing each binding constraint by one unit, and state explicitly that each slack constraint is worth zero at the margin.</li>
+<li><strong>Audit.</strong> Re-substitute into all four condition groups and check them numerically, and where possible verify one multiplier by perturbing the constraint level and re-solving.</li>
+</ol>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Minimise \(f(x,y)=(x-4)^{2}+(y-3)^{2}\) subject to \(x+y\le5\), \(x\le6\), \(x\ge0\), \(y\ge0\). (a) Which constraints are violated by the unconstrained minimiser? (b) Solve with the active set you deduce. (c) Give both multipliers and confirm the sign condition and complementary slackness.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) The unconstrained minimiser is \((4,3)\), where \(f=0\). It satisfies \(x\le6\) strictly (\(4&lt;6\)), satisfies both non-negativity constraints strictly, and violates \(x+y\le5\) because \(4+3=7&gt;5\). So the active set to try is \(\{x+y=5\}\) alone.</p>
+<p>(b) With \(g_1=x+y-5\), stationarity reads \(\nabla f+\mu_1\nabla g_1=\mathbf{0}\), that is \(2(x-4)+\mu_1=0\) and \(2(y-3)+\mu_1=0\). Subtracting the second from the first gives \(2(x-4)-2(y-3)=0\), so \(x-4=y-3\) and \(x=y+1\). Substituting into \(x+y=5\): \((y+1)+y=5\), so \(2y=4\), \(y=2\) and \(x=3\).</p>
+<p>(c) From the first stationarity equation, \(\mu_1=-2(x-4)=-2(3-4)=2\ge0\) ✓. The other three constraints are slack at \((3,2)\): \(x=3&lt;6\), \(x=3&gt;0\), \(y=2&gt;0\), so their multipliers are zero and complementary slackness holds for each. For the active constraint, \(\mu_1 g_1=2\times0=0\) ✓. The minimum is \(f=(3-4)^{2}+(2-3)^{2}=1+1=2\), which is the squared distance from \((4,3)\) to the line \(x+y=5\): \(\left(|4+3-5|/\sqrt{2}\right)^{2}=(2/\sqrt2)^{2}=2\) ✓. The problem is convex (a positive-definite quadratic over a polyhedron), so this is the global minimum.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Where the conditions come from</h2>
+<p>The four groups are not axioms. Each has a short reason, and knowing the reasons is what makes the conditions usable when a problem is unfamiliar.</p>
+<p><strong>Stationarity, from the first-order argument.</strong> Suppose \(\mathbf{x}^{\star}\) minimises \(f\) over the feasible set, and let \(\mathbf{d}\) be a direction in which you can move without immediately leaving that set — a <em>feasible direction</em>. Moving a small distance \(t&gt;0\) along \(\mathbf{d}\) changes the objective by \(f(\mathbf{x}^{\star}+t\mathbf{d})-f(\mathbf{x}^{\star})=t\,\nabla f(\mathbf{x}^{\star})^{\top}\mathbf{d}+o(t)\). If \(\nabla f^{\top}\mathbf{d}&lt;0\) for some feasible direction, then for small enough \(t\) the objective falls and \(\mathbf{x}^{\star}\) was not a minimum. So at a minimum</p>
+$$\nabla f(\mathbf{x}^{\star})^{\top}\mathbf{d}\ \ge\ 0\qquad\text{for every feasible direction }\mathbf{d}.$$
+<p>Which directions are feasible? Moving along \(\mathbf{d}\) keeps an <em>active</em> inequality \(g_i\le0\) satisfied to first order when \(\nabla g_i^{\top}\mathbf{d}\le0\); inactive constraints impose nothing, because a strict inequality survives a small enough step in any direction; equality constraints require \(\nabla h_j^{\top}\mathbf{d}=0\). So the statement is: \(\nabla f^{\top}\mathbf{d}\ge0\) whenever \(\nabla g_i^{\top}\mathbf{d}\le0\) for all active \(i\) and \(\nabla h_j^{\top}\mathbf{d}=0\) for all \(j\).</p>
+<p>That is a statement about a linear system having no solution, and Farkas' lemma converts it into an existence statement: no \(\mathbf{d}\) satisfies those inequalities together with \(\nabla f^{\top}\mathbf{d}&lt;0\) exactly when \(-\nabla f\) can be written as a non-negative combination of the active \(\nabla g_i\) plus an unrestricted combination of the \(\nabla h_j\). Writing that out,</p>
+$$-\nabla f(\mathbf{x}^{\star})=\sum_{i\in\mathcal{A}}\mu_i\nabla g_i(\mathbf{x}^{\star})+\sum_j\nu_j\nabla h_j(\mathbf{x}^{\star}),\qquad \mu_i\ge0,$$
+<p>which rearranges to stationarity, with \(\mu_i=0\) assigned to the inactive constraints. The non-negativity in Farkas' lemma is precisely where dual feasibility comes from — it is not an extra assumption but the same inequality read from the other side. The step that requires care, and that a constraint qualification supplies, is the passage from "directions along which the constraint functions do not increase" to "directions in which one can actually move while staying feasible"; the two agree for well-behaved constraint sets and can differ at a cusp, as the counterexample below shows.</p>
+<p><strong>Complementary slackness, from the sensitivity reading.</strong> The multiplier \(\mu_i\) is the price of the \(i\)th constraint: the improvement in the optimal value per unit of relaxation. If the constraint is slack at the optimum, a small relaxation does nothing at all — the optimum was not touching it — so its price is zero. Contrapositively, a constraint with a positive price must be one the optimum is pressed against. Both readings are the single equation \(\mu_ig_i(\mathbf{x}^{\star})=0\). In practice the equation is used as a case switch rather than as economics: for each \(i\), either \(\mu_i=0\) or \(g_i=0\), and the enumeration of active sets is nothing more than the enumeration of the ways of choosing which.</p>
+<p><strong>The sign condition, from a one-line argument.</strong> Consider minimising \(f\) with a single constraint \(g\le0\) active at the optimum, and suppose the multiplier were negative, \(\mu&lt;0\). Stationarity says \(\nabla f=-\mu\nabla g\), so \(\nabla f\) points in the <em>same</em> direction as \(\nabla g\) — uphill for the objective is uphill for the constraint. Then moving in the direction \(-\nabla g\) both decreases \(g\) (going strictly inside the feasible set) and decreases \(f\). A feasible improving direction exists, so the point was not a minimum. Hence \(\mu\ge0\). The same argument in words: if tightening a constraint would <em>help</em> you, the constraint was not what was stopping you.</p>
+
+<h2>Constraint qualification: when the conditions are not necessary</h2>
+<p>The necessity half of the theorem carries a hypothesis, and the hypothesis is not decoration. A <strong>constraint qualification</strong> is any condition ruling out geometric degeneracy of the feasible set at the candidate point. The two met most often are:</p>
+<ul>
+<li><strong>LICQ</strong> (linear independence constraint qualification): the gradients of the active inequality constraints together with the gradients of all equality constraints are linearly independent at \(\mathbf{x}^{\star}\). This is the general-purpose condition and the one that fails in the counterexample below.</li>
+<li><strong>Slater's condition</strong>, for convex problems: there exists a strictly feasible point, one with \(g_i(\mathbf{x})&lt;0\) for every non-affine \(g_i\) and \(h_j(\mathbf{x})=0\). Affine constraints need no qualification at all, which is why linear programmes never require one and why the LP duality of <a href="lesson-02-simplex-and-duality.html">lesson 2</a> holds with no side conditions.</li>
+</ul>
+<p><strong>The standard counterexample.</strong> Maximise \(x\) subject to \(y\le(1-x)^{3}\) and \(y\ge0\). Write it in standard form as: minimise \(f(x,y)=-x\) subject to \(g_1=y-(1-x)^{3}\le0\) and \(g_2=-y\le0\).</p>
+<p>The feasible set requires \((1-x)^{3}\ge y\ge0\), so \((1-x)^{3}\ge0\) and therefore \(x\le1\). The optimum is at \(\mathbf{x}^{\star}=(1,0)\), with optimal value \(-1\); it is attained, and there is nothing pathological about the objective. Now compute the gradients there:</p>
+$$\nabla f=(-1,\,0),\qquad \nabla g_1=\bigl(3(1-x)^{2},\,1\bigr)\Big|_{(1,0)}=(0,\,1),\qquad \nabla g_2=(0,\,-1).$$
+<p>Both constraints are active at \((1,0)\), and their gradients \((0,1)\) and \((0,-1)\) are linearly dependent — LICQ fails. Stationarity would require \((-1,0)+\mu_1(0,1)+\mu_2(0,-1)=(0,0)\), whose first component reads \(-1=0\). No multipliers exist, for any signs whatever. The KKT conditions fail at a genuine, attained optimum.</p>
+<p><strong>What went wrong geometrically.</strong> The feasible set has a cusp at \((1,0)\): it is squeezed between a curve and a line that meet tangentially, so the set of directions along which the linearised constraints permit movement — here, the whole horizontal axis — is much larger than the set of directions along which one can actually move while staying feasible, which is only the leftward direction. The linearisation lies about the geometry, and the first-order conditions inherit the lie.</p>
+<p><strong>What to do about it in practice.</strong> Three habits. Check for linear dependence among active constraint gradients before trusting a multiplier — with two active constraints in two variables it takes one determinant. Prefer formulations whose constraints are affine or strictly convex, since those satisfy the qualifications automatically. And treat a solver that stalls, returns wild multipliers, or reports a marginally infeasible answer as evidence of degeneracy: run on the counterexample above, <code>scipy.optimize.minimize</code> with SLSQP returns \(x=1.000085\), \(y=-7.7\times10^{-16}\), a point outside the feasible set by about \(6\times10^{-13}\), because it is trying to satisfy first-order conditions that have no solution. A solver's discomfort is information.</p>
+
+<h2>Why KKT certifies a global optimum for a convex programme</h2>
+<p>This is the result that makes the conditions worth learning as more than a recipe, and its proof is four lines. Take the standard form with \(f\) convex, every \(g_i\) convex, and every \(h_j\) affine. Suppose \((\mathbf{x}^{\star},\boldsymbol{\mu},\boldsymbol{\nu})\) satisfies all four KKT groups. Let \(\mathbf{x}\) be any feasible point.</p>
+<p><em>Step 1 — the gradient inequality.</em> A differentiable convex function lies above every tangent plane (proved in <a href="../../foundation-companion/optimisation/lesson-04-convexity-global-optima.html">Optimisation lesson 4</a>), so</p>
+$$f(\mathbf{x})\ \ge\ f(\mathbf{x}^{\star})+\nabla f(\mathbf{x}^{\star})^{\top}(\mathbf{x}-\mathbf{x}^{\star}).$$
+<p><em>Step 2 — substitute stationarity.</em> Stationarity says \(\nabla f(\mathbf{x}^{\star})=-\sum_i\mu_i\nabla g_i(\mathbf{x}^{\star})-\sum_j\nu_j\nabla h_j(\mathbf{x}^{\star})\), so</p>
+$$f(\mathbf{x})\ \ge\ f(\mathbf{x}^{\star})-\sum_{i}\mu_i\nabla g_i(\mathbf{x}^{\star})^{\top}(\mathbf{x}-\mathbf{x}^{\star})-\sum_{j}\nu_j\nabla h_j(\mathbf{x}^{\star})^{\top}(\mathbf{x}-\mathbf{x}^{\star}).$$
+<p><em>Step 3 — bound each inequality term.</em> Convexity of \(g_i\) gives \(g_i(\mathbf{x})\ge g_i(\mathbf{x}^{\star})+\nabla g_i(\mathbf{x}^{\star})^{\top}(\mathbf{x}-\mathbf{x}^{\star})\), that is</p>
+$$\nabla g_i(\mathbf{x}^{\star})^{\top}(\mathbf{x}-\mathbf{x}^{\star})\ \le\ g_i(\mathbf{x})-g_i(\mathbf{x}^{\star}).$$
+<p>For each \(i\), complementary slackness makes \(\mu_i g_i(\mathbf{x}^{\star})=0\), and primal feasibility of \(\mathbf{x}\) makes \(g_i(\mathbf{x})\le0\). Therefore \(\mu_i\bigl[g_i(\mathbf{x})-g_i(\mathbf{x}^{\star})\bigr]=\mu_ig_i(\mathbf{x})\le0\), using \(\mu_i\ge0\) — this is exactly where dual feasibility is spent. Hence \(-\mu_i\nabla g_i(\mathbf{x}^{\star})^{\top}(\mathbf{x}-\mathbf{x}^{\star})\ge-\mu_ig_i(\mathbf{x})\ge0\).</p>
+<p><em>Step 4 — the equality terms vanish.</em> Each \(h_j\) is affine, so \(h_j(\mathbf{x})=h_j(\mathbf{x}^{\star})+\nabla h_j^{\top}(\mathbf{x}-\mathbf{x}^{\star})\) exactly, and both \(h_j(\mathbf{x})\) and \(h_j(\mathbf{x}^{\star})\) are zero by feasibility. So \(\nabla h_j^{\top}(\mathbf{x}-\mathbf{x}^{\star})=0\) and those terms drop, whatever the sign of \(\nu_j\).</p>
+<p>Putting the steps together, \(f(\mathbf{x})\ge f(\mathbf{x}^{\star})\) for every feasible \(\mathbf{x}\): the KKT point is a global minimum. Three features of the proof deserve notice. It uses no constraint qualification, so sufficiency is unconditional where necessity is not. It uses dual feasibility exactly once, in step 3, which is the honest answer to "why must \(\mu\) be non-negative" — without it the inequality reverses and the argument collapses. And it uses affineness of the equality constraints in step 4; a curved equality constraint, such as \(x^{2}+y^{2}=1\), makes the feasible set non-convex and the result genuinely false.</p>
+
+<h2>The Lagrangian dual and weak duality</h2>
+<p><a href="lesson-02-simplex-and-duality.html">Lesson 2</a> built the dual of a linear programme by hand, one dual variable per primal constraint. The Lagrangian supplies the machine that produces that dual, and produces one for any programme at all. Define the <strong>dual function</strong> by minimising the Lagrangian over \(\mathbf{x}\) with the multipliers held fixed:</p>
+$$q(\boldsymbol{\mu},\boldsymbol{\nu})=\inf_{\mathbf{x}}\ \Bigl\{f(\mathbf{x})+\sum_i\mu_ig_i(\mathbf{x})+\sum_j\nu_jh_j(\mathbf{x})\Bigr\},\qquad \boldsymbol{\mu}\ge\mathbf{0}.$$
+<p><strong>Weak duality.</strong> For any feasible \(\mathbf{x}\) and any \(\boldsymbol{\mu}\ge\mathbf{0}\), \(q(\boldsymbol{\mu},\boldsymbol{\nu})\le f(\mathbf{x})\). Proof in two steps: feasibility gives \(g_i(\mathbf{x})\le0\) and \(h_j(\mathbf{x})=0\), so with \(\mu_i\ge0\) each term \(\mu_ig_i(\mathbf{x})\le0\) and each term \(\nu_jh_j(\mathbf{x})=0\), whence \(\mathcal{L}(\mathbf{x},\boldsymbol{\mu},\boldsymbol{\nu})\le f(\mathbf{x})\); and the infimum over all \(\mathbf{x}\) is no larger than the value at this particular \(\mathbf{x}\), so \(q\le\mathcal{L}(\mathbf{x},\cdot)\le f(\mathbf{x})\). Taking the best bound gives</p>
+$$d^{\star}=\sup_{\boldsymbol{\mu}\ge\mathbf{0},\,\boldsymbol{\nu}}q(\boldsymbol{\mu},\boldsymbol{\nu})\ \le\ \inf_{\mathbf{x}\ \text{feasible}}f(\mathbf{x})=p^{\star},$$
+<p>with \(p^{\star}-d^{\star}\ge0\) called the <strong>duality gap</strong>. Two properties make this useful even when the gap is positive. The dual function is a pointwise infimum of functions that are <em>affine</em> in \((\boldsymbol{\mu},\boldsymbol{\nu})\), and an infimum of affine functions is concave — so the dual problem is a concave maximisation over a convex set, hence itself a convex problem, whatever the primal was. And any \(\boldsymbol{\mu}\ge\mathbf{0}\) at all yields a certified lower bound on the primal optimum, which is what makes Lagrangian relaxation a bounding technique for hard combinatorial problems, exactly as the LP relaxation bounds an integer programme in <a href="lesson-03-integer-programming.html">lesson 3</a>.</p>
+<p><strong>Strong duality.</strong> If the primal is convex and Slater's condition holds, the gap is zero, \(p^{\star}=d^{\star}\), the dual optimum is attained, and the optimal dual variables are precisely the KKT multipliers. That is the general statement of which the strong-duality theorem for linear programmes is the special case: an LP is convex with affine constraints, so Slater is not even required, and the primal and dual optima coincide whenever either is finite.</p>
+
+<h2>KKT contains linear-programming duality</h2>
+<p>Apply the conditions to the workshop LP of <a href="lesson-01-formulating-linear-programs.html">lesson 1</a>, written as a minimisation in standard form: minimise \(-3x-5y\) subject to \(x-4\le0\), \(2y-12\le0\), \(3x+2y-18\le0\), \(-x\le0\), \(-y\le0\). Stationarity in \((x,y)\) reads</p>
+$$\begin{pmatrix}-3\\-5\end{pmatrix}+\mu_1\begin{pmatrix}1\\0\end{pmatrix}+\mu_2\begin{pmatrix}0\\2\end{pmatrix}+\mu_3\begin{pmatrix}3\\2\end{pmatrix}+\mu_4\begin{pmatrix}-1\\0\end{pmatrix}+\mu_5\begin{pmatrix}0\\-1\end{pmatrix}=\begin{pmatrix}0\\0\end{pmatrix}.$$
+<p>At the optimum \((x,y)=(2,6)\) both variables are strictly positive, so complementary slackness forces \(\mu_4=\mu_5=0\); the first constraint is slack (\(x=2&lt;4\)), so \(\mu_1=0\). The two remaining equations are \(-3+3\mu_3=0\) and \(-5+2\mu_2+2\mu_3=0\), giving \(\mu_3=1\) and \(\mu_2=(5-2)/2=1.5\). Both are non-negative, so dual feasibility holds and the KKT conditions are satisfied. These are exactly the shadow prices: one further assembly hour is worth 1 (that is, £100), one further unit of varnishing capacity is worth 1.5 (£150), and further capacity on the desk line — the slack constraint — is worth nothing. Objective check: \(3(2)+5(6)=36\) for the primal, and \(4\mu_1+12\mu_2+18\mu_3=0+18+18=36\) for the dual, so the gap is zero as strong duality promises. <code>scipy.optimize.linprog</code> confirms the same numbers, reporting constraint marginals \((0,-1.5,-1)\); the minus signs are its convention for a maximisation solved as a minimisation.</p>
+<p>The point of the exercise is that nothing about the linear case is special. The dual variables of <a href="lesson-02-simplex-and-duality.html">lesson 2</a>, the complementary-slackness conditions relating primal slacks to dual variables, and the equality of the two optima are all instances of KKT plus strong duality, specialised to affine data. What linearity buys is that the simplex algorithm can find the multipliers combinatorially rather than by solving equations, and that no constraint qualification is needed.</p>
+</div>
+
+<h2>Central worked example — a corner solution the equality method cannot find</h2>
+<p><strong>The problem.</strong> A household chooses quantities \(x\) and \(y\) of two goods, each priced at 1, with a budget of 2 (all in units of £10 per week). Its utility is quadratic and satiable:</p>
+$$\max_{x,y}\ U(x,y)=12x-2x^{2}+2y-4y^{2}\qquad\text{subject to}\qquad x+y\le2,\quad x\ge0,\quad y\ge0.$$
+<p><em>Step 1 — standard form and the Lagrangian.</em> Minimising \(-U\) with \(g_0=x+y-2\le0\), \(g_1=-x\le0\), \(g_2=-y\le0\):</p>
+$$\mathcal{L}=-\bigl(12x-2x^{2}+2y-4y^{2}\bigr)+\lambda\,(x+y-2)-\mu_x x-\mu_y y.$$
+<p><em>Step 2 — the four condition groups.</em> Differentiating \(\mathcal{L}\) term by term (power rule on the squares, the constraint terms being linear):</p>
+$$\text{stationarity: }\ -(12-4x)+\lambda-\mu_x=0,\qquad -(2-8y)+\lambda-\mu_y=0,$$
+$$\text{primal: }\ x+y\le2,\ x\ge0,\ y\ge0;\qquad\text{dual: }\ \lambda,\mu_x,\mu_y\ge0;$$
+$$\text{complementary: }\ \lambda(x+y-2)=0,\quad \mu_x x=0,\quad \mu_y y=0.$$
+<p>It is worth rewriting stationarity in the form an economist reads: \(U_x=\lambda-\mu_x\) and \(U_y=\lambda-\mu_y\), where \(U_x=12-4x\) and \(U_y=2-8y\) are the marginal utilities. For any good bought in a positive amount, \(\mu=0\) and marginal utility equals \(\lambda\), the marginal utility of income — the familiar equal-marginal-utility-per-pound rule. For a good not bought, marginal utility is allowed to fall <em>short</em> of \(\lambda\) by the amount \(\mu\).</p>
+<p><em>Step 3 — try the interior active set.</em> Assume the budget binds and both goods are bought, so \(\mu_x=\mu_y=0\) and \(x+y=2\). Then \(12-4x=\lambda\) and \(2-8y=\lambda\). Equating, \(12-4x=2-8y\), so \(8y-4x=-10\) and \(y=(4x-10)/8\). Substituting into \(x+y=2\): \(x+(4x-10)/8=2\), that is \(8x+4x-10=16\), so \(12x=26\) and \(x=13/6\), giving \(y=2-13/6=-1/6\).</p>
+<p>The candidate has \(y=-1/6&lt;0\), which violates primal feasibility. The guess is rejected — and the reason is informative: the household would like to <em>sell</em> good \(y\), and the non-negativity constraint is what stops it.</p>
+<p><em>Step 4 — try the corner active set.</em> Assume the budget binds and \(y=0\) with \(x&gt;0\), so \(\mu_x=0\), \(\mu_y\ge0\), \(x=2\). Stationarity in \(x\) gives</p>
+$$\lambda=U_x(2,0)=12-4(2)=4 .$$
+<p>Stationarity in \(y\) gives \(\mu_y=\lambda-U_y(2,0)=4-\bigl(2-8(0)\bigr)=4-2=2\).</p>
+<p><em>Step 5 — test the guess.</em> Primal feasibility: \(x+y=2\le2\) ✓, \(x=2\ge0\) ✓, \(y=0\ge0\) ✓. Dual feasibility: \(\lambda=4\ge0\) ✓ and \(\mu_y=2\ge0\) ✓. Complementary slackness: \(\lambda(x+y-2)=4\times0=0\) ✓, \(\mu_x x=0\times2=0\) ✓, \(\mu_y y=2\times0=0\) ✓. All four groups hold, so \((x^{\star},y^{\star})=(2,0)\) is a KKT point with</p>
+$$U^{\star}=12(2)-2(2)^{2}+0-0=24-8=16 .$$
+<p><em>Step 6 — certify it is global.</em> The objective \(-U=2x^{2}-12x+4y^{2}-2y\) is a convex quadratic: its Hessian is \(\begin{pmatrix}4&amp;0\\0&amp;8\end{pmatrix}\), diagonal with positive entries, hence positive definite. All three constraints are affine. The problem is therefore convex, and by the sufficiency theorem above the KKT point is the global maximiser of \(U\). No comparison of candidates is needed, and no second-order test.</p>
+<p><em>Step 7 — read the multipliers.</em> The budget multiplier \(\lambda=4\) says that an extra £10 of weekly budget would raise utility by about 4 units. The corner multiplier \(\mu_y=2\) says that the ban on negative holdings of good \(y\) costs 2 utility units per unit of relaxation: if the household could sell one unit of \(y\) at the market price, utility would rise by about 2. Both are first-order predictions, and both can be checked. Raising the budget from 2 to 2.01 gives, on re-solving, \(U=16.039800\) — a gain of \(0.039800\) against the prediction \(4\times0.01=0.04\). Allowing \(y\ge-0.01\) gives \(U=16.019400\) at \((x,y)=(2.01,-0.01)\) — a gain of \(0.019400\) against the prediction \(2\times0.01=0.02\). The small shortfalls are the second-order curvature the linear prediction ignores.</p>
+<p><strong>What the equality method would have done.</strong> Solving with the budget as an equality constraint and no sign restrictions returns \((13/6,-1/6)\), which is not a consumption bundle. That answer is not a rounding problem or a numerical failure; it is the correct solution to a different problem, one in which negative quantities are permitted. Handling the sign restriction is not an afterthought applied to the equality answer — it changes the active set, the multipliers and the economics.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Repeat the routine for \(\max\ U(x,y)=10x-x^{2}+y-2y^{2}\) subject to \(x+2y\le4\), \(x\ge0\), \(y\ge0\). (a) Show the interior guess fails. (b) Solve at the corner. (c) Give \(\lambda\) and \(\mu_y\), and interpret \(\mu_y\) in one sentence. (d) Say why this is the global maximum.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Marginal utilities are \(U_x=10-2x\) and \(U_y=1-4y\); with prices \(1\) and \(2\) the interior conditions are \(U_x=\lambda\) and \(U_y=2\lambda\). Substituting, \(1-4y=2(10-2x)=20-4x\), so \(4x-4y=19\) and \(x=y+4.75\). The budget \(x+2y=4\) then gives \((y+4.75)+2y=4\), so \(3y=-0.75\) and \(y=-0.25&lt;0\): infeasible, so the guess is rejected.</p>
+<p>(b) Take the active set \(\{x+2y=4,\ y=0\}\). Then \(x=4\), and stationarity in \(x\) gives \(\lambda=U_x(4,0)=10-2(4)=2\).</p>
+<p>(c) Stationarity in \(y\) with price 2 gives \(\mu_y=2\lambda-U_y(4,0)=2(2)-1=3\). Checks: \(\lambda=2\ge0\) ✓, \(\mu_y=3\ge0\) ✓, \(y=0\) so \(\mu_y y=0\) ✓, budget binds so \(\lambda(x+2y-4)=0\) ✓. Utility is \(U=10(4)-4^{2}=40-16=24\). Interpretation: being forbidden to hold a negative quantity of good \(y\) costs about 3 utility units per unit of relaxation — the good is so poor a buy at a price of 2 that the household would rather be a net seller of it.</p>
+<p>(d) The Hessian of \(-U\) is \(\begin{pmatrix}2&amp;0\\0&amp;4\end{pmatrix}\), positive definite, so \(-U\) is convex; all constraints are affine; the problem is convex and the KKT point is the global optimum.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Applied example — a minimum-variance portfolio under a no-short-selling ban</h2>
+<p><strong>The problem.</strong> Three assets have monthly return volatilities of 2%, 3% and 4%, with correlations \(\rho_{12}=1/6\), \(\rho_{13}=3/8\) and \(\rho_{23}=2/3\). In percent-squared units the covariance matrix is</p>
+$$\Sigma=\begin{pmatrix}4&amp;1&amp;3\\1&amp;9&amp;8\\3&amp;8&amp;16\end{pmatrix},$$
+<p>whose eigenvalues are \(2.813226\), \(4.427009\) and \(21.759764\) — all positive, so \(\Sigma\) is positive definite and \(\mathbf{w}^{\top}\Sigma\mathbf{w}\) is a strictly convex quadratic form. Find the fully invested portfolio of minimum variance when short selling is forbidden:</p>
+$$\min_{\mathbf{w}}\ \tfrac12\mathbf{w}^{\top}\Sigma\mathbf{w}\qquad\text{subject to}\qquad \mathbf{1}^{\top}\mathbf{w}=1,\quad w_i\ge0\ (i=1,2,3).$$
+<p>The factor of \(\tfrac12\) does not move the minimiser and makes the multipliers read directly in variance units, since \(\nabla\bigl(\tfrac12\mathbf{w}^{\top}\Sigma\mathbf{w}\bigr)=\Sigma\mathbf{w}\) with no stray 2.</p>
+<p><em>Step 1 — the conditions.</em> With Lagrangian \(\mathcal{L}=\tfrac12\mathbf{w}^{\top}\Sigma\mathbf{w}-\lambda(\mathbf{1}^{\top}\mathbf{w}-1)-\sum_i\mu_iw_i\), the four groups are</p>
+$$(\Sigma\mathbf{w})_i=\lambda+\mu_i\ \ \text{for each }i;\qquad \mathbf{1}^{\top}\mathbf{w}=1,\ \mathbf{w}\ge\mathbf{0};\qquad \boldsymbol{\mu}\ge\mathbf{0};\qquad \mu_iw_i=0 .$$
+<p><em>Step 2 — read the economics before solving.</em> The quantity \((\Sigma\mathbf{w})_i=\sum_k\sigma_{ik}w_k=\operatorname{Cov}(r_i,r_p)\) is asset \(i\)'s covariance with the portfolio — its marginal contribution to portfolio variance. So the conditions say: <strong>every asset actually held has the same covariance with the portfolio</strong>, namely \(\lambda\); and <strong>every excluded asset has a covariance at least that large</strong>, exceeding it by \(\mu_i\). Multiplying stationarity through by \(w_i\) and summing gives \(\mathbf{w}^{\top}\Sigma\mathbf{w}=\lambda\,\mathbf{1}^{\top}\mathbf{w}+\sum_i\mu_iw_i=\lambda\), using complementary slackness on the last term. So \(\lambda\) is the portfolio variance itself: at a long-only minimum-variance optimum, each held asset's covariance with the portfolio equals the portfolio's variance.</p>
+<p><em>Step 3 — solve the unconstrained problem first, to guess the active set.</em> Dropping \(\mathbf{w}\ge\mathbf{0}\) leaves the classical solution \(\mathbf{w}=\Sigma^{-1}\mathbf{1}/(\mathbf{1}^{\top}\Sigma^{-1}\mathbf{1})\), which evaluates to</p>
+$$\mathbf{w}^{\text{uncon}}=\left(\tfrac{23}{30},\ \tfrac{17}{45},\ -\tfrac{13}{90}\right)=(0.766667,\ 0.377778,\ -0.144444),\qquad \sigma^{2}=\tfrac{271}{90}=3.011111 .$$
+<p>The third weight is negative, so the guess is that \(w_3\ge0\) binds and the other two bounds are slack.</p>
+<p><em>Step 4 — solve with that active set.</em> Setting \(w_3=0\) leaves the two-asset minimum-variance problem in assets 1 and 2, whose solution is the standard formula \(w_1=(\sigma_2^{2}-\sigma_{12})/(\sigma_1^{2}+\sigma_2^{2}-2\sigma_{12})\):</p>
+$$w_1=\frac{9-1}{4+9-2(1)}=\frac{8}{11}=0.727273,\qquad w_2=\frac{3}{11}=0.272727,\qquad w_3=0 .$$
+<p><em>Step 5 — recover the multipliers.</em> Compute the gradient at this point, working in elevenths:</p>
+$$(\Sigma\mathbf{w})_1=4\!\left(\tfrac{8}{11}\right)+1\!\left(\tfrac{3}{11}\right)+3(0)=\tfrac{35}{11},\quad (\Sigma\mathbf{w})_2=1\!\left(\tfrac{8}{11}\right)+9\!\left(\tfrac{3}{11}\right)+8(0)=\tfrac{35}{11},\quad (\Sigma\mathbf{w})_3=3\!\left(\tfrac{8}{11}\right)+8\!\left(\tfrac{3}{11}\right)+16(0)=\tfrac{48}{11}.$$
+<p>The first two agree, as they must for two held assets, so \(\lambda=35/11=3.181818\). The third gives \(\mu_3=48/11-35/11=13/11=1.181818\), and \(\mu_1=\mu_2=0\) because \(w_1,w_2&gt;0\).</p>
+<p><em>Step 6 — test and certify.</em> Primal: the weights sum to 1 and none is negative ✓. Dual: \(\mu_3=1.181818\ge0\) ✓ (a negative value here would have said asset 3 belongs in the portfolio and the guess was wrong). Complementary slackness: \(\mu_3w_3=1.181818\times0=0\), \(\mu_1w_1=\mu_2w_2=0\) ✓. The objective is a strictly convex quadratic and every constraint is affine, so the problem is convex and this is the unique global minimum. Portfolio variance is \(\lambda=3.181818\) percent-squared and volatility is \(\sqrt{3.181818}=1.783765\)% per month.</p>
+<p><em>Step 7 — price the ban.</em> Forbidding short sales raises minimum variance from \(271/90=3.011111\) to \(35/11=3.181818\), a rise of</p>
+$$\frac{35}{11}-\frac{271}{90}=\frac{3150-2981}{990}=\frac{169}{990}=0.170707\ \text{percent-squared},$$
+<p>or \(1.783765-1.735255=0.048510\) percentage points of monthly volatility. That is the cost of the regulation, in the units risk is measured in. The multiplier prices a <em>partial</em> relaxation: allowing \(w_3\ge-\delta\) should lower half-variance by about \(\mu_3\delta\). Re-solving at \(\delta=0.01\) gives a fall of \(0.011409\) against the prediction \(1.181818\times0.01=0.011818\); at \(\delta=0.05\) the fall is \(0.048864\) against a prediction of \(0.059091\). The prediction is an upper bound that degrades as \(\delta\) grows, and the gaps — \(0.000409\) and \(0.010227\) — are in the exact ratio \(25:1\) of \(0.05^{2}:0.01^{2}\), which is the signature of a purely quadratic second-order term. Restricting the problem to \(w_3=-\delta\) and minimising over the rest gives, exactly,</p>
+$$V(\delta)=\tfrac{1}{2}\cdot\tfrac{35}{11}-\tfrac{13}{11}\delta+\tfrac{45}{11}\delta^{2},$$
+<p>whose own minimiser is at \(\delta=13/90\) — precisely the unconstrained weight \(w_3=-13/90\) found in step 3. The multiplier, the perturbation experiment and the unconstrained solution all agree, which is the kind of triangulation worth building into any applied answer.</p>
+<p><strong>The interview-grade summary.</strong> A long-only minimum-variance portfolio equalises marginal risk contributions across the assets it holds; an asset is excluded exactly when its marginal contribution at the optimum would still exceed that common level, and the excess is the multiplier. Asset 3 here is excluded not because its own volatility is highest, but because it is 2/3 correlated with asset 2 and 3/8 correlated with asset 1: it adds risk that the portfolio already owns. Multiplier \(13/11\) is the size of that redundancy, in variance units.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Two assets have \(\sigma_1^{2}=4\), \(\sigma_2^{2}=9\) and \(\sigma_{12}=5\) (percent-squared). (a) Find the fully invested minimum-variance weights with short selling permitted. (b) Find them under a no-short-selling ban. (c) Give \(\lambda\) and \(\mu_2\) at the constrained optimum and verify the KKT conditions. (d) State the cost of the ban in variance units.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(w_1=\dfrac{\sigma_2^{2}-\sigma_{12}}{\sigma_1^{2}+\sigma_2^{2}-2\sigma_{12}}=\dfrac{9-5}{4+9-10}=\dfrac{4}{3}\), so \(w_2=-\dfrac13\). Minimum variance \(=\dfrac{\sigma_1^{2}\sigma_2^{2}-\sigma_{12}^{2}}{\sigma_1^{2}+\sigma_2^{2}-2\sigma_{12}}=\dfrac{36-25}{3}=\dfrac{11}{3}=3.666667\).</p>
+<p>(b) The unconstrained solution shorts asset 2, so try the active set \(\{w_2=0\}\), which with \(w_1+w_2=1\) forces \(\mathbf{w}=(1,0)\) and variance \(\sigma_1^{2}=4\).</p>
+<p>(c) \(\Sigma\mathbf{w}=(4\times1+5\times0,\ 5\times1+9\times0)=(4,5)\). Asset 1 is held, so \(\lambda=4\) — equal to the portfolio variance, as the general argument requires. Asset 2 is excluded, so \(\mu_2=5-4=1\ge0\) ✓. Complementary slackness: \(\mu_2w_2=1\times0=0\) ✓ and \(\mu_1w_1=0\times1=0\) ✓. Primal feasibility holds. \(\Sigma\) is positive definite (\(4&gt;0\) and \(\det=36-25=11&gt;0\)), so the problem is convex and this is global.</p>
+<p>(d) \(4-\frac{11}{3}=\frac13=0.333333\) percent-squared. Note the mechanism: asset 2's correlation with asset 1 is \(5/\sqrt{4\times9}=5/6=0.8333\), high enough that the only use for it is as a hedge held short, and forbidding that removes its entire value.</p>
+</div></details>
+</div>
+
+<h2>Python lab — solving with a solver, then auditing with KKT</h2>
+<p>A solver returns a point. Whether that point is an optimum is a separate question, and the KKT conditions are the answer to it. The blocks below run in the order shown and share their variables: block 2 uses nothing from block 1, but block 3 uses the covariance matrix and the multipliers computed in block 2. Every output shown is the actual printed output of the block above it.</p>
+<p><strong>Block 1 — the corner solution, and its four condition groups checked one at a time.</strong> The multipliers are recovered from the stationarity equations, so the printed stationarity residuals are zero by construction; the content of the audit here is the sign condition, complementary slackness and feasibility, which are not.</p>
+<pre><code>import numpy as np
+from scipy.optimize import minimize
+
+# maximise U(x,y) = 12x - 2x^2 + 2y - 4y^2  s.t.  x + y &lt;= 2,  x &gt;= 0,  y &gt;= 0
+U     = lambda v: 12*v[0] - 2*v[0]**2 + 2*v[1] - 4*v[1]**2
+gradU = lambda v: np.array([12 - 4*v[0], 2 - 8*v[1]])
+budget = {'type': 'ineq', 'fun': lambda v: 2 - v[0] - v[1]}      # scipy wants g(v) &gt;= 0
+
+sol = minimize(lambda v: -U(v), x0=[0.5, 0.5], method='SLSQP',
+               constraints=[budget], bounds=[(0, None), (0, None)],
+               options={'ftol': 1e-12, 'maxiter': 200})
+v = sol.x
+lam  = gradU(v)[0]            # from the FOC in x, which is interior
+mu_y = lam - gradU(v)[1]      # from the FOC in y, which sits on its bound
+
+print("BLOCK 1 — corner solution")
+print(f"  x* = {v[0]:.6f}   y* = {v[1]:.6f}   U* = {U(v):.6f}")
+print(f"  lambda = {lam:.6f}   mu_y = {mu_y:.6f}")
+print(f"  primal feasibility : budget slack {2-v[0]-v[1]:.2e},  y {v[1]:.2e}")
+print(f"  dual  feasibility  : lambda &gt;= 0 {lam &gt;= 0},  mu_y &gt;= 0 {mu_y &gt;= 0}")
+print(f"  complementarity    : lambda*(2-x-y) {lam*(2-v[0]-v[1]):+.2e},  mu_y*y {mu_y*v[1]:+.2e}")</code></pre>
+<pre class="expected-output">BLOCK 1 — corner solution
+  x* = 2.000000   y* = 0.000000   U* = 16.000000
+  lambda = 4.000000   mu_y = 2.000000
+  primal feasibility : budget slack 1.04e-14,  y 2.22e-16
+  dual  feasibility  : lambda &gt;= 0 True,  mu_y &gt;= 0 True
+  complementarity    : lambda*(2-x-y) +4.17e-14,  mu_y*y +4.44e-16</pre>
+<p>The solver reproduces the hand answer \((2,0)\) with \(\lambda=4\), \(\mu_y=2\) and \(U=16\). The residuals of order \(10^{-14}\) are floating-point rounding, not error: a slack of \(1.04\times10^{-14}\) on the budget means the constraint is binding to machine precision.</p>
+<p><strong>Block 2 — the portfolio, with the multipliers recovered by least squares.</strong> Here the audit has teeth. Stationarity is three equations in two unknowns — \(\lambda\) and the single active-bound multiplier \(\mu_3\) — so the system is overdetermined and its residual is a genuine test that the gradient lies in the span of the active constraint gradients. A point that failed stationarity would show a residual of order 1, not of order \(10^{-8}\).</p>
+<pre><code>Sigma = np.array([[4.0, 1.0, 3.0],
+                  [1.0, 9.0, 8.0],
+                  [3.0, 8.0, 16.0]])          # monthly covariances, %^2
+half_var = lambda w: 0.5 * w @ Sigma @ w
+
+budget_eq = {'type': 'eq', 'fun': lambda w: w.sum() - 1.0}
+long_only = minimize(half_var, x0=np.repeat(1/3, 3), method='SLSQP',
+                     constraints=[budget_eq], bounds=[(0, None)]*3,
+                     options={'ftol': 1e-14, 'maxiter': 500})
+w = long_only.x
+
+active   = w &lt; 1e-9                       # which no-short bounds are on their boundary
+grad     = Sigma @ w                      # gradient of half the variance
+cols     = [np.ones(3)] + [np.eye(3)[i] for i in range(3) if active[i]]
+A        = np.column_stack(cols)          # stationarity:  grad = A @ [lambda, mu_active]
+m, res, *_ = np.linalg.lstsq(A, grad, rcond=None)
+resid    = np.linalg.norm(A @ m - grad)
+
+print()
+print("BLOCK 2 — long-only minimum-variance portfolio")
+print(f"  weights  w = [{w[0]:.6f}, {w[1]:.6f}, {w[2]:.6f}]   (exact 8/11, 3/11, 0)")
+print(f"  variance   = {2*long_only.fun:.6f} %^2      volatility = {np.sqrt(2*long_only.fun):.6f} %")
+print(f"  lambda     = {m[0]:.6f}   mu_3 = {m[1]:.6f}")
+print(f"  Cov(r_i, r_p) = [{grad[0]:.6f}, {grad[1]:.6f}, {grad[2]:.6f}]")
+print(f"  stationarity least-squares residual (3 equations, 2 unknowns): {resid:.2e}")
+print(f"  dual feasibility mu_3 &gt;= 0 : {m[1] &gt;= 0};  complementarity mu_3*w_3 = {m[1]*w[2]:+.2e}")
+
+unconstrained = np.linalg.solve(Sigma, np.ones(3))
+unconstrained = unconstrained / unconstrained.sum()
+print(f"  shorting allowed: w = [{unconstrained[0]:.6f}, {unconstrained[1]:.6f}, {unconstrained[2]:.6f}]"
+      f"  variance {unconstrained @ Sigma @ unconstrained:.6f}")</code></pre>
+<pre class="expected-output">BLOCK 2 — long-only minimum-variance portfolio
+  weights  w = [0.727273, 0.272727, 0.000000]   (exact 8/11, 3/11, 0)
+  variance   = 3.181818 %^2      volatility = 1.783765 %
+  lambda     = 3.181818   mu_3 = 1.181818
+  Cov(r_i, r_p) = [3.181818, 3.181818, 4.363636]
+  stationarity least-squares residual (3 equations, 2 unknowns): 2.11e-08
+  dual feasibility mu_3 &gt;= 0 : True;  complementarity mu_3*w_3 = +5.36e-17
+  shorting allowed: w = [0.766667, 0.377778, -0.144444]  variance 3.011111</pre>
+<p>Two lines to notice. The covariance vector prints \((3.181818,\,3.181818,\,4.363636)\): the two held assets share a covariance with the portfolio, exactly as the conditions require, and the excluded asset exceeds it by \(1.181818=13/11\), which is \(\mu_3\). And \(\lambda\) prints equal to the portfolio variance, confirming the identity \(\lambda=\mathbf{w}^{\top}\Sigma\mathbf{w}\) derived in step 2 of the worked example.</p>
+<p><strong>Block 3 — the multiplier tested by perturbation.</strong> The theory says relaxing \(w_3\ge0\) to \(w_3\ge-\delta\) lowers the objective by about \(\mu_3\delta\). This block re-solves at several \(\delta\) and prints the shortfall.</p>
+<pre><code>print()
+print("BLOCK 3 — the multiplier as a price, checked by perturbation")
+print("   delta   half-variance   actual fall   first-order mu_3*delta   gap")
+base = long_only.fun
+for d in (0.0, 0.005, 0.01, 0.02, 0.05):
+    r = minimize(half_var, x0=np.array([0.73, 0.28, -0.01]), method='SLSQP',
+                 constraints=[budget_eq],
+                 bounds=[(0, None), (0, None), (-d, None)],
+                 options={'ftol': 1e-14, 'maxiter': 500})
+    print(f"  {d:6.3f}   {r.fun:12.8f}   {base - r.fun:11.8f}   {m[1]*d:20.8f}   {m[1]*d - (base-r.fun):.8f}")</code></pre>
+<pre class="expected-output">BLOCK 3 — the multiplier as a price, checked by perturbation
+   delta   half-variance   actual fall   first-order mu_3*delta   gap
+   0.000     1.59090909   -0.00000000             0.00000000   0.00000000
+   0.005     1.58510227    0.00580682             0.00590909   0.00010227
+   0.010     1.57950000    0.01140909             0.01181818   0.00040909
+   0.020     1.56890909    0.02200000             0.02363636   0.00163636
+   0.050     1.54204545    0.04886364             0.05909091   0.01022727</pre>
+<p>The gap column grows exactly as \(\delta^{2}\): dividing each gap by \(\delta^{2}\) gives \(4.090909\) every time, which is \(45/11\), the coefficient in the exact expression \(V(\delta)=\tfrac{35}{22}-\tfrac{13}{11}\delta+\tfrac{45}{11}\delta^{2}\). A multiplier is a derivative, so its predictions are exact only in the limit; for a quadratic problem the error is exactly quadratic, and quoting a multiplier for a large relaxation overstates the benefit.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="14">import numpy as np
+from scipy.optimize import minimize
+
+# Change the covariance matrix and watch the active set change.
+Sigma = np.array([[4.0, 1.0, 3.0],
+                  [1.0, 9.0, 8.0],
+                  [3.0, 8.0, 16.0]])     # try lowering the 8 to 2, or the 3 to 0
+half = lambda w: 0.5 * w @ Sigma @ w
+eq = {'type': 'eq', 'fun': lambda w: w.sum() - 1.0}
+
+r = minimize(half, np.repeat(1/3, 3), method='SLSQP', constraints=[eq],
+             bounds=[(0, None)]*3, options={'ftol': 1e-14})
+g = Sigma @ r.x
+lam = r.x @ g                              # = portfolio variance
+print("weights      ", np.round(r.x, 6))
+print("variance     ", round(2*r.fun, 6))
+print("Cov(r_i, r_p)", np.round(g, 6))
+print("multipliers  ", np.round(g - lam, 6), " (zero for held assets, positive for excluded)")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>(Lowering \(\sigma_{23}\) from 8 towards 2 makes asset 3 less redundant and eventually brings it into the portfolio, at which point its multiplier falls to zero and the active set changes.)</p>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating an inequality as an equality, and losing the corner.</strong> Four faces. (i) Assuming the budget binds when it need not, so a slack constraint is forced to hold with equality and the answer is wrong in the direction of over-spending. (ii) Assuming an interior solution and reporting a negative quantity, weight or hour as if it were an answer — the utility example above returns \(y=-1/6\) under the equality method, which is not a bundle. (iii) Forgetting that non-negativity restrictions are constraints with multipliers of their own, so that a corner is never even considered. (iv) Solving for one active set and stopping, without checking that the constraints assumed slack are genuinely satisfied. The single test that catches all four is to substitute back into <em>every</em> constraint and every sign condition, not only the ones used to derive the candidate. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Sign and interpretation errors in the multipliers.</strong> Three specific slips. (i) Writing the Lagrangian as \(f-\mu g\) and then requiring \(\mu\ge0\), or writing \(f+\mu g\) after converting a maximisation without negating: either mismatch flips the sign of every multiplier and turns a valid answer into a rejected one. Fix the convention at the top of the page and state it. (ii) Reporting a negative multiplier as a finding rather than as a failed guess — a negative \(\mu\) means the active set was wrong, and the constraint should be dropped and the problem re-solved. (iii) Quoting a multiplier as if it were exact for a large change: it is a derivative, so the prediction degrades quadratically, as the perturbation table above shows a first-order forecast of \(0.059091\) against an actual \(0.048864\) at \(\delta=0.05\). Mistake-pattern id: <code>sign-error</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>conditions-ignored</code> trap survives because equality-constrained problems are what students practise first, and the equality method always produces a number. Nothing in the algebra signals that the number is outside the feasible set; you have to look. Three habits repair it. Begin every inequality-constrained problem by solving the <em>unconstrained</em> problem and listing which constraints it violates — that single step produces the right active-set guess most of the time and makes the case analysis short. Write the four condition groups out in full before solving, so that complementary slackness is on the page as a case switch rather than in the memory as a slogan. And finish by substituting the answer into every constraint, including the ones you assumed slack; a violated slack constraint is the most common route to a confidently wrong answer.</p>
+<p>The <code>sign-error</code> trap survives because two sign conventions for the Lagrangian are in circulation and both are correct. The self-check is semantic rather than algebraic: after computing a multiplier, state in words what it means — "one more unit of budget is worth 4 utility units" — and then test the statement by perturbing the constraint and re-solving, as block 3 does. If relaxing the constraint moves the objective the wrong way, the sign is wrong, and no amount of re-reading the algebra is as fast as one numerical perturbation. A second detector is the economics: a multiplier on a resource constraint in a maximisation should be non-negative, because having more of something cannot hurt when you are free to ignore it.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Problem in standard form: minimise \(f\), all inequalities as \(g_i\le0\), all equalities as \(h_j=0\), conversion from a maximisation recorded.</li>
+<li>Sign restrictions written as constraints with their own multipliers, not left implicit.</li>
+<li>All four condition groups written out before any algebra: stationarity, primal feasibility, dual feasibility, complementary slackness.</li>
+<li>Unconstrained optimum computed first and used to guess the active set.</li>
+<li>Candidate solved from the assumed-active equalities plus stationarity, with slack multipliers set to zero.</li>
+<li>Guess tested: assumed-slack constraints strictly satisfied, every active multiplier non-negative.</li>
+<li>Convexity checked — convex objective, convex \(g_i\), affine \(h_j\) — and used to declare the answer global, or its absence acknowledged.</li>
+<li>Constraint qualification considered when active constraint gradients look dependent or a solver misbehaves.</li>
+<li>Multipliers reported in units of objective per unit of constraint, with slack constraints stated as worth zero.</li>
+<li>At least one multiplier verified by perturbing the constraint level and re-solving.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Standard form</td><td>\(\min f(\mathbf{x})\) s.t. \(g_i(\mathbf{x})\le0\), \(h_j(\mathbf{x})=0\)</td><td>maximisation by negating \(f\); \(a\ge b\) becomes \(b-a\le0\)</td></tr>
+<tr><td>Lagrangian</td><td>\(\mathcal{L}=f+\sum_i\mu_ig_i+\sum_j\nu_jh_j\)</td><td>one multiplier per constraint, including sign restrictions</td></tr>
+<tr><td>Stationarity</td><td>\(\nabla f+\sum_i\mu_i\nabla g_i+\sum_j\nu_j\nabla h_j=\mathbf{0}\)</td><td>\(n\) equations</td></tr>
+<tr><td>Primal feasibility</td><td>\(g_i(\mathbf{x}^{\star})\le0\), \(h_j(\mathbf{x}^{\star})=0\)</td><td>check the assumed-slack ones too</td></tr>
+<tr><td>Dual feasibility</td><td>\(\mu_i\ge0\); \(\nu_j\) free</td><td>a negative \(\mu\) rejects the active-set guess</td></tr>
+<tr><td>Complementary slackness</td><td>\(\mu_ig_i(\mathbf{x}^{\star})=0\)</td><td>active, or zero-priced, or both</td></tr>
+<tr><td>Sensitivity</td><td>\(\partial V/\partial u_i=-\mu_i\) for \(g_i\le u_i\)</td><td>relaxing lowers a minimum by \(\mu_i\) per unit</td></tr>
+<tr><td>Sufficiency</td><td>convex \(f,g_i\), affine \(h_j\) \(\Rightarrow\) KKT point is a global minimum</td><td>no constraint qualification needed</td></tr>
+<tr><td>Necessity</td><td>local minimum + constraint qualification \(\Rightarrow\) KKT holds</td><td>LICQ generally; Slater for convex problems</td></tr>
+<tr><td>Dual function</td><td>\(q(\boldsymbol{\mu},\boldsymbol{\nu})=\inf_{\mathbf{x}}\mathcal{L}\)</td><td>concave in the multipliers whatever the primal</td></tr>
+<tr><td>Weak duality</td><td>\(d^{\star}\le p^{\star}\)</td><td>any \(\boldsymbol{\mu}\ge\mathbf{0}\) certifies a lower bound</td></tr>
+<tr><td>Strong duality</td><td>convex + Slater \(\Rightarrow d^{\star}=p^{\star}\)</td><td>LP is the special case needing no Slater</td></tr>
+<tr><td>Long-only minimum variance</td><td>\((\Sigma\mathbf{w})_i=\lambda\) if \(w_i&gt;0\); \((\Sigma\mathbf{w})_i=\lambda+\mu_i\) if \(w_i=0\)</td><td>\(\lambda=\mathbf{w}^{\top}\Sigma\mathbf{w}=\sigma_p^{2}\)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>A KKT solution is a statement about first-order behaviour at a point, dressed with a price for every constraint. Read it as three claims and no more. First, no feasible direction improves the objective to first order — which for a convex problem upgrades to a global guarantee, and otherwise does not. Second, each binding constraint has a marginal value equal to its multiplier, valid for small relaxations and degrading quadratically thereafter. Third, each slack constraint is worth nothing at the margin, which is a statement about the margin and not about the constraint: a slack constraint can still be the reason the problem has a bounded solution at all, and a large enough change in the data can make it bind.</p>
+<p>Three limitations to state whenever multipliers are reported. The conditions are necessary only under a constraint qualification, and a degenerate feasible set — duplicated constraints, tangential intersections, a cusp — can defeat them at a genuine optimum, as the cubic counterexample shows. Multipliers can be non-unique when active constraint gradients are linearly dependent, in which case two solvers can report different shadow prices for the same problem and both be right about the optimum; the fix is to reformulate rather than to argue about which number to quote. And nothing here handles integrality: a constraint that a variable be a whole number is not smooth, has no gradient, and cannot be given a multiplier — which is why <a href="lesson-03-integer-programming.html">lesson 3</a> needs a wholly different algorithm.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Minimise \(f(x,y)=(x-3)^{2}+(y-2)^{2}\) subject to \(x+2y\le4\), \(x\ge0\), \(y\ge0\). (a) State the active set you expect and why. (b) Solve for \(x\), \(y\) and the multiplier. (c) Verify all four KKT groups. (d) Give the optimal value and check it against the distance from \((3,2)\) to the line \(x+2y=4\).</li>
+<li>Maximise \(U(x,y)=10x-x^{2}+y-2y^{2}\) subject to \(x+2y\le4\), \(x\ge0\), \(y\ge0\). (a) Show that the guess "budget binds, both goods bought" fails. (b) Solve at the corner. (c) Report \(\lambda\) and \(\mu_y\) and interpret each in words. (d) Certify that the answer is a global maximum.</li>
+<li>Prove that for a convex programme any KKT point is a global minimum. State precisely where convexity of \(f\), convexity of the \(g_i\), affineness of the \(h_j\), dual feasibility and complementary slackness are each used, and explain in one sentence why the result fails for a curved equality constraint.</li>
+<li>Two assets have \(\sigma_1^{2}=4\), \(\sigma_2^{2}=9\), \(\sigma_{12}=5\) (percent-squared). (a) Find the fully invested minimum-variance portfolio with shorting allowed and its variance. (b) Repeat under a no-short-selling ban. (c) Give \(\lambda\) and \(\mu_2\) and verify dual feasibility and complementary slackness. (d) State the cost of the ban in variance units and explain the mechanism in one sentence.</li>
+<li>For the workshop LP — maximise \(3x+5y\) subject to \(x\le4\), \(2y\le12\), \(3x+2y\le18\), \(x,y\ge0\), with optimum \((2,6)\) — obtain all five KKT multipliers. (a) Which are zero, and by which condition? (b) Compute the two non-zero ones. (c) Verify strong duality by evaluating the dual objective \(4\mu_1+12\mu_2+18\mu_3\). (d) State the shadow price of an extra assembly hour in pounds.</li>
+<li>Consider maximising \(x\) subject to \(y\le(1-x)^{3}\) and \(y\ge0\). (a) Find the feasible set and the optimum by inspection. (b) Show that no KKT multipliers exist at that optimum. (c) Name the constraint qualification that fails and explain the geometry. (d) State one practical warning sign that a solver has met this situation.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> The unconstrained minimiser is \((3,2)\), where \(f=0\). It satisfies \(x\ge0\) and \(y\ge0\) strictly, and violates \(x+2y\le4\) because \(3+2(2)=7&gt;4\). Expect the active set \(\{x+2y=4\}\) with both sign constraints slack.</p>
+<p><em>(b)</em> With \(g_1=x+2y-4\), stationarity is \(\nabla f+\mu_1\nabla g_1=\mathbf{0}\):</p>
+<p>\(2(x-3)+\mu_1=0\) and \(2(y-2)+2\mu_1=0\). From the first, \(x-3=-\mu_1/2\); from the second, \(y-2=-\mu_1\). Substituting into the active constraint \(x+2y=4\):</p>
+<p>\(\left(3-\tfrac{\mu_1}{2}\right)+2\left(2-\mu_1\right)=4\), that is \(3-\tfrac{\mu_1}{2}+4-2\mu_1=4\), so \(7-\tfrac52\mu_1=4\), giving \(\mu_1=\tfrac{6}{5}=1.2\). Then \(x=3-0.6=2.4\) and \(y=2-1.2=0.8\).</p>
+<p><em>(c)</em> Primal feasibility: \(x+2y=2.4+1.6=4\le4\) ✓, \(x=2.4\ge0\) ✓, \(y=0.8\ge0\) ✓. Dual feasibility: \(\mu_1=1.2\ge0\) ✓, and the sign-constraint multipliers are \(0\ge0\) ✓. Complementary slackness: \(\mu_1(x+2y-4)=1.2\times0=0\) ✓; \(\mu_x x=0\times2.4=0\) ✓; \(\mu_y y=0\times0.8=0\) ✓. Stationarity: \(2(2.4-3)+1.2=-1.2+1.2=0\) ✓ and \(2(0.8-2)+2(1.2)=-2.4+2.4=0\) ✓.</p>
+<p><em>(d)</em> \(f=(2.4-3)^{2}+(0.8-2)^{2}=0.36+1.44=1.8\). The perpendicular distance from \((3,2)\) to \(x+2y=4\) is \(|3+4-4|/\sqrt{1^{2}+2^{2}}=3/\sqrt5\), whose square is \(9/5=1.8\) ✓. The objective is a positive-definite quadratic and the constraints are affine, so the problem is convex and this is the global minimum.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> Marginal utilities: \(U_x=10-2x\), \(U_y=1-4y\). With prices 1 and 2, the interior conditions are \(U_x=\lambda\) and \(U_y=2\lambda\). Eliminating \(\lambda\): \(1-4y=2(10-2x)=20-4x\), so \(4x-4y=19\) and \(x=y+4.75\). The binding budget \(x+2y=4\) then gives \((y+4.75)+2y=4\), so \(3y=-0.75\) and \(y=-0.25\). This violates \(y\ge0\), so the guess is rejected.</p>
+<p><em>(b)</em> Take the active set \(\{x+2y=4,\ y=0\}\), giving \(x=4\), \(y=0\).</p>
+<p><em>(c)</em> Stationarity in \(x\) (interior, so \(\mu_x=0\)): \(\lambda=U_x(4,0)=10-8=2\). Stationarity in \(y\): \(\mu_y=2\lambda-U_y(4,0)=4-1=3\). Both are non-negative, and complementary slackness holds because \(y=0\) and the budget binds. Utility is \(U=40-16+0-0=24\). In words: \(\lambda=2\) says one more unit of budget would raise utility by about 2; \(\mu_y=3\) says the requirement to hold a non-negative amount of good \(y\) costs about 3 utility units per unit of relaxation, because at a price of 2 the good is a poor buy and the household would rather be a net seller of it.</p>
+<p><em>(d)</em> The Hessian of \(-U\) is \(\operatorname{diag}(2,4)\), positive definite, so \(-U\) is convex; the constraints are affine. The problem is convex, so the KKT point is the global maximum of \(U\).</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p>Let \(\mathbf{x}^{\star}\) with multipliers \(\boldsymbol{\mu}\ge\mathbf{0}\), \(\boldsymbol{\nu}\) satisfy all four KKT groups, and let \(\mathbf{x}\) be any feasible point.</p>
+<p><em>Step 1.</em> Convexity of \(f\) gives the gradient inequality \(f(\mathbf{x})\ge f(\mathbf{x}^{\star})+\nabla f(\mathbf{x}^{\star})^{\top}(\mathbf{x}-\mathbf{x}^{\star})\). <strong>Used: convexity of the objective.</strong></p>
+<p><em>Step 2.</em> Stationarity replaces \(\nabla f(\mathbf{x}^{\star})\) by \(-\sum_i\mu_i\nabla g_i(\mathbf{x}^{\star})-\sum_j\nu_j\nabla h_j(\mathbf{x}^{\star})\), so</p>
+<p>\(f(\mathbf{x})\ge f(\mathbf{x}^{\star})-\sum_i\mu_i\nabla g_i(\mathbf{x}^{\star})^{\top}(\mathbf{x}-\mathbf{x}^{\star})-\sum_j\nu_j\nabla h_j(\mathbf{x}^{\star})^{\top}(\mathbf{x}-\mathbf{x}^{\star})\).</p>
+<p><em>Step 3.</em> Convexity of each \(g_i\) gives \(\nabla g_i(\mathbf{x}^{\star})^{\top}(\mathbf{x}-\mathbf{x}^{\star})\le g_i(\mathbf{x})-g_i(\mathbf{x}^{\star})\). Multiply by \(-\mu_i\), which reverses the inequality precisely because \(\mu_i\ge0\):</p>
+<p>\(-\mu_i\nabla g_i(\mathbf{x}^{\star})^{\top}(\mathbf{x}-\mathbf{x}^{\star})\ge-\mu_i g_i(\mathbf{x})+\mu_i g_i(\mathbf{x}^{\star})=-\mu_ig_i(\mathbf{x})\ge0\), where \(\mu_ig_i(\mathbf{x}^{\star})=0\) by complementary slackness and \(g_i(\mathbf{x})\le0\) by feasibility of \(\mathbf{x}\). <strong>Used: convexity of the \(g_i\), dual feasibility, complementary slackness, primal feasibility of \(\mathbf{x}\).</strong></p>
+<p><em>Step 4.</em> Each \(h_j\) is affine, so its gradient inequality holds with equality: \(h_j(\mathbf{x})=h_j(\mathbf{x}^{\star})+\nabla h_j^{\top}(\mathbf{x}-\mathbf{x}^{\star})\). Both \(h_j\) values are zero by feasibility, so \(\nabla h_j^{\top}(\mathbf{x}-\mathbf{x}^{\star})=0\) and those terms vanish whatever the sign of \(\nu_j\). <strong>Used: affineness of the equalities.</strong></p>
+<p>Combining, every term on the right of step 2 is non-negative, so \(f(\mathbf{x})\ge f(\mathbf{x}^{\star})\) for all feasible \(\mathbf{x}\): a global minimum.</p>
+<p><em>Why a curved equality fails.</em> With \(h_j\) non-affine the exact identity in step 4 becomes an inequality whose direction depends on the sign of \(\nu_j\), and it can no longer be discarded. Structurally, a curved equality constraint makes the feasible set non-convex — the set \(\{x^{2}+y^{2}=1\}\) contains \((1,0)\) and \((-1,0)\) but not their midpoint — and a global claim over a non-convex set cannot be supported by a first-order argument at a single point.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> The two-asset minimum-variance weights are \(w_1=\dfrac{\sigma_2^{2}-\sigma_{12}}{\sigma_1^{2}+\sigma_2^{2}-2\sigma_{12}}=\dfrac{9-5}{4+9-10}=\dfrac43\) and \(w_2=1-\dfrac43=-\dfrac13\). The variance is \(\dfrac{\sigma_1^{2}\sigma_2^{2}-\sigma_{12}^{2}}{\sigma_1^{2}+\sigma_2^{2}-2\sigma_{12}}=\dfrac{4\times9-25}{3}=\dfrac{11}{3}=3.666667\). Direct check: \(\left(\tfrac43\right)^{2}(4)+2\left(\tfrac43\right)\left(-\tfrac13\right)(5)+\left(-\tfrac13\right)^{2}(9)=\tfrac{64}{9}-\tfrac{40}{9}+1=\tfrac{24}{9}+1=\tfrac{11}{3}\) ✓.</p>
+<p><em>(b)</em> The unconstrained solution shorts asset 2, so try \(\{w_2=0\}\). With \(w_1+w_2=1\) this forces \(\mathbf{w}=(1,0)\), variance \(=\sigma_1^{2}=4\).</p>
+<p><em>(c)</em> \(\Sigma\mathbf{w}=(4(1)+5(0),\ 5(1)+9(0))=(4,5)\). Asset 1 is held so its multiplier is zero and \(\lambda=4\); this equals \(\mathbf{w}^{\top}\Sigma\mathbf{w}=4\), consistent with the identity \(\lambda=\sigma_p^{2}\). Asset 2 is excluded, so \(\mu_2=5-4=1\ge0\) ✓ (dual feasibility). Complementary slackness: \(\mu_1w_1=0\times1=0\) and \(\mu_2w_2=1\times0=0\) ✓. \(\Sigma\) is positive definite (\(4&gt;0\), \(\det=36-25=11&gt;0\)), so the problem is convex and the point is the global minimum.</p>
+<p><em>(d)</em> The ban costs \(4-\tfrac{11}{3}=\tfrac13=0.333333\) percent-squared of monthly variance, equivalently \(2-\sqrt{11/3}=2-1.914854=0.085146\) percentage points of volatility. Mechanism: the correlation is \(5/\sqrt{4\times9}=5/6=0.8333\), so asset 2 moves almost in lockstep with asset 1 while carrying more risk; its only diversification role is as a short hedge, and forbidding shorts removes the entire reason to hold it.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p>Write the LP as a minimisation in standard form: minimise \(-3x-5y\) subject to \(g_1=x-4\le0\), \(g_2=2y-12\le0\), \(g_3=3x+2y-18\le0\), \(g_4=-x\le0\), \(g_5=-y\le0\).</p>
+<p><em>(a)</em> At \((2,6)\): \(x=2&gt;0\) so \(g_4\) is slack and \(\mu_4=0\); \(y=6&gt;0\) so \(g_5\) is slack and \(\mu_5=0\); \(x=2&lt;4\) so \(g_1\) is slack and \(\mu_1=0\). All three follow from complementary slackness, \(\mu_ig_i=0\) with \(g_i&lt;0\).</p>
+<p><em>(b)</em> Stationarity is \(\begin{pmatrix}-3\\-5\end{pmatrix}+\mu_2\begin{pmatrix}0\\2\end{pmatrix}+\mu_3\begin{pmatrix}3\\2\end{pmatrix}=\begin{pmatrix}0\\0\end{pmatrix}\). The first component gives \(-3+3\mu_3=0\), so \(\mu_3=1\). The second gives \(-5+2\mu_2+2(1)=0\), so \(2\mu_2=3\) and \(\mu_2=1.5\). Both non-negative ✓.</p>
+<p><em>(c)</em> Dual objective \(=4\mu_1+12\mu_2+18\mu_3=4(0)+12(1.5)+18(1)=18+18=36\). Primal objective \(=3(2)+5(6)=6+30=36\). The two agree, so the duality gap is zero and both solutions are optimal — the strong-duality certificate.</p>
+<p><em>(d)</em> \(\mu_3=1\) in units of £100 (the objective was written in hundreds of pounds), so one extra assembly hour is worth £100 at the margin. One extra unit of varnishing capacity is worth \(\mu_2=1.5\), that is £150. Extra desk-line capacity is worth nothing, since \(\mu_1=0\): the constraint has slack \(4-2=2\).</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> Feasibility requires \(0\le y\le(1-x)^{3}\), so \((1-x)^{3}\ge0\), which for real cube roots means \(1-x\ge0\), that is \(x\le1\). Maximising \(x\) therefore gives \(x^{\star}=1\), and then \(0\le y\le0\) forces \(y^{\star}=0\). The optimum \((1,0)\) is attained and the optimal value is 1.</p>
+<p><em>(b)</em> In standard form: minimise \(f=-x\) subject to \(g_1=y-(1-x)^{3}\le0\) and \(g_2=-y\le0\). Both are active at \((1,0)\). Gradients: \(\nabla f=(-1,0)\); \(\nabla g_1=(3(1-x)^{2},1)\), which at \(x=1\) is \((0,1)\); \(\nabla g_2=(0,-1)\). Stationarity would require \((-1,0)+\mu_1(0,1)+\mu_2(0,-1)=(0,0)\). The first component reads \(-1+0+0=0\), which is false. No multipliers exist, whatever their signs, so the KKT conditions fail at a genuine optimum.</p>
+<p><em>(c)</em> LICQ fails: the active gradients \((0,1)\) and \((0,-1)\) are linearly dependent, since \((0,-1)=-1\times(0,1)\). Geometrically the feasible set has a cusp at \((1,0)\), where the curve \(y=(1-x)^{3}\) meets the line \(y=0\) tangentially. The linearised constraints permit movement along the whole horizontal direction, but the actual feasible set permits movement only to the left; the linearisation misdescribes the geometry and the first-order conditions inherit the error.</p>
+<p><em>(d)</em> Warning signs from a solver: multipliers that are enormous or that swing wildly between runs from different starting points; a reported solution that is marginally infeasible; failure to converge within the iteration limit. On this problem, SLSQP returns \(x=1.000085\) with \(y=-7.7\times10^{-16}\), a point outside the feasible region by about \(6\times10^{-13}\) — it is chasing first-order conditions that have no solution. The remedy is to reformulate: replacing the cubic by the affine constraint \(x\le1\) describes the same feasible set, satisfies every constraint qualification, and gives the multiplier immediately.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-operations-research" data-subject="mathematics">
+<script type="application/json">
+{
+  "id": "y2-operations-research-l04-check",
+  "title": "Confidence check: KKT conditions, corner solutions and convex duality",
+  "questions": [
+    { "type": "numeric",
+      "q": "Maximise \\(U(x,y)=8x-x^{2}+y-3y^{2}\\) subject to \\(x+y\\leq3\\), \\(x\\geq0\\), \\(y\\geq0\\). Compute the multiplier \\(\\mu_y\\) on the constraint \\(y\\geq0\\) at the optimum.",
+      "answer": 1, "tolerance": 0.01,
+      "pattern": "conditions-ignored",
+      "explain": "Marginal utilities are \\(U_x=8-2x\\) and \\(U_y=1-6y\\). The interior guess sets both equal to \\(\\lambda\\): \\(8-2x=1-6y\\) gives \\(6y=2x-7\\), and the binding budget \\(x+y=3\\) then gives \\(6x+2x-7=18\\), so \\(x=25/8=3.125\\) and \\(y=-0.125\\) — infeasible, so the guess is rejected. Take the corner active set \\(\\{x+y=3,\\ y=0\\}\\): \\(x=3\\), \\(\\lambda=U_x(3,0)=8-6=2\\), and stationarity in \\(y\\) gives \\(\\mu_y=\\lambda-U_y(3,0)=2-1=1\\). Both multipliers are non-negative and complementary slackness holds, and since \\(-U\\) is a convex quadratic over affine constraints the point is the global maximum, with \\(U=24-9=15\\)." },
+    { "type": "mc",
+      "q": "Which set of conditions is the complete KKT system for \\(\\min f\\) subject to \\(g_i(\\mathbf{x})\\leq0\\)?",
+      "choices": ["Stationarity \\(\\nabla f+\\sum\\mu_i\\nabla g_i=\\mathbf{0}\\), primal feasibility \\(g_i\\leq0\\), dual feasibility \\(\\mu_i\\geq0\\), and complementary slackness \\(\\mu_ig_i=0\\)", "Stationarity and primal feasibility alone — the multipliers may take either sign", "Stationarity, \\(g_i=0\\) for every constraint, and \\(\\mu_i\\geq0\\)", "A zero gradient of \\(f\\) together with \\(\\mu_i\\geq0\\)"],
+      "answer": 0,
+      "patterns": [null, "sign-error", "conditions-ignored", "notation-misread"],
+      "explain": "All four groups are needed and each does distinct work. Dropping dual feasibility loses the argument that a negative multiplier signals an improving feasible direction, so the sign condition is not decoration. Requiring every \\(g_i=0\\) forces every constraint to bind, which is the equality-Lagrange method and cannot produce a solution interior to a constraint. And \\(\\nabla f=\\mathbf{0}\\) is the unconstrained condition, which fails at almost every constrained optimum — at the corner in question 1, \\(\\nabla U=(4,1)\\neq\\mathbf{0}\\)." },
+    { "type": "numeric",
+      "q": "At a long-only minimum-variance optimum with weights \\(\\mathbf{w}=(0.6,0.4,0)\\), the vector \\(\\Sigma\\mathbf{w}\\) equals \\((2.5,\\,2.5,\\,3.1)\\). Compute the multiplier \\(\\mu_3\\) on the constraint \\(w_3\\geq0\\), using the convention that the objective is \\(\\tfrac12\\mathbf{w}^{\\top}\\Sigma\\mathbf{w}\\).",
+      "answer": 0.6, "tolerance": 0.005,
+      "pattern": "notation-misread",
+      "explain": "Stationarity reads \\((\\Sigma\\mathbf{w})_i=\\lambda+\\mu_i\\). Assets 1 and 2 are held, so their multipliers are zero by complementary slackness and \\(\\lambda=2.5\\) — which also equals the portfolio variance, since multiplying stationarity by \\(\\mathbf{w}\\) and summing gives \\(\\mathbf{w}^{\\top}\\Sigma\\mathbf{w}=\\lambda\\). Asset 3 is excluded, so \\(\\mu_3=3.1-2.5=0.6\\geq0\\). Answering 3.1 quotes the covariance rather than the excess; answering 0 would assert that the ban costs nothing, which contradicts \\((\\Sigma\\mathbf{w})_3>\\lambda\\)." },
+    { "type": "mc",
+      "q": "A point satisfies the KKT conditions for a problem whose objective and inequality constraint functions are convex and whose equality constraints are affine. What follows?",
+      "choices": ["It is a global minimum, and no constraint qualification is required for this direction of the theorem", "It is a local minimum, but a second-order test is still needed", "It is a global minimum provided Slater's condition also holds", "Nothing follows without checking the Hessian of the Lagrangian"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "conditions-ignored", "notation-misread"],
+      "explain": "Sufficiency under convexity is unconditional. The proof takes the gradient inequality for the convex objective, substitutes stationarity, bounds each inequality term using convexity of \\(g_i\\) together with \\(\\mu_i\\geq0\\) and complementary slackness, and discards the equality terms because affine functions satisfy their gradient identity exactly. Slater's condition belongs to the other direction — it is a constraint qualification guaranteeing that multipliers EXIST at an optimum, and to strong duality. No second-order test is needed, because convexity has already done the work a Hessian test would do." },
+    { "type": "mc",
+      "q": "In a maximisation, a resource constraint turns out to be slack at the optimum. What is its multiplier, and what does that mean?",
+      "choices": ["Zero: an extra unit of a resource you were not fully using is worth nothing at the margin, though a large enough change in the data could make the constraint bind", "Zero: the constraint can be deleted from the model permanently", "Positive but small, reflecting the remaining slack", "Undefined, because complementary slackness applies only to binding constraints"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "sign-error", "notation-misread"],
+      "explain": "Complementary slackness \\(\\mu_ig_i=0\\) with \\(g_i<0\\) forces \\(\\mu_i=0\\). The economics is marginal: you are not pressed against the limit, so a little more room changes nothing. Two overreadings to avoid. The constraint cannot be deleted permanently — in the workshop LP the desk-line limit is slack at the current prices, but raising the profit on desks enough would make it bind. And a slack constraint's multiplier is exactly zero, not merely small; the size of the slack does not enter, because a multiplier is a derivative of the optimal value, not a measure of distance." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Lagrange handles equality constraints; KKT is the extension to inequalities, and the whole extension is that a constraint can be in the model but not in the answer. There are four condition groups. Stationarity — the gradient of the objective is a combination of the active constraint gradients. Primal feasibility. Dual feasibility, meaning the inequality multipliers are non-negative, which comes from the fact that relaxing a constraint cannot hurt: if a multiplier were negative you could step inside the constraint and improve, so the point was not optimal. And complementary slackness, \(\mu_i g_i=0\), which says each constraint is either binding with a possibly positive price or slack with a price of exactly zero. In practice I'd solve the unconstrained problem first, see which constraints it violates, guess that active set, solve, then check the assumed-slack constraints hold and every multiplier is non-negative — a negative multiplier means the guess was wrong. The reason to care whether the problem is convex is that KKT is only necessary in general, and only under a constraint qualification, but for a convex problem it's sufficient with no qualification at all, so a KKT point is a certificate of a global optimum. A concrete example I like is a long-only minimum-variance portfolio: the conditions say every asset you actually hold has the same covariance with the portfolio, that common value equals the portfolio variance, and an asset is excluded exactly when its covariance would still be higher — the multiplier being the excess. In a three-asset problem I worked, the ban on short selling raised minimum variance from 3.011 to 3.182 percent-squared, and the multiplier on the excluded asset predicted the gain from a small partial relaxation to about four decimal places."</p>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#var-engine">Value-at-Risk engine</a> project needs portfolio weights before it can produce a risk number, and the realistic version of that step is the constrained problem on this page — long-only weights, possibly with position caps — rather than the textbook closed form. The multipliers matter there too: they tell you which constraint is responsible for the risk you are reporting, which is the first question a risk committee asks. The <a href="../../../projects.html#strategy-backtest">trading-strategy backtest</a> project meets the conditions from a different direction, since any position limit or leverage cap imposed on a strategy is an inequality constraint whose multiplier measures what the cap costs in realised performance.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-05-dynamic-programming-bellman.html">Dynamic programming and the Bellman equation</a>, which turns from a single optimisation to a sequence of them and uses the sign discipline built here whenever a period's choice faces a borrowing limit or a non-negativity requirement. Previous lesson: <a href="lesson-03-integer-programming.html">Integer programming and branch-and-bound</a>, whose LP relaxation bound is the linear cousin of the Lagrangian bound proved in the duality section above. The <a href="../operations-research.html">module hub</a> holds the topic checklist, the formula sheet, the problem sets and the cumulative module test. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>constrained-optimisation</strong> block.</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> — free online; its continuous-optimisation chapter states the KKT conditions, the Lagrangian dual and convexity in the same notation used here, and connects them to the support-vector machine.</li>
+<li><a href="https://tutorial.math.lamar.edu/" target="_blank" rel="noopener">Paul's Online Math Notes</a> — the Lagrange-multiplier section is the right place to rehearse the equality case until the mechanics are automatic, which is what makes the inequality case readable.</li>
+<li><a href="https://www.khanacademy.org/math/multivariable-calculus" target="_blank" rel="noopener">Khan Academy: Multivariable Calculus</a> — the constrained-optimisation sequence builds the gradient-and-level-set picture that the informal derivation above relies on.</li>
+<li><a href="https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/" target="_blank" rel="noopener">MIT OCW 18.02SC, Multivariable Calculus</a> — gradients, tangency and constrained optimisation with worked problem sets and full solutions.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — the numerical-optimisation and portfolio-choice lectures show constrained solvers used on economic problems at realistic scale, with the multipliers read economically.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y2-operations-research-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

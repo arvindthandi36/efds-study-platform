@@ -161,3 +161,86 @@ after each batch per the upgrade workflow.
   code blocks execute; all 54 A1/A2 files SHA-256 unchanged; zero open
   defects. Stage A progress: 46 of ~87 lessons. Stopped before A4 as
   instructed. Still local-only: no deployment, upload or push.
+- Batch A4 COMPLETE: 15 lessons (econometrics-2, machine-learning,
+  operations-research: 5 each) plus 3 registries, 3 qbanks (+55 each),
+  3 timed sets, 3 cumulative module tests. Platform now 53 modules,
+  138 registered lessons, 76 problem sets, 15 timed exams, 171 HTML pages.
+  All eleven A4 gates pass; 34/34 maths checks; 75/75 new code blocks
+  (259/259 platform-wide); A1-A3 SHA-256 integrity confirmed (only the
+  3 A4 hubs and 2 build outputs changed, all expected); zero within-module
+  duplicates; zero open defects. One A4 defect found and fixed (unsupported
+  KaTeX \[ \] delimiters in the ML extra assessments). Local git checkpoint
+  b3bd85d taken pre-A4; no remotes, nothing pushed or published.
+  Stage A progress: 61 of ~87 lessons. Stopped after A4 as instructed;
+  A5 NOT launched. Still local-only.
+
+---
+
+# A5 PRE-FLIGHT RECORD (4 August 2026) — read this first if context compacts
+
+## Completed and verified: A1, A2, A3, A4 (61 lessons)
+- **A1** fc-optimisation (6 lessons), fc-multivariable (6).
+- **A2** fc-probability (6), NEW fc-statistical-inference (6, registered in
+  data/curriculum.js), fc-python (4 quant lessons), prereq pack 1
+  (fc-algebra 2, fc-exponents-logs 1).
+- **A3** y1-mathematical-foundations (6), y1-probability-and-statistics (6),
+  prereq pack 2 (fc-functions-graphs 1, fc-limits-continuity 1,
+  y1-data-structures-and-algorithms 1), reference gap-fills
+  (fc-integration l10, y2-econometrics-1 l09, y2-cf l09).
+- **A4** y2-econometrics-2 (5), y2-machine-learning (5),
+  y2-operations-research (5).
+
+## Inventory immediately before A5
+142 HTML pages · 936,574 words · 53 modules · 138 registered lessons ·
+145 quizzes · 76 problem sets · 15 timed exams · 281 hashed content/data files.
+
+## A4 gate results (all passed)
+build.py OK · check.py QC clean (171 files, 145 quizzes) · tests.html 19/19 ·
+runtime validation 0 · id-preservation nothing lost (127→142 files,
+123→138 lesson ids, 130→145 quiz ids, 73→76 PS; 53 module keys and
+466 slugs unchanged) · A1–A3 SHA-256: of 257 files exactly 5 changed, all
+expected (3 A4 hub roster inserts + 2 build outputs) · rosters/links clean
+(18 multi-lesson modules, 89 lesson pages) · maths 34/34 · code 75/75 new and
+259/259 platform-wide · zero within-module duplicates · zero open defects.
+Two issues found and fixed in A4: unsupported KaTeX \[ \] delimiters in
+assessments-y2-machine-learning-extra.js (11 equations, now $$, verified
+259 renders / 0 literals); and a checker defect where any "..." (including in
+a docstring) skipped a code block — now only a bare "..." line counts.
+
+## Protected manifests and checkpoints
+- ID baseline: `docs/id-baseline.json` (refreshed at A5 pre-flight).
+- A1–A4 hashes: `docs/a1-a4-hashes.txt` (281 files) + `docs/a1-a4-manifest.txt`.
+- Earlier: `docs/a1-a2-hashes.txt`, `docs/a1-a3-hashes.txt`.
+- Local git: pre-A4 checkpoint `b3bd85d`; pre-A5 checkpoint recorded below.
+  **Local only — zero remotes; nothing pushed, published or deployed.**
+
+## A5 scope (this batch only)
+Three Year 3 modules, 5 lessons each = 15 lessons + data layers:
+1. `y3-financial-engineering-and-stochastic-calculus`
+   (hub content/year-3/financial-engineering-and-stochastic-calculus.html)
+2. `y3-derivatives-and-structured-products`
+   (hub content/year-3/derivatives-and-structured-products.html)
+3. `y3-investment-and-portfolio-management`
+   (hub content/year-3/investment-and-portfolio-management.html)
+Excluded by instruction: Advanced Machine Learning, A6, A7, Stage B.
+
+## Planned agent split (6 agents)
+Per module: one agent writes lessons 1–3; a second writes lessons 4–5 plus the
+module data layer (additive hub roster, `module-<id>.lessons.js`,
+`module-<id>.qbank.js` +55 questions/+8 flashcards,
+`assessments-<id>-extra.js` with a second timed set and a cumulative test).
+
+## Recovery instructions if this stops mid-flight
+1. `cd ~/efds-study-platform`; check which lesson files exist under
+   `content/year-3/<module-slug>/`.
+2. Do NOT re-run agents whose files already landed. Resume the workflow with
+   `Workflow({scriptPath: <script path printed at launch>, resumeFromRunId: <run id>})`
+   after editing the script to exclude landed lessons, exactly as was done for
+   the A1 credit stop.
+3. If only data files are missing, run a single agent for just those files
+   (the pattern used for the A4 econometrics-2 stall).
+4. Then run the A5 gate sequence (17 gates) listed in the A5 instruction.
+5. Verify A1–A4 integrity with
+   `shasum -a 256 -c docs/a1-a4-hashes.txt | grep -v ': OK$'` — only the three
+   A5 hub files and the two build outputs (data/generated.js,
+   data/assessments.js) may differ.

@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The simplex algorithm and duality — EFDS Companion</title>
+<meta name="description" content="Basic feasible solutions and their correspondence with vertices; slack variables and the simplex tableau worked pivot by pivot on a product-mix LP; entering and leaving rules, degeneracy, cycling and Bland's rule; the dual constructed from the Lagrangian, weak duality proved, strong duality and complementary slackness with the economic reading of dual variables as shadow prices; right-hand-side and objective-coefficient ranging worked numerically; and a Python lab that runs the tableau, verifies the dual and reads the marginals.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/operations-research/lesson-02-simplex-and-duality" data-page-title="Simplex and duality" data-crumbs="EFDS Year 2|year2.html;Operations Research|content/year-2/operations-research.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>The simplex algorithm and duality</h1>
+
+<h2>Learning objective</h2>
+<p>Turn the corner-to-corner picture of lesson 1 into an algorithm, and turn the algorithm's output into prices. You will convert a linear programme to equality form with slack variables, identify a basis and its basic feasible solution, and state the correspondence between bases and vertices; execute a complete simplex run on a tableau, pivot by pivot, with the entering rule, the minimum-ratio leaving rule and the optimality test each justified; name degeneracy and cycling and the rules that prevent them. You will then construct the dual of a linear programme, <strong>prove weak duality</strong>, state strong duality and complementary slackness and derive the latter from the former, read the dual variables as shadow prices and connect them to the Lagrange multipliers of the foundation course, and compute the exact ranges over which a right-hand-side price or an objective coefficient may move before the answer changes.</p>
+
+<div class="box connect">
+<p><strong>Where this sits.</strong> This lesson continues the product-mix problem formulated and solved graphically in <a href="lesson-01-formulating-linear-programs.html">lesson 1</a> — the same £30 and £20 contributions, the same three capacities, the same optimum at \((30,40)\) worth £1,700. Nothing about the problem changes; what changes is that the answer now arrives with an algorithm behind it and a price attached to every constraint. <a href="lesson-03-integer-programming.html">Lesson 3</a> uses this lesson's relaxation values as bounds, and <a href="lesson-04-lagrange-kkt.html">lesson 4</a> generalises duality from linear to convex problems.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>linear-algebra</strong> and <strong>optimisation</strong>. A tableau is Gaussian elimination with an objective row attached, so the row operations of <a href="../../year-1/mathematical-foundations/lesson-04-matrices-elimination-rank.html">Mathematical Foundations lesson 4</a> are the whole mechanism, and the phrase "linearly independent columns" from that lesson is what makes a basis a basis. The duality section is the linear case of the Lagrangian machinery of <a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">Optimisation lesson 5</a>: the shadow price computed here <em>is</em> the multiplier \(\lambda=\mathrm{d}V/\mathrm{d}c\) defined there, and the two are shown to coincide below.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Two things make this the most valuable lesson in the module for an economics or finance career, and neither of them is the algorithm.</p>
+<p>The first is the price. Every constraint in an optimisation has a number attached saying what one more unit of it would be worth, and that number is the answer to almost every question a decision-maker actually asks. Not "what should we do" but "what is capacity worth", "what would this covenant cost us", "where should the next pound of capital go". The dual variables are those numbers, they come out of the same solve at no extra cost, and reading them is the difference between reporting a plan and advising on one. When the workshop below is told that a machine hour is worth £10 and a calibration slot is worth nothing, the conversation moves immediately to whether machine hours can be bought for less than £10.</p>
+<p>The second is that shadow prices are the same object as Lagrange multipliers, which are the same object as the marginal valuations that run through microeconomics. The multiplier on a consumer's budget constraint is the marginal utility of income; the multiplier on a firm's capacity constraint is the rental value of capacity; the multiplier on a bank's regulatory capital constraint is what a unit of capital earns at the margin. Duality is the theorem that says these are not analogies. The primal asks how to allocate resources; the dual asks how to price them; and strong duality says the two questions have the same answer. That is the whole content of the phrase "prices decentralise an allocation", and this lesson is where it becomes a computation rather than a slogan.</p>
+<p>The third reason is examinability. A tableau run pivot by pivot leaves no room for hand-waving: every entry follows from a row operation, and one arithmetic slip propagates to the end. That is why the worked example below shows every tableau in full and every ratio test in its entirety.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-formulating-linear-programs.html">Lesson 1: formulating linear programs</a> — standard form, slack variables, the feasible polyhedron and the fundamental theorem. The product-mix problem from that lesson is the running example here.</li>
+<li><a href="../../year-1/mathematical-foundations/lesson-04-matrices-elimination-rank.html">Mathematical Foundations lesson 4</a> — Gaussian elimination, linear independence and rank; a tableau pivot is one elimination step.</li>
+<li><a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">Optimisation lesson 5: Lagrange multipliers</a> — the multiplier as the derivative of the optimal value with respect to the constraint level. Used, not restated.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> — matrix–vector products and transposes, since the dual is built from \(A^{\top}\).</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-operations-research-l02"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Lesson 1 established that the answer is at a corner. Two questions remain. How do you get to the right corner without visiting them all, and how do you know when you have arrived?</p>
+<p>The simplex algorithm answers both with one idea: describe a corner by <em>which constraints are tight there</em>, then look at each neighbouring corner in turn and ask whether moving to it improves the objective. If some neighbour is better, move there and repeat. If no neighbour is better, stop — and the stop is a proof of optimality, not a guess, because a linear objective on a convex region cannot have a local maximum that is not global. Every step improves, there are finitely many corners, so the walk terminates.</p>
+<p>The algebra makes "which constraints are tight" precise. Add a slack variable to each inequality, turning the constraints into equations. A corner is then a solution in which enough of the variables are set to zero that the rest are determined — the slack of a binding constraint is zero, and a product that is not being made has its quantity at zero. The variables left free to be non-zero form the <em>basis</em>, and the tableau is a bookkeeping device that keeps the equations written in terms of the current basis, so that the current corner can be read off by inspection. A pivot swaps one variable into the basis and one out, which geometrically is a walk along one edge of the polyhedron to an adjacent corner.</p>
+<p>Duality is the second half, and it comes from a question a sceptic would ask: how do I know 1,700 is really the best, without checking every corner? Suppose someone offers to rent the workshop's resources instead of letting it produce. They must offer enough per hour that no production plan is worth more than selling out — that is, the rental value of the resources a bench meter consumes must be at least the £30 the bench meter earns, and likewise for the clamp meter. Any such set of rental prices, multiplied by the available quantities, gives a total that is at least as large as any production plan's profit. That is <em>weak duality</em>: every honest set of prices bounds the best plan from above. The remarkable theorem is <em>strong duality</em>: the cheapest such set of prices gives exactly the best plan's profit, with no gap at all. So a price vector is a certificate — hand over the plan and the prices, and anyone can check optimality in two multiplications without re-solving anything.</p>
+<p>The prices then answer the marginal questions for free. If a resource has spare capacity at the optimum, nobody would pay for more of it and its price is zero. If it is exhausted, its price is what one more unit would add to profit. And that price holds only over a range — enough extra hours and something else becomes the binding constraint, at which point the price changes. Computing that range is what sensitivity analysis means.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>Standard (equality) form.</strong> With \(A\in\mathbb{R}^{m\times n}\), \(\mathbf{b}\geq\mathbf{0}\), the problem \(\max\ \mathbf{c}^{\top}\mathbf{x}\) s.t. \(A\mathbf{x}\leq\mathbf{b}\), \(\mathbf{x}\geq\mathbf{0}\) becomes, on adding slacks \(\mathbf{s}\geq\mathbf{0}\),</p>
+$$\max\ \mathbf{c}^{\top}\mathbf{x}\quad\text{s.t.}\quad [A\ |\ I]\begin{pmatrix}\mathbf{x}\\ \mathbf{s}\end{pmatrix}=\mathbf{b},\qquad \mathbf{x},\mathbf{s}\geq\mathbf{0}.$$
+<p>Write \(\tilde{A}=[A\,|\,I]\in\mathbb{R}^{m\times(n+m)}\) for the augmented matrix; it has full row rank \(m\) because of the identity block.</p>
+<p><strong>Basis, basic solution, basic feasible solution.</strong> A <em>basis</em> is a choice of \(m\) columns of \(\tilde{A}\) that are linearly independent; write \(B\) for the \(m\times m\) submatrix they form and call the corresponding variables <em>basic</em>, the other \(n\) <em>non-basic</em>. Setting all non-basic variables to zero and solving \(B\mathbf{x}_B=\mathbf{b}\) gives \(\mathbf{x}_B=B^{-1}\mathbf{b}\), the <em>basic solution</em> for that basis. It is a <em>basic feasible solution</em> (BFS) when \(B^{-1}\mathbf{b}\geq\mathbf{0}\).</p>
+<p><strong>Correspondence with vertices.</strong> A point is a basic feasible solution of the standard-form problem if and only if it is a vertex (extreme point) of the feasible region. Bases and vertices are therefore two descriptions of the same objects — except that a <em>degenerate</em> vertex, at which some basic variable equals zero, is described by more than one basis.</p>
+<p><strong>Reduced cost.</strong> With \(\mathbf{c}_B\) the objective coefficients of the basic variables, the vector \(\mathbf{u}^{\top}=\mathbf{c}_B^{\top}B^{-1}\) is the current price vector and the <em>reduced cost</em> of variable \(j\) is \(\bar c_j=c_j-\mathbf{u}^{\top}\tilde{\mathbf{a}}_j\): the net gain from bringing one unit of variable \(j\) into the solution, after paying for the resources it consumes at current prices. In a maximisation, a basis is optimal when every reduced cost satisfies \(\bar c_j\leq0\).</p>
+<p><strong>The dual.</strong> The dual of \(\max\ \mathbf{c}^{\top}\mathbf{x}\) s.t. \(A\mathbf{x}\leq\mathbf{b}\), \(\mathbf{x}\geq\mathbf{0}\) is</p>
+$$\min\ \mathbf{b}^{\top}\mathbf{u}\quad\text{s.t.}\quad A^{\top}\mathbf{u}\geq\mathbf{c},\qquad \mathbf{u}\geq\mathbf{0}.$$
+<p>There is one dual variable per primal constraint and one dual constraint per primal variable. The dual of the dual is the primal.</p>
+<p><strong>Weak duality.</strong> For any primal-feasible \(\mathbf{x}\) and any dual-feasible \(\mathbf{u}\), \(\ \mathbf{c}^{\top}\mathbf{x}\leq\mathbf{b}^{\top}\mathbf{u}\). (Proved below.)</p>
+<p><strong>Strong duality.</strong> If either problem has a finite optimal value, so does the other, and the two values are equal: \(\mathbf{c}^{\top}\mathbf{x}^{\star}=\mathbf{b}^{\top}\mathbf{u}^{\star}\).</p>
+<p><strong>Complementary slackness.</strong> Feasible \(\mathbf{x}\) and \(\mathbf{u}\) are both optimal if and only if</p>
+$$u_i\bigl(b_i-\mathbf{a}_i^{\top}\mathbf{x}\bigr)=0\ \ \text{for every }i,\qquad x_j\bigl((A^{\top}\mathbf{u})_j-c_j\bigr)=0\ \ \text{for every }j.$$
+<p>In words: a constraint with slack has price zero, and a variable produced at a positive level has its dual constraint tight.</p>
+<p><strong>Shadow price.</strong> Where the optimal basis is unchanged by a small change in \(b_i\), \(\ \partial z^{\star}/\partial b_i=u_i^{\star}\): the dual variable is the marginal value of the \(i\)-th resource.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Run a tableau by hand when the problem has two or three variables and the question asks for the method rather than the answer, or when you need to see which basis is optimal and why. Beyond that size, call a solver: no professional runs simplex manually, and the reason to learn it is that the final tableau is <em>readable</em> — the optimal solution, the slacks, the shadow prices and the ranges over which they hold are all visible in it at once.</p>
+<p>Reach for duality whenever the question is about value rather than about action. Four phrasings all mean "compute the dual variable": what is one more unit of capacity worth; what is the most we should pay for an extra hour; which constraint is costing us the most; is this plan optimal, and can you prove it without re-solving. The fourth is worth dwelling on, because it is the practical use of weak duality: a plan plus a price vector is a self-checking certificate, whereas a plan alone is a claim.</p>
+<p>Reach for sensitivity analysis when a coefficient is a forecast rather than a fact. Contribution margins, nutrient contents and capacity estimates are all uncertain, and the question that matters is not "what is the answer" but "over what range of this number does the answer stay the same". Two distinct calculations answer it: ranging a right-hand side asks how far a capacity can move before the basis changes, and ranging an objective coefficient asks how far a price can move before a different vertex becomes optimal. They are separate because the feasible region and the objective direction are separate.</p>
+
+<h2>Formula / method — the simplex routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Convert to equality form.</strong> One slack per \(\leq\) row, all variables non-negative, all right-hand sides non-negative. Label the slacks with the resource they measure.</li>
+<li><strong>Build the tableau.</strong> One row per constraint; a final <em>objective row</em> written as \(z-\mathbf{c}^{\top}\mathbf{x}=0\), so the decision variables appear with negative coefficients.</li>
+<li><strong>Start from the slack basis.</strong> With \(\mathbf{b}\geq\mathbf{0}\), setting \(\mathbf{x}=\mathbf{0}\) and \(\mathbf{s}=\mathbf{b}\) is a basic feasible solution — the origin. (If some \(b_i&lt;0\), the origin is infeasible and a two-phase or big-M start is needed; that is a standard extension and is described below.)</li>
+<li><strong>Optimality test.</strong> If every entry of the objective row on the variable columns is \(\geq0\), stop: the current basis is optimal.</li>
+<li><strong>Entering variable.</strong> Otherwise choose a column with a negative objective-row entry. Dantzig's rule takes the most negative — the steepest immediate improvement per unit.</li>
+<li><strong>Leaving variable — the minimum-ratio test.</strong> Among rows with a <em>strictly positive</em> entry in the entering column, compute right-hand side ÷ entry, and choose the row with the smallest ratio. Rows with a zero or negative entry are skipped. If no row qualifies, the problem is unbounded.</li>
+<li><strong>Pivot.</strong> Divide the pivot row by the pivot element to make it 1; then subtract multiples of it from every other row, including the objective row, to clear the rest of the pivot column. Update the basis label on that row. Return to step 4.</li>
+<li><strong>Read the answer.</strong> Basic variables take the right-hand-side values on their rows; non-basic variables are zero; the objective value is the objective row's right-hand side; and the objective row's entries on the <em>slack</em> columns are the shadow prices.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Bases and vertices: why the algebra matches the geometry</h2>
+<p>The algorithm walks between bases; lesson 1 promised a walk between vertices. The two coincide, and seeing why is what makes the tableau intelligible rather than mechanical.</p>
+<p><strong>Every basic feasible solution is a vertex.</strong> Let \(\mathbf{v}\) be a BFS with basis \(B\), so the non-basic variables are zero and \(\mathbf{v}_B=B^{-1}\mathbf{b}\geq\mathbf{0}\). Suppose \(\mathbf{v}=\tfrac12(\mathbf{p}+\mathbf{q})\) with \(\mathbf{p},\mathbf{q}\) feasible. Every non-basic coordinate of \(\mathbf{v}\) is zero, and \(\mathbf{p},\mathbf{q}\geq\mathbf{0}\), so an average of two non-negative numbers being zero forces both to be zero: \(\mathbf{p}\) and \(\mathbf{q}\) agree with \(\mathbf{v}\) on every non-basic coordinate. On the basic coordinates, feasibility requires \(B\mathbf{p}_B=\mathbf{b}=B\mathbf{q}_B\), and \(B\) is invertible, so \(\mathbf{p}_B=\mathbf{q}_B=B^{-1}\mathbf{b}\). Hence \(\mathbf{p}=\mathbf{q}=\mathbf{v}\): no segment of positive length contains \(\mathbf{v}\) in its interior, which is the definition of a vertex.</p>
+<p><strong>Every vertex is a basic feasible solution.</strong> Let \(\mathbf{v}\) be a vertex and let \(K=\{j:v_j&gt;0\}\) be its support. If the columns \(\{\tilde{\mathbf{a}}_j:j\in K\}\) were linearly dependent, there would be a non-zero \(\mathbf{d}\) supported on \(K\) with \(\tilde{A}\mathbf{d}=\mathbf{0}\); then for small \(\varepsilon&gt;0\) both \(\mathbf{v}\pm\varepsilon\mathbf{d}\) remain non-negative (since \(v_j&gt;0\) on the support) and satisfy the equations, so \(\mathbf{v}\) is the midpoint of a genuine segment in the feasible region — contradicting extremality. So those columns are independent, and they can be extended to a full basis of \(m\) independent columns because \(\tilde{A}\) has rank \(m\). With the extra basic variables taking the value zero, \(\mathbf{v}\) is the basic solution for that basis.</p>
+<p><strong>Degeneracy is exactly the "extend to a basis" step biting.</strong> When a vertex has fewer than \(m\) positive coordinates, several different completions to a basis describe the same point, and the corresponding basic solutions have one or more basic variables equal to zero. That is what <em>degenerate</em> means, and it has three practical consequences: a pivot can leave the point unmoved (the entering variable enters at level zero), the objective can fail to improve on that iteration, and — as demonstrated numerically below — the shadow prices need not be unique, because several optimal bases correspond to several optimal dual solutions.</p>
+<p><strong>Counting.</strong> With \(n\) original variables and \(m\) constraints there are at most \(\binom{n+m}{m}\) bases, which is finite but grows explosively. The simplex algorithm's contribution is that it visits a tiny fraction of them: empirically the number of pivots is roughly proportional to \(m\), and the worst cases that force exponentially many pivots — the Klee–Minty cubes — are engineered rather than encountered.</p>
+
+<h2>Starting when the origin is infeasible</h2>
+<p>The routine above starts at the origin, which is feasible only when every \(b_i\geq0\) and every constraint is a \(\leq\). Problems with \(\geq\) or \(=\) rows — the blending problem of <a href="lesson-01-formulating-linear-programs.html">lesson 1</a>, for instance — need a starting corner to be found first. Two standard devices do it, and the ideas are worth knowing even though a solver does it silently.</p>
+<p><strong>Two-phase simplex.</strong> Introduce one <em>artificial</em> variable per awkward row so that the artificial basis is feasible by construction, and in Phase I minimise the sum of the artificials. If that minimum is zero, the artificials have been driven out, and the basis reached is a genuine basic feasible solution of the original problem, from which Phase II proceeds with the real objective. If the minimum is strictly positive, no feasible point exists and the original problem is infeasible — which is how a solver detects infeasibility constructively rather than by giving up.</p>
+<p><strong>Big-M.</strong> Alternatively keep one problem and attach a penalty \(-M\) to each artificial variable in the objective, with \(M\) a very large number. Any solution retaining an artificial at a positive level is then heavily penalised, so the algorithm expels them if it can. Big-M is more compact on paper and worse numerically, because a large \(M\) alongside ordinary-sized coefficients destroys precision; the same trick reappears for a quite different purpose in <a href="lesson-03-integer-programming.html">lesson 3</a>, where big-M links a continuous variable to a binary switch, and the same warning applies there.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>The constraints \(2x+y\leq100\), \(x+y\leq70\), \(y\leq50\), \(x,y\geq0\) are put in equality form with slacks \(s_1,s_2,s_3\). (a) How many variables and how many equations are there, and how many variables are basic in any basic solution? (b) Which basis corresponds to the vertex \((30,40)\)? (c) Which basis corresponds to \((0,50)\)? (d) At the vertex \((20,50)\), which variables are zero?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Five variables (\(x,y,s_1,s_2,s_3\)) and three equations, so every basis has \(m=3\) basic variables and \(n=2\) non-basic ones set to zero.</p>
+<p>(b) At \((30,40)\): \(s_1=100-(60+40)=0\), \(s_2=70-70=0\), \(s_3=50-40=10\). The zero variables are \(s_1\) and \(s_2\), so the basis is \(\{x,y,s_3\}\) with values \(30,40,10\).</p>
+<p>(c) At \((0,50)\): \(s_1=100-50=50\), \(s_2=70-50=20\), \(s_3=0\). The zero variables are \(x\) and \(s_3\), so the basis is \(\{y,s_1,s_2\}\) with values \(50,50,20\).</p>
+<p>(d) At \((20,50)\): \(s_1=100-(40+50)=10\), \(s_2=70-70=0\), \(s_3=0\). The zero variables are \(s_2\) and \(s_3\); the basis is \(\{x,y,s_1\}\). Note the pattern — exactly two variables vanish at each vertex, matching the two constraints that bind there.</p>
+</div></details>
+</div>
+
+<h2>Central worked example — a simplex tableau, pivot by pivot</h2>
+<p>The problem is the one formulated in <a href="lesson-01-formulating-linear-programs.html">lesson 1</a>: Northbank Instruments makes \(x\) bench meters and \(y\) clamp meters per week, contributing £30 and £20 each, limited by 100 machining hours (2 per bench meter, 1 per clamp meter), 70 labour hours (1 each) and 50 calibration slots (clamp meters only).</p>
+$$\max\ 30x+20y\quad\text{s.t.}\quad 2x+y\leq100,\quad x+y\leq70,\quad y\leq50,\quad x,y\geq0 .$$
+<p><strong>Step 1 — equality form.</strong> Add \(s_1\) = idle machining hours, \(s_2\) = idle labour hours, \(s_3\) = unused calibration slots:</p>
+$$2x+y+s_1=100,\qquad x+y+s_2=70,\qquad y+s_3=50,\qquad x,y,s_1,s_2,s_3\geq0 .$$
+<p>The objective is written as a row too, rearranged so that everything sits on the left: \(z-30x-20y=0\).</p>
+<p><strong>Step 2 — the initial tableau.</strong> The basis is \(\{s_1,s_2,s_3\}\), meaning \(x=y=0\): the origin, producing nothing, worth £0.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Basis</th><th>\(x\)</th><th>\(y\)</th><th>\(s_1\)</th><th>\(s_2\)</th><th>\(s_3\)</th><th>RHS</th></tr></thead>
+<tbody>
+<tr><td>\(s_1\)</td><td>2</td><td>1</td><td>1</td><td>0</td><td>0</td><td>100</td></tr>
+<tr><td>\(s_2\)</td><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td><td>70</td></tr>
+<tr><td>\(s_3\)</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>50</td></tr>
+<tr><td>\(z\)</td><td>−30</td><td>−20</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Step 3 — first entering variable.</strong> The objective row has negative entries under \(x\) and \(y\), so the current basis is not optimal: introducing either would raise \(z\). Dantzig's rule takes the most negative, \(-30\), so <strong>\(x\) enters</strong>. The reading is direct: each bench meter adds £30 to profit at current prices, more than a clamp meter's £20.</p>
+<p><strong>Step 4 — first minimum-ratio test.</strong> Raising \(x\) from zero reduces each slack at the rate given by that row's entry in the \(x\) column. Row 1 has entry 2 and right-hand side 100, so \(s_1\) hits zero at \(x=100/2=50\). Row 2 has entry 1 and right-hand side 70, so \(s_2\) hits zero at \(x=70/1=70\). Row 3 has entry 0 in the \(x\) column: bench meters use no calibration, so \(s_3\) is unaffected and that row is skipped entirely. The first constraint to bite is machining, at \(x=50\):</p>
+$$\min\{100/2,\ 70/1\}=\min\{50,\ 70\}=50\ \Rightarrow\ \textbf{\(s_1\) leaves}.$$
+<p>Pushing further than 50 would drive \(s_1\) negative — machining hours used beyond the 100 available — so 50 is exactly how far the edge goes.</p>
+<p><strong>Step 5 — the first pivot.</strong> The pivot element is the 2 in row 1, column \(x\). Divide row 1 by 2:</p>
+$$R_1'=\tfrac12R_1:\qquad x+\tfrac12y+\tfrac12s_1=50 .$$
+<p>Clear the \(x\) column elsewhere. Row 2 has \(x\)-entry 1, so subtract \(1\times R_1'\):</p>
+$$R_2'=R_2-R_1':\qquad (x-x)+(1-\tfrac12)y+(0-\tfrac12)s_1+s_2=70-50,\ \text{ i.e. }\ \tfrac12y-\tfrac12s_1+s_2=20 .$$
+<p>Row 3 has \(x\)-entry 0 and is unchanged. The objective row has \(x\)-entry \(-30\), so add \(30\times R_1'\):</p>
+$$R_z'=R_z+30R_1':\qquad z-20y+30\bigl(\tfrac12y\bigr)+30\bigl(\tfrac12s_1\bigr)=0+30(50),$$
+$$\text{that is}\qquad z-20y+15y+15s_1=1500,\qquad\text{so}\qquad z-5y+15s_1=1500 .$$
+<div class="table-wrap">
+<table>
+<thead><tr><th>Basis</th><th>\(x\)</th><th>\(y\)</th><th>\(s_1\)</th><th>\(s_2\)</th><th>\(s_3\)</th><th>RHS</th></tr></thead>
+<tbody>
+<tr><td>\(x\)</td><td>1</td><td>1/2</td><td>1/2</td><td>0</td><td>0</td><td>50</td></tr>
+<tr><td>\(s_2\)</td><td>0</td><td>1/2</td><td>−1/2</td><td>1</td><td>0</td><td>20</td></tr>
+<tr><td>\(s_3\)</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>50</td></tr>
+<tr><td>\(z\)</td><td>0</td><td>−5</td><td>15</td><td>0</td><td>0</td><td>1500</td></tr>
+</tbody>
+</table>
+</div>
+<p>The current basic feasible solution is \(x=50\), \(y=0\), \(s_2=20\), \(s_3=50\), worth £1,500 — the vertex \((50,0)\) of lesson 1's table, which scored 1,500 there. One pivot, one edge, and the objective has risen from 0 to 1,500.</p>
+<p><strong>Step 6 — second entering variable.</strong> The objective row still has a negative entry, \(-5\) under \(y\), so <strong>\(y\) enters</strong>. That \(-5\) is worth reading carefully: a clamp meter contributes £20 directly, but making one consumes an hour of machining, which at the current basis must be taken from bench-meter production — and an hour of machining is currently worth £15, as the \(s_1\) entry says. Net gain per clamp meter: \(20-15=5\). The objective row is not a list of profits; it is a list of profits <em>net of the opportunity cost at current prices</em>, which is the whole idea of a reduced cost.</p>
+<p><strong>Step 7 — second minimum-ratio test.</strong> The \(y\) column now reads \(1/2\), \(1/2\), \(1\) on the three constraint rows, all positive, so all three qualify:</p>
+$$\frac{50}{1/2}=100,\qquad \frac{20}{1/2}=40,\qquad \frac{50}{1}=50 .$$
+<p>The minimum is 40, on the \(s_2\) row, so <strong>\(s_2\) leaves</strong>: labour is what stops clamp-meter output first.</p>
+<p><strong>Step 8 — the second pivot.</strong> The pivot element is the \(1/2\) in the \(s_2\) row, column \(y\). Divide that row by \(1/2\), which is multiplying by 2:</p>
+$$R_2''=2R_2':\qquad y-s_1+2s_2=40 .$$
+<p>Clear the \(y\) column. Row \(x\) has \(y\)-entry \(1/2\), so subtract \(\tfrac12R_2''\), namely \(\tfrac12y-\tfrac12s_1+s_2=20\):</p>
+$$R_1''=R_1'-\tfrac12R_2'':\qquad x+\bigl(\tfrac12-\tfrac12\bigr)y+\bigl(\tfrac12+\tfrac12\bigr)s_1+(0-1)s_2=50-20,$$
+$$\text{that is}\qquad x+s_1-s_2=30 .$$
+<p>Row \(s_3\) has \(y\)-entry 1, so subtract \(1\times R_2''\):</p>
+$$R_3''=R_3-R_2'':\qquad (y-y)+\bigl(0+1\bigr)s_1+(0-2)s_2+s_3=50-40,\ \text{ i.e. }\ s_1-2s_2+s_3=10 .$$
+<p>The objective row has \(y\)-entry \(-5\), so add \(5\times R_2''\), namely \(5y-5s_1+10s_2=200\):</p>
+$$R_z''=R_z'+5R_2'':\qquad z+(-5+5)y+(15-5)s_1+10s_2=1500+200,\ \text{ i.e. }\ z+10s_1+10s_2=1700 .$$
+<div class="table-wrap">
+<table>
+<thead><tr><th>Basis</th><th>\(x\)</th><th>\(y\)</th><th>\(s_1\)</th><th>\(s_2\)</th><th>\(s_3\)</th><th>RHS</th></tr></thead>
+<tbody>
+<tr><td>\(x\)</td><td>1</td><td>0</td><td>1</td><td>−1</td><td>0</td><td>30</td></tr>
+<tr><td>\(y\)</td><td>0</td><td>1</td><td>−1</td><td>2</td><td>0</td><td>40</td></tr>
+<tr><td>\(s_3\)</td><td>0</td><td>0</td><td>1</td><td>−2</td><td>1</td><td>10</td></tr>
+<tr><td>\(z\)</td><td>0</td><td>0</td><td>10</td><td>10</td><td>0</td><td>1700</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Step 9 — optimality test and reading the answer.</strong> Every entry of the objective row on the variable columns is now non-negative (\(0,0,10,10,0\)), so no variable can enter and improve: the basis \(\{x,y,s_3\}\) is optimal. Reading off,</p>
+$$x=30,\quad y=40,\quad s_3=10,\quad s_1=s_2=0,\quad z=1700 .$$
+<p>Thirty bench meters and forty clamp meters, £1,700 a week, machining and labour exhausted, ten calibration slots spare — exactly the vertex found graphically in lesson 1, reached in two pivots rather than by testing five corners.</p>
+<p><strong>Step 10 — the prices, read straight off the objective row.</strong> The entries under the slack columns are</p>
+$$u_1=10\ \text{(machining)},\qquad u_2=10\ \text{(labour)},\qquad u_3=0\ \text{(calibration)} .$$
+<p>Read them as follows. The row says \(z+10s_1+10s_2=1700\), that is \(z=1700-10s_1-10s_2\): every idle machining hour costs £10 of profit, and so does every idle labour hour. Turned around, an extra hour of either capacity is worth £10. Calibration's entry is 0 because calibration is not binding — an eleventh spare slot changes nothing. Check the arithmetic of the claim directly: \(100(10)+70(10)+50(0)=1000+700+0=1700\), the optimal profit exactly. That equality is strong duality, and the next section explains why it had to hold.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>From the final tableau above: (a) if machining capacity rose from 100 to 104 hours, what would you predict the new profit to be, and what production plan does the tableau predict? (b) Verify your predicted plan is feasible. (c) Why does the tableau's \(s_3\) row say the prediction cannot be extended indefinitely?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) The shadow price of machining is £10 an hour, so four extra hours are predicted to add \(4\times10=£40\), giving £1,740. For the plan, the basis \(\{x,y,s_3\}\) is unchanged, so \(x\) and \(y\) still solve \(2x+y=b_1\) and \(x+y=70\). Subtracting, \(x=b_1-70=104-70=34\), and then \(y=70-34=36\).</p>
+<p>(b) Check: machining \(2(34)+36=68+36=104\) ✓ exhausted; labour \(34+36=70\) ✓ exhausted; calibration \(36\leq50\) ✓ with slack 14. Profit \(30(34)+20(36)=1020+720=1740\) ✓, matching the shadow-price prediction exactly.</p>
+<p>(c) The \(s_3\) row reads \(s_1-2s_2+s_3=10\), so with \(s_1=s_2=0\) the calibration slack is 10; but as \(b_1\) rises, \(y=140-b_1\) falls and \(s_3=50-y=b_1-90\) rises, while \(x=b_1-70\) rises. The basis stays feasible only while all three basic values stay non-negative, which requires \(b_1\geq90\) (for \(s_3\geq0\)) and \(b_1\leq140\) (for \(y\geq0\)). Outside \([90,140]\) a different basis takes over and the £10 price no longer applies. The ranging section computes exactly this.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>The rules, and what can go wrong</h2>
+<p><strong>The entering rule.</strong> Any column with a negative objective-row entry may enter; the algorithm remains correct whichever is chosen. Dantzig's rule (most negative entry) maximises the improvement <em>per unit</em> of the entering variable, which is not the same as maximising the total improvement, because the minimum-ratio test may allow only a small step. Alternatives include the steepest-edge rule, which normalises by the length of the direction moved and is what production solvers use, and Bland's rule below.</p>
+<p><strong>The leaving rule.</strong> The minimum-ratio test is not a heuristic; it is the exact answer to "how far can the entering variable rise before some basic variable hits zero". Two details matter. Rows with a non-positive entry in the entering column are skipped, because the basic variable there is unaffected or increases, and so never blocks. And if <em>no</em> row has a positive entry, nothing blocks at all: the entering variable can rise for ever with the objective improving, and the problem is <strong>unbounded</strong>. That is how simplex detects unboundedness — a column of non-positive entries beneath a negative objective-row entry.</p>
+<p><strong>Why the wrong ratio breaks everything.</strong> Choosing a larger ratio pushes past the first blocking constraint, and the basic variable on the skipped row goes negative — an <em>infeasible</em> basic solution masquerading as a better one, since the objective row will report a value above the true optimum. The debugging task in the Python section demonstrates exactly this: pivoting on the ratio-70 row instead of the ratio-50 row produces a tableau with a right-hand side of \(-40\) and a reported objective of 2,100, which is 400 above the true maximum of 1,700 and corresponds to no feasible plan at all.</p>
+<p><strong>Ties and degeneracy.</strong> When two rows tie in the minimum-ratio test, either may be chosen, but the next basis will have a basic variable at zero — a degenerate basic feasible solution. Then a subsequent pivot may bring in a variable at level zero, leaving the point unmoved and the objective unchanged. The vertex is being re-described rather than left.</p>
+<p><strong>Cycling.</strong> A sequence of degenerate pivots can in principle return to a basis already visited, and the algorithm loops for ever. Cycling is possible — Beale's classic example does it in six pivots — but rare enough in practice that solvers detect it rather than prevent it by default. Two rules make it impossible. <em>Bland's rule</em>: among eligible entering columns choose the one with the smallest index, and among tied leaving rows choose the one whose basic variable has the smallest index. It guarantees termination at the cost of slow progress. The <em>lexicographic rule</em> perturbs the right-hand side symbolically so that ties cannot occur at all. Naming these two, and knowing that degeneracy is their cause, is the examinable content.</p>
+<p><strong>Complexity, stated carefully.</strong> The simplex algorithm is not known to be polynomial, and for Dantzig's rule it is not: Klee and Minty constructed deformed cubes in \(n\) dimensions on which it visits all \(2^n\) vertices. Yet on practical problems the number of pivots grows roughly linearly in the number of constraints, which is why it remains a default after seventy years. Polynomial algorithms for linear programming do exist — the ellipsoid method of Khachiyan and the interior-point methods that follow Karmarkar — and modern solvers such as the HiGHS library behind <code>scipy.optimize.linprog</code> carry both a simplex and an interior-point implementation, choosing between them by problem structure. The complexity language here is the language of <a href="../../year-1/data-structures-and-algorithms/lesson-01-complexity-big-o.html">Data Structures and Algorithms lesson 1</a>, and the distinction between worst-case and typical behaviour is the same distinction that lesson draws about quicksort.</p>
+
+<h2>Duality: constructing the dual and proving the bound</h2>
+<p><strong>The rental argument, made precise.</strong> Return to the workshop. Suppose a competitor offers to rent the three resources: \(u_1\) pounds per machining hour, \(u_2\) per labour hour, \(u_3\) per calibration slot. For the offer to be acceptable, it must be at least as good as producing. A bench meter consumes 2 machining hours and 1 labour hour, and earns £30, so the rental income from those resources must satisfy \(2u_1+u_2\geq30\). A clamp meter consumes 1 machining hour, 1 labour hour and 1 calibration slot for £20, so \(u_1+u_2+u_3\geq20\). Prices must be non-negative. Subject to that, the competitor wants the cheapest total bill for the whole endowment, \(100u_1+70u_2+50u_3\). That is the dual:</p>
+$$\min\ 100u_1+70u_2+50u_3\quad\text{s.t.}\quad 2u_1+u_2\geq30,\quad u_1+u_2+u_3\geq20,\quad u_1,u_2,u_3\geq0 .$$
+<p>One dual variable per primal constraint (three resources, three prices); one dual constraint per primal variable (two products, two "no-arbitrage" conditions). This is the general recipe, and the arbitrage reading is the one to carry: <em>the dual constraint for product \(j\) says that the resources product \(j\) uses must be priced at no less than what product \(j\) earns</em>.</p>
+<p><strong>Constructing the dual mechanically.</strong> For a maximisation primal, the correspondence is:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Primal (maximise)</th><th>Dual (minimise)</th></tr></thead>
+<tbody>
+<tr><td>constraint \(i\) is \(\leq b_i\)</td><td>variable \(u_i\geq0\)</td></tr>
+<tr><td>constraint \(i\) is \(=b_i\)</td><td>variable \(u_i\) free</td></tr>
+<tr><td>constraint \(i\) is \(\geq b_i\)</td><td>variable \(u_i\leq0\)</td></tr>
+<tr><td>variable \(x_j\geq0\)</td><td>constraint \(j\) is \(\geq c_j\)</td></tr>
+<tr><td>variable \(x_j\) free</td><td>constraint \(j\) is \(=c_j\)</td></tr>
+<tr><td>objective coefficients \(\mathbf{c}\)</td><td>right-hand sides \(\mathbf{c}\)</td></tr>
+<tr><td>right-hand sides \(\mathbf{b}\)</td><td>objective coefficients \(\mathbf{b}\)</td></tr>
+<tr><td>constraint matrix \(A\)</td><td>constraint matrix \(A^{\top}\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Applying the recipe to the dual returns the primal, which is why "primal" and "dual" are labels of convenience rather than of substance.</p>
+<p><strong>The dual comes out of the Lagrangian.</strong> This is the connection to <a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">Optimisation lesson 5</a>, and it explains why dual variables and Lagrange multipliers are the same object rather than two things that happen to behave alike. Attach a multiplier \(u_i\geq0\) to each constraint and form</p>
+$$\mathcal{L}(\mathbf{x},\mathbf{u})=\mathbf{c}^{\top}\mathbf{x}+\mathbf{u}^{\top}(\mathbf{b}-A\mathbf{x}).$$
+<p>For any primal-feasible \(\mathbf{x}\) and any \(\mathbf{u}\geq\mathbf{0}\), the added term is a non-negative combination of non-negative slacks, so \(\mathcal{L}(\mathbf{x},\mathbf{u})\geq\mathbf{c}^{\top}\mathbf{x}\): the Lagrangian never understates the objective on the feasible set. Now maximise it over all \(\mathbf{x}\geq\mathbf{0}\), feasible or not, which can only increase it further. Rearranging,</p>
+$$g(\mathbf{u})=\max_{\mathbf{x}\geq\mathbf{0}}\ \mathcal{L}(\mathbf{x},\mathbf{u}) = \mathbf{b}^{\top}\mathbf{u}+\max_{\mathbf{x}\geq\mathbf{0}}\ (\mathbf{c}-A^{\top}\mathbf{u})^{\top}\mathbf{x}.$$
+<p>The inner maximum is a linear function of \(\mathbf{x}\) over the non-negative orthant. If any component of \(\mathbf{c}-A^{\top}\mathbf{u}\) is strictly positive, sending the corresponding \(x_j\) to infinity sends the maximum to \(+\infty\); otherwise every coefficient is \(\leq0\) and the maximum is attained at \(\mathbf{x}=\mathbf{0}\), giving 0. So</p>
+$$g(\mathbf{u})=\begin{cases}\mathbf{b}^{\top}\mathbf{u} &amp; \text{if } A^{\top}\mathbf{u}\geq\mathbf{c},\\ +\infty &amp; \text{otherwise.}\end{cases}$$
+<p>Each \(\mathbf{u}\geq\mathbf{0}\) with \(A^{\top}\mathbf{u}\geq\mathbf{c}\) therefore gives an upper bound \(\mathbf{b}^{\top}\mathbf{u}\) on the primal optimum, and looking for the tightest such bound means minimising \(\mathbf{b}^{\top}\mathbf{u}\) subject to \(A^{\top}\mathbf{u}\geq\mathbf{c}\), \(\mathbf{u}\geq\mathbf{0}\) — the dual, derived rather than asserted. The dual variables <em>are</em> Lagrange multipliers, and the finite-dimensional version of "\(\lambda\) is the marginal value of the constraint" is the shadow-price statement below.</p>
+<p><strong>Weak duality — proved.</strong> Let \(\mathbf{x}\) be primal-feasible (\(A\mathbf{x}\leq\mathbf{b}\), \(\mathbf{x}\geq\mathbf{0}\)) and \(\mathbf{u}\) dual-feasible (\(A^{\top}\mathbf{u}\geq\mathbf{c}\), \(\mathbf{u}\geq\mathbf{0}\)). Then</p>
+$$\mathbf{c}^{\top}\mathbf{x}\ \underset{(1)}{\leq}\ (A^{\top}\mathbf{u})^{\top}\mathbf{x}\ \underset{(2)}{=}\ \mathbf{u}^{\top}A\mathbf{x}\ \underset{(3)}{\leq}\ \mathbf{u}^{\top}\mathbf{b}\ =\ \mathbf{b}^{\top}\mathbf{u}.$$
+<p>Step (1): from \(A^{\top}\mathbf{u}\geq\mathbf{c}\), the vector \(A^{\top}\mathbf{u}-\mathbf{c}\) has all components \(\geq0\); taking its inner product with \(\mathbf{x}\geq\mathbf{0}\) gives a sum of products of non-negative numbers, hence \((A^{\top}\mathbf{u}-\mathbf{c})^{\top}\mathbf{x}\geq0\). <em>Primal non-negativity is what makes this step legal.</em> Step (2): the transpose identity \((A^{\top}\mathbf{u})^{\top}\mathbf{x}=\mathbf{u}^{\top}A\mathbf{x}\), which is bookkeeping. Step (3): from \(A\mathbf{x}\leq\mathbf{b}\), the vector \(\mathbf{b}-A\mathbf{x}\) has all components \(\geq0\); taking its inner product with \(\mathbf{u}\geq\mathbf{0}\) gives \(\mathbf{u}^{\top}(\mathbf{b}-A\mathbf{x})\geq0\). <em>Dual non-negativity is what makes this step legal.</em> ∎</p>
+<p>Three corollaries follow at once and are worth stating separately, because each is used later. <em>(i) Any dual-feasible point certifies a bound.</em> Take \(\mathbf{u}=(15,5,0)\): checking feasibility, \(2(15)+5=35\geq30\) ✓ and \(15+5+0=20\geq20\) ✓, so the primal optimum is at most \(100(15)+70(5)+50(0)=1500+350=1850\). And the primal-feasible plan \((20,30)\) — check \(2(20)+30=70\leq100\), \(20+30=50\leq70\), \(30\leq50\) — gives \(30(20)+20(30)=600+600=1200\). So without solving anything, \(1200\leq z^{\star}\leq1850\). <em>(ii) If the primal is unbounded, the dual is infeasible</em>, since a finite bound cannot dominate an infinite value. <em>(iii) If a feasible pair has equal values, both are optimal</em>, because neither can be improved past the other. Corollary (iii) is the certificate: the pair \(\mathbf{x}=(30,40)\) and \(\mathbf{u}=(10,10,0)\) both give 1,700, so both are optimal, and verifying this takes two multiplications and no algorithm.</p>
+<p><strong>Strong duality.</strong> If either problem has a finite optimum then both do, and \(\mathbf{c}^{\top}\mathbf{x}^{\star}=\mathbf{b}^{\top}\mathbf{u}^{\star}\). The proof sketch is exactly the tableau above. At termination the objective row reads \(z+\sum_j\bar r_j v_j=z^{\star}\) with every \(\bar r_j\geq0\), and the entries on the slack columns form the vector \(\mathbf{u}^{\top}=\mathbf{c}_B^{\top}B^{-1}\). Non-negativity of those entries says \(\mathbf{u}\geq\mathbf{0}\); non-negativity of the entries on the structural columns says \(\mathbf{c}_B^{\top}B^{-1}A-\mathbf{c}^{\top}\geq\mathbf{0}\), that is \(A^{\top}\mathbf{u}\geq\mathbf{c}\); so \(\mathbf{u}\) is dual-feasible. And its value is \(\mathbf{b}^{\top}\mathbf{u}=\mathbf{c}_B^{\top}B^{-1}\mathbf{b}=\mathbf{c}_B^{\top}\mathbf{x}_B=z^{\star}\). A dual-feasible point with value equal to the primal optimum exists, so by corollary (iii) it is dual-optimal and there is no gap. On the worked tableau this reads \(u=(10,10,0)\) and \(100(10)+70(10)+50(0)=1700\), which is the check performed in step 10. A proof independent of the algorithm goes through Farkas' lemma; either route is acceptable, and knowing that the simplex terminal tableau <em>constructs</em> the dual solution is the more useful fact.</p>
+<p><strong>Complementary slackness, derived.</strong> Suppose \(\mathbf{x}\) and \(\mathbf{u}\) are feasible with equal values. Then the chain in the weak-duality proof holds with equality throughout, so both slack terms vanish:</p>
+$$0=\mathbf{b}^{\top}\mathbf{u}-\mathbf{c}^{\top}\mathbf{x}=\underbrace{\mathbf{u}^{\top}(\mathbf{b}-A\mathbf{x})}_{\geq0}+\underbrace{\mathbf{x}^{\top}(A^{\top}\mathbf{u}-\mathbf{c})}_{\geq0}.$$
+<p>A sum of two non-negative numbers is zero only if both are zero. Each is itself a sum of products of non-negative terms, so <em>every individual product</em> must vanish:</p>
+$$u_i\bigl(b_i-\mathbf{a}_i^{\top}\mathbf{x}\bigr)=0\ \forall i,\qquad x_j\bigl((A^{\top}\mathbf{u})_j-c_j\bigr)=0\ \forall j .$$
+<p>Read economically: <em>a resource with spare capacity is free</em> (slack \(\Rightarrow\) price zero), and <em>an activity operated at a positive level exactly breaks even at the going prices</em> (positive level \(\Rightarrow\) dual constraint tight). On the worked example, calibration has slack 10, so \(u_3=0\); \(x=30&gt;0\), so \(2u_1+u_2=30\); \(y=40&gt;0\), so \(u_1+u_2+u_3=20\). Solving the last two with \(u_3=0\): subtracting the second from the first gives \(u_1=10\), and then \(u_2=20-10=10\). The dual solution has been recovered from the primal solution alone, with no dual solve — which is the practical use of complementary slackness in examinations.</p>
+<p><strong>The shadow-price statement.</strong> Since \(z^{\star}=\mathbf{b}^{\top}\mathbf{u}^{\star}\) and \(\mathbf{u}^{\star}\) is locally unchanged when \(\mathbf{b}\) moves a little, \(\partial z^{\star}/\partial b_i=u^{\star}_i\). This is precisely \(\lambda=\mathrm{d}V/\mathrm{d}c\) from <a href="../../foundation-companion/optimisation/lesson-05-lagrange-multipliers.html">Optimisation lesson 5</a>, with \(V\) the optimal value and \(c\) the constraint level. Two cautions belong with it. The derivative is one-sided at a point where the basis changes, so the value of an extra hour and the cost of one fewer hour can differ. And when the primal is degenerate the dual optimum need not be unique, so "the" shadow price may be a range rather than a number — demonstrated numerically in the Python section.</p>
+
+<h3>A second tableau: the module hub's desks-and-chairs problem, priced</h3>
+<p>The <a href="../../year-2/operations-research.html">module hub</a> solves a workshop problem graphically and reports a maximum of <strong>36</strong> (£3,600 a week) at \((x,y)=(2,6)\), with the desk-line limit slack. Running the same problem through a tableau and its dual shows where that answer comes from and attaches a price to each of the three restrictions. Desks are \(x\) per week at £300 of contribution, chairs \(y\) per week at £500, and the units below are hundreds of pounds:</p>
+$$\max\ 3x+5y\quad\text{s.t.}\quad x\leq4,\qquad 2y\leq12,\qquad 3x+2y\leq18,\qquad x,y\geq0 .$$
+<p><strong>Equality form.</strong> \(s_1\) is unused desk-line capacity, \(s_2\) is unused chair-line capacity (measured in the units of that row, so one unit of \(s_2\) is half a chair), and \(s_3\) is idle assembly hours: \(x+s_1=4\), \(2y+s_2=12\), \(3x+2y+s_3=18\), with objective row \(z-3x-5y=0\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Basis</th><th>\(x\)</th><th>\(y\)</th><th>\(s_1\)</th><th>\(s_2\)</th><th>\(s_3\)</th><th>RHS</th></tr></thead>
+<tbody>
+<tr><td>\(s_1\)</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>4</td></tr>
+<tr><td>\(s_2\)</td><td>0</td><td>2</td><td>0</td><td>1</td><td>0</td><td>12</td></tr>
+<tr><td>\(s_3\)</td><td>3</td><td>2</td><td>0</td><td>0</td><td>1</td><td>18</td></tr>
+<tr><td>\(z\)</td><td>−3</td><td>−5</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Pivot 1.</strong> The most negative objective-row entry is \(-5\) under \(y\), so \(y\) enters — a chair contributes more than a desk. The ratio test skips row 1, whose \(y\)-entry is 0 (desks use no chair-line capacity), and compares \(12/2=6\) against \(18/2=9\); the minimum is 6, so \(s_2\) leaves and the pivot element is the 2 in row 2. Divide row 2 by 2 to get \(y+\tfrac12s_2=6\); row 1 is untouched; row 3 becomes \(R_3-2R_2'\), that is \(3x+2y+s_3-2\bigl(y+\tfrac12s_2\bigr)=18-12\), so \(3x-s_2+s_3=6\); and the objective row becomes \(R_z+5R_2'\), that is \(z-3x+\tfrac52s_2=30\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Basis</th><th>\(x\)</th><th>\(y\)</th><th>\(s_1\)</th><th>\(s_2\)</th><th>\(s_3\)</th><th>RHS</th></tr></thead>
+<tbody>
+<tr><td>\(s_1\)</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>4</td></tr>
+<tr><td>\(y\)</td><td>0</td><td>1</td><td>0</td><td>1/2</td><td>0</td><td>6</td></tr>
+<tr><td>\(s_3\)</td><td>3</td><td>0</td><td>0</td><td>−1</td><td>1</td><td>6</td></tr>
+<tr><td>\(z\)</td><td>−3</td><td>0</td><td>0</td><td>5/2</td><td>0</td><td>30</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Pivot 2.</strong> The entry \(-3\) under \(x\) is still negative, so \(x\) enters. Ratios: \(4/1=4\) on the \(s_1\) row and \(6/3=2\) on the \(s_3\) row, while the \(y\) row has \(x\)-entry 0 and is skipped. The minimum is 2, so \(s_3\) leaves — assembly hours bite before the desk line does. Divide row 3 by 3 to get \(x-\tfrac13s_2+\tfrac13s_3=2\); row 1 becomes \(R_1-R_3''\), that is \(s_1+\tfrac13s_2-\tfrac13s_3=2\); the \(y\) row is untouched; and the objective row becomes \(R_z+3R_3''\), that is \(z+\tfrac32s_2+s_3=36\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Basis</th><th>\(x\)</th><th>\(y\)</th><th>\(s_1\)</th><th>\(s_2\)</th><th>\(s_3\)</th><th>RHS</th></tr></thead>
+<tbody>
+<tr><td>\(s_1\)</td><td>0</td><td>0</td><td>1</td><td>1/3</td><td>−1/3</td><td>2</td></tr>
+<tr><td>\(y\)</td><td>0</td><td>1</td><td>0</td><td>1/2</td><td>0</td><td>6</td></tr>
+<tr><td>\(x\)</td><td>1</td><td>0</td><td>0</td><td>−1/3</td><td>1/3</td><td>2</td></tr>
+<tr><td>\(z\)</td><td>0</td><td>0</td><td>0</td><td>3/2</td><td>1</td><td>36</td></tr>
+</tbody>
+</table>
+</div>
+<p>Every objective-row entry is now non-negative, so the basis \(\{s_1,y,x\}\) is optimal: \(x=2\), \(y=6\), \(s_1=2\), \(z=36\) — the hub's answer of 2 desks, 6 chairs and £3,600, now with two spare units of desk-line capacity shown explicitly as a basic variable.</p>
+<p><strong>The dual, and complementary slackness.</strong> Three constraints give three prices; two products give two dual rows, one per column of the primal:</p>
+$$\min\ 4u_1+12u_2+18u_3\quad\text{s.t.}\quad u_1+3u_3\geq3,\qquad 2u_2+2u_3\geq5,\qquad u_1,u_2,u_3\geq0 .$$
+<p>Complementary slackness delivers the solution without solving that programme. The desk line has slack \(s_1=2>0\), so \(u_1=0\). Both products are made at positive levels, so both dual rows are tight: \(0+3u_3=3\) gives \(u_3=1\), and then \(2u_2+2(1)=5\) gives \(u_2=\tfrac32\). Those are exactly the objective-row entries \((0,\ \tfrac32,\ 1)\) read off the final tableau above, and the dual objective is \(4(0)+12\bigl(\tfrac32\bigr)+18(1)=0+18+18=36\) — equal to the primal value, as strong duality requires.</p>
+<p><strong>What the prices say.</strong> Desk-line capacity is worth nothing at the margin, because two units of it are already idle; that is the hub's remark that its shadow price is zero, now derived rather than asserted. An assembly hour is worth 1 in these units, £100. Raising the assembly budget from 18 to 19 hours keeps \(y=6\) and gives \(3x+12=19\), so \(x=\tfrac73\) and \(z=3\bigl(\tfrac73\bigr)+30=37\), up by exactly 1 ✓. The range over which that price holds follows from the basis staying feasible: with \(y=6\) and \(x=(b_3-12)/3\), and hence \(s_1=4-(b_3-12)/3\), non-negativity of \(x\) needs \(b_3\geq12\) and non-negativity of \(s_1\) needs \(b_3\leq24\), so the £100 an hour is valid on \(12\leq b_3\leq24\) and the optimal value there is \(z^{\star}=b_3+18\). Similarly the chair-line row is worth \(\tfrac32\) per unit of its right-hand side: moving it from 12 to 13 gives \(y=6.5\) and \(3x+13=18\), so \(x=\tfrac53\) and \(z=5+32.5=37.5\), up by exactly \(\tfrac32\) ✓.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A primal is \(\max\ 6x_1+8x_2+5x_3\) subject to \(2x_1+x_2+x_3\leq20\), \(x_1+3x_2+2x_3\leq30\), \(\mathbf{x}\geq\mathbf{0}\). Its optimum is \((6,8,0)\). (a) Write the dual. (b) Use complementary slackness to find the dual solution without solving the dual. (c) Verify strong duality. (d) What does the third dual constraint tell you about product 3?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Two constraints give two dual variables; three variables give three dual constraints:</p>
+<p>$$\min\ 20u_1+30u_2\ \ \text{s.t.}\ \ 2u_1+u_2\geq6,\quad u_1+3u_2\geq8,\quad u_1+2u_2\geq5,\quad u_1,u_2\geq0 .$$</p>
+<p>(b) Both primal constraints bind at \((6,8,0)\): \(2(6)+8+0=20\) ✓ and \(6+3(8)+0=30\) ✓, so complementary slackness places no restriction on \(u_1,u_2\) from that side. But \(x_1=6&gt;0\) forces dual row 1 tight and \(x_2=8&gt;0\) forces dual row 2 tight: \(2u_1+u_2=6\) and \(u_1+3u_2=8\). From the first, \(u_2=6-2u_1\); substituting, \(u_1+3(6-2u_1)=8\), so \(u_1+18-6u_1=8\), giving \(-5u_1=-10\) and \(u_1=2\), hence \(u_2=6-4=2\).</p>
+<p>(c) Primal value \(6(6)+8(8)+5(0)=36+64=100\). Dual value \(20(2)+30(2)=40+60=100\). Equal ✓, so both are optimal (corollary (iii) of weak duality).</p>
+<p>(d) Row 3 evaluates to \(u_1+2u_2=2+4=6\), which exceeds \(c_3=5\) by 1. That surplus of 1 is the reduced cost of product 3: the resources one unit consumes are worth £6 at the optimal prices while the product earns only £5, so making it would destroy £1 of value. Complementary slackness is satisfied in the other direction — a strictly positive dual surplus forces \(x_3=0\), which is exactly what the primal optimum shows.</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>Sensitivity analysis: how far do the answers hold?</h2>
+<p>Every coefficient in a linear programme is an estimate. Sensitivity analysis asks how far each may move before the answer changes, and there are two distinct questions with two distinct answers, both readable from the final tableau.</p>
+<h3>Ranging a right-hand side</h3>
+<p>Changing \(b_i\) moves a wall of the feasible region without rotating the objective. The optimal <em>basis</em> stays optimal as long as it stays <em>feasible</em>, that is as long as \(B^{-1}\mathbf{b}\geq\mathbf{0}\); within that range the shadow price is constant and the optimal value is linear in \(b_i\).</p>
+<p><strong>Machining hours, \(b_1\) (currently 100).</strong> With the basis \(\{x,y,s_3\}\) the binding rows are \(2x+y=b_1\) and \(x+y=70\). Subtracting, \(x=b_1-70\), and then \(y=70-x=140-b_1\), so \(s_3=50-y=b_1-90\). Non-negativity of all three basic variables requires</p>
+$$x\geq0:\ b_1\geq70;\qquad y\geq0:\ b_1\leq140;\qquad s_3\geq0:\ b_1\geq90 .$$
+<p>The binding pair is \(90\leq b_1\leq140\). Within it,</p>
+$$z^{\star}=30(b_1-70)+20(140-b_1)=30b_1-2100+2800-20b_1=10b_1+700,$$
+<p>so \(\mathrm{d}z^{\star}/\mathrm{d}b_1=10\), confirming the shadow price, and at \(b_1=100\) the formula gives \(10(100)+700=1700\) ✓. At the upper end \(b_1=140\) the plan is \((70,0)\) worth \(2100\): clamp-meter output has fallen to zero and further machining hours are worthless because labour is exhausted by bench meters alone. At the lower end \(b_1=90\) the plan is \((20,50)\) worth \(1600\), where calibration has become binding. Outside \([90,140]\) the £10 price is wrong, and the code below shows the prediction failing at \(b_1=80\) and \(b_1=150\).</p>
+<p><strong>Labour hours, \(b_2\) (currently 70).</strong> The binding rows are \(2x+y=100\) and \(x+y=b_2\). Subtracting the second from the first, \(x=100-b_2\), and then \(y=b_2-x=2b_2-100\), so \(s_3=50-y=150-2b_2\). Non-negativity requires \(b_2\leq100\), \(b_2\geq50\) and \(b_2\leq75\), so the range is \(50\leq b_2\leq75\). Within it,</p>
+$$z^{\star}=30(100-b_2)+20(2b_2-100)=3000-30b_2+40b_2-2000=10b_2+1000,$$
+<p>again with slope 10, and \(10(70)+1000=1700\) ✓. At \(b_2=75\) the plan is \((25,50)\) worth 1,750 and calibration has become binding; beyond that, extra labour is worth nothing at all, because calibration caps clamp meters and machining caps the rest — the code confirms the value sticking at 1,750 for \(b_2=80\) and \(b_2=100\).</p>
+<p><strong>Calibration slots, \(b_3\) (currently 50, with slack 10).</strong> The shadow price is zero, so extra slots add nothing, and the range extends upwards for ever. Downwards it extends only to the point where the constraint starts to bind, \(b_3=40\). Below 40 the basis changes to one in which calibration binds: then \(y=b_3\) and \(2x+y=100\) give \(x=(100-b_3)/2\), so</p>
+$$z^{\star}=30\cdot\frac{100-b_3}{2}+20b_3=1500-15b_3+20b_3=1500+5b_3,$$
+<p>a slope of 5. This is the checkpoint of lesson 1 seen exactly: cutting the bay to 30 slots gives \(1500+150=1650\), matching the vertex enumeration done there. The general lesson is that a zero shadow price is a statement about the current point, not about the resource: tighten a slack constraint far enough and it acquires a price, and here that price is £5 a slot rather than £0.</p>
+<h3>Ranging an objective coefficient</h3>
+<p>Changing \(c_j\) rotates the objective without moving the feasible region. The current <em>vertex</em> stays optimal as long as no non-basic variable acquires a positive reduced cost. The cleanest route is to express \(z\) in terms of the non-basic variables using the final tableau, whose constraint rows read</p>
+$$x=30-s_1+s_2,\qquad y=40+s_1-2s_2,\qquad s_3=10-s_1+2s_2 .$$
+<p>With general coefficients \(c_x,c_y\),</p>
+$$z=c_x(30-s_1+s_2)+c_y(40+s_1-2s_2)=30c_x+40c_y+(c_y-c_x)s_1+(c_x-2c_y)s_2 .$$
+<p>Raising a non-basic variable above zero must not increase \(z\), so optimality of the basis requires both coefficients to be \(\leq0\):</p>
+$$c_y-c_x\leq0\ \Longrightarrow\ c_x\geq c_y,\qquad c_x-2c_y\leq0\ \Longrightarrow\ c_x\leq2c_y .$$
+<p><em>Range for \(c_x\) with \(c_y=20\) fixed:</em> \(20\leq c_x\leq40\). Within it the plan stays \((30,40)\) and the value is \(30c_x+800\). At \(c_x=40\) exactly, the \(s_2\) coefficient is \(40-40=0\): a non-basic variable with zero reduced cost, which is the tableau's signature of <strong>alternative optima</strong>. Indeed \((50,0)\) then also gives \(40(50)=2000=40(30)+20(40)\). Beyond 40 the optimum jumps to \((50,0)\).</p>
+<p><em>Range for \(c_y\) with \(c_x=30\) fixed:</em> from \(c_x\geq c_y\), \(c_y\leq30\); from \(c_x\leq2c_y\), \(c_y\geq15\). So \(15\leq c_y\leq30\), with value \(900+40c_y\). At \(c_y=15\) the plan ties with \((50,0)\), both worth 1,500; at \(c_y=30\) it ties with \((20,50)\), both worth 2,100.</p>
+<p>Notice which slopes these are. The objective's level sets have slope \(-c_x/c_y\), and the two binding boundaries have slopes \(-2\) (machining) and \(-1\) (labour). The conditions \(c_x\geq c_y\) and \(c_x\leq2c_y\) say exactly \(1\leq c_x/c_y\leq2\): the objective's slope must lie between the slopes of the two boundaries meeting at the vertex. Algebra and geometry are saying the same thing, and either can be quoted in an examination.</p>
+<h3>What sensitivity analysis does not tell you</h3>
+<p>Both calculations change <em>one</em> number at a time. Two simultaneous changes can leave each within its own range and still change the optimal basis, because the ranges were computed holding the other coefficient fixed. The standard partial repair is the "100% rule" — if the fractions of their allowed ranges used up by several simultaneous changes sum to at most one, the basis is guaranteed to survive — and beyond that the honest answer is to re-solve. Sensitivity ranges are also silent about structural changes: adding a product, adding a constraint, or discovering that a coefficient was wrong by a factor of ten all require a fresh solve.</p>
+
+<h2>Python lab — the tableau, the dual and the ranges</h2>
+<p>Four blocks, run in the order shown, sharing their variables: block 1 stands alone; block 2 defines the arrays <code>A</code>, <code>b</code>, <code>c</code>; blocks 3 and 4 reuse those imports and, in block 3, those arrays. Each block's stated output is what it prints when the blocks are executed in this order from a clean interpreter.</p>
+<p><strong>Block 1 — the simplex tableau in exact arithmetic.</strong> Using <code>Fraction</code> rather than floating point means the printed tableaux match the hand-worked fractions \(1/2\) and \(-1/2\) exactly, with no rounding to obscure them. The printed output corresponds to the same problem and the same two pivots worked above.</p>
+<pre><code>from fractions import Fraction as F
+
+# Tableau columns:  x  y  s1  s2  s3 | rhs.   Rows 0-2 are constraints, row 3 is the z-row.
+tab = [[F(2), F(1), F(1), F(0), F(0), F(100)],     # 2x +  y + s1            = 100
+       [F(1), F(1), F(0), F(1), F(0), F(70)],      #  x +  y      + s2       =  70
+       [F(0), F(1), F(0), F(0), F(1), F(50)],      #       y           + s3  =  50
+       [F(-30), F(-20), F(0), F(0), F(0), F(0)]]   # z - 30x - 20y           =   0
+names = ["x", "y", "s1", "s2", "s3"]
+basis = ["s1", "s2", "s3"]
+
+def show(label):
+    print(label)
+    print("      " + "".join(f"{n:&gt;8}" for n in names) + f"{'rhs':&gt;10}")
+    for i, row in enumerate(tab):
+        tag = basis[i] if i &lt; 3 else "z"
+        print(f"  {tag:&gt;3} " + "".join(f"{str(v):&gt;8}" for v in row[:5]) + f"{str(row[5]):&gt;10}")
+    print()
+
+def pivot(pr, pc):
+    pe = tab[pr][pc]
+    tab[pr] = [v / pe for v in tab[pr]]                 # scale the pivot row to make the pivot 1
+    for i, row in enumerate(tab):
+        if i != pr and row[pc] != 0:                    # clear the pivot column elsewhere
+            f = row[pc]
+            tab[i] = [a - f * b for a, b in zip(row, tab[pr])]
+    basis[pr] = names[pc]
+
+def step():
+    zrow = tab[3]
+    pc = min(range(5), key=lambda j: zrow[j])            # Dantzig rule: most negative z-row entry
+    if zrow[pc] &gt;= 0:
+        print("all z-row entries are non-negative -&gt; optimal")
+        return False
+    ratios = [(tab[i][5] / tab[i][pc], i) for i in range(3) if tab[i][pc] &gt; 0]
+    r, pr = min(ratios)
+    print(f"entering {names[pc]} (z-row entry {zrow[pc]}); "
+          f"ratios " + ", ".join(f"{basis[i]}-row {t}" for t, i in ratios) +
+          f"; leaving {basis[pr]}")
+    pivot(pr, pc)
+    return True
+
+show("initial tableau")
+k = 1
+while step():
+    show(f"after pivot {k}")
+    k += 1
+print("optimal value z =", tab[3][5])
+print("solution:", {basis[i]: str(tab[i][5]) for i in range(3)})
+print("z-row entries on the slack columns (the shadow prices):",
+      [str(tab[3][j]) for j in (2, 3, 4)])</code></pre>
+<pre class="expected-output">initial tableau
+             x       y      s1      s2      s3       rhs
+   s1        2       1       1       0       0       100
+   s2        1       1       0       1       0        70
+   s3        0       1       0       0       1        50
+    z      -30     -20       0       0       0         0
+
+entering x (z-row entry -30); ratios s1-row 50, s2-row 70; leaving s1
+after pivot 1
+             x       y      s1      s2      s3       rhs
+    x        1     1/2     1/2       0       0        50
+   s2        0     1/2    -1/2       1       0        20
+   s3        0       1       0       0       1        50
+    z        0      -5      15       0       0      1500
+
+entering y (z-row entry -5); ratios x-row 100, s2-row 40, s3-row 50; leaving s2
+after pivot 2
+             x       y      s1      s2      s3       rhs
+    x        1       0       1      -1       0        30
+    y        0       1      -1       2       0        40
+   s3        0       0       1      -2       1        10
+    z        0       0      10      10       0      1700
+
+all z-row entries are non-negative -&gt; optimal
+optimal value z = 1700
+solution: {'x': '30', 'y': '40', 's3': '10'}
+z-row entries on the slack columns (the shadow prices): ['10', '10', '0']</pre>
+<p>Every entry matches the hand computation, including the intermediate tableau's \(1/2\) and \(-1/2\), the ratio lists \(\{50,70\}\) and \(\{100,40,50\}\), and the final shadow prices \((10,10,0)\). The one place worth pausing is the first ratio list, which contains two entries rather than three: the \(s_3\) row is filtered out by <code>if tab[i][pc] &gt; 0</code>, because bench meters use no calibration.</p>
+<p><strong>Block 2 — the dual solved independently, and complementary slackness checked term by term.</strong> The printed output corresponds to the optimal primal–dual pair of the same problem.</p>
+<pre><code>import numpy as np
+from scipy.optimize import linprog
+
+A = np.array([[2.0, 1.0], [1.0, 1.0], [0.0, 1.0]])
+b = np.array([100.0, 70.0, 50.0])
+c = np.array([30.0, 20.0])
+
+primal = linprog(c=-c, A_ub=A, b_ub=b, bounds=[(0, None)] * 2)
+print(f"PRIMAL  x = {primal.x[0]:.4f}, y = {primal.x[1]:.4f},  z = {-primal.fun:.4f}")
+print("        slacks b - Ax:", [f"{s:.4f}" for s in primal.slack])
+# HiGHS reports the marginal of a &lt;= row of a MINIMISATION; for the maximisation
+# written above the shadow prices are the absolute values of those numbers.
+shadow = np.abs(primal.ineqlin.marginals)
+print("        shadow prices u =", [f"{v:.4f}" for v in shadow])
+
+# The dual: min 100u1 + 70u2 + 50u3  s.t.  2u1 + u2 &gt;= 30,  u1 + u2 + u3 &gt;= 20,  u &gt;= 0.
+dual = linprog(c=b, A_ub=-A.T, b_ub=-c, bounds=[(0, None)] * 3)
+print(f"DUAL    u = ({dual.x[0]:.4f}, {dual.x[1]:.4f}, {dual.x[2]:.4f}),  w = {dual.fun:.4f}")
+print(f"duality gap |z - w| = {abs(-primal.fun - dual.fun):.2e}")
+print(f"dual solution vs primal marginals, largest difference: {np.max(np.abs(dual.x - shadow)):.2e}")
+
+print()
+print("complementary slackness, term by term")
+for i, (s, u) in enumerate(zip(primal.slack, shadow), start=1):
+    print(f"  constraint {i}: slack {s:8.4f} x dual {u:7.4f} = {abs(s * u):.4f}")
+reduced = A.T @ dual.x - c                        # dual surplus on each primal variable
+for j, (rc, xv) in enumerate(zip(reduced, primal.x), start=1):
+    print(f"  variable   {j}: dual surplus {abs(rc):8.4f} x level {xv:7.4f} = {abs(rc * xv):.4f}")</code></pre>
+<pre class="expected-output">PRIMAL  x = 30.0000, y = 40.0000,  z = 1700.0000
+        slacks b - Ax: ['0.0000', '0.0000', '10.0000']
+        shadow prices u = ['10.0000', '10.0000', '0.0000']
+DUAL    u = (10.0000, 10.0000, 0.0000),  w = 1700.0000
+duality gap |z - w| = 0.00e+00
+dual solution vs primal marginals, largest difference: 0.00e+00
+
+complementary slackness, term by term
+  constraint 1: slack   0.0000 x dual 10.0000 = 0.0000
+  constraint 2: slack   0.0000 x dual 10.0000 = 0.0000
+  constraint 3: slack  10.0000 x dual  0.0000 = 0.0000
+  variable   1: dual surplus   0.0000 x level 30.0000 = 0.0000
+  variable   2: dual surplus   0.0000 x level 40.0000 = 0.0000</pre>
+<p>Three independent routes to \(\mathbf{u}=(10,10,0)\) — the hand tableau, the solver's reported marginals, and a separate solve of the dual as its own linear programme — and a duality gap of exactly zero. Every complementary-slackness product is zero: constraint 3 pairs a slack of 10 with a price of 0, and constraints 1 and 2 pair a slack of 0 with a price of 10.</p>
+<p><strong>Block 3 — the ranging calculations, checked against the predictions.</strong> The right-hand-side sweep tests the claim \(z^{\star}=10b_1+700\) on \(90\leq b_1\leq140\); the objective sweep tests the claim that \((30,40)\) stays optimal on \(20\leq c_x\leq40\). The printed output corresponds to the ranging analysis above.</p>
+<pre><code># Right-hand-side ranging: sweep the machine-hour budget and compare with the line
+# z = 10*b1 + 700 that the shadow price of 10 asserts. It should hold on 90 &lt;= b1 &lt;= 140.
+print("  b1      x       y      s3   z(solved)  10*b1+700  agrees?")
+for b1 in [80.0, 85.0, 90.0, 95.0, 100.0, 120.0, 140.0, 150.0]:
+    r = linprog(c=-c, A_ub=A, b_ub=[b1, 70.0, 50.0], bounds=[(0, None)] * 2)
+    xv = np.where(np.abs(r.x) &lt; 1e-9, 0.0, r.x)
+    z, pred = -r.fun, 10.0 * b1 + 700.0
+    print(f"{b1:6.0f} {xv[0]:7.2f} {xv[1]:7.2f} {50 - xv[1]:7.2f} {z:10.2f} {pred:10.2f}"
+          f"   {'yes' if abs(z - pred) &lt; 1e-6 else 'no'}")
+
+print()
+print("objective-coefficient ranging on c_x: (30, 40) stays optimal for 20 &lt;= c_x &lt;= 40")
+for cx in [15.0, 20.0, 25.0, 30.0, 40.0, 45.0]:
+    r = linprog(c=[-cx, -20.0], A_ub=A, b_ub=b, bounds=[(0, None)] * 2)
+    xv = np.where(np.abs(r.x) &lt; 1e-9, 0.0, r.x)
+    z30 = 30.0 * cx + 800.0
+    print(f"  c_x = {cx:5.1f}  -&gt;  solver vertex ({xv[0]:5.1f}, {xv[1]:5.1f}),  z = {-r.fun:7.1f}"
+          f"   value at (30, 40) = {z30:7.1f}")</code></pre>
+<pre class="expected-output">  b1      x       y      s3   z(solved)  10*b1+700  agrees?
+    80   15.00   50.00    0.00    1450.00    1500.00   no
+    85   17.50   50.00    0.00    1525.00    1550.00   no
+    90   20.00   50.00    0.00    1600.00    1600.00   yes
+    95   25.00   45.00    5.00    1650.00    1650.00   yes
+   100   30.00   40.00   10.00    1700.00    1700.00   yes
+   120   50.00   20.00   30.00    1900.00    1900.00   yes
+   140   70.00    0.00   50.00    2100.00    2100.00   yes
+   150   70.00    0.00   50.00    2100.00    2200.00   no
+
+objective-coefficient ranging on c_x: (30, 40) stays optimal for 20 &lt;= c_x &lt;= 40
+  c_x =  15.0  -&gt;  solver vertex ( 20.0,  50.0),  z =  1300.0   value at (30, 40) =  1250.0
+  c_x =  20.0  -&gt;  solver vertex ( 20.0,  50.0),  z =  1400.0   value at (30, 40) =  1400.0
+  c_x =  25.0  -&gt;  solver vertex ( 30.0,  40.0),  z =  1550.0   value at (30, 40) =  1550.0
+  c_x =  30.0  -&gt;  solver vertex ( 30.0,  40.0),  z =  1700.0   value at (30, 40) =  1700.0
+  c_x =  40.0  -&gt;  solver vertex ( 30.0,  40.0),  z =  2000.0   value at (30, 40) =  2000.0
+  c_x =  45.0  -&gt;  solver vertex ( 50.0,   0.0),  z =  2250.0   value at (30, 40) =  2150.0</pre>
+<p>The first table confirms the range endpoints exactly. Inside \([90,140]\) the £10 price predicts the value to the penny; at \(b_1=85\) the prediction overstates by 25 and at \(b_1=150\) by 100, because a different basis has taken over — below 90 the calibration bay binds, above 140 clamp-meter output has already reached zero and further machining hours are worthless. The second table shows the vertex \((30,40)\) being optimal throughout \(20\leq c_x\leq40\) and losing at \(c_x=45\). At the two endpoints there are alternative optima and the solver returns whichever it reaches: at \(c_x=20\) it prints \((20,50)\), whose value 1,400 equals the value at \((30,40)\) shown in the last column, and at \(c_x=40\) it prints \((30,40)\), tying with \((50,0)\) at 2,000.</p>
+<p><strong>Block 4 — degeneracy, and the non-uniqueness of shadow prices.</strong> The problem \(\max\ 3x+2y\) subject to \(x+y\leq4\), \(x+3y\leq6\), \(x\leq3\) has all three constraints binding at its optimum \((3,1)\), which is one more active constraint than the two dimensions allow for a non-degenerate vertex. The printed output corresponds to that separate problem, not to the running example.</p>
+<pre><code># Degeneracy: max 3x + 2y  s.t.  x + y &lt;= 4,  x + 3y &lt;= 6,  x &lt;= 3.
+# At (3, 1) all THREE constraints are active in a two-dimensional problem.
+Ad = np.array([[1.0, 1.0], [1.0, 3.0], [1.0, 0.0]])
+bd = np.array([4.0, 6.0, 3.0])
+cd = np.array([3.0, 2.0])
+
+pd_ = linprog(c=-cd, A_ub=Ad, b_ub=bd, bounds=[(0, None)] * 2)
+print(f"primal optimum ({pd_.x[0]:.1f}, {pd_.x[1]:.1f}) with z = {-pd_.fun:.1f}")
+print("slacks:", [f"{s:.1f}" for s in pd_.slack], " -&gt; every constraint is binding")
+print("shadow prices reported by HiGHS:", [f"{abs(v):.4f}" for v in pd_.ineqlin.marginals])
+
+dd = linprog(c=bd, A_ub=-Ad.T, b_ub=-cd, bounds=[(0, None)] * 3)
+print("shadow prices from solving the dual directly:", [f"{v:.4f}" for v in dd.x])
+
+# Complementary slackness pins both dual rows tight, so u1 + u2 + u3 = 3 and u1 + 3u2 = 2.
+# That leaves a one-parameter family u = (2 - 3t, t, 1 + 2t); check the dual value on it.
+print("\nthe whole dual optimal set, parametrised by t = u2:")
+for t in [0.0, 0.25, 0.5, 2 / 3]:
+    u = np.array([2 - 3 * t, t, 1 + 2 * t])
+    print(f"  t = {t:.4f}  u = ({u[0]:.4f}, {u[1]:.4f}, {u[2]:.4f})   "
+          f"dual objective = {bd @ u:.4f}   rows: {Ad.T @ u}")</code></pre>
+<pre class="expected-output">primal optimum (3.0, 1.0) with z = 11.0
+slacks: ['0.0', '0.0', '0.0']  -&gt; every constraint is binding
+shadow prices reported by HiGHS: ['0.0000', '0.6667', '2.3333']
+shadow prices from solving the dual directly: ['2.0000', '0.0000', '1.0000']
+
+the whole dual optimal set, parametrised by t = u2:
+  t = 0.0000  u = (2.0000, 0.0000, 1.0000)   dual objective = 11.0000   rows: [3. 2.]
+  t = 0.2500  u = (1.2500, 0.2500, 1.5000)   dual objective = 11.0000   rows: [3. 2.]
+  t = 0.5000  u = (0.5000, 0.5000, 2.0000)   dual objective = 11.0000   rows: [3. 2.]
+  t = 0.6667  u = (0.0000, 0.6667, 2.3333)   dual objective = 11.0000   rows: [3. 2.]</pre>
+<p>This output deserves care, because at first sight it looks like a contradiction: two calls to the same library report different shadow prices for the same problem. Both are correct. Because all three constraints bind at \((3,1)\), complementary slackness places no restriction on any \(u_i\), and both primal variables are positive, so both dual rows are tight: \(u_1+u_2+u_3=3\) and \(u_1+3u_2=2\). Two equations in three unknowns leave the segment \(\mathbf{u}=(2-3t,\ t,\ 1+2t)\) for \(t\in[0,2/3]\), and along it the dual objective is \(4(2-3t)+6t+3(1+2t)=8-12t+6t+3+6t=11\) — constant. Every point of that segment is dual-optimal. HiGHS's primal solve stops at the \(t=2/3\) end and the separate dual solve stops at \(t=0\), and both rows print a dual objective of 11.0000 alongside the primal value of 11.0. The moral is practical: under degeneracy, "the shadow price of constraint 1" is not well defined, and a report quoting it as a single number is quoting an artefact of the solver.</p>
+<p><strong>A debugging task.</strong> The block below is meant to perform the first pivot of the worked example. It selects the entering column correctly but takes the <em>largest</em> ratio in the leaving test instead of the smallest — pivoting on the \(s_2\) row, ratio 70, rather than the \(s_1\) row, ratio 50. It runs without error and prints a tableau. Say what is wrong with the tableau it produces, and why the reported objective is not merely inaccurate but meaningless.</p>
+<pre><code>from fractions import Fraction as F
+
+bad = [[F(2), F(1), F(1), F(0), F(0), F(100)],
+       [F(1), F(1), F(0), F(1), F(0), F(70)],
+       [F(0), F(1), F(0), F(0), F(1), F(50)],
+       [F(-30), F(-20), F(0), F(0), F(0), F(0)]]
+
+def bad_pivot(pr, pc):
+    pe = bad[pr][pc]
+    bad[pr] = [v / pe for v in bad[pr]]
+    for i, row in enumerate(bad):
+        if i != pr and row[pc] != 0:
+            f = row[pc]
+            bad[i] = [a - f * b for a, b in zip(row, bad[pr])]
+
+bad_pivot(1, 0)          # LARGEST ratio (70) chosen instead of the smallest (50)
+for row in bad:
+    print([str(v) for v in row])</code></pre>
+<pre class="expected-output">['0', '-1', '1', '-2', '0', '-40']
+['1', '1', '0', '1', '0', '70']
+['0', '1', '0', '0', '1', '50']
+['0', '10', '0', '30', '0', '2100']</pre>
+<details class="solution"><summary>Model answer</summary>
+<div>
+<p><strong>What the tableau says.</strong> The basis is now \(\{s_1,x,s_3\}\) with values \(s_1=-40\), \(x=70\), \(s_3=50\), and the objective row reports 2,100.</p>
+<p><strong>Why it is wrong.</strong> A basic solution is only a <em>basic feasible</em> solution when every basic variable is non-negative. Here \(s_1=-40\): the plan uses \(2(70)+0=140\) machining hours against the 100 available, a shortfall of 40. The point \((70,0)\) is not in the feasible region at all, so 2,100 is the value of the objective at an infeasible point — not an overestimate of the optimum in any useful sense, but a number attached to a plan that cannot be carried out. The true optimum is 1,700.</p>
+<p><strong>Why the minimum-ratio rule is the right rule.</strong> Raising \(x\) from zero drives \(s_1\) down at rate 2 and \(s_2\) down at rate 1. The first to reach zero is \(s_1\), at \(x=100/2=50\); \(s_2\) would not reach zero until \(x=70\). Travelling to \(x=70\) therefore passes straight through the machining wall. The minimum ratio is the distance to the <em>nearest</em> blocking wall, which is exactly how far the edge extends inside the feasible region.</p>
+<p><strong>The fix, and the guard.</strong> Replace the choice with <code>min(ratios)</code> over rows with a strictly positive entry in the entering column, as the working block does; the run then pivots on row 0 and reaches the correct tableau. The defensive habit is an assertion after every pivot that all constraint-row right-hand sides remain non-negative — one line, and it fails immediately and loudly on precisely this error, which otherwise produces a plausible-looking tableau and a confident wrong number.</p>
+</div>
+</details>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="12">from scipy.optimize import linprog
+
+# Move a capacity and watch the profit follow the shadow price - until it stops.
+# The machining range is 90 to 140; try 95, 140, then 150.
+b1 = 95.0
+
+r = linprog(c=[-30.0, -20.0],
+            A_ub=[[2.0, 1.0], [1.0, 1.0], [0.0, 1.0]],
+            b_ub=[b1, 70.0, 50.0], bounds=[(0, None), (0, None)])
+print("plan:", [round(v, 3) for v in r.x], " profit:", round(-r.fun, 2))
+print("shadow-price prediction 10*b1 + 700 =", 10 * b1 + 700)
+print("slacks:", [round(s, 3) for s in r.slack])</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Breaking the pivot mechanics.</strong> Four faces. (i) Choosing the largest ratio, or ignoring the ratio test altogether, which pivots past a binding constraint and produces a negative right-hand side — an infeasible basic solution with an impressively wrong objective, as the debugging task shows (2,100 against a true optimum of 1,700). (ii) Including rows with a zero or negative entry in the entering column in the ratio test: those basic variables are not driven down by the entering variable and cannot block it, and including them produces a nonsensical or negative ratio. (iii) Forgetting to clear the pivot column in the objective row, so that the optimality test is run on stale numbers. (iv) Testing optimality with the wrong sign convention: with the objective written as \(z-\mathbf{c}^{\top}\mathbf{x}=0\) a maximisation stops when all entries are \(\geq0\), and reading the same tableau as though negative entries were good inverts the whole algorithm. <em>(mistake pattern: sign-error)</em></p>
+</div>
+<div class="box trap">
+<p><strong>Over-reading the dual.</strong> Three specific slips. (i) Applying a shadow price outside its range: machining is worth £10 an hour only for \(90\leq b_1\leq140\), and quoting £10 for an extra fifty hours overstates the gain by £100, because at \(b_1=140\) clamp-meter output has already fallen to zero. (ii) Treating a zero shadow price as a permanent statement about a resource rather than about the current solution: calibration is worth nothing at 50 slots and £5 a slot below 40. (iii) Quoting a single shadow price under degeneracy, where the dual optimum is a whole segment and two solvers legitimately report \((2,0,1)\) and \((0,0.6\overline{6},2.3\overline{3})\) for the same problem. A related slip is the direction of the inequality in weak duality — for a maximisation primal, <em>every</em> dual-feasible point is an upper bound, and mixing up which side bounds which makes the certificate argument collapse. <em>(mistake pattern: conditions-ignored)</em></p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>sign-error</code> family in the tableau survives because a tableau always looks like a tableau. Rows of numbers with an objective row underneath give no sign that a right-hand side has gone negative or that a column was cleared incorrectly; the arithmetic continues happily and the algorithm terminates on a wrong answer. Three checks catch essentially all of it. After every pivot, confirm that the pivot column contains a single 1 and zeros elsewhere, including in the objective row — this is a two-second visual check that catches the failure to clear. After every pivot, confirm that all constraint-row right-hand sides are non-negative, which is the exact statement that the current basic solution is feasible and is what the minimum-ratio rule exists to preserve. And at termination, verify the answer independently: substitute the solution into the original constraints, and check that the shadow prices satisfy \(\mathbf{b}^{\top}\mathbf{u}=z^{\star}\), which on the worked example is \(100(10)+70(10)+50(0)=1700\).</p>
+<p>The <code>conditions-ignored</code> family around shadow prices survives because the number is correct and the caveat is invisible. A solver prints \(u_1=10\) with no range attached, and the temptation to multiply it by any quantity is immediate. The repair is to compute the range before quoting the price — for a right-hand side, the range is where the current basis stays feasible, which means solving the binding equations with \(b_i\) as a symbol and imposing non-negativity on every basic variable, exactly as the ranging section does. Where degeneracy is present, the tell is that more constraints bind than the problem has dimensions, or equivalently that some basic variable is zero in the final tableau; whenever that is true, report the shadow price as a range or state which basis it came from rather than presenting it as a property of the problem.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Converted to equality form, one named slack per row, all right-hand sides non-negative (else two-phase or big-M).</li>
+<li>Objective row written as \(z-\mathbf{c}^{\top}\mathbf{x}=0\), so the optimality test is "all entries \(\geq0\)".</li>
+<li>Entering column chosen from the negative entries; rule stated (Dantzig, steepest-edge or Bland).</li>
+<li>Minimum-ratio test run over rows with a strictly positive entry only; no positive entry means unbounded.</li>
+<li>Pivot completed: pivot element to 1, column cleared everywhere including the objective row, basis label updated.</li>
+<li>After every pivot: right-hand sides non-negative, pivot column a unit vector.</li>
+<li>Answer read off — basic values on their rows, non-basics zero, objective in the corner.</li>
+<li>Shadow prices read from the slack columns of the objective row and checked against \(\mathbf{b}^{\top}\mathbf{u}=z^{\star}\).</li>
+<li>Dual written down explicitly and complementary slackness verified constraint by constraint and variable by variable.</li>
+<li>Ranges computed before any price is quoted: right-hand sides from \(B^{-1}\mathbf{b}\geq\mathbf{0}\), objective coefficients from the reduced costs staying signed correctly.</li>
+<li>Degeneracy checked (a basic variable at zero, or more binding constraints than dimensions) before shadow prices are reported as unique.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Standard form</td><td>\([A\,|\,I](\mathbf{x},\mathbf{s})^{\top}=\mathbf{b}\), \(\mathbf{x},\mathbf{s}\geq\mathbf{0}\)</td><td>one slack per \(\leq\) row</td></tr>
+<tr><td>Basic solution</td><td>\(\mathbf{x}_B=B^{-1}\mathbf{b}\), non-basics \(=0\)</td><td>feasible when \(B^{-1}\mathbf{b}\geq\mathbf{0}\)</td></tr>
+<tr><td>BFS = vertex</td><td>basic feasible solutions \(\leftrightarrow\) extreme points</td><td>degenerate vertices have several bases</td></tr>
+<tr><td>Price vector</td><td>\(\mathbf{u}^{\top}=\mathbf{c}_B^{\top}B^{-1}\)</td><td>the slack-column entries of the \(z\)-row</td></tr>
+<tr><td>Reduced cost</td><td>\(\bar c_j=c_j-\mathbf{u}^{\top}\tilde{\mathbf{a}}_j\)</td><td>optimal (max) when all \(\bar c_j\leq0\)</td></tr>
+<tr><td>Minimum-ratio test</td><td>\(\min_i\{\,\bar b_i/\bar a_{ij}:\bar a_{ij}&gt;0\,\}\)</td><td>no positive entry \(\Rightarrow\) unbounded</td></tr>
+<tr><td>Dual pair</td><td>\(\max\ \mathbf{c}^{\top}\mathbf{x}\), \(A\mathbf{x}\leq\mathbf{b}\), \(\mathbf{x}\geq\mathbf{0}\) \(\leftrightarrow\) \(\min\ \mathbf{b}^{\top}\mathbf{u}\), \(A^{\top}\mathbf{u}\geq\mathbf{c}\), \(\mathbf{u}\geq\mathbf{0}\)</td><td>dual of the dual is the primal</td></tr>
+<tr><td>Weak duality</td><td>\(\mathbf{c}^{\top}\mathbf{x}\leq\mathbf{b}^{\top}\mathbf{u}\) for any feasible pair</td><td>needs \(\mathbf{x}\geq\mathbf{0}\) and \(\mathbf{u}\geq\mathbf{0}\)</td></tr>
+<tr><td>Strong duality</td><td>\(\mathbf{c}^{\top}\mathbf{x}^{\star}=\mathbf{b}^{\top}\mathbf{u}^{\star}\)</td><td>zero gap when either value is finite</td></tr>
+<tr><td>Complementary slackness</td><td>\(u_i(b_i-\mathbf{a}_i^{\top}\mathbf{x})=0\); \(x_j((A^{\top}\mathbf{u})_j-c_j)=0\)</td><td>slack \(\Rightarrow\) free; used \(\Rightarrow\) breaks even</td></tr>
+<tr><td>Shadow price</td><td>\(\partial z^{\star}/\partial b_i=u_i^{\star}\)</td><td>same object as \(\lambda=\mathrm{d}V/\mathrm{d}c\)</td></tr>
+<tr><td>RHS range</td><td>keep \(B^{-1}\mathbf{b}\geq\mathbf{0}\)</td><td>price constant only inside it</td></tr>
+<tr><td>Objective range</td><td>keep every non-basic reduced cost \(\leq0\)</td><td>zero reduced cost \(\Rightarrow\) alternative optima</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>A shadow price is a marginal statement about one number at one point. It is the rate at which the optimal value improves per unit of a resource, valid over a stated range, holding everything else fixed, and one-sided where the basis changes. None of those qualifications is decoration. Quoting £10 an hour for machining and multiplying by 60 extra hours gives £600, when the truth is £400 — the price collapses to zero after 40 more hours because clamp-meter output has already hit zero. The professional habit is to report a price with its range attached, or to re-solve at the proposed quantity.</p>
+<p>Two structural limitations follow from the model rather than the algorithm. Duality prices the constraints that were written down, so a resource that is scarce in reality but absent from the formulation has no price and will be silently over-consumed. And the prices inherit the error in the data that produced them, which is why ranging the objective coefficients matters as much as ranging the capacities.</p>
+<p>The algorithm's guarantees are also conditional. Termination is guaranteed only with an anti-cycling rule under degeneracy; the pivot count is small in practice but exponential in the worst case; and floating-point implementations can lose feasibility on badly scaled problems, which is why the tableau block above uses exact fractions.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Solve \(\max\ 5x+4y\) subject to \(x+y\leq9\), \(3x+2y\leq24\), \(x,y\geq0\) by the simplex method. Show the initial tableau, every ratio test, both pivots in full and the final tableau. State the optimum, the basis, and the shadow prices.</li>
+<li>For the primal \(\min\ 6x_1+8x_2\) subject to \(3x_1+x_2\geq12\), \(x_1+2x_2\geq10\), \(\mathbf{x}\geq\mathbf{0}\): (a) write the dual, taking care with the direction of every relation; (b) solve the primal by vertex enumeration; (c) use complementary slackness to obtain the dual solution; (d) verify strong duality.</li>
+<li>Prove weak duality for the pair \(\max\{\mathbf{c}^{\top}\mathbf{x}:A\mathbf{x}\leq\mathbf{b},\mathbf{x}\geq\mathbf{0}\}\) and \(\min\{\mathbf{b}^{\top}\mathbf{u}:A^{\top}\mathbf{u}\geq\mathbf{c},\mathbf{u}\geq\mathbf{0}\}\), naming the sign condition used at each step. Then deduce that if the primal is unbounded the dual must be infeasible.</li>
+<li>Using the worked example's final tableau (optimum \((30,40)\), \(z=1700\), prices \((10,10,0)\)): (a) compute the range of labour hours \(b_2\) over which the basis stays optimal, showing the non-negativity conditions; (b) give the optimal value as a function of \(b_2\) on that range; (c) state what happens at the upper endpoint and why the price changes there; (d) the workshop can hire overtime labour at £8 an hour — how many hours should it buy, and what is the total gain?</li>
+<li>A firm's linear programme has optimum \((x_1,x_2,x_3)=(0,12,5)\) with all three resource constraints binding, and reports shadow prices \((4,0,7)\). (a) What does complementary slackness say about the dual constraint for \(x_1\)? (b) Is the reported dual solution necessarily unique? (c) What single feature of the primal solution would you check to answer (b)?</li>
+<li>For the programme \(\max\ 3x+2y\) subject to \(x+y\leq4\), \(x+3y\leq6\), \(x\leq3\), \(x,y\geq0\): (a) find the optimum; (b) show it is degenerate; (c) show that the dual optimal set is a segment by writing it in one parameter; (d) explain in one sentence what a report quoting "the shadow price of the first constraint" would be getting wrong.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>Equality form.</em> \(x+y+s_1=9\), \(3x+2y+s_2=24\), objective row \(z-5x-4y=0\), basis \(\{s_1,s_2\}\).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Basis</th><th>\(x\)</th><th>\(y\)</th><th>\(s_1\)</th><th>\(s_2\)</th><th>RHS</th></tr></thead>
+<tbody>
+<tr><td>\(s_1\)</td><td>1</td><td>1</td><td>1</td><td>0</td><td>9</td></tr>
+<tr><td>\(s_2\)</td><td>3</td><td>2</td><td>0</td><td>1</td><td>24</td></tr>
+<tr><td>\(z\)</td><td>−5</td><td>−4</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody></table></div>
+<p><em>Pivot 1.</em> Most negative entry is \(-5\), so \(x\) enters. Ratios: \(9/1=9\) and \(24/3=8\); the minimum is 8, so \(s_2\) leaves and the pivot element is 3. Divide row 2 by 3: \(x+\tfrac23y+\tfrac13s_2=8\). Row 1 minus \(1\times\) that row: \((1-1)x+(1-\tfrac23)y+s_1-\tfrac13s_2=9-8\), that is \(\tfrac13y+s_1-\tfrac13s_2=1\). Objective row plus \(5\times\) the pivot row: \(z-4y+\tfrac{10}{3}y+\tfrac53s_2=40\), that is \(z-\tfrac23y+\tfrac53s_2=40\).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Basis</th><th>\(x\)</th><th>\(y\)</th><th>\(s_1\)</th><th>\(s_2\)</th><th>RHS</th></tr></thead>
+<tbody>
+<tr><td>\(s_1\)</td><td>0</td><td>1/3</td><td>1</td><td>−1/3</td><td>1</td></tr>
+<tr><td>\(x\)</td><td>1</td><td>2/3</td><td>0</td><td>1/3</td><td>8</td></tr>
+<tr><td>\(z\)</td><td>0</td><td>−2/3</td><td>0</td><td>5/3</td><td>40</td></tr>
+</tbody></table></div>
+<p><em>Pivot 2.</em> The entry \(-\tfrac23\) under \(y\) is negative, so \(y\) enters. Ratios: \(1\div\tfrac13=3\) and \(8\div\tfrac23=12\); the minimum is 3, so \(s_1\) leaves and the pivot element is \(\tfrac13\). Multiply row 1 by 3: \(y+3s_1-s_2=3\). Row \(x\) minus \(\tfrac23\times\) that row: \(x+(\tfrac23-\tfrac23)y-2s_1+(\tfrac13+\tfrac23)s_2=8-2\), that is \(x-2s_1+s_2=6\). Objective row plus \(\tfrac23\times\) the pivot row: \(z+(-\tfrac23+\tfrac23)y+2s_1+(\tfrac53-\tfrac23)s_2=40+2\), that is \(z+2s_1+s_2=42\).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Basis</th><th>\(x\)</th><th>\(y\)</th><th>\(s_1\)</th><th>\(s_2\)</th><th>RHS</th></tr></thead>
+<tbody>
+<tr><td>\(y\)</td><td>0</td><td>1</td><td>3</td><td>−1</td><td>3</td></tr>
+<tr><td>\(x\)</td><td>1</td><td>0</td><td>−2</td><td>1</td><td>6</td></tr>
+<tr><td>\(z\)</td><td>0</td><td>0</td><td>2</td><td>1</td><td>42</td></tr>
+</tbody></table></div>
+<p><em>Answer.</em> All objective-row entries are non-negative, so the basis \(\{x,y\}\) is optimal: \(x=6\), \(y=3\), \(z=42\), both slacks zero and both constraints binding. Shadow prices \(u_1=2\) and \(u_2=1\). Check: \(9(2)+24(1)=18+24=42=z^{\star}\) ✓, and direct evaluation \(5(6)+4(3)=30+12=42\) ✓.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a) The dual.</em> The primal is a minimisation with \(\geq\) rows and non-negative variables, so its dual is a maximisation with \(\leq\) rows and non-negative variables; the right-hand sides and objective coefficients swap and the matrix transposes:</p>
+<p>$$\max\ 12u_1+10u_2\ \ \text{s.t.}\ \ 3u_1+u_2\leq6,\quad u_1+2u_2\leq8,\quad u_1,u_2\geq0 .$$</p>
+<p><em>(b) The primal.</em> Vertices of \(\{3x_1+x_2\geq12,\ x_1+2x_2\geq10,\ \mathbf{x}\geq\mathbf{0}\}\). On \(x_1=0\): the requirements are \(x_2\geq12\) and \(2x_2\geq10\), so the corner is \((0,12)\), cost \(8(12)=96\). On \(x_2=0\): \(3x_1\geq12\) gives \(x_1\geq4\) and \(x_1\geq10\); the corner is \((10,0)\), cost \(6(10)=60\). Where the lines cross: from \(3x_1+x_2=12\), \(x_2=12-3x_1\); substituting into \(x_1+2x_2=10\) gives \(x_1+24-6x_1=10\), so \(-5x_1=-14\) and \(x_1=2.8\), then \(x_2=12-8.4=3.6\). Cost \(6(2.8)+8(3.6)=16.8+28.8=45.6\). The minimum is <strong>45.6 at \((2.8,3.6)\)</strong>.</p>
+<p><em>(c) Complementary slackness.</em> Both primal variables are strictly positive, so both dual constraints are tight: \(3u_1+u_2=6\) and \(u_1+2u_2=8\). From the first, \(u_2=6-3u_1\); substituting, \(u_1+12-6u_1=8\), so \(-5u_1=-4\) and \(u_1=0.8\), giving \(u_2=6-2.4=3.6\). Both primal constraints bind at the optimum, so the other half of complementary slackness imposes nothing further, and both dual variables are free to be positive — as they are.</p>
+<p><em>(d) Strong duality.</em> Dual value \(12(0.8)+10(3.6)=9.6+36=45.6\), equal to the primal minimum ✓. Check dual feasibility explicitly: \(3(0.8)+3.6=2.4+3.6=6\leq6\) ✓ and \(0.8+2(3.6)=0.8+7.2=8\leq8\) ✓, both tight as complementary slackness required.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>Proof.</em> Let \(\mathbf{x}\) satisfy \(A\mathbf{x}\leq\mathbf{b}\) and \(\mathbf{x}\geq\mathbf{0}\), and let \(\mathbf{u}\) satisfy \(A^{\top}\mathbf{u}\geq\mathbf{c}\) and \(\mathbf{u}\geq\mathbf{0}\).</p>
+<p>Step 1. Dual feasibility gives \(A^{\top}\mathbf{u}-\mathbf{c}\geq\mathbf{0}\) componentwise. Taking the inner product with \(\mathbf{x}\), which is componentwise non-negative, produces a sum of products of non-negative numbers, so \((A^{\top}\mathbf{u}-\mathbf{c})^{\top}\mathbf{x}\geq0\), that is \(\mathbf{c}^{\top}\mathbf{x}\leq(A^{\top}\mathbf{u})^{\top}\mathbf{x}\). <strong>Sign condition used: \(\mathbf{x}\geq\mathbf{0}\).</strong></p>
+<p>Step 2. \((A^{\top}\mathbf{u})^{\top}\mathbf{x}=\mathbf{u}^{\top}A\mathbf{x}\), by \((A^{\top}\mathbf{u})^{\top}=\mathbf{u}^{\top}A\). <strong>No sign condition; this is the transpose identity.</strong></p>
+<p>Step 3. Primal feasibility gives \(\mathbf{b}-A\mathbf{x}\geq\mathbf{0}\). Taking the inner product with \(\mathbf{u}\geq\mathbf{0}\) gives \(\mathbf{u}^{\top}(\mathbf{b}-A\mathbf{x})\geq0\), that is \(\mathbf{u}^{\top}A\mathbf{x}\leq\mathbf{u}^{\top}\mathbf{b}\). <strong>Sign condition used: \(\mathbf{u}\geq\mathbf{0}\).</strong></p>
+<p>Chaining, \(\mathbf{c}^{\top}\mathbf{x}\leq\mathbf{b}^{\top}\mathbf{u}\) for every feasible pair. ∎</p>
+<p><em>Deduction.</em> Suppose the primal is unbounded, so there are feasible \(\mathbf{x}\) with \(\mathbf{c}^{\top}\mathbf{x}\) arbitrarily large. If some \(\mathbf{u}\) were dual-feasible, weak duality would give the finite number \(\mathbf{b}^{\top}\mathbf{u}\) as an upper bound on all those values, which is impossible. Hence no dual-feasible point exists: the dual is infeasible. (The converse does not hold — both problems can be infeasible at once, which is why the statement is one-directional.)</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a) The range for \(b_2\).</em> The optimal basis is \(\{x,y,s_3\}\), so machining and labour bind: \(2x+y=100\) and \(x+y=b_2\). Subtracting the second from the first, \(x=100-b_2\); then \(y=b_2-x=b_2-(100-b_2)=2b_2-100\); and \(s_3=50-y=50-(2b_2-100)=150-2b_2\). Non-negativity of every basic variable: \(x\geq0\) needs \(b_2\leq100\); \(y\geq0\) needs \(b_2\geq50\); \(s_3\geq0\) needs \(b_2\leq75\). The binding pair is \(\mathbf{50\leq b_2\leq75}\).</p>
+<p><em>(b) The value on the range.</em> \(z^{\star}=30(100-b_2)+20(2b_2-100)=3000-30b_2+40b_2-2000=10b_2+1000\). At \(b_2=70\) this gives \(1700\) ✓, and the slope is the shadow price 10 ✓.</p>
+<p><em>(c) The upper endpoint.</em> At \(b_2=75\) the basic variable \(s_3\) reaches zero: \(y=2(75)-100=50\), exactly the calibration capacity, and \(x=25\), giving \(z=30(25)+20(50)=750+1000=1750\). Beyond 75, calibration binds and clamp-meter output cannot rise further, while machining caps the rest, so extra labour adds nothing and the shadow price of labour drops to zero. The price changed because the set of binding constraints changed — which is exactly what leaving the range means.</p>
+<p><em>(d) The overtime decision.</em> Each extra labour hour adds £10 of profit while costing £8, a net gain of £2 an hour, but only while the price holds. The range runs to \(b_2=75\), so buy \(75-70=5\) hours. Net gain \(5\times(10-8)=\mathbf{£10}\) per week. Buying a sixth hour would cost £8 and add nothing, since beyond 75 the labour price is zero. Confirming directly: at \(b_2=75\) profit is 1,750, up 50 from 1,700, less \(5\times8=40\) of wages, leaving 10 ✓.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Complementary slackness says \(x_j\bigl((A^{\top}\mathbf{u})_j-c_j\bigr)=0\). With \(x_1=0\) the product vanishes whatever the bracket is, so the condition places <strong>no restriction</strong> on the dual constraint for \(x_1\): it may be tight or slack. What can be said is the converse direction — if that dual constraint has strictly positive surplus, then \(x_1\) must be zero, which is consistent with what is reported. A positive surplus there would be the reduced cost of product 1, the amount by which the resources it consumes are worth more than the product earns.</p>
+<p><em>(b)</em> Not necessarily. Uniqueness of the dual optimum is tied to non-degeneracy of the primal optimum: with three binding constraints and only two strictly positive variables, the primal solution has a zero-valued basic variable and is degenerate, so several optimal bases — and hence several optimal dual solutions — may exist. The reported \((4,0,7)\) may be one point of a whole optimal set.</p>
+<p><em>(c)</em> Count the strictly positive variables against the number of binding constraints, or equivalently look for a basic variable equal to zero in the final tableau. Here three constraints bind but only two variables are positive, so at least one basic variable is zero: the solution is degenerate and the dual optimum should be reported as possibly non-unique. The Python block on this page shows exactly this happening, with two calls to the same library returning \((2,0,1)\) and \((0,0.6\overline{6},2.3\overline{3})\) for one problem.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a) The optimum.</em> Vertices: \((0,0)\to0\). On \(y=0\): \(x\leq4\), \(x\leq6\), \(x\leq3\), so the corner is \((3,0)\to9\). On \(x=3\) with \(x+y=4\): \(y=1\), the point \((3,1)\); check \(x+3y=3+3=6\leq6\) ✓; value \(3(3)+2(1)=9+2=11\). Where \(x+y=4\) meets \(x+3y=6\): subtracting, \(2y=2\), so \(y=1\) and \(x=3\) — the same point. On \(x=0\): \(3y\leq6\) gives \((0,2)\to4\). Optimum <strong>11 at \((3,1)\)</strong>.</p>
+<p><em>(b) Degeneracy.</em> At \((3,1)\) all three constraints hold with equality: \(3+1=4\), \(3+3(1)=6\), \(3=3\). Three constraints are active in a two-variable problem, so any basis describing this vertex has a basic variable equal to zero — the definition of degeneracy. Running the simplex algorithm confirms it: after the second pivot the basis is \(\{y,s_2,x\}\) with \(s_2=0\).</p>
+<p><em>(c) The dual optimal set.</em> The dual is \(\min\ 4u_1+6u_2+3u_3\) subject to \(u_1+u_2+u_3\geq3\), \(u_1+3u_2\geq2\), \(\mathbf{u}\geq\mathbf{0}\). Both primal variables are positive, so both dual rows are tight: \(u_1+u_2+u_3=3\) and \(u_1+3u_2=2\). All three primal constraints bind, so complementary slackness forces no \(u_i\) to zero. Parametrise by \(t=u_2\): the second equation gives \(u_1=2-3t\), and the first gives \(u_3=3-u_1-u_2=3-(2-3t)-t=1+2t\). Non-negativity needs \(t\geq0\) and \(2-3t\geq0\), so \(0\leq t\leq2/3\). The dual objective along the family is \(4(2-3t)+6t+3(1+2t)=8-12t+6t+3+6t=11\) for every \(t\) — constant, and equal to the primal optimum, as strong duality requires. So the dual optimal set is the segment \(\mathbf{u}=(2-3t,\ t,\ 1+2t)\), \(t\in[0,2/3]\).</p>
+<p><em>(d)</em> It would be treating a solver's arbitrary choice of endpoint as a property of the problem: the marginal value of the first constraint is anywhere from 0 to 2 depending on which optimal basis is used, so no single number is the shadow price, and a decision taken on the strength of one of them is taken on the strength of an implementation detail.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-operations-research" data-subject="mathematics">
+<script type="application/json">
+{
+  "id": "y2-operations-research-l02-check",
+  "title": "Confidence check: simplex, duality and shadow prices",
+  "questions": [
+    { "type": "numeric",
+      "q": "For \\(\\max\\ 30x+20y\\) s.t. \\(2x+y\\leq b_1\\), \\(x+y\\leq70\\), \\(y\\leq50\\), the optimal basis at \\(b_1=100\\) gives shadow prices \\((10,10,0)\\) and stays optimal for \\(90\\leq b_1\\leq140\\). Compute the optimal profit when \\(b_1=106\\).",
+      "answer": 1760, "tolerance": 0.01,
+      "pattern": "units-scaling",
+      "explain": "Inside the range the optimal value is linear in \\(b_1\\) with slope equal to the shadow price: \\(z^{\\star}=10b_1+700\\), so \\(z^{\\star}=10(106)+700=1760\\). Equivalently, six extra hours at £10 each add £60 to the original £1,700. The plan itself follows from the unchanged basis: \\(x=b_1-70=36\\) and \\(y=140-b_1=34\\), and \\(30(36)+20(34)=1080+680=1760\\). Since 106 lies inside \\([90,140]\\), the price applies; at \\(b_1=150\\) it would not, and the true value would stay at 2,100." },
+    { "type": "mc",
+      "q": "In a final simplex tableau for a maximisation, written with the objective row as \\(z-\\mathbf{c}^{\\top}\\mathbf{x}=0\\), what do the objective-row entries in the SLACK columns represent?",
+      "choices": ["The shadow prices of the corresponding constraints",
+                  "The slack remaining in each constraint",
+                  "The amount by which each constraint's right-hand side may rise",
+                  "The reduced costs of the decision variables"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "conditions-ignored", "notation-misread"],
+      "explain": "The objective row at termination reads \\(z+\\mathbf{u}^{\\top}\\mathbf{s}=z^{\\star}\\), where \\(\\mathbf{u}^{\\top}=\\mathbf{c}_B^{\\top}B^{-1}\\) is the dual solution. So each slack column carries the marginal value of one unit of that resource. On the lesson's tableau the entries are \\((10,10,0)\\), and \\(100(10)+70(10)+50(0)=1700\\) equals the optimal value — strong duality. The remaining slack is read from the RHS column of the row where that slack is basic (10 for calibration), the allowable increase comes from a separate ranging calculation, and the reduced costs of the decision variables sit in THEIR columns, all zero here because both are basic." },
+    { "type": "numeric",
+      "q": "The primal \\(\\max\\ 5x+4y\\) s.t. \\(x+y\\leq9\\), \\(3x+2y\\leq24\\), \\(x,y\\geq0\\) has optimum \\((6,3)\\). Compute the optimal value of its DUAL.",
+      "answer": 42, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "By strong duality the dual optimum equals the primal optimum, so compute the primal value: \\(5(6)+4(3)=30+12=42\\). Checking the dual directly, both variables are positive so both dual rows are tight: \\(u_1+3u_2=5\\) and \\(u_1+2u_2=4\\); subtracting gives \\(u_2=1\\) and then \\(u_1=2\\). The dual objective is \\(9(2)+24(1)=18+24=42\\) — equal, as it must be. Answering 9 or 24 confuses the dual's objective coefficients (the primal right-hand sides) with its value." },
+    { "type": "mc",
+      "q": "A linear programme's optimum leaves constraint 3 with slack 12 and produces variable 2 at level 8. Complementary slackness therefore requires:",
+      "choices": ["\\(u_3=0\\), and the dual constraint belonging to variable 2 holds with equality",
+                  "\\(u_3=12\\), and the dual constraint belonging to variable 2 has surplus 8",
+                  "\\(u_3=0\\), and the dual constraint belonging to variable 2 has strictly positive surplus",
+                  "Nothing, unless the problem is degenerate"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "sign-error", "conditions-ignored"],
+      "explain": "The two families of conditions are \\(u_i(b_i-\\mathbf{a}_i^{\\top}\\mathbf{x})=0\\) and \\(x_j((A^{\\top}\\mathbf{u})_j-c_j)=0\\). A slack of 12 makes the first bracket non-zero, so \\(u_3\\) must be 0 — a resource with spare capacity is worth nothing at the margin. A level of 8 makes \\(x_2\\) non-zero, so the second bracket must vanish: the dual row for variable 2 is tight, meaning the activity exactly breaks even at the optimal prices. The conditions hold at every optimal pair, degenerate or not; degeneracy affects whether the dual solution is unique, not whether complementary slackness holds." },
+    { "type": "numeric",
+      "q": "In a tableau with basis \\(\\{x,s_2,s_3\\}\\), the entering column \\(y\\) has entries \\(1/2\\), \\(1/2\\), \\(1\\) on the three constraint rows, whose right-hand sides are \\(50\\), \\(20\\), \\(50\\). Compute the minimum ratio.",
+      "answer": 40, "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "The ratio test divides each right-hand side by the strictly positive entry in the entering column: \\(50\\div\\tfrac12=100\\), \\(20\\div\\tfrac12=40\\) and \\(50\\div1=50\\). The minimum is 40, so the second row's basic variable \\(s_2\\) leaves and \\(y\\) enters at level 40. Choosing 100 or 50 instead would push past a binding constraint and drive a basic variable negative, producing an infeasible basic solution — which is what the debugging task on this page demonstrates, reporting an objective of 2,100 against a true optimum of 1,700." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"The simplex algorithm walks from vertex to adjacent vertex, always improving, and stops when no neighbour is better — which by convexity is a proof of global optimality, not a guess. Algebraically you add a slack to every inequality, so a vertex becomes a basis: pick as many columns as there are constraints, set the rest of the variables to zero, and solve. A pivot swaps one variable in and one out, which is a walk along an edge. The entering variable is one with a negative entry in the objective row — that entry is the reduced cost, the profit of the activity net of the opportunity cost of the resources it consumes at current prices — and the leaving variable comes from the minimum-ratio test, which is exactly how far you can travel before a basic variable hits zero. Take the wrong ratio and you walk through a wall. The half I'd emphasise is duality. Each constraint gets a price, and the dual asks for the cheapest set of prices under which no activity is worth operating — a bench meter uses two machine hours and one labour hour and earns thirty, so twice the machine price plus the labour price must be at least thirty. Weak duality is a two-line proof: for feasible primal x and dual u, cᵀx ≤ (Aᵀu)ᵀx because x is non-negative, that equals uᵀAx, and that's at most uᵀb because u is non-negative. So any price vector certifies a bound. Strong duality says the gap closes, and the final tableau constructs the prices — in my example they're ten, ten and zero for the three resources, and 100 times 10 plus 70 times 10 is exactly the optimal profit of 1,700. Complementary slackness then reads economically: a resource with spare capacity is free, and an activity you actually run breaks even at the prices. Those prices are Lagrange multipliers — the dual is the Lagrangian dual of the primal — and I'd always quote one with the range over which it holds, because here the ten pounds an hour for machining is valid only between 90 and 140 hours."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/" target="_blank" rel="noopener">MIT OCW 18.06, Linear Algebra</a> — the elimination and rank material that a tableau pivot is an instance of, plus a dedicated lecture on linear programming, the simplex method and duality.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — the linear-programming and optimal-transport lectures work primal–dual pairs in Python and make shadow prices concrete on economic problems.</li>
+<li><a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> — the continuous-optimisation chapter derives the Lagrangian dual in the general convex setting, of which the linear dual here is the special case.</li>
+<li><a href="https://numpy.org/doc/stable/" target="_blank" rel="noopener">NumPy documentation</a> — the array and linear-algebra reference for the blocks above.</li>
+<li><a href="https://www.econgraphs.org/" target="_blank" rel="noopener">EconGraphs</a> — interactive constrained-optimisation diagrams; useful for seeing a shadow price as the rate at which the optimum moves when a boundary is pushed.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#portfolio-optimisation">portfolio optimisation project</a> becomes considerably more interesting once duality is available: solve the mandate-constrained allocation, then report the shadow price of each mandate constraint. That table — what the beta cap costs in expected return, what the single-name limit costs, which limits are slack and therefore free — is the deliverable a real investment committee would want, and it comes out of the same solve. The <a href="../../../projects.html#credit-risk">credit-risk project</a> has the same structure with regulatory capital as the priced resource.</p>
+
+<h2>Next action</h2>
+<p>Continue to <a href="lesson-03-integer-programming.html">lesson 3: integer programming and branch-and-bound</a>, which uses the relaxation values computed by this lesson's machinery as bounds, and shows why rounding the answers found here can be both infeasible and materially suboptimal. Previous lesson: <a href="lesson-01-formulating-linear-programs.html">Formulating linear programs</a>. The <a href="../../year-2/operations-research.html">module hub</a> holds the overview, the topic checklist, the formula sheet, the problem set and the resources. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>linear-algebra</strong> and <strong>optimisation</strong> blocks.</p>
+
+<p><button class="btn" data-lesson-complete="y2-operations-research-l02">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

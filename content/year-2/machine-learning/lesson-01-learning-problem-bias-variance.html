@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The learning problem and the bias-variance trade-off — EFDS Companion</title>
+<meta name="description" content="Supervised learning set up properly: loss, risk and empirical risk; why the conditional mean is the best squared-error predictor, proved; the bias-variance decomposition derived in full for a general predictor; a three-point design where the exact squared bias, variance and irreducible noise of three model classes are computed by hand and confirmed by simulation; the variance price of a parameter; overfitting demonstrated by fitting polynomials of degree 0 to 12 with real train and test errors; train/validation/test discipline; the no-free-lunch idea; distance concentration and the curse of dimensionality; and why economics data is small-n and noisy.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/machine-learning/lesson-01-learning-problem-bias-variance" data-page-title="Learning problem and bias-variance" data-crumbs="EFDS Year 2|year2.html;Machine Learning|content/year-2/machine-learning.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>The learning problem and the bias&ndash;variance trade-off</h1>
+
+<h2>Learning objective</h2>
+<p>Set up supervised learning as a decision problem and derive the identity that governs every model choice you will make for the rest of the degree. You will define loss, risk and empirical risk and say precisely which of the three you can compute; prove that the conditional mean \(f(x)=E[Y\mid X=x]\) is the predictor that minimises expected squared error, so that every regression method is an attempt to estimate one specific function; derive the bias&ndash;variance decomposition \(E[(Y_0-\hat f(x_0))^{2}]=\sigma^{2}+\operatorname{Bias}^{2}+\operatorname{Var}\) line by line for a general predictor; compute all three components exactly, by hand, for three model classes on the same tiny design and confirm them against 400,000 simulated samples; show that each fitted parameter costs \(\sigma^{2}/n\) of variance; watch test error trace a U-shape while training error falls monotonically as polynomial degree rises from 0 to 12; state the train/validation/test contract; and explain what the no-free-lunch idea and the curse of dimensionality mean for a discipline whose datasets are short, noisy and observational.</p>
+
+<div class="box connect">
+<p><strong>This lesson is the module's foundation.</strong> Every later lesson is an answer to a question posed here. <a href="lesson-02-penalised-regression-cv.html">Lesson 2</a> buys variance reductions with deliberate bias and uses cross-validation to price the trade; <a href="lesson-03-classification-metrics.html">lesson 3</a> repeats the whole argument for categorical outcomes, where the loss is no longer squared error; <a href="lesson-04-trees-forests-boosting.html">lesson 4</a> builds high-variance learners on purpose and then averages the variance away; <a href="lesson-05-ml-for-economic-analysis.html">lesson 5</a> asks which economic questions this machinery can and cannot answer. Nothing here is superseded later; all of it is applied.</p>
+</div>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>statistics</strong> and <strong>data-analysis</strong>, and it applies <strong>probability</strong> throughout. The decomposition is the mean-squared-error identity of <a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Statistical inference lesson 2</a> carried from a parameter to a prediction, so bias, variance and consistency mean exactly what they meant there. The predictor being estimated is the conditional expectation of <a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Probability and Statistics lesson 3</a>. The fitting itself is least squares, derived in <a href="../../year-1/probability-and-statistics/lesson-06-correlation-to-regression.html">Probability and Statistics lesson 6</a> and in matrix form in <a href="../../year-2/econometrics-1/lesson-09-matrix-ols-partialling-out.html">Econometrics 1 lesson 9</a>. Log this session against the <strong>statistics</strong> block of <a href="../../../plan.html">your main plan</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Econometrics asks whether a coefficient is different from zero. Machine learning asks whether a prediction will be good on data nobody has seen. The two questions have different answers, and the second one has a precise mathematical structure that this lesson derives. An analyst who has not internalised it will report an in-sample \(R^{2}\) as though it were evidence of forecasting ability, and will be wrong in a way that costs money: the degree-12 polynomial fitted below has the best training error of any model on the page and a test error nineteen times worse than the best.</p>
+<p>The trade-off shows up in every applied setting you will meet. A credit-scoring model with a parameter for every postcode fits history beautifully and ranks next year's applicants poorly. A trading signal estimated on ten years of daily returns has enough parameters to describe every crisis that happened and none of the ones that will. A macroeconomic forecasting model with forty regressors and 120 quarterly observations is a variance problem wearing the costume of a specification problem. In each case the repair is the same: give up some ability to fit, and buy stability with the proceeds.</p>
+<p>There is a second reason this material earns its place at the start. It supplies the vocabulary in which every subsequent method is justified. Ridge and lasso are bias-for-variance trades. Bagging is a variance reduction that leaves bias alone. Boosting is a bias reduction that spends variance. Early stopping, dropout, pruning and shrinkage towards a prior are all the same move. Once the decomposition is in place, those methods stop being a list to memorise and become instances of one idea, which is the difference between a candidate who can name algorithms in an interview and one who can choose between them.</p>
+<p>Finally, the trade-off is where economics and machine learning part company most sharply. Economics wants \(\beta\); prediction wants \(\hat y\). A biased estimator that predicts well is a triumph for the second goal and a disqualification for the first, and confusing the two is the single most common error in applied work that mixes them. <a href="lesson-05-ml-for-economic-analysis.html">Lesson 5</a> is built around that distinction; this lesson is what makes it stateable.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Estimators and their properties</a> &mdash; bias, variance and mean squared error for a parameter; this lesson moves the same algebra to a prediction.</li>
+<li><a href="../../year-1/probability-and-statistics/lesson-03-joint-conditional-total-expectation.html">Joint distributions and conditional expectation</a> &mdash; the tower property \(E[Y]=E[E[Y\mid X]]\) is used in the optimality proof.</li>
+<li><a href="../../year-1/probability-and-statistics/lesson-06-correlation-to-regression.html">Correlation to regression</a> &mdash; ordinary least squares, residuals and \(R^{2}\).</li>
+<li><a href="../../foundation-companion/probability/lesson-05-expectation-variance-proofs.html">Expectation and variance with proofs</a> &mdash; linearity of expectation and \(\operatorname{Var}(cZ)=c^{2}\operatorname{Var}(Z)\), used at almost every step.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra</a> &mdash; matrix notation for a design matrix, and the trace of a projection matrix in the optional section.</li>
+<li><a href="../machine-learning.html">The module hub</a> &mdash; its core lesson 1 works the shrinkage-estimator special case \(\hat\mu_c=c\bar X\) that this lesson generalises; read it first if the words bias and variance are not yet automatic.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-machine-learning-l01"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Imagine two forecasters given the same task: predict a firm's next-quarter revenue growth from a handful of characteristics. The first uses a rule of thumb &mdash; everyone grows at the industry average. Her forecasts are stable: give her a different sample of firms and she produces almost the same numbers. They are also systematically wrong for the fast growers and the decliners, because her rule cannot represent the differences between them. She is <em>biased</em> and has low <em>variance</em>.</p>
+<p>The second fits a rule with a parameter for every characteristic, every interaction between characteristics, and every quirk in the sample he happens to hold. On that sample his errors are almost zero. Hand him a different sample drawn from the same population and his rule changes beyond recognition, because half of what he fitted was the noise particular to the first sample. He has almost no bias and enormous variance.</p>
+<p>Expected squared error charges for both failings, and charges for a third thing neither forecaster can do anything about: the part of revenue growth that no characteristic predicts, because it depends on events that had not happened when the forecast was made. Call that the irreducible noise. The central result of this lesson is that these three charges add up exactly, with no cross terms, so the total expected error of any predictor at any point splits into noise plus squared bias plus variance. Since the noise is fixed, choosing a model means choosing a point on the bias&ndash;variance frontier &mdash; and the best point is almost never at either end.</p>
+<p>Two further ideas complete the picture. The first is that <em>training error is not the quantity you care about</em>. A flexible model can drive training error to zero by memorising, so training error rewards exactly the behaviour that destroys out-of-sample performance. That is why the data has to be split, and why the split has to be respected with something close to superstition. The second is that <em>flexibility is not free even when it is harmless</em>: below, an extra fitted parameter costs \(\sigma^{2}/n\) of variance whether or not it reduces any bias, which is why a model with more parameters than the data can support fails even when its functional form is correct.</p>
+
+<h2>Formal definition</h2>
+<div class="box def">
+<p><strong>The supervised learning set-up.</strong> Pairs \((X,Y)\) are drawn from an unknown joint distribution \(P\) on \(\mathcal{X}\times\mathcal{Y}\). A <em>training set</em> \(\mathcal{D}=\{(x_i,y_i)\}_{i=1}^{n}\) is a sample from \(P\). A <em>learning algorithm</em> maps \(\mathcal{D}\) to a prediction function \(\hat f_{\mathcal{D}}:\mathcal{X}\to\mathcal{Y}\).</p>
+<p><strong>Loss and risk.</strong> A <em>loss function</em> \(L(y,\hat y)\ge 0\) prices a single mistake; squared loss is \(L(y,\hat y)=(y-\hat y)^{2}\). The <em>risk</em> (or generalisation error, or test error) of a fixed prediction function \(g\) is the expected loss over a fresh draw,</p>
+$$R(g)=E_{(X,Y)\sim P}\bigl[L(Y,g(X))\bigr],$$
+<p>and the <em>empirical risk</em> on a sample is the average loss on that sample,</p>
+$$\hat R_{\mathcal{D}}(g)=\frac{1}{n}\sum_{i=1}^{n}L\bigl(y_i,g(x_i)\bigr).$$
+<p>Risk is what you want and cannot compute; empirical risk is what you can compute and must not trust when \(g\) was chosen using \(\mathcal{D}\).</p>
+<p><strong>The regression function.</strong> \(f(x)=E[Y\mid X=x]\), and the noise variance at \(x\) is \(\sigma^{2}(x)=\operatorname{Var}(Y\mid X=x)\). Writing \(Y=f(X)+\varepsilon\) defines \(\varepsilon\) with \(E[\varepsilon\mid X]=0\) by construction.</p>
+<p><strong>Bias and variance of a predictor at a point.</strong> Expectations are over the random training set \(\mathcal{D}\), holding \(x_0\) fixed:</p>
+$$\operatorname{Bias}\bigl(\hat f(x_0)\bigr)=E_{\mathcal{D}}\bigl[\hat f(x_0)\bigr]-f(x_0),\qquad \operatorname{Var}\bigl(\hat f(x_0)\bigr)=E_{\mathcal{D}}\Bigl[\bigl(\hat f(x_0)-E_{\mathcal{D}}[\hat f(x_0)]\bigr)^{2}\Bigr].$$
+<p><strong>The decomposition.</strong> For a fresh observation \(Y_0=f(x_0)+\varepsilon_0\) with \(\operatorname{Var}(\varepsilon_0)=\sigma^{2}\), independent of \(\mathcal{D}\),</p>
+$$E\Bigl[\bigl(Y_0-\hat f(x_0)\bigr)^{2}\Bigr]=\underbrace{\sigma^{2}}_{\text{irreducible}}+\underbrace{\bigl(\operatorname{Bias}\hat f(x_0)\bigr)^{2}}_{\text{wrong on average}}+\underbrace{\operatorname{Var}\bigl(\hat f(x_0)\bigr)}_{\text{unstable}} .$$
+<p><strong>The three splits.</strong> The <em>training set</em> fits parameters; the <em>validation set</em> chooses between models or settings; the <em>test set</em> is looked at once, after everything else is finished, to produce the number you report.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p>Ask what the number will be used for. If the answer is "to state how a variable responds to another, with a standard error", the problem is estimation and the tools of <a href="../../year-2/econometrics-1.html">Econometrics 1</a> apply, with unbiasedness a genuine virtue. If the answer is "to produce a value for a case we have not seen", the problem is prediction, unbiasedness is negotiable, and everything on this page applies.</p>
+<p>Then diagnose which end of the trade-off you are at, which takes two numbers rather than an opinion. Compute training error and validation error. If both are large and close together, the model is too rigid to represent the signal: that is underfitting, and the repair is more flexibility, better features or a different model class. If training error is small and validation error is much larger, the model is fitting sample-specific noise: that is overfitting, and the repair is less flexibility, more penalty, more data or fewer features. If both are small and close, stop.</p>
+<p>The tell that you are about to be misled is a performance number computed on data that influenced the model. Any of the following makes a reported error optimistic: choosing which variables to include by looking at their relationship with the outcome in the whole dataset; tuning a setting until the test number improves; standardising, imputing or winsorising before splitting; or reporting the best of many models scored on the same held-out set. <a href="lesson-02-penalised-regression-cv.html">Lesson 2</a> quantifies the damage &mdash; on data with no signal at all, the first of those practices produced a cross-validated error less than half the true one.</p>
+
+<h2>Formula / method &mdash; the supervised-learning routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Write down the prediction target and the loss</strong> before touching the data. Squared error for a continuous outcome, and one of the losses of <a href="lesson-03-classification-metrics.html">lesson 3</a> for a categorical one. State the units.</li>
+<li><strong>Split first.</strong> Hold out a test set and put it away. Everything &mdash; imputation, scaling, feature selection, model choice &mdash; happens on the remainder.</li>
+<li><strong>Fix a baseline.</strong> The mean of \(y\), last period's value, or the existing rule. A model that cannot beat the baseline has not earned its complexity.</li>
+<li><strong>Fit a ladder of model classes</strong> ordered by flexibility, from a constant upwards, and record training and validation error for each.</li>
+<li><strong>Read the two curves.</strong> Training error falls monotonically with flexibility; validation error is U-shaped. Choose at or near the minimum of the validation curve, preferring the simpler model when the curve is flat.</li>
+<li><strong>Diagnose before you tinker:</strong> high training error means bias, a gap between training and validation error means variance. The two problems have opposite repairs, so name the problem first.</li>
+<li><strong>Estimate the irreducible noise if you can.</strong> Repeated observations at the same \(x\), or a known measurement error, put a floor under the error and stop you chasing an unreachable target.</li>
+<li><strong>Score the test set once</strong> and report that number, with the size of the test set beside it so the reader can judge its own standard error.</li>
+<li><strong>State what the model is for and where it stops working:</strong> the range of the features it was trained on, the period it was fitted to, and the assumption that the data-generating process has not changed.</li>
+</ol>
+</div>
+
+<div class="full-only">
+<h2>Why the conditional mean is the target</h2>
+<p>Before decomposing the error of a predictor it is worth knowing what the best possible predictor is, because that is what bias is measured against. Let \(g\) be any function of \(x\) and consider its squared-error risk. Condition on \(X=x\) and use the tower property \(E[\cdot]=E\bigl[E[\cdot\mid X]\bigr]\):</p>
+$$R(g)=E\bigl[(Y-g(X))^{2}\bigr]=E\Bigl[E\bigl[(Y-g(X))^{2}\bigm| X\bigr]\Bigr].$$
+<p>Work on the inner expectation at a fixed \(x\), where \(g(x)\) is a constant. Add and subtract the conditional mean \(f(x)=E[Y\mid X=x]\):</p>
+$$E\bigl[(Y-g(x))^{2}\bigm| X=x\bigr]=E\Bigl[\bigl((Y-f(x))+(f(x)-g(x))\bigr)^{2}\Bigm| X=x\Bigr].$$
+<p>Expand the square with \((a+b)^{2}=a^{2}+2ab+b^{2}\). The cross term is</p>
+$$2\bigl(f(x)-g(x)\bigr)\,E\bigl[Y-f(x)\bigm| X=x\bigr]=2\bigl(f(x)-g(x)\bigr)\cdot 0=0,$$
+<p>because \(f(x)-g(x)\) is a constant given \(X=x\) and \(E[Y\mid X=x]=f(x)\) by definition. Hence</p>
+$$E\bigl[(Y-g(x))^{2}\bigm| X=x\bigr]=\underbrace{\operatorname{Var}(Y\mid X=x)}_{\sigma^{2}(x)}+\bigl(f(x)-g(x)\bigr)^{2}.$$
+<p>The first term does not involve \(g\) at all; the second is a square, so it is minimised at zero by the choice \(g(x)=f(x)\). Taking expectations over \(X\),</p>
+$$R(g)=E\bigl[\sigma^{2}(X)\bigr]+E\bigl[(f(X)-g(X))^{2}\bigr]\ \ge\ E\bigl[\sigma^{2}(X)\bigr]=R(f),$$
+<p>with equality only when \(g=f\) almost everywhere. Three consequences are worth stating.</p>
+<p><strong>Every squared-error regression method estimates the same object.</strong> Ordinary least squares, ridge, a random forest and a neural network differ in how they approximate \(E[Y\mid X=x]\), not in what they aim at. That is why they can be compared on a single scale.</p>
+<p><strong>There is a floor.</strong> \(E[\sigma^{2}(X)]\) is the risk of the best possible predictor, the one that knows \(P\) exactly. No amount of data or cleverness goes below it. Any project whose success criterion is below the noise floor is a project that will fail, and estimating the floor early is worth more than another modelling idea.</p>
+<p><strong>The loss chooses the target.</strong> Replace squared error by absolute error and the optimal predictor becomes the conditional <em>median</em>; replace it by the pinball loss at level \(\tau\) and it becomes the conditional \(\tau\)-quantile, which is how Value-at-Risk models are fitted. The target is a consequence of the loss, so the loss is a modelling decision and not an administrative one.</p>
+
+<h2>The bias&ndash;variance decomposition, derived</h2>
+<p>Fix a point \(x_0\). Two independent sources of randomness are in play, and keeping them apart is what makes the derivation work: the training set \(\mathcal{D}\), which determines the fitted function \(\hat f\), and the noise \(\varepsilon_0\) in the fresh observation \(Y_0=f(x_0)+\varepsilon_0\) that the prediction will be judged against. Write \(\bar f(x_0)=E_{\mathcal{D}}[\hat f(x_0)]\) for the average fitted value across training sets.</p>
+<p><strong>Step 1 &mdash; split off the fresh noise.</strong> Insert \(f(x_0)\):</p>
+$$Y_0-\hat f(x_0)=\bigl(f(x_0)+\varepsilon_0\bigr)-\hat f(x_0)=\varepsilon_0+\bigl(f(x_0)-\hat f(x_0)\bigr).$$
+<p>Square and take expectations over both sources:</p>
+$$E\bigl[(Y_0-\hat f(x_0))^{2}\bigr]=E[\varepsilon_0^{2}]+2\,E\Bigl[\varepsilon_0\bigl(f(x_0)-\hat f(x_0)\bigr)\Bigr]+E\Bigl[\bigl(f(x_0)-\hat f(x_0)\bigr)^{2}\Bigr].$$
+<p>The middle term vanishes because \(\varepsilon_0\) is independent of \(\mathcal{D}\) and has mean zero, so the expectation factorises: \(E[\varepsilon_0]\cdot E[f(x_0)-\hat f(x_0)]=0\). The first term is \(\sigma^{2}\). So far</p>
+$$E\bigl[(Y_0-\hat f(x_0))^{2}\bigr]=\sigma^{2}+E_{\mathcal{D}}\Bigl[\bigl(\hat f(x_0)-f(x_0)\bigr)^{2}\Bigr].$$
+<p><strong>Step 2 &mdash; split the remaining term.</strong> This is the mean-squared-error identity of <a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Statistical inference lesson 2</a>, applied to the random quantity \(\hat f(x_0)\) estimating the fixed number \(f(x_0)\). Insert \(\bar f(x_0)\):</p>
+$$\hat f(x_0)-f(x_0)=\bigl(\hat f(x_0)-\bar f(x_0)\bigr)+\bigl(\bar f(x_0)-f(x_0)\bigr).$$
+<p>The second bracket is a constant &mdash; it does not depend on \(\mathcal{D}\) &mdash; and equals the bias. Squaring and taking expectations over \(\mathcal{D}\):</p>
+$$E_{\mathcal{D}}\Bigl[\bigl(\hat f(x_0)-f(x_0)\bigr)^{2}\Bigr]=E_{\mathcal{D}}\Bigl[\bigl(\hat f(x_0)-\bar f(x_0)\bigr)^{2}\Bigr]+2\bigl(\bar f(x_0)-f(x_0)\bigr)E_{\mathcal{D}}\bigl[\hat f(x_0)-\bar f(x_0)\bigr]+\bigl(\bar f(x_0)-f(x_0)\bigr)^{2}.$$
+<p>The cross term vanishes because \(E_{\mathcal{D}}[\hat f(x_0)-\bar f(x_0)]=\bar f(x_0)-\bar f(x_0)=0\) by the definition of \(\bar f\) and linearity of expectation. The first term is the variance and the last is the squared bias.</p>
+<p><strong>Result.</strong> Combining the two steps,</p>
+$$\boxed{\ E\bigl[(Y_0-\hat f(x_0))^{2}\bigr]=\sigma^{2}+\bigl(\operatorname{Bias}\hat f(x_0)\bigr)^{2}+\operatorname{Var}\bigl(\hat f(x_0)\bigr)\ }$$
+<p>an exact identity, holding for every predictor, every model class and every sample size. It uses no assumption of linearity, no normality, and no property of the estimator beyond finite second moments.</p>
+<p><strong>Reading the identity.</strong> The first term is a property of the world; the other two are properties of the procedure. Since they add, reducing one at the expense of the other is worthwhile exactly when the reduction is larger than the increase &mdash; which is the entire content of shrinkage, regularisation, pruning and averaging. Note also what the identity does <em>not</em> say. It does not say that a more flexible model has lower bias at every point: below, moving from a constant to a straight line on a symmetric design leaves the bias unchanged at every design point and doubles the variance. Flexibility is a necessary condition for lower bias, not a sufficient one.</p>
+<p><strong>Averaging over the design.</strong> Applying the identity at each point and averaging over the distribution of \(X\) gives the expected prediction error of the procedure,</p>
+$$\mathrm{EPE}=E_{X}\Bigl[\sigma^{2}(X)+\bigl(\operatorname{Bias}\hat f(X)\bigr)^{2}+\operatorname{Var}\bigl(\hat f(X)\bigr)\Bigr],$$
+<p>which is the quantity a validation set estimates. The point-by-point and averaged versions can rank models differently, and the worked example below produces exactly that: one model wins at \(x_0=1\) and loses on average.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>An analyst predicts every firm's revenue growth with the same number, the sample mean of a training set of \(n\) firms. True growth is \(f(x)\), which genuinely varies across firms, and \(\operatorname{Var}(Y\mid X=x)=\sigma^{2}\) everywhere. (a) What is the variance of this predictor at any \(x_0\)? (b) What is its bias at a firm whose true growth is \(f(x_0)\)? (c) Under what condition on \(n\) and on the spread of \(f\) does this rigid predictor beat a perfectly unbiased one whose variance is \(\sigma^{2}\)?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) The predictor is \(\bar Y\), whose variance is \(\operatorname{Var}(\bar Y)=\sigma^{2}_{Y}/n\) where \(\sigma^{2}_{Y}\) is the total variance of \(Y\), itself \(\operatorname{Var}(f(X))+\sigma^{2}\) by the variance decomposition. It falls with \(n\) and does not depend on \(x_0\).</p>
+<p>(b) \(\operatorname{Bias}=E[\bar Y]-f(x_0)=E[f(X)]-f(x_0)\): the gap between the population average growth and this firm's true growth. It does not shrink with \(n\), which is the defining feature of bias.</p>
+<p>(c) Write \(b=E[f(X)]-f(x_0)\). The rigid predictor's contribution to error is \(b^{2}+\sigma_Y^{2}/n\); the unbiased one's is \(0+\sigma^{2}\). The rigid one wins when \(b^{2}+\sigma_Y^{2}/n&lt;\sigma^{2}\), that is when the firm is close to average (\(b^{2}\) small) or the training set is large enough that \(\sigma_Y^{2}/n\) is negligible, or the noise \(\sigma^{2}\) is large. In words: rigid rules win for typical cases in noisy data, and lose for unusual cases in clean data.</p>
+</div></details>
+</div>
+
+<h2>Central worked example &mdash; three models, three exact error budgets</h2>
+<p>The example is small enough to compute by hand in full and rich enough to make three separate points. It is a fixed-design problem: the \(x\) values are held constant across hypothetical repetitions and only the responses are redrawn, which is the standard convention and keeps every expectation elementary.</p>
+<p><strong>Set-up.</strong> Three training points at \(x=-1,0,1\). The true regression function is \(f(x)=x^{2}\), so \(f(-1)=1\), \(f(0)=0\), \(f(1)=1\). Responses are \(Y_i=f(x_i)+\varepsilon_i\) with the \(\varepsilon_i\) independent, mean zero and variance \(\sigma^{2}=0.25\). Three model classes are fitted by least squares:</p>
+<ul>
+<li><strong>Model A, a constant</strong> (\(p=1\) parameter): \(\hat f_A(x)=\bar Y\).</li>
+<li><strong>Model B, a straight line</strong> (\(p=2\)): \(\hat f_B(x)=\hat\beta_0+\hat\beta_1x\).</li>
+<li><strong>Model C, a quadratic</strong> (\(p=3\)): the unique parabola through all three points, so \(\hat f_C(x_i)=Y_i\) exactly.</li>
+</ul>
+<p>The question: what is the expected squared error of each at \(x_0=1\), against a fresh observation \(Y_0=f(1)+\varepsilon_0=1+\varepsilon_0\)?</p>
+<p><em>Step 1 &mdash; the fitted values in closed form.</em> For model A, \(\hat f_A(x)=\bar Y=(Y_1+Y_2+Y_3)/3\). For model B, the design \(x=-1,0,1\) is centred, so \(\sum x_i=0\) and the least-squares formulas of <a href="../../year-1/probability-and-statistics/lesson-06-correlation-to-regression.html">Probability and Statistics lesson 6</a> give</p>
+$$\hat\beta_0=\bar Y,\qquad \hat\beta_1=\frac{S_{xy}}{S_{xx}}=\frac{\sum_i x_iY_i}{\sum_i x_i^{2}}=\frac{-Y_1+Y_3}{2},$$
+<p>so \(\hat f_B(1)=\bar Y+\hat\beta_1=\bar Y+\tfrac12(Y_3-Y_1)\). For model C there are three parameters and three points, so the fit interpolates: \(\hat f_C(1)=Y_3\).</p>
+<p><em>Step 2 &mdash; expectations, hence biases.</em> Using \(E[Y_1]=1\), \(E[Y_2]=0\), \(E[Y_3]=1\) and linearity of expectation:</p>
+$$E[\hat f_A(1)]=\frac{1+0+1}{3}=\frac{2}{3},\qquad E[\hat f_B(1)]=\frac{2}{3}+\frac{1-1}{2}=\frac{2}{3},\qquad E[\hat f_C(1)]=E[Y_3]=1 .$$
+<p>Since \(f(1)=1\), the biases are</p>
+$$\operatorname{Bias}_A=\tfrac23-1=-\tfrac13,\qquad \operatorname{Bias}_B=-\tfrac13,\qquad \operatorname{Bias}_C=0,$$
+<p>giving squared biases \(1/9=0.111111\), \(1/9=0.111111\) and \(0\). The straight line has bought no bias reduction whatsoever at this point &mdash; its slope estimate has expectation zero because the true function is symmetric about \(x=0\), so on average it fits the same flat line the constant does.</p>
+<p><em>Step 3 &mdash; variances.</em> The \(Y_i\) are independent with common variance \(\sigma^{2}=0.25\), so the variance of a linear combination \(\sum_i w_iY_i\) is \(\sigma^{2}\sum_i w_i^{2}\).</p>
+<p>Model A has weights \((\tfrac13,\tfrac13,\tfrac13)\), so \(\sum w_i^{2}=3\cdot\tfrac19=\tfrac13\) and \(\operatorname{Var}=\sigma^{2}/3=0.25/3=1/12=0.083333\).</p>
+<p>Model B at \(x_0=1\) is \(\bar Y+\tfrac12(Y_3-Y_1)\), whose weights are</p>
+$$w_1=\tfrac13-\tfrac12=-\tfrac16,\qquad w_2=\tfrac13,\qquad w_3=\tfrac13+\tfrac12=\tfrac56 ,$$
+<p>so \(\sum w_i^{2}=\tfrac{1}{36}+\tfrac{4}{36}+\tfrac{25}{36}=\tfrac{30}{36}=\tfrac56\) and \(\operatorname{Var}=\tfrac56\sigma^{2}=\tfrac56\times0.25=\tfrac{5}{24}=0.208333\).</p>
+<p>Model C at \(x_0=1\) is \(Y_3\) itself, with weights \((0,0,1)\), so \(\operatorname{Var}=\sigma^{2}=0.25\).</p>
+<p><em>Step 4 &mdash; assemble the budgets.</em> Adding \(\sigma^{2}=0.25\) of irreducible noise to each:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Model at \(x_0=1\)</th><th>Parameters</th><th>Squared bias</th><th>Variance</th><th>Noise</th><th>Expected squared error</th></tr></thead>
+<tbody>
+<tr><td>A &mdash; constant</td><td>1</td><td>\(1/9=0.111111\)</td><td>\(1/12=0.083333\)</td><td>0.25</td><td><strong>0.444444</strong></td></tr>
+<tr><td>B &mdash; straight line</td><td>2</td><td>\(1/9=0.111111\)</td><td>\(5/24=0.208333\)</td><td>0.25</td><td>0.569444</td></tr>
+<tr><td>C &mdash; quadratic</td><td>3</td><td>\(0\)</td><td>\(1/4=0.250000\)</td><td>0.25</td><td>0.500000</td></tr>
+</tbody>
+</table>
+</div>
+<p><em>Step 5 &mdash; read the answer.</em> The <strong>most biased model wins</strong>. Model A is wrong on average by a third of a unit and still beats the correctly specified quadratic, because with three observations the quadratic's variance is three times the constant's. Model B is the worst of the three, and it is worth being precise about why: at this design the extra parameter cannot reduce the bias (Step 2), so its entire effect is to raise the variance from \(\sigma^{2}/3\) to \(\tfrac56\sigma^{2}\). A parameter that cannot help still costs.</p>
+<p>Two caveats keep the example honest. First, the ranking is specific to \(x_0=1\); averaged over all three design points the quadratic wins, as the checkpoint below shows. Second, the ranking depends on \(n\): the quadratic's variance at a design point is \(\sigma^{2}\) regardless of \(n\) here only because \(n=3\) equals the number of parameters. Add observations and the correctly specified model's variance falls while its bias stays at zero, so it eventually wins everywhere &mdash; which is the sense in which the bias&ndash;variance trade-off is a small-sample phenomenon, and the reason it dominates economics rather than image recognition.</p>
+<p><strong>Verification.</strong> The block below draws 400,000 training samples from this design, fits all three models to each, and compares the simulated squared bias, variance and expected squared error with the exact values computed above. The simulation and the algebra are independent routes to the same numbers, so agreement is evidence that both are right.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(20260804)
+
+x_train = np.array([-1.0, 0.0, 1.0])        # the fixed training design
+f_true  = x_train ** 2                      # the TRUE regression function f(x) = x^2
+sigma2  = 0.25                              # irreducible noise variance
+x0      = 1.0                               # the point the models are judged at
+reps    = 400_000
+
+noise = rng.normal(0.0, np.sqrt(sigma2), size=(reps, 3))
+Y     = f_true + noise                      # 400,000 independent training samples
+
+const = Y.mean(axis=1)                      # model A: p = 1
+slope = (Y[:, 2] - Y[:, 0]) / 2.0           # OLS slope on the design -1, 0, 1
+line  = const + slope * x0                  # model B: p = 2, at x0
+quad  = Y[:, 2]                             # model C: p = 3 interpolates, so quad(1) = Y_3
+P     = np.column_stack([const, line, quad])
+
+fx0  = x0 ** 2                                                   # f(1) = 1
+newy = fx0 + rng.normal(0.0, np.sqrt(sigma2), size=reps)         # a FRESH observation at x0
+bias = P.mean(axis=0) - fx0
+var  = P.var(axis=0)
+epe  = ((newy[:, None] - P) ** 2).mean(axis=0)
+
+names     = [&quot;A: constant  (p=1)&quot;, &quot;B: line      (p=2)&quot;, &quot;C: quadratic (p=3)&quot;]
+exact_b2  = [1/9, 1/9, 0.0]
+exact_var = [1/12, 5/24, 1/4]
+print(f&quot;{&#x27;model&#x27;:&lt;20}{&#x27;bias^2&#x27;:&gt;9}{&#x27;exact&#x27;:&gt;9}{&#x27;var&#x27;:&gt;9}{&#x27;exact&#x27;:&gt;9}{&#x27;sim EPE&#x27;:&gt;9}{&#x27;exact&#x27;:&gt;9}&quot;)
+for i, nm in enumerate(names):
+    exact_epe = sigma2 + exact_b2[i] + exact_var[i]
+    print(f&quot;{nm:&lt;20}{bias[i]**2:&gt;9.4f}{exact_b2[i]:&gt;9.4f}{var[i]:&gt;9.4f}{exact_var[i]:&gt;9.4f}&quot;
+          f&quot;{epe[i]:&gt;9.4f}{exact_epe:&gt;9.4f}&quot;)</code></pre>
+<pre class="expected-output">model                  bias^2    exact      var    exact  sim EPE    exact
+A: constant  (p=1)     0.1111   0.1111   0.0836   0.0833   0.4446   0.4444
+B: line      (p=2)     0.1111   0.1111   0.2083   0.2083   0.5692   0.5694
+C: quadratic (p=3)     0.0000   0.0000   0.2500   0.2500   0.4997   0.5000</pre>
+<p>Every simulated figure matches the exact one to three decimal places, the residual discrepancies being Monte Carlo error of order \(1/\sqrt{400{,}000}\approx0.0016\). Note in particular the fourth row of numbers: the simulated variance of model B, 0.2083, reproduces the hand-computed \(5/24\), which is the step in the derivation most likely to go wrong by hand.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Using the same design (\(x=-1,0,1\), \(f(x)=x^{2}\), \(\sigma^{2}=0.25\)): (a) compute the squared bias and variance of model A at \(x_0=0\); (b) do the same for model C; (c) hence say which model is better at \(x_0=0\), and reconcile that with the table above; (d) compute each model's expected squared error averaged over the three design points.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(E[\hat f_A(0)]=2/3\) as before and \(f(0)=0\), so the bias is \(+2/3\) and the squared bias is \(4/9=0.444444\). The variance is unchanged at \(\sigma^{2}/3=0.083333\), because \(\bar Y\) does not depend on where it is evaluated. Expected squared error \(=0.25+0.444444+0.083333=0.777778\).</p>
+<p>(b) Model C interpolates, so \(\hat f_C(0)=Y_2\): bias zero, variance \(\sigma^{2}=0.25\). Expected squared error \(=0.25+0+0.25=0.500000\).</p>
+<p>(c) At \(x_0=0\) the quadratic is much better (0.5000 against 0.7778), the reverse of the ranking at \(x_0=1\). The reason is that \(x=0\) is where the constant's bias is largest &mdash; it predicts \(2/3\) where the truth is \(0\) &mdash; while its variance is the same everywhere. A model's advantage is local, and a single evaluation point can invert a comparison.</p>
+<p>(d) Averaging the three squared biases and the three variances: model A has average squared bias \((1/9+4/9+1/9)/3=2/9=0.222222\) and average variance \(0.083333\), giving \(0.25+0.222222+0.083333=0.555556\). Model B has the same average squared bias (its expectation is \(2/3\) at every design point, since the estimated slope has mean zero) and average variance \((5/24+1/12+5/24)/3=1/6=0.166667\), giving \(0.638889\). Model C has zero bias and variance \(0.25\) everywhere, giving \(0.500000\). Averaged over the design the correctly specified quadratic wins, ahead of the constant, with the straight line last &mdash; a different ranking from the one at \(x_0=1\).</p>
+</div></details>
+</div>
+
+<div class="full-only">
+<h2>What a parameter costs: \(p\sigma^{2}/n\)</h2>
+<p>The worked example produced average variances of \(\sigma^{2}/3\), \(2\sigma^{2}/3\) and \(\sigma^{2}\) for models with 1, 2 and 3 parameters on \(n=3\) points. Those are \(p\sigma^{2}/n\) for \(p=1,2,3\), and the pattern is a theorem rather than a coincidence.</p>
+<p><strong>The statement.</strong> Fit by least squares with a design matrix \(X\) of full column rank \(p\). The fitted values are \(\hat{\mathbf{y}}=H\mathbf{y}\) where \(H=X(X^{\top}X)^{-1}X^{\top}\) is the hat matrix. Then, at the design points,</p>
+$$\frac{1}{n}\sum_{i=1}^{n}\operatorname{Var}\bigl(\hat f(x_i)\bigr)=\frac{p\,\sigma^{2}}{n}.$$
+<p><strong>The proof.</strong> With independent, homoskedastic errors, \(\operatorname{Var}(\hat{\mathbf{y}})=\sigma^{2}HH^{\top}\). The hat matrix is symmetric (\(H^{\top}=H\), since \((X^{\top}X)^{-1}\) is symmetric) and idempotent (\(HH=X(X^{\top}X)^{-1}X^{\top}X(X^{\top}X)^{-1}X^{\top}=X(X^{\top}X)^{-1}X^{\top}=H\)), so \(\operatorname{Var}(\hat{\mathbf{y}})=\sigma^{2}H\). Summing the individual variances means summing the diagonal of that matrix, which is its trace:</p>
+$$\sum_{i=1}^{n}\operatorname{Var}\bigl(\hat f(x_i)\bigr)=\sigma^{2}\operatorname{tr}(H)=\sigma^{2}\operatorname{tr}\bigl(X(X^{\top}X)^{-1}X^{\top}\bigr)=\sigma^{2}\operatorname{tr}\bigl((X^{\top}X)^{-1}X^{\top}X\bigr)=\sigma^{2}\operatorname{tr}(I_{p})=p\,\sigma^{2},$$
+<p>using the cyclic property \(\operatorname{tr}(ABC)=\operatorname{tr}(BCA)\) at the third equality. Dividing by \(n\) gives the result.</p>
+<p><strong>Why it matters.</strong> The cost of a parameter is fixed and known before any data is seen: \(\sigma^{2}/n\) of variance, whether the parameter is useful or useless. A parameter earns its place only if it removes at least that much squared bias. That single inequality is the logic behind Mallows' \(C_p\), behind AIC, and behind the intuition that models should have far fewer parameters than observations. It also explains a rule of thumb from applied econometrics: with \(n=120\) quarterly observations and \(\sigma^{2}\) equal to the variance of the outcome, forty regressors would spend a third of the outcome's variance on estimation noise alone.</p>
+<p>The block below verifies both the averaged decomposition of the worked example and the \(p\sigma^{2}/n\) formula, reusing the 400,000 simulated samples already in memory from the previous block.</p>
+<pre><code>rows = []
+for j, xj in enumerate(x_train):
+    pred = np.column_stack([const, const + slope * xj, Y[:, j]])   # A, B, C at design point j
+    b2   = (pred.mean(axis=0) - f_true[j]) ** 2
+    v    = pred.var(axis=0)
+    rows.append((b2, v))
+    print(f&quot;x = {xj:+.0f}   bias^2 A,B,C = {b2[0]:.4f} {b2[1]:.4f} {b2[2]:.4f}&quot;
+          f&quot;    variance A,B,C = {v[0]:.4f} {v[1]:.4f} {v[2]:.4f}&quot;)
+
+mean_b2  = np.mean([r[0] for r in rows], axis=0)
+mean_var = np.mean([r[1] for r in rows], axis=0)
+n_train  = 3
+print()
+print(f&quot;{&#x27;model&#x27;:&lt;20}{&#x27;avg bias^2&#x27;:&gt;12}{&#x27;avg var&#x27;:&gt;10}{&#x27;p*s2/n&#x27;:&gt;10}{&#x27;avg EPE&#x27;:&gt;10}&quot;)
+for i, nm in enumerate(names):
+    p = i + 1
+    print(f&quot;{nm:&lt;20}{mean_b2[i]:&gt;12.4f}{mean_var[i]:&gt;10.4f}{p*sigma2/n_train:&gt;10.4f}&quot;
+          f&quot;{sigma2 + mean_b2[i] + mean_var[i]:&gt;10.4f}&quot;)</code></pre>
+<pre class="expected-output">x = -1   bias^2 A,B,C = 0.1111 0.1110 0.0000    variance A,B,C = 0.0836 0.2093 0.2512
+x = +0   bias^2 A,B,C = 0.4445 0.4445 0.0000    variance A,B,C = 0.0836 0.0836 0.2509
+x = +1   bias^2 A,B,C = 0.1111 0.1111 0.0000    variance A,B,C = 0.0836 0.2083 0.2500
+
+model                 avg bias^2   avg var    p*s2/n   avg EPE
+A: constant  (p=1)        0.2222    0.0836    0.0833    0.5558
+B: line      (p=2)        0.2222    0.1670    0.1667    0.6393
+C: quadratic (p=3)        0.0000    0.2507    0.2500    0.5007</pre>
+<p>The simulated average variances 0.0836, 0.1670 and 0.2507 sit on the theoretical \(p\sigma^{2}/n\) values 0.0833, 0.1667 and 0.2500. The average expected prediction errors, 0.5558, 0.6393 and 0.5007, reproduce the hand-computed \(5/9\), \(23/36\) and \(1/2\) from the checkpoint &mdash; and reverse the ranking found at \(x_0=1\), which is the warning that a model comparison at one point is not a model comparison.</p>
+
+<h2>Overfitting in action: polynomials of rising degree</h2>
+<p>The three-point example is exact but small. This one is a simulation with a shape you will recognise for the rest of your career. Thirty training observations are drawn on \([0,1]\) with a smooth non-polynomial signal \(f(x)=\sin(2\pi x)\) and normal noise of standard deviation \(0.35\); polynomials of degree 0 through 12 are fitted by least squares; and each is scored both on the 30 points it was fitted to and on 4,000 fresh points from the same process. The choice of a sine wave matters: because no finite polynomial equals it, bias never reaches zero, which is the realistic case.</p>
+<pre><code>gen  = np.random.default_rng(1)              # a fresh generator, so this block stands alone
+n, sd = 30, 0.35
+f    = lambda z: np.sin(2 * np.pi * z)       # the true, non-polynomial signal
+xt   = np.sort(gen.uniform(0, 1, n))         # 30 training points
+yt   = f(xt) + gen.normal(0, sd, n)
+xs   = gen.uniform(0, 1, 4000)               # 4,000 fresh test points
+ys   = f(xs) + gen.normal(0, sd, 4000)
+
+print(&quot; degree  params  train RMSE   test RMSE   max |coefficient|&quot;)
+for d in range(0, 13):
+    V      = np.vander(xt, d + 1)                       # design matrix of powers of x
+    coef, *_ = np.linalg.lstsq(V, yt, rcond=None)       # least squares fit
+    train  = np.sqrt(np.mean((yt - V @ coef) ** 2))
+    test   = np.sqrt(np.mean((ys - np.vander(xs, d + 1) @ coef) ** 2))
+    print(f&quot;{d:&gt;7}{d+1:&gt;8}{train:&gt;12.4f}{test:&gt;12.4f}{np.abs(coef).max():&gt;20.4g}&quot;)
+print(f&quot;\nirreducible noise floor: RMSE cannot beat sigma = {sd:.4f}&quot;)</code></pre>
+<pre class="expected-output"> degree  params  train RMSE   test RMSE   max |coefficient|
+      0       1      0.7445      0.7958              0.1342
+      1       2      0.5006      0.5910               1.945
+      2       3      0.4851      0.6123               3.829
+      3       4      0.3010      0.3641               31.36
+      4       5      0.2919      0.3710               54.59
+      5       6      0.2918      0.3726                70.6
+      6       7      0.2913      0.3750               295.5
+      7       8      0.2753      0.3999           1.015e+04
+      8       9      0.2749      0.3989                3956
+      9      10      0.2742      0.4173           9.536e+04
+     10      11      0.2640      0.8179           3.554e+06
+     11      12      0.2612      1.5034           1.341e+07
+     12      13      0.2279      6.7671           2.575e+08
+
+irreducible noise floor: RMSE cannot beat sigma = 0.3500</pre>
+<p><strong>The training column falls monotonically</strong>, from 0.7445 at degree 0 to 0.2279 at degree 12. It has to: a degree-\(d\) polynomial can reproduce anything a degree-\((d-1)\) polynomial can, so adding a term cannot raise the minimised sum of squares. This is the same fact that makes \(R^{2}\) non-decreasing in the number of regressors, and it is why training error is useless for choosing a model.</p>
+<p><strong>The test column is U-shaped</strong>: 0.7958, 0.5910, 0.6123, then a minimum of <strong>0.3641 at degree 3</strong>, then a slow rise through 0.3710, 0.3726, 0.3750, 0.3999, and finally a collapse to 0.8179, 1.5034 and 6.7671 at degrees 10, 11 and 12. The best model is more than nineteen times better than the most flexible one. Notice how much of the curve is nearly flat &mdash; degrees 3 to 6 differ by about 0.011 in test RMSE &mdash; which is why the one-standard-error rule of <a href="lesson-02-penalised-regression-cv.html">lesson 2</a> exists: when the curve is flat, prefer the simpler model.</p>
+<p><strong>The noise floor is 0.35</strong>, and the best achievable test RMSE is 0.3641. The gap of about 0.014 in RMSE is everything the modelling contributed in error terms; \(0.3641^{2}-0.35^{2}=0.010\) is the sum of squared bias and variance at the optimum, against an irreducible \(0.1225\). Most of what looks like model error is not model error.</p>
+<p><strong>The final column diagnoses the failure.</strong> The largest fitted coefficient grows from 0.13 at degree 0 to \(2.6\times10^{8}\) at degree 12. High-degree polynomial fits achieve their small training errors through enormous coefficients of opposite signs that cancel almost exactly at the training points and cancel not at all between them. That observation is the direct motivation for the penalties of <a href="lesson-02-penalised-regression-cv.html">lesson 2</a>: if huge coefficients are the mechanism of overfitting, charge for coefficient size.</p>
+<p>One honest note on reproducibility. Degrees above about 9 involve a badly conditioned design matrix &mdash; the columns \(x, x^{2},\dots,x^{12}\) on \([0,1]\) are nearly collinear &mdash; so the final rows of the table depend on the numerical details of the least-squares solver. The figures above were produced by the code as written, and were reproduced to four decimal places by an independent fit in a well-conditioned Chebyshev basis, which is the check worth running whenever a design matrix is this ill-conditioned.</p>
+
+<h2>Train, validation and test: the discipline</h2>
+<p>The decomposition explains why a model must be scored on data it has not seen; the three-way split is the operational form of that requirement. The rules are short and the temptation to break them is constant.</p>
+<p><strong>The training set fits parameters.</strong> Coefficients, split points, weights: anything estimated by minimising a loss.</p>
+<p><strong>The validation set chooses.</strong> Polynomial degree, penalty strength, the number of neighbours, which of five model classes to use, which features to keep. These are choices made by comparing scores, and a score used to make a choice is no longer an unbiased measure of anything &mdash; the choice was made because the score was favourable, which includes favourable noise. <a href="lesson-02-penalised-regression-cv.html">Lesson 2</a> replaces a single validation set by \(K\)-fold cross-validation, which uses the data more efficiently, and quantifies the optimism that remains.</p>
+<p><strong>The test set is looked at once.</strong> After the model, its settings and its features are frozen. Its purpose is to produce the number in the report, and its statistical validity is destroyed the first time a result on it changes a decision. If a test score is disappointing and the response is to try something else, the test set has become a validation set and a new one is needed.</p>
+<p>Three practical points. Split sizes are a bias&ndash;variance problem in themselves: a small test set gives an unbiased but noisy estimate, and with \(n_{\text{test}}\) observations the standard error of a mean squared error is roughly \(\operatorname{sd}(\text{squared errors})/\sqrt{n_{\text{test}}}\), which for a few hundred observations is often larger than the difference between the models being compared. Splitting must respect structure: with time series the split is chronological, because a random split lets the model see the future, and with grouped data (multiple loans per borrower, multiple quarters per firm) the split is by group, because otherwise near-duplicates appear on both sides. And every transformation learned from data &mdash; a mean, a standard deviation, a set of principal components, an imputation model, a set of selected variables &mdash; is fitted on the training part only and applied to the others, a rule whose violation is measured in <a href="lesson-02-penalised-regression-cv.html">lesson 2</a>.</p>
+
+<h2>No free lunch, and why economics is hard for machine learning</h2>
+<p><strong>The no-free-lunch idea.</strong> Averaged over all possible data-generating processes, every learning algorithm has the same expected performance; an algorithm that does better than another on one class of problems does worse on the complement. The formal theorems are combinatorial statements about function spaces, and the practical content is a warning rather than a technique: <em>there is no best model class</em>, only a best model class for a set of assumptions. Every algorithm encodes assumptions &mdash; least squares assumes additivity and smoothness, trees assume the response is piecewise constant on rectangles, \(k\)-nearest-neighbours assumes that nearby points have similar responses &mdash; and it performs well exactly when its assumptions match the problem. Hence the operational advice: try several classes, compare them honestly on validation data, and be suspicious of anyone who says one method dominates.</p>
+<p><strong>Small \(n\).</strong> Quarterly UK GDP since 1955 gives about 280 observations. A monthly macroeconomic panel might have 400 periods. A cross-section of FTSE 350 firms has 350 rows, one per firm per year. These are not the sample sizes for which flexible learning was designed, and the \(p\sigma^{2}/n\) result is what makes that fatal: with \(n\) in the hundreds, every parameter is expensive.</p>
+<p><strong>Large \(\sigma^{2}\).</strong> Financial and macroeconomic outcomes are dominated by the unpredictable. A monthly equity return regression with an \(R^{2}\) of 0.02 is a good one, which means 98% of the variance sits in the irreducible term. When the noise floor is that high, the achievable improvement from better modelling is a small fraction of the total error, and the difference between a good model and a bad one is readily hidden by sampling variation in the test set itself.</p>
+<p><strong>Non-stationarity.</strong> The whole framework assumes training and test data come from the same distribution \(P\). Economies change: regimes shift, policies change, crises reprice risk. A model validated on 2010&ndash;2019 data is not validated for 2020. This is why <a href="../../year-2/econometrics-2.html">Econometrics 2</a> spends its length on stationarity, and why out-of-sample evaluation in economics is chronological rather than random.</p>
+<p><strong>Observational data and the question being asked.</strong> Economic data is not experimental, so the association a predictive model exploits need not survive an intervention. A model that predicts default well because it has learned which postcodes are poor tells you nothing about what would happen if incomes in those postcodes rose. Prediction and causation are separate problems with separate validity requirements, and the distinction is the subject of <a href="lesson-05-ml-for-economic-analysis.html">lesson 5</a>.</p>
+
+<h2>The curse of dimensionality</h2>
+<p>Flexibility is expensive; dimension is worse, because adding features degrades the geometry that local methods depend on. The module hub derives one face of this: to capture a fraction \(r\) of uniform data on \([0,1]^{p}\), a sub-cube must have side \(\ell=r^{1/p}\), so in fifty dimensions a neighbourhood holding 10% of the data spans 95.5% of every feature's range. Here is a second face, the concentration of distances.</p>
+<p>For two independent points uniform on \([0,1]^{p}\), the squared distance is a sum of \(p\) independent coordinate contributions \((U_j-V_j)^{2}\). Each has mean \(E[(U-V)^{2}]=E[U^{2}]-2E[U]E[V]+E[V^{2}]=\tfrac13-\tfrac12+\tfrac13=\tfrac16\) and variance \(E[(U-V)^{4}]-\tfrac1{36}=\tfrac1{15}-\tfrac1{36}=\tfrac{7}{180}\). Independence across coordinates gives</p>
+$$E\bigl[d^{2}\bigr]=\frac{p}{6},\qquad \operatorname{sd}\bigl(d^{2}\bigr)=\sqrt{\frac{7p}{180}},\qquad \frac{\operatorname{sd}(d^{2})}{E[d^{2}]}=\frac{6}{\sqrt{p}}\sqrt{\frac{7}{180}}=\frac{1.183216}{\sqrt{p}} .$$
+<p>The relative spread of distances shrinks like \(1/\sqrt{p}\). In two dimensions it is 0.837, so some points are much nearer than others and "nearest" is meaningful; in fifty dimensions it is 0.167, so every point is at nearly the same distance from every other and "nearest" carries little information. The block below makes the same point with 500 sampled points and a query at the centre of the cube.</p>
+<pre><code>g2 = np.random.default_rng(3)
+n_pts = 500
+print(&quot;   p   nearest distance   farthest distance   (far - near)/near&quot;)
+for p in (1, 2, 5, 10, 20, 50, 100):
+    pts = g2.uniform(0, 1, size=(n_pts, p))
+    q   = np.full(p, 0.5)                                 # query at the centre of the cube
+    d   = np.sqrt(((pts - q) ** 2).sum(axis=1))
+    print(f&quot;{p:&gt;4}{d.min():&gt;19.4f}{d.max():&gt;20.4f}{(d.max()-d.min())/d.min():&gt;19.4f}&quot;)</code></pre>
+<pre class="expected-output">   p   nearest distance   farthest distance   (far - near)/near
+   1             0.0011              0.4998           451.1786
+   2             0.0112              0.6838            60.2263
+   5             0.2702              0.9403             2.4806
+  10             0.4617              1.2673             1.7446
+  20             0.9544              1.6082             0.6850
+  50             1.6468              2.4189             0.4688
+ 100             2.4404              3.2872             0.3470</pre>
+<p>In one dimension the farthest of the 500 points is 451 times as far as the nearest; in one hundred dimensions it is 1.35 times as far. The nearest neighbour has stopped being distinctive, which is why \(k\)-nearest-neighbours and every other purely local method degrades as features multiply, and why methods that impose global structure &mdash; a linear form, an additive form, a small number of splits &mdash; do better in high dimensions than their flexibility would suggest. The practical corollary is that adding a feature is not free: it must contribute enough signal to pay for the geometry it destroys.</p>
+</div>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>A forecasting model is fitted to 30 quarterly observations with 13 estimated parameters, and the residual variance is \(\sigma^{2}=0.1225\). (a) Using \(E[\text{training MSE}]=\sigma^{2}(n-p)/n\) and \(E[\text{in-sample test MSE}]=\sigma^{2}(n+p)/n\), compute both and the gap between them. (b) Express the gap in the general form. (c) The polynomial table above reports a test RMSE of 6.7671 at degree 12, far worse than your answer to (a) implies. Explain the discrepancy.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(E[\text{training MSE}]=0.1225\times(30-13)/30=0.1225\times0.566667=0.069417\), an RMSE of \(0.263470\). \(E[\text{in-sample test MSE}]=0.1225\times(30+13)/30=0.1225\times1.433333=0.175583\), an RMSE of \(0.419027\). The gap in mean squared error is \(0.175583-0.069417=0.106167\). (A 4,000-replication simulation of exactly this set-up gives 0.069399 and 0.174767, a gap of 0.105368.)</p>
+<p>(b) The gap is \(\sigma^{2}(n+p)/n-\sigma^{2}(n-p)/n=2p\sigma^{2}/n\): twice the variance cost of the parameters. Training error is optimistic by exactly the amount the parameters cost, which is the identity behind Mallows' \(C_p\).</p>
+<p>(c) The formula prices new responses at the <em>same</em> \(x\) values the model was fitted at. The test set in the table uses 4,000 <em>new</em> \(x\) values drawn across \([0,1]\), including regions between and outside the training points where a degree-12 polynomial with coefficients of order \(10^{8}\) oscillates violently. In-sample optimism and out-of-sample failure are different quantities, and the second is far larger for an unstable fit. It is also the one that matters, since predictions are wanted for new cases and not for the ones already in hand.</p>
+</div></details>
+</div>
+
+<h2>Python: a runnable experiment</h2>
+<p>The runner below repeats the three-model experiment with the standard library alone, so it needs no scientific packages. Change <code>sigma</code> to see the ranking move: at low noise the quadratic wins, at high noise the constant does, and the crossover is where the extra variance stops being worth the removed bias.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="20">import random, math
+
+random.seed(11)
+sigma = 0.5            # noise standard deviation: try 0.2, 0.5, 1.0
+reps  = 60000
+f     = [1.0, 0.0, 1.0]        # f(x) = x^2 at x = -1, 0, 1
+tot   = [0.0, 0.0, 0.0]        # squared error for constant, line, quadratic
+
+for _ in range(reps):
+    y = [f[i] + random.gauss(0.0, sigma) for i in range(3)]
+    const = sum(y) / 3.0
+    line  = const + 0.5 * (y[2] - y[0])   # fitted value at x0 = 1
+    quad  = y[2]                          # the interpolating parabola at x0 = 1
+    new   = 1.0 + random.gauss(0.0, sigma)
+    for k, pred in enumerate((const, line, quad)):
+        tot[k] += (new - pred) ** 2
+
+names = ("constant ", "line     ", "quadratic")
+exact = (sigma**2 + 1/9 + sigma**2/3, sigma**2 + 1/9 + 5*sigma**2/6, 2*sigma**2)
+for k in range(3):
+    print(f"{names[k]}  simulated {tot[k]/reps:.4f}   exact {exact[k]:.4f}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<p>(The runner uses its own seed and 60,000 replications rather than 400,000, so its simulated figures differ from the block above in the third decimal place; the exact column is algebra and does not move.)</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Treating training performance as evidence.</strong> Four faces. (i) Reporting in-sample \(R^{2}\) or training RMSE as though it measured forecasting ability: the degree-12 polynomial above has the best training RMSE on the page (0.2279) and a test RMSE of 6.7671. (ii) Choosing a model on the same data that produced its performance number, so the number includes the noise that made the choice look good. (iii) Adding regressors and reporting the rise in \(R^{2}\) as improvement, when \(R^{2}\) cannot fall. (iv) Learning any transformation &mdash; a mean, a standard deviation, a set of selected features, an imputation rule &mdash; from the full dataset before splitting. Mistake-pattern id: <code>data-leakage</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Misreading the trade-off itself.</strong> Three specific slips. (i) Believing more flexibility always lowers bias: on the symmetric design above, moving from a constant to a straight line left the bias identical at every design point and doubled the variance, so a parameter that could not help still cost \(\sigma^{2}/n\). (ii) Believing an unbiased estimator is the safe choice: the correctly specified quadratic has zero bias and loses at \(x_0=1\) to a model that is wrong on average by a third of a unit. (iii) Believing overfitting is a property of a model rather than of a model-and-sample pair: the degree-3 polynomial that wins with 30 observations would be over-flexible with 6 and under-flexible with 30,000. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>data-leakage</code> trap persists because nothing in the output warns you. A leaked pipeline runs without error and prints an impressive number; the machinery of fitting is identical whether or not the split was respected, so the only defence is procedural. Three habits close it. First, physically separate the test data before any exploration, and write the pipeline so that the test rows are untouchable until a single final scoring call. Second, apply the one-sentence audit to every step: <em>did this step use any information from outside its own training fold?</em> Computing a column mean, selecting variables by correlation with the outcome, and choosing the number of components in a decomposition all fail that audit when done on the whole dataset. Third, treat any surprisingly good result as a leakage hypothesis until it is ruled out. In practice, a cross-validated \(R^{2}\) that is far above what the field usually achieves is more often a bug than a discovery, and <a href="lesson-02-penalised-regression-cv.html">lesson 2</a> demonstrates the mechanism on data containing no signal whatsoever.</p>
+<p>The <code>conditions-ignored</code> trap around the trade-off survives because the standard picture &mdash; two crossing curves, bias falling and variance rising &mdash; is a summary of a typical case and not a theorem. The identity that <em>is</em> a theorem is only the additivity. Bias does not have to fall when flexibility rises, variance does not have to rise smoothly, and the ranking of two models can invert between one evaluation point and another. The corrective is to compute rather than assert: for any two candidate procedures, either derive the two components as in the worked example, or estimate them by simulation, or at minimum measure training and validation error and read the diagnosis off the pair. The self-check is to state, before fitting, which component you are trying to reduce and what you expect to pay for it; if you cannot answer that, the change being contemplated is decoration rather than modelling.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Prediction target and loss written down first, in units, with the baseline that must be beaten.</li>
+<li>Test set separated before any exploration, and every learned transformation confined to the training part.</li>
+<li>The three quantities kept distinct: risk (wanted, uncomputable), empirical risk (computable, optimistic), validation error (the usable estimate).</li>
+<li>A ladder of model classes from rigid to flexible, with training and validation error recorded for each.</li>
+<li>Diagnosis named before any repair: high training error means bias, a training&ndash;validation gap means variance.</li>
+<li>Every fitted parameter charged \(\sigma^{2}/n\) of variance, so a parameter is added only when it removes more squared bias than that.</li>
+<li>Irreducible noise estimated where possible, so the achievable target is known before effort is spent.</li>
+<li>Flat regions of the validation curve resolved in favour of the simpler model.</li>
+<li>Feature count weighed against the geometry it destroys, since distances concentrate as \(1/\sqrt{p}\).</li>
+<li>Test set scored once; the number reported with its sample size, the training period, and the range of features over which the model is supported.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Risk</td><td>\(R(g)=E[L(Y,g(X))]\)</td><td>expectation over a fresh draw; not computable</td></tr>
+<tr><td>Empirical risk</td><td>\(\hat R_{\mathcal D}(g)=\frac1n\sum_i L(y_i,g(x_i))\)</td><td>optimistic when \(g\) was chosen using \(\mathcal D\)</td></tr>
+<tr><td>Optimal predictor</td><td>\(f(x)=E[Y\mid X=x]\)</td><td>for squared loss; median for absolute loss</td></tr>
+<tr><td>Risk of the optimum</td><td>\(R(f)=E[\sigma^{2}(X)]\)</td><td>the noise floor; nothing goes below it</td></tr>
+<tr><td>Bias at a point</td><td>\(E_{\mathcal D}[\hat f(x_0)]-f(x_0)\)</td><td>does not shrink with \(n\) for a misspecified class</td></tr>
+<tr><td>Decomposition</td><td>\(E[(Y_0-\hat f(x_0))^{2}]=\sigma^{2}+\operatorname{Bias}^{2}+\operatorname{Var}\)</td><td>exact; no distributional assumptions</td></tr>
+<tr><td>Variance of a linear fit</td><td>\(\operatorname{Var}\bigl(\sum_i w_iY_i\bigr)=\sigma^{2}\sum_i w_i^{2}\)</td><td>independent, homoskedastic errors</td></tr>
+<tr><td>Cost of parameters</td><td>\(\frac1n\sum_i\operatorname{Var}(\hat f(x_i))=p\sigma^{2}/n\)</td><td>from \(\operatorname{tr}(H)=p\); charged whether or not useful</td></tr>
+<tr><td>Training-error optimism</td><td>\(E[\text{test}]-E[\text{train}]=2p\sigma^{2}/n\)</td><td>in sample, at the same design points</td></tr>
+<tr><td>Neighbourhood side length</td><td>\(\ell=r^{1/p}\)</td><td>to hold a fraction \(r\) of uniform data</td></tr>
+<tr><td>Distance concentration</td><td>\(E[d^{2}]=p/6\), \(\operatorname{sd}(d^{2})/E[d^{2}]=1.183216/\sqrt{p}\)</td><td>uniform on \([0,1]^{p}\); "nearest" loses meaning</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>The decomposition is an identity about expectations over hypothetical repetitions of the sampling process. That is a strong idealisation and it is worth naming what it assumes. It assumes training and test data are drawn from the same distribution, which economic data violates whenever a regime changes. It assumes the errors in the fresh observation are independent of the training set, which fails for time series where the same shock appears on both sides of a badly chosen split. And it treats the design as fixed, which is why the worked example holds \(x=-1,0,1\) constant; with random \(x\) the same conclusions hold with an extra layer of expectation and messier algebra.</p>
+<p>Three limitations to state when using the framework. First, bias and variance are not separately estimable from a single dataset. What a validation set estimates is their sum plus the noise, and the split into components requires either simulation from a known process or strong assumptions &mdash; so the decomposition is a tool for thinking and for designing experiments rather than a set of numbers to report. Second, the identity is specific to squared loss. For classification, error rates do not decompose so neatly, which is one reason <a href="lesson-03-classification-metrics.html">lesson 3</a> works with several different measures at once rather than a single one. Third, the framework is silent on causality. A model that minimises risk under the observed distribution can be worthless for evaluating a policy that changes that distribution, and no amount of validation detects the problem, because validation data comes from the same world as the training data.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Prove the bias&ndash;variance decomposition for a general predictor. (a) State the two independent sources of randomness. (b) Separate the fresh noise, naming the property that kills the cross term. (c) Separate bias from variance, naming the property that kills that cross term. (d) State one assumption the proof does <em>not</em> use.</li>
+<li>Take the design \(x=-1,0,1\) with \(f(x)=x^{2}\), but set \(\sigma^{2}=0.36\). (a) Compute the squared bias, variance and expected squared error at \(x_0=0\) for the constant model and for the interpolating quadratic. (b) Which wins at \(x_0=0\)? (c) Recompute both at \(x_0=1\). (d) State the general lesson about comparing models at a single point.</li>
+<li>Using the polynomial table in the lesson: (a) which degree would you choose, and why is the choice not obvious between degrees 3 and 6? (b) Training RMSE at degree 12 is 0.2279 while the noise standard deviation is 0.35 &mdash; explain how a fit can appear to beat the noise. (c) What does the maximum coefficient column tell you about the mechanism of the failure, and which method in <a href="lesson-02-penalised-regression-cv.html">lesson 2</a> attacks that mechanism directly?</li>
+<li>For two independent points uniform on \([0,1]^{p}\): (a) derive \(E[d^{2}]=p/6\) from first principles. (b) Given \(\operatorname{Var}\bigl((U-V)^{2}\bigr)=7/180\), compute the mean, standard deviation and coefficient of variation of \(d^{2}\) for \(p=2\) and \(p=50\). (c) Explain what the answers imply for \(k\)-nearest-neighbours.</li>
+<li>A colleague reports a cross-validated \(R^{2}\) of 0.62 for predicting next-month equity returns from 200 candidate signals on 15 years of monthly data. (a) Give the sample size and the parameter count, and compute the variance cost \(p\sigma^{2}/n\) as a fraction of \(\sigma^{2}\) if all 200 signals were used. (b) Name two mechanisms by which the reported figure could be an artefact. (c) State the single experiment you would ask for.</li>
+<li>Explain, with a computation, why a model can be underfitting and overfitting at once in the sense that matters. Use a training RMSE of 0.30, a validation RMSE of 0.55 and a known noise standard deviation of 0.35, and say what each comparison implies and what you would do next.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> The randomness in the training set \(\mathcal{D}\), which determines \(\hat f\), and the randomness in the fresh observation \(Y_0=f(x_0)+\varepsilon_0\), which the prediction is scored against. They are independent, and that independence is used once.</p>
+<p><em>(b)</em> Write \(Y_0-\hat f(x_0)=\varepsilon_0+\bigl(f(x_0)-\hat f(x_0)\bigr)\), square and take expectations:</p>
+<p>\(E[(Y_0-\hat f(x_0))^{2}]=E[\varepsilon_0^{2}]+2E\bigl[\varepsilon_0(f(x_0)-\hat f(x_0))\bigr]+E\bigl[(f(x_0)-\hat f(x_0))^{2}\bigr]\).</p>
+<p>The cross term is zero because \(\varepsilon_0\) is independent of \(\mathcal D\), so the expectation of the product is the product of the expectations, and \(E[\varepsilon_0]=0\). The first term is \(\sigma^{2}\).</p>
+<p><em>(c)</em> With \(\bar f(x_0)=E_{\mathcal D}[\hat f(x_0)]\), write \(\hat f(x_0)-f(x_0)=\bigl(\hat f(x_0)-\bar f(x_0)\bigr)+\bigl(\bar f(x_0)-f(x_0)\bigr)\). Squaring, the cross term carries the factor \(E_{\mathcal D}[\hat f(x_0)-\bar f(x_0)]=0\), which holds by the definition of \(\bar f\) and linearity of expectation. The surviving terms are the variance and the squared bias.</p>
+<p><em>(d)</em> Several are unused: normality of the errors, linearity of \(\hat f\) in the data, unbiasedness of \(\hat f\), homoskedasticity across \(x\) (only \(\operatorname{Var}(\varepsilon_0)=\sigma^{2}\) at the single point \(x_0\) is needed), and any assumption about how \(\hat f\) was fitted. Naming any one of these is a complete answer.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> Constant model: \(E[\hat f_A]=\tfrac13(1+0+1)=\tfrac23\) and \(f(0)=0\), so the bias is \(+\tfrac23\) and the squared bias is \(\tfrac49=0.444444\). Its variance is \(\sigma^{2}/3=0.36/3=0.12\). Expected squared error \(=0.36+0.444444+0.12=0.924444\).</p>
+<p>Quadratic: it interpolates, so \(\hat f_C(0)=Y_2\), giving bias \(0\) and variance \(\sigma^{2}=0.36\). Expected squared error \(=0.36+0+0.36=0.72\).</p>
+<p><em>(b)</em> The quadratic wins at \(x_0=0\), \(0.72\) against \(0.924444\), because \(x=0\) is where the constant's bias is largest.</p>
+<p><em>(c)</em> At \(x_0=1\): the constant has squared bias \((\tfrac23-1)^{2}=\tfrac19=0.111111\) and variance \(0.12\), giving \(0.36+0.111111+0.12=0.591111\). The quadratic has bias 0 and variance \(0.36\), giving \(0.72\). Now the constant wins.</p>
+<p><em>(d)</em> A comparison at one point is not a comparison of models. The two rankings are reversed between \(x_0=0\) and \(x_0=1\), because bias varies across the input space while variance here does not. The quantity to compare is expected prediction error averaged over the distribution of \(X\) that the model will face, which is what a validation set estimates.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> Degree 3, whose test RMSE of 0.3641 is the minimum. The choice is not obvious against degrees 4, 5 and 6 (0.3710, 0.3726, 0.3750) because the differences are around 0.01 in RMSE, far smaller than the sampling variability of a test error estimated on a finite set; the honest statement is that degrees 3&ndash;6 are indistinguishable, and the tie is broken in favour of the simplest, which is degree 3. That tie-breaking rule is formalised as the one-standard-error rule in <a href="lesson-02-penalised-regression-cv.html">lesson 2</a>.</p>
+<p><em>(b)</em> Training RMSE measures the fit to the 30 points that determined the coefficients. With 13 free parameters and 30 observations, the fitted surface passes close to the data by construction: the expected training mean squared error is \(\sigma^{2}(n-p)/n=0.1225\times17/30=0.069417\), an RMSE of 0.2634, which is below \(\sigma=0.35\) even when the model is correct. Beating the noise in sample is a consequence of fitting parameters, not evidence of skill.</p>
+<p><em>(c)</em> The maximum coefficient grows from 0.13 to \(2.6\times10^{8}\). The fit achieves small training errors by combining enormous terms of opposite sign that cancel at the training points and diverge between them, so the failure mechanism is coefficient magnitude. The method that attacks it directly is penalised regression: ridge charges \(\lambda\sum_j\beta_j^{2}\) and the lasso charges \(\lambda\sum_j|\beta_j|\), which makes a coefficient of \(10^{8}\) unaffordable.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> Let \(U,V\) be independent uniforms on \([0,1]\). Then \(E[(U-V)^{2}]=E[U^{2}]-2E[U]E[V]+E[V^{2}]\). With \(E[U]=\tfrac12\) and \(E[U^{2}]=\int_0^1u^{2}\,du=\tfrac13\), this is \(\tfrac13-2\cdot\tfrac14+\tfrac13=\tfrac23-\tfrac12=\tfrac16\). The squared distance is the sum of \(p\) such independent terms, so \(E[d^{2}]=p/6\) by linearity of expectation.</p>
+<p><em>(b)</em> Independence gives \(\operatorname{Var}(d^{2})=p\times\tfrac{7}{180}\).</p>
+<p>\(p=2\): \(E[d^{2}]=2/6=0.333333\); \(\operatorname{sd}=\sqrt{14/180}=\sqrt{0.077778}=0.278887\); coefficient of variation \(=0.278887/0.333333=0.836660\).</p>
+<p>\(p=50\): \(E[d^{2}]=50/6=8.333333\); \(\operatorname{sd}=\sqrt{350/180}=\sqrt{1.944444}=1.394433\); coefficient of variation \(=1.394433/8.333333=0.167332\).</p>
+<p>Both agree with the closed form \(1.183216/\sqrt{p}\): \(1.183216/\sqrt{2}=0.836660\) and \(1.183216/\sqrt{50}=0.167332\).</p>
+<p><em>(c)</em> In 50 dimensions all pairwise distances are within a few per cent of each other, so the \(k\) "nearest" points are barely nearer than arbitrary points. Their responses therefore carry little more information about the query than the overall mean does, and \(k\)-nearest-neighbours degenerates towards predicting the average &mdash; a high-bias, low-variance rule &mdash; while still paying the computational cost of a local method. The repairs are to reduce dimension, to weight or select features, or to use a method that imposes global structure.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Fifteen years of monthly data is \(n=15\times12=180\) observations. Using all 200 signals means \(p=200&gt;n\), so ordinary least squares is not even defined; taking \(p=200\) formally, the variance cost is \(p\sigma^{2}/n=200\sigma^{2}/180=1.11\sigma^{2}\), which exceeds the entire variance of the outcome. Even 30 signals would cost \(30/180=16.7\%\) of \(\sigma^{2}\) in estimation variance alone.</p>
+<p><em>(b)</em> First, leakage: if the 200 signals were screened for correlation with returns on the whole sample before cross-validation, the folds are no longer independent of the selection and the cross-validated figure is optimistic &mdash; <a href="lesson-02-penalised-regression-cv.html">lesson 2</a> shows this practice producing a cross-validated mean squared error less than half the truth on data with no signal at all. Second, look-ahead: monthly signals often use data published after the month ends, or a random rather than chronological split, either of which lets the model use information unavailable at the forecast date. A third mechanism is selection across models: if many specifications were tried and the best reported, the reported figure is a maximum of noisy estimates.</p>
+<p><em>(c)</em> Ask for a strictly chronological out-of-sample test: fit on data up to a fixed date using only information available then, predict the following period, roll forward, and report the resulting error against the naive benchmark of predicting the historical mean. One number, produced once, with the rule that nothing about the model may change afterwards. An \(R^{2}\) of 0.62 for monthly equity returns would be a historic result; the literature's honest figures are near 0.01, so the prior against it is overwhelming.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p>Two comparisons are needed, and they answer different questions.</p>
+<p><em>Comparison 1, training against the noise floor.</em> Training RMSE is 0.30, below the noise standard deviation of 0.35. That is consistent with a well-fitted model, since fitting \(p\) parameters lowers the expected training error to \(\sigma\sqrt{(n-p)/n}\); it is not evidence of skill, and it rules out the possibility that the model is too rigid to represent the signal. There is no bias problem visible at this level of flexibility.</p>
+<p><em>Comparison 2, validation against training.</em> Validation RMSE is 0.55 against 0.30 in training, a gap in mean squared error of \(0.55^{2}-0.30^{2}=0.3025-0.09=0.2125\). Since \(2p\sigma^{2}/n\) is the expected in-sample optimism, a gap this large relative to \(\sigma^{2}=0.1225\) points at substantial variance: the model is fitting sample-specific structure.</p>
+<p><em>Comparison 3, validation against the floor.</em> Validation RMSE of 0.55 against an irreducible 0.35 means \(0.3025-0.1225=0.18\) of mean squared error is attributable to the procedure, so there is real room for improvement even after the noise is accounted for.</p>
+<p><em>What to do next.</em> The diagnosis is variance, so the repairs are: reduce flexibility (fewer features, lower degree, shallower trees), add a penalty and choose its strength by cross-validation, average over resamples, or obtain more data. What would <em>not</em> help is adding features or interactions, which is the repair for the opposite problem. The sense in which both failures are present at once is that the model is over-flexible for the sample (variance) while still leaving 0.18 of reducible error on the table (bias that a better-chosen model class might remove) &mdash; and the way to separate those is to fit the ladder of model classes and read the validation curve, rather than to reason about the single fitted model in front of you.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-machine-learning" data-subject="machine-learning">
+<script type="application/json">
+{
+  "id": "y2-machine-learning-l01-check",
+  "title": "Confidence check: the learning problem and the bias-variance trade-off",
+  "questions": [
+    { "type": "numeric",
+      "q": "Three training points at \\(x=-1,0,1\\), true \\(f(x)=x^{2}\\), noise variance \\(\\sigma^{2}=0.25\\). A constant model predicts \\(\\bar Y\\). Compute its expected squared error at \\(x_0=1\\) against a fresh observation, to 4 decimal places.",
+      "answer": 0.4444, "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "Bias: \\(E[\\bar Y]=\\tfrac13(1+0+1)=\\tfrac23\\) and \\(f(1)=1\\), so the bias is \\(-\\tfrac13\\) and the squared bias is \\(1/9=0.111111\\). Variance: \\(\\bar Y\\) has weights \\(\\tfrac13\\) each, so \\(\\operatorname{Var}=\\sigma^{2}\\sum w_i^{2}=0.25/3=0.083333\\). Adding the irreducible \\(\\sigma^{2}=0.25\\) gives \\(0.25+0.111111+0.083333=0.444444\\). Answering 0.1944 omits the irreducible noise; answering 0.5 is the interpolating quadratic's error, which this biased model beats." },
+    { "type": "mc",
+      "q": "Which statement about the identity \\(E[(Y_0-\\hat f(x_0))^{2}]=\\sigma^{2}+\\operatorname{Bias}^{2}+\\operatorname{Var}\\) is correct?",
+      "choices": ["It is exact for any predictor, and needs only that the fresh noise is independent of the training set with mean zero and finite variance",
+                  "It requires the errors to be normally distributed",
+                  "It requires \\(\\hat f\\) to be unbiased, otherwise the cross terms survive",
+                  "It requires the model class to contain the true function"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "conditions-ignored"],
+      "explain": "The derivation uses independence of \\(\\varepsilon_0\\) from the training set to kill the first cross term and the definition \\(\\bar f=E_{\\mathcal D}[\\hat f]\\) to kill the second. Normality plays no part; unbiasedness is not needed and is precisely what the squared-bias term measures; and correct specification is not needed either, which is why the identity applies to a constant fitted to a quadratic truth." },
+    { "type": "numeric",
+      "q": "A least-squares model with \\(p=13\\) parameters is fitted to \\(n=30\\) observations with \\(\\sigma^{2}=0.1225\\). Using \\(\\frac1n\\sum_i\\operatorname{Var}(\\hat f(x_i))=p\\sigma^{2}/n\\), compute the average variance of the fitted values, to 4 decimal places.",
+      "answer": 0.0531, "tolerance": 0.0005,
+      "pattern": "algebra-slip",
+      "explain": "\\(p\\sigma^{2}/n=13\\times0.1225/30=1.5925/30=0.053083\\). The result follows from \\(\\operatorname{Var}(\\hat{\\mathbf y})=\\sigma^{2}H\\) with \\(H\\) idempotent and symmetric, so the diagonal sums to \\(\\sigma^{2}\\operatorname{tr}(H)=\\sigma^{2}p\\). Each parameter costs \\(\\sigma^{2}/n=0.004083\\) of variance whether or not it removes any bias, which is why the expected in-sample optimism of training error is \\(2p\\sigma^{2}/n=0.106167\\)." },
+    { "type": "mc",
+      "q": "Polynomials of degree 0 to 12 are fitted to 30 noisy points from \\(f(x)=\\sin(2\\pi x)\\) with \\(\\sigma=0.35\\). Training RMSE falls from 0.7445 to 0.2279 and test RMSE runs 0.7958, 0.5910, 0.6123, 0.3641, ..., 6.7671. What is the correct reading?",
+      "choices": ["Training error must fall with degree because a richer class contains the poorer one, so only the U-shaped test curve identifies the right flexibility — here degree 3",
+                  "The degree-12 model is best, because it has the lowest training error",
+                  "The rise in test error at high degree shows the noise level was underestimated",
+                  "Test error would also fall monotonically with a larger test set"],
+      "answer": 0,
+      "patterns": [null, "data-leakage", "conditions-ignored", "notation-misread"],
+      "explain": "A degree-\\(d\\) polynomial can reproduce any degree-\\((d-1)\\) fit, so the minimised training sum of squares cannot rise: training error is monotone by construction and carries no information about generalisation. The test curve is U-shaped and minimised at degree 3 (0.3641, against a noise floor of 0.35). The blow-up at degree 12 is a variance failure — the largest fitted coefficient reaches \\(2.6\\times10^{8}\\) — not a mis-estimated noise level, and a larger test set would estimate the same U-shape more precisely rather than remove it." },
+    { "type": "mc",
+      "q": "Which practice makes a reported error estimate optimistic?",
+      "choices": ["Fitting the imputation model and the scaler on the training fold only, inside each cross-validation fold",
+                  "Selecting the 20 most correlated predictors using the whole dataset, then cross-validating a model built on those 20",
+                  "Splitting a time series chronologically rather than at random",
+                  "Reporting the test error together with the size of the test set"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "conditions-ignored", "notation-misread"],
+      "explain": "Screening predictors on the whole dataset lets every fold's validation rows influence which variables the model is allowed to use, so the folds are no longer out-of-sample with respect to the full procedure. On data with no signal at all, this practice produces a cross-validated mean squared error of 0.3597 against a true error of 0.7660 — see lesson 2. The other three options are correct hygiene: transformations learned inside the fold, a chronological split that prevents look-ahead, and an error reported with the sample size that determines its own precision." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Supervised learning is the problem of choosing a function to minimise expected loss on data you have not seen. For squared loss the best possible function is the conditional mean \(E[Y\mid X=x]\) &mdash; that falls out of adding and subtracting the conditional mean and noticing the cross term is zero &mdash; so every regression method is an attempt to estimate that one object, and the risk of the perfect predictor is the noise variance, which is a floor nothing beats. The error of any actual predictor at a point splits exactly into three pieces: irreducible noise, squared bias and variance. The proof takes two lines: split off the fresh noise, whose cross term dies because it is independent of the training sample, then split what remains around the average fitted value, whose cross term dies by the definition of the average. Because the pieces add, a deliberately biased model can win, and I would give a concrete case: three points at \(-1,0,1\) with truth \(x^{2}\) and noise variance 0.25, where the constant model has squared bias one ninth and variance one twelfth for a total of 0.444, while the correctly specified quadratic has zero bias, variance 0.25 and a total of 0.5. The biased model wins because with three observations the flexible one is unstable. The same design shows that a parameter that cannot reduce bias still costs: the straight line has identical bias to the constant and double the variance. In general each fitted parameter costs \(\sigma^{2}/n\), from the trace of the hat matrix, which is why training error is optimistic by \(2p\sigma^{2}/n\) and why you never choose a model on the data that fitted it. Practically, I diagnose with two numbers: if training and validation error are both high the problem is bias and I add flexibility; if training is low and validation is high the problem is variance and I add a penalty or data. And in economics the trade-off almost always bites on the variance side, because \(n\) is in the hundreds and the noise floor is enormous."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.statlearning.com/" target="_blank" rel="noopener">An Introduction to Statistical Learning (ISLP)</a> &mdash; free PDF; chapter 2 covers exactly this material with the same U-shaped curves, and its exercises are the natural next practice.</li>
+<li><a href="https://hastie.su.domains/ElemStatLearn/" target="_blank" rel="noopener">The Elements of Statistical Learning</a> &mdash; free PDF; chapter 7 gives the decomposition in full generality, the optimism of training error, and the effective-degrees-of-freedom argument behind \(p\sigma^{2}/n\).</li>
+<li><a href="https://statquest.org/" target="_blank" rel="noopener">StatQuest</a> &mdash; short videos on bias and variance and on cross-validation, useful for a first pass before the algebra.</li>
+<li><a href="https://scikit-learn.org/stable/" target="_blank" rel="noopener">scikit-learn user guide</a> &mdash; its model-selection and validation-curve sections implement the experiments above with library tools.</li>
+<li><a href="https://mml-book.github.io/" target="_blank" rel="noopener">Mathematics for Machine Learning</a> &mdash; free book; the linear-algebra and probability chapters supply the trace and projection facts used in the parameter-cost proof.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#inflation-forecasting">inflation forecasting</a> project is this lesson applied end to end: a short, noisy, non-stationary series, a naive benchmark that is hard to beat, and a chronological split that makes the evaluation honest. The <a href="../../../projects.html#credit-risk">credit-risk scorecard</a> project supplies the classification counterpart taken up in <a href="lesson-03-classification-metrics.html">lesson 3</a>, and the <a href="../../../projects.html#strategy-backtest">strategy backtest</a> is the setting where the leakage failures listed above are most expensive and least visible.</p>
+
+<h2>Next action</h2>
+<p>Continue to <a href="lesson-02-penalised-regression-cv.html">lesson 2, penalised regression and cross-validation</a>, which turns the trade-off derived here into a dial you can set, and replaces the single validation split with \(K\)-fold cross-validation. This is the module's first lesson, so the material it builds on sits in <a href="../../foundation-companion/statistical-inference/lesson-02-estimators-properties.html">Statistical inference lesson 2</a> and <a href="../../year-1/probability-and-statistics/lesson-06-correlation-to-regression.html">Probability and Statistics lesson 6</a>. The <a href="../machine-learning.html">module hub</a> holds the topic checklist, the formula sheet, the problem set and the module quizzes. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>statistics</strong> and <strong>data-analysis</strong> blocks.</p>
+
+<p><button class="btn" data-lesson-complete="y2-machine-learning-l01">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>
