@@ -546,3 +546,7 @@ or a broken derivation.** See `docs/open-defects.md`.
 
 ## Status
 **The platform is READY FOR NORMAL LEARNING USE.** No Stage C is proposed or needed.
+
+## Final Stage B checkpoint
+`d0d7253` Stage B baseline -> **`f6c9226` Stage B complete**.
+Local only; zero remotes; nothing pushed, published or deployed.

@@ -320,4 +320,4 @@ Nothing in that list is a reason to delay starting.
 **Stage B is complete. No Stage C is proposed, and no further audit, redesign or
 expansion phase is recommended or needed.**
 
-Final checkpoint: recorded in `docs/RESUME_STATE.md`.
+Final checkpoint: **`f6c9226`** (local; zero remotes).
