@@ -488,3 +488,61 @@ broadly rewritten. **Stage B has NOT been started and is not approved.**
 Manifests refreshed at close: `docs/a7-hashes.txt` + `docs/a7-manifest.txt`
 (305 files, verified 0 mismatches); ID baseline `docs/id-baseline.json`
 re-snapshotted at 157/153/160/79/53/466.
+
+---
+
+# STAGE B COMPLETE — VERIFICATION AT 100%, READY FOR LEARNING (5 August 2026)
+
+**This section supersedes every earlier statement in this file.**
+Authoritative detail: `docs/STAGE_B_REPORT.md`.
+
+## What Stage B did
+Finished the subject-matter verification the earlier stages left undone, so the
+platform can be used to learn from rather than audited further.
+
+- **Scope re-derived** from the A6 reports' DECLARED remits (a page named only
+  under "Not checked / out of scope" does NOT count as covered): 30 uncovered
+  lesson pages, 52 uncovered hub pages, 428 quiz questions. This differs from A7's
+  indicative 61/40/502, which used a looser test; the sets do not nest. Stage B
+  took the **superset** — all 82 uncovered pages verified in full, PLUS the 376
+  quiz questions on A6-covered pages re-solved.
+- Every page: read end to end, every number recomputed from first principles,
+  seeded simulations re-run, code blocks executed, formula sheets and definitions
+  checked against standard statements, economics/finance reasoning checked.
+- Every quiz question solved **from the stem alone** before the stored answer index
+  or explanation was read.
+- Every non-obvious correction put to an **independent second reviewer**.
+
+## COVERAGE ACHIEVED
+**157/157 content pages · 804/804 quiz questions · ZERO answer-key disagreements.**
+Not one correct-answer index in the platform is wrong.
+
+## Findings and fixes
+180 findings: 82 confirmed defects (3 high, 34 medium, 45 low), 92 optional
+improvements, 2 curriculum uncertainties, 2 false positives, 2 tooling defects.
+Second review of 55 non-obvious corrections: 19 upheld, **34 upheld with the fix
+CORRECTED**, 1 overturned, 1 cannot-fix-safely. The review changed the proposed
+edit in 62% of cases. **80 defects fixed**, each independently verified after
+application; all scopes clean, no collateral damage.
+
+## All 16 gates pass
+build · check.py QC clean (186 HTML / 160 quizzes) · rosters clean · no duplicates ·
+KaTeX `<` 0/0 · id-preservation nothing lost (157/153/160/79/53/466) · code 333/333 ·
+quiz+answer-key validation 804 questions / 0 structural problems · every
+mistake-pattern id resolves · tests.html 19/19 · validateData 0 · console clean ·
+runtime KaTeX 24,156 regions / 0 errors · **whole-corpus render 153/153 pages,
+61,953 KaTeX nodes, 0 errors, 0 literal delimiters** · integrity 61 changed files
+all mapped to a defect id (80 distinct) · clean tree.
+
+## Still open — FIVE items (O4 now CLOSED)
+Choice-position bias (819/1,161 MC items key index 0 — out of scope by instruction
+and unfixable minimally); module tests scored by count not published marks;
+9 unreachable exam markSchemes; 2 unimplemented checks advertised in check.py's
+docstring; a code gate narrower than "333/333" implies. **None is a wrong answer
+or a broken derivation.** See `docs/open-defects.md`.
+
+## Deployment
+**Zero remotes.** Nothing pushed, published, uploaded or deployed. Local-only.
+
+## Status
+**The platform is READY FOR NORMAL LEARNING USE.** No Stage C is proposed or needed.

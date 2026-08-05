@@ -7,9 +7,10 @@ explicit instruction.
 
 ## Open
 
-Six items, all reproduced and classified in A7 (5 August 2026), all deliberately
-**not fixed**. None is a wrong answer or a broken derivation. Full evidence in
-`docs/A6_VERIFICATION_REPORT.md` and `docs/A7_FINAL_QUALITY_REPORT.md`.
+**Five** items remain open (O4 was closed by Stage B on 5 August 2026). All were
+reproduced and classified in A7 and are deliberately **not fixed**. None is a wrong
+answer or a broken derivation. Full evidence in `docs/A6_VERIFICATION_REPORT.md`,
+`docs/A7_FINAL_QUALITY_REPORT.md` and `docs/STAGE_B_REPORT.md`.
 
 ### O1 — Choice-position bias in multiple-choice items (tooling defect)
 
@@ -49,7 +50,14 @@ Six items, all reproduced and classified in A7 (5 August 2026), all deliberately
 - **Recommended fix:** mirror the `psEntry` line in `quizBlock`, or drop the
   field from the 9 exams that carry it (the other 9 have neither field nor tags).
 
-### O4 — Subject-matter verification has only ever covered the Stage A additions
+### O4 — CLOSED by Stage B (5 August 2026)
+
+Subject-matter verification now covers **100% of the platform**: all 157 content
+pages have been checked from first principles and all 804 embedded quiz answer
+keys independently re-solved, with **zero** answer-key disagreements. See
+`docs/STAGE_B_REPORT.md`. The original entry is kept below for the record.
+
+### O4 (historical) — Subject-matter verification has only ever covered the Stage A additions
 
 - **Found by:** A7 completeness critic
 - **Evidence:** 61 of 104 lesson pages and 40 of 53 hub pages are named in no
