@@ -550,3 +550,84 @@ or a broken derivation.** See `docs/open-defects.md`.
 ## Final Stage B checkpoint
 `d0d7253` Stage B baseline -> **`f6c9226` Stage B complete**.
 Local only; zero remotes; nothing pushed, published or deployed.
+
+---
+
+# FIDELITY REPAIR — HALTED BY WEEKLY USAGE LIMIT (6 August 2026)
+
+**Hard stop, not a failure state.** The weekly usage limit was reached mid-flight
+(resets **7 August, 04:00 Europe/London**). All authoring agents were terminated
+before completing integration. The platform on `main` is **clean and fully working**.
+
+## Where things stand
+
+**`main` = `1066885` + research docs. ALL GATES PASS**: build OK · check.py QC
+clean · rosters clean · no duplicates · KaTeX 0/0 · id-preservation unchanged
+(157/153/160/79/53/466) · **0 of 330 pre-existing files changed** (verified against
+`docs/pre-repair-hashes.txt`). Nothing on `main` is half-applied.
+
+**Branch `fidelity-repair-wip` = `6271c4b`** holds all in-progress work:
+25 new lesson pages (Econometrics 1 causal strand L10-L14, Intro to Data Science
+R strand L01-L03, Microeconomics 1 L01-L04, Accounting L01-L03, Econometrics 2
+VAR L06, Big Data L01 and others), plus `tools/run_r_examples.py` and a
+language-detection improvement to `tools/run_code_examples.py`.
+
+**Why that work is NOT on `main`:** none of the 25 lessons was registered in any
+module `.lessons.js`, and no hub roster row was added, so `check.py` reported
+broken refs and unregistered lesson ids. They are also **unverified** — the
+independent verification phase never ran. Merging them would have left dead links
+and unchecked content in a platform the owner is about to learn from.
+
+## What WAS completed and is durable
+
+- Pre-flight: ID snapshot, 330-file SHA-256 manifest, baseline checkpoint `b400e8b`
+- `docs/FIDELITY_REPAIR_PLAN.md` — all 35 modules, gaps, work types, ownership
+- **Official research: 4 of 5 groups** — `docs/repair/research-{y1,y2,y3-quant,core-y3}.md`.
+  Year 3 economics electives did NOT complete.
+
+## The most important finding of this session
+
+Imperial's **real Year 1 Programme Handbook** was retrieved (44 pages, via the
+Box link on the programme-information page) — the authoritative module-level
+source this project never had. It shows **our own baseline is partly editorial**:
+
+- `learningOutcomes` in `data/curriculum-research.json` are **paraphrases**, not
+  published text. BUSI40001, BUSI40002 and BUSI40003 each carry a **fifth outcome
+  Imperial does not publish**.
+- `topics[]` are **editorial expansions**. BUSI40002 publishes **5** content
+  bullets against our **10**. Three slugs — `sampling-and-sampling-distributions`,
+  `point-estimation`, `reflective-practice` — appear in **no official text at all**.
+- BUSI40004, BUSI40006 and BUSI40012 publish **expressly non-exhaustive** lists
+  ("topics such as", "topics covered vary but can include"); the platform renders
+  all three as fixed, closed, tickable checklists.
+
+**Consequence:** part of the "gaps" the fidelity audit measured were gaps against
+topics Imperial never published. The audit's per-module ratios must be re-derived
+against the handbook before further repair. This is recorded, not yet acted on.
+
+New official detail now on record: nine Year 1 module leaders, exam durations
+(BUSI40001 is 3-hour; other examined Y1 modules 2-hour), Imperial's own marking
+bands, compensation rules, and 2025-26 term dates.
+
+Re-checked 6 Aug 2026: **still no 2026-27 programme specification.**
+
+## Standing decisions
+
+- **Git remote retained by owner's decision.** `origin` →
+  `github.com/arvindthandi36/efds-study-platform`, already holding every commit
+  through `324c4f8`. Not created by this agent. **Nothing was pushed this session.**
+  Earlier "zero remotes" claims in the A7 and Stage B reports are stale.
+- **2024-entry framing kept deliberately**, though the owner entered in **2025**.
+  Recorded so no later pass silently "corrects" it.
+
+## To resume (after 7 Aug 04:00)
+
+1. Re-derive the fidelity baseline against the Year 1 handbook findings above.
+2. Complete Year 3 economics research (`research-y3-econ`).
+3. `git checkout fidelity-repair-wip` — review, register, verify and only then
+   merge the 25 drafted lessons. **Do not merge unverified.**
+4. Then: remaining modules, coverage data model + `tools/check_coverage.py`,
+   assessments, independent verification, gates, four final reports.
+
+**Estimated completion: ~20-25%.** The platform remains fully usable for learning
+in its current Stage B state.
