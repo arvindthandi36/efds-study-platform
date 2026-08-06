@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Natural experiments and difference-in-differences — EFDS Companion</title>
+<meta name="description" content="What makes variation as good as random, the three naive comparisons and what each assumes, the two-by-two difference-in-differences estimator with its regression and graphical forms, parallel trends stated and tested, event-study specifications with pre-trends, why clustered standard errors are not optional (measured: 43.8% false rejections against a nominal 5%), triple differences, staggered adoption, and the full list of threats with their placebo tests.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-11-natural-experiments-did" data-page-title="Natural experiments and DiD" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Natural experiments and difference-in-differences</h1>
+<p class="lesson-meta">Econometrics 1 · Causal-inference strand · Lesson 2 of 7 · ~70 minutes</p>
+
+<div class="badge-row">
+  <span class="badge core">Official EFDS topic</span>
+  <span class="badge diff-intermediate">Intermediate</span>
+  <span class="badge">Econometrics</span>
+</div>
+
+<div class="box def">
+<div class="box-title">Provenance</div>
+<p>Module: <strong>Econometrics 1 (BUSI50002)</strong>. Official topic slugs served: <code>natural-experiments</code> (in full) and <code>difference-in-differences</code> (in full). Classification: <strong>official EFDS topic</strong>. This lesson carries the published learning outcomes "design an experimental approach to a concrete economics or finance question to establish causality" and "weigh the strengths and weaknesses of policy evaluation studies". It supersedes nothing: <a href="lesson-08-causality-preview.html">lesson 8</a>'s DiD sketch stays where it is, and this lesson adds the identification argument, the dynamic specification, the inference and the threats.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you should be able to: say what makes a source of variation "as good as random" and interrogate a claimed natural experiment for it; write down the three naive comparisons available in a before/after, treated/control setting and state the assumption each requires; compute the difference-in-differences estimator from a two-by-two table, from a regression with an interaction term, and from the difference of two cross-sectional gaps, and show the three agree exactly; state parallel trends formally, explain why it is untestable and what evidence makes it plausible; build and read an event-study specification, distinguish a pre-trend from noise, and produce a trend-adjusted estimate; explain why standard errors must be clustered at the level of treatment assignment and quantify what happens when they are not; extend the design to triple differences; recognise when staggered adoption breaks the two-way fixed-effects estimator; and choose between DiD and the alternatives on the structure of the variation rather than on habit.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> at the point where <a href="lesson-10-potential-outcomes-experiments.html">lesson 10</a>'s coin is unavailable and history has to supply one. The estimator itself is nothing new — an interaction coefficient from <a href="lesson-05-functional-form.html">lesson 5</a>, estimated by the OLS of <a href="lesson-02-simple-ols.html">lesson 2</a> — so all the work is in the identification argument and the inference. The clustering material connects forward to <a href="lesson-15-panel-data-fixed-effects.html">lesson 15</a>, where the same standard errors are derived in general, and to the serial-correlation problems of <a href="../econometrics-2/lesson-03-inference-under-dependence.html">Econometrics 2 lesson 3</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Most questions worth asking about policy cannot be randomised: minimum wages, tax reforms, banking regulation, lockdowns, tariffs, mergers, environmental rules. Difference-in-differences is the workhorse that lets those questions be answered at all, and it is the single most common design in applied economics and in the empirical finance literature. It is also the design most often applied badly, because the arithmetic is trivial and the assumption is invisible — which is precisely the combination that produces confident, published, wrong numbers.</p>
+<p>In quantitative finance the same structure appears as the event study: a regulatory change, an index inclusion, a merger announcement, a short-selling ban. The treated securities and a matched control set are followed across the event date, and the identifying claim is exactly parallel trends. In industry analytics it appears as the "geo experiment" or the staged rollout, where a feature launches in some markets before others and the analyst must decide whether the untouched markets are a fair counterfactual. The judgement this lesson trains — is that comparison group entitled to stand in for the missing counterfactual — is what separates an analyst from a calculator.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-10-potential-outcomes-experiments.html">Lesson 10: potential outcomes and experiments</a> — the decomposition and the estimands, used constantly here.</li>
+<li><a href="lesson-05-functional-form.html">Lesson 5: functional form</a> — dummies and interactions; the DiD estimator is one interaction coefficient.</li>
+<li><a href="lesson-06-heteroskedasticity.html">Lesson 6: heteroskedasticity and robust inference</a> — clustering is the same repair applied to a different failure.</li>
+<li><a href="lesson-08-causality-preview.html">Lesson 8: causality preview</a> — the intuitive version of the two-by-two table.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l11"></div>
+
+<h2>Intuitive explanation</h2>
+<p>You want to know what a policy did, and nobody randomised it. But the world sometimes randomises for you — imperfectly, incidentally, and only if you can argue the case. A policy applies on one side of a border and not the other. A rule uses a date of birth. A lottery allocates places, visas, or draft numbers. A hurricane closes some ports and not others. In each case some units were exposed to a change for reasons that plausibly have nothing to do with the outcome you care about, and that is the whole idea of a <em>natural experiment</em>: the variation was not designed, but it behaves as if it had been.</p>
+<p>The word "plausibly" is doing the work, and it is where the argument lives. If a state raised its minimum wage precisely because its labour market was already deteriorating, the variation is not as-if-random and the comparison with a neighbouring state is contaminated at the root. The first question to ask of any natural experiment, before any estimation, is: <em>why did this unit get treated and that one not?</em> If the honest answer involves the outcome, the design is dead.</p>
+<p>Given as-if-random exposure, the estimator is a subtraction performed twice. Comparing the treated group before and after would blame the policy for everything else that happened in the meantime — a recession, a season, a trend. Comparing treated with untreated after the policy would blame the policy for permanent differences between the two groups. Neither works alone. Difference-in-differences uses each comparison to fix the other: take the treated group's change over time, which contains the effect <em>plus</em> whatever was going on anyway, then subtract the control group's change over the same period, which contains whatever was going on anyway and nothing else. What is left is the effect — provided that "whatever was going on anyway" really was the same for both groups. That proviso is the parallel-trends assumption, and it is the only thing standing between the arithmetic and a causal claim.</p>
+<p>The reason parallel trends cannot simply be tested is that it is a statement about a period in which the treated group was treated: it says what <em>would have</em> happened to them. Nothing observed after the policy speaks to it. What can be examined is the period before, where both groups were untreated and their trends are observable. Similar pre-trends do not prove parallel counterfactual trends, but divergent pre-trends more or less refute them, which makes the check worth doing and worth reporting whichever way it comes out.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Setting.</strong> Units \(i\) belong to a treated group (\(\text{Treat}_i=1\)) or a control group (\(\text{Treat}_i=0\)), and are observed in a pre-period (\(\text{Post}_t=0\)) and a post-period (\(\text{Post}_t=1\)). Treatment status is \(D_{it}=\text{Treat}_i\times\text{Post}_t\).</p>
+<p><strong>The estimator.</strong></p>
+$$\hat\delta_{\text{DiD}}=\bigl(\bar Y_{T,\text{post}}-\bar Y_{T,\text{pre}}\bigr)-\bigl(\bar Y_{C,\text{post}}-\bar Y_{C,\text{pre}}\bigr).$$
+<p><strong>The regression form.</strong> For unit-period observations,</p>
+$$Y_{it}=\beta_0+\beta_1\text{Treat}_i+\beta_2\text{Post}_t+\delta\,(\text{Treat}_i\times\text{Post}_t)+u_{it},$$
+<p>where \(\beta_0\) is the control pre-period mean, \(\beta_1\) the permanent gap between groups, \(\beta_2\) the common time change, and \(\hat\delta=\hat\delta_{\text{DiD}}\) exactly.</p>
+<p><strong>Parallel trends (the identifying assumption).</strong> In potential-outcomes notation, with \(Y^0\) the untreated potential outcome,</p>
+$$E[Y^0_{\text{post}}-Y^0_{\text{pre}}\mid \text{Treat}=1]=E[Y^0_{\text{post}}-Y^0_{\text{pre}}\mid \text{Treat}=0].$$
+<p>Absent the policy, both groups' outcomes would have moved by the same amount. Nothing is assumed about <em>levels</em>: the groups may differ permanently, which is what \(\beta_1\) absorbs.</p>
+<p><strong>What DiD identifies.</strong> Under parallel trends and no anticipation, \(\hat\delta\) is unbiased for the <em>average treatment effect on the treated</em> in the post period, \(\text{ATT}=E[Y^1-Y^0\mid\text{Treat}=1,\text{Post}=1]\) — not the ATE. Nothing here speaks to what the policy would have done to the control group.</p>
+<p><strong>No anticipation.</strong> \(Y_{it}=Y^0_{it}\) for treated units in the pre-period: they did not change behaviour in advance because the policy was coming. If they did, the pre-period is contaminated and the estimate is biased towards zero (or beyond it).</p>
+<p><strong>Event-study (dynamic) specification.</strong> With periods indexed relative to the treatment date \(k=t-t^*\), and \(k=-1\) omitted as the reference,</p>
+$$Y_{it}=\alpha_i+\lambda_t+\sum_{k\neq-1}\delta_k\,\mathbb{1}\{t-t^*_i=k\}\times\text{Treat}_i+u_{it}.$$
+<p>The \(\delta_k\) for \(k&lt;-1\) are pre-trend coefficients, expected to be zero; those for \(k\geq0\) trace the effect over time.</p>
+<p><strong>Triple differences (DDD).</strong> When the treated group contains a sub-group the policy could not affect, subtract a second DiD computed on that sub-group. This allows group-specific trends, provided they are common across the two sub-groups.</p>
+</div>
+
+<h2>The three comparisons, and what each assumes</h2>
+<p>Given a two-by-two table there are three subtractions available, and it is worth seeing all three fail before seeing the fourth succeed.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Comparison</th><th>Formula</th><th>Assumption required</th><th>Fails when</th></tr></thead>
+<tbody>
+<tr><td>Before–after, treated only</td><td>\(\bar Y_{T,\text{post}}-\bar Y_{T,\text{pre}}\)</td><td>nothing else changed over time</td><td>any trend, cycle, season or common shock</td></tr>
+<tr><td>Cross-section, post only</td><td>\(\bar Y_{T,\text{post}}-\bar Y_{C,\text{post}}\)</td><td>the groups were identical to begin with</td><td>any permanent difference between the groups</td></tr>
+<tr><td>Cross-section, pre only</td><td>\(\bar Y_{T,\text{pre}}-\bar Y_{C,\text{pre}}\)</td><td>—</td><td>measures the permanent gap, contains no effect at all</td></tr>
+<tr><td><strong>Difference-in-differences</strong></td><td>\((\bar Y_{T,\text{post}}-\bar Y_{T,\text{pre}})-(\bar Y_{C,\text{post}}-\bar Y_{C,\text{pre}})\)</td><td>parallel trends</td><td>the groups were on different paths anyway</td></tr>
+</tbody>
+</table>
+</div>
+<p>The pattern is worth naming: each single difference removes one nuisance and leaves the other. Differencing twice removes both — a permanent level gap and a common time effect — at the price of an assumption about the <em>interaction</em> of group and time, which is exactly the thing the estimator cannot see.</p>
+
+<h2>Central worked example — a congestion charge, four numbers</h2>
+<p>A city introduces a congestion charge in its central zone at the start of 2021. The outcome is average quarterly revenue per retail unit, in £000. A comparable city with no charge serves as the control. The figures are constructed so every step can be checked by hand.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>2020 (pre)</th><th>2021 (post)</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td>Charging city (treated)</td><td>128.0</td><td>134.0</td><td>+6.0</td></tr>
+<tr><td>Comparison city (control)</td><td>116.0</td><td>125.0</td><td>+9.0</td></tr>
+<tr><td><strong>Gap (treated − control)</strong></td><td>12.0</td><td>9.0</td><td><strong>−3.0</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>(a) Compute the DiD estimate three ways. (b) Write down the regression and give all four coefficients. (c) Interpret the result and state what the naive comparisons would have concluded. (d) State the identifying assumption in the language of this application, and give one concrete threat.</strong></p>
+<p><em>(a) Three routes, one number.</em> By rows (change of changes): \((134.0-128.0)-(125.0-116.0)=6.0-9.0=-3.0\). By columns (change of gaps): \((134.0-125.0)-(128.0-116.0)=9.0-12.0=-3.0\). By the four cells directly: \(134.0-128.0-125.0+116.0=-3.0\). The estimator is symmetric in the two differencing orders because it is a second difference of a two-by-two table — a fact worth knowing, because it means "which difference first" is never a real question.</p>
+<p><em>(b) The regression.</em> With \(\text{Treat}\) marking the charging city and \(\text{Post}\) marking 2021, the four coefficients are read straight off the table:</p>
+$$\hat\beta_0=116.0\ (\text{control, pre}),\quad \hat\beta_1=128.0-116.0=12.0,\quad \hat\beta_2=125.0-116.0=9.0,\quad \hat\delta=-3.0 .$$
+<p>Fitted values reproduce the table: control post \(=116+9=125\) ✓; treated pre \(=116+12=128\) ✓; treated post \(=116+12+9-3=134\) ✓. The interaction is the only coefficient with a causal interpretation; \(\beta_1\) is a permanent difference between two cities and \(\beta_2\) is whatever happened to retail everywhere.</p>
+<p><em>(c) Interpretation.</em> The charge reduced revenue per retail unit by £3,000 per quarter relative to what it would have been — a fall <em>relative to trend</em>, not an absolute fall, since the charging city's revenue actually rose by £6,000. That distinction is the most common misreading of a DiD result in practice. Note what the naive comparisons would have said: before–after on the treated city gives \(+6.0\) and would have declared the charge a success; the post-period cross-section gives \(+9.0\) and would have credited the charge with a gap that predates it by construction (the pre-period gap was \(+12.0\)).</p>
+<p><em>(d) The assumption and a threat.</em> Parallel trends here says: absent the charge, retail revenue in the charging city would have grown by the same £9,000 per unit as in the comparison city. A concrete threat: the charging city introduced the scheme because its centre was already congested and declining, so its retail trend was worse than the comparison city's for reasons unrelated to the charge — which would make \(-3.0\) an overstatement of the damage. A second: shoppers displaced by the charge may have moved to the comparison city, inflating the control's growth and again overstating the effect. Both are testable in part, the first with pre-period data and the second by using a third, distant city as control.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>The same city's data are re-examined and the 2020 control figure is found to be a typo: it should be 120.0, not 116.0. (a) Recompute the DiD estimate. (b) Which of the four regression coefficients change, and to what? (c) Explain in one sentence why a single number in the control group's <em>pre</em>-period moves the estimate at all, given that the policy applied to the other city in the other period.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \((134.0-128.0)-(125.0-120.0)=6.0-5.0=+1.0\). The sign flips: the charge now appears to have <em>raised</em> revenue relative to trend.</p>
+<p>(b) \(\hat\beta_0=120.0\), \(\hat\beta_1=128-120=8.0\), \(\hat\beta_2=125-120=5.0\), \(\hat\delta=+1.0\). All four change, since all four are functions of the same cell.</p>
+<p>(c) Because the control group's pre-period mean is the estimate of what the common time change was: the control's growth is the counterfactual trend imposed on the treated group, so any error in it transfers one-for-one into the estimated effect. This is why DiD results are so sensitive to control-group choice and to data errors in cells that feel peripheral — and why reporting the four cell means, not just \(\hat\delta\), is good practice.</p>
+</div></details>
+</div>
+
+<h2>The regression identity on real data</h2>
+<p>The identity between the four cell means and the interaction coefficient holds exactly on individual-level data with unequal cell sizes and arbitrary noise, provided the regression contains exactly the constant, the two main effects and the interaction. The block below builds four cells of very different sizes and checks it.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(11)
+
+# four cells with DIFFERENT sample sizes and different noise, built to have
+# population cell means 116, 125, 128, 134 (control pre/post, treated pre/post)
+cells = {(0, 0): (116.0, 140), (0, 1): (125.0, 90), (1, 0): (128.0, 60), (1, 1): (134.0, 210)}
+rows = []
+for (treat, post), (mu, n) in cells.items():
+    y = mu + rng.normal(0, 8, n)
+    rows.append(np.column_stack([np.full(n, treat), np.full(n, post), y]))
+d = np.vstack(rows)
+treat, post, y = d[:, 0], d[:, 1], d[:, 2]
+
+m = {(a, b): y[(treat == a) &amp; (post == b)].mean() for a in (0, 1) for b in (0, 1)}
+did_means = (m[(1, 1)] - m[(1, 0)]) - (m[(0, 1)] - m[(0, 0)])
+
+X = np.column_stack([np.ones(len(y)), treat, post, treat * post])
+b = np.linalg.lstsq(X, y, rcond=None)[0]
+
+print("cell means: control pre %.4f  post %.4f" % (m[(0, 0)], m[(0, 1)]))
+print("            treated pre %.4f  post %.4f" % (m[(1, 0)], m[(1, 1)]))
+print("DiD from the four means      : %.6f" % did_means)
+print("interaction coefficient      : %.6f" % b[3])
+print("intercept / Treat / Post     : %.4f / %.4f / %.4f" % (b[0], b[1], b[2]))
+print("identical to %.0e            : %s" % (1e-10, abs(did_means - b[3]) &lt; 1e-10))</code></pre>
+<pre class="expected-output">cell means: control pre 116.3731  post 124.3773
+            treated pre 129.3975  post 134.2134
+DiD from the four means      : -3.188270
+interaction coefficient      : -3.188270
+intercept / Treat / Post     : 116.3731 / 13.0244 / 8.0042
+identical to 1e-10            : True</pre>
+<p>The estimate is \(-3.1883\) rather than the population \(-3.0\) because each cell mean carries sampling noise; the identity between the two computations, however, is exact. The practical value of the regression form is not the number but everything it makes easy: robust and clustered standard errors, covariates, unit and time fixed effects for more than two groups or periods, and the dynamic specification below.</p>
+
+<h2>Worked example 2 — an event study, and a pre-trend that changes the answer</h2>
+<p>A regional employment subsidy begins in 2020. Seven years of data are available for a treated region and a control region; the outcome is the employment rate in percentage points. Two versions of the treated region's history are shown: the second differs only in the pre-period.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Year</th><th>2016</th><th>2017</th><th>2018</th><th>2019</th><th>2020</th><th>2021</th><th>2022</th></tr></thead>
+<tbody>
+<tr><td>Treated (version A)</td><td>40.0</td><td>41.5</td><td>43.0</td><td>44.5</td><td>47.0</td><td>49.5</td><td>51.0</td></tr>
+<tr><td>Treated (version B)</td><td>38.5</td><td>40.5</td><td>42.5</td><td>44.5</td><td>47.0</td><td>49.5</td><td>51.0</td></tr>
+<tr><td>Control</td><td>30.0</td><td>31.5</td><td>33.0</td><td>34.5</td><td>35.0</td><td>36.0</td><td>36.5</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>(a) For version A, compute the gap in each year and the event-study coefficients relative to 2019. (b) Compute the simple two-by-two DiD using 2019 and 2020 only, and reconcile it with the event study. (c) Repeat the gap calculation for version B and state what the pre-period coefficients say. (d) Produce a trend-adjusted estimate for version B and explain what extra assumption it requires.</strong></p>
+<p><em>(a) Version A.</em> Gaps (treated − control) by year:</p>
+$$10.0,\;10.0,\;10.0,\;10.0,\;12.0,\;13.5,\;14.5 .$$
+<p>Normalising to the last pre-treatment year, 2019, by subtracting its gap of \(10.0\):</p>
+$$\hat\delta_{-3}=0,\quad\hat\delta_{-2}=0,\quad\hat\delta_{-1}=0\ (\text{reference}),\quad\hat\delta_{0}=2.0,\quad\hat\delta_{+1}=3.5,\quad\hat\delta_{+2}=4.5 .$$
+<p>Read it as a picture: four flat years, then a jump that grows. Flat pre-period coefficients are the visual evidence for parallel trends; a growing post-period path says the subsidy took time to bite, which is substantively important and is invisible in a single averaged estimate. The average post-treatment effect is \((2.0+3.5+4.5)/3=3.3333\) percentage points.</p>
+<p><em>(b) The two-by-two.</em> Using only 2019 and 2020: \((47.0-44.5)-(35.0-34.5)=2.5-0.5=2.0\), exactly \(\hat\delta_0\). The two-by-two is the event study evaluated at one post-period, with the immediately preceding year as the reference — which is why it understates a policy whose effect builds, and why the choice of post-period is a substantive decision rather than a technicality.</p>
+<p><em>(c) Version B.</em> Gaps: \(8.5,\;9.0,\;9.5,\;10.0,\;12.0,\;13.5,\;14.5\), so relative to 2019:</p>
+$$\hat\delta_{-3}=-1.5,\quad\hat\delta_{-2}=-1.0,\quad\hat\delta_{-1}=-0.5\ \text{(2018)},\quad\hat\delta_{2019}=0,\quad\hat\delta_{0}=2.0,\quad\hat\delta_{+1}=3.5,\quad\hat\delta_{+2}=4.5 .$$
+<p>The pre-period coefficients are not zero: they march upwards at exactly \(0.5\) points a year. The treated region was converging on the control before the subsidy existed. Parallel trends is refuted for this sample, and the post-period coefficients are contaminated by whatever was driving that convergence.</p>
+<p><em>(d) Trend adjustment.</em> Fit a line to the four pre-period gaps — here exactly \(\text{gap}=8.5+0.5k\) for \(k=0,\dots,3\) — and extrapolate it through the post period: counterfactual gaps of \(10.5\) (2020), \(11.0\) (2021), \(11.5\) (2022). Subtracting from the actual gaps:</p>
+$$2020:\;12.0-10.5=1.5,\qquad 2021:\;13.5-11.0=2.5,\qquad 2022:\;14.5-11.5=3.0 .$$
+<p>Each estimate falls by \(0.5\), \(1.0\) and \(1.5\) respectively — that is, the unadjusted numbers were crediting the subsidy with three years of a pre-existing convergence. The extra assumption is strong and should be stated: that the pre-period linear trend in the gap would have <em>continued unchanged</em> through the post period. That is not implied by anything in the data, it is sensitive to the functional form chosen for the trend, and with only four pre-periods it is estimated from very little. A trend-adjusted DiD is a repair to report alongside the unadjusted number with the assumption spelled out, never a silent substitution.</p>
+
+<h2>Inference: why clustering is not optional</h2>
+<p>DiD data have two features that break the usual standard errors at once. Observations within a group are correlated — two firms in the same city share shocks — and observations within a unit are correlated over time, often strongly, because economic series are persistent. Treatment is assigned at the group level and typically persists for many periods, so the treatment dummy is almost constant within a cluster, which is exactly the configuration in which ignoring the correlation is most damaging.</p>
+<p>The cluster-robust variance estimator for a coefficient vector \(\hat\beta\) with clusters \(g=1,\dots,G\) is</p>
+$$\widehat{\operatorname{Var}}(\hat\beta)=(X'X)^{-1}\Bigl(\sum_{g=1}^{G}X_g'\hat u_g\hat u_g'X_g\Bigr)(X'X)^{-1}\times c,\qquad c=\frac{G}{G-1}\cdot\frac{n-1}{n-k},$$
+<p>which allows arbitrary correlation <em>within</em> each cluster and assumes independence <em>across</em> clusters. The relevant cluster is the level at which treatment varies — the state, the city, the school — not the level at which data happen to be recorded.</p>
+<p>The size of the problem is a measurable quantity rather than a matter of opinion. The simulation below generates 500 placebo panels in which <strong>no policy has any effect at all</strong>, assigns a fake policy to half the states at a random date, and estimates a two-way fixed-effects DiD each time. A correctly sized 5% test should reject in about 5% of runs.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(2026)
+
+N_STATES, N_YEARS, REPS = 50, 20, 500
+RHO = 0.8                       # serial correlation in the state-level shock
+
+def twoway_did(y, D):
+    """Two-way fixed-effects DiD by double de-meaning; returns the estimate,
+    the iid standard error and the state-clustered standard error."""
+    def dm(a):
+        return a - a.mean(1, keepdims=True) - a.mean(0, keepdims=True) + a.mean()
+    yt, Dt = dm(y).ravel(), dm(D).ravel()
+    b   = (Dt @ yt) / (Dt @ Dt)
+    e   = yt - b * Dt
+    n   = y.size
+    k   = 1 + (N_STATES - 1) + (N_YEARS - 1)          # slope + absorbed dummies
+    s2  = (e @ e) / (n - k)
+    se_iid = np.sqrt(s2 / (Dt @ Dt))
+    E = e.reshape(y.shape); X = Dt.reshape(y.shape)   # cluster by state = by row
+    meat = ((X * E).sum(1) ** 2).sum()
+    G = N_STATES
+    adj = (G / (G - 1)) * ((n - 1) / (n - k))
+    se_cl = np.sqrt(adj * meat) / (Dt @ Dt)
+    return b, se_iid, se_cl
+
+rej_iid = rej_cl = 0
+for r in range(REPS):
+    # placebo data: NO treatment effect anywhere
+    state_fe = rng.normal(0, 1, (N_STATES, 1))
+    year_fe  = rng.normal(0, 1, (1, N_YEARS))
+    eps = np.empty((N_STATES, N_YEARS))
+    eps[:, 0] = rng.normal(0, 1, N_STATES)
+    for t in range(1, N_YEARS):                        # AR(1) shocks within state
+        eps[:, t] = RHO * eps[:, t-1] + rng.normal(0, np.sqrt(1 - RHO**2), N_STATES)
+    y = state_fe + year_fe + eps                       # true effect = 0
+
+    treated = rng.permutation(N_STATES)[:N_STATES // 2]
+    start   = rng.integers(5, N_YEARS - 4)             # one common, random policy date
+    D = np.zeros((N_STATES, N_YEARS))
+    D[treated, start:] = 1.0
+
+    b, se_i, se_c = twoway_did(y, D)
+    rej_iid += abs(b / se_i) &gt; 1.96
+    rej_cl  += abs(b / se_c) &gt; 1.96
+
+print(f"{REPS} placebo experiments, {N_STATES} states x {N_YEARS} years, AR(1) rho = {RHO}")
+print(f"true effect                              : 0")
+print(f"rejection rate, iid standard errors      : {100*rej_iid/REPS:5.1f}%   (nominal 5%)")
+print(f"rejection rate, clustered by state       : {100*rej_cl/REPS:5.1f}%   (nominal 5%)")</code></pre>
+<pre class="expected-output">500 placebo experiments, 50 states x 20 years, AR(1) rho = 0.8
+true effect                              : 0
+rejection rate, iid standard errors      :  43.8%   (nominal 5%)
+rejection rate, clustered by state       :   5.6%   (nominal 5%)</pre>
+<p>Ordinary standard errors reject a true null of no effect in \(43.8\%\) of samples — a test advertised as 5% that is wrong nearly nine times more often than claimed. This is the Bertrand–Duflo–Mullainathan result, and it is the reason a DiD paper without clustered standard errors is not taken seriously. Clustering by state restores \(5.6\%\), which is within simulation noise of 5% (the standard error of a proportion estimated from 500 draws is about \(\sqrt{0.05\times0.95/500}=0.0097\), so anything from roughly 3% to 7% is unremarkable).</p>
+<p>Two cautions the simulation does not show. With <strong>few clusters</strong> — fewer than about 30, and certainly with the two-group case this lesson opened with — the cluster-robust estimator is itself biased downwards and the normal approximation fails; use the wild cluster bootstrap or a \(t\) distribution with \(G-1\) degrees of freedom, and treat a two-group DiD as a design where inference is essentially unavailable without more groups. And clustering at the <em>wrong</em> level, typically too fine (clustering by firm when policy varies by state), fixes almost nothing: the rule is to cluster at the level of treatment assignment or coarser.</p>
+
+<h2>Triple differences</h2>
+<p>Sometimes the treated group is on a different trend and you know it — but the treated group also contains people the policy could not have touched. A reform that changes maternity benefits for women of childbearing age in one region can be evaluated against three controls at once: women of the same age in other regions, older women in the same region, and older women elsewhere. The estimator subtracts a second DiD, computed on the untouchable sub-group, from the first:</p>
+$$\hat\delta_{\text{DDD}}=\underbrace{\bigl[(\bar Y^{y}_{T,\text{post}}-\bar Y^{y}_{T,\text{pre}})-(\bar Y^{y}_{C,\text{post}}-\bar Y^{y}_{C,\text{pre}})\bigr]}_{\text{DiD for the eligible sub-group}}-\underbrace{\bigl[(\bar Y^{o}_{T,\text{post}}-\bar Y^{o}_{T,\text{pre}})-(\bar Y^{o}_{C,\text{post}}-\bar Y^{o}_{C,\text{pre}})\bigr]}_{\text{DiD for the ineligible sub-group}} .$$
+<p>The identifying assumption is weaker and different: region-specific trends are now allowed, provided they are the same for the eligible and ineligible sub-groups. It buys robustness at the cost of precision — three interactions and eight cell means instead of one and four — and it fails if the policy has spillovers onto the "ineligible" group, which for a household-level benefit is entirely possible.</p>
+
+<h2>Staggered adoption: where two-way fixed effects goes wrong</h2>
+<p>When different units adopt a policy at different dates, the natural specification is the two-way fixed-effects regression \(Y_{it}=\alpha_i+\lambda_t+\delta D_{it}+u_{it}\), and for many years it was applied without further thought. It is now understood that with staggered timing <em>and</em> effects that vary across units or over time, \(\hat\delta\) is a weighted average of many two-by-two comparisons in which <strong>already-treated units serve as controls for later-treated ones</strong> — and some of those weights are negative. A policy that helps everyone can produce a negative \(\hat\delta\).</p>
+<p>The intuition is worth carrying even without the algebra: an already-treated unit whose effect is still growing is a control group with a trend, and subtracting a trending control from a treated unit removes part of the treatment effect rather than the common shock. Practical responses are to inspect the decomposition of the estimate into its two-by-two components and their weights, to restrict comparisons to not-yet-treated units, or to use an estimator built for staggered designs. For this module, the required competence is to <em>recognise</em> the problem: if adoption dates differ and effects plausibly vary, a single two-way fixed-effects coefficient is not a safe summary, and the event-study version with clean comparison groups should be shown instead.</p>
+
+<h2>Threats to validity, and the checks that detect them</h2>
+<div class="box trap">
+<p><strong>Differential trends and policy endogeneity.</strong> The policy was adopted <em>because</em> of where the outcome was heading. This is the fundamental threat and no post-treatment statistic detects it. Checks: pre-period event-study coefficients; a longer pre-period; alternative control groups chosen for different reasons; and an explicit account of the political economy of adoption.</p>
+</div>
+<div class="box trap">
+<p><strong>Ashenfelter's dip.</strong> Units often enter a programme just after a bad shock — workers enrol in training after a period of low earnings — so the pre-period is artificially depressed and the recovery that would have happened anyway is credited to the programme. Checks: several pre-periods rather than one, and a reference period well before the dip. A single pre-period sitting in the trough of a dip is the classic way to manufacture a large positive effect out of mean reversion.</p>
+</div>
+<div class="box trap">
+<p><strong>Anticipation.</strong> A policy announced in 2019 and implemented in 2020 may change behaviour in 2019, contaminating the reference period. Checks: use a reference period before the announcement, and look for movement in the event-study coefficients at \(k=-1\).</p>
+</div>
+<div class="box trap">
+<p><strong>Compositional change.</strong> If the units observed in the post period differ from those in the pre period — firms enter and exit, people move — the "change" being differenced mixes a treatment effect with a change of sample. Checks: restrict to a balanced panel of units present throughout, and report how much of the sample that costs.</p>
+</div>
+<div class="box trap">
+<p><strong>Spillovers onto the control group.</strong> The classic border-county design has the classic problem: shoppers, workers and firms cross the border in response to the policy, so the control is affected in the opposite direction and the estimate is inflated. Checks: use a distant control as well as a near one, and compare; if the two disagree, spillover is the leading explanation.</p>
+</div>
+<div class="box trap">
+<p><strong>Functional form.</strong> Parallel trends in levels and parallel trends in logs are different assumptions, and they cannot both hold unless the groups have equal baselines. If the treated group starts at 128 and the control at 116, a common 5% growth means a level gap that widens; a common level change means growth rates that differ. Choose the scale on economic grounds — usually proportional effects for outcomes with a natural scale — and report the other as a robustness check.</p>
+</div>
+<p>Beyond these, three routine falsification exercises are worth building into any DiD write-up. A <strong>placebo in time</strong>: pretend the policy happened two years earlier, using only pre-period data, and confirm the "effect" is zero. A <strong>placebo in outcome</strong>: run the same design on an outcome the policy could not plausibly affect. A <strong>leave-one-out</strong>: drop each control unit in turn and check the estimate does not depend on one comparison unit.</p>
+
+<h2>When DiD is the right tool</h2>
+<p>Use difference-in-differences when treatment switches on at a known date for an identifiable group, you observe both groups before and after, and you can argue that adoption was not driven by the outcome's trajectory. Prefer <a href="lesson-14-regression-discontinuity.html">regression discontinuity</a> when assignment is governed by a threshold in a measurable variable — its assumption (continuity at the cutoff) is far weaker than parallel trends, though it identifies an effect only at the threshold. Prefer <a href="lesson-12-instrumental-variables-2sls.html">instrumental variables</a> when the variation is in <em>exposure intensity</em> or take-up rather than in a clean on/off switch, or when you need to scale an intention-to-treat effect. Prefer <a href="lesson-13-matching-propensity-scores.html">matching</a> only when there is no time dimension to exploit and you genuinely believe the confounders are all observed — a much stronger position than parallel trends. And prefer nothing at all, saying so, when the treated group is a single unit adopting a policy for reasons connected to its own trajectory: that is a case study, and calling it a DiD does not make it identified.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Reading \(\hat\delta\) as a change rather than a change relative to trend.</strong> In the worked example the treated city's revenue <em>rose</em> by £6,000 while \(\hat\delta=-3.0\). Writing "the charge reduced revenue" without "relative to the comparison city" is a factual error about what happened. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Interpreting \(\beta_1\) or \(\beta_2\) causally.</strong> The Treat coefficient is a permanent difference between groups — geography, industry mix, history — and the Post coefficient is everything that happened to everyone. Neither is an effect of anything, and reporting "\(\beta_1=12\), so the treated city is richer because of the charge" inverts time. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Treating a flat pre-trend as proof of parallel trends.</strong> A pre-trend test has low power, especially with few periods, so failing to reject tells you little; and parallel pre-trends do not logically imply parallel counterfactual trends, since the policy's arrival may coincide with the very shock that would have broken them. Report the pre-trend coefficients with their confidence intervals, and say what magnitude of differential trend the data could not have detected. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Unclustered standard errors.</strong> Measured above at \(43.8\%\) false rejections against a nominal \(5\%\). The corollary error is clustering too finely — by store when the policy varies by city — which leaves most of the problem in place. Cluster at the level of treatment assignment. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>The source of variation named, and the question "why these units and not others?" answered in words.</li>
+<li>All four cell means reported, not only \(\hat\delta\).</li>
+<li>The estimand stated: the ATT for the treated group in the post period.</li>
+<li>Several pre-periods plotted; event-study coefficients reported with confidence intervals.</li>
+<li>Reference period chosen before any announcement, not merely before implementation.</li>
+<li>Scale (levels or logs) justified economically, with the alternative reported as a robustness check.</li>
+<li>Standard errors clustered at the level of treatment assignment; wild cluster bootstrap when \(G\) is small.</li>
+<li>Balanced panel used, or compositional change explicitly assessed.</li>
+<li>Placebo in time and placebo in outcome run and reported.</li>
+<li>Alternative control groups tried, including one immune to spillovers.</li>
+<li>For staggered adoption: event study with clean comparisons, not a single two-way fixed-effects coefficient.</li>
+<li>The magnitude interpreted in the units of the outcome, and described as relative to the control's path.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>DiD estimator</td><td>\((\bar Y_{T,\text{post}}-\bar Y_{T,\text{pre}})-(\bar Y_{C,\text{post}}-\bar Y_{C,\text{pre}})\)</td><td>symmetric: equals the change in the treated−control gap</td></tr>
+<tr><td>Regression form</td><td>\(Y_{it}=\beta_0+\beta_1\text{Treat}_i+\beta_2\text{Post}_t+\delta(\text{Treat}_i\times\text{Post}_t)+u_{it}\)</td><td>\(\hat\delta\) equals the four-cell computation exactly</td></tr>
+<tr><td>Parallel trends</td><td>\(E[Y^0_{\text{post}}-Y^0_{\text{pre}}\mid T=1]=E[Y^0_{\text{post}}-Y^0_{\text{pre}}\mid T=0]\)</td><td>about untreated potential outcomes; untestable directly</td></tr>
+<tr><td>Estimand</td><td>ATT in the post period</td><td>not the ATE; says nothing about the control group</td></tr>
+<tr><td>Event study</td><td>\(Y_{it}=\alpha_i+\lambda_t+\sum_{k\neq-1}\delta_k\mathbb{1}\{t-t^*=k\}\text{Treat}_i+u_{it}\)</td><td>\(\delta_k\) for \(k&lt;-1\) are the pre-trend tests</td></tr>
+<tr><td>Cluster-robust variance</td><td>\((X'X)^{-1}\bigl(\sum_g X_g'\hat u_g\hat u_g'X_g\bigr)(X'X)^{-1}\cdot\frac{G}{G-1}\frac{n-1}{n-k}\)</td><td>cluster at the level of assignment; unreliable for \(G\lesssim30\)</td></tr>
+<tr><td>Cost of ignoring clustering</td><td>measured: \(43.8\%\) rejections at a nominal \(5\%\)</td><td>50 states, 20 years, AR(1) \(\rho=0.8\), 500 placebo panels</td></tr>
+<tr><td>Triple differences</td><td>\(\hat\delta_{\text{DDD}}=\hat\delta^{\text{eligible}}_{\text{DiD}}-\hat\delta^{\text{ineligible}}_{\text{DiD}}\)</td><td>allows group-specific trends common across sub-groups</td></tr>
+<tr><td>Log outcome</td><td>\(\hat\delta\) in logs \(\Rightarrow\) exact effect \(100(e^{\hat\delta}-1)\%\)</td><td>\(\hat\delta=0.08\Rightarrow8.3287\%\)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Difference-in-differences buys a great deal for one assumption, and the assumption is genuinely untestable. What can be done is to make it <em>vulnerable</em>: report enough pre-periods that a differential trend would show, run placebos that would fail if the design were broken, use control groups chosen on different logics, and state what magnitude of violation would overturn the conclusion. A DiD result presented with the four cell means, an event-study plot, clustered standard errors and two placebos is a serious piece of evidence. The same estimate presented as a single coefficient with a star next to it is not.</p>
+<p>Two structural limitations deserve emphasis. The estimand is local in a way that is easy to forget: it is the effect on the units that were treated, in the period observed, at the intensity applied. And identification depends on a comparison group that no procedure can validate — the choice of control is a substantive economic judgement about which units share the treated group's shocks, and different defensible choices can produce different answers. When they do, that disagreement is the finding, and reporting it is more informative than picking the control that gives the tidier result.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A financial regulator caps interchange fees in country A but not in country B. Log average card transaction value: country A moves from 3.20 to 3.44; country B from 3.10 to 3.26. (a) Compute the DiD estimate in log points. (b) Convert it to an exact percentage effect. (c) State the four regression coefficients. (d) A colleague reports "transaction values rose 24% in A, so the cap worked". Give the correct one-sentence reply.</li>
+<li>An event study of a training subsidy reports coefficients relative to \(k=-1\): \(\hat\delta_{-4}=-0.9,\ \hat\delta_{-3}=-0.6,\ \hat\delta_{-2}=-0.3,\ \hat\delta_{0}=1.2,\ \hat\delta_{+1}=1.8,\ \hat\delta_{+2}=2.1\), all with standard error 0.25. (a) Test each pre-period coefficient at 5% and state the verdict on parallel trends. (b) Fit the implied linear pre-trend and give a trend-adjusted estimate for each post period. (c) State the assumption the adjustment requires and one reason to distrust it here.</li>
+<li>A DiD on 12 states (6 treated) over 15 years gives \(\hat\delta=0.062\) with an iid standard error of 0.021 and a state-clustered standard error of 0.055. (a) Compute both \(t\) statistics. (b) State which to use and why. (c) With \(G=12\) clusters, the normal approximation is doubtful; the 5% two-sided critical value from \(t_{G-1}\) is 2.201. Give the verdict. (d) Name one inference method more reliable than either at this cluster count.</li>
+<li>A maternity-benefit reform in region T applies only to women under 40. Employment rates: region T, under-40s 62.0 → 66.5; region T, over-40s 58.0 → 60.0; region C, under-40s 60.0 → 62.5; region C, over-40s 57.5 → 59.0. (a) Compute the DiD for the under-40s. (b) Compute the DiD for the over-40s. (c) Compute the triple-difference estimate. (d) State what the over-40 DiD is evidence about, and what would make the DDD invalid.</li>
+<li>Six months after a national training programme launched, participants' earnings had risen 12% while non-participants' rose 4%. Participants had, on average, suffered an earnings fall of 15% in the year before joining; non-participants had been flat. (a) Name the threat. (b) Explain how it biases the DiD estimate and in which direction. (c) State two concrete changes to the design that would address it.</li>
+<li>Write a 200-word critique, in the style of a referee report, of the following abstract: "Using difference-in-differences, we compare the 8 English regions that adopted a new business-rates relief in April 2021 with the 3 that did not. Employment in adopting regions grew 2.1 percentage points more over the following year (t = 3.4, p &lt; 0.01), showing that the relief created jobs." Identify at least four specific problems and say what evidence would address each.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \((3.44-3.20)-(3.26-3.10)=0.24-0.16=0.08\) log points.</p>
+<p><em>(b)</em> Exact effect \(=100(e^{0.08}-1)=8.3287\%\). The approximation \(100\times0.08=8\%\) is close but the gap grows quickly with the coefficient — at 0.30 the approximation says 30% and the truth is 34.99%.</p>
+<p><em>(c)</em> \(\hat\beta_0=3.10\) (country B, pre), \(\hat\beta_1=3.20-3.10=0.10\), \(\hat\beta_2=3.26-3.10=0.16\), \(\hat\delta=0.08\).</p>
+<p><em>(d)</em> The 24 log points in country A include the 16 log points that country B also experienced, so at most a third of the rise can be attributed to the cap: the estimate is 8 log points, about 8.33%, relative to country B's path — and only if parallel trends holds.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(t\) statistics: \(-0.9/0.25=-3.6\), \(-0.6/0.25=-2.4\), \(-0.3/0.25=-1.2\). Two of the three pre-period coefficients are significant at 5% (\(|t|&gt;1.96\)) and they lie on a straight line rising at exactly 0.3 per period. Parallel trends is rejected: the treated group was converging on the control before the subsidy began, and the design as specified is not identified.</p>
+<p><em>(b)</em> The pre-period coefficients are \(-0.9,-0.6,-0.3,0\) at \(k=-4,-3,-2,-1\), a slope of \(+0.3\) per period. Extrapolating: the counterfactual coefficient is \(+0.3\) at \(k=0\), \(+0.6\) at \(k=+1\), \(+0.9\) at \(k=+2\). Trend-adjusted effects: \(1.2-0.3=0.9\), \(1.8-0.6=1.2\), \(2.1-0.9=1.2\). The adjustment removes between a quarter and a half of each estimate.</p>
+<p><em>(c)</em> It assumes the linear pre-trend would have continued unchanged. Reasons to distrust it here: only four pre-periods identify the slope, so the extrapolation is fragile; a linear trend is an arbitrary functional form (a converging process usually flattens); and if the subsidy was introduced <em>because</em> of the convergence, the trend and the treatment are not separable at all. The honest report gives both estimates and the assumption.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> \(t_{\text{iid}}=0.062/0.021=2.9524\); \(t_{\text{cluster}}=0.062/0.055=1.1273\). The clustered standard error is \(0.055/0.021=2.62\) times the iid one.</p>
+<p><em>(b)</em> The clustered one. Treatment is assigned at state level and persists for years, so residuals are correlated within state; the iid standard error treats \(12\times15=180\) observations as independent when the design contains 12 independent units.</p>
+<p><em>(c)</em> \(|1.1273|&lt;2.201\), so the coefficient is not significantly different from zero at the 5% level. The apparently decisive result was an artefact of the standard error.</p>
+<p><em>(d)</em> The wild cluster bootstrap (imposing the null), which performs far better than the cluster-robust normal approximation when \(G\) is small; randomisation inference over which states were treated is another defensible route.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> Under-40s: \((66.5-62.0)-(62.5-60.0)=4.5-2.5=2.0\) percentage points.</p>
+<p><em>(b)</em> Over-40s: \((60.0-58.0)-(59.0-57.5)=2.0-1.5=0.5\) percentage points.</p>
+<p><em>(c)</em> \(\hat\delta_{\text{DDD}}=2.0-0.5=1.5\) percentage points.</p>
+<p><em>(d)</em> The over-40 DiD estimates whatever was happening to region T relative to region C for reasons other than the reform — a region-specific trend or shock — since the over-40s were ineligible. Finding \(0.5\) rather than \(0\) says the simple DiD of 2.0 was overstating the effect by that amount. The DDD is invalid if the reform affected the over-40s too: through household budgets, through the labour market for care, or through firm-level hiring policies that changed for everyone. It is also invalid if the region-specific shock hit the two age groups differently, which is exactly what a shock to a young-worker-intensive industry would do.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Ashenfelter's dip: participants enrolled just after a large negative earnings shock.</p>
+<p><em>(b)</em> The pre-period mean for participants is depressed relative to their own normal level, so part of the 12% post-period rise is mean reversion that would have occurred with no programme at all. The control group, having had no dip, has no reversion to contribute, so the DiD of \(12-4=8\) percentage points is biased <em>upwards</em>. Note the perverse feature: the worse the dip, the larger the apparent effect.</p>
+<p><em>(c)</em> First, use a pre-period reference well before the dip — earnings two or three years before enrolment rather than the year immediately preceding — and plot the full event-study path so the dip is visible rather than hidden. Second, choose a control group that experienced a comparable shock: non-participants who were also displaced, or applicants who were not admitted, so that any mean reversion is common to both groups. A third option is to exploit a lottery or a capacity constraint in the programme, which converts the design into <a href="lesson-10-potential-outcomes-experiments.html">lesson 10</a>'s setting.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p>Four problems, each with the evidence that would address it.</p>
+<p><strong>Inference with 11 clusters.</strong> Treatment varies at region level and there are 11 regions, so the effective sample is 11, not the thousands of firm-year observations behind the \(t\) statistic. The reported \(t=3.4\) is almost certainly computed without clustering; with clustering and only 3 control regions the normal approximation is unusable. Required: cluster-robust standard errors, a wild cluster bootstrap \(p\)-value, and the number of clusters stated.</p>
+<p><strong>No evidence on parallel trends.</strong> The abstract compares one year to one year. Required: an event-study figure with at least three pre-periods and its coefficients, so a reader can see whether the eight adopting regions were already diverging.</p>
+<p><strong>Selection into adoption.</strong> Regions chose whether to adopt, and the plausible reason is local economic conditions — precisely the outcome. Required: an account of the adoption decision, plus a placebo on an outcome the relief could not affect and a comparison of adopters and non-adopters on pre-period characteristics.</p>
+<p><strong>Causal language and scale.</strong> "Showing that the relief created jobs" overstates: the estimate is the ATT for adopting regions in one year, relative to three specific control regions, and 2.1 percentage points of relative growth is not the same as jobs created — displacement from non-adopting regions would produce the same number with no net creation. Required: the estimand named, a spillover check using distant controls, and a cost-per-job calculation if a policy claim is intended.</p>
+<p>A fifth point worth making: with three control regions, leave-one-out robustness is essential, since a single control region drives a third of the counterfactual.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l11-check",
+  "title": "Confidence check: natural experiments and difference-in-differences",
+  "questions": [
+    { "type": "numeric",
+      "q": "Treated group: 12.0 before, 14.8 after. Control group: 10.4 before, 11.5 after. Compute the difference-in-differences estimate.",
+      "answer": 1.7, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "\\((14.8-12.0)-(11.5-10.4)=2.8-1.1=1.7\\). Equivalently, as the change in the gap: the gap was \\(12.0-10.4=1.6\\) before and \\(14.8-11.5=3.3\\) after, and \\(3.3-1.6=1.7\\). The two routes always agree because the estimator is a second difference of the same four numbers. Answering 2.8 stops at the treated group's own change and blames the policy for the common trend; answering 3.3 uses the post-period gap and blames it for the permanent difference between the groups." },
+    { "type": "mc",
+      "q": "In \\(Y_{it}=\\beta_0+\\beta_1\\text{Treat}_i+\\beta_2\\text{Post}_t+\\delta(\\text{Treat}_i\\times\\text{Post}_t)+u_{it}\\), the coefficient \\(\\beta_2\\) measures:",
+      "choices": ["The permanent difference between the treated and control groups",
+                  "The treatment effect in the post period",
+                  "The change over time common to both groups — everything that happened to everyone",
+                  "The pre-treatment trend in the treated group"],
+      "answer": 2,
+      "patterns": ["notation-misread", "causal-misinterpretation", null, "notation-misread"],
+      "explain": "Set \\(\\text{Treat}=0\\): the control group's mean moves from \\(\\beta_0\\) to \\(\\beta_0+\\beta_2\\), so \\(\\beta_2\\) is the control group's change over time — the common trend, cycle, season and any nationwide shock. The permanent group difference is \\(\\beta_1\\), the treatment effect is \\(\\delta\\), and no coefficient in a two-period specification measures a pre-treatment trend, which is exactly why an event-study specification with several pre-periods is needed to say anything about parallel trends." },
+    { "type": "mc",
+      "q": "A DiD study reports \\(\\hat\\delta=-3.0\\) while the treated group's outcome rose by 6.0 over the same period. The correct statement is:",
+      "choices": ["The policy reduced the outcome by 3.0 in absolute terms",
+                  "The result is internally inconsistent and one of the two numbers must be wrong",
+                  "The policy raised the outcome by 6.0, of which 3.0 was the policy and 3.0 the trend",
+                  "The outcome ended 3.0 lower than it would have been without the policy, even though it rose"],
+      "answer": 3,
+      "patterns": ["causal-misinterpretation", "notation-misread", "algebra-slip", null],
+      "explain": "The DiD estimate is always relative to the control group's path. Here the control rose by 9.0, so the counterfactual for the treated group was \\(+9.0\\) and the realised \\(+6.0\\) is 3.0 below it. There is nothing inconsistent about a policy that damages an outcome which nevertheless rises: the comparison is with the counterfactual, not with the past. Decomposing \\(+6.0\\) into \\(+3.0\\) of policy and \\(+3.0\\) of trend has the sign of the policy effect backwards." },
+    { "type": "numeric",
+      "q": "A DiD coefficient on a log outcome is 0.12. Compute the exact percentage effect, to 4 decimal places.",
+      "answer": 12.7497, "tolerance": 0.01,
+      "pattern": "units-scaling",
+      "explain": "\\(100(e^{0.12}-1)=100\\times0.1274969=12.7497\\%\\). The approximation \\(100\\times0.12=12\\%\\) is 0.75 percentage points low here, and the gap widens with the size of the coefficient — at 0.5 the approximation says 50% and the exact figure is 64.87%. Report the exact transformation whenever the coefficient exceeds about 0.1, and remember that a log specification changes the identifying assumption itself: parallel trends in logs is not parallel trends in levels." },
+    { "type": "mc",
+      "q": "An event study of a 2020 policy reports pre-period coefficients (relative to 2019) of −1.5, −1.0 and −0.5 for 2016, 2017 and 2018, each with standard error 0.2. This means:",
+      "choices": ["Parallel trends is supported, since the coefficients are all small in absolute value",
+                  "The treated group was already converging on the control at 0.5 per year, so parallel trends is refuted and the post-period estimates are contaminated",
+                  "The policy had an anticipatory effect from 2016 onwards",
+                  "The reference year should be changed until the pre-period coefficients are insignificant"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "causal-misinterpretation", "conditions-ignored"],
+      "explain": "Each coefficient is 2.5 to 7.5 standard errors from zero, and they lie on a straight line rising by 0.5 a year — the signature of a differential trend, not noise. That refutes parallel trends for this sample: the treated group was closing the gap before the policy existed, so a post-period gap of, say, +2.0 includes roughly 0.5 per elapsed year of pre-existing convergence. Anticipation would show up close to the policy date, not four years before. Changing the reference year shifts every coefficient by a constant and cannot remove a slope — it only hides it." },
+    { "type": "numeric",
+      "q": "A DiD on 20 clusters gives an estimate of 0.084 with an iid standard error of 0.028 and a cluster-robust standard error of 0.049. Compute the ratio by which the iid standard error understates the clustered one, to 4 decimal places.",
+      "answer": 1.75, "tolerance": 0.005,
+      "pattern": "conditions-ignored",
+      "explain": "\\(0.049/0.028=1.75\\). The consequence: \\(t\\) falls from \\(0.084/0.028=3.0\\) to \\(0.084/0.049=1.7143\\), so a result that appeared significant at the 1% level is not significant at 5%. Within-cluster correlation means the 20 clusters, not the individual observations, carry the independent information — which is why the simulation in this lesson found ordinary standard errors rejecting a true null of no effect in 43.8% of placebo panels. With only 20 clusters the cluster-robust estimator is itself downward-biased, so a wild cluster bootstrap would be the safer report." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"A natural experiment is variation in treatment that wasn't designed but is plausibly unrelated to the outcome — a policy that applies on one side of a border, a rule keyed to a birth date, a lottery. The first question I ask is why these units got treated and those didn't; if the answer involves the outcome, there's no design. Difference-in-differences uses two subtractions: the treated group's change over time contains the effect plus whatever was happening anyway, and the control group's change estimates that 'anyway', so subtracting gives the effect. Algebraically it's the interaction coefficient in a regression on a treated dummy, a post dummy and their product, and it's exactly equal to the four cell means computation. The identifying assumption is parallel trends — absent the policy, both groups would have moved by the same amount — and it's about a counterfactual, so it can't be tested directly. What I do instead is show several pre-periods in an event study: flat pre-period coefficients are supportive, and a visible slope refutes it. I'd also stress inference. Treatment is assigned at group level and persists, and outcomes are serially correlated, so ordinary standard errors are badly wrong — in a placebo simulation I ran, with fifty states and twenty years, unclustered standard errors rejected a true null of no effect in 44% of samples against a nominal 5%, and clustering by state brought that to 5.6%. Then the threats: Ashenfelter dips, anticipation, spillovers onto the control, compositional change, and with staggered adoption the two-way fixed-effects estimator using already-treated units as controls, which can put negative weights on some comparisons. The standard robustness set is a placebo in time, a placebo outcome, alternative control groups, and leave-one-out."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://mixtape.scunning.com/" target="_blank" rel="noopener">Causal Inference: The Mixtape</a> — the difference-in-differences chapter, including the modern staggered-adoption literature, with runnable code.</li>
+<li><a href="https://theeffectbook.net/" target="_blank" rel="noopener">The Effect</a> — strong on the design-first framing of natural experiments and on what a control group is for.</li>
+<li><a href="https://diff.healthpolicydatascience.org/" target="_blank" rel="noopener">Difference-in-Differences interactive guide</a> — a visual walk through the two-by-two, event studies and staggered timing.</li>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> — the quasi-experiments chapter, with panel-data standard errors treated carefully.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#did-policy-evaluation">difference-in-differences policy evaluation project</a> is the direct application: build the two-by-two, then upgrade it to an event study with clustered standard errors and the placebo set from this lesson. The wider catalogue is on the <a href="../../../projects.html">projects page</a>.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-12-instrumental-variables-2sls.html">Instrumental variables and two-stage least squares</a>, which handles the case where the natural experiment shifts <em>exposure</em> rather than switching treatment on and off. Previous: <a href="lesson-10-potential-outcomes-experiments.html">Potential outcomes, selection bias and randomised experiments</a>. The <a href="../econometrics-1.html">module hub</a> holds both strand rosters, the formula sheet and the assessments. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l11">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

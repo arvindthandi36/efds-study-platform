@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instrumental variables and two-stage least squares — EFDS Companion</title>
+<meta name="description" content="Endogeneity and its three sources, the three IV assumptions stated precisely, the Wald and covariance formulas derived, 2SLS in matrix form with correct standard errors, the compliers framework and why IV identifies a LATE rather than an ATE, weak instruments measured by simulation, over-identification testing, and how to judge an exclusion restriction you cannot test.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-12-instrumental-variables-2sls" data-page-title="Instrumental variables and 2SLS" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Instrumental variables and two-stage least squares</h1>
+<p class="lesson-meta">Econometrics 1 · Causal-inference strand · Lesson 3 of 7 · ~75 minutes</p>
+
+<div class="badge-row">
+  <span class="badge core">Official EFDS topic</span>
+  <span class="badge diff-advanced">Advanced</span>
+  <span class="badge">Econometrics</span>
+</div>
+
+<div class="box def">
+<div class="box-title">Provenance</div>
+<p>Module: <strong>Econometrics 1 (BUSI50002)</strong>. Official topic slug served: <code>instrumental-variables</code> ("instrumental variables estimation"), in full. It also completes the treatment of <code>natural-experiments</code> begun in <a href="lesson-11-natural-experiments-did.html">lesson 11</a>, since most instruments <em>are</em> natural experiments. Classification: <strong>official EFDS topic</strong>. Carries the published learning outcomes on designing an approach to establish causality and on weighing the strengths and weaknesses of policy-evaluation studies.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you should be able to: state the three sources of endogeneity and recognise each in a described study; state relevance, independence and the exclusion restriction precisely, and say which of them the data can speak to; derive the IV estimator from the covariance conditions and show it reduces to the Wald estimator with a binary instrument; compute an IV estimate by hand from sample moments and by two-stage least squares in code; explain why the second stage must not be run as a separate OLS regression, and quantify what goes wrong; define compliers, always-takers, never-takers and defiers, and prove that IV identifies the local average treatment effect on compliers under monotonicity; diagnose a weak instrument with the first-stage \(F\) statistic and describe the bias it produces; run and interpret an over-identification test; and argue for or against an exclusion restriction in words, since no test can do it for you.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> at the point where <a href="lesson-03-multiple-regression-ovb.html">lesson 3</a>'s omitted-variable problem becomes unfixable by adding controls. It is the natural home of <a href="lesson-10-potential-outcomes-experiments.html">lesson 10</a>'s non-compliance problem: randomised assignment used as an instrument for actual take-up is the cleanest instrumental-variables design there is. The matrix algebra draws directly on <a href="lesson-09-matrix-ols-partialling-out.html">lesson 9</a>, and the projection interpretation of 2SLS is the Frisch–Waugh–Lovell machinery applied to a different projection.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Instrumental variables is the design that makes observational data speak when the treatment is chosen rather than assigned and the confounder cannot be measured. Every serious empirical literature you will meet has an IV chapter: returns to schooling instrumented by quarter of birth or by distance to college, the effect of military service instrumented by draft lottery number, the effect of class size instrumented by enrolment rules, the effect of institutions instrumented by settler mortality, the effect of credit supply instrumented by branch-network shocks. Finance uses it constantly — for the price impact of trading, for the effect of index inclusion, for the causal effect of leverage on investment — usually under the name "identification strategy".</p>
+<p>It is also the design that goes wrong most quietly. A weak instrument produces an estimate biased towards the OLS estimate it was supposed to fix, with standard errors that look reassuring. An invalid exclusion restriction produces an estimate that is wrong in a direction nobody can sign. Because both failures are invisible in the output, the entire discipline of IV is in the argument you make before estimating and the diagnostics you report afterwards. That discipline — first-stage \(F\), reduced form, over-identification where possible, and a written defence of exclusion — is what an interviewer is testing when they ask you to critique an identification strategy.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-03-multiple-regression-ovb.html">Lesson 3: multiple regression and omitted-variable bias</a> — the problem IV exists to solve.</li>
+<li><a href="lesson-09-matrix-ols-partialling-out.html">Lesson 9: matrix OLS and partialling out</a> — projection matrices, used to write 2SLS in one line.</li>
+<li><a href="lesson-10-potential-outcomes-experiments.html">Lesson 10: potential outcomes and experiments</a> — estimands and the ITT/LATE distinction.</li>
+<li><a href="lesson-11-natural-experiments-did.html">Lesson 11: natural experiments and DiD</a> — the "where does the variation come from" habit, applied here to an instrument.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l12"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Regression fails when the regressor moves for reasons that also move the outcome directly. Schooling is chosen by people who differ in ability, and ability raises wages on its own; controlling for ability is impossible because it is not measured. Adding proxies helps a little and guarantees nothing.</p>
+<p>An instrument is a lever that moves the regressor <em>without</em> touching the outcome by any other route. If you can find something that pushed some people into more schooling for reasons unrelated to their ability — a compulsory-schooling law, a lottery, the accident of being born in a particular month — then whatever difference in wages follows must have travelled through schooling, because the lever had no other path. That is the entire idea, and everything technical is bookkeeping around it.</p>
+<p>The arithmetic follows the picture. Suppose the lever raised schooling by 0.3 years on average and raised wages by 0.024 log points. If the only route from the lever to wages is via schooling, then 0.3 years of schooling are worth 0.024 log points, so one year is worth \(0.024/0.3=0.08\). That ratio — the effect of the instrument on the outcome divided by its effect on the treatment — is the instrumental-variables estimator. It is a rescaling of a reduced-form effect by a first-stage effect, and its two obvious dangers are visible immediately: if the denominator is small, the ratio is unstable; and if the lever has any second route to the outcome, the numerator contains something that does not belong in it.</p>
+<p>The last piece of intuition is the one students find hardest, and it is the most important. The lever does not move everybody. Some people would have gone to university whatever the law said; some would not have gone whatever it said. The only people whose schooling the instrument changed are the ones sitting on the margin, and they are the only people the estimate describes. IV therefore answers a narrower question than it appears to: not "what is the return to schooling?" but "what is the return to schooling for the sort of person whose schooling this particular lever moved?" Two valid instruments for the same treatment can give genuinely different, genuinely correct answers, because they move different people.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>The endogenous regression.</strong> \(y_i=\beta_0+\beta_1x_i+u_i\) with \(\operatorname{Cov}(x,u)\neq0\), so OLS is biased and inconsistent:</p>
+$$\operatorname{plim}\hat\beta_1^{\text{OLS}}=\beta_1+\frac{\operatorname{Cov}(x,u)}{\operatorname{Var}(x)} .$$
+<p><strong>Three sources of endogeneity.</strong> (i) <em>Omitted confounders</em>: a variable in \(u\) that drives both \(x\) and \(y\). (ii) <em>Simultaneity</em>: \(y\) also causes \(x\), as with price and quantity. (iii) <em>Measurement error</em> in \(x\): with classical error of variance \(\sigma^2_e\), \(\operatorname{plim}\hat\beta_1=\beta_1\cdot\dfrac{\sigma^2_{x^*}}{\sigma^2_{x^*}+\sigma^2_e}\), an attenuation towards zero.</p>
+<p><strong>The three IV conditions.</strong> A variable \(z\) is a valid instrument for \(x\) if</p>
+<ol>
+<li><strong>Relevance:</strong> \(\operatorname{Cov}(z,x)\neq0\) — the instrument moves the regressor. <em>Testable</em>, from the first stage.</li>
+<li><strong>Independence (as-if random assignment):</strong> \(z\) is independent of the potential outcomes and the unobservables; \(\operatorname{Cov}(z,u)=0\). <em>Not testable</em>; argued from the source of the variation.</li>
+<li><strong>Exclusion restriction:</strong> \(z\) affects \(y\) only through \(x\), with no direct channel. <em>Not testable</em> when just identified; argued substantively.</li>
+</ol>
+<p><strong>The IV estimator (one endogenous regressor, one instrument).</strong> Taking covariances of the structural equation with \(z\) and imposing \(\operatorname{Cov}(z,u)=0\):</p>
+$$\operatorname{Cov}(z,y)=\beta_1\operatorname{Cov}(z,x)\quad\Longrightarrow\quad \beta_1^{\text{IV}}=\frac{\operatorname{Cov}(z,y)}{\operatorname{Cov}(z,x)},\qquad \hat\beta_1^{\text{IV}}=\frac{\sum_i(z_i-\bar z)(y_i-\bar y)}{\sum_i(z_i-\bar z)(x_i-\bar x)} .$$
+<p><strong>Indirect least squares.</strong> Dividing numerator and denominator by \(\operatorname{Var}(z)\) shows the estimator is a ratio of two OLS slopes:</p>
+$$\beta_1^{\text{IV}}=\frac{\text{reduced-form slope of }y\text{ on }z}{\text{first-stage slope of }x\text{ on }z} .$$
+<p><strong>Wald estimator (binary instrument).</strong> With \(z\in\{0,1\}\), this becomes</p>
+$$\hat\beta^{\text{Wald}}=\frac{E[y\mid z=1]-E[y\mid z=0]}{E[x\mid z=1]-E[x\mid z=0]}=\frac{\text{ITT}}{\text{first stage}} .$$
+<p><strong>Two-stage least squares.</strong> With regressor matrix \(X\) (endogenous plus exogenous) and instrument matrix \(Z\) (excluded instruments plus the same exogenous variables), let \(P_Z=Z(Z'Z)^{-1}Z'\). Then</p>
+$$\hat\beta_{2\text{SLS}}=(X'P_ZX)^{-1}X'P_Zy=(\hat X'X)^{-1}\hat X'y,\qquad \hat X=P_ZX,$$
+$$\widehat{\operatorname{Var}}(\hat\beta_{2\text{SLS}})=\hat\sigma^2(\hat X'\hat X)^{-1},\qquad \hat\sigma^2=\frac{(y-X\hat\beta)'(y-X\hat\beta)}{n-k} .$$
+<p>Note the residual: it uses the <strong>original</strong> \(X\), not \(\hat X\). This is the entire reason a manual two-step OLS gives the wrong standard errors.</p>
+<p><strong>Order and rank conditions.</strong> Identification needs at least as many excluded instruments as endogenous regressors (order), and the first-stage coefficient matrix must have full rank (rank). Equal numbers: <em>just identified</em>. More instruments than endogenous regressors: <em>over-identified</em>, and testable.</p>
+<p><strong>Monotonicity.</strong> With \(D_i(z)\) the treatment unit \(i\) would take under instrument value \(z\), monotonicity requires \(D_i(1)\geq D_i(0)\) for all \(i\) (or the reverse for all \(i\)): the instrument pushes everyone in the same direction, so there are no <em>defiers</em>.</p>
+<p><strong>Local average treatment effect.</strong> Under relevance, independence, exclusion and monotonicity,</p>
+$$\hat\beta^{\text{Wald}}\;\xrightarrow{p}\;E[Y_1-Y_0\mid \text{complier}]=\text{LATE},$$
+<p>where compliers are the units with \(D_i(1)=1\) and \(D_i(0)=0\).</p>
+</div>
+
+<h2>Central worked example — compliers, and why IV is not the ATE</h2>
+<p>A place on a job-training programme is allocated by lottery. Winning the lottery (\(Z=1\)) does not compel attendance, and losing it does not prevent people from finding the training elsewhere. The population divides into three types, and the table lists each type's share, its untreated outcome \(Y_0\) (annual earnings, £000) and its treatment effect. Half the population wins the lottery, independently of type.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Type</th><th>Behaviour</th><th>Share</th><th>\(E[Y_0]\)</th><th>Effect \(E[Y_1-Y_0]\)</th></tr></thead>
+<tbody>
+<tr><td>Always-takers</td><td>train whether they win or lose</td><td>0.20</td><td>12</td><td>1</td></tr>
+<tr><td>Never-takers</td><td>never train, win or lose</td><td>0.30</td><td>8</td><td>2</td></tr>
+<tr><td>Compliers</td><td>train if and only if they win</td><td>0.50</td><td>10</td><td>4</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>(a) Compute the first stage. (b) Compute the intention-to-treat effect. (c) Compute the Wald estimate and identify what it equals. (d) Compute the ATE and the naive comparison of trained with untrained, and rank all four numbers.</strong></p>
+<p><em>(a) First stage.</em> Among lottery winners, always-takers and compliers train: \(P(D=1\mid Z=1)=0.20+0.50=0.70\). Among losers, only always-takers train: \(P(D=1\mid Z=0)=0.20\). So the first stage is</p>
+$$E[D\mid Z=1]-E[D\mid Z=0]=0.70-0.20=0.50,$$
+<p>which is exactly the complier share. That is a general fact worth remembering: with a binary instrument satisfying monotonicity, the first stage <em>is</em> the fraction of compliers.</p>
+<p><em>(b) Intention to treat.</em> Among winners, always-takers get \(12+1=13\), never-takers get \(8\), compliers get \(10+4=14\):</p>
+$$E[Y\mid Z=1]=0.20(13)+0.30(8)+0.50(14)=2.6+2.4+7.0=12.0 .$$
+<p>Among losers, always-takers still get 13, never-takers 8, compliers now get their untreated 10:</p>
+$$E[Y\mid Z=0]=0.20(13)+0.30(8)+0.50(10)=2.6+2.4+5.0=10.0 .$$
+<p>So \(\text{ITT}=12.0-10.0=2.0\). Notice what happened: always-takers and never-takers contribute <em>identically</em> to both expectations and cancel exactly. Only compliers can move an ITT, which is the mechanical reason IV can only speak about them.</p>
+<p><em>(c) The Wald estimate.</em></p>
+$$\hat\beta^{\text{Wald}}=\frac{2.0}{0.50}=4.0,$$
+<p>which is precisely the compliers' treatment effect. The ITT of 2.0 is the compliers' effect of 4.0 diluted by the 50% of the population the lottery did not move; dividing by the first stage undoes the dilution.</p>
+<p><em>(d) The other quantities.</em> The ATE is the share-weighted average of all three effects:</p>
+$$\text{ATE}=0.20(1)+0.30(2)+0.50(4)=0.2+0.6+2.0=2.8 .$$
+<p>The naive comparison needs the composition of the trained and untrained groups. With \(P(Z=1)=0.5\), the trained are all always-takers (mass 0.20) plus the winning compliers (mass \(0.5\times0.50=0.25\)), total mass 0.45:</p>
+$$E[Y\mid D=1]=\frac{0.20(13)+0.25(14)}{0.45}=\frac{2.6+3.5}{0.45}=\frac{6.1}{0.45}=13.5556 .$$
+<p>The untrained are never-takers (0.30) plus losing compliers (0.25), total mass 0.55:</p>
+$$E[Y\mid D=0]=\frac{0.30(8)+0.25(10)}{0.55}=\frac{2.4+2.5}{0.55}=\frac{4.9}{0.55}=8.9091 .$$
+<p>Naive difference \(=13.5556-8.9091=4.6465\). Ranking the four numbers: naive \(4.6465\;&gt;\;\text{LATE }4.0\;&gt;\;\text{ATE }2.8\;&gt;\;\text{ITT }2.0\). Each answers a different question. The naive comparison is contaminated by the always-takers' high baseline. The LATE is a valid causal effect for half the population. The ATE is the policy-relevant number if training were made universal — and no instrument identifies it here. The ITT is the effect of <em>running the lottery</em>, which is the right number for evaluating the programme as it actually operates.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Suppose the never-takers' share rises to 0.45 and the compliers' share falls to 0.35, with everything else unchanged. (a) Recompute the first stage, the ITT and the Wald estimate. (b) What happens to the LATE, and why? (c) The ATE changes — compute it. (d) What does this tell you about comparing IV estimates across studies of the same treatment?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) First stage \(=(0.20+0.35)-0.20=0.35\). \(E[Y\mid Z=1]=0.20(13)+0.45(8)+0.35(14)=2.6+3.6+4.9=11.1\); \(E[Y\mid Z=0]=2.6+3.6+0.35(10)=2.6+3.6+3.5=9.7\); ITT \(=1.4\). Wald \(=1.4/0.35=4.0\).</p>
+<p>(b) The LATE is unchanged at 4.0, because it is the compliers' average effect and the compliers' effect did not change — only how many of them there are. The ITT fell from 2.0 to 1.4 for exactly that reason, and dividing by the smaller first stage restores the same number.</p>
+<p>(c) \(\text{ATE}=0.20(1)+0.45(2)+0.35(4)=0.2+0.9+1.4=2.5\). It fell because more weight now sits on the low-effect never-takers.</p>
+<p>(d) Two studies using different instruments for the same treatment estimate the effect on different complier populations, so they can differ substantially without either being wrong. Reconciling them requires an argument about who each instrument moves — which is why a good IV paper describes its compliers rather than merely reporting the coefficient.</p>
+</div></details>
+</div>
+
+<h2>Worked example 2 — IV from sample moments, by hand</h2>
+<p>A wage equation \(\ln w_i=\beta_0+\beta_1\,\text{educ}_i+u_i\) is estimated on \(n=400\) workers, using distance to the nearest university at age 16 as an instrument \(z\). The sample moments are</p>
+$$\widehat{\operatorname{Var}}(x)=4.00,\quad\widehat{\operatorname{Cov}}(x,y)=8.00,\quad\widehat{\operatorname{Var}}(z)=0.25,\quad\widehat{\operatorname{Cov}}(z,x)=0.30,\quad\widehat{\operatorname{Cov}}(z,y)=0.42 .$$
+<p><strong>(a) Compute the OLS and IV estimates. (b) Compute the first-stage slope and the reduced-form slope, and verify indirect least squares. (c) Compute the first-stage correlation, \(R^2\) and \(F\) statistic, and judge instrument strength. (d) Sign the OLS bias and say whether the comparison is consistent with the standard ability story.</strong></p>
+<p><em>(a)</em> \(\hat\beta^{\text{OLS}}=\dfrac{\widehat{\operatorname{Cov}}(x,y)}{\widehat{\operatorname{Var}}(x)}=\dfrac{8.00}{4.00}=2.00\) and \(\hat\beta^{\text{IV}}=\dfrac{\widehat{\operatorname{Cov}}(z,y)}{\widehat{\operatorname{Cov}}(z,x)}=\dfrac{0.42}{0.30}=1.40\).</p>
+<p><em>(b)</em> First stage \(\hat\pi=\dfrac{\widehat{\operatorname{Cov}}(z,x)}{\widehat{\operatorname{Var}}(z)}=\dfrac{0.30}{0.25}=1.20\); reduced form \(\hat\gamma=\dfrac{\widehat{\operatorname{Cov}}(z,y)}{\widehat{\operatorname{Var}}(z)}=\dfrac{0.42}{0.25}=1.68\). Then \(\hat\gamma/\hat\pi=1.68/1.20=1.40=\hat\beta^{\text{IV}}\) ✓. The two routes are algebraically the same estimator, which is why an IV result should always be accompanied by its reduced form: if the reduced form is a noisy zero, no amount of dividing rescues it.</p>
+<p><em>(c)</em> The first-stage correlation is</p>
+$$\widehat{\operatorname{Corr}}(z,x)=\frac{0.30}{\sqrt{0.25}\sqrt{4.00}}=\frac{0.30}{0.5\times2}=0.30,\qquad R^2=0.09 .$$
+<p>For a single instrument the first-stage \(F\) is the squared \(t\) on \(z\), and with one regressor \(F=\dfrac{(n-2)R^2}{1-R^2}=\dfrac{398\times0.09}{0.91}=39.36\). Comfortably above the conventional threshold of 10, so weak-instrument bias is not the leading concern here.</p>
+<p><em>(d)</em> \(\hat\beta^{\text{OLS}}-\hat\beta^{\text{IV}}=2.00-1.40=0.60&gt;0\). If the IV estimate is the causal effect, OLS is biased upwards, which is what the standard ability story predicts: unmeasured ability raises both schooling and wages, so \(\operatorname{Cov}(x,u)&gt;0\). The comparison is <em>consistent with</em> that story, not proof of it — measurement error in schooling pushes OLS the other way, and the difference \(0.60\) also contains sampling noise and any violation of exclusion. A responsible write-up reports both estimates, their difference, and a standard error for the difference rather than announcing that endogeneity has been "corrected".</p>
+
+<h2>Two-stage least squares in Python</h2>
+<p>The block below simulates a textbook endogeneity problem — an unobserved ability that drives both the regressor and the outcome — and estimates the effect by OLS, by 2SLS, by indirect least squares, and by the tempting-but-wrong route of running the second stage as a separate OLS regression. It closes with a sweep over instrument strength.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(512)
+
+N, BETA = 5000, 1.0          # true causal effect of x on y is 1.0
+
+def ols(X, y):
+    XtXi = np.linalg.inv(X.T @ X)
+    b = XtXi @ X.T @ y
+    e = y - X @ b
+    s2 = (e @ e) / (len(y) - X.shape[1])
+    return b, np.sqrt(np.diag(s2 * XtXi))
+
+def tsls(y, X, Z):
+    """X: endogenous + exogenous regressors. Z: instruments + same exogenous."""
+    Pz = Z @ np.linalg.solve(Z.T @ Z, Z.T)
+    Xh = Pz @ X
+    b  = np.linalg.solve(Xh.T @ X, Xh.T @ y)
+    e  = y - X @ b                          # residual uses ORIGINAL x, not the fitted one
+    s2 = (e @ e) / (len(y) - X.shape[1])
+    V  = s2 * np.linalg.inv(Xh.T @ Xh)
+    return b, np.sqrt(np.diag(V))
+
+# ability is unobserved and drives BOTH x and y -&gt; OLS is biased upwards
+ability = rng.normal(0, 1, N)
+z       = rng.normal(0, 1, N)                       # the instrument
+x       = 0.5 * z + 0.8 * ability + rng.normal(0, 1, N)
+y       = 2.0 + BETA * x + 1.5 * ability + rng.normal(0, 1, N)
+
+ones = np.ones(N)
+b_ols, se_ols = ols(np.column_stack([ones, x]), y)
+print(f"true effect                 : {BETA:.4f}")
+print(f"OLS                         : {b_ols[1]:.4f}  (se {se_ols[1]:.4f})")
+
+# first stage
+b_fs, se_fs = ols(np.column_stack([ones, z]), x)
+F_stat = (b_fs[1] / se_fs[1]) ** 2
+print(f"first stage: x on z         : {b_fs[1]:.4f}  (se {se_fs[1]:.4f}),  F = {F_stat:.1f}")
+
+b_iv, se_iv = tsls(y, np.column_stack([ones, x]), np.column_stack([ones, z]))
+print(f"2SLS                        : {b_iv[1]:.4f}  (se {se_iv[1]:.4f})")
+
+# the classic mistake: run the second stage as a separate OLS on fitted values
+xhat = b_fs[0] + b_fs[1] * z
+b_bad, se_bad = ols(np.column_stack([ones, xhat]), y)
+print(f"manual second stage (WRONG se): {b_bad[1]:.4f}  (se {se_bad[1]:.4f})")
+print(f"  coefficient identical: {abs(b_bad[1]-b_iv[1]) &lt; 1e-8};  se wrong by {100*(se_bad[1]/se_iv[1]-1):+.1f}%")
+
+# indirect-least-squares check: reduced form / first stage
+b_rf, _ = ols(np.column_stack([ones, z]), y)
+print(f"reduced form: y on z        : {b_rf[1]:.4f}")
+print(f"ILS = reduced form / first stage: {b_rf[1]/b_fs[1]:.4f}   (equals 2SLS: {abs(b_rf[1]/b_fs[1]-b_iv[1]) &lt; 1e-8})")
+
+# weak instruments: how the bias behaves as the first stage weakens
+print("\ninstrument strength sweep (500 samples of n = 1000 each)")
+print(" pi    mean first-stage F   mean 2SLS   mean OLS   median |2SLS - 1|")
+for pi in (0.5, 0.2, 0.05, 0.01):
+    ivs, olss, Fs = [], [], []
+    for _ in range(500):
+        a = rng.normal(0, 1, 1000); zz = rng.normal(0, 1, 1000)
+        xx = pi * zz + 0.8 * a + rng.normal(0, 1, 1000)
+        yy = 2.0 + BETA * xx + 1.5 * a + rng.normal(0, 1, 1000)
+        o = np.ones(1000)
+        bf, sf = ols(np.column_stack([o, zz]), xx)
+        Fs.append((bf[1] / sf[1]) ** 2)
+        bi, _ = tsls(yy, np.column_stack([o, xx]), np.column_stack([o, zz]))
+        ivs.append(bi[1])
+        bo, _ = ols(np.column_stack([o, xx]), yy)
+        olss.append(bo[1])
+    print(f"{pi:5.2f}  {np.mean(Fs):15.1f}   {np.mean(ivs):9.3f}  {np.mean(olss):9.3f}   {np.median(np.abs(np.array(ivs)-1)):16.3f}")</code></pre>
+<pre class="expected-output">true effect                 : 1.0000
+OLS                         : 1.6183  (se 0.0162)
+first stage: x on z         : 0.5014  (se 0.0180),  F = 779.3
+2SLS                        : 1.0003  (se 0.0501)
+manual second stage (WRONG se): 1.0003  (se 0.0750)
+  coefficient identical: True;  se wrong by +49.7%
+reduced form: y on z        : 0.5015
+ILS = reduced form / first stage: 1.0003   (equals 2SLS: True)
+
+instrument strength sweep (500 samples of n = 1000 each)
+ pi    mean first-stage F   mean 2SLS   mean OLS   median |2SLS - 1|
+ 0.50            157.0       1.007      1.636              0.073
+ 0.20             25.1       0.952      1.712              0.190
+ 0.05              2.5       1.276      1.729              0.764
+ 0.01              1.1       2.315      1.730              1.386</pre>
+<p><strong>OLS is badly biased and beautifully precise.</strong> It reports \(1.6183\) for a truth of \(1.0\), with a standard error of \(0.0162\) — the true value is forty standard errors away. Precision is not accuracy, and no diagnostic run on the OLS regression alone would reveal the problem.</p>
+<p><strong>2SLS recovers the truth and pays for it.</strong> The estimate is \(1.0003\) with a standard error of \(0.0501\), three times the OLS one. That is the permanent trade: IV throws away all the variation in \(x\) that the instrument does not explain, so it is always less precise than OLS, and the ratio of standard errors is roughly \(1/\sqrt{R^2_{\text{first stage}}}\).</p>
+<p><strong>The manual second stage gives the right coefficient and the wrong standard error.</strong> Identical to the last digit for \(\hat\beta\); off by \(+49.7\%\) for the standard error, because it computes residuals against \(\hat x\) rather than \(x\), inflating \(\hat\sigma^2\) by the variance of \(\beta(x-\hat x)\). The direction of the error depends on \(\beta\) and on the endogeneity, so it cannot be corrected by a rule of thumb: use a 2SLS routine, or implement the variance formula with the original regressors as above.</p>
+<p><strong>Weak instruments push 2SLS towards OLS.</strong> As \(\pi\) falls from 0.5 to 0.01 the mean first-stage \(F\) collapses from 157 to 1.1, and the median absolute error of 2SLS rises from \(0.073\) to \(1.386\) — worse than simply using OLS, whose error is a stable \(0.73\). Note also that the <em>mean</em> 2SLS estimate behaves erratically (0.952 at \(\pi=0.2\), 2.315 at \(\pi=0.01\)): the just-identified IV estimator has no finite moments, so its sample mean is not a meaningful summary and the median absolute error is the honest diagnostic.</p>
+
+<h2>Diagnostics you must report</h2>
+<div class="box method">
+<ol>
+<li><strong>The first stage, in full.</strong> Coefficient, standard error, and the \(F\) statistic on the excluded instruments. The rule of thumb is \(F&gt;10\); it is a rule of thumb, derived for a specific bias tolerance, and modern practice treats \(F\) below about 10 as a reason to use weak-instrument-robust inference (Anderson–Rubin confidence sets) rather than to abandon the paper.</li>
+<li><strong>The reduced form.</strong> If \(y\) regressed on \(z\) shows nothing, the IV estimate is a ratio of two noisy numbers and any apparent significance is fragile. A reduced form that is significant is the real evidence; the IV coefficient is that evidence rescaled.</li>
+<li><strong>The OLS estimate alongside.</strong> Readers need the comparison to judge the direction and size of the correction. An IV estimate several times the OLS one, in the direction that makes the story attractive, deserves suspicion rather than celebration.</li>
+<li><strong>An over-identification test when possible.</strong> With \(m\) instruments and one endogenous regressor, regress the 2SLS residuals on all instruments and exogenous controls; \(nR^2\sim\chi^2_{m-1}\) under the joint null that all instruments are valid. A rejection says at least one instrument is invalid; a non-rejection says the instruments agree with each other, which is weaker than validity — if all instruments share the same flaw, the test passes happily.</li>
+<li><strong>A written defence of exclusion.</strong> Name every alternative channel from \(z\) to \(y\) you can think of, and say why each is implausible or has been controlled. This paragraph is the paper.</li>
+</ol>
+</div>
+
+<h2>Failure cases</h2>
+<div class="box trap">
+<p><strong>Exclusion violated.</strong> Distance to college also proxies for local labour-market conditions and family income; quarter of birth correlates with maternal characteristics and school-entry age. If \(z\) has a direct path to \(y\) of size \(\gamma\), the IV estimate is asymptotically \(\beta+\gamma/\pi\), so a small direct effect divided by a small first stage is a large bias. This is why weak instruments and dubious exclusion are the same disease: both make the denominator do too much work.</p>
+</div>
+<div class="box trap">
+<p><strong>Monotonicity violated.</strong> If some units are defiers — pushed away from treatment by the instrument that pushes others towards it — the Wald estimator is a weighted average with negative weights on defiers' effects and need not lie between the smallest and largest individual effect. Judges-as-instruments and doctor-preference designs are where this is most often argued about.</p>
+</div>
+<div class="box trap">
+<p><strong>Heterogeneous compliers mistaken for the population.</strong> A compulsory-schooling instrument moves people who would otherwise have left at the minimum age; the return to schooling for them may be nothing like the return for a marginal graduate-school entrant. Report who the compliers are: their share is the first stage, and their observable characteristics can be estimated by comparing the treated and untreated across instrument values.</p>
+</div>
+<div class="box trap">
+<p><strong>Many weak instruments.</strong> Adding instruments raises the first stage's \(R^2\) mechanically and pushes 2SLS towards OLS. The standard approximation is that the bias of 2SLS relative to the bias of OLS is about \(1/(F+1)\), where \(F\) is the first-stage statistic on the excluded instruments — which is where the conventional threshold comes from, since \(F=10\) leaves roughly \(1/11=9\%\) of the OLS bias in place. The infamous case is interacting a weak instrument with dozens of covariates to manufacture identification. Use LIML, or a just-identified specification, and report both.</p>
+</div>
+
+<h2>When IV is the right tool</h2>
+<p>Use IV when treatment is chosen, the confounder is unmeasurable, and you can point to a specific source of variation in treatment that has no other route to the outcome — a lottery, a rule, an administrative quirk, a geographical accident. Use it also, without apology, whenever a randomised experiment suffers non-compliance: assignment is an instrument for take-up and the design is as clean as IV ever gets, since independence holds by construction and only exclusion needs arguing.</p>
+<p>Prefer <a href="lesson-11-natural-experiments-did.html">difference-in-differences</a> when treatment switches on for a group at a date and you have pre-period data: parallel trends is often easier to defend than exclusion, and the estimate is an ATT rather than a LATE for an unnamed subgroup. Prefer <a href="lesson-14-regression-discontinuity.html">regression discontinuity</a> when a threshold rule assigns treatment — indeed a fuzzy RD <em>is</em> an IV design whose instrument is "being above the cutoff", with the strongest possible case for independence. Prefer <a href="lesson-13-matching-propensity-scores.html">matching</a> only if you genuinely believe the confounders are observed, in which case you do not need an instrument at all. And prefer to say "not identified" when the only available instrument is defended by the phrase "it is unlikely that", with no mechanism behind it.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Running the second stage by hand and reporting its standard errors.</strong> The coefficient is right, the standard error is not, and the error can be large in either direction — \(+49.7\%\) in the simulation above. Use a 2SLS estimator, or compute \(\hat\sigma^2\) from residuals against the original regressor. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Treating \(F&gt;10\) as a licence and \(F&lt;10\) as a death sentence.</strong> The threshold is a convention attached to a particular tolerance for bias in a particular setting. What matters is reporting \(F\), the reduced form, and — when the instrument is weak — confidence sets that remain valid under weak identification. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reading an over-identification test as a test of validity.</strong> It tests whether the instruments <em>agree</em>. Instruments that share a flaw agree perfectly and the test passes. Passing is weak evidence; failing is strong evidence of a problem. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reporting the LATE as "the" effect.</strong> The estimate describes compliers. Writing "the return to schooling is 8%" from a compulsory-schooling instrument overstates what was identified; writing "for those induced to stay on by the law, the return was 8%" is both accurate and more interesting. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>The endogeneity named: confounding, simultaneity or measurement error, with its likely sign.</li>
+<li>The instrument's source of variation described in a sentence a non-economist could check.</li>
+<li>Relevance evidenced: first-stage coefficient, standard error and \(F\).</li>
+<li>Independence argued: why the instrument is as good as randomly assigned.</li>
+<li>Exclusion argued: every alternative channel named and addressed.</li>
+<li>Monotonicity considered: could anyone be a defier?</li>
+<li>The reduced form reported alongside the IV estimate.</li>
+<li>OLS reported for comparison, with the direction of the difference discussed.</li>
+<li>2SLS standard errors computed correctly (never from a manual second stage); clustered if the instrument varies at group level.</li>
+<li>Over-identification test reported when over-identified, with its limits stated.</li>
+<li>Compliers characterised: their share (the first stage) and, where possible, their observable profile.</li>
+<li>The estimand named as a LATE, and its policy relevance discussed rather than assumed.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>OLS inconsistency</td><td>\(\operatorname{plim}\hat\beta^{\text{OLS}}=\beta+\operatorname{Cov}(x,u)/\operatorname{Var}(x)\)</td><td>bias does not shrink with \(n\)</td></tr>
+<tr><td>Measurement-error attenuation</td><td>\(\operatorname{plim}\hat\beta=\beta\,\sigma^2_{x^*}/(\sigma^2_{x^*}+\sigma^2_e)\)</td><td>always towards zero for classical error</td></tr>
+<tr><td>IV estimator</td><td>\(\hat\beta^{\text{IV}}=\widehat{\operatorname{Cov}}(z,y)/\widehat{\operatorname{Cov}}(z,x)\)</td><td>requires \(\operatorname{Cov}(z,x)\neq0\)</td></tr>
+<tr><td>Indirect least squares</td><td>\(\hat\beta^{\text{IV}}=\hat\gamma_{\text{reduced form}}/\hat\pi_{\text{first stage}}\)</td><td>report both parts, not just the ratio</td></tr>
+<tr><td>Wald estimator</td><td>\(\dfrac{E[y\mid z=1]-E[y\mid z=0]}{E[x\mid z=1]-E[x\mid z=0]}=\dfrac{\text{ITT}}{\text{first stage}}\)</td><td>first stage = complier share under monotonicity</td></tr>
+<tr><td>2SLS</td><td>\(\hat\beta=(X'P_ZX)^{-1}X'P_Zy\), \(P_Z=Z(Z'Z)^{-1}Z'\)</td><td>\(\widehat{\operatorname{Var}}=\hat\sigma^2(\hat X'\hat X)^{-1}\) with \(\hat\sigma^2\) from residuals against \(X\)</td></tr>
+<tr><td>LATE theorem</td><td>\(\hat\beta^{\text{Wald}}\to E[Y_1-Y_0\mid\text{complier}]\)</td><td>needs relevance, independence, exclusion, monotonicity</td></tr>
+<tr><td>Exclusion failure</td><td>\(\operatorname{plim}\hat\beta^{\text{IV}}=\beta+\gamma/\pi\)</td><td>a small direct effect over a small first stage is a large bias</td></tr>
+<tr><td>First-stage \(F\) (one instrument)</td><td>\(F=t_z^2=(n-2)R^2/(1-R^2)\)</td><td>\(R^2=0.09,\;n=400\Rightarrow F=39.36\)</td></tr>
+<tr><td>Over-identification test</td><td>\(nR^2\) from 2SLS residuals on all instruments \(\sim\chi^2_{m-1}\)</td><td>tests agreement, not validity</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>An IV estimate is only ever as good as the paragraph that defends the exclusion restriction, and that paragraph is not a statistical object. This is not a weakness peculiar to IV — every design rests on an untestable claim — but IV's claim is unusually easy to state and unusually hard to believe, because instruments that are plausibly unrelated to everything tend also to be unrelated to the treatment.</p>
+<p>Two further limits are worth carrying. The estimand is local: with heterogeneous effects, IV recovers the effect on compliers, so extrapolation to the population is an economic argument, and two valid instruments can and should disagree. And the precision cost is real: IV discards all the variation in \(x\) not driven by \(z\), so confidence intervals are wide, and a wide interval containing both zero and an implausibly large effect is not a finding. When an IV design produces a large point estimate with a wide interval, the honest summary is that the data are consistent with a range of effects — not that a large effect has been demonstrated.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>An education intervention is assigned by lottery. Among winners, 72% enrol; among losers, 24% enrol. Mean test scores are 48.6 for winners and 45.0 for losers. (a) Compute the first stage, the ITT and the Wald estimate. (b) What fraction of the population are compliers? (c) A colleague computes the difference in mean scores between enrolled and non-enrolled students and gets 6.9; explain why it differs from your answer in (a) and say which is larger and why it is plausible that it should be. (d) Which estimate should be used to decide whether to run the lottery again, and which to advise an individual student?</li>
+<li>Sample moments from \(n=900\) observations: \(\widehat{\operatorname{Var}}(z)=1.00\), \(\widehat{\operatorname{Cov}}(z,x)=0.20\), \(\widehat{\operatorname{Cov}}(z,y)=0.05\), \(\widehat{\operatorname{Var}}(x)=1.00\), \(\widehat{\operatorname{Cov}}(x,y)=0.45\). (a) Compute the OLS estimate, the first stage, the reduced form and the IV estimate. (b) Compute the first-stage \(R^2\) and \(F\). (c) Comment on whether the IV estimate should be trusted. (d) Suppose the instrument in fact has a direct effect on \(y\) of \(\gamma=0.02\); compute the asymptotic bias of the IV estimate and compare it with the OLS bias, given the true \(\beta=0.20\).</li>
+<li>A researcher instruments household borrowing with the interaction of a national interest-rate change with a household's pre-period loan-to-value ratio. (a) State the exclusion restriction in words for this instrument. (b) Give two concrete channels through which it might be violated. (c) State what the compliers are in this design. (d) The first-stage \(F\) is 6.8. State two specific things you would do.</li>
+<li>Prove that with a binary instrument satisfying independence, exclusion and monotonicity, the Wald estimator equals the average treatment effect on compliers. Set out the decomposition of \(E[Y\mid Z=1]\) and \(E[Y\mid Z=0]\) by type and show where the always-takers and never-takers cancel.</li>
+<li>2SLS output for a wage equation instrumenting schooling with a policy reform gives \(\hat\beta=0.132\) (se \(0.061\)); OLS gives \(0.079\) (se \(0.004\)); first-stage \(F=8.1\); reduced form \(0.021\) (se \(0.009\)). (a) Compute the \(t\) statistics for the IV and the reduced form. (b) Explain why the IV estimate exceeds the OLS estimate, giving two possible explanations with opposite implications. (c) State what the \(F\) of 8.1 implies and what inference procedure you would use. (d) Write the one-sentence conclusion you would put in an abstract.</li>
+<li>Explain in about 200 words why a randomised experiment with imperfect compliance is an instrumental-variables problem, naming the instrument, the endogenous regressor, and which of the four IV assumptions are satisfied by design and which still need arguing.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> First stage \(=0.72-0.24=0.48\). ITT \(=48.6-45.0=3.6\). Wald \(=3.6/0.48=7.5\) points.</p>
+<p><em>(b)</em> Under monotonicity the first stage is the complier share: \(48\%\). Always-takers are \(24\%\) and never-takers are \(1-0.72=28\%\).</p>
+<p><em>(c)</em> The enrolled/not-enrolled comparison mixes compliers with always-takers (who enrol regardless and are plausibly the most motivated) and compares them with never-takers (plausibly the least). That comparison estimates the causal effect plus a selection-bias term, whereas the Wald estimate uses only variation induced by the lottery. Here the naive figure of \(6.9\) is <em>smaller</em> than the LATE of \(7.5\), which is possible: if always-takers have high baselines but small effects while never-takers have low baselines, the two contaminations can partially offset. The point is that the naive number has no interpretation, not that it is always larger.</p>
+<p><em>(d)</em> To decide whether to run the lottery again, use the ITT of \(3.6\): that is the effect of the policy as operated, take-up and all. To advise a student who is deciding whether to enrol, the LATE of \(7.5\) is the closer guide, since a student choosing on the margin is by definition the sort of person the lottery moved — though it is still an average over compliers, not a prediction for one person.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> OLS \(=0.45/1.00=0.45\). First stage \(\hat\pi=0.20/1.00=0.20\). Reduced form \(\hat\gamma=0.05/1.00=0.05\). IV \(=0.05/0.20=0.25\) (equivalently \(\widehat{\operatorname{Cov}}(z,y)/\widehat{\operatorname{Cov}}(z,x)=0.05/0.20\)).</p>
+<p><em>(b)</em> \(\widehat{\operatorname{Corr}}(z,x)=0.20/(1\times1)=0.20\), so \(R^2=0.04\) and \(F=\dfrac{898\times0.04}{0.96}=37.42\).</p>
+<p><em>(c)</em> Relevance is satisfied comfortably (\(F\approx37\)). But the reduced form is small (\(0.05\)) and the whole estimate rests on it; with the standard errors unreported, the honest step is to compute them. The estimate itself is plausible in direction — IV below OLS is consistent with positive confounding — and nothing here speaks to exclusion, which remains the binding question.</p>
+<p><em>(d)</em> With a direct effect \(\gamma=0.02\), the asymptotic bias of IV is \(\gamma/\pi=0.02/0.20=0.10\), so \(\operatorname{plim}\hat\beta^{\text{IV}}=0.20+0.10=0.30\). The OLS bias is \(0.45-0.20=0.25\). So a violation of exclusion worth only \(0.02\) in direct effect destroys 40% of IV's advantage over OLS — because it is amplified by the reciprocal of the first stage. Cut the first stage to \(0.05\) and the IV bias becomes \(0.02/0.05=0.40\), worse than OLS's \(0.25\). This calculation, done with a plausible \(\gamma\), is the most informative robustness exercise available in an IV paper.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> Exclusion here says: conditional on the controls, a national interest-rate change affects the household's outcome (say consumption) <em>only</em> by changing its borrowing, and not through any other route that operates differentially by pre-period loan-to-value.</p>
+<p><em>(b)</em> Two violations. First, high-LTV households are also more exposed to house-price movements, and an interest-rate change moves house prices, so wealth effects reach consumption without passing through new borrowing. Second, high-LTV households are typically younger and more income-constrained, so an interest-rate change alters their labour-market conditions and expectations differently — again a direct channel. Both take the form "the interaction proxies for exposure to something else that the rate change also moves".</p>
+<p><em>(c)</em> Compliers are households whose borrowing actually responds to the rate change <em>because</em> of their loan-to-value position: constrained borrowers near a lending threshold. Households that would borrow the same amount regardless (unconstrained, or entirely shut out) contribute nothing.</p>
+<p><em>(d)</em> With \(F=6.8\): report weak-instrument-robust confidence sets (Anderson–Rubin), which remain valid however weak the first stage; and report the reduced form directly, since it is estimable without dividing by a small number, and state the conclusion in reduced-form terms if the IV interval is uninformative. A third step worth taking is to show how the estimate and its interval move as the sample or specification changes the first stage.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p>Partition the population into always-takers (A), never-takers (N), compliers (C) and, by monotonicity, no defiers. Independence means the type shares and their potential outcomes are the same in both instrument groups.</p>
+<p>Under \(Z=1\): always-takers are treated, never-takers untreated, compliers treated. So</p>
+$$E[Y\mid Z=1]=\pi_A E[Y_1\mid A]+\pi_N E[Y_0\mid N]+\pi_C E[Y_1\mid C].$$
+<p>Under \(Z=0\): always-takers still treated, never-takers still untreated, compliers now untreated. Exclusion is what lets us write the same \(Y_1\) and \(Y_0\) in both lines — the instrument itself does not enter the outcome. So</p>
+$$E[Y\mid Z=0]=\pi_A E[Y_1\mid A]+\pi_N E[Y_0\mid N]+\pi_C E[Y_0\mid C].$$
+<p>Subtracting, the always-taker and never-taker terms are identical in the two expressions and cancel exactly:</p>
+$$E[Y\mid Z=1]-E[Y\mid Z=0]=\pi_C\bigl(E[Y_1\mid C]-E[Y_0\mid C]\bigr)=\pi_C\cdot\text{LATE}.$$
+<p>For the denominator, \(E[D\mid Z=1]=\pi_A+\pi_C\) and \(E[D\mid Z=0]=\pi_A\), so the first stage is \(\pi_C\). Dividing gives</p>
+$$\hat\beta^{\text{Wald}}\xrightarrow{p}\frac{\pi_C\cdot\text{LATE}}{\pi_C}=\text{LATE}=E[Y_1-Y_0\mid C].\qquad\blacksquare$$
+<p>Two remarks. Monotonicity is what allows the partition into three types; with defiers, a fourth term appears with a negative sign and the ratio is no longer a weighted average of effects. And if \(\pi_C=0\) the denominator vanishes: that is the weak-instrument problem in its purest form.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> IV: \(t=0.132/0.061=2.164\), significant at 5% but not at 1%. Reduced form: \(t=0.021/0.009=2.333\), similarly marginal. The two are close because the IV \(t\) and the reduced-form \(t\) are approximately equal when the first stage is estimated precisely — a useful check.</p>
+<p><em>(b)</em> Explanation one: OLS is biased downwards by classical measurement error in reported schooling, which attenuates towards zero, and IV corrects it — this makes the IV estimate the more credible number. Explanation two: the reform moved a specific group (those who would otherwise have left school at the minimum age) whose return is genuinely higher than the population average, so both estimates are "right" and answer different questions. A third, less comfortable possibility is that the exclusion restriction fails and the extra \(0.053\) is \(\gamma/\pi\).</p>
+<p><em>(c)</em> \(F=8.1\) is below the conventional threshold of 10, so 2SLS is biased towards OLS and the conventional confidence interval under-covers. Use weak-instrument-robust inference — an Anderson–Rubin confidence set — and report the reduced form, whose validity does not depend on the strength of the first stage.</p>
+<p><em>(d)</em> "Using the 19xx reform as an instrument, we estimate a return to schooling of 13.2% (se 6.1) for those induced by the reform to remain in education, above the OLS estimate of 7.9%; with a first-stage \(F\) of 8.1 we report weak-instrument-robust confidence sets and caution that the estimate is local to reform compliers." Note what the sentence does: names the estimand, gives the comparison, and flags the weakness rather than burying it.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p>In an experiment with imperfect compliance, random assignment \(Z\) and actual treatment \(D\) come apart: some assigned to treatment refuse, some assigned to control obtain treatment elsewhere. Comparing by \(D\) is observational, because take-up was chosen; comparing by \(Z\) is valid but answers a diluted question. Instrumental variables reconciles the two: \(Z\) is the instrument, \(D\) is the endogenous regressor, and the Wald estimator \(\text{ITT}/\text{first stage}\) recovers the effect on compliers.</p>
+<p>Two of the four assumptions hold by construction. <em>Independence</em> is guaranteed by the randomisation itself — this is the only setting where it needs no defence. <em>Relevance</em> is verified directly and is usually strong, since assignment is the dominant determinant of take-up; the first stage is the take-up differential between arms.</p>
+<p>Two still require argument. <em>Exclusion</em> says assignment affects outcomes only through take-up: it fails if being told you won, or being told you lost, changes behaviour by itself — discouragement among losers, or a placebo or Hawthorne response among winners. Blinding is the design fix where it is possible. <em>Monotonicity</em> says nobody is a defier — nobody takes the treatment <em>because</em> they were assigned to control. It is usually plausible when access is one-directional, and questionable when losing a lottery creates a determined search for the treatment elsewhere.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l12-check",
+  "title": "Confidence check: instrumental variables and 2SLS",
+  "questions": [
+    { "type": "numeric",
+      "q": "A lottery instrument gives take-up of 0.65 among winners and 0.25 among losers. Mean outcomes are 52.4 for winners and 48.8 for losers. Compute the Wald (IV) estimate.",
+      "answer": 9, "tolerance": 0.02,
+      "pattern": "algebra-slip",
+      "explain": "First stage \\(=0.65-0.25=0.40\\); ITT \\(=52.4-48.8=3.6\\); Wald \\(=3.6/0.40=9.0\\). The ITT of 3.6 is the effect of running the lottery on everyone, including the 60% whose behaviour it did not change; dividing by the first stage removes that dilution and gives the effect on the 40% who are compliers. Reporting 3.6 as the effect of the treatment understates it; reporting 9.0 as the effect for everyone overstates what was identified." },
+    { "type": "mc",
+      "q": "Which IV assumption can be tested directly from the data?",
+      "choices": ["The exclusion restriction, using an over-identification test",
+                  "Monotonicity, by comparing take-up rates",
+                  "Independence, by regressing the instrument on the covariates",
+                  "Relevance, from the first-stage coefficient and its \\(F\\) statistic"],
+      "answer": 3,
+      "patterns": ["conditions-ignored", "notation-misread", "probability-misinterpretation", null],
+      "explain": "Only relevance is a statement about observables: \\(\\operatorname{Cov}(z,x)\\neq0\\) is estimated directly by the first stage, and its \\(F\\) statistic quantifies the strength. Exclusion concerns a channel from \\(z\\) to \\(y\\) that would operate even holding \\(x\\) fixed, which no regression can isolate — an over-identification test checks whether several instruments AGREE, and instruments sharing a flaw agree perfectly. Balance of covariates across instrument values is supportive evidence for independence but not a test, since the concern is unobservables. Monotonicity restricts individual-level behaviour that is never jointly observed." },
+    { "type": "numeric",
+      "q": "The true effect is \\(\\beta=0.30\\). An instrument has first stage \\(\\pi=0.15\\) but a direct effect on the outcome of \\(\\gamma=0.03\\). Compute the probability limit of the IV estimator.",
+      "answer": 0.5, "tolerance": 0.005,
+      "pattern": "conditions-ignored",
+      "explain": "A violated exclusion restriction contributes \\(\\gamma/\\pi\\) to the estimate: \\(\\operatorname{plim}\\hat\\beta^{IV}=\\beta+\\gamma/\\pi=0.30+0.03/0.15=0.30+0.20=0.50\\). The estimate is 67% too large from a direct effect of only 0.03, because the weak first stage magnifies it by a factor of \\(1/0.15=6.67\\). This is the single most useful calculation in IV practice: pick the largest direct effect you cannot rule out, divide by the first stage, and see whether your conclusion survives. Answering 0.33 adds \\(\\gamma\\) without dividing by \\(\\pi\\) and misses the amplification entirely." },
+    { "type": "mc",
+      "q": "A researcher runs the first stage, saves the fitted values, and regresses the outcome on those fitted values by OLS. Compared with a proper 2SLS routine, the result is:",
+      "choices": ["The same coefficient but an invalid standard error, because the residual variance is computed against the fitted regressor rather than the original one",
+                  "Both a different coefficient and a different standard error",
+                  "Identical in every respect, since 2SLS is defined as exactly this two-step procedure",
+                  "A different coefficient but the correct standard error"],
+      "answer": 0,
+      "patterns": [null, "algebra-slip", "conditions-ignored", "notation-misread"],
+      "explain": "The point estimate is algebraically identical — 2SLS is \\((\\hat X'X)^{-1}\\hat X'y\\), and regressing on \\(\\hat X\\) gives the same solution. The variance is not: the correct \\(\\hat\\sigma^2\\) uses residuals \\(y-X\\hat\\beta\\) with the ORIGINAL regressor, while the manual route uses \\(y-\\hat X\\hat\\beta\\), which additionally contains \\(\\beta(x-\\hat x)\\). In the simulation in this lesson the manual standard error was 49.7% too large; with a different \\(\\beta\\) and a different correlation structure the error can go the other way, so no rule of thumb repairs it." },
+    { "type": "mc",
+      "q": "Two studies estimate the return to schooling with different valid instruments and obtain 6% and 12%. The most likely explanation is:",
+      "choices": ["One of the instruments must violate the exclusion restriction",
+                  "The instruments move different groups of people, so each estimates a LATE for its own compliers and the two need not agree",
+                  "One study has a larger sample, so its estimate is closer to the truth",
+                  "The difference reflects measurement error, which biases both estimates towards zero"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "probability-misinterpretation", "notation-misread"],
+      "explain": "With heterogeneous treatment effects, IV identifies the average effect among the units whose treatment the instrument moved. A compulsory-schooling law moves people who would otherwise have left at the minimum age; a distance-to-college instrument moves people on the margin of university entry. Those are different populations with plausibly different returns, so both estimates can be correct and different — an insight that turns an apparent contradiction into evidence about heterogeneity. Sample size affects precision, not which estimand is identified, and classical measurement error attenuates OLS rather than IV." },
+    { "type": "numeric",
+      "q": "A first stage with one instrument and \\(n=250\\) has \\(R^2=0.05\\). Compute the first-stage \\(F\\) statistic, to 4 decimal places.",
+      "answer": 13.0526, "tolerance": 0.02,
+      "pattern": "algebra-slip",
+      "explain": "\\(F=\\dfrac{(n-2)R^2}{1-R^2}=\\dfrac{248\\times0.05}{0.95}=\\dfrac{12.4}{0.95}=13.0526\\). This clears the conventional threshold of 10, so the leading concern is not weak-instrument bias — but note how little it takes to fall below it: with \\(n=180\\) the same \\(R^2\\) gives \\(F=9.37\\). Dividing by \\(R^2\\) instead of \\(1-R^2\\), or forgetting the \\(n-2\\), are the two arithmetic slips this formula invites. The \\(F\\) is also the square of the \\(t\\) statistic on the instrument when there is exactly one." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"An instrument is something that moves the treatment but has no other route to the outcome. It solves the problem that ordinary regression can't: an unmeasurable confounder. The estimator is intuitive — the effect of the instrument on the outcome divided by its effect on the treatment, so a reduced form rescaled by a first stage. With a binary instrument that's the Wald estimator: intention-to-treat over take-up. Three assumptions: relevance, which you test with the first-stage \(F\); independence, which you argue from the source of variation; and exclusion, which you argue substantively and can never test. My habit is to compute \(\gamma/\pi\) — the largest direct effect I can't rule out, divided by the first stage — because a tiny exclusion violation over a weak first stage is a huge bias. The subtlety people miss is what IV identifies. It moves some people and not others, so under monotonicity it recovers the average effect on compliers, a LATE, not the ATE. That's why two valid instruments for the same treatment can legitimately disagree, and why the first stage is also the complier share. On implementation: never run the second stage as a separate OLS — the coefficient is right but the standard errors use the wrong residuals; in a simulation I ran they were about 50% off. And weak instruments push 2SLS back towards OLS, which is exactly the bias you were trying to escape, so I'd report the first-stage \(F\), the reduced form, and weak-instrument-robust confidence sets if \(F\) is below about 10."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://mixtape.scunning.com/" target="_blank" rel="noopener">Causal Inference: The Mixtape</a> — the instrumental-variables chapter, including the compliers framework and weak instruments, with code.</li>
+<li><a href="https://theeffectbook.net/" target="_blank" rel="noopener">The Effect</a> — a design-first treatment of instruments and of how to argue an exclusion restriction.</li>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> — the IV chapter with the 2SLS algebra and applied examples.</li>
+<li><a href="https://ben-lambert.com/econometrics/" target="_blank" rel="noopener">Ben Lambert econometrics video courses</a> — short derivations of the IV estimator, 2SLS and the weak-instrument problem.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>Any project using a policy change as its source of variation can usually be posed as an IV design as well as a DiD one — see the <a href="../../../projects.html#did-policy-evaluation">policy evaluation project</a>, where take-up is imperfect and assignment is the natural instrument. The full catalogue is on the <a href="../../../projects.html">projects page</a>.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-13-matching-propensity-scores.html">Selection on observables: matching and propensity scores</a>, which asks what can be done when there is no instrument, no threshold and no policy date — only a rich set of measured covariates. Previous: <a href="lesson-11-natural-experiments-did.html">Natural experiments and difference-in-differences</a>. The <a href="../econometrics-1.html">module hub</a> holds both strand rosters and the assessments. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l12">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

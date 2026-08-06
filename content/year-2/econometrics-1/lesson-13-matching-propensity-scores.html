@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selection on observables: matching and propensity scores — EFDS Companion</title>
+<meta name="description" content="Conditional independence and overlap stated precisely, subclassification worked through a table where the naive comparison is three times the truth, exact and nearest-neighbour matching, the Rosenbaum-Rubin propensity-score theorem with proof, inverse-probability weighting derived and computed by hand, balance diagnostics with standardised differences, common support and trimming, and a demonstration that every observables-based method fails together when a confounder is hidden.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-13-matching-propensity-scores" data-page-title="Matching and propensity scores" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Selection on observables: matching and propensity scores</h1>
+<p class="lesson-meta">Econometrics 1 · Causal-inference strand · Lesson 4 of 7 · ~70 minutes</p>
+
+<div class="badge-row">
+  <span class="badge core">Official EFDS topic</span>
+  <span class="badge diff-intermediate">Intermediate</span>
+  <span class="badge">Econometrics</span>
+</div>
+
+<div class="box def">
+<div class="box-title">Provenance</div>
+<p>Module: <strong>Econometrics 1 (BUSI50002)</strong>. Official topic slug served: <code>matching-methods</code>, in full. The propensity-score model estimated here is a logit, which is developed properly in <a href="lesson-16-discrete-choice-mle.html">lesson 16</a> (<code>discrete-choice-models</code>); the two lessons are designed to be read in either order. Classification: <strong>official EFDS topic</strong>. Carries the published learning outcome on weighing the strengths and weaknesses of policy-evaluation studies.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you should be able to: state the conditional-independence and overlap assumptions and explain what each rules out; estimate an ATE, an ATT and an ATU by subclassification on a discrete covariate, by hand; describe exact matching, nearest-neighbour matching with and without replacement, calliper and kernel matching, and say what each trades away; state and prove the Rosenbaum–Rubin theorem that conditioning on the propensity score suffices; derive the inverse-probability-weighting estimator from the potential-outcomes definitions and compute it by hand; assess balance with standardised differences rather than \(t\) tests; identify units off common support and decide whether to trim; implement the whole pipeline in Python; and state clearly, in an interview or a report, why none of these methods can address a confounder you did not measure.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> along the branch where there is no experiment, no policy date and no instrument — only covariates. It is the natural sequel to <a href="lesson-03-multiple-regression-ovb.html">lesson 3</a>: matching and regression answer the same question with different weights, and understanding the difference is what stops "I controlled for it" from being a magic phrase. It also uses <strong>statistics</strong> and <strong>machine learning</strong> ideas — the propensity score is a fitted classification model, and the balance-checking discipline is a close cousin of covariate-shift diagnostics in <a href="../machine-learning.html">Machine Learning</a>.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Most datasets that arrive on a desk have no design in them at all: a customer database, a loan book, an employee file, an administrative extract. The question asked of them is nearly always causal — did the intervention work, does the product cause retention, does the training raise productivity — and the only tools available are the measured covariates. Matching methods make explicit what regression does implicitly, and their transparency is their main advantage: they force you to look at whether treated and control units are actually comparable before any effect is estimated, and they make it obvious when they are not.</p>
+<p>The methods are ubiquitous in industry under the names "propensity modelling", "uplift modelling" and "observational A/B testing", and in policy work under "quasi-experimental evaluation". They are also the most over-claimed family of methods in applied work, routinely presented as if the matching itself created identification. The single most valuable thing this lesson can install is the reflex to ask, of any matched comparison: which confounder is missing, and how large would it have to be to overturn this?</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-03-multiple-regression-ovb.html">Lesson 3: multiple regression and omitted-variable bias</a> — the bias formula reappears here as the sensitivity calculation.</li>
+<li><a href="lesson-10-potential-outcomes-experiments.html">Lesson 10: potential outcomes and experiments</a> — ATE, ATT, ATU and conditional independence.</li>
+<li><a href="lesson-05-functional-form.html">Lesson 5: functional form</a> — dummies and interactions, used in the stratified estimators.</li>
+<li><a href="lesson-16-discrete-choice-mle.html">Lesson 16: discrete choice and maximum likelihood</a> — the logit used to estimate the propensity score (readable after this lesson if preferred).</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l13"></div>
+
+<h2>Intuitive explanation</h2>
+<p>If you cannot randomise, the next best thing is to compare like with like. Take a treated firm, find an untreated firm that looks the same on everything you have measured — same size, same sector, same age, same prior growth — and treat the second as the counterfactual for the first. Repeat for every treated unit and average the differences. That is matching, and it needs no functional form, no linearity and no extrapolation.</p>
+<p>The assumption behind it is stark once stated: <em>everything that matters has been measured</em>. Formally, among units with the same covariates, whether they got treated is as good as random. If that is true, the comparison is as good as an experiment run separately inside each covariate cell. If it is false — if treated and untreated firms with identical measured characteristics still differ in something that drives the outcome — matching reproduces the bias faithfully and reports it with a confident standard error.</p>
+<p>The practical obstacle appears the moment there are more than two or three covariates. With ten binary characteristics there are 1,024 cells, most of them containing either no treated units or no controls, and exact matching becomes impossible. The propensity score is the trick that rescues the idea. Instead of matching on all the covariates, match on a single number: the estimated probability of being treated, given the covariates. The remarkable result — and it is genuinely remarkable — is that if conditioning on the full covariate vector would suffice, then conditioning on that one number suffices too. A many-dimensional matching problem collapses into a one-dimensional one.</p>
+<p>The score also gives a second, arguably more useful, tool: weighting. Treated units with low propensity scores are rare and therefore informative, so give them more weight; controls with high scores are the ones that most resemble treated units, so give them more weight too. Weighting by the inverse probability of the treatment actually received reconstructs the population that a randomised experiment would have produced. It is exactly the same logic as re-weighting a biased survey sample, applied to treatment rather than to response.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Conditional independence (unconfoundedness, selection on observables).</strong></p>
+$$(Y_1,Y_0)\perp\!\!\!\perp D\mid X .$$
+<p>Within cells defined by \(X\), treatment is as good as randomly assigned. Weaker versions suffice for particular estimands: \(Y_0\perp\!\!\!\perp D\mid X\) alone identifies the ATT.</p>
+<p><strong>Overlap (common support).</strong> \(0&lt;P(D=1\mid X=x)&lt;1\) for all \(x\) in the population of interest. If some covariate values guarantee treatment, no counterfactual exists for them and no amount of estimation invents one. For the ATT the requirement weakens to \(P(D=1\mid X=x)&lt;1\).</p>
+<p><strong>Identification under the two assumptions.</strong></p>
+$$\text{ATE}=E_X\bigl[E[Y\mid D=1,X]-E[Y\mid D=0,X]\bigr],\qquad \text{ATT}=E_{X\mid D=1}\bigl[E[Y\mid D=1,X]-E[Y\mid D=0,X]\bigr].$$
+<p>The only difference is the distribution over which the within-cell differences are averaged: the whole population for the ATE, the treated population for the ATT.</p>
+<p><strong>Propensity score.</strong> \(e(x)=P(D=1\mid X=x)\).</p>
+<p><strong>Rosenbaum–Rubin (balancing property).</strong> \(D\perp\!\!\!\perp X\mid e(X)\): within a level of the propensity score, treated and control units have the same covariate distribution.</p>
+<p><strong>Rosenbaum–Rubin (unconfoundedness of the score).</strong> If \((Y_1,Y_0)\perp\!\!\!\perp D\mid X\) then \((Y_1,Y_0)\perp\!\!\!\perp D\mid e(X)\). Conditioning on one number does the work of conditioning on the whole vector.</p>
+<p><strong>Inverse-probability weighting (IPW).</strong></p>
+$$\text{ATE}=E\left[\frac{DY}{e(X)}-\frac{(1-D)Y}{1-e(X)}\right],\qquad \text{ATT}=\frac{1}{P(D=1)}E\left[DY-\frac{e(X)(1-D)Y}{1-e(X)}\right].$$
+<p>In practice use the <em>normalised</em> (Hájek) versions, which divide each term by the sum of its own weights; they are invariant to a rescaling of the weights and far better behaved in finite samples.</p>
+<p><strong>Standardised difference (balance diagnostic).</strong> For a covariate \(x\),</p>
+$$d=\frac{\bar x_{T}-\bar x_{C}}{\sqrt{(s_T^{2}+s_C^{2})/2}},$$
+<p>with \(|d|&lt;0.1\) the conventional target. It is used instead of a \(t\) test because a \(t\) test conflates imbalance with sample size — matching reduces the sample, which makes imbalance harder to detect without making it smaller.</p>
+</div>
+
+<h2>Proof of the propensity-score theorem</h2>
+<p>The result is short enough to prove and worth proving, because it explains why the method works rather than merely that it does.</p>
+<p><em>Balancing property.</em> It suffices to show \(P(D=1\mid X, e(X))=P(D=1\mid e(X))\). The left-hand side is \(P(D=1\mid X)=e(X)\) by definition, since \(e(X)\) is a function of \(X\). For the right-hand side, use the law of iterated expectations conditioning on \(X\):</p>
+$$P(D=1\mid e(X))=E\bigl[P(D=1\mid X)\;\big|\;e(X)\bigr]=E[e(X)\mid e(X)]=e(X).$$
+<p>The two sides are equal, so \(D\) is independent of \(X\) given \(e(X)\). \(\blacksquare\)</p>
+<p><em>Unconfoundedness of the score.</em> We must show \(P(D=1\mid Y_1,Y_0,e(X))=P(D=1\mid e(X))=e(X)\). Condition on \(X\) inside:</p>
+$$P(D=1\mid Y_1,Y_0,e(X))=E\bigl[P(D=1\mid Y_1,Y_0,X)\;\big|\;Y_1,Y_0,e(X)\bigr]=E\bigl[P(D=1\mid X)\;\big|\;Y_1,Y_0,e(X)\bigr],$$
+<p>where the second equality is the assumed conditional independence given \(X\). The inner term is \(e(X)\), which is measurable with respect to the conditioning set, so the expectation returns \(e(X)\). \(\blacksquare\)</p>
+<p>Two warnings the proof makes visible. First, the theorem is about the <em>true</em> propensity score; in practice it is estimated, and a badly specified score does not balance anything — which is why balance must be checked rather than assumed. Second, the theorem converts a dimensionality problem into a one-dimensional one, but it does not weaken the conditional-independence assumption by a hair. Nothing about the propensity score makes an unmeasured confounder less damaging.</p>
+
+<h2>Central worked example — subclassification, by hand</h2>
+<p>A management-training programme is offered to employees of a firm. The one confounder that matters is prior seniority, recorded as junior or senior. The outcome is a productivity score. The table gives the group sizes and mean outcomes in each stratum.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Stratum</th><th>\(n\) treated</th><th>Mean outcome, treated</th><th>\(n\) control</th><th>Mean outcome, control</th><th>Within-stratum effect</th></tr></thead>
+<tbody>
+<tr><td>Junior</td><td>100</td><td>22</td><td>400</td><td>20</td><td>2</td></tr>
+<tr><td>Senior</td><td>400</td><td>34</td><td>100</td><td>30</td><td>4</td></tr>
+<tr><td><strong>Total</strong></td><td><strong>500</strong></td><td></td><td><strong>500</strong></td><td></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>(a) Compute the naive difference in means. (b) Compute the ATE, the ATT and the ATU by subclassification. (c) Compute the propensity score in each stratum and verify the ATE and the ATT by inverse-probability weighting. (d) Explain, in terms of the weights, why the naive comparison is so far from every one of them.</strong></p>
+<p><em>(a) The naive comparison.</em></p>
+$$\bar Y_{D=1}=\frac{100(22)+400(34)}{500}=\frac{2200+13600}{500}=\frac{15800}{500}=31.6,$$
+$$\bar Y_{D=0}=\frac{400(20)+100(30)}{500}=\frac{8000+3000}{500}=\frac{11000}{500}=22.0,$$
+<p>so the naive difference is \(31.6-22.0=9.6\).</p>
+<p><em>(b) Subclassification.</em> The within-stratum effects are \(2\) (junior) and \(4\) (senior). Weight them by the appropriate population.</p>
+$$\text{ATE}=\frac{500}{1000}(2)+\frac{500}{1000}(4)=1+2=3.0\quad\text{(weights = stratum shares of everyone)},$$
+$$\text{ATT}=\frac{100}{500}(2)+\frac{400}{500}(4)=0.4+3.2=3.6\quad\text{(weights = stratum shares of the treated)},$$
+$$\text{ATU}=\frac{400}{500}(2)+\frac{100}{500}(4)=1.6+0.8=2.4\quad\text{(weights = stratum shares of the untreated)}.$$
+<p>Check the mixing identity: \(\tfrac12(3.6)+\tfrac12(2.4)=3.0\) ✓. Three legitimate answers to three different questions, from the same two numbers, differing only in the weights.</p>
+<p><em>(c) Propensity scores and IPW.</em> The score is the treated share within each stratum: \(e_{\text{jun}}=100/500=0.2\) and \(e_{\text{sen}}=400/500=0.8\). The IPW estimate of the ATE weights each treated observation by \(1/e\) and each control by \(1/(1-e)\):</p>
+$$\widehat{\text{ATE}}_{\text{IPW}}=\frac{1}{1000}\left[\frac{100(22)}{0.2}+\frac{400(34)}{0.8}-\frac{400(20)}{0.8}-\frac{100(30)}{0.2}\right]=\frac{11000+17000-10000-15000}{1000}=\frac{3000}{1000}=3.0\ ✓$$
+<p>For the ATT, leave the treated alone and re-weight controls by the odds \(e/(1-e)\), which is \(0.25\) for juniors and \(4\) for seniors:</p>
+$$\widehat{\text{ATT}}_{\text{IPW}}=\frac{15800-\bigl[400(20)(0.25)+100(30)(4)\bigr]}{500}=\frac{15800-[2000+12000]}{500}=\frac{1800}{500}=3.6\ ✓$$
+<p>The two approaches agree exactly, as they must when the score is estimated saturated (one parameter per cell). Weighting and subclassification are the same estimator written differently whenever \(X\) is discrete.</p>
+<p><em>(d) Why the naive number is so wrong.</em> The treated sample is \(80\%\) senior and the control sample is \(80\%\) junior, while seniors score about twelve points higher regardless of treatment. The naive difference therefore compares a mostly senior group with a mostly junior group and attributes the composition to the programme. In weighting language, the naive comparison implicitly weights each group by <em>its own</em> covariate distribution; every estimator above forces both groups onto a <em>common</em> distribution, and the choice of which common distribution is exactly the choice of estimand. The naive figure of \(9.6\) exceeds even the largest within-stratum effect of \(4\), which is the signature that composition rather than effect is driving it.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Suppose the firm now offers the programme to <em>all</em> 500 seniors, so the senior stratum has 500 treated and 0 controls, while the junior stratum is unchanged (100 treated, 400 controls). (a) What is the propensity score in each stratum? (b) Which assumption fails? (c) Which estimands, if any, can still be identified? (d) What would you report?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(e_{\text{jun}}=100/500=0.2\) and \(e_{\text{sen}}=500/500=1.0\).</p>
+<p>(b) Overlap. With \(e=1\) there is no untreated senior anywhere in the data, so \(E[Y\mid D=0,\text{senior}]\) is not estimable. Note that the IPW formula does not fail gracefully: the control weight \(1/(1-e)\) is division by zero.</p>
+<p>(c) Nothing about seniors, in either direction. The ATE requires the untreated outcome for seniors and the ATT requires it too, so neither is identified for the full population. What <em>is</em> identified is the effect within the junior stratum — an ATE, ATT and ATU restricted to juniors, all estimable since \(0&lt;0.2&lt;1\) there.</p>
+<p>(d) Report the junior-stratum effect of \(2\), state explicitly that the senior stratum is off common support, and say that any senior estimate would rest entirely on extrapolation from a functional form rather than on data. A regression of \(Y\) on \(D\) and a seniority dummy would silently produce a number here, which is the strongest practical argument for looking at the propensity-score distribution before estimating anything.</p>
+</div></details>
+</div>
+
+<h2>Matching estimators and their trade-offs</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Method</th><th>What it does</th><th>Buys</th><th>Costs</th></tr></thead>
+<tbody>
+<tr><td>Exact matching</td><td>pairs units with identical \(X\)</td><td>no functional-form assumption, perfect balance</td><td>infeasible beyond a few discrete covariates</td></tr>
+<tr><td>Subclassification</td><td>coarsens \(X\) (or \(e(X)\)) into blocks</td><td>simple, transparent, easy to report</td><td>residual imbalance within blocks; block choice matters</td></tr>
+<tr><td>1-NN matching, no replacement</td><td>each treated unit gets a distinct nearest control</td><td>independent matched pairs, easy inference</td><td>match quality falls as controls are used up; order-dependent</td></tr>
+<tr><td>1-NN with replacement</td><td>controls may be reused</td><td>better matches, lower bias</td><td>higher variance; a few controls can dominate</td></tr>
+<tr><td>\(k\)-NN / kernel matching</td><td>averages several nearby controls</td><td>lower variance</td><td>higher bias from more distant matches</td></tr>
+<tr><td>Calliper / trimming</td><td>refuses matches beyond a distance</td><td>protects against bad matches</td><td>drops treated units, changing the estimand</td></tr>
+<tr><td>IPW</td><td>weights every unit by \(1/e\) or \(1/(1-e)\)</td><td>uses all the data; simple standard errors by influence function</td><td>extreme weights when scores approach 0 or 1</td></tr>
+<tr><td>Regression adjustment</td><td>models \(E[Y\mid D,X]\) directly</td><td>efficient if the model is right; handles continuous \(X\)</td><td>extrapolates silently where there is no overlap</td></tr>
+<tr><td>Doubly robust</td><td>combines a score model and an outcome model</td><td>consistent if <em>either</em> model is correct</td><td>more moving parts; still needs conditional independence</td></tr>
+</tbody>
+</table>
+</div>
+<p>The most important row is the last-but-one. Regression and matching are not rivals in the way they are often presented: OLS with covariates is itself a weighted average of within-cell comparisons, with weights proportional to the conditional variance of treatment. The genuine differences are that regression extrapolates where matching refuses to, that regression imposes a functional form where matching does not, and that matching makes the overlap problem visible. Use both; when they disagree, the reason is usually a lack of overlap, and that is a finding.</p>
+
+<h2>Implementation in Python</h2>
+<p>The block below generates data with two observed confounders, then estimates the effect five ways: naively, by regression, by IPW for the ATE and the ATT, by one-nearest-neighbour matching on the propensity score, and by stratification into five blocks. The propensity score is fitted by a hand-written Newton–Raphson logit, so nothing is hidden inside a library. It closes by hiding one of the two confounders, to show what happens when conditional independence fails.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(1313)
+N, TAU = 4000, 3.0                       # constant true effect = 3.0
+
+def logit_mle(X, d, iters=30):
+    """binary logit by Newton-Raphson; returns the coefficient vector."""
+    b = np.zeros(X.shape[1])
+    for _ in range(iters):
+        p = 1 / (1 + np.exp(-X @ b))
+        g = X.T @ (d - p)                        # score
+        H = -(X * (p * (1 - p))[:, None]).T @ X  # Hessian
+        step = np.linalg.solve(H, g)
+        b -= step
+        if np.max(np.abs(step)) &lt; 1e-10:
+            break
+    return b
+
+def ols(X, y):
+    return np.linalg.lstsq(X, y, rcond=None)[0]
+
+# two OBSERVED confounders drive both selection and the outcome
+x1 = rng.normal(0, 1, N)
+x2 = rng.normal(0, 1, N)
+index = -0.3 + 1.2 * x1 + 0.8 * x2
+p_true = 1 / (1 + np.exp(-index))
+D = (rng.random(N) &lt; p_true).astype(float)
+Y = 10 + TAU * D + 2.0 * x1 + 1.5 * x2 + rng.normal(0, 1, N)
+
+ones = np.ones(N)
+X = np.column_stack([ones, x1, x2])
+
+naive = Y[D == 1].mean() - Y[D == 0].mean()
+b_reg = ols(np.column_stack([ones, D, x1, x2]), Y)
+
+# estimated propensity score
+b_ps = logit_mle(X, D)
+ps = 1 / (1 + np.exp(-X @ b_ps))
+
+# inverse-probability weighting, normalised (Hajek) form
+w1, w0 = D / ps, (1 - D) / (1 - ps)
+ipw_ate = (w1 @ Y) / w1.sum() - (w0 @ Y) / w0.sum()
+w_att = ps[D == 0] / (1 - ps[D == 0])                 # re-weight controls to look treated
+ipw_att = Y[D == 1].mean() - (w_att @ Y[D == 0]) / w_att.sum()
+
+# 1-nearest-neighbour matching on the propensity score, with replacement (ATT)
+t_idx = np.where(D == 1)[0]
+c_idx = np.where(D == 0)[0]
+order = np.argsort(ps[c_idx])
+cs, ys = ps[c_idx][order], Y[c_idx][order]
+pos = np.clip(np.searchsorted(cs, ps[t_idx]), 1, len(cs) - 1)
+left = np.where(np.abs(cs[pos - 1] - ps[t_idx]) &lt;= np.abs(cs[pos] - ps[t_idx]), pos - 1, pos)
+match_att = np.mean(Y[t_idx] - ys[left])
+
+# stratification on five propensity-score blocks (ATE)
+edges = np.quantile(ps, [0, .2, .4, .6, .8, 1.0]); edges[-1] += 1e-9
+blocks = np.digitize(ps, edges[1:-1])
+strat = sum(((blocks == k).mean()) * (Y[(blocks == k) &amp; (D == 1)].mean() - Y[(blocks == k) &amp; (D == 0)].mean())
+            for k in range(5))
+
+print(f"true effect                          : {TAU:.4f}")
+print(f"naive difference in means            : {naive:.4f}")
+print(f"OLS with both confounders            : {b_reg[1]:.4f}")
+print(f"IPW, ATE                             : {ipw_ate:.4f}")
+print(f"IPW, ATT                             : {ipw_att:.4f}")
+print(f"1-NN propensity-score matching, ATT  : {match_att:.4f}")
+print(f"stratification on 5 blocks, ATE      : {strat:.4f}")
+print(f"propensity-score range               : {ps.min():.4f} to {ps.max():.4f}")
+print(f"largest IPW weight                   : {np.max(np.where(D == 1, 1/ps, 1/(1-ps))):.1f}")
+
+# now hide one confounder: every observables-based method fails together
+Xh = np.column_stack([ones, x1])
+b_h = logit_mle(Xh, D)
+ps_h = 1 / (1 + np.exp(-Xh @ b_h))
+w1h, w0h = D / ps_h, (1 - D) / (1 - ps_h)
+ipw_h = (w1h @ Y) / w1h.sum() - (w0h @ Y) / w0h.sum()
+reg_h = ols(np.column_stack([ones, D, x1]), Y)[1]
+print("\nwith x2 UNOBSERVED (conditional independence now false):")
+print(f"  OLS controlling only for x1        : {reg_h:.4f}")
+print(f"  IPW on a score built from x1 only  : {ipw_h:.4f}")</code></pre>
+<pre class="expected-output">true effect                          : 3.0000
+naive difference in means            : 5.5444
+OLS with both confounders            : 2.9935
+IPW, ATE                             : 3.0863
+IPW, ATT                             : 3.1796
+1-NN propensity-score matching, ATT  : 3.0193
+stratification on 5 blocks, ATE      : 3.2987
+propensity-score range               : 0.0043 to 0.9871
+largest IPW weight                   : 34.0
+
+with x2 UNOBSERVED (conditional independence now false):
+  OLS controlling only for x1        : 4.1055
+  IPW on a score built from x1 only  : 4.2016</pre>
+<p><strong>Every method that uses both confounders works; none is exact.</strong> The naive comparison is \(5.5444\) against a truth of \(3.0\). Regression gives \(2.9935\), matching \(3.0193\), IPW \(3.0863\) for the ATE and \(3.1796\) for the ATT. The spread among the correct methods — roughly \(3.0\) to \(3.2\) — is sampling and implementation noise, not disagreement about the estimand, since the true effect here is constant so the ATE and ATT coincide.</p>
+<p><strong>Coarse stratification is the weakest of the correct methods</strong>, at \(3.2987\). Five blocks leave residual variation in the propensity score inside each block, and hence residual imbalance. More blocks reduce the bias and raise the variance; the usual compromise is to check balance within blocks and split any block that fails.</p>
+<p><strong>The weights are the thing to watch.</strong> The estimated scores run from \(0.0043\) to \(0.9871\), and the largest inverse-probability weight is \(34\) — one observation carrying the weight of thirty-four. That is tolerable here; weights in the hundreds are not, and are the standard reason an IPW estimate is unstable across specifications. Trimming units with scores outside \([0.05,0.95]\), or using a calliper, is the usual response, at the cost of changing the population the estimate describes.</p>
+<p><strong>When a confounder is hidden, everything fails together and nothing complains.</strong> With \(x_2\) removed, regression reports \(4.1055\) and IPW \(4.2016\) — too high by \(36.9\%\) and \(40.1\%\) respectively, both with perfectly ordinary output. No balance table on \(x_1\), no propensity-score overlap plot and no goodness-of-fit statistic detects this, because the diagnostics can only speak about the variables they are given. The whole method rests on an assumption that the data cannot examine.</p>
+
+<h2>Balance, overlap and the diagnostics that matter</h2>
+<div class="box method">
+<ol>
+<li><strong>Choose covariates on theory, not on fit.</strong> Include variables that plausibly affect both treatment and outcome. Do <em>not</em> include anything measured after treatment, and do not select covariates by whether they improve the propensity model's classification accuracy — a score that predicts treatment perfectly destroys overlap, which is the opposite of what you want.</li>
+<li><strong>Estimate the score</strong> by logit or probit, with the flexibility (squares, interactions) needed to achieve balance, not the flexibility that maximises pseudo-\(R^2\).</li>
+<li><strong>Plot the score distributions</strong> for treated and control on the same axis. This single picture tells you more than any test: non-overlapping regions are where no estimate is possible.</li>
+<li><strong>Check balance with standardised differences</strong>, before and after matching or weighting, for every covariate and for key interactions. Target \(|d|&lt;0.1\). Use \(t\) tests only as a supplement, never as the criterion, because they depend on the matched sample size.</li>
+<li><strong>If balance fails, go back to step 2.</strong> The propensity model is a means to balance, not an object of interest — nobody should ever interpret its coefficients.</li>
+<li><strong>Decide on trimming explicitly</strong> and report how many units it removed and how the estimand changed as a result.</li>
+<li><strong>Estimate the effect, and report a sensitivity analysis</strong>: how strong would an unobserved confounder have to be to explain the result away?</li>
+<li><strong>Report the number of unique controls used.</strong> If 400 treated units are matched to 30 distinct controls, the effective sample is 30 and the standard errors must reflect it.</li>
+</ol>
+</div>
+<p>A worked balance calculation, since the formula is easy to misapply. Before matching, prior productivity has \(\bar x_T=12.4,\;s_T=2.0\) and \(\bar x_C=11.0,\;s_C=2.4\):</p>
+$$d=\frac{12.4-11.0}{\sqrt{(2.0^{2}+2.4^{2})/2}}=\frac{1.4}{\sqrt{(4+5.76)/2}}=\frac{1.4}{\sqrt{4.88}}=\frac{1.4}{2.2091}=0.6338 .$$
+<p>That is a large imbalance — treated units sit two-thirds of a pooled standard deviation above controls. After matching, \(\bar x_C\) rises to \(12.3\) and the same denominator gives \(d=0.1/2.2091=0.0453\), comfortably inside the conventional \(0.1\) threshold. Note that the denominator is conventionally held at its <em>pre-matching</em> value, so that the two numbers are comparable.</p>
+
+<h2>Sensitivity to an unobserved confounder</h2>
+<p>Since the central assumption is untestable, the honest response is to quantify how wrong it would have to be. The simplest version reuses the omitted-variable-bias formula from <a href="lesson-03-multiple-regression-ovb.html">lesson 3</a>. If an unobserved \(u\) is omitted, the bias in the estimated effect is</p>
+$$\text{bias}=\beta_u\times\delta_u,$$
+<p>where \(\beta_u\) is the effect of \(u\) on the outcome holding \(X\) and \(D\) fixed, and \(\delta_u\) is the difference in mean \(u\) between treated and control units with the same \(X\). So if a matched estimate is \(3.0\) and you want to know what would drive it to zero, you need \(\beta_u\delta_u=3.0\): for example, a confounder worth \(6\) outcome points that is \(0.5\) units more common among the treated. The exercise becomes informative when you can benchmark those magnitudes against the <em>observed</em> covariates: if the strongest measured confounder has \(\beta\delta=0.8\), then explaining away a result of \(3.0\) requires an unobserved variable nearly four times as important as the best thing you measured — a claim a reader can weigh.</p>
+<p>More formal versions exist (Rosenbaum bounds, which ask how much the treatment odds could differ between apparently identical units before the conclusion flips), but the benchmarking logic above is the part that transfers to any applied setting and is what an interviewer is usually asking for.</p>
+
+<h2>When matching is the right tool</h2>
+<p>Reach for selection on observables when the covariates plausibly capture the selection mechanism — typically when treatment is assigned by a documented administrative process using recorded variables, or when a rich baseline including a lagged outcome is available. A pre-treatment measure of the outcome itself is the single most valuable covariate: much of what makes people select into treatment also shows up in their prior outcome.</p>
+<p>Prefer <a href="lesson-11-natural-experiments-did.html">difference-in-differences</a> whenever repeated observations exist, because it allows unobserved time-invariant confounders and matching does not — a strictly weaker assumption in that setting. Prefer <a href="lesson-12-instrumental-variables-2sls.html">instrumental variables</a> or <a href="lesson-14-regression-discontinuity.html">regression discontinuity</a> whenever a credible instrument or threshold exists, since both allow unobserved confounding of any kind. The best applied work often combines them: match first to construct a comparable control group, then difference over time, which is more robust than either alone.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Believing that matching handles selection.</strong> It handles selection on <em>measured</em> variables. The phrase "we matched on observables, so the groups are comparable" is true only in the sense stated, and the simulation above shows regression and IPW reporting estimates \(36.9\%\) and \(40.1\%\) too high, with clean diagnostics, when one confounder is hidden. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Matching on post-treatment variables.</strong> Conditioning on anything the treatment could have affected — later job title, subsequent product usage, an intermediate outcome — blocks part of the effect and induces a new selection problem. The rule is mechanical: every covariate must be measured before assignment. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Judging balance with \(t\) tests.</strong> Matching shrinks the sample, so \(t\) statistics fall even when imbalance does not, and a table of insignificant \(t\) tests can hide standardised differences of 0.3. Report standardised differences, computed with a fixed pre-matching denominator. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Ignoring extreme weights and lack of overlap.</strong> An IPW estimate dominated by a handful of observations with weights in the hundreds is not an estimate of a population quantity; and a regression run over a region with no overlap silently extrapolates from functional form. Always plot the score distributions, report the maximum weight, and state the trimming rule. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Interpreting the propensity-score model.</strong> The score is a nuisance function whose only job is to balance covariates. Its coefficients are not effects of anything, its pseudo-\(R^2\) should not be maximised, and a "better" model in the predictive sense can produce a worse estimator by destroying overlap. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>The selection mechanism described, and the covariates justified as capturing it.</li>
+<li>All covariates confirmed pre-treatment.</li>
+<li>Estimand chosen (ATE, ATT or ATU) and the corresponding weighting used.</li>
+<li>Propensity score estimated; its distributions plotted by treatment status.</li>
+<li>Overlap assessed; off-support units identified; trimming rule stated with the number of units dropped.</li>
+<li>Balance reported as standardised differences, before and after, for every covariate and key interactions.</li>
+<li>Maximum and distribution of weights reported; normalised (Hájek) weights used.</li>
+<li>Number of distinct controls actually used reported when matching with replacement.</li>
+<li>Estimate cross-checked against a regression and, where possible, a doubly robust estimator.</li>
+<li>Standard errors that account for the estimation of the score, or a bootstrap that re-estimates it (note: the naive bootstrap is invalid for nearest-neighbour matching).</li>
+<li>Sensitivity analysis for unobserved confounding, benchmarked against the observed covariates.</li>
+<li>The conclusion stated conditionally: "if selection is on the measured covariates, then …".</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Conditional independence</td><td>\((Y_1,Y_0)\perp\!\!\!\perp D\mid X\)</td><td>untestable; the whole method rests on it</td></tr>
+<tr><td>Overlap</td><td>\(0&lt;e(x)&lt;1\) for all relevant \(x\)</td><td>checkable; \(e(x)&lt;1\) suffices for the ATT</td></tr>
+<tr><td>Subclassification, ATE</td><td>\(\sum_k \dfrac{n_k}{n}\bigl(\bar Y_{1k}-\bar Y_{0k}\bigr)\)</td><td>weights = stratum shares of everyone</td></tr>
+<tr><td>Subclassification, ATT</td><td>\(\sum_k \dfrac{n_{1k}}{n_1}\bigl(\bar Y_{1k}-\bar Y_{0k}\bigr)\)</td><td>weights = stratum shares of the treated</td></tr>
+<tr><td>Propensity score</td><td>\(e(x)=P(D=1\mid X=x)\)</td><td>usually a logit; a nuisance function, not a model of interest</td></tr>
+<tr><td>Rosenbaum–Rubin</td><td>\((Y_1,Y_0)\perp\!\!\!\perp D\mid X\;\Rightarrow\;(Y_1,Y_0)\perp\!\!\!\perp D\mid e(X)\)</td><td>reduces dimension; does not weaken the assumption</td></tr>
+<tr><td>IPW, ATE</td><td>\(E\left[\dfrac{DY}{e(X)}-\dfrac{(1-D)Y}{1-e(X)}\right]\)</td><td>use the normalised (Hájek) version in practice</td></tr>
+<tr><td>IPW, ATT</td><td>\(\dfrac{1}{P(D=1)}E\left[DY-\dfrac{e(X)}{1-e(X)}(1-D)Y\right]\)</td><td>controls re-weighted by the odds \(e/(1-e)\)</td></tr>
+<tr><td>Standardised difference</td><td>\(d=\dfrac{\bar x_T-\bar x_C}{\sqrt{(s_T^{2}+s_C^{2})/2}}\)</td><td>target \(|d|&lt;0.1\); denominator fixed pre-matching</td></tr>
+<tr><td>Sensitivity to a hidden confounder</td><td>\(\text{bias}=\beta_u\,\delta_u\)</td><td>benchmark \(\beta_u\delta_u\) against the observed covariates</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Matching and weighting are estimation methods, not identification strategies. They implement an assumption cleanly and transparently; they do not supply it. That distinction is the reason a matched study sits below a natural experiment in any hierarchy of evidence, and it is why the sensitivity analysis is not an optional extra — it is the only quantitative statement available about the assumption on which everything rests.</p>
+<p>What these methods <em>do</em> supply, and what regression alone does not, is a visible account of comparability. A propensity-score overlap plot showing two nearly disjoint distributions is a complete answer to a question that regression would have answered with a number. Used that way — as a diagnostic first and an estimator second — matching improves almost any observational analysis, including one whose headline estimate ends up coming from OLS.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A programme's outcomes by stratum: stratum 1, 50 treated (mean 30) and 150 control (mean 28); stratum 2, 100 treated (mean 40) and 100 control (mean 37); stratum 3, 150 treated (mean 52) and 50 control (mean 47). (a) Compute the naive difference in means. (b) Compute the ATE, the ATT and the ATU. (c) Compute the propensity score in each stratum and verify the ATE by inverse-probability weighting. (d) Explain why the ATT exceeds the ATE here.</li>
+<li>A covariate has \(\bar x_T=15.2,\;s_T=3.0\) and \(\bar x_C=13.0,\;s_C=3.4\) before matching, and \(\bar x_C=15.0\) after. (a) Compute the standardised difference before and after, holding the denominator at its pre-matching value. (b) State the verdict against the conventional threshold. (c) A colleague reports that a two-sample \(t\) test on the matched sample gives \(p=0.42\) and concludes balance is achieved; give the two-sentence reply.</li>
+<li>Estimated propensity scores in a study range from 0.02 to 0.998, and 40 of the 900 treated units have scores above 0.98. (a) What is the largest inverse-probability weight among controls, if the smallest control score is 0.02? (b) Explain the practical problem with the treated units above 0.98. (c) State a trimming rule and say precisely how it changes the estimand. (d) Give one diagnostic you would report alongside the trimmed estimate.</li>
+<li>A matched study estimates an effect of 2.4 on a productivity score. The strongest observed confounder, prior productivity, has an outcome coefficient of 0.6 and a treated-versus-control gap (within covariate cells) of 0.5 before adjustment. (a) Compute \(\beta\delta\) for that observed confounder. (b) Compute the \(\beta_u\delta_u\) an unobserved confounder would need to reduce the estimate to zero. (c) Express that requirement as a multiple of the observed benchmark and write the sentence you would put in the paper.</li>
+<li>Prove that if \((Y_1,Y_0)\perp\!\!\!\perp D\mid X\) and \(0&lt;e(X)&lt;1\), then \(E\left[\dfrac{DY}{e(X)}\right]=E[Y_1]\). Then state which of the two assumptions each step of your proof used.</li>
+<li>In about 200 words, compare matching with difference-in-differences for evaluating a training programme where both a rich baseline survey and two years of pre-programme earnings are available. Say which assumption each method needs, which is more plausible here and why, and describe the combined estimator you would actually run.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> Treated mean \(=\dfrac{50(30)+100(40)+150(52)}{300}=\dfrac{1500+4000+7800}{300}=\dfrac{13300}{300}=44.3333\). Control mean \(=\dfrac{150(28)+100(37)+50(47)}{300}=\dfrac{4200+3700+2350}{300}=\dfrac{10250}{300}=34.1667\). Naive difference \(=10.1667\).</p>
+<p><em>(b)</em> Within-stratum effects \(2,\;3,\;5\). Stratum totals are 200 each, so \(\text{ATE}=\tfrac13(2+3+5)=3.3333\). Treated weights \(50/300,\,100/300,\,150/300\): \(\text{ATT}=\dfrac{100+300+750}{300}=\dfrac{1150}{300}=3.8333\). Control weights \(150/300,\,100/300,\,50/300\): \(\text{ATU}=\dfrac{300+300+250}{300}=\dfrac{850}{300}=2.8333\). Check \(\tfrac12(3.8333)+\tfrac12(2.8333)=3.3333\) ✓.</p>
+<p><em>(c)</em> Scores \(50/200=0.25\), \(100/200=0.50\), \(150/200=0.75\).</p>
+$$\widehat{\text{ATE}}=\frac{1}{600}\left[\frac{1500}{0.25}+\frac{4000}{0.5}+\frac{7800}{0.75}-\frac{4200}{0.75}-\frac{3700}{0.5}-\frac{2350}{0.25}\right]=\frac{6000+8000+10400-5600-7400-9400}{600}=\frac{2000}{600}=3.3333\ ✓$$
+<p><em>(d)</em> The effect grows across strata (2, 3, 5) and the treated are concentrated in the high-effect strata: half the treated are in stratum 3 against a sixth of the controls. The ATT therefore places more weight on the large effects. This is selection <em>on gains</em>, and it means a policy that extended the programme to everyone would deliver less per person than the current participants received.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> Denominator \(\sqrt{(3.0^{2}+3.4^{2})/2}=\sqrt{(9+11.56)/2}=\sqrt{10.28}=3.2062\). Before: \(d=(15.2-13.0)/3.2062=2.2/3.2062=0.6862\). After: \(d=(15.2-15.0)/3.2062=0.2/3.2062=0.0624\).</p>
+<p><em>(b)</em> Before matching the imbalance is large — nearly seven-tenths of a pooled standard deviation. After matching \(|d|=0.0624&lt;0.1\), so this covariate is balanced by the conventional standard.</p>
+<p><em>(c)</em> A \(p\)-value of 0.42 confounds imbalance with precision: matching reduces the sample, which widens the standard error and makes any given difference harder to detect, so a large \(p\) can coexist with a substantial standardised difference. The correct criterion is the standardised difference itself — here \(0.0624\), which does support the conclusion, but for a reason the \(t\) test did not supply.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> A control unit with the smallest score of \(0.02\) receives weight \(1/(1-0.02)=1.0204\) — small, because control weights blow up when \(e\) approaches 1, not 0. The dangerous control weight is at the top of the score range: with a control at \(e=0.998\) the weight would be \(1/(1-0.998)=500\). Treated weights are the mirror image: a treated unit at \(e=0.02\) carries weight \(1/0.02=50\).</p>
+<p><em>(b)</em> Treated units with \(e&gt;0.98\) have almost no comparable controls: the model says units like them are treated 98% of the time, so the counterfactual for them is estimated from a handful of unusual controls, or by extrapolation. Their matched differences are noisy and potentially biased, and if they are up-weighted the whole estimate can hinge on them.</p>
+<p><em>(c)</em> A standard rule is to keep only units with \(0.05\leq\hat e\leq0.95\) (or to trim at the treated group's score range for an ATT). It changes the estimand from the effect in the full population to the effect in the sub-population with propensity scores in that range — a real change, since those are systematically the units for whom treatment status is genuinely uncertain. Report how many units of each type were dropped and how their covariates differ.</p>
+<p><em>(d)</em> Report the balance table on the trimmed sample and the score-overlap plot before and after trimming, plus the estimate on the untrimmed sample so the reader can see the sensitivity. A single number showing how much the estimate moves under trimming is more informative than either estimate alone.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> \(\beta\delta=0.6\times0.5=0.30\) for the observed benchmark.</p>
+<p><em>(b)</em> To take \(2.4\) to zero the hidden confounder must supply \(\beta_u\delta_u=2.4\).</p>
+<p><em>(c)</em> \(2.4/0.30=8\). The sentence: "An unobserved confounder would have to be eight times as influential as prior productivity — the strongest confounder we observe — to reduce the estimated effect to zero; we regard a variable of that importance as implausible given the administrative selection process, but the estimate should be read as conditional on that judgement." Note the two virtues of that formulation: it is quantitative, and it names the judgement instead of hiding it.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p>Work by iterated expectations, conditioning on \(X\) first:</p>
+$$E\left[\frac{DY}{e(X)}\right]=E\left[E\left[\frac{DY}{e(X)}\;\Big|\;X\right]\right]=E\left[\frac{1}{e(X)}E[DY\mid X]\right],$$
+<p>where pulling \(1/e(X)\) out is legitimate because it is a function of \(X\), and requires \(e(X)&gt;0\) so the ratio is defined — <strong>overlap</strong> is used here. Since \(Y=DY_1+(1-D)Y_0\), we have \(DY=DY_1\), so</p>
+$$E[DY\mid X]=E[DY_1\mid X]=E[D\mid X]\,E[Y_1\mid X]=e(X)E[Y_1\mid X],$$
+<p>where the factorisation of the expectation of the product is exactly <strong>conditional independence</strong> of \(Y_1\) and \(D\) given \(X\). Substituting,</p>
+$$E\left[\frac{DY}{e(X)}\right]=E\left[\frac{e(X)E[Y_1\mid X]}{e(X)}\right]=E\bigl[E[Y_1\mid X]\bigr]=E[Y_1].\qquad\blacksquare$$
+<p>The symmetric argument with \((1-D)/(1-e(X))\) gives \(E[Y_0]\) and uses \(e(X)&lt;1\); subtracting the two yields the IPW representation of the ATE. Note where each assumption bites: overlap makes the estimator <em>defined</em>, conditional independence makes it <em>right</em>.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p>Matching requires conditional independence: among individuals identical on the baseline survey and the two years of prior earnings, enrolment must be as good as random. Difference-in-differences requires parallel trends: absent the programme, participants' earnings would have moved like non-participants'. The two assumptions are not nested, but in a training context parallel trends is usually the easier sell, because the classic confounders — motivation, ability, attachment to the labour market — are largely fixed characteristics, and differencing removes anything time-invariant whether measured or not. Matching, by contrast, must have measured them.</p>
+<p>The threat that reverses the ranking is Ashenfelter's dip: people enrol after a bad earnings shock, so their pre-programme trend is atypical and differencing credits the programme with mean reversion. Two years of pre-programme earnings are enough to see whether that is happening.</p>
+<p>What I would actually run is the combination: match participants to non-participants on the baseline survey <em>and</em> on the level and change of pre-programme earnings, then apply difference-in-differences within the matched sample. That requires only parallel trends among comparable units, is robust to fixed unobserved differences, and controls the dip by matching on the pre-programme path. I would report the matched-DiD estimate, the matching-only and DiD-only estimates for comparison, an event-study plot of the pre-period, and a sensitivity calculation for unobserved time-varying confounding.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l13-check",
+  "title": "Confidence check: matching, propensity scores and weighting",
+  "questions": [
+    { "type": "numeric",
+      "q": "Two strata. Junior: 100 treated (mean 22), 400 control (mean 20). Senior: 400 treated (mean 34), 100 control (mean 30). Compute the ATT.",
+      "answer": 3.6, "tolerance": 0.01,
+      "pattern": "notation-misread",
+      "explain": "Within-stratum effects are \\(22-20=2\\) and \\(34-30=4\\). The ATT weights them by the stratum shares of the TREATED: \\((100/500)(2)+(400/500)(4)=0.4+3.2=3.6\\). Weighting by the shares of everyone gives the ATE of \\(0.5(2)+0.5(4)=3.0\\); weighting by the shares of the untreated gives the ATU of \\((400/500)(2)+(100/500)(4)=2.4\\). The naive difference in means, \\(31.6-22.0=9.6\\), exceeds even the largest within-stratum effect — the signature of a comparison driven by composition rather than by treatment." },
+    { "type": "mc",
+      "q": "The Rosenbaum–Rubin theorem says that if treatment is unconfounded given \\(X\\), it is also unconfounded given \\(e(X)\\). Its practical value is that it:",
+      "choices": ["Removes the need to assume that all confounders were measured",
+                  "Reduces a matching problem in many dimensions to one in a single dimension, without weakening the underlying assumption",
+                  "Guarantees that treated and control units have the same outcome distribution",
+                  "Makes the estimated propensity score's coefficients interpretable as causal effects"],
+      "answer": 1,
+      "patterns": ["causal-misinterpretation", null, "notation-misread", "notation-misread"],
+      "explain": "The theorem is a dimension-reduction result: conditioning on one number, the probability of treatment given the covariates, achieves what conditioning on the whole covariate vector achieves. That is what makes matching feasible with many covariates. It says nothing about unmeasured confounders — the conditional-independence assumption is an input to the theorem, not an output. It balances covariates within levels of the score, not outcomes, which is the whole point: outcomes are allowed to differ, and that difference is the effect. And the score is a nuisance function whose coefficients describe selection, not causation." },
+    { "type": "numeric",
+      "q": "A covariate has \\(\\bar x_T=15.2,\\ s_T=3.0,\\ \\bar x_C=13.0,\\ s_C=3.4\\). Compute the standardised difference, to 4 decimal places.",
+      "answer": 0.6862, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "\\(d=\\dfrac{15.2-13.0}{\\sqrt{(3.0^{2}+3.4^{2})/2}}=\\dfrac{2.2}{\\sqrt{(9+11.56)/2}}=\\dfrac{2.2}{\\sqrt{10.28}}=\\dfrac{2.2}{3.2062}=0.6862\\). Against the conventional threshold of 0.1 this is a serious imbalance. Two slips: dividing by the sum of variances rather than their average gives 0.4852, and using only \\(s_C\\) as the denominator gives 0.6471. Use the standardised difference rather than a \\(t\\) test, because a \\(t\\) statistic falls when matching shrinks the sample even if the imbalance is unchanged." },
+    { "type": "mc",
+      "q": "In a study, 40 treated units have estimated propensity scores above 0.98. The main problem this creates is:",
+      "choices": ["The logit model is misspecified, since a well-fitted score should never exceed 0.95",
+                  "Their treatment effects will be estimated with a downward bias",
+                  "There are almost no comparable controls for them, so their counterfactual rests on very few observations or on extrapolation",
+                  "Their inverse-probability weights become extremely large, dominating the estimate"],
+      "answer": 2,
+      "patterns": ["notation-misread", "sign-error", null, "sign-error"],
+      "explain": "A score near 1 means units with those covariates are almost always treated, so the region contains almost no controls and the counterfactual is estimated from a handful of unusual observations — a failure of overlap, not of the model. Note the direction of the weighting problem: a TREATED unit with a high score gets weight \\(1/e\\approx1\\), which is small; it is a CONTROL unit with a high score that gets \\(1/(1-e)\\approx50\\) or more. Nothing here implies misspecification, and the bias has no determinate sign. The response is to plot the score distributions, trim, and report how the estimand changed." },
+    { "type": "numeric",
+      "q": "A matched estimate is 2.8. The strongest measured confounder has an outcome coefficient of 0.7 and a within-cell treated-control gap of 0.4. How many times as influential as that benchmark would an unobserved confounder have to be to explain the whole estimate away? Give your answer to 4 decimal places.",
+      "answer": 10, "tolerance": 0.02,
+      "pattern": "algebra-slip",
+      "explain": "The benchmark is \\(\\beta\\delta=0.7\\times0.4=0.28\\). To move the estimate from 2.8 to zero, the hidden confounder needs \\(\\beta_u\\delta_u=2.8\\), which is \\(2.8/0.28=10\\) times the benchmark. Reporting this multiple is the most useful sensitivity statement available for an observables-based design, because it converts an untestable assumption into a claim a reader can weigh against the evidence. A multiple close to 1 should worry you; a multiple of 10 is a genuine defence, though not a proof." },
+    { "type": "mc",
+      "q": "In the simulation in this lesson, hiding one of the two confounders left OLS reporting 4.11 and IPW 4.20 against a true effect of 3.00. The lesson to draw is:",
+      "choices": ["IPW is less robust than regression and should be avoided",
+                  "The propensity model needed more flexibility — squares and interactions would have fixed it",
+                  "Every method that conditions on observables fails together when a confounder is unobserved, and no diagnostic computed from the data can reveal it",
+                  "The sample was too small, so both estimates were noisy"],
+      "answer": 2,
+      "patterns": ["notation-misread", "conditions-ignored", null, "probability-misinterpretation"],
+      "explain": "Both methods implement the same assumption by different arithmetic, so when the assumption fails they fail in the same direction and by a similar amount \u2014 here 36.9% and 40.1% too high. Their near-agreement is not reassurance; it is a shared blind spot. No amount of flexibility in the score model helps, because the missing variable is not in the data at all, and balance tables can only report on variables you supply. The sample of 4,000 was ample: the errors are bias, not noise, and would persist at any sample size. The only responses are a design that allows unobserved confounding, or an honest sensitivity analysis." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Matching is what you do when there's no experiment, no instrument and no policy date — only covariates. The assumption is conditional independence: among units identical on the measured covariates, treatment is as good as random. Plus overlap: nobody is certain to be treated or certain not to be, or there's no counterfactual for them. With a handful of discrete covariates you can just stratify and average the within-cell differences, and the weights you use decide whether you get the ATE, the ATT or the ATU — same two numbers, three answers. With many covariates exact matching is impossible, and the propensity score solves it: Rosenbaum and Rubin showed that if conditioning on the whole covariate vector suffices, conditioning on the single number \(P(D=1\mid X)\) suffices too. From there you can match on the score, stratify on it, or weight by its inverse, which reconstructs the population a randomised experiment would have produced. The diagnostics matter more than the estimator: plot the score distributions by treatment status, report standardised differences rather than \(t\) tests — because matching shrinks the sample and makes \(t\) tests look reassuring — and report the largest weight. And I'd be explicit about the limitation. In a simulation I ran, hiding one of two confounders left regression 37% and IPW 40% too high, with perfectly clean diagnostics. Matching implements an assumption; it doesn't supply one. So I always pair it with a sensitivity analysis: how influential would a hidden confounder have to be, as a multiple of the strongest one I measured, to explain the result away? And if there's a time dimension, I'd rather difference than match, because differencing handles unobserved fixed confounders and matching can't."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://mixtape.scunning.com/" target="_blank" rel="noopener">Causal Inference: The Mixtape</a> — the matching and subclassification chapter, with the propensity-score theorem and worked code.</li>
+<li><a href="https://theeffectbook.net/" target="_blank" rel="noopener">The Effect</a> — matching and weighting presented as one family, with strong material on when to prefer each.</li>
+<li><a href="https://www.povertyactionlab.org/research-resources" target="_blank" rel="noopener">J-PAL research resources</a> — practical guidance on when observational methods are and are not acceptable substitutes for randomisation.</li>
+<li><a href="https://aeturrell.github.io/coding-for-economists/" target="_blank" rel="noopener">Coding for Economists</a> — Python patterns for the data plumbing that matching pipelines need.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>Any observational project in the <a href="../../../projects.html">projects catalogue</a> can be strengthened by adding an overlap plot and a balance table before its headline regression — often the most informative single figure in the report, and the one that shows whether the comparison was ever available.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-14-regression-discontinuity.html">Regression discontinuity designs</a>, where a threshold rule supplies the as-if-random variation that this lesson had to assume away. Previous: <a href="lesson-12-instrumental-variables-2sls.html">Instrumental variables and two-stage least squares</a>. The <a href="../econometrics-1.html">module hub</a> holds both strand rosters and the assessments. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l13">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

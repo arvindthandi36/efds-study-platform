@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel data: pooled OLS, fixed effects and clustered inference — EFDS Companion</title>
+<meta name="description" content="Unobserved heterogeneity and why pooled OLS can reverse a sign, the within transformation derived and computed by hand on a panel where pooled OLS gives -1 and fixed effects gives +2, the between and first-difference estimators, LSDV and Frisch-Waugh-Lovell, what fixed effects cannot fix, random effects and the Hausman logic, cluster-robust standard errors computed by hand, and difference-in-differences as two-way fixed effects.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-15-panel-data-fixed-effects" data-page-title="Panel data and fixed effects" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Panel data: pooled OLS, fixed effects and clustered inference</h1>
+<p class="lesson-meta">Econometrics 1 · Causal-inference strand · Lesson 6 of 7 · ~70 minutes</p>
+
+<div class="badge-row">
+  <span class="badge core">Official EFDS topic</span>
+  <span class="badge diff-intermediate">Intermediate</span>
+  <span class="badge">Econometrics</span>
+</div>
+
+<div class="box def">
+<div class="box-title">Provenance</div>
+<p>Module: <strong>Econometrics 1 (BUSI50002)</strong>. Official topic slug served: <code>panel-data-fixed-effects</code> ("panel data: pooled OLS and fixed effects"), in full. It also completes the inference material for <code>difference-in-differences</code>, since two-way fixed effects is the general form of the DiD regression in <a href="lesson-11-natural-experiments-did.html">lesson 11</a>. Classification: <strong>official EFDS topic</strong>. Carries the published learning outcome on interpreting regression output correctly.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you should be able to: write the one-way error-components model and say exactly what \(\alpha_i\) represents; explain why pooled OLS is inconsistent when \(\alpha_i\) is correlated with the regressors, and demonstrate on data where it reverses the sign of the effect; derive the within transformation, compute the within estimator by hand, and show it equals the least-squares dummy-variable estimator by Frisch–Waugh–Lovell; compute and compare the between and first-difference estimators, and show that first differences and fixed effects coincide when \(T=2\); state what fixed effects cannot do — time-invariant regressors, time-varying confounders, and the aggravation of measurement error; state when random effects is defensible and what the Hausman comparison is asking; compute a cluster-robust standard error by hand and say why clustering is the default in panel work; and connect two-way fixed effects back to difference-in-differences.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> by exploiting repeated observation instead of a design. It is the direct application of <a href="lesson-09-matrix-ols-partialling-out.html">lesson 9</a>'s Frisch–Waugh–Lovell theorem: de-meaning by unit <em>is</em> partialling out a full set of unit dummies, and the theorem is what guarantees that the shortcut and the brute-force regression give the same answer. It also supplies the inference machinery assumed in <a href="lesson-11-natural-experiments-did.html">lesson 11</a>, where clustering was used before it was derived.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Panels are the standard shape of data in economics and finance: firms by year, countries by quarter, funds by month, households by wave, individuals by week. Almost every applied paper you will read reports a fixed-effects specification, and almost every empirical finance dataset — Compustat, CRSP, bank regulatory returns, exchange-level order data — is a panel. Knowing what "with firm and year fixed effects" removes, and what it leaves behind, is the difference between reading a results table and merely looking at it.</p>
+<p>The commercial version is identical. A/B tests aside, most measurement in industry uses repeated observations of the same customers, stores or markets, and the analyst's first instinct should be to absorb everything fixed about each unit rather than to try to measure it. The second instinct should be about standard errors: panel data are correlated within units, and the difference between clustered and unclustered inference regularly turns a decisive result into nothing, as this lesson's simulation and <a href="lesson-11-natural-experiments-did.html">lesson 11</a>'s both show.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-03-multiple-regression-ovb.html">Lesson 3: multiple regression and omitted-variable bias</a> — the bias that fixed effects removes.</li>
+<li><a href="lesson-09-matrix-ols-partialling-out.html">Lesson 9: matrix OLS and partialling out</a> — Frisch–Waugh–Lovell, which makes the within transformation legitimate.</li>
+<li><a href="lesson-06-heteroskedasticity.html">Lesson 6: heteroskedasticity and robust inference</a> — the sandwich estimator, generalised here to clusters.</li>
+<li><a href="lesson-11-natural-experiments-did.html">Lesson 11: natural experiments and DiD</a> — the special case this lesson generalises.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l15"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Observing a unit once gives you one comparison: this firm against other firms. Observing it repeatedly gives you a second, better one: this firm against itself. Everything permanent about the firm — its management, its market, its culture, its location, its accumulated reputation — is the same in both observations, so comparing the firm with itself removes all of it at once, measured or not. That is the whole idea of fixed effects, and it is the only tool in this strand that disposes of confounders you never even thought of.</p>
+<p>The mechanics are correspondingly simple. Subtract each unit's own average from each of its observations, for the outcome and for every regressor, and run OLS on what is left. Anything constant within a unit becomes zero and disappears. What remains is the relationship between <em>changes</em> — how a firm's outcome moves when its regressor moves, relative to that firm's own normal levels.</p>
+<p>The reason this matters so much is that the cross-sectional and within-unit relationships can point in opposite directions. Suppose firms with strong management both invest heavily and earn high profits, while badly managed firms invest little and earn less — but suppose also that, for any given firm, an extra pound of investment raises profit. Comparing firms conflates the effect of investment with the effect of management. Comparing each firm with itself isolates the investment effect. The worked example below is built to make this stark: the pooled comparison gives a slope of \(-1\) and the within comparison gives \(+2\), on the same nine numbers.</p>
+<p>The costs follow directly from the mechanism. If a variable never changes within a unit — sex, country of birth, industry, the date a firm was founded — de-meaning erases it, so fixed effects cannot estimate its effect at all. If a confounder <em>changes</em> over time, de-meaning leaves it untouched and the bias survives. And because de-meaning throws away the between-unit variation, what remains is often a small and noisy fraction of the original variation, which both widens confidence intervals and makes any measurement error in the regressor relatively more damaging.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Panel structure.</strong> Observations \((i,t)\) for units \(i=1,\dots,N\) and periods \(t=1,\dots,T\). Balanced if every unit is observed in every period.</p>
+<p><strong>One-way error-components model.</strong></p>
+$$y_{it}=\beta x_{it}+\alpha_i+u_{it},$$
+<p>where \(\alpha_i\) is an unobserved, time-invariant unit effect and \(u_{it}\) is an idiosyncratic error with \(E[u_{it}\mid x_{i1},\dots,x_{iT},\alpha_i]=0\) (<em>strict exogeneity</em>).</p>
+<p><strong>Pooled OLS.</strong> Regress \(y_{it}\) on \(x_{it}\) ignoring the panel structure. Consistent only if \(\operatorname{Cov}(x_{it},\alpha_i)=0\); otherwise \(\alpha_i\) is an omitted variable and</p>
+$$\operatorname{plim}\hat\beta_{\text{pooled}}=\beta+\frac{\operatorname{Cov}(x_{it},\alpha_i)}{\operatorname{Var}(x_{it})} .$$
+<p><strong>Within (fixed-effects) transformation.</strong> With \(\bar y_i=\frac1T\sum_t y_{it}\) and \(\bar x_i\) likewise, subtract unit means:</p>
+$$y_{it}-\bar y_i=\beta(x_{it}-\bar x_i)+(u_{it}-\bar u_i),$$
+<p>because \(\alpha_i-\bar\alpha_i=0\). The within estimator is OLS on the de-meaned data:</p>
+$$\hat\beta_{\text{FE}}=\frac{\sum_i\sum_t(x_{it}-\bar x_i)(y_{it}-\bar y_i)}{\sum_i\sum_t(x_{it}-\bar x_i)^{2}} .$$
+<p><strong>LSDV equivalence.</strong> Regressing \(y_{it}\) on \(x_{it}\) and a full set of \(N\) unit dummies gives numerically the same \(\hat\beta\). This is Frisch–Waugh–Lovell from <a href="lesson-09-matrix-ols-partialling-out.html">lesson 9</a>: partialling the dummies out of \(x\) and \(y\) is exactly de-meaning by unit.</p>
+<p><strong>Degrees of freedom.</strong> The within regression uses \(NT-N-k\) degrees of freedom, where \(k\) counts the slope coefficients: \(N\) unit means are estimated even though they are never displayed. Software that reports \(NT-k\) will understate standard errors.</p>
+<p><strong>Between estimator.</strong> OLS on the unit means \(\bar y_i=\beta\bar x_i+\alpha_i+\bar u_i\). It uses only cross-unit variation, so it inherits the pooled estimator's bias.</p>
+<p><strong>First-difference estimator.</strong> \(\Delta y_{it}=\beta\Delta x_{it}+\Delta u_{it}\), which also eliminates \(\alpha_i\). With \(T=2\) it is numerically identical to the within estimator; for \(T&gt;2\) they differ, with FE more efficient under serially uncorrelated \(u_{it}\) and FD more efficient when \(u_{it}\) has a unit root.</p>
+<p><strong>Two-way fixed effects.</strong> Add time effects \(\lambda_t\):</p>
+$$y_{it}=\beta x_{it}+\alpha_i+\lambda_t+u_{it},$$
+<p>estimated by double de-meaning, \(\tilde y_{it}=y_{it}-\bar y_{i\cdot}-\bar y_{\cdot t}+\bar y\). With \(x_{it}=\text{Treat}_i\times\text{Post}_t\) this <em>is</em> the difference-in-differences regression of <a href="lesson-11-natural-experiments-did.html">lesson 11</a>.</p>
+<p><strong>Random effects.</strong> Assumes \(\operatorname{Cov}(x_{it},\alpha_i)=0\) and treats \(\alpha_i\) as part of a composite error. The GLS estimator applies partial de-meaning with weight \(\theta=1-\sqrt{\dfrac{\sigma_u^2}{\sigma_u^2+T\sigma_\alpha^2}}\); \(\theta=0\) gives pooled OLS and \(\theta=1\) gives fixed effects. Efficient if its assumption holds, inconsistent if it does not.</p>
+<p><strong>Cluster-robust variance.</strong> With \(G\) clusters (here, units),</p>
+$$\widehat{\operatorname{Var}}(\hat\beta)=(X'X)^{-1}\Bigl(\sum_{g=1}^{G}X_g'\hat u_g\hat u_g'X_g\Bigr)(X'X)^{-1}\cdot\frac{G}{G-1}\cdot\frac{n-1}{n-k},$$
+<p>allowing arbitrary heteroskedasticity and serial correlation within a unit and independence across units.</p>
+</div>
+
+<h2>Central worked example — pooled OLS reverses the sign</h2>
+<p>Three firms are observed for three years. \(x\) is capital intensity, \(y\) is a profitability index. Every number is an integer so the arithmetic can be checked in full.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Firm</th><th>Year</th><th>\(x_{it}\)</th><th>\(y_{it}\)</th><th>\(x_{it}-\bar x_i\)</th><th>\(y_{it}-\bar y_i\)</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>1</td><td>1</td><td>32</td><td>−1</td><td>−2</td></tr>
+<tr><td>A</td><td>2</td><td>2</td><td>34</td><td>0</td><td>0</td></tr>
+<tr><td>A</td><td>3</td><td>3</td><td>36</td><td>1</td><td>2</td></tr>
+<tr><td>B</td><td>1</td><td>4</td><td>28</td><td>−1</td><td>−2</td></tr>
+<tr><td>B</td><td>2</td><td>5</td><td>30</td><td>0</td><td>0</td></tr>
+<tr><td>B</td><td>3</td><td>6</td><td>32</td><td>1</td><td>2</td></tr>
+<tr><td>C</td><td>1</td><td>7</td><td>24</td><td>−1</td><td>−2</td></tr>
+<tr><td>C</td><td>2</td><td>8</td><td>26</td><td>0</td><td>0</td></tr>
+<tr><td>C</td><td>3</td><td>9</td><td>28</td><td>1</td><td>2</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>(a) Compute the pooled OLS slope. (b) Compute the within (fixed-effects) slope. (c) Compute the between slope and the first-difference slope. (d) Explain the reversal and state which number answers which question.</strong></p>
+<p><em>(a) Pooled OLS.</em> Overall means \(\bar x=5\) and \(\bar y=30\). Deviations of \(x\): \((-4,-3,-2,-1,0,1,2,3,4)\) with \(\sum(x-\bar x)^2=60\). Deviations of \(y\): \((2,4,6,-2,0,2,-6,-4,-2)\). Cross-products:</p>
+$$(-4)(2)+(-3)(4)+(-2)(6)+(-1)(-2)+0+(1)(2)+(2)(-6)+(3)(-4)+(4)(-2)$$
+$$=-8-12-12+2+0+2-12-12-8=-60,$$
+<p>so \(\hat\beta_{\text{pooled}}=-60/60=-1\). Capital intensity appears to <em>destroy</em> profitability.</p>
+<p><em>(b) Within.</em> The last two columns are already the de-meaned data, and they are identical for all three firms: \(\tilde x=(-1,0,1)\), \(\tilde y=(-2,0,2)\). Summing over all nine observations,</p>
+$$\sum\tilde x\tilde y=3\bigl[(-1)(-2)+0+(1)(2)\bigr]=3(4)=12,\qquad \sum\tilde x^{2}=3(1+0+1)=6,$$
+$$\hat\beta_{\text{FE}}=\frac{12}{6}=2 .$$
+<p>Within every firm, more capital intensity goes with more profit, at a rate of exactly 2.</p>
+<p><em>(c) Between and first differences.</em> Unit means are \(\bar x_i=(2,5,8)\) and \(\bar y_i=(34,30,26)\). Deviations \((-3,0,3)\) and \((4,0,-4)\), so</p>
+$$\hat\beta_{\text{between}}=\frac{(-3)(4)+0+(3)(-4)}{9+0+9}=\frac{-24}{18}=-1.3333 .$$
+<p>First differences: within each firm \(\Delta x=(1,1)\) and \(\Delta y=(2,2)\), so \(\hat\beta_{\text{FD}}=\dfrac{\sum\Delta x\Delta y}{\sum\Delta x^{2}}=\dfrac{6\times2}{6\times1}=2\), agreeing with the within estimator as it must in this noiseless example.</p>
+<p><em>(d) The reversal explained.</em> The unit effects are \(\alpha=(30,20,10)\): firm A is intrinsically the most profitable and has the <em>lowest</em> capital intensity, firm C the reverse. So \(\operatorname{Cov}(x_{it},\alpha_i)&lt;0\), and by the omitted-variable formula pooled OLS is biased downwards — here by enough to flip the sign from \(+2\) to \(-1\). Note that the pooled slope of \(-1\) lies between the within slope of \(+2\) and the between slope of \(-1.3333\): pooled OLS is a variance-weighted average of the two, and when they disagree it reports something that answers neither question.</p>
+<p>Which number answers which question? The within estimate of \(+2\) answers "if this firm raised its capital intensity, what would happen to its profitability?" — a causal question about an intervention on a given firm, valid provided nothing else changing over time drives both. The between estimate of \(-1.3333\) answers "do capital-intensive firms tend to be more profitable?" — a descriptive question about the cross-section, and a perfectly good one, but not an effect. The pooled \(-1\) answers neither and should not be reported.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Add a fourth firm D with \(\alpha=40\) observed at \(x=(10,11,12)\) with \(y=(60,62,64)\). (a) What is the new within estimate? (b) What happens to the covariance between \(\alpha_i\) and \(\bar x_i\)? (c) Compute the new pooled slope and comment.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) Unchanged at \(2\). Firm D's de-meaned data are \(\tilde x=(-1,0,1)\) and \(\tilde y=(-2,0,2)\), exactly like the others, so the within sums become \(\sum\tilde x\tilde y=16\) and \(\sum\tilde x^{2}=8\), and \(16/8=2\). Adding a unit whose internal relationship matches the others cannot move the within estimate.</p>
+<p>(b) It flips sign. Across the four firms \(\alpha=(30,20,10,40)\) and \(\bar x=(2,5,8,11)\), with means 25 and 6.5. The deviation products are \((5)(-4.5)+(-5)(-1.5)+(-15)(1.5)+(15)(4.5)=-22.5+7.5-22.5+67.5=+30\), so the covariance is now positive: firm D is both the most profitable and the most capital-intensive, and it dominates the cross-section.</p>
+<p>(c) With \(\bar x=6.5\) and \(\bar y=38\) over the twelve observations, the cross-product sum is \(376\) and the squared-deviation sum is \(143\), so \(\hat\beta_{\text{pooled}}=376/143=2.6294\). The pooled slope has gone from \(-1\) to \(+2.63\) — overshooting the true \(+2\) — because the omitted-variable bias changed sign. One firm added to a four-firm cross-section moved the estimate by 3.6 units while the within estimate did not move at all. That is the point: the pooled estimate is a fact about the composition of your sample, not about the world.</p>
+</div></details>
+</div>
+
+<h2>Worked example 2 — a cluster-robust standard error by hand</h2>
+<p>Cluster-robust standard errors are usually taken from software. Computing one small example by hand makes clear what the formula does and why it can differ so much from the usual one.</p>
+<p>Twelve observations fall into four clusters of three. The data are already de-meaned so the regression has a single slope and no intercept. The regressor is \(x\) and the fitted model is \(y=\beta x+e\), with</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Cluster</th><th>\(x\)</th><th>\(y\)</th><th>\(\hat e\)</th><th>\(\sum_i x_i\hat e_i\)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1, 2, 3</td><td>2.4, 4.4, 6.4</td><td>0.4, 0.4, 0.4</td><td>\(+2.4\)</td></tr>
+<tr><td>2</td><td>1, 2, 3</td><td>2.4, 4.4, 6.4</td><td>0.4, 0.4, 0.4</td><td>\(+2.4\)</td></tr>
+<tr><td>3</td><td>−1, −2, −3</td><td>−1.6, −3.6, −5.6</td><td>0.4, 0.4, 0.4</td><td>\(-2.4\)</td></tr>
+<tr><td>4</td><td>−1, −2, −3</td><td>−1.6, −3.6, −5.6</td><td>0.4, 0.4, 0.4</td><td>\(-2.4\)</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>(a) Verify the slope. (b) Compute the ordinary standard error. (c) Compute the cluster-robust standard error. (d) Explain the ratio.</strong></p>
+<p><em>(a)</em> \(\sum x^{2}=4(1+4+9)=56\) and \(\sum xy=2(2.4+8.8+19.2)+2(1.6+7.2+16.8)=2(30.4)+2(25.6)=112\), so \(\hat\beta=112/56=2\). Check the normal equation: \(\sum x\hat e=2(2.4)+2(-2.4)=0\) ✓, as OLS requires.</p>
+<p><em>(b) Ordinary standard error.</em> \(\sum\hat e^{2}=12(0.4^{2})=1.92\), and with \(n=12\), \(k=1\),</p>
+$$s^{2}=\frac{1.92}{11}=0.1745455,\qquad \operatorname{se}_{\text{iid}}(\hat\beta)=\sqrt{\frac{s^{2}}{\sum x^{2}}}=\sqrt{\frac{0.1745455}{56}}=\sqrt{0.0031169}=0.0558 .$$
+<p><em>(c) Cluster-robust.</em> The "meat" of the sandwich sums the <em>squared cluster totals</em> of \(x\hat e\), not the individual products:</p>
+$$\sum_{g=1}^{4}\Bigl(\sum_{i\in g}x_i\hat e_i\Bigr)^{2}=(2.4)^{2}+(2.4)^{2}+(-2.4)^{2}+(-2.4)^{2}=4(5.76)=23.04 .$$
+<p>The finite-sample adjustment is \(c=\dfrac{G}{G-1}\cdot\dfrac{n-1}{n-k}=\dfrac{4}{3}\cdot\dfrac{11}{11}=1.3333\), so</p>
+$$\widehat{\operatorname{Var}}_{\text{cluster}}(\hat\beta)=\frac{c\times23.04}{56^{2}}=\frac{30.72}{3136}=0.0097959,\qquad \operatorname{se}_{\text{cluster}}=0.0990 .$$
+<p><em>(d) The ratio.</em> \(0.0990/0.0558=1.773\): the clustered standard error is \(77\%\) larger, so a \(t\) statistic of \(2\times(1/0.0558)=35.8\) becomes \(20.2\) — still huge here, but the same proportional shrinkage applied to a marginal result would destroy it. The reason is visible in the table: within each cluster the residuals all have the same sign, so the products \(x_i\hat e_i\) reinforce rather than cancel when summed. The ordinary formula assumes they cancel — it effectively sums \(x_i^2\hat e_i^2\) observation by observation — and therefore treats twelve correlated observations as twelve independent ones. Had the residuals within each cluster alternated in sign, the cluster totals would have been small and the two standard errors would have been close; clustering is not automatically conservative, it is simply correct.</p>
+
+<h2>What fixed effects can and cannot do</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Problem</th><th>Does unit FE fix it?</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Unobserved time-invariant confounder</td><td><strong>Yes</strong></td><td>de-meaning removes anything constant within a unit, measured or not</td></tr>
+<tr><td>Unobserved time-<em>varying</em> confounder</td><td><strong>No</strong></td><td>it survives de-meaning untouched; this is the binding limitation</td></tr>
+<tr><td>Common shocks affecting all units</td><td>Only with time FE</td><td>add \(\lambda_t\); unit FE alone leaves aggregate shocks in the error</td></tr>
+<tr><td>Effect of a time-invariant regressor</td><td><strong>Cannot estimate</strong></td><td>de-meaning turns it into a column of zeros</td></tr>
+<tr><td>Reverse causality</td><td><strong>No</strong></td><td>strict exogeneity is assumed, and feedback from \(y\) to future \(x\) violates it</td></tr>
+<tr><td>Classical measurement error in \(x\)</td><td><strong>Makes it worse</strong></td><td>de-meaning removes signal but not noise, so the reliability ratio falls</td></tr>
+<tr><td>Serial correlation and within-unit dependence</td><td>Not by itself</td><td>fix the standard errors by clustering, not the estimator</td></tr>
+</tbody>
+</table>
+</div>
+<p>The measurement-error row is the one people forget. If \(x^{*}\) is the truth and \(x=x^{*}+e\) with classical error, the attenuation factor is the reliability ratio \(\lambda=\operatorname{Var}(x^{*})/\operatorname{Var}(x)\). The within transformation strips out the between-unit variation, which is usually most of the signal, while leaving the error variance largely intact — so \(\lambda\) falls and the fixed-effects estimate is attenuated <em>more</em> than the pooled one. The simulation below shows this happening on purpose.</p>
+
+<h2>Implementation in Python</h2>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(1515)
+N, T, BETA = 200, 8, 1.5                 # 200 firms, 8 years, true within-effect 1.5
+
+def ar1(rho, N, T, rng):
+    """persistent shocks within each unit, unit variance"""
+    e = np.empty((N, T))
+    e[:, 0] = rng.normal(0, 1, N)
+    for t in range(1, T):
+        e[:, t] = rho * e[:, t-1] + rng.normal(0, np.sqrt(1 - rho ** 2), N)
+    return e
+
+# the unit effect is NEGATIVELY correlated with the regressor: pooled OLS will lie
+alpha = rng.normal(0, 4, (N, 1))
+x = 0.6 * (-alpha) + ar1(0.8, N, T, rng)               # persistent within unit
+u = ar1(0.85, N, T, rng)                               # persistent errors
+y = alpha + BETA * x + u
+
+def slope(a, b):
+    return (a.ravel() @ b.ravel()) / (a.ravel() @ a.ravel())
+
+xd, yd = x - x.mean(), y - y.mean()
+pooled = slope(xd, yd)
+xb, yb = x.mean(1), y.mean(1)                          # unit means
+between = slope(xb - xb.mean(), yb - yb.mean())
+xw, yw = x - x.mean(1, keepdims=True), y - y.mean(1, keepdims=True)
+within = slope(xw, yw)
+dx, dy = np.diff(x, axis=1), np.diff(y, axis=1)
+fd = slope(dx, dy)
+
+print(f"true within-unit effect          : {BETA:.4f}")
+print(f"pooled OLS                       : {pooled:.4f}")
+print(f"between estimator (unit means)   : {between:.4f}")
+print(f"within / fixed effects           : {within:.4f}")
+print(f"first differences                : {fd:.4f}")
+print(f"corr(alpha_i, mean x_i)          : {np.corrcoef(alpha.ravel(), xb)[0,1]:.4f}")
+
+# standard errors for the within estimator: iid vs clustered by unit
+res = yw - within * xw
+n, k = N * T, N + 1                                     # slope + N absorbed unit means
+s2 = (res.ravel() @ res.ravel()) / (n - k)
+Sxx = xw.ravel() @ xw.ravel()
+se_iid = np.sqrt(s2 / Sxx)
+meat = ((xw * res).sum(1) ** 2).sum()
+adj = (N / (N - 1)) * ((n - 1) / (n - k))
+se_cl = np.sqrt(adj * meat) / Sxx
+print(f"\nwithin estimator, se (iid)       : {se_iid:.4f}")
+print(f"within estimator, se (clustered) : {se_cl:.4f}   ratio {se_cl/se_iid:.3f}")
+
+# what fixed effects CANNOT do: a time-invariant regressor is wiped out
+female = (rng.random(N) &lt; 0.5).astype(float)[:, None]   # constant within unit
+print(f"\ntime-invariant regressor after within transformation:")
+print(f"  max |deviation from unit mean| : {np.abs(female - female.mean(1, keepdims=True)).max():.6f}")
+
+# measurement error is AGGRAVATED by the within transformation
+xm = x + rng.normal(0, 0.5, (N, T))                     # classical error, sd 0.5
+xmw = xm - xm.mean(1, keepdims=True)
+xmd = xm - xm.mean()
+print(f"\nwith classical measurement error in x (sd 0.5):")
+print(f"  pooled OLS on mismeasured x    : {slope(xmd, yd):.4f}")
+print(f"  fixed effects on mismeasured x : {slope(xmw, yw):.4f}   (true 1.5000)")
+print(f"  signal-to-total variance, pooled : {x.var()/xm.var():.4f}")
+print(f"  signal-to-total variance, within : {xw.var()/xmw.var():.4f}")</code></pre>
+<pre class="expected-output">true within-unit effect          : 1.5000
+pooled OLS                       : 0.0871
+between estimator (unit means)   : 0.0053
+within / fixed effects           : 1.5195
+first differences                : 1.5325
+corr(alpha_i, mean x_i)          : -0.9564
+
+within estimator, se (iid)       : 0.0242
+within estimator, se (clustered) : 0.0340   ratio 1.402
+
+time-invariant regressor after within transformation:
+  max |deviation from unit mean| : 0.000000
+
+with classical measurement error in x (sd 0.5):
+  pooled OLS on mismeasured x    : 0.0878
+  fixed effects on mismeasured x : 0.9550   (true 1.5000)
+  signal-to-total variance, pooled : 0.9691
+  signal-to-total variance, within : 0.6329</pre>
+<p><strong>Pooled OLS finds almost nothing where the effect is large.</strong> The true within effect is \(1.5\); pooled OLS reports \(0.0871\) and the between estimator \(0.0053\). The unit effect is correlated \(-0.9564\) with mean \(x\), and the two forces — a positive within effect and a strong negative cross-sectional relationship — nearly cancel. The fixed-effects and first-difference estimators recover \(1.5195\) and \(1.5325\).</p>
+<p><strong>Clustering raises the standard error by \(40\%\).</strong> With persistent regressors and persistent errors, the observations within a firm are far from independent; the iid standard error of \(0.0242\) treats 1,600 observations as 1,600 pieces of information when there are only 200 firms. The clustered \(0.0340\) is the honest one, and the gap widens with \(T\) and with persistence.</p>
+<p><strong>A time-invariant regressor survives the transformation with maximum deviation exactly zero</strong> — it is not "poorly estimated", it is not there. Any software that reports a coefficient for it is either dropping it silently or has been given a variable that is not quite constant. Where the effect of a fixed characteristic is genuinely the question, fixed effects is the wrong tool; interactions of a fixed characteristic with time-varying variables are estimable, which is the standard workaround.</p>
+<p><strong>Measurement error is worse under fixed effects, exactly as predicted.</strong> Adding classical noise of standard deviation \(0.5\) leaves \(96.91\%\) of the pooled variance as signal but only \(63.29\%\) of the within variance, and the fixed-effects estimate falls from \(1.5195\) to \(0.9550\) — close to \(1.5\times0.6329=0.949\), which is the reliability ratio applied to the truth. This is the standard reason a fixed-effects estimate can be much smaller than a cross-sectional one for reasons that have nothing to do with confounding.</p>
+
+<h2>Random effects and the Hausman comparison</h2>
+<p>Random effects treats \(\alpha_i\) as a random draw uncorrelated with the regressors and estimates by GLS, which applies <em>partial</em> de-meaning: subtract \(\theta\bar y_i\) rather than \(\bar y_i\), with</p>
+$$\theta=1-\sqrt{\frac{\sigma_u^{2}}{\sigma_u^{2}+T\sigma_\alpha^{2}}} .$$
+<p>At \(\theta=0\) this is pooled OLS, at \(\theta=1\) it is fixed effects, and in between it is a weighted compromise that uses both within and between variation. Two consequences: random effects is more efficient than fixed effects when its assumption holds, and it can estimate the coefficients of time-invariant regressors, which fixed effects cannot. Two more: it is inconsistent when the assumption fails, and the assumption is exactly the one that panel data were supposed to relieve you of.</p>
+<p>The Hausman test compares the two estimates. Under the null that \(\operatorname{Cov}(x_{it},\alpha_i)=0\), both are consistent and should differ only by sampling error; under the alternative, only fixed effects is consistent, so a large difference indicates the random-effects assumption fails. The statistic is</p>
+$$H=(\hat\beta_{\text{FE}}-\hat\beta_{\text{RE}})'\bigl[\widehat{\operatorname{Var}}(\hat\beta_{\text{FE}})-\widehat{\operatorname{Var}}(\hat\beta_{\text{RE}})\bigr]^{-1}(\hat\beta_{\text{FE}}-\hat\beta_{\text{RE}})\sim\chi^{2}_{k}.$$
+<p>Two cautions. The classical version assumes the random-effects estimator is efficient, which fails under clustering or heteroskedasticity, so the robust version of the test should be used — in practice, a regression-based version that tests whether unit means of the regressors enter the model. And the test's practical value is limited: a failure to reject is often low power rather than evidence for random effects, and in most economic applications the substantive prior is that unit effects <em>are</em> correlated with the regressors. Fixed effects is the sensible default; random effects needs an argument.</p>
+
+<h2>Difference-in-differences as two-way fixed effects</h2>
+<p>With \(x_{it}=\text{Treat}_i\times\text{Post}_t\), the two-way specification \(y_{it}=\beta x_{it}+\alpha_i+\lambda_t+u_{it}\) reduces exactly to the DiD regression of <a href="lesson-11-natural-experiments-did.html">lesson 11</a>: the unit effects absorb \(\text{Treat}_i\) (constant within a unit), the time effects absorb \(\text{Post}_t\) (constant within a period), and \(\beta\) is the interaction coefficient. Seeing them as the same estimator has three payoffs. It explains why DiD standard errors must be clustered — a panel regression with persistent data. It generalises DiD immediately to many groups and many periods. And it exposes the staggered-adoption problem: with different treatment dates, \(\beta\) becomes a weighted average of many two-by-two comparisons, some using already-treated units as controls and some carrying negative weights, which is the caution raised in <a href="lesson-11-natural-experiments-did.html">lesson 11</a>.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Reporting pooled OLS on panel data as if it were causal.</strong> The worked example gives \(-1\) where the effect is \(+2\). If the data have a panel structure, use it; if the between variation is what interests you, say so and call it a description. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Forgetting that \(N\) parameters were estimated.</strong> The within regression consumes \(N\) degrees of freedom for the unit means even though they never appear in the output. Reporting \(NT-k\) rather than \(NT-N-k\) understates standard errors, badly when \(T\) is small: with \(N=500\) and \(T=3\) the correct residual degrees of freedom are \(1500-500-1=999\), not \(1499\). Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Not clustering, or clustering at the wrong level.</strong> Panel errors are serially correlated within units, so unclustered standard errors are too small — by \(40\%\) in the simulation above, and by far more in the DiD placebo of <a href="lesson-11-natural-experiments-did.html">lesson 11</a>. Cluster at the level at which the regressor of interest varies and shocks are shared, which for a firm panel with a state-level policy is the <em>state</em>, not the firm. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Treating fixed effects as a solution to endogeneity in general.</strong> It removes time-invariant confounders only. A time-varying confounder — a firm's changing strategy, a region's changing demand — passes straight through, and strict exogeneity additionally rules out feedback from past outcomes to current regressors, which lagged-dependent-variable models violate by construction. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reading a small fixed-effects estimate as evidence of a small effect.</strong> It may be attenuation: de-meaning removes signal, so measurement error bites harder, and the simulation above turned a true \(1.5\) into \(0.9550\) with modest noise. Report the reliability of the regressor where it can be assessed, and treat a large gap between cross-sectional and within estimates as a question to investigate rather than a result. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Panel structure described: \(N\), \(T\), balanced or not, and how attrition was handled.</li>
+<li>The confounders that unit fixed effects are meant to absorb named explicitly.</li>
+<li>Time fixed effects included unless there is a reason not to.</li>
+<li>Within, between and pooled estimates compared, and any disagreement discussed rather than hidden.</li>
+<li>Degrees of freedom counted as \(NT-N-k\) (plus \(T-1\) for time effects).</li>
+<li>Standard errors clustered at the level of the treatment variation; wild cluster bootstrap when \(G\) is small.</li>
+<li>Strict exogeneity considered: is there feedback from past \(y\) to current \(x\)?</li>
+<li>Time-varying confounders discussed — the assumption fixed effects does <em>not</em> relax.</li>
+<li>Measurement error in the regressor assessed, given that within estimation aggravates it.</li>
+<li>Where relevant, unit-specific trends included as a robustness check, with the loss of identifying variation noted.</li>
+<li>For staggered treatment timing, an event-study specification reported rather than a single two-way coefficient.</li>
+<li>The estimand stated: a within-unit effect, identified from changes, for the units that changed.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Error-components model</td><td>\(y_{it}=\beta x_{it}+\alpha_i+u_{it}\)</td><td>strict exogeneity: \(E[u_{it}\mid x_{i1},\dots,x_{iT},\alpha_i]=0\)</td></tr>
+<tr><td>Pooled OLS bias</td><td>\(\operatorname{plim}\hat\beta=\beta+\operatorname{Cov}(x_{it},\alpha_i)/\operatorname{Var}(x_{it})\)</td><td>worked example: \(+2\) becomes \(-1\)</td></tr>
+<tr><td>Within estimator</td><td>\(\hat\beta_{\text{FE}}=\dfrac{\sum_i\sum_t(x_{it}-\bar x_i)(y_{it}-\bar y_i)}{\sum_i\sum_t(x_{it}-\bar x_i)^{2}}\)</td><td>identical to LSDV by Frisch–Waugh–Lovell</td></tr>
+<tr><td>Between estimator</td><td>OLS on \((\bar x_i,\bar y_i)\)</td><td>cross-sectional; inherits the pooled bias</td></tr>
+<tr><td>First differences</td><td>\(\Delta y_{it}=\beta\Delta x_{it}+\Delta u_{it}\)</td><td>equals FE when \(T=2\); preferable if \(u_{it}\) has a unit root</td></tr>
+<tr><td>Two-way fixed effects</td><td>\(\tilde y_{it}=y_{it}-\bar y_{i\cdot}-\bar y_{\cdot t}+\bar y\)</td><td>with \(x=\text{Treat}\times\text{Post}\) this is DiD</td></tr>
+<tr><td>Degrees of freedom</td><td>\(NT-N-k\) (one-way), \(NT-N-T+1-k\) (two-way)</td><td>unit means are estimated parameters</td></tr>
+<tr><td>Random-effects weight</td><td>\(\theta=1-\sqrt{\sigma_u^{2}/(\sigma_u^{2}+T\sigma_\alpha^{2})}\)</td><td>\(\theta=0\): pooled; \(\theta=1\): fixed effects</td></tr>
+<tr><td>Hausman statistic</td><td>\(H=(\hat\beta_{FE}-\hat\beta_{RE})'[\widehat{V}_{FE}-\widehat{V}_{RE}]^{-1}(\hat\beta_{FE}-\hat\beta_{RE})\sim\chi^2_k\)</td><td>use a robust version; low power is common</td></tr>
+<tr><td>Cluster-robust variance</td><td>\((X'X)^{-1}\bigl(\sum_gX_g'\hat u_g\hat u_g'X_g\bigr)(X'X)^{-1}\cdot\frac{G}{G-1}\frac{n-1}{n-k}\)</td><td>hand-worked example: \(0.0990\) against \(0.0558\)</td></tr>
+<tr><td>Attenuation under FE</td><td>\(\operatorname{plim}\hat\beta_{\text{FE}}=\beta\cdot\dfrac{\operatorname{Var}(\tilde x^{*})}{\operatorname{Var}(\tilde x^{*})+\operatorname{Var}(\tilde e)}\)</td><td>simulated: \(1.5\times0.6329=0.949\) against an estimate of \(0.9550\)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Fixed effects is the most widely used and least well understood device in applied economics. Its power is real and specific: it removes every time-invariant confounder at once, including all the ones you have not thought of, which no other method in this strand can claim. Its limitation is equally specific: it removes nothing that varies over time, and most interesting confounders do.</p>
+<p>Two habits make a fixed-effects result trustworthy. First, name the time-varying story that could still explain the finding — if a firm invests more precisely when its own demand outlook improves, and demand outlook is unobserved, then no amount of firm fixed effects saves the investment coefficient. Second, report where the identifying variation comes from: how many units actually change, and by how much. A fixed-effects coefficient estimated from a handful of switchers is a fragile thing dressed as a large-sample result, and reporting the number of switchers is the single most informative diagnostic in a panel paper.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Two firms are observed twice. Firm A: \(x=(2,4)\), \(y=(10,16)\). Firm B: \(x=(6,8)\), \(y=(8,14)\). (a) Compute the pooled OLS slope. (b) Compute the within slope. (c) Compute the first-difference slope and confirm the \(T=2\) equivalence. (d) Compute the implied unit effects \(\hat\alpha_A\) and \(\hat\alpha_B\), and use them to explain the pooled result.</li>
+<li>A within regression uses \(N=300\) firms over \(T=5\) years with two slope coefficients and time effects. (a) State the residual degrees of freedom. (b) A colleague's software reports \(NT-k\). Compute the factor by which their standard errors are too small, using \(\sqrt{\text{df}_{\text{correct}}^{-1}/\text{df}_{\text{theirs}}^{-1}}\). (c) Explain when this matters most.</li>
+<li>Four clusters of three observations give cluster totals of \(x\hat e\) equal to \(3.0,\;-1.0,\;2.0,\;-4.0\), with \(\sum x^{2}=80\), \(\sum\hat e^{2}=2.4\), \(n=12\) and \(k=1\). (a) Compute the ordinary standard error. (b) Compute the cluster-robust standard error with the usual adjustment. (c) Compute the ratio and comment. (d) State one reason to distrust the clustered figure here.</li>
+<li>A fixed-effects estimate of the effect of training on wages is 0.031; the cross-sectional estimate is 0.078. Training is self-reported, and a validation study suggests the reliability ratio of reported training within a worker is 0.55, against 0.90 in the cross-section. (a) Compute the attenuation-corrected fixed-effects estimate. (b) Compute the attenuation-corrected cross-sectional estimate. (c) Comment on what the comparison now suggests. (d) State one reason the correction may still mislead.</li>
+<li>Explain, with algebra, why the within estimator cannot identify the coefficient on a time-invariant regressor, and describe two ways to learn something about such a variable's role despite this.</li>
+<li>In about 200 words, advise a colleague who has estimated a firm-level panel regression of profitability on leverage with firm fixed effects, clustered by firm, and found a significant negative coefficient. Say what the specification has and has not ruled out, name two threats that survive, and describe two additional pieces of evidence you would ask for.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> Pooled: \(x=(2,4,6,8)\), \(y=(10,16,8,14)\). \(\bar x=5\), \(\bar y=12\). Deviations of \(x\): \((-3,-1,1,3)\), sum of squares \(9+1+1+9=20\). Deviations of \(y\): \((-2,4,-4,2)\). Cross-products: \((-3)(-2)+(-1)(4)+(1)(-4)+(3)(2)=6-4-4+6=4\). So \(\hat\beta_{\text{pooled}}=4/20=0.2\).</p>
+<p><em>(b)</em> Firm A: \(\bar x=3\), \(\bar y=13\), so \(\tilde x=(-1,1)\), \(\tilde y=(-3,3)\). Firm B: \(\bar x=7\), \(\bar y=11\), so \(\tilde x=(-1,1)\), \(\tilde y=(-3,3)\). Then \(\sum\tilde x\tilde y=2(3+3)=12\) and \(\sum\tilde x^{2}=2(2)=4\), giving \(\hat\beta_{\text{FE}}=12/4=3\).</p>
+<p><em>(c)</em> \(\Delta x=(2,2)\), \(\Delta y=(6,6)\). \(\hat\beta_{\text{FD}}=\dfrac{2(2)(6)}{2(2)^{2}}=\dfrac{24}{8}=3\) ✓ — identical to the within estimator, as always when \(T=2\).</p>
+<p><em>(d)</em> With \(\beta=3\), \(\hat\alpha_i=\bar y_i-3\bar x_i\): firm A gives \(13-9=4\), firm B gives \(11-21=-10\). The firm with the higher \(x\) has the much lower unit effect, so \(\operatorname{Cov}(x,\alpha)&lt;0\) and pooled OLS is dragged from 3 down to 0.2. The between comparison alone would give \(\dfrac{(11-13)}{(7-3)}=-0.5\), and pooled OLS averages that with the within value of 3.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(n=NT=1500\). Parameters: 2 slopes, \(N=300\) unit effects, \(T-1=4\) additional time effects (one absorbed by the intercept convention), giving \(2+300+4=306\) and residual degrees of freedom \(1500-306=1194\). A common simpler count is \(NT-N-T+1-k=1500-300-5+1-2=1194\) ✓.</p>
+<p><em>(b)</em> Their count is \(1500-2=1498\). Standard errors scale as \(\sqrt{1/\text{df}}\), so theirs are too small by the factor \(\sqrt{1498/1194}=\sqrt{1.2546}=1.1201\) — about \(12\%\).</p>
+<p><em>(c)</em> It matters most when \(T\) is small relative to \(N\), because the unit effects then consume a large share of the observations: with \(T=2\) and \(N=300\), \(n=600\) and \(N=300\) parameters are estimated, so the correct degrees of freedom are less than half the naive count and standard errors are understated by around \(40\%\). With \(T=20\) the same \(N\) costs proportionally far less.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> \(s^{2}=2.4/(12-1)=0.2181818\), so \(\operatorname{se}_{\text{iid}}=\sqrt{0.2181818/80}=\sqrt{0.0027273}=0.0522\).</p>
+<p><em>(b)</em> Meat \(=3.0^{2}+(-1.0)^{2}+2.0^{2}+(-4.0)^{2}=9+1+4+16=30\). Adjustment \(c=\dfrac{4}{3}\cdot\dfrac{11}{11}=1.3333\). Variance \(=\dfrac{1.3333\times30}{80^{2}}=\dfrac{40}{6400}=0.00625\), so \(\operatorname{se}_{\text{cluster}}=0.0791\).</p>
+<p><em>(c)</em> Ratio \(=0.0791/0.0522=1.5145\): the clustered standard error is about \(51\%\) larger, so every \(t\) statistic shrinks by a third. The cluster totals sum to \(3.0-1.0+2.0-4.0=0\), as the normal equation \(\sum x\hat e=0\) requires; it is their <em>dispersion</em>, not their sum, that the clustered formula measures.</p>
+<p><em>(d)</em> There are only four clusters. The cluster-robust estimator is consistent as \(G\to\infty\) and is badly downward-biased for small \(G\); with \(G=4\) even the adjusted figure should not be trusted, and inference should use a wild cluster bootstrap or be framed as descriptive. A rule of thumb is that at least 30–50 clusters are wanted for the normal approximation.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> Correcting for attenuation divides by the reliability ratio: \(0.031/0.55=0.0564\).</p>
+<p><em>(b)</em> \(0.078/0.90=0.0867\).</p>
+<p><em>(c)</em> The raw gap was a factor of \(0.078/0.031=2.52\); after correction it is \(0.0867/0.0564=1.54\). So roughly two-fifths of the apparent shrinkage under fixed effects was measurement error rather than the removal of confounding. A substantial gap remains, consistent with positive selection into training by workers with high fixed unobserved ability — which is what fixed effects removes and the cross-section does not.</p>
+<p><em>(d)</em> The correction assumes classical measurement error: noise uncorrelated with the truth and with the outcome error. Self-reported training is more plausibly subject to <em>non-classical</em> error — people who benefited may recall training better, which correlates the error with the outcome and can bias in either direction. A reliability ratio estimated in a validation sample also need not transfer to the study population.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p>Let \(z_i\) be time-invariant, so \(z_{it}=z_i\) for all \(t\). Its unit mean is \(\bar z_i=\frac1T\sum_t z_i=z_i\), so the within transformation gives</p>
+$$\tilde z_{it}=z_{it}-\bar z_i=z_i-z_i=0\quad\text{for every }i,t.$$
+<p>The de-meaned regressor is the zero vector, so it contributes nothing to \(X'X\) and the corresponding column makes \(X'X\) singular: the coefficient is not merely imprecise, it is not identified. Equivalently, in the LSDV form, \(z_i\) is an exact linear combination of the unit dummies, which is perfect collinearity.</p>
+<p>Two routes remain. <strong>Interactions.</strong> Although \(z_i\) alone is absorbed, \(z_i\times w_{it}\) for a time-varying \(w\) is not, so the model can ask whether the effect of \(w\) <em>differs</em> by \(z\) — for example whether the response of investment to interest rates differs by industry, even though the industry main effect is unidentifiable. This is usually the more interesting question anyway. <strong>Two-step estimation (Mundlak–Chamberlain).</strong> Estimate the unit effects \(\hat\alpha_i\) from the fixed-effects model, then regress them on \(z_i\) across units. This is transparent about what it is doing — the second step is a pure cross-sectional regression with all the confounding that implies — and should be labelled as descriptive, not causal.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p>The specification has ruled out one important class of explanation: anything permanent about a firm — its industry, its founding governance, its long-run market position, its management culture if unchanging — cannot be driving the result, because de-meaning removes it. Clustering by firm has also handled serial correlation in the errors within firms, so the standard error is not the artefact it would otherwise be. Those are genuine achievements and worth stating.</p>
+<p>Two threats survive. First, time-varying confounding: a firm that expects a downturn may simultaneously lever up and see profitability fall, so an unobserved change in the outlook drives both. Second, reverse causality and the failure of strict exogeneity: profitability determines retained earnings and hence leverage mechanically, so current \(y\) affects future \(x\), which the within estimator does not permit.</p>
+<p>I would ask for two things. An event-study or lag structure: does leverage move before profitability falls, or after? Leads of leverage entering significantly is direct evidence against strict exogeneity. And a source of exogenous variation in leverage — a tax change, a covenant threshold, a refinancing window — which would convert the exercise from a within-firm correlation into a design. I would also ask how many firms materially change leverage, since the coefficient is identified only from those.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l15-check",
+  "title": "Confidence check: panel data, fixed effects and clustering",
+  "questions": [
+    { "type": "numeric",
+      "q": "Two firms, two periods. Firm A: \\(x=(2,4)\\), \\(y=(10,16)\\). Firm B: \\(x=(6,8)\\), \\(y=(8,14)\\). Compute the within (fixed-effects) slope.",
+      "answer": 3, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "De-mean by firm. Firm A has \\(\\bar x=3,\\ \\bar y=13\\), so \\(\\tilde x=(-1,1)\\) and \\(\\tilde y=(-3,3)\\); firm B has \\(\\bar x=7,\\ \\bar y=11\\), giving the same deviations. Then \\(\\sum\\tilde x\\tilde y=2(3+3)=12\\) and \\(\\sum\\tilde x^{2}=4\\), so \\(\\hat\\beta_{FE}=12/4=3\\). Pooled OLS on the same four points gives \\(4/20=0.2\\), because firm B has higher \\(x\\) and a much lower unit effect (\\(\\hat\\alpha_A=4\\), \\(\\hat\\alpha_B=-10\\)). With \\(T=2\\) the first-difference estimator gives 3 as well, as it always does." },
+    { "type": "mc",
+      "q": "A fixed-effects panel regression cannot estimate the coefficient on a worker's sex because:",
+      "choices": ["Sex is measured with error, which the within transformation aggravates",
+                  "The variable is time-invariant, so de-meaning turns it into a column of zeros and it is perfectly collinear with the unit dummies",
+                  "Sex is correlated with the unit effect, which violates strict exogeneity",
+                  "The coefficient is estimable but with a very large standard error"],
+      "answer": 1,
+      "patterns": ["notation-misread", null, "conditions-ignored", "notation-misread"],
+      "explain": "For a time-invariant \\(z_i\\), the unit mean is \\(z_i\\) itself, so \\(z_i-\\bar z_i=0\\) for every observation. The regressor is the zero vector: the coefficient is not identified at all, not merely imprecise. In LSDV form the same fact appears as perfect collinearity with the unit dummies. What IS estimable is the interaction of a time-invariant characteristic with a time-varying variable, which asks whether an effect differs across groups — often the more interesting question. Measurement error and correlation with the unit effect are real issues elsewhere, but neither is what blocks this coefficient." },
+    { "type": "numeric",
+      "q": "Four clusters have cluster totals of \\(x\\hat e\\) equal to 3.0, −1.0, 2.0 and −4.0, with \\(\\sum x^{2}=80\\). Ignoring the finite-sample adjustment, compute the cluster-robust standard error of the slope, to 4 decimal places.",
+      "answer": 0.0685, "tolerance": 0.0005,
+      "pattern": "algebra-slip",
+      "explain": "The unadjusted cluster-robust variance is \\(\\left(\\sum_g(\\sum_i x_i\\hat e_i)^2\\right)/(\\sum x^2)^2=\\dfrac{9+1+4+16}{80^{2}}=\\dfrac{30}{6400}=0.0046875\\), so the standard error is \\(\\sqrt{0.0046875}=0.0685\\). Applying the usual adjustment \\(c=\\frac{G}{G-1}\\frac{n-1}{n-k}=\\frac43\\) (with \\(n=12,k=1\\)) raises it to \\(0.0791\\). Note what the formula does: it squares the cluster TOTALS, so within-cluster products that share a sign reinforce one another. Squaring each observation's product individually — which is what the ordinary formula effectively does — would give a much smaller number." },
+    { "type": "mc",
+      "q": "A firm-level panel regression with firm fixed effects finds a much smaller coefficient than the same regression run on the cross-section. Which explanation is NOT supported by this fact alone?",
+      "choices": ["Time-invariant firm characteristics were confounding the cross-sectional estimate",
+                  "Measurement error in the regressor is attenuating the within estimate more severely",
+                  "The within variation is small, so the estimate is dominated by noise",
+                  "The true effect is small, so the fixed-effects estimate is the correct one and the cross-sectional estimate should be discarded"],
+      "answer": 3,
+      "patterns": ["notation-misread", "notation-misread", "notation-misread", null],
+      "explain": "All three of the first explanations are consistent with the observed pattern, and distinguishing them requires further evidence. The fourth is a conclusion, not an explanation: the fixed-effects estimate is closer to causal only if the remaining confounding is time-invariant AND the regressor is well measured. In this lesson's simulation, modest classical measurement error turned a true 1.5 into 0.9550 under fixed effects while barely touching the pooled estimate, so a shrinking coefficient is precisely what attenuation looks like. The right response is to report both, assess reliability, and say which assumption each estimate rests on." },
+    { "type": "numeric",
+      "q": "A within regression has \\(N=300\\) firms, \\(T=5\\) years, 2 slope coefficients and time effects. Compute the residual degrees of freedom.",
+      "answer": 1194, "tolerance": 0.5,
+      "pattern": "conditions-ignored",
+      "explain": "\\(n=NT=1500\\). Parameters: 2 slopes, 300 firm effects, and \\(T-1=4\\) further time effects once one is absorbed by the intercept convention — 306 in total, leaving \\(1500-306=1194\\). Equivalently \\(NT-N-T+1-k=1500-300-5+1-2=1194\\). Reporting \\(NT-k=1498\\) treats the 300 estimated firm means as free, and understates standard errors by a factor of \\(\\sqrt{1498/1194}=1.12\\) here — and by far more when \\(T\\) is small, since with \\(T=2\\) the firm effects consume half the observations." },
+    { "type": "mc",
+      "q": "Which of these is a valid reason to prefer random effects to fixed effects?",
+      "choices": ["The coefficient on a time-invariant regressor is the object of interest AND there is a credible argument that the unit effects are uncorrelated with the regressors",
+                  "The fixed-effects estimate is insignificant while the random-effects estimate is significant",
+                  "The panel is short, so fixed effects consumes too many degrees of freedom",
+                  "A Hausman test fails to reject, which establishes that the random-effects assumption holds"],
+      "answer": 0,
+      "patterns": [null, "probability-misinterpretation", "conditions-ignored", "probability-misinterpretation"],
+      "explain": "Random effects buys efficiency and the ability to estimate time-invariant coefficients, but only under the assumption that unit effects are uncorrelated with the regressors — which is the very assumption panel data were meant to avoid needing, so it requires an argument rather than a default. Choosing the estimator that gives significance is specification searching. Degrees of freedom are a cost of fixed effects, but paying them is what buys consistency, and a short panel makes the correlation problem worse rather than better. A failure to reject in a Hausman test is weak evidence: the test often has low power, and non-rejection is not proof of the null." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Panel data let you compare a unit with itself. The model is \(y_{it}=\beta x_{it}+\alpha_i+u_{it}\), where \(\alpha_i\) is everything permanent about the unit. If \(\alpha_i\) is correlated with the regressor — and it usually is — pooled OLS is just omitted-variable bias, and it can be severe: I use a small example where pooled OLS gives \(-1\) and the within estimator gives \(+2\) on the same nine numbers. The within transformation subtracts each unit's own mean, which kills anything constant within the unit, observed or not. That's identical to putting in a full set of unit dummies — Frisch–Waugh–Lovell — so the shortcut is exact, not an approximation. What people forget is what it does not do. Time-varying confounders survive untouched. Time-invariant regressors are erased, so you can't estimate their coefficients at all, only their interactions. Strict exogeneity rules out feedback from past outcomes to current regressors. And measurement error gets worse, because de-meaning removes signal but not noise — in a simulation I ran, modest classical error turned a true effect of 1.5 into 0.955 under fixed effects while barely touching the pooled estimate. So a shrinking coefficient is not automatically evidence that the cross-section was confounded. On inference, I'd always cluster by unit: panel errors are serially correlated, and in that simulation clustering raised the standard error by 40%. Random effects is more efficient and can handle time-invariant regressors, but only under the assumption we're trying to escape, so fixed effects is my default. And two-way fixed effects with a treatment-times-post regressor is just difference-in-differences, which is why the staggered-timing weighting problem shows up in both."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> — the panel-data chapter, with the within transformation and clustered standard errors worked through.</li>
+<li><a href="https://theeffectbook.net/" target="_blank" rel="noopener">The Effect</a> — fixed effects presented in causal-graph terms, which makes the "time-invariant only" limitation vivid.</li>
+<li><a href="https://mixtape.scunning.com/" target="_blank" rel="noopener">Causal Inference: The Mixtape</a> — panel methods and the modern difference-in-differences literature they connect to.</li>
+<li><a href="https://ben-lambert.com/econometrics/" target="_blank" rel="noopener">Ben Lambert econometrics video courses</a> — short derivations of within, between, first-difference and random-effects estimators.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#did-policy-evaluation">policy evaluation project</a> becomes a panel exercise as soon as more than two periods are used: estimate it as two-way fixed effects, cluster at the level of the policy, and report the number of switching units. The catalogue is on the <a href="../../../projects.html">projects page</a>.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-16-discrete-choice-mle.html">Discrete choice: logit, probit and maximum likelihood</a>, the final lesson of the strand, which handles outcomes that are categories rather than quantities. Previous: <a href="lesson-14-regression-discontinuity.html">Regression discontinuity designs</a>. The <a href="../econometrics-1.html">module hub</a> holds both strand rosters and the assessments. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l15">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

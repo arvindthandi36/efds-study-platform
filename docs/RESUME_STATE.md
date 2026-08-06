@@ -631,3 +631,34 @@ Re-checked 6 Aug 2026: **still no 2026-27 programme specification.**
 
 **Estimated completion: ~20-25%.** The platform remains fully usable for learning
 in its current Stage B state.
+
+---
+
+# BOUNDED BATCH COMPLETE — Year 1 baseline + Econometrics 1 (6 August 2026)
+
+**Econometrics 1 is repaired.** All ten official BUSI50002 topics now have a
+dedicated substantive lesson. The nine OLS lessons are preserved untouched as the
+foundations strand; seven new causal-inference lessons (L10–L16) teach the official
+designs. 42/42 new quiz keys independently verified. Full detail:
+`docs/ECONOMETRICS1_FIDELITY_REPAIR_REPORT.md`.
+
+**Year 1 baseline corrected** against the Imperial 2025-26 Year 1 Programme
+Handbook: recorded learning outcomes are paraphrases, three modules carry an
+outcome Imperial does not publish, topic lists are editorial expansions, three
+slugs have no official support, and three modules' published lists are expressly
+non-exhaustive. Nothing deleted; everything reclassified. **Year 1 fidelity ratios
+in the audit must be re-derived before they are relied on.** Detail:
+`docs/YEAR1_OFFICIAL_BASELINE_CORRECTION.md`.
+
+**Gates:** build OK · check.py QC clean (193 HTML / 167 quizzes) · rosters clean ·
+no duplicates · KaTeX 0/0 · ids nothing lost (157→164 / 153→160 / 160→167; slugs
+unchanged) · code 8/8 · browser 19/19 · validateData 0.
+
+**Remote:** `origin` still present by owner's decision. **No remote operation was
+performed.** Nothing pushed, published or deployed.
+
+**Still outstanding (34 modules):** re-derive Year 1 ratios; finish Year 3
+economics research; review/integrate the remaining `fidelity-repair-wip` drafts
+(R strand, Micro 1, Accounting, Econometrics 2 VAR, Big Data) — currently
+**unmerged and unverified**; coverage/progress data model + `tools/check_coverage.py`;
+assessment integration; independent verification; four final reports.

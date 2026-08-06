@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discrete choice: logit, probit and maximum likelihood — EFDS Companion</title>
+<meta name="description" content="Binary and multinomial choice models built from the random-utility index: the linear probability model and its failures, logit and probit derived, maximum likelihood with score, information and Newton-Raphson worked by hand, coefficients versus marginal effects with APE and MEM computed, odds ratios and relative risk ratios, the logit-probit 1.6 rule, the likelihood-ratio test and pseudo-R-squared, multinomial logit and IIA.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-16-discrete-choice-mle" data-page-title="Discrete choice and maximum likelihood" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Discrete choice: logit, probit and maximum likelihood</h1>
+<p class="lesson-meta">Econometrics 1 · Causal-inference strand · Lesson 7 of 7 · ~70 minutes</p>
+
+<div class="badge-row">
+  <span class="badge core">Official EFDS topic</span>
+  <span class="badge diff-advanced">Advanced</span>
+  <span class="badge">Econometrics</span>
+</div>
+
+<div class="box def">
+<div class="box-title">Provenance</div>
+<p>Module: <strong>Econometrics 1 (BUSI50002)</strong>. Official topic slug served: <code>discrete-choice-models</code> ("discrete choice models and maximum likelihood"), in full — binary and multinomial. Classification: <strong>official EFDS topic</strong>. This lesson carries the published learning outcome "interpret estimates from standard binary and multinomial choice models" directly, and it supplies the estimator used for propensity scores in <a href="lesson-13-matching-propensity-scores.html">lesson 13</a>.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you should be able to: state what goes wrong when a binary outcome is modelled by OLS, and when the linear probability model is nonetheless the right choice; derive logit and probit from a latent random-utility index and say what distinguishes them; write down a likelihood, take its log, differentiate it to obtain the score, and identify the information matrix; solve an intercept-only logit in closed form and verify it maximises the log-likelihood; describe Newton–Raphson and why the logit log-likelihood is globally concave; interpret coefficients correctly — as index effects, as odds ratios, and via average partial effects and effects at the mean; compute marginal effects for continuous and discrete regressors by hand; run and interpret a likelihood-ratio test and a pseudo-\(R^2\); and interpret multinomial logit output as relative risk ratios while stating the IIA restriction it imposes.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> and <strong>statistics</strong> together: it is the first place in the module where the estimator is not least squares, and where the parameter is defined by maximising a likelihood rather than by solving a linear system. That machinery is the foundation for almost everything later — GARCH in <a href="../econometrics-2.html">Econometrics 2</a>, logistic regression and cross-entropy loss in <a href="../machine-learning.html">Machine Learning</a>, and maximum-likelihood calibration in <a href="../../year-3/financial-engineering-and-stochastic-calculus.html">Financial Engineering</a>. The optimisation is the Newton method of the Year 1 mathematics strand, applied to a concave objective.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>A great many outcomes worth modelling are categories rather than quantities: default or not, approve or decline, buy or churn, employed or not, which of four transport modes, which of five products. Linear regression can be pressed into service for these, and often is, but it predicts probabilities outside \([0,1]\) — \(5.27\%\) of the sample in the simulation below — and gets the shape of the relationship wrong at the extremes.</p>
+<p>In finance and industry the binary-choice model is everywhere under other names. Credit scoring is a logit. Churn modelling is a logit. Fraud detection is a logit with a threshold. Logistic regression is the workhorse classifier of applied machine learning, and the cross-entropy loss minimised by a neural network's final layer is exactly the negative log-likelihood derived here. Maximum likelihood itself is the general estimation principle that OLS is a special case of, and being fluent in "write the likelihood, take logs, differentiate, set to zero" is a transferable skill that shows up in interviews far beyond econometrics.</p>
+<p>The interpretation trap is worth flagging at the outset, because it is the single most common error in applied work: a logit coefficient is <em>not</em> a marginal effect, and reporting it as one — "a one-unit increase raises the probability by 0.13" — is wrong by a factor that depends on where in the distribution you stand.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-04-inference.html">Lesson 4: inference</a> — standard errors and tests, which reappear here in likelihood form.</li>
+<li><a href="lesson-05-functional-form.html">Lesson 5: functional form</a> — logs, dummies and interactions; the index here is a linear function of exactly these.</li>
+<li><a href="lesson-09-matrix-ols-partialling-out.html">Lesson 9: matrix OLS and partialling out</a> — matrix notation, used for the score and Hessian.</li>
+<li><a href="lesson-13-matching-propensity-scores.html">Lesson 13: matching and propensity scores</a> — where the logit fitted here is used as a nuisance function.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l16"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Suppose a bank decides whether to approve a loan. The outcome is 0 or 1, but the thing driving it is continuous: some underlying measure of creditworthiness, made up of income, history and everything else, which the bank compares with a threshold. You never see that measure. You see only which side of the threshold each applicant fell on. Discrete-choice models take that story literally: posit a latent index, assume it is a linear function of the observed variables plus noise, and ask what the probability of a 1 is.</p>
+<p>The probability answer must live between 0 and 1, and it must flatten out at both ends: an applicant with a very high income is almost certain to be approved, and another £10,000 barely moves that. A straight line cannot do either — it runs out of the interval and it says the last £10,000 matters as much as the first. What you want is an S-shaped curve, steep in the middle and flat at the ends, and any cumulative distribution function has exactly that shape. Choose the normal CDF and you have a probit; choose the logistic CDF and you have a logit. The two curves are almost indistinguishable in practice, which is why the choice between them is a matter of convention rather than substance.</p>
+<p>Because the model is non-linear, there is no formula for the coefficients. Instead you ask: which parameter values make the data we actually observed as likely as possible? Write down the probability of the whole sample as a function of the parameters, take logs so products become sums, and climb to the top of that function. That is maximum likelihood, and for the logit the surface is a smooth hill with one summit, so climbing it is reliable — in the simulation below Newton's method reaches the top in six steps.</p>
+<p>The final piece of intuition is about interpretation, and it is where most of the marks are. The coefficient tells you how a variable moves the <em>latent index</em>, in units nobody can interpret because the index has no natural scale. What people want to know is how it moves the <em>probability</em>, and that depends on where you are on the S. Near the middle of the curve the effect is large; out in the flat tails it is nearly nothing. So the same coefficient corresponds to different probability effects for different people, and reporting an effect means choosing which people to report it for.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>The latent-index (random-utility) model.</strong> For each unit \(i\),</p>
+$$y_i^{*}=x_i'\beta+\varepsilon_i,\qquad y_i=\mathbb{1}\{y_i^{*}&gt;0\}.$$
+<p>Only the sign of \(y^{*}\) is observed. Interpreting \(y^{*}\) as the net utility of choosing 1 over 0 makes this a random-utility model.</p>
+<p><strong>The choice probability.</strong> If \(\varepsilon\) has CDF \(F\) that is symmetric about zero,</p>
+$$P(y_i=1\mid x_i)=P(\varepsilon_i&gt;-x_i'\beta)=F(x_i'\beta).$$
+<p><strong>Logit.</strong> \(F(z)=\Lambda(z)=\dfrac{e^{z}}{1+e^{z}}=\dfrac{1}{1+e^{-z}}\), with density \(\lambda(z)=\Lambda(z)\bigl(1-\Lambda(z)\bigr)\).</p>
+<p><strong>Probit.</strong> \(F(z)=\Phi(z)\), the standard normal CDF, with density \(\phi(z)\).</p>
+<p><strong>Scale normalisation.</strong> Only \(\beta/\sigma_\varepsilon\) is identified, because scaling \(y^{*}\) by any positive constant leaves the observed \(y\) unchanged. Probit fixes \(\sigma=1\); logit fixes \(\sigma^2=\pi^2/3\). This is why logit coefficients are systematically larger — by a factor of roughly \(\pi/\sqrt3=1.8138\) in theory and about \(1.6\) to \(1.7\) in practice.</p>
+<p><strong>Linear probability model (LPM).</strong> \(P(y=1\mid x)=x'\beta\), estimated by OLS. Coefficients are direct marginal effects; the errors are necessarily heteroskedastic with variance \(p(1-p)\), and fitted values can fall outside \([0,1]\).</p>
+<p><strong>Likelihood and log-likelihood.</strong> With independent observations,</p>
+$$L(\beta)=\prod_{i=1}^{n}F(x_i'\beta)^{y_i}\bigl[1-F(x_i'\beta)\bigr]^{1-y_i},$$
+$$\ell(\beta)=\sum_{i=1}^{n}\Bigl\{y_i\log F(x_i'\beta)+(1-y_i)\log\bigl[1-F(x_i'\beta)\bigr]\Bigr\}.$$
+<p><strong>Score and information (logit).</strong> Using \(\Lambda'=\Lambda(1-\Lambda)\), the algebra collapses beautifully:</p>
+$$\frac{\partial\ell}{\partial\beta}=\sum_{i=1}^{n}\bigl(y_i-\Lambda(x_i'\beta)\bigr)x_i=X'(y-p),\qquad -\frac{\partial^{2}\ell}{\partial\beta\partial\beta'}=\sum_{i=1}^{n}\Lambda_i(1-\Lambda_i)x_ix_i'=X'WX,$$
+<p>with \(W=\operatorname{diag}\bigl(p_i(1-p_i)\bigr)\). The score has the same "regressors times residuals equal zero" form as OLS. The Hessian is negative definite everywhere, so the log-likelihood is <strong>globally concave</strong> and has a unique maximum.</p>
+<p><strong>Newton–Raphson.</strong> \(\beta^{(k+1)}=\beta^{(k)}+(X'W^{(k)}X)^{-1}X'(y-p^{(k)})\), which is iteratively reweighted least squares.</p>
+<p><strong>Asymptotic distribution.</strong> \(\hat\beta\overset{a}{\sim}N\bigl(\beta,\;(X'WX)^{-1}\bigr)\); standard errors are the square roots of the diagonal.</p>
+<p><strong>Marginal effects.</strong> For a continuous regressor \(x_j\),</p>
+$$\frac{\partial P(y=1\mid x)}{\partial x_j}=f(x'\beta)\,\beta_j,$$
+<p>with \(f=\lambda\) for logit and \(f=\phi\) for probit. The <em>average partial effect</em> (APE) averages this over the sample; the <em>marginal effect at the mean</em> (MEM) evaluates it at \(\bar x\). For a binary regressor use the discrete change \(F(x'\beta\mid d=1)-F(x'\beta\mid d=0)\), averaged over the sample.</p>
+<p><strong>Odds ratio (logit only).</strong> \(\dfrac{P(y=1\mid x)}{1-P(y=1\mid x)}=e^{x'\beta}\), so \(e^{\beta_j}\) is the multiplicative effect of a one-unit change on the odds — constant across \(x\), which is the logit's defining convenience.</p>
+<p><strong>Likelihood-ratio test.</strong> \(\text{LR}=2(\ell_{\text{unrestricted}}-\ell_{\text{restricted}})\sim\chi^2_q\) under the null of \(q\) restrictions.</p>
+<p><strong>McFadden pseudo-\(R^2\).</strong> \(1-\ell_{\text{full}}/\ell_{\text{intercept only}}\). It is not a share of variance explained and cannot be compared with an OLS \(R^2\).</p>
+<p><strong>Multinomial logit.</strong> With \(J\) unordered alternatives and base category 1,</p>
+$$P(y_i=j\mid x_i)=\frac{e^{x_i'\beta_j}}{1+\sum_{m=2}^{J}e^{x_i'\beta_m}},\qquad \beta_1\equiv0 .$$
+<p>Then \(e^{\beta_{jk}}\) is the <em>relative risk ratio</em>: the multiplicative effect of \(x_k\) on the odds of choosing \(j\) rather than the base. The model imposes <strong>independence of irrelevant alternatives</strong> — the ratio \(P(j)/P(m)\) does not depend on any other alternative's existence or attributes.</p>
+</div>
+
+<h2>Central worked example — maximum likelihood in one parameter</h2>
+<p>A lender records 200 applications, of which 130 are approved. Fit an intercept-only logit, \(P(y=1)=\Lambda(\beta_0)\).</p>
+<p><strong>(a) Write the log-likelihood and derive the maximum-likelihood estimator. (b) Evaluate it numerically. (c) Compute the log-likelihood at the MLE and at two nearby values, confirming it is a maximum. (d) Compute the standard error and the likelihood-ratio test of \(\beta_0=0\).</strong></p>
+<p><em>(a) The estimator.</em> With \(k=\sum_iy_i\) successes out of \(n\) and \(p=\Lambda(\beta_0)\),</p>
+$$\ell(\beta_0)=k\log p+(n-k)\log(1-p),\qquad \frac{d\ell}{d\beta_0}=\frac{dp}{d\beta_0}\left[\frac{k}{p}-\frac{n-k}{1-p}\right].$$
+<p>Since \(dp/d\beta_0=p(1-p)&gt;0\), the bracket must vanish:</p>
+$$\frac{k}{p}=\frac{n-k}{1-p}\;\Longrightarrow\;k(1-p)=(n-k)p\;\Longrightarrow\;k=np\;\Longrightarrow\;\hat p=\frac{k}{n},$$
+<p>and inverting the logistic link, \(\hat\beta_0=\log\dfrac{\hat p}{1-\hat p}\). The general score identity \(X'(y-p)=0\) gives the same thing in one line: with \(X\) a column of ones, it says \(\sum_i(y_i-p)=0\), so \(p=\bar y\). A logit with an intercept always reproduces the sample proportion exactly — the analogue of OLS with an intercept reproducing the sample mean.</p>
+<p><em>(b) Numbers.</em> \(\hat p=130/200=0.65\) and</p>
+$$\hat\beta_0=\log\frac{0.65}{0.35}=\log(1.857143)=0.6190392 .$$
+<p><em>(c) Checking it is a maximum.</em></p>
+$$\ell(0.6190392)=130\log(0.65)+70\log(0.35)=-129.4893,$$
+$$\ell(0.5)=-129.8154,\qquad \ell(0.7)=-129.6372,\qquad \ell(0)=-138.6294 .$$
+<p>Both neighbours are lower, as required. Note how flat the surface is nearby — moving \(\beta_0\) by \(0.12\) costs only \(0.33\) in log-likelihood — which is exactly what a standard error of \(0.148\) means expressed in the shape of the likelihood: a flat likelihood is an imprecise estimate. The score at \(\beta_0=0.5\) is \(k-n\Lambda(0.5)=130-200(0.622459)=5.5081\), positive, correctly pointing uphill.</p>
+<p><em>(d) Precision and testing.</em> The information is \(-\ell''=np(1-p)=200(0.65)(0.35)=45.5\), so</p>
+$$\operatorname{se}(\hat\beta_0)=\frac{1}{\sqrt{45.5}}=0.1482 .$$
+<p>The likelihood-ratio statistic against \(\beta_0=0\) (that is, \(p=0.5\)) is</p>
+$$\text{LR}=2\bigl[\ell(\hat\beta_0)-\ell(0)\bigr]=2(-129.4893+138.6294)=18.2802,$$
+<p>against a \(\chi^2_1\) critical value of \(3.8415\): reject decisively, the approval rate differs from a half. The Wald route gives \(z=0.6190392/0.1482=4.177\) and \(z^2=17.45\) — the two agree closely but not exactly, which is the standard picture: LR, Wald and score tests are asymptotically equivalent and differ in finite samples.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>The lender now separates applications into two groups. Among 120 applicants with no prior default, 90 are approved; among 200 with a prior default, 40 are approved. (a) Compute the two probabilities and their odds. (b) Compute the odds ratio and the logit coefficient on the prior-default dummy. (c) Compute the LPM coefficient on the same dummy. (d) Which would you report, and why?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) No prior default: \(\hat p=90/120=0.75\), odds \(=0.75/0.25=3\). Prior default: \(\hat p=40/200=0.20\), odds \(=0.20/0.80=0.25\).</p>
+<p>(b) Odds ratio \(=0.25/3=0.08333\); the logit coefficient on the prior-default dummy is \(\log(0.08333)=-2.4849\), and the intercept is \(\log 3=1.0986\). Equivalently, the odds of approval are \(1/0.08333=12\) times higher without a prior default.</p>
+<p>(c) The LPM coefficient is the difference in proportions, \(0.20-0.75=-0.55\): a prior default lowers the approval probability by 55 percentage points.</p>
+<p>(d) Report the probability difference of \(-0.55\), because that is the quantity a decision-maker can act on, and with a single binary regressor it is exact rather than an approximation. Report the odds ratio alongside if the audience is used to it — clinical and credit-risk readers are — but never report \(-2.4849\) as though it were an effect on the probability. With a saturated model like this one, logit, probit and LPM all fit the two cell proportions perfectly and disagree only in how they are parameterised; the choice matters once there are continuous regressors and extrapolation is required.</p>
+</div></details>
+</div>
+
+<h2>Worked example 2 — one binary regressor, three models</h2>
+<p>A firm records whether 220 customers renewed a subscription, split by whether they used a new feature. The two-by-two table is</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Renewed</th><th>Did not renew</th><th>Total</th><th>\(\hat p\)</th></tr></thead>
+<tbody>
+<tr><td>Used the feature (\(x=1\))</td><td>90</td><td>30</td><td>120</td><td>0.75</td></tr>
+<tr><td>Did not use it (\(x=0\))</td><td>40</td><td>60</td><td>100</td><td>0.40</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>(a) Give the logit coefficients and the odds ratio. (b) Give the probit coefficients and check the logit/probit ratio. (c) Give the LPM coefficients. (d) Compute the logit marginal effect at each value of \(x\) and reconcile it with the LPM coefficient. (e) State the causal caveat.</strong></p>
+<p><em>(a) Logit.</em> Odds are \(0.75/0.25=3\) for users and \(0.40/0.60=0.6667\) for non-users, so</p>
+$$\hat\beta_0=\log(0.6667)=-0.4055,\qquad \hat\beta_1=\log\frac{3}{0.6667}=\log(4.5)=1.5041 .$$
+<p>The odds ratio is \(e^{1.5041}=4.5\): using the feature multiplies the odds of renewal by four and a half.</p>
+<p><em>(b) Probit.</em> A saturated probit must also reproduce the two proportions, so \(\Phi(\hat\beta_0)=0.40\) and \(\Phi(\hat\beta_0+\hat\beta_1)=0.75\):</p>
+$$\hat\beta_0=\Phi^{-1}(0.40)=-0.2533,\qquad \hat\beta_0+\hat\beta_1=\Phi^{-1}(0.75)=0.6745,\qquad \hat\beta_1=0.9278 .$$
+<p>The ratio of slope coefficients is \(1.5041/0.9278=1.6211\), the familiar "logit coefficients are about 1.6 times probit coefficients". The theoretical scale ratio is \(\pi/\sqrt3=1.8138\), and the empirical ratio is smaller because the two CDFs differ in shape as well as scale; \(1.6\) is the rule that works over the range where most data sit.</p>
+<p><em>(c) LPM.</em> OLS on a single dummy returns the two group means, so \(\hat\beta_0=0.40\) and \(\hat\beta_1=0.75-0.40=0.35\). The coefficient <em>is</em> the effect on the probability: 35 percentage points.</p>
+<p><em>(d) Marginal effects.</em> For a binary regressor the correct object is the discrete change, which here is \(0.75-0.40=0.35\) — identical to the LPM coefficient, because a saturated model has nothing to extrapolate. If instead one wrongly applied the continuous formula \(\lambda(x'\beta)\beta_1\), at \(x=0\) it would give \(0.40(0.60)(1.5041)=0.3610\) and at \(x=1\) it would give \(0.75(0.25)(1.5041)=0.2820\) — neither equal to the truth of \(0.35\), and differing from each other by nearly a third. That is the clearest possible demonstration that a logit coefficient is not a marginal effect and that the derivative formula does not apply to a variable that cannot change by an infinitesimal amount.</p>
+<p><em>(e) The causal caveat.</em> Nothing in the estimation makes \(0.35\) a causal effect. Customers who chose to use the feature are self-selected — more engaged, more invested, more likely to renew anyway — so the number is a description of the two groups, decomposable in the usual way into a treatment effect plus selection bias (<a href="lesson-10-potential-outcomes-experiments.html">lesson 10</a>). Discrete choice is an estimation technology, not an identification strategy: everything in lessons 10 to 15 applies to a binary outcome exactly as it applies to a continuous one.</p>
+
+<h2>Implementation in Python</h2>
+<p>The block below fits a logit and a probit by Newton–Raphson written from scratch, compares them with the linear probability model, computes average partial effects and effects at the mean, runs a likelihood-ratio test, and shows where the LPM fails.</p>
+<pre><code>import numpy as np
+from scipy.stats import norm
+
+rng = np.random.default_rng(1616)
+N = 3000
+
+def newton_binary(X, y, link="logit", iters=50, tol=1e-11):
+    """maximum likelihood for a binary-choice model, by Newton-Raphson.
+    Returns coefficients, standard errors, log-likelihood and the iteration count."""
+    b = np.zeros(X.shape[1])
+    for it in range(1, iters + 1):
+        idx = X @ b
+        if link == "logit":
+            p = 1 / (1 + np.exp(-idx))
+            w = p * (1 - p)                     # d p / d index
+        else:                                   # probit
+            p = norm.cdf(idx)
+            p = np.clip(p, 1e-12, 1 - 1e-12)
+            w = norm.pdf(idx) ** 2 / (p * (1 - p))
+        if link == "logit":
+            score = X.T @ (y - p)
+        else:
+            score = X.T @ (norm.pdf(idx) * (y - p) / (p * (1 - p)))
+        H = -(X * w[:, None]).T @ X             # (expected) Hessian
+        step = np.linalg.solve(H, score)
+        b -= step
+        if np.max(np.abs(step)) &lt; tol:
+            break
+    idx = X @ b
+    p = 1 / (1 + np.exp(-idx)) if link == "logit" else norm.cdf(idx)
+    p = np.clip(p, 1e-12, 1 - 1e-12)
+    ll = float(y @ np.log(p) + (1 - y) @ np.log(1 - p))
+    w = p * (1 - p) if link == "logit" else norm.pdf(idx) ** 2 / (p * (1 - p))
+    se = np.sqrt(np.diag(np.linalg.inv((X * w[:, None]).T @ X)))
+    return b, se, ll, it
+
+# a loan-approval style problem: income and a prior-default dummy
+income = rng.normal(30, 10, N)
+prior  = (rng.random(N) &lt; 0.3).astype(float)
+index  = -3.0 + 0.12 * income - 1.10 * prior
+y      = (rng.random(N) &lt; 1 / (1 + np.exp(-index))).astype(float)
+X      = np.column_stack([np.ones(N), income, prior])
+
+bl, sel, lll, itl = newton_binary(X, y, "logit")
+bp, sep, llp, itp = newton_binary(X, y, "probit")
+blpm = np.linalg.lstsq(X, y, rcond=None)[0]
+
+print(f"share approved: {y.mean():.4f}    (true parameters: -3.00, 0.12, -1.10)")
+print(f"\nlogit  (Newton converged in {itl} iterations, logL = {lll:.4f})")
+print(f"  const {bl[0]:8.4f} (se {sel[0]:.4f})   income {bl[1]:7.4f} (se {sel[1]:.4f})   prior {bl[2]:8.4f} (se {sel[2]:.4f})")
+print(f"probit (converged in {itp} iterations, logL = {llp:.4f})")
+print(f"  const {bp[0]:8.4f} (se {sep[0]:.4f})   income {bp[1]:7.4f} (se {sep[1]:.4f})   prior {bp[2]:8.4f} (se {sep[2]:.4f})")
+print(f"  logit/probit coefficient ratios: {bl[1]/bp[1]:.4f} (income), {bl[2]/bp[2]:.4f} (prior)")
+print(f"linear probability model")
+print(f"  const {blpm[0]:8.4f}                income {blpm[1]:7.4f}                 prior {blpm[2]:8.4f}")
+
+# marginal effects
+pl = 1 / (1 + np.exp(-X @ bl))
+ape_income = np.mean(pl * (1 - pl)) * bl[1]
+xbar = X.mean(0)
+pbar = 1 / (1 + np.exp(-xbar @ bl))
+mem_income = pbar * (1 - pbar) * bl[1]
+print(f"\nmarginal effect of £1,000 more income on the probability of approval:")
+print(f"  average partial effect (APE)   : {ape_income:.4f}")
+print(f"  effect at the mean   (MEM)     : {mem_income:.4f}")
+print(f"  LPM coefficient (for comparison): {blpm[1]:.4f}")
+
+# discrete change for the dummy, averaged over the sample
+X1 = X.copy(); X1[:, 2] = 1.0
+X0 = X.copy(); X0[:, 2] = 0.0
+d_prior = np.mean(1/(1+np.exp(-X1 @ bl)) - 1/(1+np.exp(-X0 @ bl)))
+print(f"  average discrete effect of a prior default: {d_prior:.4f}  (LPM says {blpm[2]:.4f})")
+
+# odds ratios and the likelihood-ratio test
+print(f"\nodds ratio for a prior default: exp({bl[2]:.4f}) = {np.exp(bl[2]):.4f}")
+b0, _, ll0, _ = newton_binary(np.ones((N, 1)), y, "logit")
+print(f"likelihood-ratio test of both slopes: LR = {2*(lll-ll0):.2f} on 2 df (5% critical value 5.99)")
+print(f"McFadden pseudo-R^2 = 1 - {lll:.2f}/{ll0:.2f} = {1 - lll/ll0:.4f}")
+
+# where the LPM breaks
+fitted_lpm = X @ blpm
+print(f"\nLPM fitted probabilities: min {fitted_lpm.min():.4f}, max {fitted_lpm.max():.4f}")
+print(f"  fitted values outside [0, 1]: {np.mean((fitted_lpm &lt; 0) | (fitted_lpm &gt; 1))*100:.2f}% of the sample")</code></pre>
+<pre class="expected-output">share approved: 0.5543    (true parameters: -3.00, 0.12, -1.10)
+
+logit  (Newton converged in 6 iterations, logL = -1625.0310)
+  const  -3.2801 (se 0.1647)   income  0.1290 (se 0.0056)   prior  -1.0017 (se 0.0942)
+probit (converged in 9 iterations, logL = -1627.9845)
+  const  -1.9270 (se 0.0925)   income  0.0757 (se 0.0031)   prior  -0.5859 (se 0.0555)
+  logit/probit coefficient ratios: 1.7044 (income), 1.7097 (prior)
+linear probability model
+  const  -0.0921                income  0.0234                 prior  -0.1876
+
+marginal effect of £1,000 more income on the probability of approval:
+  average partial effect (APE)   : 0.0235
+  effect at the mean   (MEM)     : 0.0315
+  LPM coefficient (for comparison): 0.0234
+  average discrete effect of a prior default: -0.1873  (LPM says -0.1876)
+
+odds ratio for a prior default: exp(-1.0017) = 0.3672
+likelihood-ratio test of both slopes: LR = 873.33 on 2 df (5% critical value 5.99)
+McFadden pseudo-R^2 = 1 - -1625.03/-2061.69 = 0.2118
+
+LPM fitted probabilities: min -0.2677, max 1.4252
+  fitted values outside [0, 1]: 5.27% of the sample</pre>
+<p><strong>Newton converges immediately.</strong> Six iterations for the logit, nine for the probit, from a start of all zeros. Global concavity of the logit log-likelihood is what makes this dependable: there are no local maxima to get stuck in and no starting values to tune.</p>
+<p><strong>Logit and probit tell the same story in different units.</strong> The coefficient ratios are \(1.7044\) and \(1.7097\), close to the conventional 1.6–1.8 range, and the log-likelihoods differ by only \(2.95\) across 3,000 observations. Choosing between them on fit is not a meaningful exercise; choose logit if you want odds ratios, probit if the latent-normal story is natural, and report marginal effects either way.</p>
+<p><strong>The APE and the LPM coefficient agree almost exactly.</strong> \(0.0235\) against \(0.0234\) for income, and \(-0.1873\) against \(-0.1876\) for the prior-default dummy. This is the general result that makes the LPM defensible: OLS on a binary outcome estimates something very close to the average partial effect, and when the average effect is what you want, the LPM gets there with less machinery. The MEM of \(0.0315\) is a third larger than the APE, because the mean applicant sits near the steep part of the S-curve where effects are biggest — which is why the APE is the better default summary.</p>
+<p><strong>The LPM's failure is real but local.</strong> Its fitted probabilities run from \(-0.2677\) to \(1.4252\), impossible values for \(5.27\%\) of the sample. If the goal is prediction — a credit-scoring model that must output a probability — that is disqualifying. If the goal is an average effect on a sample whose probabilities sit mostly in the middle of the range, the LPM is a reasonable, transparent choice, and it composes far more easily with fixed effects and instrumental variables than a non-linear model does.</p>
+<p><strong>The likelihood-ratio test is overwhelming</strong> at \(873.33\) on 2 degrees of freedom, and the McFadden pseudo-\(R^2\) is \(0.2118\). Read that second number with care: it is one minus a ratio of log-likelihoods, not a share of variance, and values that would be embarrassing for an OLS \(R^2\) are unremarkable here. Pseudo-\(R^2\) values are comparable across models fitted to the <em>same</em> data and to nothing else.</p>
+
+<h2>Multinomial choice</h2>
+<p>When the outcome has more than two unordered categories — commuting by car, bus, train or bicycle; choosing among four product tiers — the multinomial logit generalises the same index idea. One category is the base, and for each other category \(j\) there is a coefficient vector \(\beta_j\) with</p>
+$$P(y=j\mid x)=\frac{e^{x'\beta_j}}{1+\sum_{m\neq\text{base}}e^{x'\beta_m}} .$$
+<p>The interpretation to memorise is the <strong>relative risk ratio</strong>. Because \(\log\dfrac{P(y=j)}{P(y=\text{base})}=x'\beta_j\), the quantity \(e^{\beta_{jk}}\) is the factor by which a one-unit increase in \(x_k\) multiplies the odds of choosing \(j\) rather than the base. A worked reading: suppose the base is "car", and the coefficient on income (in £000) in the "train" equation is \(0.55\) while in the "bus" equation it is \(-0.22\). Then \(e^{0.55}=1.7333\) — each extra £1,000 of income multiplies the odds of taking the train rather than driving by \(1.73\), a \(73.3\%\) increase — while \(e^{-0.22}=0.8025\) says the same income increase multiplies the odds of the bus relative to the car by \(0.80\), a \(19.7\%\) fall. Note that these are statements about <em>ratios of probabilities</em>, not about probabilities: a positive coefficient does not guarantee that \(P(\text{train})\) rises, because all the probabilities must still sum to one. As with the binary case, if you want the effect on a probability, compute a marginal effect.</p>
+<p>The restriction the model imposes is <strong>independence of irrelevant alternatives</strong>: the ratio \(P(j)/P(m)\) depends only on \(\beta_j-\beta_m\) and not on what other alternatives exist. The classic counter-example is the red-bus/blue-bus problem. Suppose commuters split evenly between a car and a red bus, so the odds are 1:1. Introduce a blue bus identical to the red one in everything but colour. Common sense says the two buses share the bus market, giving roughly 50% car, 25% red, 25% blue. Multinomial logit must preserve the 1:1 car-to-red-bus ratio, so it predicts a third each — transferring passengers from the car to a bus that offers nothing new. Where alternatives are close substitutes, use nested logit, mixed (random-coefficients) logit or a multinomial probit; the Hausman–McFadden test, which drops an alternative and checks whether the remaining coefficients move, is the standard diagnostic.</p>
+<p>Two relatives are worth knowing by name. <strong>Ordered</strong> models (ordered logit or probit) apply when the categories have a natural order — credit ratings, survey agreement scales, degree classifications — and estimate one coefficient vector plus a set of cut-points, imposing the proportional-odds restriction that the effect of \(x\) is the same at every threshold. <strong>Conditional logit</strong> applies when the regressors vary across alternatives rather than across individuals — the price and travel time of each mode, rather than the income of each commuter — and is the model behind most demand estimation in industrial organisation.</p>
+
+<h2>Choosing between LPM, logit and probit</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Situation</th><th>Preferred</th><th>Reason</th></tr></thead>
+<tbody>
+<tr><td>Average effect on a probability is the target</td><td>LPM or logit APE</td><td>they agree closely; the LPM is transparent and needs no post-estimation step</td></tr>
+<tr><td>Predicted probabilities are the output</td><td>Logit or probit</td><td>the LPM produces impossible values — \(5.27\%\) of the sample above</td></tr>
+<tr><td>Extrapolation beyond the observed range</td><td>Logit or probit</td><td>the S-curve flattens sensibly; a line does not</td></tr>
+<tr><td>Many fixed effects</td><td>LPM</td><td>the incidental-parameters problem biases non-linear fixed-effects estimators when \(T\) is small</td></tr>
+<tr><td>Instrumental variables needed</td><td>LPM (2SLS)</td><td>IV in a non-linear model requires control functions and extra assumptions</td></tr>
+<tr><td>Odds ratios expected by the audience</td><td>Logit</td><td>only the logit gives a constant odds ratio</td></tr>
+<tr><td>Latent normal story is natural</td><td>Probit</td><td>e.g. a normally distributed latent creditworthiness or utility</td></tr>
+<tr><td>Probabilities concentrated near 0 or 1</td><td>Logit or probit</td><td>the LPM is worst exactly where the curvature matters</td></tr>
+</tbody>
+</table>
+</div>
+<p>Whatever the choice, always report standard errors that suit the data — heteroskedasticity-robust for the LPM as a matter of course, since its errors are heteroskedastic by construction with variance \(p(1-p)\), and clustered for either family when the data are grouped.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Reading a logit or probit coefficient as a marginal effect.</strong> The coefficient scales the latent index, whose units are arbitrary. In the two-by-two example the coefficient is \(1.5041\) and the effect on the probability is \(0.35\). Always report an APE, a discrete change, or predicted probabilities at named values. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Applying the derivative formula to a binary regressor.</strong> \(\lambda(x'\beta)\beta_j\) is a derivative, and a dummy cannot change infinitesimally: in the worked example it gives \(0.3610\) or \(0.2820\) depending on where it is evaluated, against a true discrete change of \(0.35\). Compute \(F(\cdot\mid d=1)-F(\cdot\mid d=0)\) and average it. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Comparing coefficients across logit and probit, or across samples.</strong> The scale normalisation differs between models, so a logit coefficient is about \(1.6\) to \(1.8\) times its probit counterpart with no substantive difference at all. Worse, coefficients are not comparable across <em>samples or specifications within the same model</em>, because adding a regressor changes the implicit error scale. Marginal effects are comparable; coefficients are not. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Treating pseudo-\(R^2\) as \(R^2\).</strong> McFadden's measure is one minus a log-likelihood ratio; \(0.2118\) in the simulation above indicates a strongly informative model, not a weak one. It cannot be compared with an OLS \(R^2\), nor across different datasets, nor between logit and probit fitted to different samples. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Ignoring IIA in multinomial logit.</strong> The red-bus/blue-bus problem is not a curiosity: whenever two alternatives are close substitutes, the model reallocates demand from the wrong places. Test it, or use nested or mixed logit. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Perfect separation.</strong> If a regressor perfectly predicts the outcome — every applicant with a prior bankruptcy is declined — the maximum likelihood is attained only as the coefficient goes to infinity, and the estimate diverges while the software reports enormous standard errors or fails to converge. The fix is to recognise it as a data feature, and either report the deterministic relationship, combine categories, or use a penalised (Firth) likelihood. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>The outcome's coding stated: what does \(y=1\) mean, and how common is it?</li>
+<li>Model choice justified (LPM, logit or probit) against the intended use.</li>
+<li>Convergence confirmed and the log-likelihood reported; separation ruled out.</li>
+<li>Coefficients reported <em>with</em> marginal effects — APE for continuous, discrete change for dummies.</li>
+<li>Predicted probabilities reported at named, meaningful covariate values, not only at the mean.</li>
+<li>Odds ratios reported as odds ratios, never described as probability effects.</li>
+<li>Standard errors robust; clustered when the data are grouped.</li>
+<li>Fit reported as log-likelihood, LR test and pseudo-\(R^2\), with the last labelled as such.</li>
+<li>Classification performance reported against a sensible baseline when prediction is the goal, not accuracy alone on an imbalanced outcome.</li>
+<li>For multinomial models: base category named, relative risk ratios explained, IIA discussed or tested.</li>
+<li>Interaction and non-linear terms interpreted through marginal effects, since in a non-linear model an interaction coefficient is not the interaction effect.</li>
+<li>The causal question kept separate from the estimation question: a logit is an estimator, not an identification strategy.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Latent index model</td><td>\(y^{*}=x'\beta+\varepsilon\), \(y=\mathbb{1}\{y^{*}&gt;0\}\)</td><td>only \(\beta/\sigma_\varepsilon\) is identified</td></tr>
+<tr><td>Logit probability</td><td>\(\Lambda(z)=1/(1+e^{-z})\), \(\lambda(z)=\Lambda(1-\Lambda)\)</td><td>error variance normalised to \(\pi^2/3\)</td></tr>
+<tr><td>Probit probability</td><td>\(\Phi(z)\), density \(\phi(z)\)</td><td>error variance normalised to 1</td></tr>
+<tr><td>Log-likelihood</td><td>\(\ell=\sum_i\{y_i\log F_i+(1-y_i)\log(1-F_i)\}\)</td><td>the negative of the cross-entropy loss</td></tr>
+<tr><td>Logit score</td><td>\(\partial\ell/\partial\beta=X'(y-p)\)</td><td>same form as the OLS normal equations</td></tr>
+<tr><td>Logit information</td><td>\(X'WX\), \(W=\operatorname{diag}(p_i(1-p_i))\)</td><td>negative definite, so \(\ell\) is globally concave</td></tr>
+<tr><td>Newton–Raphson</td><td>\(\beta^{+}=\beta+(X'WX)^{-1}X'(y-p)\)</td><td>iteratively reweighted least squares; 6 steps in the simulation</td></tr>
+<tr><td>Standard errors</td><td>\(\sqrt{\operatorname{diag}(X'WX)^{-1}}\)</td><td>intercept-only case: \(1/\sqrt{np(1-p)}\)</td></tr>
+<tr><td>Marginal effect (continuous)</td><td>\(f(x'\beta)\beta_j\); APE averages it, MEM evaluates at \(\bar x\)</td><td>simulated: APE \(0.0235\) vs MEM \(0.0315\)</td></tr>
+<tr><td>Marginal effect (binary)</td><td>\(F(x'\beta\mid d=1)-F(x'\beta\mid d=0)\), averaged</td><td>never the derivative formula</td></tr>
+<tr><td>Odds ratio</td><td>\(e^{\beta_j}\) multiplies the odds</td><td>logit only; constant across \(x\)</td></tr>
+<tr><td>Logit/probit scale</td><td>\(\hat\beta_{\text{logit}}\approx1.6\text{–}1.8\times\hat\beta_{\text{probit}}\)</td><td>theoretical \(\pi/\sqrt3=1.8138\); measured \(1.6211\) and \(1.7044\)</td></tr>
+<tr><td>Likelihood-ratio test</td><td>\(2(\ell_u-\ell_r)\sim\chi^2_q\)</td><td>worked example: \(18.2802\) on 1 df</td></tr>
+<tr><td>McFadden pseudo-\(R^2\)</td><td>\(1-\ell_{\text{full}}/\ell_{\text{null}}\)</td><td>not a variance share; not comparable to OLS \(R^2\)</td></tr>
+<tr><td>Multinomial logit</td><td>\(P(y=j)=e^{x'\beta_j}\big/\bigl(1+\sum_{m}e^{x'\beta_m}\bigr)\)</td><td>\(e^{\beta_{jk}}\) is a relative risk ratio; imposes IIA</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Maximum likelihood is a general principle rather than a single method: write down what the data-generating process says about the probability of what you saw, and choose the parameters that make it most probable. Its properties — consistency, asymptotic normality, efficiency among consistent estimators, invariance to reparameterisation — come with conditions attached, chiefly that the model is correctly specified. That last condition is stronger than anything OLS needs: OLS estimates the best linear predictor whether or not the world is linear, whereas a misspecified likelihood generally estimates nothing of interest.</p>
+<p>Two limitations of the models themselves are worth stating. Non-linear models with many fixed effects suffer the incidental-parameters problem: with a short panel, estimating one parameter per unit biases everything, and a conditional (fixed-effects) logit or the LPM is the usual escape. And identification does not come from the model — none of the estimates in this lesson is causal, and the entire apparatus of lessons 10 to 15 must be layered on top when a causal statement is intended. A logit that includes an instrument as a regressor does not perform instrumental-variables estimation; it performs a logit.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>In a sample of 400 firms, 300 issued dividends. Fit an intercept-only logit. (a) Compute \(\hat p\) and \(\hat\beta_0\). (b) Compute the standard error and the Wald \(z\) statistic against \(\beta_0=0\). (c) Compute the log-likelihood at the MLE and at \(\beta_0=0\), and the likelihood-ratio statistic. (d) State the two verdicts and comment on any difference between the tests.</li>
+<li>A two-by-two table: among 200 customers offered a discount, 120 purchased; among 300 not offered one, 60 purchased. (a) Compute the two probabilities, their odds and the odds ratio. (b) Give the logit intercept and slope. (c) Give the probit coefficients and the logit/probit slope ratio. (d) Give the LPM coefficients and state which number you would put in a report to a marketing team.</li>
+<li>A logit gives an index value of \(0.8\) for a particular customer and a coefficient of \(0.5\) on a continuous regressor. (a) Compute the predicted probability. (b) Compute the marginal effect of the regressor for this customer. (c) The same model fitted as a probit gives an index of \(0.8\) and a coefficient of \(0.3\); compute the probit marginal effect. (d) Explain why the two marginal effects are close although the coefficients differ by two-thirds.</li>
+<li>A multinomial logit of commuting mode (base: car) reports an income coefficient of \(0.55\) in the train equation and \(-0.22\) in the bus equation. (a) Compute both relative risk ratios and state what each means in words. (b) Can you conclude that higher income raises the probability of taking the train? Explain. (c) State the IIA restriction and describe a situation in this application where it would fail. (d) Name two models that relax it.</li>
+<li>Derive the logit score vector \(\partial\ell/\partial\beta=X'(y-p)\) from the log-likelihood, showing every step, and use the result to prove that a logit with an intercept reproduces the sample proportion of ones exactly.</li>
+<li>In about 200 words, advise a colleague building a churn model who reports "the coefficient on tenure is \(-0.04\), so each extra month of tenure reduces churn probability by 4 percentage points", uses accuracy of 96% on an outcome with a 4% churn rate as evidence the model is good, and compares their logit coefficient with a probit coefficient from a previous study to claim the effect has grown.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\hat p=300/400=0.75\) and \(\hat\beta_0=\log\dfrac{0.75}{0.25}=\log3=1.0986\).</p>
+<p><em>(b)</em> Information \(=np(1-p)=400(0.75)(0.25)=75\), so \(\operatorname{se}=1/\sqrt{75}=0.1155\) and \(z=1.0986/0.1155=9.5143\).</p>
+<p><em>(c)</em> \(\ell(\hat\beta_0)=300\log0.75+100\log0.25=-224.9341\); \(\ell(0)=400\log0.5=-277.2589\). So \(\text{LR}=2(-224.9341+277.2589)=104.6496\).</p>
+<p><em>(d)</em> Both reject overwhelmingly: \(z^2=90.52\) and \(\text{LR}=104.65\) against a \(\chi^2_1\) critical value of \(3.8415\). They differ because they are different quadratic approximations to the same likelihood — the Wald test uses the curvature at the estimate, the LR test uses the actual height difference — and they agree only asymptotically. When they disagree materially, the LR test is generally preferred, since the Wald test is not invariant to how the hypothesis is parameterised.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> With discount: \(\hat p_1=120/200=0.60\), odds \(=0.60/0.40=1.5\). Without: \(\hat p_0=60/300=0.20\), odds \(=0.20/0.80=0.25\). Odds ratio \(=1.5/0.25=6\).</p>
+<p><em>(b)</em> \(\hat\beta_0=\log(0.25)=-1.3863\); \(\hat\beta_1=\log6=1.7918\).</p>
+<p><em>(c)</em> \(\hat\beta_0=\Phi^{-1}(0.20)=-0.8416\); \(\hat\beta_0+\hat\beta_1=\Phi^{-1}(0.60)=0.2533\), so \(\hat\beta_1=1.0950\). Ratio \(=1.7918/1.0950=1.6363\), again close to 1.6.</p>
+<p><em>(d)</em> LPM: \(\hat\beta_0=0.20\), \(\hat\beta_1=0.60-0.20=0.40\). Report \(0.40\) — the discount raises the purchase probability by 40 percentage points — because that is the number a marketing team can multiply by an audience size and compare with the cost of the discount. The odds ratio of 6 sounds more dramatic and means something different; quoting it as "six times more likely to buy" is wrong, since the probability ratio is \(0.60/0.20=3\), not 6.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> \(\Lambda(0.8)=1/(1+e^{-0.8})=0.6900\).</p>
+<p><em>(b)</em> \(\lambda(0.8)\beta=0.6900(1-0.6900)(0.5)=0.6900(0.3100)(0.5)=0.1070\): a one-unit increase raises this customer's purchase probability by about 10.7 percentage points.</p>
+<p><em>(c)</em> \(\phi(0.8)=0.2897\), so the probit marginal effect is \(0.2897(0.3)=0.0869\).</p>
+<p><em>(d)</em> Because the coefficients and the densities are scaled in opposite directions. The logit's larger coefficient reflects its larger normalised error variance (\(\pi^2/3\) against 1), and its density at a given index value is correspondingly smaller — \(0.2139\) against \(0.2897\) here. The product, which is what actually predicts the probability, is nearly invariant to the choice of link. This is the general reason logit and probit marginal effects agree closely even though their coefficients never do, and the practical lesson is that marginal effects, not coefficients, are the comparable quantities.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> \(e^{0.55}=1.7333\): each extra £1,000 of income multiplies the odds of taking the train rather than the car by \(1.73\), a \(73.3\%\) increase in those relative odds. \(e^{-0.22}=0.8025\): the same increase multiplies the odds of the bus rather than the car by \(0.80\), a \(19.7\%\) fall.</p>
+<p><em>(b)</em> Not directly. The coefficients describe ratios of probabilities relative to the base, and all four probabilities must sum to one. If income raises the train's odds against the car but some other alternative rises faster still, \(P(\text{train})\) could fall. To answer the question asked, compute the marginal effect \(\partial P(\text{train})/\partial\text{income}\) at relevant income levels, or predicted probabilities at, say, £20,000 and £50,000.</p>
+<p><em>(c)</em> IIA: the ratio \(P(j)/P(m)\) depends only on the attributes of \(j\) and \(m\), not on which other alternatives exist. In this application it fails if two alternatives are close substitutes — for instance if the bus and the train are both "public transport" and a new tram is introduced. Common sense says the tram takes most of its passengers from the bus and train; multinomial logit must preserve every existing odds ratio, so it takes proportionally from the car as well.</p>
+<p><em>(d)</em> Nested logit, which groups close substitutes into nests and allows correlation within them, and mixed (random-coefficients) logit, which lets tastes vary across individuals and thereby induces flexible substitution patterns. Multinomial probit also relaxes IIA by allowing a general error covariance, at a higher computational cost.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p>Write \(p_i=\Lambda(x_i'\beta)\). The log-likelihood is</p>
+$$\ell(\beta)=\sum_i\bigl[y_i\log p_i+(1-y_i)\log(1-p_i)\bigr].$$
+<p>Differentiate with respect to \(\beta\), using the chain rule through the index \(z_i=x_i'\beta\):</p>
+$$\frac{\partial\ell}{\partial\beta}=\sum_i\left[\frac{y_i}{p_i}-\frac{1-y_i}{1-p_i}\right]\frac{\partial p_i}{\partial z_i}\,\frac{\partial z_i}{\partial\beta}=\sum_i\left[\frac{y_i}{p_i}-\frac{1-y_i}{1-p_i}\right]p_i(1-p_i)\,x_i,$$
+<p>where the key logistic identity \(\Lambda'=\Lambda(1-\Lambda)\) has been used. Put the bracket over a common denominator:</p>
+$$\frac{y_i(1-p_i)-(1-y_i)p_i}{p_i(1-p_i)}=\frac{y_i-y_ip_i-p_i+y_ip_i}{p_i(1-p_i)}=\frac{y_i-p_i}{p_i(1-p_i)} .$$
+<p>The denominator cancels against the \(p_i(1-p_i)\) from the derivative, leaving</p>
+$$\frac{\partial\ell}{\partial\beta}=\sum_i(y_i-p_i)x_i=X'(y-p).\qquad\blacksquare$$
+<p>Now suppose the model contains an intercept, so one column of \(X\) is a vector of ones. The corresponding element of the score equation \(X'(y-\hat p)=0\) reads \(\sum_i(y_i-\hat p_i)=0\), that is \(\sum_i\hat p_i=\sum_iy_i\): the fitted probabilities sum to the number of ones, so their mean equals the sample proportion. In the intercept-only case every \(\hat p_i\) is the same number, giving \(\hat p=\bar y\) exactly. \(\blacksquare\) The parallel with OLS is exact: there too the intercept forces the residuals to sum to zero and the fitted values to have the sample mean.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p>Three separate problems, each with a fix.</p>
+<p>The coefficient is not a marginal effect. A logit coefficient of \(-0.04\) scales the latent index, whose units are arbitrary; the effect on the churn probability is \(\lambda(x'\beta)\times(-0.04)\), which depends on where the customer sits on the curve. With a base rate of 4%, \(\lambda\approx0.04(0.96)=0.0384\), so the average partial effect is closer to \(-0.0015\) — about \(0.15\) of a percentage point per month, not four. Report the average partial effect, plus predicted probabilities at named tenures.</p>
+<p>Accuracy is the wrong metric on a 4% outcome. Predicting "nobody churns" scores 96% and is useless. Report performance against that baseline: precision and recall at the operating threshold, the area under the ROC or precision–recall curve, and the lift over random targeting at the volume the retention team can actually handle.</p>
+<p>Coefficients are not comparable across models or studies. Logit coefficients are roughly 1.6 to 1.8 times probit coefficients purely because of the error-scale normalisation, so a larger number is not a larger effect. They are not even comparable across specifications within the same link, since adding regressors changes the implicit scale. Compare average partial effects, computed on comparable populations, and say which population each refers to.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l16-check",
+  "title": "Confidence check: discrete choice and maximum likelihood",
+  "questions": [
+    { "type": "numeric",
+      "q": "In a logit, a customer's index value \\(x'\\beta\\) is 1.5. Compute the predicted probability, to 4 decimal places.",
+      "answer": 0.8176, "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\Lambda(1.5)=1/(1+e^{-1.5})=1/(1+0.223130)=0.8176\\). Two slips: using \\(1/(1+e^{1.5})=0.1824\\) computes the probability of the opposite outcome, and reading 1.5 as a probability ignores that the index is unbounded. Note also the marginal-effect implication: at this index the density is \\(0.8176\\times0.1824=0.1491\\), well below its maximum of 0.25 at the midpoint, so a coefficient buys less probability movement out here than it would near an index of zero." },
+    { "type": "mc",
+      "q": "A logit coefficient on a continuous regressor is 0.9. The correct statement is:",
+      "choices": ["A one-unit increase raises the probability by 0.9",
+                  "A one-unit increase raises the probability by 90 percentage points",
+                  "A one-unit increase multiplies the odds by \\(e^{0.9}=2.4596\\); the effect on the probability depends on where the unit sits on the curve",
+                  "A one-unit increase raises the log of the probability by 0.9"],
+      "answer": 2,
+      "patterns": ["units-scaling", "units-scaling", null, "notation-misread"],
+      "explain": "The logit is linear in the LOG ODDS, not in the probability and not in the log probability: \\(\\log[p/(1-p)]=x'\\beta\\), so \\(e^{\\beta_j}\\) multiplies the odds and is constant across \\(x\\). The effect on the probability is \\(p(1-p)\\beta_j\\), which varies from a maximum of \\(0.25\\beta_j\\) at \\(p=0.5\\) down towards zero in the tails. Reading a coefficient as a probability change is the single most common error in applied discrete-choice work, and it is not a small one: at \\(p=0.05\\) the true marginal effect here is \\(0.05(0.95)(0.9)=0.0428\\), not 0.9." },
+    { "type": "numeric",
+      "q": "A probit gives an index of 0.8 for a customer and a coefficient of 0.3 on a regressor. Given \\(\\phi(0.8)=0.2897\\), compute the marginal effect, to 4 decimal places.",
+      "answer": 0.0869, "tolerance": 0.001,
+      "pattern": "units-scaling",
+      "explain": "The probit marginal effect is \\(\\phi(x'\\beta)\\beta_j=0.2897\\times0.3=0.0869\\): about 8.7 percentage points per unit, for this customer. Using \\(\\Phi(0.8)=0.7881\\) instead of the density gives 0.2364 and confuses the probability with its derivative. For comparison, a logit fitted to the same data would report a coefficient roughly 1.6 times larger with a correspondingly smaller density at the same index, and would land within a percentage point or so of this figure — marginal effects are comparable across links, coefficients are not." },
+    { "type": "mc",
+      "q": "A researcher fits a logit and reports the derivative formula \\(p(1-p)\\beta_j\\) as the marginal effect of a binary regressor. This is:",
+      "choices": ["Wrong: a dummy cannot change infinitesimally, so the effect must be computed as the discrete change \\(F(\\cdot\\mid d=1)-F(\\cdot\\mid d=0)\\)",
+                  "Correct, since the formula applies to every regressor in the model",
+                  "Correct provided the sample is large",
+                  "Wrong only because the formula should use \\(\\phi\\) rather than \\(p(1-p)\\)"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "probability-misinterpretation", "notation-misread"],
+      "explain": "The derivative formula answers a question that cannot be asked of a dummy variable. In this lesson's two-by-two example the true discrete effect is \\(0.75-0.40=0.35\\), while the derivative formula gives \\(0.3610\\) evaluated at \\(x=0\\) and \\(0.2820\\) at \\(x=1\\) — neither correct, and differing from each other by nearly a third. Sample size does not help, since this is a definitional error rather than a sampling one. And \\(p(1-p)\\) IS the correct logistic density; \\(\\phi\\) belongs to the probit." },
+    { "type": "numeric",
+      "q": "A model's log-likelihood is −420.0; the intercept-only model's is −600.0. Compute the McFadden pseudo-\\(R^2\\), to 4 decimal places.",
+      "answer": 0.3, "tolerance": 0.001,
+      "pattern": "notation-misread",
+      "explain": "\\(1-\\ell_{\\text{full}}/\\ell_{\\text{null}}=1-(-420)/(-600)=1-0.7=0.3\\). The likelihood-ratio statistic for the same comparison is \\(2(-420+600)=360\\), overwhelming against any \\(\\chi^2\\) critical value. Read the 0.3 carefully: it is not a share of variance explained, it cannot be compared with an OLS \\(R^2\\), and values around 0.2 to 0.4 usually indicate a strongly informative binary-choice model. Forgetting the minus signs, or computing \\(1-600/420\\), produces a negative number, which the measure can never be for a nested comparison." },
+    { "type": "mc",
+      "q": "Multinomial logit is applied to travel-mode choice, and a new tram service is introduced that is a close substitute for the existing bus. The model will:",
+      "choices": ["Automatically reallocate passengers mainly from the bus, since the two are similar",
+                  "Preserve every existing pair of odds ratios, so it draws passengers proportionally from all modes including the car — the red-bus/blue-bus problem",
+                  "Fail to converge, because two alternatives are collinear",
+                  "Give unbiased results provided the sample is large enough"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "code-syntax", "probability-misinterpretation"],
+      "explain": "Independence of irrelevant alternatives means the ratio \\(P(j)/P(m)\\) depends only on the two alternatives concerned, so adding a third leaves every existing ratio intact and the new alternative must take share proportionally from all of them. With a near-duplicate alternative that is exactly wrong: real commuters would switch mainly from the bus. Convergence is unaffected, since the alternatives are distinct choices rather than collinear regressors, and no sample size repairs a restriction that is false in the population. Use nested logit, mixed logit or multinomial probit, and test with a Hausman\\u2013McFadden specification test." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"With a binary outcome, linear regression predicts probabilities outside zero and one — in a simulation I ran, about 5% of the sample — and gets the shape wrong in the tails. The standard fix is a latent-index story: there's an unobserved continuous variable, linear in the regressors plus noise, and you see only its sign. If the noise is logistic you get a logit, if normal a probit, and they're nearly indistinguishable because the coefficients differ only by the error-scale normalisation, roughly a factor of 1.6 to 1.8. There's no closed form, so you maximise the likelihood. For the logit the score is \(X'(y-p)\), the same 'regressors times residuals' structure as OLS, and the Hessian is negative definite everywhere, so the log-likelihood is globally concave and Newton's method converges in a handful of steps — six, in my simulation. The thing I'd emphasise is interpretation. The coefficient is not a marginal effect: it moves the latent index, whose units are arbitrary. What people want is the effect on the probability, which is \(p(1-p)\beta\) for a logit, so it depends on where you are on the curve — biggest at a probability of a half, near zero in the tails. I'd report the average partial effect over the sample rather than the effect at the mean, and for a dummy variable I'd compute the discrete change, not the derivative. The linear probability model's coefficient is usually very close to that average partial effect — 0.0234 against 0.0235 in my simulation — which is why the LPM is defensible when the average effect is what you need and awful when you need predicted probabilities. For multinomial logit the coefficients are relative risk ratios against the base category, and the model imposes IIA: the red-bus/blue-bus problem, where a near-duplicate alternative steals share from the car as well as the bus. Nested or mixed logit relaxes it. And none of this is causal — a logit is an estimator, not an identification strategy."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> — the binary-outcome chapter, covering LPM, probit and logit with worked comparisons.</li>
+<li><a href="https://theeffectbook.net/" target="_blank" rel="noopener">The Effect</a> — a practical treatment of when the linear probability model is the sensible choice and when it is not.</li>
+<li><a href="https://ben-lambert.com/econometrics/" target="_blank" rel="noopener">Ben Lambert econometrics video courses</a> — short derivations of maximum likelihood, the logit score and marginal effects.</li>
+<li><a href="https://quantecon.org/lectures/" target="_blank" rel="noopener">QuantEcon Lectures</a> — maximum likelihood and Newton-type optimisation in Python, at the level this lesson implements by hand.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>Any project in the <a href="../../../projects.html">projects catalogue</a> with a binary outcome — default, approval, churn, participation — is a logit project, and the discipline to carry into it is: fit the model, then report average partial effects and predicted probabilities at named values rather than the raw coefficients.</p>
+
+<h2>Next action</h2>
+<p>This is the final lesson of the causal-inference strand. Return to the <a href="../econometrics-1.html">Econometrics 1 module hub</a> for the strand quiz, the causal-design problem set, the research-design critique and the timed assessment. Previous: <a href="lesson-15-panel-data-fixed-effects.html">Panel data: pooled OLS, fixed effects and clustered inference</a>. The natural sequels are <a href="../econometrics-2.html">Econometrics 2</a> for time series and <a href="../machine-learning.html">Machine Learning</a>, where this lesson's log-likelihood reappears as the cross-entropy loss. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l16">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

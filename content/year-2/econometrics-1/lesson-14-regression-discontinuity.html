@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regression discontinuity designs — EFDS Companion</title>
+<meta name="description" content="Sharp and fuzzy regression discontinuity: the continuity assumption that replaces randomisation, the estimand as a local effect at the cutoff, local linear estimation worked by hand, bandwidth and polynomial choice measured by simulation, the fuzzy design as instrumental variables, and the manipulation, density and covariate-continuity checks that decide whether the design survives.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-1/lesson-14-regression-discontinuity" data-page-title="Regression discontinuity designs" data-crumbs="EFDS Year 2|year2.html;Econometrics 1|content/year-2/econometrics-1.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Regression discontinuity designs</h1>
+<p class="lesson-meta">Econometrics 1 · Causal-inference strand · Lesson 5 of 7 · ~65 minutes</p>
+
+<div class="badge-row">
+  <span class="badge core">Official EFDS topic</span>
+  <span class="badge diff-intermediate">Intermediate</span>
+  <span class="badge">Econometrics</span>
+</div>
+
+<div class="box def">
+<div class="box-title">Provenance</div>
+<p>Module: <strong>Econometrics 1 (BUSI50002)</strong>. Official topic slug served: <code>regression-discontinuity</code> ("regression discontinuity designs"), in full. The fuzzy design is instrumental variables applied at a threshold, so this lesson also reinforces <code>instrumental-variables</code> from <a href="lesson-12-instrumental-variables-2sls.html">lesson 12</a>. Classification: <strong>official EFDS topic</strong>. Carries the published learning outcomes on designing an approach to establish causality and on weighing policy-evaluation studies.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you should be able to: recognise the administrative rules that create a discontinuity and say why they are so common; state the continuity assumption and explain why it is weaker than the assumptions behind matching or difference-in-differences; define the sharp RD estimand as a local effect at the cutoff and say precisely what it does and does not describe; estimate a sharp RD by fitting separate local linear regressions on each side, by hand and in code; explain why a common-slope specification is biased and why high-order global polynomials are a bad idea; set up and interpret a fuzzy RD and show that it is the Wald estimator with "above the cutoff" as the instrument; choose a bandwidth understanding the bias–variance trade it makes; and run the four validity checks — density, covariate continuity, placebo cutoffs and donut holes — and read what each is telling you.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> at the design with the weakest identifying assumption in the strand. Technically it rests on <a href="lesson-05-functional-form.html">lesson 5</a>'s interactions — an RD regression is a dummy interacted with a centred running variable — and on <a href="lesson-12-instrumental-variables-2sls.html">lesson 12</a>'s Wald estimator for the fuzzy case. Conceptually it is the closest observational relative of <a href="lesson-10-potential-outcomes-experiments.html">lesson 10</a>'s experiment: near the threshold, whether you fall above or below is close to a coin flip.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Bureaucracies run on thresholds, and every threshold is a potential experiment. Scholarships awarded above a mark; benefits withdrawn above an income; classes split above an enrolment number; loans priced above a credit score; firms regulated above an employee count; index membership granted above a market-capitalisation rank; capital requirements triggered above a size threshold. Wherever a rule says "if \(X\geq c\) then treatment", the people just either side of \(c\) are nearly identical, and the difference in their outcomes is close to a causal effect.</p>
+<p>In finance the design is used for index-inclusion effects, for the impact of credit-rating boundaries, for regulatory thresholds under Basel rules, and for the effect of analyst coverage. In consumer credit and technology it is used constantly, because scoring models create sharp cutoffs by construction: a lender that approves above a score of 620 has run an experiment on everyone near 620 whether it meant to or not. Recognising that structure in a business dataset is a genuinely valuable skill, and it is the kind of thing interviewers ask when they hand you a scenario and ask how you would measure an effect without an A/B test.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-05-functional-form.html">Lesson 5: functional form</a> — interactions and centring, which are the whole specification here.</li>
+<li><a href="lesson-10-potential-outcomes-experiments.html">Lesson 10: potential outcomes and experiments</a> — the estimand vocabulary.</li>
+<li><a href="lesson-12-instrumental-variables-2sls.html">Lesson 12: instrumental variables</a> — needed for the fuzzy design.</li>
+<li><a href="lesson-06-heteroskedasticity.html">Lesson 6: heteroskedasticity and robust inference</a> — robust standard errors are the default here too.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-1-l14"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A student who scores 59 and a student who scores 60 are, for practical purposes, the same student. Their motivation, ability, family background and luck are indistinguishable; the single mark between them is mostly noise in the marking. If a scholarship is awarded at 60, then one of them gets it and the other does not, for a reason that has nothing to do with anything else about them. Comparing the two is as close to an experiment as observational data gets.</p>
+<p>The design does not require the running variable — the score — to be unrelated to the outcome. Of course better students earn more later; that is exactly why a comparison of high scorers with low scorers is worthless. What the design requires is only that this relationship be <em>smooth</em> at the cutoff. If earnings would have risen gently with score, with no reason for a sudden jump at exactly 60 other than the scholarship, then any jump you see at 60 is the scholarship's doing. Everything else that matters varies continuously across the threshold and therefore cancels.</p>
+<p>That is a genuinely weak assumption, and it is what makes RD so attractive. Matching assumes you measured every confounder. Difference-in-differences assumes trends would have been parallel. RD assumes only that nothing else jumps at one specific point of one specific variable — a claim you can often check, because you can look at whether other variables jump there too.</p>
+<p>The price is narrowness. The comparison is informative about people <em>at the threshold</em> and nobody else. It tells you what the scholarship did for marginal students; it says nothing about what it would do for a student scoring 90 or 30. And because only observations near the cutoff carry information, the effective sample is much smaller than the dataset, so estimates are less precise than the raw sample size suggests. Narrow and credible is the trade the design makes, and it is usually worth making.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Setting.</strong> A running variable (forcing variable) \(X_i\) with cutoff \(c\). Write the centred variable \(\tilde X_i=X_i-c\).</p>
+<p><strong>Sharp RD.</strong> Treatment is a deterministic, discontinuous function of the running variable:</p>
+$$D_i=\mathbb{1}\{X_i\geq c\}.$$
+<p><strong>Continuity assumption.</strong> \(E[Y_0\mid X=x]\) and \(E[Y_1\mid X=x]\) are continuous in \(x\) at \(x=c\). In words: absent the treatment, nothing would have jumped at the cutoff.</p>
+<p><strong>The sharp RD estimand.</strong></p>
+$$\tau_{\text{RD}}=\lim_{x\downarrow c}E[Y\mid X=x]-\lim_{x\uparrow c}E[Y\mid X=x]=E[Y_1-Y_0\mid X=c],$$
+<p>the average treatment effect <em>at the cutoff</em>. It is a local estimand: neither the ATE nor the ATT for the wider population.</p>
+<p><strong>Local linear estimation.</strong> Within a bandwidth \(h\), fit</p>
+$$Y_i=\alpha+\tau D_i+\beta_1\tilde X_i+\beta_2\bigl(D_i\times\tilde X_i\bigr)+\varepsilon_i,\qquad |\tilde X_i|\leq h,$$
+<p>which is equivalent to fitting a separate line on each side and taking the difference of the intercepts at \(\tilde X=0\). The interaction is not optional: without it the specification imposes a common slope and the estimate absorbs part of the trend.</p>
+<p><strong>Fuzzy RD.</strong> Crossing the cutoff changes the <em>probability</em> of treatment rather than determining it:</p>
+$$\lim_{x\downarrow c}E[D\mid X=x]\neq\lim_{x\uparrow c}E[D\mid X=x].$$
+<p>The estimator is the ratio of the two jumps,</p>
+$$\tau_{\text{FRD}}=\frac{\lim_{x\downarrow c}E[Y\mid X=x]-\lim_{x\uparrow c}E[Y\mid X=x]}{\lim_{x\downarrow c}E[D\mid X=x]-\lim_{x\uparrow c}E[D\mid X=x]},$$
+<p>which is exactly the Wald estimator of <a href="lesson-12-instrumental-variables-2sls.html">lesson 12</a> with the indicator \(\mathbb{1}\{X\geq c\}\) as the instrument for \(D\). Under continuity and local monotonicity it identifies a LATE for compliers at the cutoff.</p>
+<p><strong>No manipulation.</strong> Units must not be able to place themselves precisely on the preferred side of the cutoff. If they can, the units just above are self-selected and continuity fails. The observable implication is a jump in the <em>density</em> of the running variable at \(c\), which is what the McCrary test examines.</p>
+<p><strong>Bandwidth and kernel.</strong> A bandwidth \(h\) restricts the sample to \(|\tilde X|\leq h\); a kernel weights observations by distance (rectangular = equal weights, triangular = linearly declining). Smaller \(h\) means less bias from functional-form error and more variance from fewer observations.</p>
+</div>
+
+<h2>Central worked example — a sharp RD by hand</h2>
+<p>A scholarship is awarded to students scoring at least 60 in an entrance test. The outcome is a graduate-employment index. Eight students are observed near the cutoff; the running variable is centred, \(\tilde X=\text{score}-60\), so the cutoff sits at zero.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(\tilde X\)</th><td>−4</td><td>−3</td><td>−2</td><td>−1</td><td>0</td><td>1</td><td>2</td><td>3</td></tr></thead>
+<tbody>
+<tr><th>\(Y\)</th><td>43</td><td>43</td><td>45</td><td>49</td><td>59</td><td>60</td><td>63</td><td>68</td></tr>
+<tr><th>\(D\)</th><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>(a) Fit a line to each side and compute the RD estimate. (b) Compare with a naive difference in means. (c) Compute what a common-slope specification would give, and explain the discrepancy. (d) State the estimand and one thing this estimate does not tell you.</strong></p>
+<p><em>(a) Two lines, two intercepts.</em> On the left, \(\tilde X=(-4,-3,-2,-1)\) with mean \(-2.5\), and \(Y=(43,43,45,49)\) with mean \(45\). Deviations of \(\tilde X\): \((-1.5,-0.5,0.5,1.5)\); deviations of \(Y\): \((-2,-2,0,4)\). Cross-products sum to \((-1.5)(-2)+(-0.5)(-2)+(0.5)(0)+(1.5)(4)=3+1+0+6=10\); squared deviations of \(\tilde X\) sum to \(2.25+0.25+0.25+2.25=5\). So the left slope is \(10/5=2\) and the left intercept at \(\tilde X=0\) is \(45-2(-2.5)=45+5=50\).</p>
+<p>On the right, \(\tilde X=(0,1,2,3)\) with mean \(1.5\) and \(Y=(59,60,63,68)\) with mean \(62.5\). Deviations: \((-1.5,-0.5,0.5,1.5)\) and \((-3.5,-2.5,0.5,5.5)\). Cross-products: \(5.25+1.25+0.25+8.25=15\); squared deviations \(=5\). Right slope \(=15/5=3\); right intercept \(=62.5-3(1.5)=62.5-4.5=58\).</p>
+$$\hat\tau_{\text{RD}}=58-50=8 .$$
+<p><em>(b) The naive comparison.</em> Mean above minus mean below \(=62.5-45=17.5\), more than double the RD estimate. The gap is the slope: students with higher scores do better anyway, and averaging over a window four points wide credits the scholarship with four points of ordinary score gradient on each side.</p>
+<p><em>(c) Common slope.</em> Fitting \(Y=\alpha+\tau D+\beta\tilde X+\varepsilon\) on all eight points — no interaction — gives \(\hat\alpha=51.25\), \(\hat\tau=7.5\), \(\hat\beta=2.5\). The single slope of \(2.5\) is a compromise between the true \(2\) and \(3\), so the fitted line is too steep on the left and too flat on the right at the cutoff, and the intercept difference is pulled down to \(7.5\). The bias is small here because the two slopes are close; it grows with the slope difference and with the bandwidth. The interacted specification recovers the correct \(8\) exactly: fitting \(Y=\alpha+\tau D+\beta_1\tilde X+\beta_2(D\times\tilde X)+\varepsilon\) gives \((\hat\alpha,\hat\tau,\hat\beta_1,\hat\beta_2)=(50,\,8,\,2,\,1)\), where \(\hat\beta_2=1\) is precisely the difference in slopes \(3-2\).</p>
+<p><em>(d) The estimand.</em> This is the average effect of the scholarship <em>for students scoring exactly 60</em>. It does not tell you what the scholarship would do for a student scoring 80, nor what abolishing it entirely would do to the cohort, nor what it would do at a different threshold. If the effect is largest for weak students, an RD at 60 will understate the value of extending the scholarship downwards — a limitation that no amount of extra data at the cutoff can repair.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>The scholarship is now awarded only to students who score at least 60 <em>and</em> apply; 40% of eligible students do not apply, while nobody below 60 receives it. (a) What kind of design is this? (b) If the jump in the outcome at the cutoff is \(4.8\), what is the estimate of the effect of actually receiving the scholarship? (c) Which additional assumption is now needed? (d) What is the estimand called?</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) A fuzzy regression discontinuity: crossing the cutoff raises the probability of treatment from 0 to 0.6 rather than to 1.</p>
+<p>(b) \(\hat\tau_{\text{FRD}}=\dfrac{4.8}{0.6-0}=8.0\). The outcome jump of 4.8 is the intention-to-treat effect of becoming eligible; dividing by the first-stage jump of 0.6 scales it to those who actually take up.</p>
+<p>(c) Monotonicity — crossing the cutoff must not push anyone <em>away</em> from treatment — together with the exclusion restriction that being above the cutoff affects the outcome only through receipt of the scholarship. The second is not automatic: if crossing 60 also confers a public honour, or changes which courses a student may take, exclusion fails.</p>
+<p>(d) A local average treatment effect for compliers at the cutoff: students who take the scholarship when eligible and, of course, do not have it when ineligible. It is doubly local — local to the cutoff and local to compliers.</p>
+</div></details>
+</div>
+
+<h2>Estimation choices, measured</h2>
+<p>The two decisions that move an RD estimate are the bandwidth and the polynomial order. The block below settles both by simulation on data with a known jump of 5.0 and a genuinely non-linear underlying relationship, then shows what manipulation does to the design and what a donut-hole estimator recovers.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(1414)
+N, JUMP = 4000, 5.0                       # true discontinuity at the cutoff = 5.0
+
+# running variable centred at the cutoff; a NON-LINEAR smooth relationship
+c = rng.uniform(-1, 1, N)
+D = (c &gt;= 0).astype(float)
+y = 20 + 8 * c - 6 * c ** 2 + JUMP * D + rng.normal(0, 2, N)
+
+def rd(c, y, D, h, order=1):
+    """local polynomial RD with a rectangular kernel of bandwidth h,
+    fitted separately on each side (equivalently, fully interacted)."""
+    m = np.abs(c) &lt;= h
+    cols = [np.ones(m.sum()), D[m]]
+    for p in range(1, order + 1):
+        cols += [c[m] ** p, D[m] * c[m] ** p]
+    X = np.column_stack(cols)
+    b = np.linalg.lstsq(X, y[m], rcond=None)[0]
+    e = y[m] - X @ b
+    s2 = (e @ e) / (m.sum() - X.shape[1])
+    se = np.sqrt(s2 * np.linalg.inv(X.T @ X)[1, 1])
+    return b[1], se, m.sum()
+
+print(f"true jump at the cutoff: {JUMP:.4f}\n")
+print("  h    order   estimate     se     n used")
+for h in (1.00, 0.50, 0.25, 0.10, 0.05):
+    est, se, n = rd(c, y, D, h, order=1)
+    print(f"{h:5.2f}      1   {est:8.4f}  {se:6.4f}   {n:5d}")
+print()
+for order in (0, 1, 2, 3):
+    est, se, n = rd(c, y, D, 0.50, order=order)
+    print(f" 0.50      {order}   {est:8.4f}  {se:6.4f}   {n:5d}")
+
+# a naive comparison of all units either side of the cutoff
+print(f"\nnaive difference in means over the whole sample: {y[D==1].mean() - y[D==0].mean():.4f}")
+
+# manipulation: units just below the cutoff push themselves just above it
+cheat = c.copy()
+move = (c &gt; -0.05) &amp; (c &lt; 0) &amp; (rng.random(N) &lt; 0.7)
+cheat[move] = rng.uniform(0, 0.05, move.sum())
+y_cheat = y.copy()
+y_cheat[move] += 3.0                     # the manipulators are also higher-performing
+Dc = (cheat &gt;= 0).astype(float)
+est_c, se_c, _ = rd(cheat, y_cheat, Dc, 0.10, order=1)
+lo = ((cheat &gt;= -0.05) &amp; (cheat &lt; 0)).sum()
+hi = ((cheat &gt;= 0) &amp; (cheat &lt; 0.05)).sum()
+print(f"\nafter manipulation near the cutoff:")
+print(f"  density just below / just above : {lo} / {hi}   (ratio {hi/lo:.2f})")
+print(f"  RD estimate at h = 0.10         : {est_c:.4f}  (se {se_c:.4f}) against a true 5.0000")
+print(f"  donut-hole estimate, |c| &gt; 0.01 : {rd(cheat[np.abs(cheat)&gt;0.01], y_cheat[np.abs(cheat)&gt;0.01], Dc[np.abs(cheat)&gt;0.01], 0.10)[0]:.4f}")</code></pre>
+<pre class="expected-output">true jump at the cutoff: 5.0000
+
+  h    order   estimate     se     n used
+ 1.00      1     5.0064  0.1289    4000
+ 0.50      1     5.0401  0.1751    2032
+ 0.25      1     5.1254  0.2394    1010
+ 0.10      1     5.1854  0.3710     431
+ 0.05      1     5.2681  0.5287     226
+
+ 0.50      0     8.9233  0.1040    2032
+ 0.50      1     5.0401  0.1751    2032
+ 0.50      2     4.9310  0.2572    2032
+ 0.50      3     5.2879  0.3413    2032
+
+naive difference in means over the whole sample: 12.8020
+
+after manipulation near the cutoff:
+  density just below / just above : 31 / 195   (ratio 6.29)
+  RD estimate at h = 0.10         : 3.7848  (se 0.5546) against a true 5.0000
+  donut-hole estimate, |c| &gt; 0.01 : 4.0041</pre>
+<p><strong>The bandwidth is a bias–variance dial and behaves exactly as theory says.</strong> As \(h\) falls from 1.00 to 0.05 the standard error rises from \(0.1289\) to \(0.5287\), roughly as \(1/\sqrt{nh}\): halving \(h\) from 0.50 to 0.25 halves the sample from 2,032 to 1,010 and multiplies the standard error by \(0.2394/0.1751=1.367\), close to the predicted \(\sqrt2=1.4142\). What is not visible here is a large bias penalty for the wide bandwidths, because the underlying curvature is mild and roughly symmetric; with asymmetric curvature the wide-bandwidth estimates would drift away from 5.0 and the trade would bite from both ends. The standard practice is to report the estimate across a range of bandwidths and let the reader see the stability.</p>
+<p><strong>Order 0 is a disaster and order 3 is not an improvement.</strong> With no slope term at all the estimate is \(8.9233\) — the difference in means within the bandwidth, contaminated by the score gradient exactly as in the hand-worked example. Local linear (\(5.0401\)) and local quadratic (\(4.9310\)) both do well. The cubic gives \(5.2879\) with a larger standard error: extra flexibility buys nothing near the boundary and costs precision. This is the practical content of the standard warning against high-order global polynomials in RD — they place enormous weight on observations far from the cutoff and produce erratic boundary behaviour.</p>
+<p><strong>The naive comparison is \(12.8020\)</strong>, more than twice the truth, which is the whole reason the design exists.</p>
+<p><strong>Manipulation is visible in the density and it corrupts the estimate.</strong> When 70% of the units just below the cutoff move themselves just above it, the count in the narrow window either side goes from balanced to \(31\) below against \(195\) above — a ratio of \(6.29\), which any density test would flag immediately. The RD estimate falls to \(3.7848\) against a true \(5.0\), because the movers carry their lower baseline outcomes across the line. A donut-hole estimator that discards \(|\tilde X|\leq0.01\) recovers \(4.0041\): better, but still biased, since manipulation extended further than the donut. The lesson is that a donut is a diagnostic and a partial repair, not a rescue — a design with a discontinuous density is damaged, and the honest response is to say so.</p>
+
+<h2>Validity checks</h2>
+<div class="box method">
+<ol>
+<li><strong>Plot the data.</strong> Bin the running variable, plot mean outcomes per bin with the fitted lines on each side, and look. An RD paper without this figure is hiding something; an RD figure where the jump is not visible to the eye is usually a jump that will not survive.</li>
+<li><strong>Density of the running variable (McCrary test).</strong> A discontinuity in the density at \(c\) is evidence of manipulation. In the simulation above the ratio was \(6.29\); in clean data it should be about 1.</li>
+<li><strong>Continuity of covariates.</strong> Run the same RD with each pre-determined covariate as the outcome. A jump in age, prior attainment or sex at the cutoff means something other than the treatment changes there, and the design fails. This is the closest RD has to a balance table, and it is far more informative than one.</li>
+<li><strong>Placebo cutoffs.</strong> Re-run the analysis at fake thresholds where no rule operates, using only data on one side of the true cutoff. Finding "effects" at several placebo points means the estimator is picking up curvature, not treatment.</li>
+<li><strong>Donut holes.</strong> Drop observations within a small distance of the cutoff and re-estimate. Sensitivity to the donut suggests either manipulation or measurement problems exactly at the threshold — for example rounding of the running variable.</li>
+<li><strong>Bandwidth sensitivity.</strong> Report the estimate over a range of \(h\), and use a data-driven optimal bandwidth as the headline with the range as robustness. A result that exists at one bandwidth only is not a result.</li>
+<li><strong>Other rules at the same cutoff.</strong> Check whether the same threshold triggers anything else. A test score of 60 that awards a scholarship <em>and</em> admits to a different course produces a jump that cannot be attributed to either.</li>
+</ol>
+</div>
+
+<h2>When RD is the right tool</h2>
+<p>Use RD whenever a rule assigns treatment on a measurable, continuous variable with a known cutoff, and units cannot precisely control which side they land on. Its identifying assumption is weaker than that of any other design in this strand, and the validity checks are unusually informative — covariate continuity is a genuine test in a way that pre-trends and balance tables are not.</p>
+<p>Do not use it when the running variable is coarse (few distinct values near the cutoff leave nothing to extrapolate from), when units clearly control their position (self-reported income against a benefit threshold), when several policies change at the same point, or when the question is about the average effect for the whole population rather than the margin. Prefer <a href="lesson-11-natural-experiments-did.html">difference-in-differences</a> when treatment is defined by group and date rather than by a threshold; prefer <a href="lesson-12-instrumental-variables-2sls.html">instrumental variables</a> more generally when the variation is in exposure rather than location relative to a cutoff — and note that a fuzzy RD <em>is</em> an IV design, so the choice there is about which instrument, not which method. If you have both a threshold and a policy date, the two can be combined: an RD estimated separately before and after the reform, or a difference-in-discontinuities design.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Omitting the interaction.</strong> Fitting \(Y=\alpha+\tau D+\beta\tilde X\) imposes one slope on both sides, so \(\hat\tau\) absorbs part of the slope difference — \(7.5\) instead of \(8\) in the hand-worked example, and far worse when the slopes differ more or the bandwidth is wide. Always fit separate slopes. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>High-order global polynomials.</strong> A cubic or quartic fitted to the whole sample places weight on observations far from the cutoff and produces erratic behaviour at the boundary; the simulation above shows the cubic drifting to \(5.2879\) with a larger standard error than the linear fit. Use local linear estimation with a sensible bandwidth. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Treating the RD estimate as an average treatment effect.</strong> It is the effect at the cutoff. Extending it to the whole eligible population assumes constant effects, which is precisely the assumption the design was chosen to avoid making elsewhere. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Controlling for covariates to "improve" the estimate.</strong> Under continuity, covariates are balanced at the cutoff, so adding them should not move \(\hat\tau\) — and if it does, that is evidence the design is broken, not evidence that the adjusted estimate is better. Covariates in RD are for precision and for the continuity <em>test</em>, never for repair. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Ignoring a lumpy running variable.</strong> If the score takes only integer values and the cutoff is 60, the nearest observations are at 59 and 60 and there is no local limit to estimate: the design becomes a comparison of two adjacent groups plus an extrapolation. Standard errors must account for the discreteness (clustering by the value of the running variable), and with very few mass points the design may not be usable at all. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>The assignment rule stated exactly, with the running variable, the cutoff and who administers it.</li>
+<li>Sharp or fuzzy established, with the first-stage jump in treatment probability reported if fuzzy.</li>
+<li>Binned scatter plot with fitted lines shown before any table of estimates.</li>
+<li>Local linear (or local quadratic) estimation with separate slopes; no high-order global polynomial.</li>
+<li>Bandwidth chosen by a data-driven rule, with estimates reported across a range.</li>
+<li>Robust standard errors; clustered by the running variable when it is discrete.</li>
+<li>Density of the running variable tested for a discontinuity at the cutoff.</li>
+<li>Every pre-determined covariate tested for continuity at the cutoff.</li>
+<li>Placebo cutoffs run on one side of the true threshold.</li>
+<li>Donut-hole estimates reported.</li>
+<li>Other rules operating at the same threshold ruled out explicitly.</li>
+<li>The estimand described as local to the cutoff — and to compliers as well, if the design is fuzzy.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Sharp assignment</td><td>\(D_i=\mathbb{1}\{X_i\geq c\}\)</td><td>deterministic and discontinuous</td></tr>
+<tr><td>Continuity assumption</td><td>\(E[Y_0\mid X=x]\), \(E[Y_1\mid X=x]\) continuous at \(c\)</td><td>weaker than parallel trends or unconfoundedness</td></tr>
+<tr><td>Sharp RD estimand</td><td>\(\tau=E[Y_1-Y_0\mid X=c]\)</td><td>local to the cutoff; not the ATE</td></tr>
+<tr><td>Local linear specification</td><td>\(Y=\alpha+\tau D+\beta_1\tilde X+\beta_2(D\times\tilde X)+\varepsilon,\ |\tilde X|\leq h\)</td><td>\(\hat\tau\) = difference of the two intercepts at \(\tilde X=0\)</td></tr>
+<tr><td>Common-slope bias</td><td>dropping \(D\times\tilde X\) mixes the slope difference into \(\hat\tau\)</td><td>worked example: \(7.5\) instead of \(8\)</td></tr>
+<tr><td>Fuzzy RD</td><td>\(\tau=\dfrac{\text{jump in }E[Y]}{\text{jump in }E[D]}\)</td><td>Wald estimator with \(\mathbb{1}\{X\geq c\}\) as instrument</td></tr>
+<tr><td>Precision</td><td>\(\operatorname{se}(\hat\tau)\propto1/\sqrt{nh}\)</td><td>measured: halving \(h\) raised the se by a factor of \(1.367\)</td></tr>
+<tr><td>Manipulation signature</td><td>discontinuous density of \(X\) at \(c\)</td><td>simulated: a below/above ratio of \(6.29\)</td></tr>
+<tr><td>Covariate continuity test</td><td>run the same RD with each covariate as outcome</td><td>a jump refutes the design</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>Regression discontinuity has the strongest internal validity of any design in this strand and the narrowest external validity. That combination is worth stating plainly in any write-up: the estimate is very probably right about the people at the threshold, and says nothing directly about anyone else. Where a policy question concerns the margin — should the threshold move, is the marginal recipient worth funding — the RD estimand is precisely the right one, and this is worth pointing out, because it is a case where the local estimate is not a compromise but the target.</p>
+<p>The design's other limitation is statistical rather than conceptual. Because identification comes from a shrinking neighbourhood, the effective sample is small however large the dataset, and conventional confidence intervals based on an optimal bandwidth are known to under-cover slightly because the bandwidth is chosen to trade bias against variance rather than to eliminate bias. Bias-corrected robust confidence intervals are the standard modern repair; at this level, reporting estimates across several bandwidths and being honest about the width of the interval achieves most of the same purpose.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A local linear RD fits \(Y=34.2+1.6\tilde X\) below the cutoff and \(Y=39.7+1.1\tilde X\) above it, where \(\tilde X\) is centred at the cutoff. (a) Compute the RD estimate. (b) Compute the predicted outcome just below and just above the cutoff. (c) A colleague reports the difference in fitted values at \(\tilde X=2\) as "the effect". Compute that number and explain why it is not the estimate. (d) What does the difference in slopes suggest substantively?</li>
+<li>A benefit is available to households with income below £16,000, and 62% of eligible households claim it, against 18% of those just above the threshold who obtain it through other routes. The outcome jumps by \(2.2\) at the threshold. (a) Compute the fuzzy RD estimate. (b) Name the instrument, the endogenous regressor and the estimand. (c) Which two assumptions beyond continuity are required? (d) Under what circumstance would this design be preferable to a sharp RD on eligibility alone?</li>
+<li>An RD with bandwidth \(h=0.4\) uses 1,600 observations and gives \(\operatorname{se}(\hat\tau)=0.180\). (a) Estimate the standard error at \(h=0.1\), assuming a uniform density of the running variable. (b) Estimate it at \(h=0.8\). (c) Explain why one should not simply choose the largest bandwidth. (d) Describe what pattern of estimates across bandwidths would make you doubt the design.</li>
+<li>The running variable in an RD is an integer test score, and the cutoff is 60. In the window from 55 to 65 there are 11 distinct score values with roughly 200 students at each. (a) State two problems this creates. (b) State how the standard errors should be computed. (c) Describe a donut-hole check appropriate here. (d) When would you decide the design is unusable?</li>
+<li>An RD study of a firm-size regulation (applying to firms with 50 or more employees) finds a large jump in the outcome at 50 and reports a McCrary density test showing a mass of firms at 49. (a) State what the density result implies. (b) State the likely direction of bias in the estimated effect if the regulation is costly and firms avoid it. (c) Give two robustness exercises. (d) State what you would conclude if the donut-hole estimate at \(|\tilde X|\leq2\) is unchanged.</li>
+<li>Write about 200 words explaining to a non-technical manager why comparing customers just above and just below a credit-score cutoff of 620 is a better way to measure the effect of loan approval than comparing all approved customers with all rejected ones. Include what could go wrong with the threshold comparison and what you would check.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\hat\tau=39.7-34.2=5.5\): the difference of the intercepts at \(\tilde X=0\).</p>
+<p><em>(b)</em> Just below, the predicted value is the left intercept \(34.2\); just above, the right intercept \(39.7\). These are the two limits in the definition of the estimand.</p>
+<p><em>(c)</em> At \(\tilde X=2\): left fitted \(34.2+1.6(2)=37.4\), right fitted \(39.7+1.1(2)=41.9\), difference \(4.5\). This is not the RD estimate because it compares units two units above the cutoff with an <em>extrapolation</em> of the left-hand line to a region where no untreated units near the cutoff exist. RD identification comes from the limits at the cutoff alone; anything evaluated away from \(\tilde X=0\) leans on the functional form.</p>
+<p><em>(d)</em> The right-hand slope is flatter (\(1.1\) against \(1.6\)), so the treatment effect shrinks as the running variable rises: \(\hat\tau(\tilde X)=5.5-0.5\tilde X\) if both lines are extrapolated. That is a heterogeneous-effects pattern suggesting the treatment matters most for marginal units — informative, but note that it is extrapolation and is exactly the kind of claim RD is least equipped to support.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> The jump in treatment probability is \(0.62-0.18=0.44\), so \(\hat\tau_{\text{FRD}}=2.2/0.44=5.0\).</p>
+<p><em>(b)</em> Instrument: the indicator for income below the threshold. Endogenous regressor: actually claiming the benefit. Estimand: a local average treatment effect for compliers at the threshold — households that claim when eligible and do not otherwise.</p>
+<p><em>(c)</em> Exclusion (being below the threshold affects the outcome only through claiming — violated if eligibility itself confers something else, such as automatic access to a different scheme) and monotonicity (nobody claims <em>because</em> they are above the threshold).</p>
+<p><em>(d)</em> A sharp RD on eligibility answers the intention-to-treat question: what does <em>being eligible</em> do? That is the right question for the cost of the scheme as operated. The fuzzy estimate answers what <em>receiving</em> the benefit does, which is the right question for the benefit's effect per pound delivered. Prefer the fuzzy estimate when take-up would be different under a redesigned scheme, so the ITT under current take-up is not the relevant policy quantity.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> With a uniform density, \(n\propto h\), and \(\operatorname{se}\propto1/\sqrt{nh}\propto1/h\). Going from \(h=0.4\) to \(h=0.1\) multiplies the standard error by \(0.4/0.1=4\): \(0.180\times4=0.720\).</p>
+<p><em>(b)</em> From \(0.4\) to \(0.8\) halves it: \(0.180\times0.5=0.090\). (If instead only the sample size changes and the local-linear bias term is ignored, the cruder \(1/\sqrt n\) scaling gives \(0.180/\sqrt2=0.127\); the \(1/h\) rate is the correct one for local linear estimation with a uniform design, and either way the direction is the same.)</p>
+<p><em>(c)</em> Because bias grows with the bandwidth: a wide window includes observations far from the cutoff whose relationship with the outcome is not captured by a straight line, and the fitted intercepts are pulled away from the true limits. The bandwidth choice is a bias–variance trade, not a precision maximisation, which is why data-driven rules target mean squared error rather than variance.</p>
+<p><em>(d)</em> A monotone drift in the estimate as \(h\) widens — for instance rising steadily from 2 to 8 — indicates that the estimate is picking up curvature rather than a discontinuity. So does an estimate that appears only in a narrow window and vanishes elsewhere, or one that flips sign. A credible RD is roughly flat across a reasonable range of bandwidths, with the interval widening as \(h\) shrinks.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> First, there is no local limit to estimate: the nearest data are at 59 and 60, so any estimate is an extrapolation from discrete points rather than a limit, and the functional form does real work. Second, the usual asymptotics — which assume a shrinking neighbourhood containing growing numbers of observations — do not apply, so conventional standard errors understate the uncertainty about the specification.</p>
+<p><em>(b)</em> Cluster the standard errors by the value of the running variable: there are 11 clusters here, which is few, so a wild cluster bootstrap or a \(t_{10}\) reference distribution is appropriate. Treating 2,200 students as independent draws overstates precision, because everyone with a score of 58 shares whatever is specific to a score of 58.</p>
+<p><em>(c)</em> Drop the two mass points adjacent to the cutoff (59 and 60) and re-estimate from 55–58 and 61–65. If rounding, re-marking or borderline adjustment operates at the boundary, this will show. Report both estimates.</p>
+<p><em>(d)</em> When too few mass points remain on one side to identify a slope, when the estimate moves substantially with the polynomial order, or when nearly all the identifying variation comes from a single score value. In those cases the honest report is a comparison of adjacent score groups with an explicit statement that the RD limit is not identified.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> A mass of firms at 49 is direct evidence of manipulation: firms are choosing their employee count to stay below the threshold, so the units just below are self-selected — those for whom avoiding the regulation is worth the constraint on growth. Continuity fails, because the firms on the two sides differ in a way that is not smooth in the running variable.</p>
+<p><em>(b)</em> Firms that manipulate are those that find the regulation most costly, which typically means those with the most to lose from it. Removing them from just above the threshold leaves the above-threshold group less affected than a random firm would be, so a cost estimate is attenuated: the measured jump understates the regulation's true burden. The direction can reverse if manipulation instead selects on productivity, which is why the sign should be argued from the mechanism rather than assumed.</p>
+<p><em>(c)</em> First, a donut-hole estimate excluding firms within a few employees of the threshold, which removes the manipulating margin. Second, a bounding exercise: assume all excess firms at 49 would otherwise have been just above, reassign them, and re-estimate to get a worst-case bound. A third useful check is to compare firms' outcomes with their <em>lagged</em> size, which is harder to manipulate in response to a current rule.</p>
+<p><em>(d)</em> If the donut-hole estimate is unchanged, manipulation was confined to the immediate neighbourhood and the effect is not being driven by the bunching firms — mildly reassuring. It is not a clean bill of health: manipulation implies self-selection across the threshold generally, and a stable donut estimate is consistent with a bias that is smooth rather than concentrated. Report the bunching, the donut estimate and the bound together, and describe the finding as suggestive rather than identified.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p>Approved and rejected customers are not comparable. The score exists precisely because it predicts repayment, so approved customers were always going to perform better — comparing the two groups measures the score's predictive power, not the effect of the loan. Whatever difference we find, most of it would have existed even if we had approved nobody.</p>
+<p>Customers with scores of 619 and 621 are a different matter. Those two customers are effectively indistinguishable: the two-point gap is mostly noise in the scoring inputs, and nothing else about a customer changes discontinuously at 620. One gets a loan and the other does not, for a reason unrelated to anything else about them. So the difference in their later outcomes is close to a clean measure of what approval does — a small local experiment the lending policy has been running for us all along.</p>
+<p>The main risk is that someone can control which side of 620 they land on: a broker who knows the cutoff and coaches applicants, or an internal override that lets staff nudge borderline cases through. That would make the customers just above different from those just below in ways the design cannot see. I would check whether there is an unusual pile-up of applicants just above 620, whether observable characteristics such as age, income and tenure move smoothly across the line, whether any other policy changes at 620, and whether the result holds when I widen or narrow the window around the cutoff. I would also be explicit that the answer applies to borderline applicants — it tells us about moving the cutoff, not about the whole book.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-1" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-1-l14-check",
+  "title": "Confidence check: regression discontinuity designs",
+  "questions": [
+    { "type": "numeric",
+      "q": "A sharp RD fits \\(Y=12.4+0.8\\tilde X\\) below the cutoff and \\(Y=15.1+0.5\\tilde X\\) above it, with \\(\\tilde X\\) centred at the cutoff. Compute the RD estimate.",
+      "answer": 2.7, "tolerance": 0.01,
+      "pattern": "notation-misread",
+      "explain": "The estimate is the difference of the two intercepts evaluated at the cutoff, \\(\\tilde X=0\\): \\(15.1-12.4=2.7\\). Because the running variable is centred, the intercepts ARE the two limits, which is the reason for centring. Comparing fitted values anywhere else — at \\(\\tilde X=3\\), say, giving \\((15.1+1.5)-(12.4+2.4)=1.8\\) — extrapolates the untreated line into a region where the design provides no information. The difference in slopes, \\(0.5-0.8=-0.3\\), describes how the gap changes away from the cutoff and is not itself an effect." },
+    { "type": "mc",
+      "q": "The identifying assumption of a sharp regression discontinuity is that:",
+      "choices": ["Units just above and just below the cutoff are identical in every respect",
+                  "The running variable is unrelated to the outcome",
+                  "Treatment is randomly assigned within a bandwidth of the cutoff",
+                  "The conditional expectations of both potential outcomes are continuous in the running variable at the cutoff"],
+      "answer": 3,
+      "patterns": ["conditions-ignored", "notation-misread", "conditions-ignored", null],
+      "explain": "Continuity is the assumption, and it is deliberately weak: it permits the running variable to be strongly related to the outcome — indeed it usually is, which is why the naive comparison fails — and requires only that nothing else jumps at the cutoff. Units either side are NOT assumed identical; they are assumed to become arbitrarily similar in the limit. Treatment is not random within the bandwidth either: within a window, higher scorers are systematically different, which is exactly why the specification must include the slope terms." },
+    { "type": "numeric",
+      "q": "In a fuzzy RD, the probability of treatment jumps from 0.24 to 0.60 at the cutoff and the outcome jumps by 0.9. Compute the fuzzy RD estimate.",
+      "answer": 2.5, "tolerance": 0.01,
+      "pattern": "algebra-slip",
+      "explain": "The first-stage jump is \\(0.60-0.24=0.36\\), and the estimate is the ratio of jumps: \\(0.9/0.36=2.5\\). This is the Wald estimator with \"above the cutoff\" as the instrument for treatment, so it identifies a local average treatment effect for compliers at the cutoff — doubly local. Reporting 0.9 as the effect of the treatment gives the intention-to-treat effect of crossing the threshold, which is a different and also useful quantity; reporting 2.5 as an effect for everyone overstates what has been identified." },
+    { "type": "mc",
+      "q": "A researcher fits \\(Y=\\alpha+\\tau D+\\beta\\tilde X+\\varepsilon\\) within a bandwidth, omitting the interaction \\(D\\times\\tilde X\\). The consequence is:",
+      "choices": ["A single slope is imposed on both sides, so \\(\\hat\\tau\\) absorbs part of the slope difference and is biased",
+                  "No consequence, since the interaction only affects precision",
+                  "The estimate becomes a fuzzy RD estimate rather than a sharp one",
+                  "The bandwidth no longer matters"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "conditions-ignored"],
+      "explain": "With one slope forced on both sides, the fitted line is too steep on one side of the cutoff and too flat on the other, and the difference in intercepts picks up the mismatch. In this lesson's hand-worked example the true slopes are 2 and 3, the common-slope fit returns 2.5, and the estimate falls from the correct 8 to 7.5. The bias grows with the difference in slopes and with the bandwidth, since a wider window gives the misspecified slope more distance over which to do damage. The sharp/fuzzy distinction concerns whether treatment is deterministic at the cutoff and is unaffected by this choice." },
+    { "type": "mc",
+      "q": "A McCrary density test shows a sharp drop in the number of observations just below the cutoff and a corresponding pile-up just above. This indicates:",
+      "choices": ["That the bandwidth is too narrow and should be widened",
+                  "That the treatment effect is large, since many units sought treatment",
+                  "Manipulation of the running variable, so units just above are self-selected and continuity fails",
+                  "Heteroskedasticity in the running variable, repaired by robust standard errors"],
+      "answer": 2,
+      "patterns": ["conditions-ignored", "causal-misinterpretation", null, "notation-misread"],
+      "explain": "If units can place themselves on the preferred side of the threshold, the ones just above are those who wanted and could obtain treatment — a selected group — and the continuity assumption fails at the only point where it matters. In the simulation in this lesson, moving 70% of the units in a narrow band across the cutoff produced a below/above count of 31 against 195, and dragged the estimate from a true 5.0 down to 3.78. Widening the bandwidth does not help, because the problem is at the cutoff itself. Evidence of manipulation is a reason to doubt the design, not evidence about the size of the effect." },
+    { "type": "numeric",
+      "q": "An RD estimated with bandwidth \\(h=0.40\\) has a standard error of 0.180. Assuming a uniform density of the running variable, so that \\(\\operatorname{se}\\propto1/h\\), estimate the standard error at \\(h=0.10\\).",
+      "answer": 0.72, "tolerance": 0.005,
+      "pattern": "units-scaling",
+      "explain": "With a uniform density the sample within the window grows in proportion to \\(h\\), and the standard error of a local linear intercept scales as \\(1/\\sqrt{nh}\\propto1/h\\). Shrinking \\(h\\) by a factor of four therefore multiplies the standard error by four: \\(0.180\\times4=0.720\\). Applying the cruder \\(1/\\sqrt{n}\\) rule gives \\(0.180\\times2=0.360\\) and understates the cost of a narrow window. The point is the trade: a narrower window reduces the bias from functional-form error and buys it with a much wider confidence interval, which is why an RD result should be reported across a range of bandwidths." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>"Regression discontinuity exploits a rule. Whenever treatment is assigned by a threshold on some measurable variable — a test score, a credit score, an income limit, a firm-size cutoff — the units just either side of it are nearly identical, so comparing them is close to an experiment. The assumption is only continuity: nothing else jumps at that exact point. That is weaker than what matching needs, which is that you measured every confounder, and weaker than parallel trends. In practice I fit separate local linear regressions on each side of the cutoff within a bandwidth and take the difference of the intercepts — equivalently a regression on a treatment dummy, the centred running variable and their interaction. The interaction matters: without it you impose one slope on both sides and the estimate absorbs part of the trend. I avoid high-order global polynomials, which behave badly at the boundary; in a simulation I ran, the cubic was both further from the truth and less precise than the local linear fit. If treatment is only made more likely at the cutoff rather than certain, it's a fuzzy design, which is just IV with 'above the cutoff' as the instrument, and the estimate is the outcome jump over the treatment-probability jump. The checks are what make the design persuasive: the density of the running variable for manipulation — a pile-up on one side is fatal — continuity of covariates at the cutoff, placebo cutoffs, donut holes, and stability across bandwidths. And I'd always say what the estimate is: the effect at the threshold, for the marginal unit, which is exactly right if the question is where to set the threshold and wrong if the question is about everybody."</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://mixtape.scunning.com/" target="_blank" rel="noopener">Causal Inference: The Mixtape</a> — the regression-discontinuity chapter, with bandwidth selection, McCrary tests and code.</li>
+<li><a href="https://theeffectbook.net/" target="_blank" rel="noopener">The Effect</a> — clear treatment of local polynomial estimation and of what the RD estimand is.</li>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> — quasi-experimental designs including RD, with reproducible examples.</li>
+<li><a href="https://ben-lambert.com/econometrics/" target="_blank" rel="noopener">Ben Lambert econometrics video courses</a> — short videos on sharp and fuzzy designs and the continuity assumption.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>Threshold rules appear all over the datasets in the <a href="../../../projects.html">projects catalogue</a> — eligibility limits, index membership rules, rating boundaries. Finding one and running the density and covariate-continuity checks is a self-contained piece of empirical work worth doing even when the effect turns out to be zero.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-15-panel-data-fixed-effects.html">Panel data: pooled OLS, fixed effects and clustered inference</a>, which uses repeated observations of the same units to remove unobserved fixed confounders. Previous: <a href="lesson-13-matching-propensity-scores.html">Selection on observables: matching and propensity scores</a>. The <a href="../econometrics-1.html">module hub</a> holds both strand rosters and the assessments. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-1-l14">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>
