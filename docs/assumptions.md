@@ -19,6 +19,35 @@ Everything below is stated so that no curriculum claim silently overreaches its 
 - Industrial Organisation's module leader was listed as 'tbc' for 2025-26, so its delivery details may be less stable than other electives.
 - Difficulty ratings (introductory/intermediate/advanced by year level) and subject tags are editorial judgements made for the independent-study site, not official Imperial classifications.
 
+## Year 1 provenance correction (6 August 2026)
+
+Checked against the Imperial **2025-26 Year 1 Programme Handbook, Section 3** —
+retrieved 6 August 2026, the first time this project has held that document. It is
+the only official source publishing module descriptions, learning outcomes and
+Module Content lists; the programme specification does not carry them.
+
+- **Year 1 learning outcomes in this project are paraphrases, not Imperial's
+  published wording.** Three modules record an outcome Imperial does not publish
+  at all: BUSI40001 ("Recognise and exploit convexity and concavity…"),
+  BUSI40002 ("Apply maximum likelihood as a general estimation principle") and
+  BUSI40003 ("Manage analysis code reproducibly using Git, GitHub and Markdown").
+- **Year 1 topic lists are editorial expansions of shorter published lists.**
+  BUSI40002 publishes five content bullets against ten recorded slugs; two of them
+  — `sampling-and-sampling-distributions` and `point-estimation` — appear in no
+  official text, as does `reflective-practice` under BUSI40012.
+- **BUSI40004, BUSI40006 and BUSI40012 publish expressly non-exhaustive lists**
+  ("topics such as", "topics covered vary but can include, for example", "may
+  include"). The platform renders all three as fixed, tickable checklists, so
+  ticking every box on those modules does not mean Imperial's syllabus is covered.
+
+Nothing was deleted — every outcome and topic is retained and reclassified in the
+`officialProvenance` block of `data/curriculum-research.json`. Year 1 fidelity
+ratios in `docs/FULL_CURRICULUM_FIDELITY_AUDIT.md` must be re-derived against the
+handbook. Full detail: `docs/YEAR1_OFFICIAL_BASELINE_CORRECTION.md`.
+
+Years 2 and 3 are unaffected: their handbooks have not been retrieved, so their
+records rest on the specification and web pages as before.
+
 ## Platform-level assumptions
 
 - The user's current-plan seed reflects the topic list they specified; all statuses start unassessed and are set only by the user (onboarding or plan editor). No progress is ever pre-filled.

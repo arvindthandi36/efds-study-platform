@@ -45,6 +45,25 @@ classification — because almost none of it discusses module content.
 publishes topic lists and learning outcomes; no public source contains a lecture
 schedule for any EFDS module.
 
+> ## ⚠ CORRECTION — Year 1 baseline superseded (6 August 2026)
+>
+> After this audit was written, the Imperial **2025-26 Year 1 Programme Handbook**
+> was retrieved for the first time. It shows the Year 1 "official topics" this
+> audit measured against were **partly editorial**: the learning outcomes are
+> paraphrases, three modules carry an outcome Imperial does not publish, the topic
+> lists are expansions of shorter published lists, and three modules' published
+> lists are expressly non-exhaustive. Two Year 1 slugs
+> (`sampling-and-sampling-distributions`, `point-estimation`) and one under
+> BUSI40012 (`reflective-practice`) appear in **no official text at all**.
+>
+> **Consequence:** every Year 1 dedicated/partial/absent ratio below is measured
+> against a partly invented denominator, in both directions — overstating gaps
+> where a topic was editorial, and understating fidelity where the platform
+> teaches Imperial's actual published bullets well. **Year 1 figures below must be
+> re-derived** before they are relied on. Years 2 and 3 are unaffected.
+>
+> See `docs/YEAR1_OFFICIAL_BASELINE_CORRECTION.md`.
+
 ## Coverage definitions
 
 | Rating | Meaning |
