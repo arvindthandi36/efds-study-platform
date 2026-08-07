@@ -771,9 +771,38 @@ No new research is needed to resume.
 - **Stranded reports LANDED** (`ca20b41`): phase3-G5-G6.md §7 re-verification
   addendum + phase3-G7.md re-verification addendum. Claims spot-verified (FE
   13th topic, audit notes 553/649/819/930, adv-macro l01 in generated.js).
-- **REMAINING from recovery branch** (diff main vs fidelity-repair-recovery-9a6e30d):
-  G2/G4/G8 drafts (accounting L06+hub+registry+L03/L05 edits, DSA L02+hub+registry,
-  CF L10+hub+registry, ML hub+lesson-02 edit, OR hub, behavioural, climate,
-  text-mining, M&A, big-issues, macro-2 hub) and G3 (micro-2 hub) — ALL still
-  unreviewed drafts, no reports. data/generated.js diff is build-output noise only.
-- Next: evaluate G2/G4/G8 drafts against the wave-2 briefs, then G3.
+- **RECOVERY BRANCH FULLY RECONCILED** (verified: no unconsidered file-level delta
+  remains between main and fidelity-repair-recovery-9a6e30d; residual diffs are the
+  landing fixes, build output and new docs on main).
+  - 10 read-only evaluation agents (one per draft scope) ran BEFORE any landing:
+    completeness, published-bullet mapping, full arithmetic recomputation (740+
+    numbers), code execution, blind quiz solves (35 questions, 1 defective stem
+    found), link/id checks. Reports preserved at docs/repair/eval/*.md.
+  - **G2 landed** (`610486b`): accounting lesson 06 + registration + link restores
+    (4 fixes incl. the no-real-IRR quiz stem → −£50,400 giving IRRs 5%/20%); DSA
+    mini-lessons 0/4 + lesson 02 + registration (2 fixes); Big Issues framing note
+    (verified verbatim). Record: docs/repair/phase3-G2.md.
+  - **G4 landed** (`8cb68e8`): ML hub core lessons 4–8 + lesson-02 edit (4 fixes
+    incl. the unsolvable rank-1 matrix → (2,2)=6); OR provenance + Monte-Carlo
+    section (7 fixes — full paired-design chain corrected to s_d=24); CF lesson 10
+    + 3 hub sections + registration (5 fixes incl. quiz id → y2-cf-l10-check).
+    Record: docs/repair/phase3-G4.md.
+  - **G8 landed** (`2ed0db0`): climate lessons D–I (3 fixes), behavioural core
+    lessons 4–6 (3 fixes incl. rebuilt certainty-effect quantification),
+    text-mining lessons D–F (4 fixes); M&A provenance note landed, M&A phantom
+    "Core lessons 4–6" sentence REJECTED. Record: docs/repair/phase3-G8.md.
+  - **G3 landed** (`78db77e`): micro-2 ten hub sections COMPLETE (201/201 numbers,
+    3 fixes); macro-2 verified first half landed with the four phantom-section
+    references excised ("untouched" in the earlier record was wrong). Record:
+    docs/repair/phase3-G3.md.
+- **COMPLETION PHASE remaining** (derived from the eval reports' undoneVsBrief):
+  1. G2: ES1 (BUSI40012) full sub-scope; Big Issues substantive sections for the
+     partial published examples.
+  2. G4: Databases and Cloud Computing (BUSI50006) sub-scope (small).
+  3. G8: M&A substantive repairs (mention-only published bullets); Big Data strand
+     completion + lesson-01 sibling-link restoration.
+  4. G3: macro-2 second half (monetary, fiscal, Ramsey, inequality sections).
+  5. Then: coverage-overrides refresh + gen_coverage (proposed entries in
+     docs/repair/eval/*.md; NOTE gen_coverage.py lacks a y2-cf alias — CF coverage
+     must go via overrides), Phase 5 assessments, Phase 6 independent verification,
+     final gates + reports.
