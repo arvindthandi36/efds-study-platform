@@ -549,6 +549,18 @@ the end.
 
 - **Official source year:** 2025-26 (programme specification + Year 3 handbook, via `data/curriculum-research.json`)
 - **Official topics:** 11 · dedicated **5** · partial **6** · mention/checklist-only **0** · absent **0** · enrichment items **2**
+
+> **Correction note (7 August 2026, G5-G6 repair pass; audit body below preserved unedited).** The
+> "11 official topics" denominator is a platform-derived list: Imperial publishes **four** topic
+> bullets (Handbook 2025-26 p44). Seven of the eleven platform slugs decompose those bullets; four
+> (`fine-tuning-pretrained-models`, `algorithm-selection`, `hyperparameter-tuning`,
+> `prediction-vs-causal-evaluation`) derive from the learning outcomes, not the topic list — now
+> labelled on the hub. Against the four published bullets, the conceptual-only block identified
+> below spans bullets 2 and 3, i.e. 2 of Imperial's 4 published topics are non-computational on
+> the platform (research-y3-quant.md §8.5). Additionally, "of pre-trained models" in recorded LO 4
+> is a platform addition — the official outcome reads "Develop specialised machine learning
+> algorithms using fine-tuning" — and the hub's `<meta>` description no longer advertises
+> fine-tuning and self-supervised learning as computationally covered content. Both relabelled.
 - **Student sources found:** none discussing this module specifically (see register) unless noted below
 - **Confidence in student evidence:** n/a — no module-level student evidence exists
 - **Emphasis vs Imperial:** partially-matches
@@ -633,6 +645,18 @@ the end.
 
 - **Official source year:** 2025-26 (programme specification + Year 3 handbook, via `data/curriculum-research.json`)
 - **Official topics:** 9 · dedicated **8** · partial **1** · mention/checklist-only **0** · absent **0** · enrichment items **2**
+
+> **Correction note (7 August 2026, G5-G6 repair pass; audit body below preserved unedited).** The
+> "9 official topics" denominator is a platform-derived list. Imperial publishes **five** bullets,
+> and hedges them: "The topics covered will vary but could include a selection from the following
+> examples:" (Handbook 2025-26 p48) — a hedge now quoted on the hub. Measured against Imperial's
+> five published examples the platform covers 5 of 5, so "8 of 9" understates fidelity; but the
+> audit's Caveat 1 sharpens: `market-data-applications` is not an Imperial topic at all (no
+> official anchor; the skills mapping gives BUSI60048 no Data-analysis star) and has been demoted
+> to enrichment in the coverage map, with the hub's "prices the pieces against real market data"
+> claim relabelled as platform enrichment. Of the remaining derived slugs, no-arbitrage-principle
+> and structured-products paraphrase official text and replication-arguments is a platform
+> inference — all now labelled on the hub. See `docs/repair/research-y3-quant.md` §5, §8.3.
 - **Student sources found:** none discussing this module specifically (see register) unless noted below
 - **Confidence in student evidence:** n/a — no module-level student evidence exists
 - **Emphasis vs Imperial:** matches
@@ -694,6 +718,20 @@ the end.
 
 ### Essential Skills 3 — `BUSI60003`
 
+> **CORRECTION (7 August 2026, Year 3 core provenance pass — G9; audit body below preserved
+> unedited).** This section's claim that the module has "9 official topic slugs ... from the
+> 2025-26 spec and Year 3 handbook", and its note that assumptions.md does not flag the list as
+> inferred, are **not supportable from the sources**. The 2025-26 programme specification publishes
+> no module descriptions at all (p11 defers them to the handbook), and the Year 3 Handbook 2025-26
+> outline for BUSI60003 (p32) has exactly three sections — Module Description, Learning Outcomes,
+> Assessment — with **no Module Content heading** (one of only two of the handbook's sixteen
+> outlines without one; the other is BUSI60001). The nine slugs are therefore inferred, exactly
+> like the Final Project and I-Explore lists, and the header line "Official topics: 9" should be
+> read as "recorded (inferred) topic slugs: 9". `docs/assumptions.md` and `data/uncertainties.js`
+> now record this, the hub carries a provenance callout, and the over-trust mitigation this section
+> attributes to an "official checklist" weakens accordingly — the 9-item checklist is not an
+> official checklist. Evidence: `docs/repair/research-core-y3.md` §5.3.
+
 - **Official source year:** 2025-26 (programme specification + Year 3 handbook, via `data/curriculum-research.json`)
 - **Official topics:** 9 · dedicated **5** · partial **2** · mention/checklist-only **2** · absent **0** · enrichment items **1**
 - **Student sources found:** none discussing this module specifically (see register) unless noted below
@@ -715,6 +753,15 @@ the end.
 
 ### Final Project: Questions and Methods — `BUSI60001`
 
+> **CORRECTION NOTE (7 August 2026, G9).** The header "Official topics: 9" refers to the
+> platform's recorded slugs: Imperial publishes none — the Handbook p31 outline has no Module
+> Content heading (the body below already records the inference correctly). New published detail
+> confirmed by the 6-Aug official pass: the handbook gives the presentation's duration, verbatim
+> "55% Group research proposal presentation (10 mins)". The hub now states this, carries a
+> provenance callout naming its two editorial slugs (`empirical-research-design`,
+> `project-planning`), and labels the group presentation and peer-evaluation components with
+> individual solo-study equivalents.
+
 - **Official source year:** 2025-26 (programme specification + Year 3 handbook, via `data/curriculum-research.json`)
 - **Official topics:** 9 · dedicated **4** · partial **4** · mention/checklist-only **1** · absent **0** · enrichment items **2**
 - **Student sources found:** none discussing this module specifically (see register) unless noted below
@@ -735,6 +782,15 @@ the end.
 **Files inspected.** `/Users/arvindthandi/efds-study-platform/content/year-3/final-project-questions-and-methods.html; /Users/arvindthandi/efds-study-platform/data/parts/module-y3-final-project-questions-and-methods.js; /Users/arvindthandi/efds-study-platform/data/parts/assessments-ps-year2-b.js (ps-y3-final-project-questions-and-methods block, from line 118); /Users/arvindthandi/efds-study-platform/data/curriculum-research.json; /Users/arvindthandi/efds-study-platform/data/curriculum-years.js; /Users/arvindthandi/efds-study-platform/data/sources.js; /Users/arvindthandi/efds-study-platform/data/uncertainties.js; /Users/arvindthandi/efds-study-platform/docs/assumptions.md; /Users/arvindthandi/efds-study-platform/docs/STAGE_A_QUANT_PLAN.md; /Users/arvindthandi/efds-study-platform/js/core.js`
 
 ### Final Project: Report — `BUSI60002`
+
+> **CORRECTION NOTE (7 August 2026, G9).** "Official topics: 9" refers to the platform's recorded
+> slugs; Imperial's only published Module Content for BUSI60002 is the single sentence "This will
+> depend on the project topic chosen by each group." (Handbook p42) — official confirmation, now
+> quoted verbatim on the hub, that the module has no fixed syllabus. The hub also now flags that
+> `presenting-findings` has no official anchor (the published assessment — 85% group report, 15%
+> peer assessment — contains no presentation), notes that the "R, Python, SQL" quote is a
+> programme-level expectation rather than a module requirement, and labels the group and peer
+> components with individual solo-study equivalents.
 
 - **Official source year:** 2025-26 (programme specification + Year 3 handbook, via `data/curriculum-research.json`)
 - **Official topics:** 9 · dedicated **4** · partial **2** · mention/checklist-only **3** · absent **0** · enrichment items **2**
@@ -759,6 +815,19 @@ the end.
 
 - **Official source year:** 2025-26 (programme specification + Year 3 handbook, via `data/curriculum-research.json`)
 - **Official topics:** 12 · dedicated **5** · partial **5** · mention/checklist-only **2** · absent **0** · enrichment items **4**
+
+> **Correction note (7 August 2026, G5-G6 repair pass; audit body below preserved unedited).** The
+> "12 official topics" denominator is a platform-derived list: Imperial publishes five grouped
+> headings with roughly fourteen named sub-topics (Handbook 2025-26 p37), which the platform
+> flattens. Two updates: (1) the official sub-topic "Factor Structure and Time-Series Properties"
+> (SDF heading, p37) was absent from the platform list and therefore never scored — it has now been
+> added as a thirteenth topic with a dedicated hub core lesson (authored in the repair batch,
+> pending independent verification); (2) the audit's finding that intertemporal
+> consumption-portfolio choice is not taught is corroborated by Imperial's own description wording
+> ("optimal consumption-portfolio decisions"), which the saved description had dropped — the hub
+> and record now carry the official wording and label the gap. "70% written examination" was the
+> platform's over-specification of the handbook's bare "70% Examination" and has been corrected.
+> See `docs/repair/research-y3-quant.md` §4, §8.4, §8.6 and `docs/repair/phase3-G5-G6.md`.
 - **Student sources found:** none discussing this module specifically (see register) unless noted below
 - **Confidence in student evidence:** n/a — no module-level student evidence exists
 - **Emphasis vs Imperial:** partially-matches
@@ -798,6 +867,20 @@ the end.
 **Files inspected.** `/Users/arvindthandi/efds-study-platform/content/year-3/health-economics.html; /Users/arvindthandi/efds-study-platform/data/parts/module-y3-health-economics.js; /Users/arvindthandi/efds-study-platform/data/parts/assessments-ps-year3-b.js (lines 160-215); /Users/arvindthandi/efds-study-platform/data/curriculum-research.json; /Users/arvindthandi/efds-study-platform/data/sources.js; /Users/arvindthandi/efds-study-platform/docs/DEPTH_AUDIT.md (lines 2308-2345)`
 
 ### I-Explore — `Various`
+
+> **CORRECTION NOTE (7 August 2026, G9).** The "stated-without-a-tag" editorial inference this
+> section flags — "EFDS students therefore choose from Horizons and STEMM only" — is demonstrably
+> wrong, not merely untagged: the CLCC module-restrictions page (2026-27 cycle) bars L1N3 students
+> from exactly five named BPES modules ("Accounting Online, Business Economics, Managerial
+> Economics Online, Corporate Finance Online, Finance & Financial Management ... due to the overlap
+> with the core content of your degree") and leaves the remaining BPES options open (seven in the
+> 2026-27 catalogue). The hub has been corrected to the sourced position. Two further open
+> conflicts between official sources are now recorded on the hub, in `docs/assumptions.md` and in
+> `data/uncertainties.js`: credit size (EFDS spec/handbook "5 or 7.5" ECTS vs CLCC's flat "All
+> I-Explore modules contribute 5 ECTS towards your degree") and whether the I-Explore mark enters
+> the EFDS classification (CLCC: "will not be included in the calculation of your final degree
+> result" vs spec/handbook aggregate-marks classification with no carve-out). Neither is resolved;
+> no side is taken. Evidence: `docs/repair/research-core-y3.md` §6.3–§6.5.
 
 - **Official source year:** 2025-26 (programme specification + Year 3 handbook, via `data/curriculum-research.json`)
 - **Official topics:** 8 · dedicated **4** · partial **4** · mention/checklist-only **0** · absent **0** · enrichment items **3**
@@ -843,6 +926,21 @@ the end.
 
 - **Official source year:** 2025-26 (programme specification + Year 3 handbook, via `data/curriculum-research.json`)
 - **Official topics:** 14 · dedicated **8** · partial **2** · mention/checklist-only **4** · absent **0** · enrichment items **4**
+
+> **Correction note (7 August 2026, G5-G6 repair pass; audit body below preserved unedited).** Two
+> statements in this section are false against the handbook (research-y3-quant.md §8.1). (1) The
+> ESG item is **not** "a named OFFICIAL LEARNING OUTCOME": BUSI60051's Learning Outcomes section
+> (Handbook 2025-26 p51) is a single prose paragraph with no bullets and no mention of ESG,
+> sustainability or the SDGs. (2) The four recorded learning outcomes do not "come from" the
+> handbook as transcriptions — they are a platform decomposition of that paragraph, and the ESG
+> bullet has no support even there; ESG is anchored in the module **Description** only (which also
+> names "themes related to the UN Sustainable Development Goals"). The audit's substantive
+> under-delivery verdict survives, but as under-delivery against a description element, not a
+> failed learning outcome. Also: the "14 official topics" denominator is a platform decomposition —
+> Imperial publishes no topic list for this module (Module Content is prose) — and "70% written
+> examination" over-specified the handbook's bare "70% Examination" (both now labelled/corrected
+> on the hub and in the record). The hub's "woven through every strategy discussion" ESG claim has
+> been replaced by an honest attribution. See `docs/repair/phase3-G5-G6.md`.
 - **Student sources found:** none discussing this module specifically (see register) unless noted below
 - **Confidence in student evidence:** n/a — no module-level student evidence exists
 - **Emphasis vs Imperial:** partially-matches

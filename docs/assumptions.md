@@ -48,6 +48,92 @@ handbook. Full detail: `docs/YEAR1_OFFICIAL_BASELINE_CORRECTION.md`.
 Years 2 and 3 are unaffected: their handbooks have not been retrieved, so their
 records rest on the specification and web pages as before.
 
+## Year 3 core provenance corrections (7 August 2026)
+
+Checked against the Imperial **2025-26 Year 3 Programme Handbook v2** and the CLCC I-Explore
+pages — deep official pass of 6–7 August 2026 (`docs/repair/research-core-y3.md`). The 6 August
+note above that Year 3 records "rest on the specification and web pages" is superseded for the
+Year 3 core: the Year 3 handbook has now been retrieved and mined.
+
+- **BUSI60003 Essential Skills 3's topic list is inferred, not official** — a correction to this
+  file, which previously listed only Essential Skills 2, the two Final Project modules and
+  I-Explore as having inferred topic lists. The Year 3 Handbook outline for BUSI60003 (p32) has no
+  Module Content heading (one of only two of the handbook's sixteen outlines without one; the
+  other is BUSI60001) and the specification publishes no module descriptions at all (p11:
+  "Module descriptions are available in the Programme Handbook."). The fidelity audit's earlier
+  claim of "9 official topic slugs" for this module was wrong and now carries a correction note.
+- **BUSI60002's lack of fixed content is officially stated, not merely inferred.** Handbook p42,
+  Module Content in full, verbatim: "This will depend on the project topic chosen by each group."
+- **Cohort attribution of the Essential Skills 3 switch:** the 2026-entry prospectus still lists
+  Essential Skills 3; "Topics in Emerging Technologies" replaces it only from the 2027 entry, with
+  no published code, description, credit value or term. The Text Mining omission noted earlier is
+  present on the 2026-entry page too (same 12 electives) — it is not a 2027-only signal.
+- **The published Essential Skills 3 privacy learning outcome is jurisdiction-free** ("Evaluate
+  the effectiveness of current data privacy laws and regulations in protecting individual rights,
+  and assess the challenges presented to businesses and organisations required to work within
+  these regulations."); the platform's UK GDPR / Data Protection Act 2018 framing is its own
+  teaching choice. Imperial's Year 3 skills-mapping table (Handbook p9) does not star Data
+  analysis for this module, so the platform's data-science subject tag for it is also editorial.
+- **BUSI60001's group presentation is officially ten minutes** — handbook verbatim: "55% Group
+  research proposal presentation (10 mins)"; the earlier saved assessment string omitted the
+  duration. The module hub now quotes it.
+- **I-Explore: EFDS students are NOT restricted to Horizons + STEMM.** CLCC's module-restrictions
+  page (2026-27 cycle) bars L1N3 students from five named BPES modules — "Accounting Online,
+  Business Economics, Managerial Economics Online, Corporate Finance Online, Finance & Financial
+  Management ... due to the overlap with the core content of your degree" — and leaves the rest of
+  the BPES strand open (seven modules in the 2026-27 catalogue). The platform's earlier "Horizons
+  and STEMM only" claim was an editorial inference stated as fact and has been corrected on the
+  I-Explore hub.
+- **I-Explore credit size is an open conflict between official sources:** the EFDS spec and Year 3
+  handbook say "5 or 7.5" ECTS (Year 3 credit total 60-62.5); CLCC says "All I-Explore modules
+  contribute 5 ECTS towards your degree." No official page reconciles the two. The platform
+  follows the spec — the authority for L1N3 — and records the conflict without resolving it.
+- **Whether the I-Explore mark counts towards the EFDS degree classification is an open conflict:**
+  CLCC states the mark "will appear on your transcript, but will not be included in the
+  calculation of your final degree result"; the EFDS spec and handbook compute classification from
+  aggregate module marks for all modules with year weightings (Year Three 57.50%) and carve
+  nothing out. The platform records the conflict and takes no side.
+
+## Year 3 quant-elective provenance corrections (7 August 2026)
+
+Checked against the Imperial **2025-26 Year 3 Programme Handbook v2** — deep official pass of
+6 August 2026 (`docs/repair/research-y3-quant.md`), provenance mapping in
+`docs/repair/provenance-y3-quant.md`, repairs recorded in `docs/repair/phase3-G5-G6.md`.
+
+- **BUSI60048 Derivatives and Structured Products publishes an expressly provisional topic list** —
+  handbook p48, verbatim: "The topics covered will vary but could include a selection from the
+  following examples:" followed by five bullets. This is the fourth express non-exhaustive list on
+  the programme (after the Year 1 trio) and the only Year 3 one. Four of the platform's nine topics
+  are its own additions: no-arbitrage-principle and structured-products paraphrase official text,
+  replication-arguments is a platform inference, and market-data-applications has no official
+  anchor at all (demoted to enrichment; the skills mapping gives BUSI60048 no Data-analysis star).
+  The hub now quotes the hedge and labels all four.
+- **BUSI60051 Investment and Portfolio Management publishes no bulleted learning outcomes and no
+  topic list** — its Learning Outcomes section (p51) is a single prose paragraph and its Module
+  Content is prose. The platform's four outcome bullets and fourteen topics are its own
+  decomposition; the ESG outcome ("Situate investment decisions within sustainable-finance and ESG
+  frameworks") has no support even in the outcomes paragraph — ESG is anchored in the Description
+  only (which also names "themes related to the UN Sustainable Development Goals"). Now labelled on
+  the hub, in the fidelity audit (correction note) and in the cohort crosswalk.
+- **BUSI60050 Financial Engineering: the official sub-topic "Factor Structure and Time-Series
+  Properties"** (SDF heading, p37) was missing from the platform's topic list; restored 7 August
+  2026 as a thirteenth topic with a dedicated hub core lesson (authored in the repair batch,
+  pending independent verification). The official description's "optimal consumption-portfolio
+  decisions" wording — dropped by the earlier saved description — is restored in the record and on
+  the hub, which labels the full consumption-portfolio treatment as belonging to the Imperial
+  course.
+- **"70% written examination" was the platform's over-specification for BUSI60050 and BUSI60051** —
+  the handbook says bare "70% Examination", and the programme demonstrably uses oral examinations
+  (BUSI60048's exam is oral), so "written" cannot be assumed. Corrected to "70% examination" in the
+  record and on both hubs.
+- **BUSI60011 Advanced Machine Learning publishes four topic bullets** (p44); seven of the
+  platform's eleven topics decompose them and four derive from the learning outcomes instead.
+  "of pre-trained models" in recorded learning outcome 4 is a platform gloss — the official outcome
+  reads "Develop specialised machine learning algorithms using fine-tuning". Both now labelled on
+  the hub. (Positive finding: the handbook's Module Content preamble names Data Structures and
+  Algorithms (Year 1) and Machine Learning (Year 2), officially corroborating this module's saved
+  prereqs — the one module of the four with a published prerequisite statement.)
+
 ## Platform-level assumptions
 
 - The user's current-plan seed reflects the topic list they specified; all statuses start unassessed and are set only by the user (onboarding or plan editor). No progress is ever pre-filled.

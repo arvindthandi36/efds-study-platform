@@ -2302,7 +2302,7 @@ EFDS.curriculum.sections.push({
    "term": "Autumn",
    "credits": "7.5 ECTS",
    "url": "content/year-3/financial-engineering-and-stochastic-calculus.html",
-   "description": "This elective supplies the mathematical machinery modern financial economics uses to handle time and risk in portfolio choice and asset pricing. It builds from static portfolio theory and equilibrium models — CAPM, APT and factor models — to the stochastic discount factor, then crosses into continuous time with Brownian motion, Ito calculus and change of measure. Applications are drawn from financial engineering, such as which stocks to hold and when to trade.",
+   "description": "This elective supplies the mathematical machinery modern financial economics uses to understand how time and risk impact optimal consumption-portfolio decisions and asset prices. It builds from static portfolio theory and equilibrium models — CAPM, APT and factor models — to the stochastic discount factor, then crosses into continuous time with Brownian motion, Ito calculus and change of measure. Applications are drawn from financial engineering, such as which stocks to hold and when to trade.",
    "learningOutcomes": [
     "Analyse how time and risk jointly drive asset valuation",
     "Assess the role of the stochastic discount factor in pricing",
@@ -2335,6 +2335,10 @@ EFDS.curriculum.sections.push({
      "title": "Volatility and entropy bounds"
     },
     {
+     "slug": "factor-structure-time-series-properties",
+     "title": "Factor structure and time-series properties of the SDF"
+    },
+    {
      "slug": "dynamic-programming-intertemporal-risk",
      "title": "Dynamic programming and intertemporal risk"
     },
@@ -2359,7 +2363,7 @@ EFDS.curriculum.sections.push({
      "title": "Martingales and risk premia"
     }
    ],
-   "assessment": "30% individual project (coursework); 70% written examination",
+   "assessment": "30% individual project (coursework); 70% examination",
    "prereqModules": [
     "y2-corporate-finance-and-capital-markets",
     "y1-mathematical-foundations",
@@ -2468,7 +2472,7 @@ EFDS.curriculum.sections.push({
      "title": "Arbitrage strategies"
     }
    ],
-   "assessment": "30% individual project (coursework); 70% written examination",
+   "assessment": "30% individual project (coursework); 70% examination",
    "prereqModules": [
     "y2-corporate-finance-and-capital-markets",
     "y2-machine-learning"

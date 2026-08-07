@@ -1541,9 +1541,9 @@ EFDS.coverage = {
  },
  "y3-derivatives-and-structured-products/market-data-applications": {
   "lessons": [],
-  "note": "no lesson declares this topic and no curated decision recorded",
+  "note": "demoted to enrichment in the August 2026 repair pass: not one of the five published topic bullets and has no official anchor at all (research-y3-quant.md 5.3.1); the handbook skills mapping gives BUSI60048 no Data-analysis star, and the report recommends \"demote to enrichment, or drop\" (8.3). Platform market-data exercises are retained as enrichment.",
   "prov": "enrichment",
-  "status": "uncovered"
+  "status": "enrichment"
  },
  "y3-derivatives-and-structured-products/no-arbitrage-principle": {
   "lessons": [],
@@ -1881,6 +1881,13 @@ EFDS.coverage = {
   "note": "no lesson declares this topic and no curated decision recorded",
   "prov": "official_exact",
   "status": "uncovered"
+ },
+ "y3-financial-engineering-and-stochastic-calculus/factor-structure-time-series-properties": {
+  "hubEvidence": "(hub Core lesson 4, added August 2026 repair pass: affine-SDF <=> beta-pricing equivalence derived both directions; conditional HJ bound; two verified worked examples — lambda 0.083505 from a=0.97, b=-2.5, sigma_f=0.18, and a two-regime conditional-bound example 0.051546/0.154639 vs unconditional 0.115261; interpretation and limitations; routine+transfer+interpretation practice with verified solutions; 2 confidence-quiz questions)",
+  "lessons": [],
+  "note": "official EFDS sub-topic (\"Factor Structure and Time-Series Properties\", SDF heading, Year 3 Handbook 2025-26 p37) restored to the topic list in the August 2026 repair pass after research-y3-quant.md 4.2/8.4 found it absent; section authored in repair batch, pending independent verification",
+  "prov": "official_exact",
+  "status": "substantively_taught"
  },
  "y3-financial-engineering-and-stochastic-calculus/girsanov-risk-neutral-measures": {
   "lessons": [],

@@ -150,6 +150,19 @@ its own lesson. Recorded as genuine gaps. (Corrected in A7: ESG was previously
 listed as "not covered" while the other two were listed as "thin", although the
 three have identical treatment on disk.)
 
+**Provenance correction (7 August 2026, G5-G6 repair pass):** the ESG "hub
+learning outcome" referred to above is not an Imperial-published outcome.
+BUSI60051's Learning Outcomes section in the Year 3 Programme Handbook 2025-26
+(p.51) is a single prose paragraph with no bullets and no mention of ESG,
+sustainability or the SDGs; ESG is anchored in the module Description only,
+which also names "themes related to the UN Sustainable Development Goals". The
+platform's four outcome bullets are its own decomposition of that paragraph,
+and the ESG bullet in particular is a platform addition — now labelled as such
+on the IPM hub. More generally, none of this module's "confirmed topics" above
+is a published list item: Imperial publishes no topic list for BUSI60051, so
+the table maps the platform's own decomposition of official prose (see
+docs/repair/provenance-y3-quant.md §3).
+
 **Natural quantitative deepening:** closed-form GMV and tangency portfolios
 derived and verified numerically; the average-variance-plus-average-covariance
 decomposition; VaR by three routes reconciled; expected shortfall's closed form
