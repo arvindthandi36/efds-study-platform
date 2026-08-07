@@ -4898,9 +4898,11 @@ EFDS.assessments.exams.push({
    ps-portfolio-capm. Three items are deliberate repeats: Q4 is the ...-ps1
    Q2(a) bond (same 5%/3yr/4% parameters, same 102.7751), Q9 restates
    y2-cf-l07-check Q5 and Q14 restates y2-cf-l09-check Q3. This test samples
-   all NINE
-   lessons in order, from the time value of money through to payout policy
-   and capital structure, which no existing assessment does.
+   all TEN
+   lessons in order, from the time value of money through to free-cash-flow
+   valuation, which no existing assessment does. (Q15, LESSON 10, added in
+   the August 2026 repair batch, Phase 5 assessment check; distinct numbers
+   from every y2-cf-l10-check item.)
    The exam renderer displays the quiz, so the per-question mark allocation
    is carried at the head of each explanation as well as in the markScheme
    field below — the two agree. All arithmetic verified with python3.
@@ -4913,7 +4915,7 @@ EFDS.assessments.exams.push({
   estMinutes: 90,
   moduleId: "y2-corporate-finance-and-capital-markets",
   subject: "finance",
-  markScheme: "40 marks over 14 questions, 90 minutes, sat in one sitting under exam conditions. Allocation: Q1–Q8 and Q10–Q13 are 3 marks each (1 method mark for the correct formula and its stated convention, 1 method mark for the substitution, 1 accuracy mark for the value to the required precision, with the sign and the currency or percentage unit); Q9 and Q14 are 2 marks each (1 for the verdict, 1 for the mechanism). Total 40. Keep discount factors and intermediate values to 4 decimal places and round only at the final step — the module's standing convention. Rates are effective per period unless a compounding frequency is stated. The 70/60/50/40 practice bands apply as self-calibration only — they are this platform's conventions, not Imperial grade boundaries.",
+  markScheme: "43 marks over 15 questions, 90 minutes, sat in one sitting under exam conditions. Allocation: Q1–Q8, Q10–Q13 and Q15 are 3 marks each (1 method mark for the correct formula and its stated convention, 1 method mark for the substitution, 1 accuracy mark for the value to the required precision, with the sign and the currency or percentage unit); Q9 and Q14 are 2 marks each (1 for the verdict, 1 for the mechanism). Total 43. Keep discount factors and intermediate values to 4 decimal places and round only at the final step — the module's standing convention. Rates are effective per period unless a compounding frequency is stated. The 70/60/50/40 practice bands apply as self-calibration only — they are this platform's conventions, not Imperial grade boundaries.",
   quiz: {
     id: "y2-corporate-finance-and-capital-markets-module-test",
     title: "Corporate Finance and Capital Markets — cumulative module test",
@@ -4991,7 +4993,12 @@ EFDS.assessments.exams.push({
         choices: ["Arbitrage: if \\(V_L>V_U\\), sell the levered equity, borrow the same fraction of the firm's debt personally, buy that fraction of the unlevered firm — identical income in every state, with \\(\\alpha(V_L-V_U)\\) left over; if \\(V_L&lt;V_U\\), buy BOTH claims on the levered firm and sell the unlevered one", "An assumption that investors are indifferent between debt and equity", "The accounting identity that assets equal liabilities plus equity", "Empirical evidence that leverage and firm value are uncorrelated across listed firms"],
         answer: 0,
         patterns: [null, "conditions-ignored", "notation-misread", "causal-misinterpretation"],
-        explain: "[2 marks: 1 for identifying the arbitrage argument, 1 for describing the homemade-leverage trade.] The proof is the law of one price applied twice, once in each direction. Priced up: with \\(V_U=\\pounds10\\text{m}\\), \\(D=\\pounds4\\text{m}\\) at 6% and \\(X=\\pounds1.2\\text{m}\\), a market price of \\(V_L=\\pounds11\\text{m}\\) lets a holder of 1% of the levered equity sell for £70,000, borrow £40,000, buy 1% of the unlevered firm for £100,000, keep the same £9,600 of annual income and pocket £10,000. No preference assumption and no asset-pricing model is needed; the balance-sheet identity holds under any theory and says nothing about market values; and the theorem is a statement about a frictionless benchmark, so empirical correlations test the frictions rather than the algebra." }
+        explain: "[2 marks: 1 for identifying the arbitrage argument, 1 for describing the homemade-leverage trade.] The proof is the law of one price applied twice, once in each direction. Priced up: with \\(V_U=\\pounds10\\text{m}\\), \\(D=\\pounds4\\text{m}\\) at 6% and \\(X=\\pounds1.2\\text{m}\\), a market price of \\(V_L=\\pounds11\\text{m}\\) lets a holder of 1% of the levered equity sell for £70,000, borrow £40,000, buy 1% of the unlevered firm for £100,000, keep the same £9,600 of annual income and pocket £10,000. No preference assumption and no asset-pricing model is needed; the balance-sheet identity holds under any theory and says nothing about market values; and the theorem is a statement about a frictionless benchmark, so empirical correlations test the frictions rather than the algebra." },
+      { type: "numeric",
+        q: "LESSON 10. A project's year-1 forecast: EBIT £120,000, tax rate 25%, depreciation £30,000, capital expenditure £45,000, increase in net working capital £15,000. Compute the year-1 free cash flow in pounds.",
+        answer: 60000, tolerance: 1,
+        pattern: "algebra-slip",
+        explain: "[3 marks: 1 for after-tax EBIT, 1 for the depreciation add-back, 1 for netting capex and the working-capital increase.] \\(\\text{FCF}=\\text{EBIT}(1-\\tau)+D-\\text{Capex}-\\Delta\\text{NWC}=120{,}000\\times0.75+30{,}000-45{,}000-15{,}000=90{,}000+30{,}000-60{,}000=\\pounds60{,}000\\). Depreciation is added back because it is not a cash flow — its only cash effect is the tax it shields, already inside \\(\\text{EBIT}(1-\\tau)\\); interest is excluded because FCF is unlevered and the cost of debt lives in the discount rate, not the cash flows. Taxing EBIT before adding back depreciation, or forgetting \\(\\Delta\\text{NWC}\\), are the two most common slips. (Question added in the August 2026 repair batch, Phase 5 assessment check, so the test samples all ten lessons.)" }
     ]
   }
 });
