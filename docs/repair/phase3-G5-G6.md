@@ -260,3 +260,50 @@ answers are both 1, so indices are varied. All five pre-existing FE quiz answers
   label retained.
 - FE Core lesson 4 itself: authored in the August 2026 repair batch, **pending independent
   verification** — labelled on the page, in the coverage note and here.
+
+---
+
+## 7. Re-verification pass (7 August 2026, later session, same job key)
+
+A second G5-G6 session found this record already present and re-verified every claim against the
+tree rather than re-doing the work. Results:
+
+- **ES2 hub** (`content/year-2/essential-skills-2.html`): banner paragraphs (lines 37–40), mirror
+  note (46), checklist framing (72) and assessment section (263) all present and matching
+  `research-y2.md` §BUSI50007 verbatim quotes. No change needed.
+- **FE**: Core lesson 4 present in full (intuition, formal box both directions + conditional HJ,
+  2 worked examples, interpretation/limitations, 3 practice questions with solutions); 13th
+  checklist row; checklist provenance note; overview consumption-portfolio quote and
+  belongs-to-Imperial label; Key definitions + formula-table entries; assessment sentence. Lessons
+  01–05 re-grepped: zero factor-structure occurrences, confirming the hub section is the sole (and
+  sufficient) treatment. Quiz re-parsed: 7 questions, every MC has patterns length == choices
+  length and in-range answer; MC answer indices 1, 1, 2 (varied).
+- **Arithmetic recomputed from scratch with python3** (independent of §4's run): all of worked
+  example 1 (R_f 1.030928, λ 0.083505, β=0.5 premium 4.175%, σ(m) 0.45, bound 0.463918, factor
+  Sharpe 0.3333, reverse b −1.796296), worked example 2 (conditional bounds 0.051546/0.154639,
+  unconditional σ 0.111803, bound 0.115261), solutions 1–2 (R_f 1.041667, λ 0.125, excess 0.10;
+  a 0.980392, b −1.715686, bound 0.35 = market Sharpe), new quiz numeric 0.306122, pre-existing
+  quiz answers 5.26 / 0.055 / 0.40, and the case study (0.375, 0.3713, 18.56). All match the page.
+- **Data files**: `curriculum-research.json` FE topics = 13 incl.
+  `factor-structure-time-series-properties`, description carries "optimal consumption-portfolio
+  decisions", FE + IPM assessment strings bare "70% examination"; `curriculum-years.js` matches
+  (lines 2305/2338/2366/2475); `coverage-overrides.json` 287 entries incl. both new ones;
+  `coverage.js` 386 topics.
+- **Derivatives hub**: hedge quoted verbatim in checklist note; five published bullets identified;
+  four platform additions individually labelled; overview market-data clause carries the
+  enrichment attribution. **IPM hub**: LO4 inline "(platform addition)" label, LO + checklist
+  provenance notes (macro-strategies absence disclosed), honest overview ESG sentence, reworded
+  meta, corrected assessment sentence. **AML hub**: LO4 inline gloss label, LO note quoting the
+  official wording, checklist note quoting the four published bullets and naming the four
+  LO-derived slugs, reworded meta.
+- **Docs**: four audit correction notes (lines 553/649/819/930), crosswalk block (line 153),
+  assumptions.md §"Year 3 quant-elective provenance corrections", uncertainties.js entry
+  (array re-parses, 25 entries).
+- **Checkers**: `tools/check_coverage.py` clean (386 topics); `tools/check.py` now **fully
+  clean** (213 files, 187 quizzes, 1 pre-existing advisory in an Econometrics 2 lesson outside
+  this job's scope) — the Year 1 macro problems noted in §5 were fixed by that batch in the
+  interim.
+
+No repairs were needed in this pass; zero content edits made. The FE Core lesson 4 label
+"authored in repair batch, pending independent verification" is retained — this re-check was run
+inside the same repair programme and does not discharge the independence requirement.

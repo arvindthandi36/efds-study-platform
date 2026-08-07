@@ -210,7 +210,14 @@ findings remain true as a before-repair snapshot; this record is the after-state
   and marked as the platform's, not Imperial's.
 - **Exam format for BUSI60019/60004/60007** — not published; the three hubs now say so instead of
   asserting "written".
-- **New lesson registration** — `y3-advanced-macroeconomics-l01` lives in `data/parts/` and will
-  reach `data/generated.js` only at the next build (build barred for this job; same state as the
-  big-data precedent). Everything newly authored is marked "authored in the August 2026 repair
-  batch (G7); pending independent verification".
+- **New lesson registration** — `y3-advanced-macroeconomics-l01` lives in `data/parts/` and, as of
+  the re-verification pass (7 Aug 2026 evening), has been concatenated into `data/generated.js` by
+  a build run by a subsequent job — not by G7, which never ran `tools/build.py` nor edited
+  `generated.js`/`assessments.js`. Everything newly authored is marked "authored in the August 2026
+  repair batch (G7); pending independent verification".
+- **Re-verification pass (same date):** all five files re-checked programmatically — tag balance
+  clean, zero broken relative links, all six quiz JSON blocks parse, every new numeric answer
+  recomputed blind and confirmed (−0.6, 6.6, 87.5, 0.4, 9, 8, 20, 1.95, 2.2361, 6.09), MC pattern
+  arrays match choices length with `null` at each answer index, and the worked-example arithmetic
+  in the bank-run, Gini, Solow/Ramsey/saddle, double-marginalisation, network, agency, quality and
+  misallocation sections re-verified by independent computation.
