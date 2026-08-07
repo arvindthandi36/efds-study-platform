@@ -57,6 +57,9 @@ def module_topics():
     walk(cr)
     return mods
 
+# corporate finance uses the short id prefix y2-cf- (same alias as tools/check_rosters.py)
+ALIAS = {'y2-cf': 'y2-corporate-finance-and-capital-markets'}
+
 def lesson_declarations():
     decl = {}
     for f in glob.glob(os.path.join(ROOT, 'data', 'parts', 'module-*.js')):
@@ -67,6 +70,7 @@ def lesson_declarations():
             ot = re.search(r'officialTopics:\s*\[(.*?)\]', seg, re.S)
             if ot:
                 modid = lid.rsplit('-l', 1)[0]
+                modid = ALIAS.get(modid, modid)
                 for sl in re.findall(r'"([a-z0-9-]+)"', ot.group(1)):
                     decl.setdefault(f'{modid}/{sl}', []).append(lid)
     return {k: sorted(set(v)) for k, v in decl.items()}
