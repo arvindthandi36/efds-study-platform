@@ -7,6 +7,13 @@ Three defects, three edits, two files. No other files touched. `data/generated.j
 
 ## B-y3h-8-003 — `content/year-3/i-explore.html` (module overview, line 38)
 
+> **SUPERSEDED (7 August 2026, Year 3 core provenance pass — G9; record below preserved
+> unedited).** The "Horizons and STEMM families" clause this fix inserted was an editorial
+> inference later contradicted by the official CLCC module-restrictions page (2026-27 cycle):
+> only five named BPES modules are barred to EFDS (L1N3) students, and the remaining BPES
+> options are open to them. The hub has since been corrected to the sourced position. See
+> `docs/repair/research-core-y3.md` §6.3 and `docs/repair/phase3-G9.md`.
+
 BPES was listed as one of three I-Explore option families available to the reader
 while the same page defines BPES as Business-School-taught, contradicting the
 page's own "module from outside the home department" definition for an EFDS
