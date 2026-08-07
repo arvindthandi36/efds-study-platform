@@ -706,6 +706,64 @@
   EFDS.paintReadinessBanners = paintReadinessBanners;
 
   /* ---------------- boot ---------------- */
+  /* ---------------- official-topic coverage layer ----------------
+     Loads data/coverage.js (the machine-readable map of what the PLATFORM
+     substantively teaches) and paints it separately from learner progress.
+     Learner ticks stay what they always were: personal study progress. */
+  var COV_LABEL = {
+    substantively_taught: ['taught', 'cov-taught', 'Substantively taught on this platform'],
+    partially_taught: ['partial', 'cov-partial', 'Partially taught — see the lesson(s) for scope'],
+    cross_module: ['taught elsewhere', 'cov-cross', 'Substantively taught in another module (linked lesson)'],
+    uncovered: ['not yet taught', 'cov-uncovered', 'No platform lesson teaches this official topic yet'],
+    enrichment: ['enrichment', 'cov-enrichment', 'Platform enrichment beyond the official topic list'],
+    uncertain: ['uncertain', 'cov-uncertain', 'Official scope unclear or cohort-dependent']
+  };
+  function paintCoverage() {
+    if (!EFDS.coverage) return;
+    document.querySelectorAll('input.topic-check[data-topic]').forEach(function (cb) {
+      var e = EFDS.coverage[cb.dataset.topic];
+      if (!e || cb.parentNode.querySelector('.cov-badge')) return;
+      var meta = COV_LABEL[e.status] || COV_LABEL.uncertain;
+      var b = el('span', { class: 'cov-badge ' + meta[1], title: (e.note ? e.note + ' — ' : '') + meta[2] }, meta[0]);
+      cb.parentNode.appendChild(b);
+    });
+    document.querySelectorAll('[data-progress-module]').forEach(function (bar) {
+      var mid = bar.dataset.progressModule;
+      var counts = {};
+      Object.keys(EFDS.coverage).forEach(function (k) {
+        if (k.indexOf(mid + '/') === 0) {
+          var st = EFDS.coverage[k].status;
+          counts[st] = (counts[st] || 0) + 1;
+        }
+      });
+      var total = Object.keys(counts).reduce(function (a, k) { return a + counts[k]; }, 0);
+      if (!total) return;
+      var label = document.querySelector('[data-progress-label="' + mid + '"]');
+      if (label && !label.dataset.covPainted) {
+        label.dataset.covPainted = '1';
+        var taught = (counts.substantively_taught || 0), part = (counts.partially_taught || 0),
+            cross = (counts.cross_module || 0), unc = (counts.uncovered || 0);
+        var line = el('span', { class: 'cov-line' },
+          ' · platform coverage: ' + taught + ' taught' +
+          (cross ? ', ' + cross + ' in other modules' : '') +
+          (part ? ', ' + part + ' partial' : '') +
+          (unc ? ', ' + unc + ' not yet taught' : ''));
+        label.appendChild(line);
+        var pre = label.firstChild;
+        if (pre && pre.nodeType === 3) { pre.textContent = 'your ticks: ' + pre.textContent.trim() + ''; }
+      }
+    });
+  }
+  function loadCoverage() {
+    if (EFDS.coverage) { paintCoverage(); return; }
+    var tag = document.querySelector('script[src$="js/core.js"]');
+    if (!tag) return;
+    var src = tag.getAttribute('src').replace(/js\/core\.js$/, 'data/coverage.js');
+    var sc = el('script', { src: src });
+    sc.onload = paintCoverage;
+    document.body.appendChild(sc);
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     // skip link
     var skip = el('a', { class: 'skip-link', href: '#content' }, 'Skip to content');
@@ -725,6 +783,7 @@
     enhanceCodeBlocks();
     bindTopicChecks();
     refreshProgressBars();
+    loadCoverage();
     bindLessonCompleteButtons();
     buildLessonUX();
     paintLessonStates();

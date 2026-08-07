@@ -9,6 +9,7 @@ window.EFDS = window.EFDS || {};
 
 EFDS.moduleData["y3-big-data-for-economic-growth-and-development"].lessons.push({
   id: "y3-big-data-for-economic-growth-and-development-l01",
+  officialTopics: ["structural-transformation", "growth-models-solow-o-ring", "partial-vs-general-equilibrium"],
   title: "Development accounting and structural transformation",
   url: "content/year-3/big-data-for-economic-growth-and-development/lesson-01-growth-accounting-structural-transformation.html",
   type: "application", estMinutes: 75, difficulty: "advanced",

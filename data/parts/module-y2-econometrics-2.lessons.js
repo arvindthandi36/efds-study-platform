@@ -88,6 +88,7 @@ EFDS.moduleData["y2-econometrics-2"].lessons.push({
 EFDS.moduleData["y2-econometrics-2"].lessons.push({
   id: "y2-econometrics-2-l06",
   title: "Multivariate time series and vector autoregressions",
+  officialTopics: ["multivariate-time-series"],
   url: "content/year-2/econometrics-2/lesson-06-multivariate-time-series-var.html",
   type: "application",
   estMinutes: 65,
@@ -102,6 +103,7 @@ EFDS.moduleData["y2-econometrics-2"].lessons.push({
 
 EFDS.moduleData["y2-econometrics-2"].lessons.push({
   id: "y2-econometrics-2-l07",
+  officialTopics: ["structural-var", "multivariate-time-series"],
   title: "Structural VARs: identification, impulse responses and variance decomposition",
   url: "content/year-2/econometrics-2/lesson-07-structural-var-identification-irf.html",
   type: "application",
@@ -117,6 +119,7 @@ EFDS.moduleData["y2-econometrics-2"].lessons.push({
 
 EFDS.moduleData["y2-econometrics-2"].lessons.push({
   id: "y2-econometrics-2-l08",
+  officialTopics: ["dynamic-causal-effects", "time-series-regressions-panel-data"],
   title: "Dynamic causal effects, distributed lags and the panel link",
   url: "content/year-2/econometrics-2/lesson-08-dynamic-causal-effects-distributed-lags.html",
   type: "application",
