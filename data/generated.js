@@ -3673,6 +3673,90 @@ EFDS.moduleData["y1-accounting"] = {
   ]
 };
 
+/* ---- module-y1-accounting.lessons.js ---- */
+/* module-y1-accounting.lessons.js — lesson registry additions for the Year 1
+   "Accounting" module (y1-accounting). Appends to the lessons array
+   initialised by module-y1-accounting.js; the existing overview entry
+   "y1-accounting-overview" is left untouched.
+   Integration batch INT-ACC, 7 August 2026: five dedicated lessons serving
+   the official BUSI40005 content bullets. officialTopics slugs follow the
+   record in data/curriculum-research.json, all traceable to the six
+   published bullets (docs/repair/research-y1.md, S3 p.35). The eleventh slug,
+   discounted-cash-flow-decisions, is served compactly by core lesson C on the
+   module hub until a dedicated lesson 06 lands.
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+
+EFDS.moduleData["y1-accounting"].lessons.push({
+  id: "y1-accounting-l01",
+  title: "Double entry: journals, T-accounts and the trial balance",
+  url: "content/year-1/accounting/lesson-01-double-entry-t-accounts-trial-balance.html",
+  type: "core", estMinutes: 70, difficulty: "introductory",
+  required: [{ topic: "algebra", level: 2 }],
+  recommended: [],
+  appliesTopics: ["algebra", "python"],
+  domains: ["finance"],
+  stretch: false,
+  officialTopics: ["double-entry-bookkeeping"],
+  summary: "Double-entry bookkeeping as a system: why debits and credits exist, the five account classes and their normal balances, journal entries for twelve transactions of a first trading month, T-accounts posted and balanced, a trial balance that agrees at £133,000, and the six classes of error a trial balance cannot catch."
+});
+
+EFDS.moduleData["y1-accounting"].lessons.push({
+  id: "y1-accounting-l02",
+  title: "Adjusting entries, inventory costing and write-downs",
+  url: "content/year-1/accounting/lesson-02-adjusting-entries-inventory-and-write-downs.html",
+  type: "core", estMinutes: 75, difficulty: "introductory",
+  required: [{ topic: "algebra", level: 2 }],
+  recommended: [],
+  appliesTopics: ["algebra", "python"],
+  domains: ["finance"],
+  stretch: false,
+  officialTopics: ["depreciation-accruals-prepayments", "bad-debts-and-write-downs"],
+  summary: "The five families of year-end adjustment worked through in full: accruals and prepayments, depreciation and disposals, bad debts and the allowance for doubtful debts, inventory costed under FIFO and perpetual weighted average, and the lower of cost and net realisable value — ending in an adjusted trial balance that still agrees."
+});
+
+EFDS.moduleData["y1-accounting"].lessons.push({
+  id: "y1-accounting-l03",
+  title: "From the trial balance to the three statements",
+  url: "content/year-1/accounting/lesson-03-trial-balance-to-three-statements.html",
+  type: "core", estMinutes: 90, difficulty: "introductory",
+  required: [{ topic: "algebra", level: 2 }],
+  recommended: [],
+  appliesTopics: ["algebra", "python"],
+  domains: ["finance"],
+  stretch: false,
+  officialTopics: ["constructing-the-balance-sheet", "constructing-the-income-statement", "statement-of-cash-flows"],
+  summary: "Building the income statement, balance sheet and cash flow statement from one adjusted trial balance: a first-month company where profit is positive and operating cash flow is negative, then a full-year case reconciled to the penny by both the indirect and the direct method."
+});
+
+EFDS.moduleData["y1-accounting"].lessons.push({
+  id: "y1-accounting-l04",
+  title: "Ratio analysis and the annual report",
+  url: "content/year-1/accounting/lesson-04-ratio-analysis-and-the-annual-report.html",
+  type: "core", estMinutes: 75, difficulty: "introductory",
+  required: [{ topic: "algebra", level: 2 }],
+  recommended: [],
+  appliesTopics: ["algebra", "python"],
+  domains: ["finance"],
+  stretch: false,
+  officialTopics: ["ratio-analysis", "annual-report-analysis"],
+  summary: "Ratio analysis as evidence rather than arithmetic: profitability, efficiency, liquidity and gearing computed for two companies with almost identical returns on equity and opposite structures, a three-year earnings-quality investigation, and the anatomy of an annual report — policies, notes, disclosures and the audit opinion."
+});
+
+EFDS.moduleData["y1-accounting"].lessons.push({
+  id: "y1-accounting-l05",
+  title: "Cost–volume–profit analysis and budgeting",
+  url: "content/year-1/accounting/lesson-05-cost-volume-profit-and-budgeting.html",
+  type: "core", estMinutes: 75, difficulty: "introductory",
+  required: [{ topic: "algebra", level: 2 }],
+  recommended: [],
+  appliesTopics: ["algebra", "python"],
+  domains: ["finance"],
+  stretch: false,
+  officialTopics: ["cost-volume-profit-analysis", "budgets-and-financial-planning"],
+  summary: "Management accounting for decisions: cost behaviour and the high-low method, break-even and target profit before and after tax, operating leverage, multi-product break-even with a sales mix, a full quarterly cash budget built from sales through production and materials, and a flexed budget reconciled to actual profit through eight variances."
+});
+
 /* ---- module-y1-big-issues-in-economics-and-finance.js ---- */
 /* module-y1-big-issues-in-economics-and-finance.js — lesson registry, flashcards
    and question bank for the "Big Issues in Economics and Finance" module page.
@@ -4013,6 +4097,93 @@ EFDS.moduleData["y1-introduction-to-data-science"] = {
       subject: "data-science" }
   ]
 };
+
+/* ---- module-y1-introduction-to-data-science.lessons.js ---- */
+/* module-y1-introduction-to-data-science.lessons.js — lesson registry for the
+   R strand of the Year 1 "Introduction to Data Science" module (BUSI40003).
+   Appends to the lessons array initialised by
+   module-y1-introduction-to-data-science.js; the overview lesson is untouched.
+   Concatenated into data/generated.js by tools/build.py.
+
+   Provenance: Imperial's 2025-26 Year 1 Programme Handbook (S3 p.32) states the
+   module "will use the statistical programming language R and the Tidyverse
+   suite of packages"; a first-hand Imperial student account (19 March 2025)
+   confirms the module introduces programming in R. The officialTopics field
+   maps each lesson to the platform's recorded topic slugs, which are an
+   editorial expansion of Imperial's five published content bullets.
+   Lessons 01-04 integrated after independent review (docs/repair/review-r-strand.md);
+   lesson 05 authored in the integration batch, pending independent verification. */
+window.EFDS = window.EFDS || {};
+
+EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
+  id: "y1-introduction-to-data-science-l01",
+  title: "R and RStudio: the vector as the unit of thought",
+  url: "content/year-1/introduction-to-data-science/lesson-01-r-rstudio-and-vectors.html",
+  type: "core", estMinutes: 55, difficulty: "introductory",
+  required: [{ topic: "python", level: 1 }],
+  recommended: [],
+  appliesTopics: ["data-analysis"],
+  domains: ["data-science", "programming"],
+  stretch: false,
+  officialTopics: ["r-programming-fundamentals", "rstudio-environment", "programming-style-and-technique"],
+  summary: "The RStudio panes and which one may never be trusted, the atomic vector as R's fundamental object, the coercion hierarchy demonstrated by execution, vectorisation and the recycling rule, the four indexing forms and which survives a re-sort, NA semantics and na.rm, floating-point comparison, and the reproducible-script discipline — every code block executed with Rscript and the real output shown."
+});
+
+EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
+  id: "y1-introduction-to-data-science-l02",
+  title: "Matrices, lists and data frames: R's containers and its three brackets",
+  url: "content/year-1/introduction-to-data-science/lesson-02-matrices-lists-and-data-frames.html",
+  type: "core", estMinutes: 60, difficulty: "introductory",
+  required: [{ topic: "python", level: 1 }, { topic: "linear-algebra", level: 1 }],
+  recommended: [],
+  appliesTopics: ["data-analysis", "linear-algebra"],
+  domains: ["data-science", "programming"],
+  stretch: false,
+  officialTopics: ["r-programming-fundamentals"],
+  summary: "The matrix as a vector with dimensions, a covariance matrix turned into correlations with outer(), portfolio variance as t(w) %*% Sigma %*% w against the wrong weighted-average shortcut, solve() for a linear system, the list as R's only heterogeneous container and why every model object is one, the exact difference between [, [[ and $, data frames under both indexing grammars, and the factor as.numeric trap — all executed."
+});
+
+EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
+  id: "y1-introduction-to-data-science-l03",
+  title: "Control flow, functions, packages and debugging",
+  url: "content/year-1/introduction-to-data-science/lesson-03-control-flow-functions-and-debugging.html",
+  type: "core", estMinutes: 60, difficulty: "introductory",
+  required: [{ topic: "python", level: 1 }],
+  recommended: [],
+  appliesTopics: ["data-analysis"],
+  domains: ["data-science", "programming"],
+  stretch: false,
+  officialTopics: ["r-programming-fundamentals", "programming-style-and-technique"],
+  summary: "When a loop is right and when cummax() already exists, preallocation and seq_along, if against ifelse, functions with validated arguments and copy-on-modify semantics, packages and the masking that silently redefines filter() and lag(), four real R error messages triggered deliberately and mapped to their causes, and a debugging method that hunts the first wrong value — all executed, with dplyr 1.2.0 recorded."
+});
+
+EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
+  id: "y1-introduction-to-data-science-l04",
+  title: "Importing, cleaning and reshaping data",
+  url: "content/year-1/introduction-to-data-science/lesson-04-importing-cleaning-and-reshaping.html",
+  type: "core", estMinutes: 60, difficulty: "introductory",
+  required: [{ topic: "python", level: 1 }],
+  recommended: [],
+  appliesTopics: ["data-analysis"],
+  domains: ["data-science"],
+  stretch: false,
+  officialTopics: ["reading-and-preprocessing-data", "data-wrangling-with-tidyverse"],
+  summary: "readr with declared column types and missing-value codes against the guessing default, a cleaning pass that counts every duplicate, parse failure and phantom category it repairs, the six dplyr verbs with grouped mutate and the ratio-of-means trap, tidy data with both pivots and an asserted round trip, and joins with the row-count assertion that catches both dropped and duplicated rows — all executed."
+});
+
+EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
+  id: "y1-introduction-to-data-science-l05",
+  title: "Exploratory analysis and visualisation",
+  url: "content/year-1/introduction-to-data-science/lesson-05-exploratory-analysis-and-visualisation.html",
+  type: "core", estMinutes: 60, difficulty: "introductory",
+  required: [{ topic: "python", level: 1 }, { topic: "statistics", level: 1 }],
+  recommended: [],
+  appliesTopics: ["data-analysis", "statistics"],
+  domains: ["data-science", "statistics"],
+  stretch: false,
+  officialTopics: ["exploratory-data-analysis", "data-visualisation"],
+  summary: "Robust and non-robust summaries with type-7 quartiles, Tukey fences and hinges computed in R, Anscombe's quartet executed rather than described, Pearson against Spearman with one point manufacturing a correlation (r 0.7397 to 0.9984), a ggplot2 object interrogated through ggplot_build() with a figure rendered to disk to prove it, and skew, logs, the geometric mean and the truncated-axis arithmetic — authored in the integration batch, pending independent verification."
+});
 
 /* ---- module-y1-macroeconomics-1.js ---- */
 /* module-y1-macroeconomics-1.js — module overview lesson, flashcards and
@@ -4663,6 +4834,90 @@ EFDS.moduleData["y1-microeconomics-1"] = {
       subject: "economics" }
   ]
 };
+
+/* ---- module-y1-microeconomics-1.lessons.js ---- */
+/* module-y1-microeconomics-1.lessons.js — Stage A lesson registry additions
+   for the Year 1 "Microeconomics 1" module (BUSI40006).
+   Appends to the lessons array initialised by module-y1-microeconomics-1.js
+   (which keeps the module-overview entry).
+   Concatenated into data/generated.js by tools/build.py.
+
+   Provenance note: BUSI40006's published topic list is expressly
+   NON-EXHAUSTIVE ("Topics covered vary but can include, for example…" —
+   2025-26 Year 1 Programme Handbook, per data/curriculum-research.json).
+   The officialTopics slugs below are therefore official-EXAMPLE topics plus
+   editorial study structure, not items on a closed official list. */
+window.EFDS = window.EFDS || {};
+
+EFDS.moduleData["y1-microeconomics-1"].lessons.push({
+  id: "y1-microeconomics-1-l01",
+  title: "Constrained optimisation: the Lagrangian, corner solutions and elasticity",
+  url: "content/year-1/microeconomics-1/lesson-01-lagrange-corner-solutions-elasticity.html",
+  type: "core", estMinutes: 60, difficulty: "introductory",
+  required: [{ topic: "optimisation", level: 2 }, { topic: "differentiation", level: 2 }],
+  recommended: [],
+  appliesTopics: ["optimisation", "differentiation"],
+  domains: ["economics", "mathematics"],
+  stretch: false,
+  officialTopics: ["constrained-optimisation", "the-firm-and-its-customers", "evaluating-policy-effects"],
+  summary: "The consumer's problem solved properly: the Lagrangian with the multiplier interpreted as the marginal utility of income and verified by the envelope theorem, corner solutions recognised before the algebra is wasted, perfect substitutes and quasi-linear preferences as the two families that break Cobb-Douglas habits, the Slutsky decomposition computed in numbers, and the elasticity family tied to what happens to revenue."
+});
+
+EFDS.moduleData["y1-microeconomics-1"].lessons.push({
+  id: "y1-microeconomics-1-l02",
+  title: "Household labour supply, taxes and the reservation wage",
+  url: "content/year-1/microeconomics-1/lesson-02-labour-supply-and-taxes.html",
+  type: "core", estMinutes: 55, difficulty: "introductory",
+  required: [{ topic: "optimisation", level: 2 }, { topic: "differentiation", level: 2 }],
+  recommended: [],
+  appliesTopics: ["optimisation"],
+  domains: ["economics", "mathematics"],
+  stretch: false,
+  officialTopics: ["labour-supply-decisions", "government-intervention", "evaluating-policy-effects"],
+  summary: "Lesson 1's machinery applied to hours and participation: the leisure-consumption trade-off, why income and substitution effects pull a wage rise in opposite directions, the reservation wage and the extensive margin, benefit withdrawal and effective marginal tax rates as a poverty trap, and the excess burden of a wage tax with the Laffer logic made quantitative."
+});
+
+EFDS.moduleData["y1-microeconomics-1"].lessons.push({
+  id: "y1-microeconomics-1-l03",
+  title: "The firm: technology, costs and competitive supply",
+  url: "content/year-1/microeconomics-1/lesson-03-firm-costs-and-competitive-supply.html",
+  type: "core", estMinutes: 55, difficulty: "introductory",
+  required: [{ topic: "optimisation", level: 2 }, { topic: "differentiation", level: 2 }],
+  recommended: [],
+  appliesTopics: ["optimisation", "differentiation"],
+  domains: ["economics", "mathematics"],
+  stretch: false,
+  officialTopics: ["the-firm-and-its-customers", "competitive-markets"],
+  summary: "Where a supply curve comes from: technology to cost curves with MC, AC and AVC crossing where they must, cost minimisation as the same Lagrangian as consumer choice, the shut-down and break-even prices, the firm's short-run supply as marginal cost above minimum AVC, and free entry driving the long-run equilibrium to the efficient scale with zero profit given its economic meaning."
+});
+
+EFDS.moduleData["y1-microeconomics-1"].lessons.push({
+  id: "y1-microeconomics-1-l04",
+  title: "Competitive equilibrium, surplus and the evaluation of policy",
+  url: "content/year-1/microeconomics-1/lesson-04-competitive-equilibrium-and-policy.html",
+  type: "core", estMinutes: 60, difficulty: "introductory",
+  required: [{ topic: "optimisation", level: 2 }, { topic: "definite-integration", level: 2 }],
+  recommended: [],
+  appliesTopics: ["optimisation", "definite-integration"],
+  domains: ["economics", "mathematics"],
+  stretch: false,
+  officialTopics: ["competitive-markets", "government-intervention", "evaluating-policy-effects", "market-success-and-failure"],
+  summary: "Demand and supply in one diagram with a number attached: consumer and producer surplus, taxes and subsidies with incidence decided by elasticities rather than by law, price ceilings and floors with the rationing rule doing the welfare work, quotas and their rents, the revenue-maximising tax, and deadweight loss measured the same way for every instrument."
+});
+
+EFDS.moduleData["y1-microeconomics-1"].lessons.push({
+  id: "y1-microeconomics-1-l05",
+  title: "Market failure: externalities, public goods and asymmetric information",
+  url: "content/year-1/microeconomics-1/lesson-05-market-failure.html",
+  type: "core", estMinutes: 65, difficulty: "introductory",
+  required: [{ topic: "optimisation", level: 2 }, { topic: "definite-integration", level: 2 }],
+  recommended: [],
+  appliesTopics: ["optimisation", "definite-integration"],
+  domains: ["economics", "mathematics"],
+  stretch: false,
+  officialTopics: ["market-success-and-failure", "government-intervention", "evaluating-policy-effects", "model-critique"],
+  summary: "The competitive benchmark's assumptions removed one at a time: externalities with Pigouvian taxes and permits, Coase bargaining with its ranges computed, public goods with the Samuelson condition against the Nash free-riding outcome, the lemons market with its unravelling threshold and a signalling example that honestly fails, and the government-failure counter-case paired with every instrument."
+});
 
 /* ---- module-y1-probability-and-statistics.js ---- */
 /* module-y1-probability-and-statistics.js — module overview lesson, flashcards and
@@ -6406,6 +6661,56 @@ EFDS.moduleData["y2-econometrics-2"].lessons.push({
   domains: ["econometrics"],
   stretch: false,
   summary: "The conditional mean proved optimal under squared-error loss, h-step AR forecast error variances derived from the moving-average weights, a strictly ex-ante rolling window with a leakage assertion that is run and passed, MSE against MAE against QLIKE, and the Diebold–Mariano test worked by hand and applied."
+});
+
+/* Multivariate strand (integration batch INT-E2): lessons 06 and 07 passed
+   independent review and were integrated with the reviewer's fixes applied
+   (docs/repair/review-econ2-var.md); lesson 08 was authored in the same batch
+   and is pending independent verification. */
+
+EFDS.moduleData["y2-econometrics-2"].lessons.push({
+  id: "y2-econometrics-2-l06",
+  title: "Multivariate time series and vector autoregressions",
+  url: "content/year-2/econometrics-2/lesson-06-multivariate-time-series-var.html",
+  type: "application",
+  estMinutes: 65,
+  difficulty: "intermediate",
+  required: [{ topic: "econometrics", level: 3 }],
+  recommended: [],
+  appliesTopics: ["econometrics", "linear-algebra", "python"],
+  domains: ["econometrics"],
+  stretch: false,
+  summary: "Joint weak stationarity and the cross-covariance matrix, the VAR(p) estimated equation by equation with OLS shown to lose nothing, the companion form and the eigenvalue stability condition demonstrated on a system whose every coefficient looks tame, lag order chosen on a common sample, Granger causality tested with its power limits measured, and multivariate forecasts whose error variances accumulate through the coefficient matrices."
+});
+
+EFDS.moduleData["y2-econometrics-2"].lessons.push({
+  id: "y2-econometrics-2-l07",
+  title: "Structural VARs: identification, impulse responses and variance decomposition",
+  url: "content/year-2/econometrics-2/lesson-07-structural-var-identification-irf.html",
+  type: "application",
+  estMinutes: 65,
+  difficulty: "intermediate",
+  required: [{ topic: "econometrics", level: 3 }],
+  recommended: [],
+  appliesTopics: ["econometrics", "linear-algebra", "python"],
+  domains: ["econometrics"],
+  stretch: false,
+  summary: "Why a reduced-form VAR cannot answer a question about a shock: the counting argument for identification, the Cholesky factor computed by hand with its timing assumption stated as economics, impulse responses and variance decompositions with bootstrap bands, and a measured demonstration that reordering the variables moves the answer by about a third of the width of the sampling band."
+});
+
+EFDS.moduleData["y2-econometrics-2"].lessons.push({
+  id: "y2-econometrics-2-l08",
+  title: "Dynamic causal effects, distributed lags and the panel link",
+  url: "content/year-2/econometrics-2/lesson-08-dynamic-causal-effects-distributed-lags.html",
+  type: "application",
+  estMinutes: 65,
+  difficulty: "intermediate",
+  required: [{ topic: "econometrics", level: 3 }],
+  recommended: [],
+  appliesTopics: ["econometrics", "statistics", "python"],
+  domains: ["econometrics"],
+  stretch: false,
+  summary: "The distributed-lag model and its dynamic, cumulative and long-run multipliers computed by hand and verified against a counterfactual simulation, the exogeneity condition that buys the causal reading, HAC standard errors applied where they actually bite, the algebra connecting an ADL to a VAR, and fixed effects with lags, clustered errors and a lead placebo as the bridge to panel data."
 });
 
 /* ---- module-y2-econometrics-2.qbank.js ---- */
@@ -8596,6 +8901,32 @@ EFDS.moduleData["y3-big-data-for-economic-growth-and-development"] = {
       subject: "economics" }
   ]
 };
+
+/* ---- module-y3-big-data-for-economic-growth-and-development.lessons.js ---- */
+/* module-y3-big-data-for-economic-growth-and-development.lessons.js —
+   lesson registry additions for the "Big Data for Economic Growth and
+   Development" module. Appends the lesson pages to the lessons array
+   initialised by module-y3-big-data-for-economic-growth-and-development.js;
+   the existing "y3-big-data-for-economic-growth-and-development-overview"
+   entry is untouched and its id, url and gates are unchanged.
+   Concatenated into data/generated.js by tools/build.py. */
+window.EFDS = window.EFDS || {};
+
+EFDS.moduleData["y3-big-data-for-economic-growth-and-development"].lessons.push({
+  id: "y3-big-data-for-economic-growth-and-development-l01",
+  title: "Development accounting and structural transformation",
+  url: "content/year-3/big-data-for-economic-growth-and-development/lesson-01-growth-accounting-structural-transformation.html",
+  type: "application", estMinutes: 75, difficulty: "advanced",
+  required: [
+    { topic: "data-analysis", level: 3 },
+    { topic: "econometrics", level: 2 }
+  ],
+  recommended: [],
+  appliesTopics: ["data-analysis"],
+  domains: ["economics", "data-science", "econometrics"],
+  stretch: true,
+  summary: "Development accounting via the capital-output ratio, splitting a thirty-fold income gap into capital, human capital and a dominant residual with computed sensitivity; the agricultural productivity gap and the reallocation gain computed twice, in partial and in general equilibrium, then disciplined by a food constraint; and the arithmetic of a GDP rebasing as the module's argument for independent measurement."
+});
 
 /* ---- module-y3-derivatives-and-structured-products.js ---- */
 /* module-y3-derivatives-and-structured-products.js — lesson registry, flashcards

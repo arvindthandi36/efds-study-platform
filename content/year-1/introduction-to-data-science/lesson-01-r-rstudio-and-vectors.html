@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R and RStudio: the vector as the unit of thought — EFDS Companion</title>
+<meta name="description" content="The first lesson of the R strand: what RStudio's four panes are for and which of them may be trusted; the atomic vector as R's fundamental object; the coercion hierarchy demonstrated; vectorisation and recycling; the four ways to index a vector; NA semantics and na.rm; floating-point comparison; and the reproducible-script discipline that makes everything later auditable. Every example executed with Rscript under R 4.5.2 and the real output shown.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-1/introduction-to-data-science/lesson-01-r-rstudio-and-vectors" data-page-title="R and RStudio: vectors" data-crumbs="EFDS Year 1|year1.html;Introduction to Data Science|content/year-1/introduction-to-data-science.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>R and RStudio: the vector as the unit of thought</h1>
+
+<div class="badge-row">
+  <span class="badge core">Classification: official EFDS topic</span>
+  <span class="badge">R strand</span>
+  <span class="badge diff-introductory">Introductory</span>
+  <span class="badge">R 4.5.2</span>
+</div>
+
+<h2>Provenance</h2>
+<div class="box connect">
+<p><strong>Module:</strong> Introduction to Data Science (BUSI40003), Year 1, Autumn.
+<strong>Official topic slugs served:</strong> <code>r-programming-fundamentals</code>, <code>rstudio-environment</code>, and the first half of <code>programming-style-and-technique</code>.
+<strong>Why this lesson is in R:</strong> two independent sources agree that Imperial delivers this module in R. Imperial's published module description (2025-26 Year 1 Programme Handbook, S3 p.32, recorded in <code>data/curriculum-research.json</code>) states the module &quot;will use the statistical programming language R and the Tidyverse suite of packages&quot;, and a first-hand student account &mdash; Hayden Dyke, first year, published on Imperial's student blog on 19 March 2025 &mdash; writes that the module &quot;introduces programming in R&quot;. This platform's existing Python material is <strong>not</strong> removed; it is relabelled as transferable programming and quant enrichment, and both strands are kept. See the <a href="../introduction-to-data-science.html">module hub</a> for the two-strand explanation and <a href="../../../sources.html">sources</a> for how curriculum evidence is used here.</p>
+<p><strong>What is not claimed:</strong> no lecture schedule, lecturer, past paper or week-by-week equivalence with Imperial's delivery is asserted anywhere in this strand. The topic slugs are this platform's study structure expanded from Imperial's five published content bullets (all traceable to them), and the learning outcomes are recorded as paraphrases; the sequencing, examples and numbers are this platform's own.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you should be able to: describe what each RStudio pane is for and state which one may never be trusted as a record of your work; explain why the atomic vector, rather than the scalar, is R's fundamental object, and what follows from that; predict the type of any vector built with <code>c()</code> using the coercion hierarchy; use vectorised arithmetic and state the recycling rule together with the case in which it warns; index a vector in all four ways &mdash; position, exclusion, logical test, name &mdash; and say which one survives a change in row order; handle <code>NA</code> correctly, including why <code>x == NA</code> is never the right test; avoid comparing decimals with <code>==</code>; and write a script that produces the same answer for someone else on a different machine.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../introduction-to-data-science.html">Introduction to Data Science module hub</a> &mdash; the tidy-data convention and the wrangling verbs in outline, plus the Python strand this lesson runs alongside.</li>
+<li><a href="../../foundation-companion/python.html">Python companion module</a> &mdash; any prior programming at all makes this faster: variables, functions and the idea of a data type transfer directly, and the differences are named explicitly below.</li>
+<li><a href="../../foundation-companion/descriptive-statistics.html">Descriptive statistics</a> &mdash; mean, median and standard deviation are used as examples here and are the subject of <a href="lesson-05-exploratory-analysis-and-visualisation.html">lesson 5</a>.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y1-introduction-to-data-science-l01"></div>
+
+<h2>Why this matters</h2>
+<p>Almost everything that goes wrong in a first data-science module goes wrong in this lesson's material, not in the statistics. A column silently arrives as text, so the mean is refused. One missing value turns a whole summary into <code>NA</code>. Two vectors of different lengths are multiplied and R helpfully recycles the shorter one instead of complaining. A filter written by position stops selecting the right rows the moment the data is re-sorted. None of these produce an error message; all of them produce a number, and the number is wrong. Reading R's own behaviour precisely is therefore not pedantry &mdash; it is the main defence available.</p>
+<p>There is a second reason, specific to this degree. R is a <em>vector</em> language: the natural unit is a whole column, not one value, and the natural operation is one expression applied to all of it at once. Once that clicks, a return series, a portfolio weighting and a group summary all become one-liners, and the loops that a general-purpose language would need disappear. That habit of mind carries straight into pandas, NumPy, SQL and every array library you will meet later &mdash; which is why the Python strand of this module is worth keeping rather than discarding.</p>
+
+<h2>The RStudio environment</h2>
+<p>R is the language; RStudio is the workbench most people use to write it. Four panes, and one rule that matters more than the rest.</p>
+<div class="box def">
+<ul>
+<li><strong>Source (top left)</strong> &mdash; your script, a plain-text <code>.R</code> file. <em>This is the analysis.</em> Everything that must survive the session lives here.</li>
+<li><strong>Console (bottom left)</strong> &mdash; where code actually runs. Type here to experiment; never type here to record. Anything you typed only in the console is lost the moment the session ends, and no one can reproduce it.</li>
+<li><strong>Environment / History (top right)</strong> &mdash; the objects currently in memory. Useful for checking what a name refers to, dangerous as a source of truth: an object can exist in the environment because of code you have since edited or deleted.</li>
+<li><strong>Files / Plots / Packages / Help (bottom right)</strong> &mdash; the file tree, the last plot drawn, installed packages, and <code>?function</code> documentation. The Help pane is the fastest way to settle an argument about what a function does.</li>
+</ul>
+<p><strong>Projects.</strong> An RStudio <em>project</em> (<code>.Rproj</code>) sets the working directory to the project folder, so every path in the script can be relative (<code>data/raw/sales.csv</code>) rather than absolute (<code>/Users/you/Desktop/...</code>). A script with absolute paths runs on exactly one machine, which is the same as saying it is not reproducible.</p>
+</div>
+<p>The single most valuable setting in RStudio: turn <em>off</em> &quot;restore .RData on startup&quot; and set &quot;save workspace on exit&quot; to <em>never</em>. Then every session starts empty, and any script that appears to work does so because it genuinely re-creates everything it needs. If a script only runs because of an object left over from an hour ago, you want to find that out now rather than the night before a deadline. The habit of restarting R and re-running the whole script from the top is the cheapest reproducibility check that exists.</p>
+
+<h2>Intuition: why a vector, not a number</h2>
+<p>In most languages you start with a single value and build collections out of it. R starts the other way round. There is no scalar type at all: <code>5</code> is a numeric vector of length one, which is why <code>length(5)</code> returns 1. Every arithmetic operator is defined to act on whole vectors, element by element.</p>
+<p>The practical consequence is that a column of a dataset and a variable in your script are the same kind of thing. &quot;Convert every price to a return&quot; is one expression, not a loop; &quot;keep the days above £101&quot; is one expression, not a loop; &quot;multiply each weight by each standard deviation&quot; is one expression. Loops still exist and are sometimes right (<a href="lesson-03-control-flow-functions-and-debugging.html">lesson 3</a>), but reaching for one when a vector operation exists is the clearest sign of someone writing a different language in R's syntax.</p>
+<p>Two prices are needed to make one return, so a series of \(n\) prices yields \(n-1\) returns. In symbols, with prices \(p_1,\dots,p_n\), the simple return in period \(t\) is</p>
+$$r_t=\frac{p_t-p_{t-1}}{p_{t-1}},\qquad t=2,\dots,n,$$
+<p>and in R the whole vector of them is <code>diff(prices) / head(prices, -1)</code>: <code>diff()</code> supplies the \(n-1\) numerators, <code>head(prices, -1)</code> drops the last price to supply the \(n-1\) matching denominators. Getting the lengths to line up is the entire content of that line, and it is the commonest place to be off by one.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Atomic vector.</strong> An ordered sequence of values <em>all of one type</em>. The six atomic types are <code>logical</code>, <code>integer</code>, <code>double</code>, <code>character</code>, <code>complex</code> and <code>raw</code>; the first four are the ones you will use. <code>typeof(x)</code> reports the type, <code>length(x)</code> the number of elements.</p>
+<p><strong>Coercion hierarchy.</strong> When <code>c()</code> is given mixed types it does not fail; it promotes everything to the most general type present, in the order</p>
+$$\texttt{logical}\;\longrightarrow\;\texttt{integer}\;\longrightarrow\;\texttt{double}\;\longrightarrow\;\texttt{character}.$$
+<p>So <code>c(1, TRUE)</code> is <code>double</code> and <code>c(1, "a")</code> is <code>character</code>. This is convenient in <code>sum(logical_vector)</code>, which counts <code>TRUE</code>s, and catastrophic when one stray text entry in a spreadsheet column turns the whole column into text.</p>
+<p><strong>Vectorisation.</strong> An operation defined on whole vectors, applied element by element, with the loop executed in compiled code rather than in R. <code>a * b</code>, <code>log(x)</code>, <code>x &gt; 3</code> are all vectorised.</p>
+<p><strong>Recycling rule.</strong> When two vectors in an arithmetic expression have different lengths, the shorter is repeated until it matches the longer. If the longer length is <em>not</em> an exact multiple of the shorter, R still recycles but emits the warning <em>&quot;longer object length is not a multiple of shorter object length&quot;</em>. If it <em>is</em> an exact multiple, there is no warning at all &mdash; which is what makes recycling dangerous.</p>
+<p><strong>Indexing.</strong> Four forms, all written <code>x[...]</code>: <em>positive integers</em> select those positions (R counts from 1, not 0); <em>negative integers</em> exclude those positions; a <em>logical vector</em> of the same length keeps the <code>TRUE</code> positions; a <em>character vector</em> selects by <code>names(x)</code>.</p>
+<p><strong>NA.</strong> A typed marker for &quot;value not available&quot;, distinct from <code>NULL</code> (no object), <code>NaN</code> (an undefined numeric result such as \(0/0\)) and <code>Inf</code>. Almost every arithmetic function propagates it, so <code>mean(c(1, NA))</code> is <code>NA</code> unless you pass <code>na.rm = TRUE</code>. Because <code>NA</code> means &quot;unknown&quot;, comparing with it yields <code>NA</code>: <code>x == NA</code> is never a usable test, and <code>is.na(x)</code> is.</p>
+</div>
+
+<h2>Worked example 1 &mdash; a price series, four ways to index it</h2>
+<p>Five closing prices, in pounds. The questions are: what were the daily returns, how volatile were they, and which days closed above £101? Nothing here needs a loop.</p>
+<pre><code class="language-r"># A week of closing prices for one share, in pounds.
+prices &lt;- c(102.50, 99.00, 101.25, 100.00, 103.20)
+
+cat("length:", length(prices), " typeof:", typeof(prices), "\n")
+
+# Vectorised arithmetic: no loop, one expression, one result vector.
+returns &lt;- diff(prices) / head(prices, -1)
+print(round(returns, 4))
+
+cat("mean return:", round(mean(returns), 6), "\n")
+cat("sd  return :", round(sd(returns), 6), "\n")
+
+# Four ways to index the same vector.
+names(prices) &lt;- c("Mon", "Tue", "Wed", "Thu", "Fri")
+print(prices[c(1, 5)])          # by position
+print(prices[-1])               # by exclusion
+print(prices[prices &gt; 101])     # by logical test
+print(prices["Wed"])            # by name
+
+cat("days above 101:", names(which(prices &gt; 101)), "\n")</code></pre>
+<pre class="expected-output">length: 5  typeof: double 
+[1] -0.0341  0.0227 -0.0123  0.0320
+mean return: 0.002059 
+sd  return : 0.030779 
+  Mon   Fri 
+102.5 103.2 
+   Tue    Wed    Thu    Fri 
+ 99.00 101.25 100.00 103.20 
+   Mon    Wed    Fri 
+102.50 101.25 103.20 
+   Wed 
+101.25 
+days above 101: Mon Wed Fri </pre>
+<p><strong>Reading it.</strong> <code>typeof</code> reports <code>double</code>, not &quot;numeric&quot;: <code>numeric</code> is the class you see in <code>class()</code>, <code>double</code> is the storage type, and the distinction matters when a function complains about one but not the other. The four returns are computed in a single expression; check the first by hand, \((99.00-102.50)/102.50=-0.034146\), which rounds to \(-0.0341\).</p>
+<p>The mean return is \(0.002059\) and the standard deviation \(0.030779\), so the typical daily move is about fifteen times the average daily drift &mdash; the ordinary state of affairs for a share price over a week, and the reason a five-day mean return is not evidence of anything. That comparison is what makes the two numbers worth printing together.</p>
+<p>Then the four index forms, all on the same vector. Note what changes and what does not: <code>prices[c(1, 5)]</code> depends on the order of the data, <code>prices["Wed"]</code> does not. If tomorrow's export sorts the rows differently, the positional version silently selects different days and the named version still selects Wednesday. Prefer names and logical tests to positions wherever the data has names to offer.</p>
+
+<h2>Worked example 2 &mdash; the four traps, demonstrated rather than asserted</h2>
+<p>Coercion, missing values, recycling and floating point. Each of these produces a wrong answer with no error message, so each is shown running.</p>
+<pre><code class="language-r"># One type per vector: R silently coerces to the most general type present.
+cat("c(1, 2, 3)        -&gt;", typeof(c(1, 2, 3)), "\n")
+cat("c(1L, 2L, 3L)     -&gt;", typeof(c(1L, 2L, 3L)), "\n")
+cat("c(1, TRUE)        -&gt;", typeof(c(1, TRUE)),   "  values:", c(1, TRUE), "\n")
+cat("c(1, \"a\")         -&gt;", typeof(c(1, "a")),    "  values:", c(1, "a"), "\n")
+cat("c(TRUE, \"a\")      -&gt;", typeof(c(TRUE, "a")), "  values:", c(TRUE, "a"), "\n")
+
+# Because TRUE coerces to 1, sum() counts a logical vector.
+flags &lt;- c(TRUE, FALSE, TRUE, TRUE)
+cat("\nsum(flags) =", sum(flags), " mean(flags) =", mean(flags), "\n")
+
+# NA is contagious, and it is not a value you can test with ==.
+revenue &lt;- c(12.4, 15.1, NA, 14.2)
+cat("\nmean(revenue)              :", mean(revenue), "\n")
+cat("mean(revenue, na.rm = TRUE):", mean(revenue, na.rm = TRUE), "\n")
+cat("revenue == NA              :", revenue == NA, "\n")
+cat("is.na(revenue)             :", is.na(revenue), "\n")
+cat("observations actually used :", sum(!is.na(revenue)), "\n")
+
+# Recycling: the shorter vector is repeated to match the longer one.
+cat("\nc(1,2,3,4,5,6) * c(10,100) :", c(1, 2, 3, 4, 5, 6) * c(10, 100), "\n")
+
+# Floating point: never test decimals with ==.
+cat("\n0.1 + 0.2 == 0.3        :", 0.1 + 0.2 == 0.3, "\n")
+cat("the actual stored value :", format(0.1 + 0.2, digits = 20), "\n")
+cat("all.equal(0.1+0.2, 0.3) :", isTRUE(all.equal(0.1 + 0.2, 0.3)), "\n")</code></pre>
+<pre class="expected-output">c(1, 2, 3)        -&gt; double 
+c(1L, 2L, 3L)     -&gt; integer 
+c(1, TRUE)        -&gt; double   values: 1 1 
+c(1, "a")         -&gt; character   values: 1 a 
+c(TRUE, "a")      -&gt; character   values: TRUE a 
+
+sum(flags) = 3  mean(flags) = 0.75 
+
+mean(revenue)              : NA 
+mean(revenue, na.rm = TRUE): 13.9 
+revenue == NA              : NA NA NA NA 
+is.na(revenue)             : FALSE FALSE TRUE FALSE 
+observations actually used : 3 
+
+c(1,2,3,4,5,6) * c(10,100) : 10 200 30 400 50 600 
+
+0.1 + 0.2 == 0.3        : FALSE 
+the actual stored value : 0.30000000000000004441 
+all.equal(0.1+0.2, 0.3) : TRUE </pre>
+<p><strong>Coercion.</strong> <code>c(1, "a")</code> is a character vector containing <code>"1"</code> and <code>"a"</code>. This is exactly what happens when a spreadsheet column holds numbers plus one cell reading &quot;n/a&quot; or &quot;&mdash;&quot;: the whole column arrives as text, <code>mean()</code> refuses it, and the fix is to repair the import rather than to coerce blindly afterwards (<a href="lesson-04-importing-cleaning-and-reshaping.html">lesson 4</a>). The benign face of the same rule is <code>sum(flags) = 3</code>: since <code>TRUE</code> coerces to 1, summing a logical vector counts how many conditions held, and <code>mean(flags) = 0.75</code> gives the proportion directly.</p>
+<p><strong>NA.</strong> <code>mean(revenue)</code> is <code>NA</code> &mdash; correct behaviour, because the mean of a set containing an unknown value is unknown. Adding <code>na.rm = TRUE</code> gives \(13.9\), which is \((12.4+15.1+14.2)/3\): note that this silently changed the denominator from 4 to 3. That is a decision about what the missing month <em>means</em>, and it should be stated in the report, not buried in an argument. The line <code>revenue == NA</code> returns four <code>NA</code>s and not a single <code>TRUE</code>: asking whether an unknown value equals an unknown value has an unknown answer. Use <code>is.na()</code>.</p>
+<p><strong>Recycling.</strong> <code>c(1,2,3,4,5,6) * c(10,100)</code> gives <code>10 200 30 400 50 600</code> with no warning, because 6 is an exact multiple of 2. When the lengths are deliberate &mdash; scaling a matrix column by column, say &mdash; this is elegant. When they are accidental, because a filter removed rows from one vector and not the other, it fabricates data in perfect silence. Where two vectors are meant to be the same length, say so: <code>stopifnot(length(a) == length(b))</code>.</p>
+<p><strong>Floating point.</strong> <code>0.1 + 0.2 == 0.3</code> is <code>FALSE</code>, and printing to twenty digits shows why: the stored value is \(0.30000000000000004441\). Binary floating point cannot represent \(0.1\) exactly, any more than decimal can represent \(1/3\). Use <code>all.equal()</code> for approximate comparison and reserve <code>==</code> for integers, logicals and strings.</p>
+
+<h2>Worked example 3 &mdash; building vectors, and the empty-vector trap</h2>
+<pre><code class="language-r"># Building vectors without typing them out.
+cat("seq(0, 1, by = 0.25) :", seq(0, 1, by = 0.25), "\n")
+cat("seq(1, 10, by = 3)   :", seq(1, 10, by = 3), " (length", length(seq(1, 10, by = 3)), ")\n")
+cat("rep(c(1,2), times=3) :", rep(c(1, 2), times = 3), "\n")
+cat("rep(c(1,2), each =3) :", rep(c(1, 2), each = 3), "\n")
+
+# The empty-vector trap: 1:n counts DOWN when n is 0.
+empty &lt;- numeric(0)
+cat("\n1:length(empty)   :", 1:length(empty), "  &lt;- two iterations over nothing\n")
+cat("seq_along(empty)  : length", length(seq_along(empty)), " &lt;- correct: no iterations\n")
+
+# Cumulative compounding, the vectorised way.
+r &lt;- c(0.05, -0.02, 0.03)
+cat("\ncumprod(1 + r)      :", round(cumprod(1 + r), 6), "\n")
+cat("total growth        :", round(prod(1 + r) - 1, 6), "\n")
+cat("naive sum of returns:", round(sum(r), 6), "  &lt;- not the same thing\n")</code></pre>
+<pre class="expected-output">seq(0, 1, by = 0.25) : 0 0.25 0.5 0.75 1 
+seq(1, 10, by = 3)   : 1 4 7 10  (length 4 )
+rep(c(1,2), times=3) : 1 2 1 2 1 2 
+rep(c(1,2), each =3) : 1 1 1 2 2 2 
+
+1:length(empty)   : 1 0   &lt;- two iterations over nothing
+seq_along(empty)  : length 0  &lt;- correct: no iterations
+
+cumprod(1 + r)      : 1.05 1.029 1.05987 
+total growth        : 0.05987 
+naive sum of returns: 0.06   &lt;- not the same thing</pre>
+<p><strong>The trap.</strong> <code>1:length(x)</code> reads as &quot;one to the number of elements&quot;, and for a non-empty vector that is right. For an empty one, <code>length(x)</code> is 0 and <code>1:0</code> is the two-element sequence <code>1 0</code> &mdash; so a loop written that way executes twice over a vector with nothing in it, usually producing <code>NA</code>s or a subscript error a long way from the real cause. <code>seq_along(x)</code> is the same thing for non-empty input and correctly empty otherwise. Use it always; the cost is nothing and the class of bug it removes is genuinely hard to find.</p>
+<p><strong>Compounding.</strong> <code>cumprod(1 + r)</code> gives the running growth factor and <code>prod(1 + r) - 1 = 0.05987</code> the total growth over the three periods, against \(0.06\) for the naive sum of the returns. The gap is small here because the returns are small, and it is not an error of rounding: returns compound multiplicatively, \(\prod_t(1+r_t)-1\), and adding them is a first-order approximation that degrades as the returns grow. Log returns are the transformation that makes addition exact, and they arrive in the Year 2 material.</p>
+
+<h2>Assumptions this lesson makes explicit</h2>
+<div class="box def">
+<ul>
+<li><strong>One type per vector.</strong> Every claim about coercion assumes you accept that R will never store mixed types in an atomic vector. If you need mixed types, you need a list or a data frame (<a href="lesson-02-matrices-lists-and-data-frames.html">lesson 2</a>).</li>
+<li><strong>Missingness is not random unless you argue that it is.</strong> <code>na.rm = TRUE</code> computes a summary over the observed values, which equals the summary you wanted only if the missing values would have behaved like the observed ones. That is an assumption about the world, not about R.</li>
+<li><strong>Order carries no meaning unless the data says so.</strong> Positional indexing assumes the current row order is meaningful and stable. For a time series it usually is; for an export from a database it usually is not.</li>
+<li><strong>Doubles are approximations.</strong> Every numeric result in R carries roughly sixteen significant digits of precision. Reporting more than the data can support is a presentation error, not a computational one.</li>
+</ul>
+</div>
+
+<h2>Interpretation, limitations and failure modes</h2>
+<p>The failure mode of this material is not a crash; it is a plausible number. Rank the four traps by how hard they are to detect and the order is instructive. A coerced column usually announces itself, because the next numeric function refuses to run. An <code>NA</code>-poisoned summary announces itself too, because the answer is literally <code>NA</code>. Recycling and positional indexing announce nothing at all: both return a full-length, correctly typed, entirely wrong vector. Those two therefore deserve a defensive habit rather than vigilance &mdash; assert lengths, index by name.</p>
+<p>The limitation of vectorised thinking is that it applies where each element's answer depends only on that element (and on aligned elements of other vectors). Anything genuinely recursive, where step \(t\) needs the <em>result</em> of step \(t-1\) rather than its input &mdash; a running maximum drawdown, a path-dependent balance, an iterative solver &mdash; needs a loop or a purpose-built cumulative function. Recognising which case you are in is the skill; <a href="lesson-03-control-flow-functions-and-debugging.html">lesson 3</a> makes the distinction precisely.</p>
+<p>Finally, a caution about the environment. R's memory holds objects; your script holds intent. When the two disagree, the script is right and the memory is a lie you have not caught yet. Restart and re-run.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<ul>
+<li><strong>Testing for missing values with <code>== NA</code></strong> (<em>conditions-ignored</em>): returns <code>NA</code>, never <code>TRUE</code>, so the filter keeps nothing and no error is raised. Use <code>is.na()</code>.</li>
+<li><strong>Comparing decimals with <code>==</code></strong> (<em>algebra-slip</em>): <code>0.1 + 0.2 == 0.3</code> is <code>FALSE</code>. Use <code>all.equal()</code>, or compare a difference against a tolerance.</li>
+<li><strong>Writing <code>1:length(x)</code></strong> (<em>code-syntax</em>): iterates twice over an empty vector. <code>seq_along(x)</code> always.</li>
+<li><strong>Counting on recycling by accident</strong> (<em>units-scaling</em>): silent when the lengths divide evenly. Assert equal lengths whenever two vectors are supposed to be parallel.</li>
+<li><strong>Indexing by position on data that gets re-sorted</strong> (<em>notation-misread</em>): <code>x[3]</code> is a promise about row order that an upstream export will eventually break. Index by name or by a logical test on a column.</li>
+<li><strong>Assuming R counts from 0</strong> (<em>code-syntax</em>): it counts from 1, and <code>x[-1]</code> means <em>drop</em> the first element, not &quot;the last&quot; as in Python. The same expression is valid in both languages and means opposite things.</li>
+<li><strong>Working in the console and calling it an analysis</strong>: nothing typed only in the console is part of the record. Write the script; run the script.</li>
+</ul>
+</div>
+
+<h2>Practice</h2>
+<ol>
+<li>Predict the type and the printed values of <code>c(TRUE, 2L, 3.5)</code> and of <code>c(TRUE, 2L, "3.5")</code>, then say what <code>sum()</code> does to each.</li>
+<li>A vector <code>x &lt;- c(4, 9, 16, 25)</code>. Give the value of <code>x[c(TRUE, FALSE)]</code>, of <code>x[-2]</code>, of <code>sum(x &gt; 8)</code> and of <code>mean(x[x &gt; 8])</code> to four decimal places, and explain the recycling that makes the first of these work.</li>
+<li>Monthly returns are <code>r &lt;- c(0.05, -0.02, 0.03)</code>. Compute the total growth over the three months, and the equivalent constant monthly return that would produce the same total. State which is larger, the total growth or the sum of the returns, and why that is the general case for positive returns.</li>
+<li>Explain, in two sentences to a colleague, why <code>mean(c(12.4, 15.1, NA, 14.2), na.rm = TRUE)</code> is 13.9 rather than 10.425, and what the analyst must add to the report as a result.</li>
+</ol>
+<details class="solution"><summary>Solution 1</summary>
+<p><code>c(TRUE, 2L, 3.5)</code> promotes to the most general type present, <code>double</code>, giving <code>1.0 2.0 3.5</code>; <code>sum()</code> returns \(1+2+3.5=6.5\). <code>c(TRUE, 2L, "3.5")</code> contains a character element, so everything is promoted to <code>character</code>, giving <code>"TRUE" "2" "3.5"</code> &mdash; note that the logical becomes the word <code>TRUE</code>, not <code>"1"</code>. <code>sum()</code> on that vector raises the error <em>&quot;invalid 'type' (character) of argument&quot;</em>. The general rule: the hierarchy is logical &rarr; integer &rarr; double &rarr; character, and one text value anywhere converts the lot.</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<p><code>x[c(TRUE, FALSE)]</code> gives <code>4 16</code>. The logical index has length 2 and the vector length 4, so the index is recycled to <code>TRUE FALSE TRUE FALSE</code>, keeping the odd positions &mdash; a case where recycling is the point rather than the hazard. <code>x[-2]</code> excludes the second element, giving <code>4 16 25</code>. <code>sum(x &gt; 8)</code> counts the <code>TRUE</code>s in <code>FALSE TRUE TRUE TRUE</code>, so 3. <code>mean(x[x &gt; 8])</code> averages 9, 16 and 25: \(50/3=16.6667\) to four decimal places. Verified in R: the four values are <code>4 16</code>, <code>4 16 25</code>, <code>3</code> and <code>16.66667</code>.</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<p>Total growth is \(\prod(1+r_t)-1 = 1.05\times0.98\times1.03-1\). Step by step: \(1.05\times0.98=1.029\), then \(1.029\times1.03=1.05987\), so the total growth is \(0.05987\), i.e. 5.987%. The equivalent constant monthly return \(g\) solves \((1+g)^3=1.05987\), so \(g=1.05987^{1/3}-1=0.019571\), about 1.9571% a month (verified in R and again in Python: \(0.0195711384\)). The sum of the returns is \(0.06\), which exceeds the true total growth of \(0.05987\) here. In general \(\prod(1+r_t)-1\) and \(\sum r_t\) differ by the cross-product terms: with two returns, \((1+r_1)(1+r_2)-1=r_1+r_2+r_1r_2\), so the sum is short by \(r_1r_2\) when both are positive and long when exactly one is negative. Here the negative middle month is what makes the product fall just below the sum. The R values <code>cumprod(1 + r)</code> = <code>1.05 1.029 1.05987</code> confirm each step.</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p>&quot;<code>na.rm = TRUE</code> does not treat the missing month as a zero &mdash; it removes it, so the mean is computed over the three months we actually observed, \((12.4+15.1+14.2)/3=41.7/3=13.9\), not over four months with a gap counted as nothing, which would give \(41.7/4=10.425\).&quot; What must go into the report is the denominator and the assumption: state that the figure is a mean of three observed months, not four, and that using it as if it were a four-month average assumes the missing month would have resembled the others. If the month is missing <em>because</em> the shop was shut, that assumption is plainly false and the honest summary is the total over the months traded, with the closure noted.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y1-introduction-to-data-science" data-subject="programming">
+<script type="application/json">
+{
+  "id": "y1-introduction-to-data-science-l01-quiz",
+  "title": "Confidence check: vectors, types and indexing in R",
+  "questions": [
+    { "type": "mc",
+      "q": "What does R print for \\(\\texttt{typeof(c(1, TRUE, \"a\"))}\\)?",
+      "choices": ["\"list\", because the types differ",
+                  "\"character\", because one character element promotes the whole vector",
+                  "\"double\", because numbers take priority over text",
+                  "It raises an error: an atomic vector cannot mix types"],
+      "answer": 1,
+      "patterns": ["notation-misread", null, "notation-misread", "conditions-ignored"],
+      "explain": "An atomic vector holds one type, and c() resolves a mixture by promoting everything along logical → integer → double → character. A character element is the most general, so the result is c(\"1\", \"TRUE\", \"a\") of type character. It is not a list — a list would need list(), and lists are the subject of lesson 2. It is not double, because there is no way to store \"a\" as a number. And it does not error: R coerces silently, which is exactly why one stray text cell in a spreadsheet column can make an entire numeric column arrive as text." },
+    { "type": "numeric",
+      "q": "With \\(\\texttt{x <- c(4, 9, 16, 25)}\\), what does \\(\\texttt{mean(x[x > 8])}\\) return? Give four decimal places.",
+      "answer": 16.6667, "tolerance": 0.001,
+      "pattern": "conditions-ignored",
+      "explain": "The logical index x > 8 is FALSE TRUE TRUE TRUE, so the subset is 9, 16, 25 and the mean is 50/3 = 16.6667. Two wrong routes to avoid: averaging all four values gives 54/4 = 13.5, which ignores the filter; and counting rather than averaging, sum(x > 8), gives 3. Executed in R, mean(x[x > 8]) prints 16.66667." },
+    { "type": "mc",
+      "q": "\\(\\texttt{revenue <- c(12.4, 15.1, NA, 14.2)}\\). Which expression counts how many values are missing?",
+      "choices": ["\\(\\texttt{sum(revenue == NA)}\\)",
+                  "\\(\\texttt{length(revenue[revenue == NA])}\\)",
+                  "\\(\\texttt{sum(is.na(revenue))}\\)",
+                  "\\(\\texttt{count(NA, revenue)}\\)"],
+      "answer": 2,
+      "patterns": ["conditions-ignored", "conditions-ignored", null, "code-syntax"],
+      "explain": "NA means 'unknown', so any comparison with it is also unknown: revenue == NA returns NA NA NA NA, and sum() of that is NA, not 1. The bracket version fails for the same reason — indexing by a vector of NAs returns NAs rather than selecting anything. is.na() is the predicate built for the job: it returns FALSE FALSE TRUE FALSE, and summing the logical vector counts the TRUEs, giving 1. There is no base function called count() taking those arguments; dplyr::count() exists but tallies rows of a data frame by group." },
+    { "type": "mc",
+      "q": "A colleague writes \\(\\texttt{for (i in 1:length(x))}\\) and it misbehaves when \\(\\texttt{x}\\) is empty. What exactly happens, and what is the fix?",
+      "choices": ["The loop body runs twice, over i = 1 and i = 0, because 1:0 is the descending sequence c(1, 0); use seq_along(x)",
+                  "The loop runs an infinite number of times; add a break condition",
+                  "R raises an error immediately, so nothing further runs; wrap it in tryCatch",
+                  "Nothing happens — 1:0 is empty, so the bug must be elsewhere"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "code-syntax", "notation-misread"],
+      "explain": "The colon operator counts in whichever direction it must, so 1:0 is c(1, 0) — length two, not zero. The loop therefore executes twice over a vector containing nothing, usually surfacing as NAs or a subscript error far from the real cause. seq_along(x) returns the same 1..n for non-empty input and integer(0) for empty input, so the loop correctly does not run. Nothing here is infinite, and no error is raised at the point of the mistake, which is what makes it hard to find." },
+    { "type": "numeric",
+      "q": "Monthly returns are 0.05, -0.02 and 0.03. Compute the total growth over the three months as a decimal, to five decimal places.",
+      "answer": 0.05987, "tolerance": 0.00002,
+      "pattern": "compounding-convention",
+      "explain": "Returns compound: total growth is prod(1 + r) - 1 = 1.05 × 0.98 × 1.03 - 1. Working it through, 1.05 × 0.98 = 1.029 and 1.029 × 1.03 = 1.05987, so the answer is 0.05987. Adding the returns gives 0.06, which is the first-order approximation and is out by 0.00013 here; the gap grows with the size of the returns. R's cumprod(1 + r) prints 1.05 1.029 1.05987, confirming each intermediate step." },
+    { "type": "mc",
+      "q": "Which RStudio pane must never be treated as the record of an analysis?",
+      "choices": ["The Source pane, because scripts can be edited after they are run",
+                  "The Console, because anything typed only there vanishes with the session and cannot be re-run by anyone else",
+                  "The Help pane, because documentation changes between package versions",
+                  "The Plots pane, because plots are regenerated each time"],
+      "answer": 1,
+      "patterns": ["notation-misread", null, "notation-misread", "notation-misread"],
+      "explain": "The console is for experimenting; the script is the analysis. Work done only in the console leaves no trace that another person — or you in a month — can execute, which is precisely the definition of an unreproducible result. The Source pane is the record, and the fact that it can be edited is why it lives under version control. The Help and Plots panes are outputs, not records. The associated habit is to restart R and re-run the whole script regularly, so that a script which appears to work does so because it genuinely re-creates everything it needs." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;R is a vector language: there is no scalar type, so <code>5</code> is a length-one numeric vector and every operator works element by element. That has three consequences I watch for. First, an atomic vector holds exactly one type, and mixing types in <code>c()</code> coerces silently up the chain logical, integer, double, character &mdash; which is how one text cell in a spreadsheet turns a whole numeric column into text. Second, arithmetic on unequal lengths recycles the shorter vector, and it only warns when the lengths do not divide evenly; when they do, you get a full-length wrong answer with no signal, so I assert equal lengths whenever two vectors are meant to be parallel. Third, <code>NA</code> means unknown rather than zero, so it propagates through summaries and cannot be tested with <code>==</code> &mdash; <code>is.na()</code> is the test, and passing <code>na.rm = TRUE</code> quietly changes the denominator, which is a modelling decision that belongs in the write-up. On style, I index by name or by a logical condition rather than by position, because position is a promise about row order that an upstream export will eventually break, and I use <code>seq_along()</code> rather than <code>1:length()</code> because <code>1:0</code> is a two-element descending sequence. And I keep the analysis in a script rather than the console, with the workspace never restored on startup, so that restarting R and re-running from the top is a real test of whether the analysis stands up.&quot;</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://r4ds.hadley.nz/" target="_blank" rel="noopener">R for Data Science (2nd edition)</a> &mdash; free in full; the Workflow chapters cover the script-and-project discipline described above, and are the standard reference for this module's Tidyverse material.</li>
+<li><a href="https://cran.r-project.org/doc/manuals/r-release/R-intro.html" target="_blank" rel="noopener">An Introduction to R</a> &mdash; the official manual; chapter 2 on vectors and chapter 5 on arrays are the authoritative statement of the coercion and recycling rules used here.</li>
+<li><a href="https://adv-r.hadley.nz/vectors-chap.html" target="_blank" rel="noopener">Advanced R, &quot;Vectors&quot;</a> &mdash; free online; the precise account of atomic types, attributes and coercion, worth reading once the basics are comfortable.</li>
+<li><a href="https://posit.co/resources/cheatsheets/" target="_blank" rel="noopener">Posit cheatsheets</a> &mdash; one-page summaries for base R, RStudio, dplyr and ggplot2; the RStudio IDE sheet maps the panes and shortcuts referred to above.</li>
+</ul>
+
+<h2>Related lessons</h2>
+<ul>
+<li><a href="../introduction-to-data-science.html">Module hub</a> &mdash; tidy data, the wrangling verbs, EDA and the reproducibility mini-lessons, plus the Python strand.</li>
+<li><a href="../../foundation-companion/python/lesson-01-numpy-vectorised-finance.html">Python companion, NumPy and vectorisation</a> &mdash; the same ideas in the other language; comparing the two is the fastest way to see what is R and what is data science.</li>
+<li><a href="../probability-and-statistics.html">Probability and Statistics</a> &mdash; the meaning of the summaries computed here.</li>
+<li><a href="../data-structures-and-algorithms.html">Data Structures and Algorithms</a> &mdash; why a vectorised operation is fast and a loop in R is not.</li>
+</ul>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-02-matrices-lists-and-data-frames.html">Matrices, lists and data frames</a>, which takes the vector and builds every container R uses on top of it &mdash; and settles the difference between <code>[</code>, <code>[[</code> and <code>$</code> that trips up almost everyone. The <a href="../introduction-to-data-science.html">module hub</a> holds the topic checklist and the problem sets; then <a href="../../../plan.html">return to your main plan</a> and log the session against the <strong>data science</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y1-introduction-to-data-science-l01">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

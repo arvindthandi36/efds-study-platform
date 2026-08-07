@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic causal effects, distributed lags and the panel link — EFDS Companion</title>
+<meta name="description" content="The distributed-lag model and its dynamic, cumulative and long-run multipliers computed by hand and verified by a counterfactual simulation; the exogeneity conditions under which the coefficients are causal effects; HAC standard errors applied where they actually bite, with a 1,000-replication coverage experiment on the long-run multiplier; autoregressive distributed lags and the algebra connecting them to VARs; and fixed-effects panel regression with leads and lags as the bridge to panel data. Every number computed with numpy.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-2/lesson-08-dynamic-causal-effects-distributed-lags" data-page-title="Dynamic causal effects and distributed lags" data-crumbs="EFDS Year 2|year2.html;Econometrics 2|content/year-2/econometrics-2.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+<!-- authored in integration batch, pending independent verification: lessons 06 and 07
+     of this strand passed independent review (docs/repair/review-econ2-var.md); this page
+     was written in the same integration batch that landed them and has not yet had an
+     independent reviewer. Every Python block below was executed with python3/numpy and the
+     expected-output blocks are verbatim captured stdout (seeds 20260808 and 20260809). -->
+
+<h1>Dynamic causal effects, distributed lags and the panel link</h1>
+
+<div class="badge-row">
+  <span class="badge core">Classification: official EFDS topic</span>
+  <span class="badge">Authored in integration batch &mdash; pending independent verification</span>
+  <span class="badge diff-intermediate">Intermediate</span>
+</div>
+<p><strong>Provenance.</strong> Imperial module <strong>BUSI50009 Econometrics 2</strong>. Official topic slugs served: <code>dynamic-causal-effects</code> (primary; the published Module Content bullet is, verbatim, &quot;Dynamic causal effects (in macroeconomics)&quot;) and <code>time-series-regressions-panel-data</code> (primary for the final section; the published bullet is, verbatim, &quot;Time series regressions, and panels&quot;). The module's published learning outcomes include, verbatim, &quot;Demonstrate a clear understanding of data structures such as panel data and time series&quot; and &quot;Formulate empirical strategies to overcome endogeneity in econometric analysis by taking advantage of the panel structure of the data&quot;; the final section of this lesson is the strand's answer to that second outcome. Those bullets and outcomes are the whole of what is officially stated; the selection and ordering of material is this platform's, drawn from the standard textbook treatment. No lecture schedule, lecturer or past paper is claimed, and none is known. This lesson was authored in the integration batch that landed lessons 6 and 7 and, unlike those two, is <strong>pending independent verification</strong>. The official topic list is quoted from <a href="../../../sources.html">the curriculum record</a>.</p>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you will be able to: write a distributed-lag model and read each coefficient as a dynamic multiplier at a named horizon; distinguish the impact, cumulative and long-run multipliers and compute all three by hand for distributed-lag and autoregressive distributed-lag models; state the exogeneity condition under which the coefficients are causal effects, distinguish it from strict exogeneity, and say what each buys; explain why OLS remains consistent under serially correlated errors here while its standard errors do not, and apply the HAC machinery of <a href="lesson-03-inference-under-dependence.html">lesson 3</a> where it actually bites; obtain correct standard errors for cumulative multipliers by reparameterising the regression rather than by summing standard errors; derive the reduced-form VAR implied by an ADL equation plus a process for \(x\), and reconcile the dynamic multiplier with the impulse response of <a href="lesson-07-structural-var-identification-irf.html">lesson 7</a>; and carry the whole toolkit to panel data: fixed effects with lags estimated by the within transformation, clustered standard errors as the panel analogue of HAC, and a lead of \(x\) as a placebo test of the identifying assumption.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> at level 3 and is where the module's two ancestries finally meet. From <a href="../econometrics-1.html">Econometrics 1</a> it takes the causal question and the discipline of naming the identifying assumption; from lessons 1&ndash;7 here it takes stationarity, HAC inference and the VAR. The distributed-lag regression is the single-equation counterpart of the impulse-response analysis of <a href="lesson-07-structural-var-identification-irf.html">lesson 7</a>, and the final section connects both to the fixed-effects panel machinery of <a href="../econometrics-1/lesson-15-panel-data-fixed-effects.html">Econometrics 1 lesson 15</a>. If the within transformation is hazy, re-read that lesson before the last worked example here.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>&quot;What does a rise in the oil price do to inflation over the following year?&quot; &quot;How long does a change in the exchange rate take to pass through to import prices, and how completely?&quot; &quot;What is the fiscal multiplier at eight quarters?&quot; Each of these is a question about a <em>dynamic causal effect</em>: not one number but a profile of numbers indexed by horizon. The distributed-lag regression is the simplest instrument that answers such questions &mdash; one equation, one assumption, one row of coefficients that <em>are</em> the answer &mdash; and it is the workhorse behind pass-through studies, event studies on macro announcements, and the estimated multiplier profiles that appear in every serious policy document.</p>
+<p>It matters for a second reason: it completes a triangle. Lesson 7 estimated the effect of a shock with a full system and bought identification with a timing assumption inside the covariance matrix. This lesson gets the same kind of object from a single regression, and the price is charged in a different place: the regressor itself must be argued exogenous. Seeing that the two routes answer the same question under different assumptions &mdash; and computing, in the third section of the central example, exactly when they numerically agree &mdash; is what turns two techniques into one understanding. The panel section then shows that adding a cross-section of entities changes the estimator (demean, cluster) but not the logic, which is why the official topic list puts &quot;Time series regressions, and panels&quot; in one bullet.</p>
+<p>Practically, the skills here are among the most used in the room. HAC standard errors on a distributed-lag regression are the default in macro research notes; the reparameterisation trick for cumulative multipliers is the difference between a defensible confidence band on &quot;the total effect&quot; and a wrong one; and the lead-as-placebo habit in panels is the cheapest credibility check in applied economics.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-03-inference-under-dependence.html">Lesson 3: inference under dependence</a> &mdash; the Newey&ndash;West estimator, its bandwidth rule and its logic. This lesson applies that machinery without re-deriving it.</li>
+<li><a href="lesson-04-unit-roots-spurious-cointegration.html">Lesson 4: unit roots and spurious regression</a> &mdash; the stationarity checks that must precede any levels regression, including these.</li>
+<li><a href="lesson-06-multivariate-time-series-var.html">Lesson 6: multivariate time series and VARs</a> &mdash; the VMA representation and propagation through coefficient matrices, which reappear here as multiplier recursions.</li>
+<li><a href="lesson-07-structural-var-identification-irf.html">Lesson 7: structural VARs and identification</a> &mdash; what an identifying assumption is in a system; this lesson states the single-equation version.</li>
+<li><a href="../econometrics-1/lesson-15-panel-data-fixed-effects.html">Econometrics 1 lesson 15: panel data and fixed effects</a> &mdash; the within transformation and clustered standard errors, used verbatim in the final worked example.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-2-l08"></div>
+
+<h2>Intuitive explanation</h2>
+<p>A regression coefficient in cross-section answers &quot;how much higher is \(y\) when \(x\) is one unit higher?&quot;. In time series the honest question is longer: &quot;how much higher is \(y\) <em>today</em>, <em>next quarter</em>, <em>next year</em>, after \(x\) rises by one unit today?&quot; The answer is a sequence, not a number, and the distributed-lag model is simply a regression built to have that sequence as its coefficients: regress \(y_t\) on \(x_t\), \(x_{t-1}\), \(x_{t-2}\), \(\dots\), and the coefficient on \(x_{t-h}\) is the effect of a unit change in \(x\), \(h\) periods later &mdash; the <em>dynamic multiplier</em> at horizon \(h\).</p>
+<p>Three ideas organise everything that follows.</p>
+<p><strong>Which multiplier answers which question.</strong> The coefficient on \(x_t\) is the <em>impact</em> multiplier: the effect within the period. The running sum of the coefficients up to lag \(h\) is the <em>cumulative</em> multiplier: the effect on \(y\) at date \(t+h\) of a <em>permanent</em> unit rise in \(x\) begun at \(t\). The sum of all of them is the <em>long-run</em> multiplier: where \(y\) settles after \(x\) steps up and stays up. Policy questions are almost always cumulative questions (&quot;what does a permanently higher carbon price do to the price level?&quot;), and reporting an impact coefficient as the answer to a cumulative question is the most common substantive error in this material.</p>
+<p><strong>What buys the causal reading.</strong> Nothing about OLS makes those coefficients effects. The requirement is that the error &mdash; everything else that moves \(y_t\) &mdash; is unrelated to the current and past values of \(x\) sitting in the regression. That is an assumption about how the world assigns \(x\), exactly parallel to lesson 7's assumption about timing inside a quarter, and it fails in exactly the ways you would guess: \(x\) responds to \(y\) (a central bank raising the rate because output is booming), or \(x\) is chosen in anticipation of \(y\) (a firm raising prices ahead of expected demand). The great applied successes of this method use regressors nature or institutions plausibly assign from outside &mdash; weather hitting a crop, oil-supply disruptions, high-frequency policy surprises &mdash; and the great failures use whatever was on hand.</p>
+<p><strong>Where the dependence bites.</strong> Serial correlation in the error does <em>not</em> bias these coefficients &mdash; that battle was fought in <a href="lesson-03-inference-under-dependence.html">lesson 3</a>, and the conclusion (the coefficient survives; the precision claim does not) applies verbatim. What is genuinely new here is <em>where</em> the standard-error damage lands. Including the neighbouring lags of \(x\) partly protects each individual coefficient, because what is left of \(x_t\) after its own lags are controlled for is close to fresh news, and fresh news is serially uncorrelated. But the long-run multiplier &mdash; the sum &mdash; leans on the <em>level</em> of \(x\), which is persistent, and its conventional standard error can be badly too small while the individual ones look fine. The second worked example measures this exactly, and it is the single most examinable surprise in the lesson.</p>
+<p>One more piece of intuition for the bridge to panels. A panel is many short time series that share dynamics but differ in level. Demeaning each entity removes the level differences (the fixed effects), after which the regression on lags is the same distributed-lag machine, run on many parallel copies. The extra copies buy what a single macro series never has &mdash; replication &mdash; and they bring one new obligation: the errors within an entity are correlated over time, so standard errors must be clustered by entity, which is HAC's panel cousin.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Distributed-lag model, DL(\(q\)).</strong></p>
+$$y_t=\alpha+\delta_0 x_t+\delta_1 x_{t-1}+\dots+\delta_q x_{t-q}+u_t .$$
+<p>\(\delta_h\) is the <em>dynamic multiplier</em> at horizon \(h\): the causal effect on \(y_{t+h}\) of a one-unit change in \(x_t\) that is not repeated, holding the rest of the path of \(x\) fixed. The <em>cumulative multiplier</em> at horizon \(h\) is \(C_h=\sum_{j=0}^{h}\delta_j\): the effect on \(y_{t+h}\) of a permanent unit rise in \(x\) begun at date \(t\). \(C_q\) is the <em>long-run multiplier</em>.</p>
+<p><strong>Exogeneity (the identifying assumption).</strong></p>
+$$E\!\left[u_t\mid x_t,x_{t-1},x_{t-2},\dots\right]=0 .$$
+<p>Under this condition &mdash; the error is mean independent of the current and entire past of \(x\) &mdash; OLS estimates the \(\delta_h\) consistently and they are dynamic causal effects. <em>Strict exogeneity</em> strengthens the conditioning set to include future \(x\): \(E[u_t\mid \dots,x_{t+1},x_t,x_{t-1},\dots]=0\). Strict exogeneity additionally rules out <em>feedback</em> from \(y\) to later \(x\); it is what a lead-of-\(x\) placebo tests, and it fails for essentially every policy variable, because policy responds to outcomes.</p>
+<p><strong>Autoregressive distributed lag, ADL(\(p\),\(q\)).</strong> Adding lags of \(y\),</p>
+$$y_t=c+\varphi_1 y_{t-1}+\dots+\varphi_p y_{t-p}+\theta_0 x_t+\dots+\theta_q x_{t-q}+u_t ,$$
+<p>is a parsimonious way to let the multipliers run to infinite horizon: substituting the equation into itself shows an ADL is an infinite distributed lag whose tail decays like the AR part. For the ADL(1,1) the multipliers are</p>
+$$m_0=\theta_0,\qquad m_1=\varphi_1\theta_0+\theta_1,\qquad m_h=\varphi_1\,m_{h-1}\ (h\ge2),\qquad
+C_\infty=\frac{\theta_0+\theta_1}{1-\varphi_1},$$
+<p>the last requiring \(|\varphi_1|&lt;1\). (Derivation: \(\partial y_t/\partial x_t=\theta_0\); \(\partial y_{t+1}/\partial x_t=\varphi_1\theta_0+\theta_1\), one route through the lagged \(y\) and one through the lagged \(x\); thereafter only the \(y\) route remains. The sum is \(\theta_0+(\varphi_1\theta_0+\theta_1)/(1-\varphi_1)=(\theta_0+\theta_1)/(1-\varphi_1)\).)</p>
+<p><strong>Inference.</strong> With exogeneity but serially correlated \(u_t\), OLS is consistent and its conventional standard errors are wrong; use the Newey&ndash;West HAC estimator of <a href="lesson-03-inference-under-dependence.html">lesson 3</a> with its bandwidth rule \(L=\lfloor 4(T/100)^{2/9}\rfloor\). For cumulative multipliers, reparameterise: regressing \(y_t\) on \(\Delta x_t,\Delta x_{t-1},\dots,\Delta x_{t-q+1},x_{t-q}\) yields coefficients that <em>are</em> \(C_0,C_1,\dots,C_q\) (identical residuals, identical fit), so their standard errors print directly.</p>
+<p><strong>Panel distributed lag with fixed effects.</strong> For entities \(i=1,\dots,N\),</p>
+$$y_{it}=\alpha_i+\delta_0 x_{it}+\delta_1 x_{i,t-1}+\dots+\delta_q x_{i,t-q}+u_{it},$$
+<p>estimated by the within transformation (demean every variable by its entity mean) exactly as in <a href="../econometrics-1/lesson-15-panel-data-fixed-effects.html">Econometrics 1 lesson 15</a>. Standard errors are clustered by entity, which permits arbitrary serial correlation of \(u_{it}\) within an entity &mdash; the panel analogue of HAC. A lead \(x_{i,t+1}\) added to the regression has population coefficient zero under strict exogeneity, so its estimate is a placebo test. Nickell bias concerns models with a lagged <em>dependent</em> variable at small \(T\); a distributed lag in \(x\) alone does not raise it.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p><strong>Is the question a profile over horizons?</strong> If the sentence is &quot;the effect of \(x\) on \(y\) after \(h\) periods&quot;, this lesson's machinery applies. If it is &quot;what will \(y\) be next quarter&quot;, that is forecasting (<a href="lesson-05-forecasting-evaluation.html">lesson 5</a>), and exogeneity is not required for it.</p>
+<p><strong>Is a permanent or a temporary change being contemplated?</strong> Temporary change &rarr; dynamic multipliers. Permanent change &rarr; cumulative multipliers. Say which before estimating, because the headline number differs by a factor of two in the central example below.</p>
+<p><strong>One equation or a system?</strong> If \(x\) can be argued exogenous &mdash; assigned by nature, institutions or a credibly identified surprise series &mdash; the single-equation regression is simpler, more transparent and easier to defend than a VAR. If \(x\) responds to \(y\) within the period or through feedback, no distributed-lag regression rescues it: you are in lesson 7's world and must buy identification there (ordering, long-run restriction, external instrument). The choice of tool is a choice of which assumption you would rather defend.</p>
+<p><strong>Is there a cross-section available?</strong> If the same relationship plays out across many entities &mdash; countries, firms, regions &mdash; the panel version buys replication and absorbs permanent entity differences with fixed effects. The cost is the panel obligations: within transformation, clustered standard errors, and honesty about whether the effect is plausibly common across entities.</p>
+<p><strong>Are the series stationary?</strong> The multiplier algebra assumes it. For \(I(1)\) variables, run the regression in differences and cumulate the reported responses when a level answer is wanted &mdash; the same discipline as lesson 7's cumulated impulse responses &mdash; or establish cointegration and work in the error-correction form of <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a>.</p>
+
+<h2>Formula / method &mdash; estimating a dynamic causal effect</h2>
+<div class="box method">
+<ol>
+<li><strong>Write the causal question with its horizon</strong>, and decide whether it is about a temporary or a permanent change in \(x\). This fixes whether dynamic or cumulative multipliers are the deliverable.</li>
+<li><strong>State the exogeneity claim as one falsifiable sentence about the world</strong> &mdash; &quot;quarterly rainfall is not chosen in response to, or in anticipation of, coffee prices&quot; &mdash; exactly as lesson 7 demanded for its ordering. If you cannot write the sentence, stop and go to the system methods.</li>
+<li><strong>Establish stationarity</strong> of \(y\) and \(x\) by the routine of lesson 4; difference or transform first, and record what the multipliers then refer to.</li>
+<li><strong>Choose the lag length generously and on a common sample</strong> (the discipline of lesson 6 applies to any lag selection): information criteria on identical dates, then report sensitivity of the multipliers to \(q\pm2\). Truncating too early pushes real effects into the error and biases the remaining coefficients.</li>
+<li><strong>Estimate by OLS; report HAC standard errors</strong> with the lesson-3 bandwidth rule. Do not model the error as AR(1) and quasi-difference (the old Cochrane&ndash;Orcutt habit) unless \(x\) is strictly exogenous &mdash; under exogeneity alone that transformation is inconsistent, which is exactly why the modern default is OLS + HAC.</li>
+<li><strong>Report cumulative multipliers from the reparameterised regression</strong> (\(\Delta x\) blocks plus the terminal level), never by summing standard errors.</li>
+<li><strong>If an ADL is used, convert to multipliers by the recursion</strong> and check \(|\varphi|&lt;1\) before quoting any long-run number: the long-run formula divides by \(1-\varphi\) and is meaningless outside stability.</li>
+<li><strong>Where feedback is conceivable, run the lead placebo</strong>: add \(x_{t+1}\) (or \(x_{i,t+1}\)) and require its coefficient to be indistinguishable from zero.</li>
+<li><strong>In panels: within transformation, clustered standard errors, and the same placebo.</strong> Report the number of entities beside every clustered standard error; clustering is asymptotic in \(N\).</li>
+<li><strong>Attach the assumption to the answer.</strong> A multiplier profile without its exogeneity sentence is not a result, for exactly the reason an impulse response without its ordering is not.</li>
+</ol>
+</div>
+
+<h2>Central worked example &mdash; an ADL(1,1) by hand</h2>
+<p>Take the model</p>
+$$y_t=1+0.5\,y_{t-1}+0.4\,x_t+0.3\,x_{t-1}+u_t .$$
+<p><strong>Step 1 &mdash; the multipliers by recursion.</strong> The impact multiplier is \(m_0=\theta_0=0.4\). At \(h=1\) a unit change in \(x_t\) acts through two routes: it sits in \(x_{t-1}\) with coefficient \(0.3\), and yesterday's response \(m_0\) carries forward through \(y_{t-1}\) with coefficient \(0.5\). So \(m_1=0.5\times0.4+0.3=0.50\). From \(h=2\) only the \(y\) route remains: \(m_2=0.5\times0.50=0.25\), \(m_3=0.125\), halving each period at the AR coefficient.</p>
+<p><strong>Step 2 &mdash; cumulative and long-run.</strong> The cumulative multipliers are the running sums \(0.4,\ 0.9,\ 1.15,\ 1.275,\dots\) and the long-run multiplier is</p>
+$$C_\infty=\frac{\theta_0+\theta_1}{1-\varphi}=\frac{0.4+0.3}{1-0.5}=\frac{0.7}{0.5}=1.4 .$$
+<p>Read the two headline numbers side by side: a <em>temporary</em> unit rise in \(x\) moves \(y\) by at most \(0.5\) (at \(h=1\)); a <em>permanent</em> unit rise moves \(y\) by \(1.4\) in the long run &mdash; nearly three times as much, because the permanent change keeps feeding the \(y_{t-1}\) loop. Quoting one when the question asked the other is off by a factor this large.</p>
+<pre><code>import numpy as np
+np.set_printoptions(precision=6, suppress=True)
+
+phi, th0, th1 = 0.5, 0.4, 0.3
+
+H = 8
+mult = np.empty(H + 1)
+mult[0] = th0
+mult[1] = phi * th0 + th1
+for h in range(2, H + 1):
+    mult[h] = phi * mult[h - 1]
+cum = np.cumsum(mult)
+
+print(" h   dynamic multiplier   cumulative multiplier")
+for h in range(H + 1):
+    print(f"{h:2d}   {mult[h]:18.6f}   {cum[h]:21.6f}")
+print("long-run multiplier (th0+th1)/(1-phi) = %.6f" % ((th0 + th1) / (1 - phi)))</code></pre>
+<pre class="expected-output"> h   dynamic multiplier   cumulative multiplier
+ 0             0.400000                0.400000
+ 1             0.500000                0.900000
+ 2             0.250000                1.150000
+ 3             0.125000                1.275000
+ 4             0.062500                1.337500
+ 5             0.031250                1.368750
+ 6             0.015625                1.384375
+ 7             0.007812                1.392187
+ 8             0.003906                1.396094
+long-run multiplier (th0+th1)/(1-phi) = 1.400000</pre>
+<p><strong>Step 3 &mdash; the multiplier is a counterfactual, and the code can run the counterfactual.</strong> Simulate the model twice with <em>identical</em> shocks, once with \(x\) as drawn and once with a one-unit impulse added to \(x_0\) only. The difference between the two \(y\) paths is the dynamic-multiplier sequence exactly, shock by shock, because the model is linear and everything else cancels. This is what &quot;holding all else fixed&quot; means, made executable.</p>
+<pre><code>rng = np.random.default_rng(20260808)
+T = 12
+u = 0.5 * rng.standard_normal(T)
+x_base = rng.standard_normal(T)
+x_pert = x_base.copy()
+x_pert[0] += 1.0                      # a one-unit impulse to x at t=0, nothing else changed
+
+def adl_path(x, u, phi=0.5, th0=0.4, th1=0.3, c=1.0):
+    y = np.empty(len(x)); ylag = xlag = 0.0
+    for t in range(len(x)):
+        y[t] = c + phi * ylag + th0 * x[t] + th1 * xlag + u[t]
+        ylag, xlag = y[t], x[t]
+    return y
+
+diff = adl_path(x_pert, u) - adl_path(x_base, u)
+print("path difference caused by the impulse:", np.round(diff[:6], 6))
+print("dynamic multipliers h=0..5:           ", np.round(mult[:6], 6))
+print("identical over h=0..8:", np.allclose(diff[:9], mult))</code></pre>
+<pre class="expected-output">path difference caused by the impulse: [0.4     0.5     0.25    0.125   0.0625  0.03125]
+dynamic multipliers h=0..5:            [0.4     0.5     0.25    0.125   0.0625  0.03125]
+identical over h=0..8: True</pre>
+
+<h3>From distributed lags to VARs</h3>
+<p>Now close the loop with <a href="lesson-06-multivariate-time-series-var.html">lesson 6</a>. Suppose \(x\) itself follows an AR(1), \(x_t=0.7x_{t-1}+v_t\), with \(v\) unrelated to \(u\) at all dates. Substitute it into the ADL: \(y_t=c+0.5y_{t-1}+0.4(0.7x_{t-1}+v_t)+0.3x_{t-1}+u_t\), so the pair \((y_t,x_t)\) obeys a reduced-form VAR(1),</p>
+$$\begin{pmatrix}y_t\\x_t\end{pmatrix}=\mathbf{c}+\begin{pmatrix}0.5&0.58\\0&0.7\end{pmatrix}\begin{pmatrix}y_{t-1}\\x_{t-1}\end{pmatrix}+\mathbf{e}_t,\qquad
+\mathbf{e}_t=\begin{pmatrix}u_t+0.4v_t\\v_t\end{pmatrix},$$
+<p>with \(a_{12}=\theta_0\rho+\theta_1=0.4\times0.7+0.3=0.58\). Two things are worth staring at. The reduced-form innovations are <em>correlated</em> (\(\operatorname{Cov}(e_{1t},e_{2t})=0.4\sigma_v^{2}\)) even though the structural disturbances \(u\) and \(v\) are not &mdash; this is lesson 7's identification problem arising from an equation you can see, and here the correct identification really is the Cholesky ordering with \(x\) first, because in this model \(x_t\) genuinely does not respond to \(y\) within the period. And the VAR's impulse response to a \(v\) shock is <em>not</em> the multiplier sequence: the impulse response lets \(x\) keep propagating along its own AR(1), while the dynamic multiplier holds the future path of \(x\) fixed. The response is the convolution of the two.</p>
+<pre><code>A_var = np.array([[0.5, 0.58],
+                  [0.0, 0.70]])
+bvec  = np.array([0.4, 1.0])          # impact of a unit v shock on (y, x)
+resp, state = [bvec[0]], bvec
+for h in range(1, 4):
+    state = A_var @ state
+    resp.append(state[0])
+print("response of y to a unit v shock, x free to propagate:", np.round(resp, 4))
+print("multiplier path holding future x fixed:              ", np.round(mult[:4], 4))</code></pre>
+<pre class="expected-output">response of y to a unit v shock, x free to propagate: [0.4    0.78   0.796  0.6822]
+multiplier path holding future x fixed:               [0.4   0.5   0.25  0.125]</pre>
+<p>At \(h=1\) the impulse response is \(0.78=m_1\times1+m_0\times0.7\): the multiplier response to the original unit of \(x\), plus the impact response to the \(0.7\) of \(x\) that the AR(1) carries into the next period. Both objects are correct; they answer different questions. &quot;What does a one-off surprise in \(x\) do, given how \(x\) behaves?&quot; is the impulse response. &quot;What would a unit change in \(x\) do if the rest of its path were unchanged?&quot; is the multiplier. State which one the client asked for.</p>
+
+<h2>Second worked example &mdash; estimation, HAC and the static-regression trap</h2>
+<p>The hand example assumed the coefficients. This one generates 500 usable observations from a pure distributed-lag process with an autocorrelated regressor and autocorrelated errors, and recovers the multipliers &mdash; so that estimator behaviour can be judged against a known truth. The design: \(x_t=0.7x_{t-1}+\text{noise}\), \(u_t=0.5u_{t-1}+\text{noise}\), independent of each other at all dates (so exogeneity holds by construction), and</p>
+$$y_t=2+0.8\,x_t+0.5\,x_{t-1}+0.3\,x_{t-2}+u_t ,$$
+<p>giving true multipliers \((0.8,\ 0.5,\ 0.3)\) and a true long-run multiplier of \(1.6\). Every printed figure below is the output of the code shown, seed 20260808.</p>
+<pre><code>rng = np.random.default_rng(20260808)
+T, burn = 500, 100
+n_all = T + burn
+x = np.zeros(n_all); u = np.zeros(n_all)
+for t in range(1, n_all):
+    x[t] = 0.7 * x[t - 1] + rng.standard_normal()
+    u[t] = 0.5 * u[t - 1] + rng.standard_normal()
+y = np.zeros(n_all)
+for t in range(2, n_all):
+    y[t] = 2.0 + 0.8 * x[t] + 0.5 * x[t - 1] + 0.3 * x[t - 2] + u[t]
+x, y = x[burn:], y[burn:]
+
+X  = np.column_stack([np.ones(T - 2), x[2:], x[1:-1], x[:-2]])
+yd = y[2:]
+b, *_ = np.linalg.lstsq(X, yd, rcond=None)
+e  = yd - X @ b
+se_ols = np.sqrt(np.diag(np.linalg.inv(X.T @ X)) * (e @ e) / (len(yd) - X.shape[1]))
+
+def hac_se(X, e, L):
+    """Newey-West standard errors with Bartlett weights, as built in lesson 3."""
+    XtXi = np.linalg.inv(X.T @ X)
+    S = (X * e[:, None]).T @ (X * e[:, None])
+    for l in range(1, L + 1):
+        G = (X[l:] * e[l:, None]).T @ (X[:-l] * e[:-l, None])
+        S = S + (1 - l / (L + 1)) * (G + G.T)
+    return np.sqrt(np.diag(XtXi @ S @ XtXi))
+
+L = int(4 * (len(yd) / 100) ** (2 / 9))
+se_hac = hac_se(X, e, L)
+
+print("rule-of-thumb bandwidth L =", L)
+print("             true   estimate   OLS s.e.   HAC s.e.   HAC/OLS")
+for nm, bt, i in (("const", 2.0, 0), ("x_t  ", 0.8, 1), ("x_t-1", 0.5, 2), ("x_t-2", 0.3, 3)):
+    print("  %s  %6.2f   %8.4f   %8.4f   %8.4f   %6.2f"
+          % (nm, bt, b[i], se_ols[i], se_hac[i], se_hac[i] / se_ols[i]))
+print("long-run multiplier: true 1.60, estimated %.4f" % b[1:].sum())</code></pre>
+<pre class="expected-output">rule-of-thumb bandwidth L = 5
+             true   estimate   OLS s.e.   HAC s.e.   HAC/OLS
+  const    2.00     2.1123     0.0521     0.0767     1.47
+  x_t      0.80     0.7939     0.0537     0.0571     1.06
+  x_t-1    0.50     0.4787     0.0640     0.0514     0.80
+  x_t-2    0.30     0.2591     0.0537     0.0516     0.96
+long-run multiplier: true 1.60, estimated 1.5317</pre>
+<p>The estimates land close to the truth, as exogeneity promises. Now read the HAC column honestly, because it does something more interesting than the folklore (&quot;HAC always inflates&quot;) predicts. For the three slope coefficients the correction is small &mdash; ratios \(1.06\), \(0.80\), \(0.96\). The reason is structural: what identifies the coefficient on \(x_t\) is the part of \(x_t\) left after its own lags are partialled out, and for an AR(1) regressor that residue is essentially the fresh innovation &mdash; nearly white. Lesson 3's inflation factor \(1+2\sum\rho^{x}_j\rho^{u}_j\) is close to one when \(\rho^{x}_j\approx0\), whatever the errors do. The intercept has no such protection (its &quot;partialled regressor&quot; is the constant, so its score is \(u_t\) itself, autocorrelated at \(0.5\)) and shows the ratio \(1.47\). None of this could have been assumed in advance, which is exactly why the HAC column is computed rather than guessed at.</p>
+
+<h3>The trap: the static regression</h3>
+<p>What happens if the lags are simply omitted &mdash; the regression a hurried analyst actually runs?</p>
+<pre><code>Xs = np.column_stack([np.ones(T), x])
+bs, *_ = np.linalg.lstsq(Xs, y, rcond=None)
+print("static regression of y_t on x_t alone: slope %.4f" % bs[1])
+print("probability-limit arithmetic: 0.8 + 0.5(0.7) + 0.3(0.49) = %.4f"
+      % (0.8 + 0.5 * 0.7 + 0.3 * 0.49))
+print("impact multiplier 0.8, long-run multiplier 1.6: the static slope is neither")</code></pre>
+<pre class="expected-output">static regression of y_t on x_t alone: slope 1.2539
+probability-limit arithmetic: 0.8 + 0.5(0.7) + 0.3(0.49) = 1.2970
+impact multiplier 0.8, long-run multiplier 1.6: the static slope is neither</pre>
+<p>The static slope converges to \(\sum_h\delta_h\rho^{h}=0.8+0.5(0.7)+0.3(0.7^{2})=1.2970\) &mdash; each omitted lag leaks into the included regressor in proportion to the autocorrelation of \(x\) &mdash; and the sample estimate \(1.2539\) sits within one standard error of that limit. The number is not the impact effect (\(0.8\)), not the long-run effect (\(1.6\)), and not an estimate of anything a policymaker asked: it is a correlation-weighted blend of the multipliers whose weights depend on the persistence of \(x\), not on the question. It is also not a small-sample problem &mdash; more data pins the wrong number down more precisely. This is dynamic omitted-variable bias, and it is the single-equation cousin of lesson 6's warning about leaving variables out of a system.</p>
+
+<h3>Cumulative multipliers with standard errors that are actually right</h3>
+<p>The long-run multiplier is the sum \(\hat\delta_0+\hat\delta_1+\hat\delta_2\). Its standard error is not the sum of the three standard errors (the estimates covary), and the clean route is the reparameterisation from the definitions box: regress on \(\Delta x_t\), \(\Delta x_{t-1}\) and the level \(x_{t-2}\). The fit and residuals are identical &mdash; it is the same regression in different coordinates &mdash; but the coefficients are now the cumulative multipliers themselves.</p>
+<pre><code>Xc = np.column_stack([np.ones(T - 2), x[2:] - x[1:-1], x[1:-1] - x[:-2], x[:-2]])
+bc, *_ = np.linalg.lstsq(Xc, yd, rcond=None)
+ec = yd - Xc @ bc
+print("same residuals as the level form:", np.allclose(e, ec))
+se_c_ols = np.sqrt(np.diag(np.linalg.inv(Xc.T @ Xc)) * (ec @ ec) / (len(yd) - Xc.shape[1]))
+se_c_hac = hac_se(Xc, ec, L)
+print("                     estimate   OLS s.e.   HAC s.e.   HAC/OLS")
+labs = ("const           ", "impact (h=0)    ", "cumulative h&lt;=1 ", "long-run        ")
+for i in range(4):
+    print("  %s %9.4f   %8.4f   %8.4f   %6.2f"
+          % (labs[i], bc[i], se_c_ols[i], se_c_hac[i], se_c_hac[i] / se_c_ols[i]))</code></pre>
+<pre class="expected-output">same residuals as the level form: True
+                     estimate   OLS s.e.   HAC s.e.   HAC/OLS
+  const               2.1123     0.0521     0.0767     1.47
+  impact (h=0)        0.7939     0.0537     0.0571     1.06
+  cumulative h&lt;=1     1.2726     0.0568     0.0738     1.30
+  long-run            1.5317     0.0451     0.0674     1.49</pre>
+<p>Here is where the serial correlation actually bites. The long-run multiplier's regressor in the reparameterised form is the <em>level</em> \(x_{t-2}\) &mdash; persistent at \(0.7\) &mdash; so its score inherits the full product of the two autocorrelations, and the conventional standard error is too small by half (\(0.0451\) against \(0.0674\), ratio \(1.49\)). The individual multipliers looked safe; the headline number was not. To confirm that the HAC figure is the honest one and not merely the larger one, a coverage experiment: 1,000 fresh replications of the whole design, a nominal 95% interval for the long-run multiplier from each standard error, and a count of how often each interval contains the truth.</p>
+<pre><code>def one_rep(rng):
+    x = np.zeros(600); u = np.zeros(600); y = np.zeros(600)
+    for t in range(1, 600):
+        x[t] = 0.7 * x[t - 1] + rng.standard_normal()
+        u[t] = 0.5 * u[t - 1] + rng.standard_normal()
+    for t in range(2, 600):
+        y[t] = 2.0 + 0.8 * x[t] + 0.5 * x[t - 1] + 0.3 * x[t - 2] + u[t]
+    x, y = x[100:], y[100:]
+    Xc = np.column_stack([np.ones(498), x[2:] - x[1:-1], x[1:-1] - x[:-2], x[:-2]])
+    yd = y[2:]
+    bc, *_ = np.linalg.lstsq(Xc, yd, rcond=None)
+    ec = yd - Xc @ bc
+    so = np.sqrt(np.diag(np.linalg.inv(Xc.T @ Xc)) * (ec @ ec) / (498 - 4))
+    return bc[3], so[3], hac_se(Xc, ec, 5)[3]
+
+rng_mc = np.random.default_rng(1)
+res = np.array([one_rep(rng_mc) for _ in range(1000)])
+cover_ols = np.mean(np.abs(res[:, 0] - 1.6) &lt;= 1.96 * res[:, 1])
+cover_hac = np.mean(np.abs(res[:, 0] - 1.6) &lt;= 1.96 * res[:, 2])
+print("1000 replications, 500 observations kept, true long-run multiplier 1.6")
+print("s.d. of the 1000 estimates :  %.4f" % res[:, 0].std())
+print("mean OLS s.e.              :  %.4f" % res[:, 1].mean())
+print("mean HAC s.e.              :  %.4f" % res[:, 2].mean())
+print("coverage of nominal 95%% CI :  OLS %.3f   HAC %.3f" % (cover_ols, cover_hac))</code></pre>
+<pre class="expected-output">1000 replications, 500 observations kept, true long-run multiplier 1.6
+s.d. of the 1000 estimates :  0.0646
+mean OLS s.e.              :  0.0434
+mean HAC s.e.              :  0.0602
+coverage of nominal 95% CI :  OLS 0.816   HAC 0.929</pre>
+<p>The true sampling standard deviation of the long-run estimate is \(0.0646\); the conventional standard error averages \(0.0434\) &mdash; a third too small &mdash; and its &quot;95%&quot; interval covers the truth 81.6% of the time. HAC's averages \(0.0602\) and covers 92.9%: not perfect (the bandwidth truncates real covariance, lesson 3's known cost), but honest. The professional summary: <em>in a distributed-lag regression the conventional standard errors fail worst exactly on the quantity most likely to be quoted.</em></p>
+
+<h2>Third worked example &mdash; the bridge to panel data</h2>
+<p>Now the same distributed-lag question with a cross-section attached: \(N=60\) entities observed for 34 periods, a stylised &quot;many small economies&quot; design (seed 20260809). Each entity has a permanent level \(\alpha_i\) &mdash; and, crucially, entities with high \(\alpha_i\) also run persistently high \(x\), so the fixed effect is <em>correlated with the regressor</em>: exactly the situation <a href="../econometrics-1/lesson-15-panel-data-fixed-effects.html">Econometrics 1 lesson 15</a> exists for. The dynamics are a DL(2) with true multipliers \((0.6,\ 0.3,\ 0.1)\), long-run \(1.0\), and errors autocorrelated within each entity at \(0.6\). Three estimators are run: pooled OLS with lags (ignoring the fixed effects), the within estimator, and the within estimator with a lead of \(x\) added as a placebo.</p>
+<pre><code>rng = np.random.default_rng(20260809)
+N, Tp = 60, 34
+alpha = rng.standard_normal(N)
+w = np.zeros((N, Tp)); eps = np.zeros((N, Tp))
+for t in range(1, Tp):
+    w[:, t]   = 0.6 * w[:, t - 1] + 0.8 * rng.standard_normal(N)
+    eps[:, t] = 0.6 * eps[:, t - 1] + 0.5 * rng.standard_normal(N)
+x = 0.5 * alpha[:, None] + w              # x is correlated with the entity effect
+y = np.zeros((N, Tp))
+y[:, 2:] = 2.0 + alpha[:, None] + 0.6 * x[:, 2:] + 0.3 * x[:, 1:-1] + 0.1 * x[:, :-2] + eps[:, 2:]
+
+Yp   = y[:, 2:Tp - 1]                     # keep the last column for the lead
+R    = [x[:, 2:Tp - 1], x[:, 1:Tp - 2], x[:, 0:Tp - 3]]   # x_t, x_{t-1}, x_{t-2}
+lead = x[:, 3:Tp]
+
+def flat(M): return M.reshape(-1)
+def within(M): return M - M.mean(axis=1, keepdims=True)
+
+Xp = np.column_stack([np.ones(Yp.size)] + [flat(M) for M in R])
+bp, *_ = np.linalg.lstsq(Xp, flat(Yp), rcond=None)
+Xw = np.column_stack([flat(within(M)) for M in R])
+bw, *_ = np.linalg.lstsq(Xw, flat(within(Yp)), rcond=None)
+Xl = np.column_stack([flat(within(M)) for M in R + [lead]])
+bl, *_ = np.linalg.lstsq(Xl, flat(within(Yp)), rcond=None)
+
+print("              true   pooled OLS   within (FE)   FE + lead")
+names = ("x_t  ", "x_t-1", "x_t-2")
+truth = (0.6, 0.3, 0.1)
+for i in range(3):
+    print("  %s     %4.2f   %10.4f   %11.4f   %9.4f"
+          % (names[i], truth[i], bp[i + 1], bw[i], bl[i]))
+print("  lead x_t+1   0.00                                %9.4f" % bl[3])
+print("long-run: true 1.00, pooled %.4f, within %.4f" % (bp[1:].sum(), bw.sum()))</code></pre>
+<pre class="expected-output">              true   pooled OLS   within (FE)   FE + lead
+  x_t       0.60       0.8454        0.5961      0.6016
+  x_t-1     0.30       0.4118        0.3001      0.2999
+  x_t-2     0.10       0.3854        0.0898      0.0895
+  lead x_t+1   0.00                                  -0.0098
+long-run: true 1.00, pooled 1.6425, within 0.9860</pre>
+<p>Three readings. Pooled OLS is badly biased upward on every lag &mdash; long-run \(1.64\) against a truth of \(1.00\) &mdash; because the entity effect sits in the error and is correlated with every \(x_{i,t-h}\); this is classic omitted-heterogeneity bias, and no amount of data cures it. The within estimator, which wipes out \(\alpha_i\) by demeaning, recovers \((0.596,\ 0.300,\ 0.090)\) and a long-run of \(0.986\). And the lead placebo comes back at \(-0.0098\), indistinguishable from zero &mdash; as it must here, because the design has no feedback from \(y\) to future \(x\). In field data a significant lead is the single most informative red flag this toolkit produces: it says tomorrow's \(x\) already knows about today's \(y\), and the exogeneity sentence of step 2 is false.</p>
+<p>Standard errors carry over the same way. Within an entity the errors are serially correlated, so entity-level clustering &mdash; which permits <em>arbitrary</em> within-entity correlation, no bandwidth required &mdash; plays HAC's role. And the lesson of the previous example repeats in miniature: the correction is modest on the impact coefficient and largest on the long-run multiplier, for the same partialling reason. The reparameterised within regression makes that visible directly.</p>
+<pre><code>D  = [R[0] - R[1], R[1] - R[2], R[2]]     # delta x_t, delta x_{t-1}, level x_{t-2}
+Xd = np.column_stack([flat(within(M)) for M in D])
+bd, *_ = np.linalg.lstsq(Xd, flat(within(Yp)), rcond=None)
+ed = flat(within(Yp)) - Xd @ bd
+XtXid  = np.linalg.inv(Xd.T @ Xd)
+se_iid = np.sqrt(np.diag(XtXid) * (ed @ ed) / (len(ed) - Xd.shape[1] - N))
+Tobs = Yp.shape[1]
+meat = np.zeros((3, 3))
+for i in range(N):
+    g = Xd[i * Tobs:(i + 1) * Tobs].T @ ed[i * Tobs:(i + 1) * Tobs]
+    meat += np.outer(g, g)
+se_cl = np.sqrt(np.diag(XtXid @ meat @ XtXid))
+labs = ("impact (h=0)   ", "cumulative h&lt;=1", "long-run       ")
+print("                    estimate   iid s.e.   clustered s.e.   ratio")
+for i in range(3):
+    print("  %s  %8.4f   %8.4f   %14.4f   %5.2f"
+          % (labs[i], bd[i], se_iid[i], se_cl[i], se_cl[i] / se_iid[i]))</code></pre>
+<pre class="expected-output">                    estimate   iid s.e.   clustered s.e.   ratio
+  impact (h=0)       0.5961     0.0170           0.0161    0.95
+  cumulative h&lt;=1    0.8962     0.0185           0.0264    1.42
+  long-run           0.9860     0.0183           0.0329    1.80</pre>
+<p>The clustered standard error on the long-run multiplier is \(1.80\) times the iid one; on the impact multiplier the two agree. An analyst who reported iid standard errors would quote the long-run effect as \(0.986\pm0.036\) at 95% when the defensible band is \(0.986\pm0.064\) &mdash; the same failure, in the same place, as the time-series example, which is precisely the point of the bullet &quot;Time series regressions, and panels&quot;: the panel does not change where the danger lives, it changes the tool (cluster by entity) that handles it.</p>
+
+<h2>A debugging task</h2>
+<p>The routine below is meant to report cumulative dynamic multipliers with 95% bands from an estimated DL(4). <code>fit_dl</code> is assumed correct: it returns the OLS coefficients (intercept first) and their HAC standard errors. The bands it prints are wrong, and in field data they would be wrong by a lot. Identify the fault, state the direction of the error, and give two distinct repairs.</p>
+<pre><code>b, se = fit_dl(y, x, q=4)                # coefficients [const, d0..d4], HAC s.e.s
+cum    = np.cumsum(b[1:])
+cum_se = np.cumsum(se[1:])               # &lt;-- something is wrong here
+for h in range(5):
+    print(f"h={h}: cumulative multiplier {cum[h]:.4f} +/- {1.96 * cum_se[h]:.4f}")</code></pre>
+<details class="solution"><summary>Model answer</summary>
+<p><strong>The fault.</strong> Standard errors do not add. The variance of a sum is \(\operatorname{Var}(\hat\delta_0+\dots+\hat\delta_h)=\sum_j\operatorname{Var}(\hat\delta_j)+2\sum_{j&lt;k}\operatorname{Cov}(\hat\delta_j,\hat\delta_k)\), and <code>np.cumsum(se[1:])</code> computes \(\sum_j\operatorname{se}(\hat\delta_j)\), which corresponds to no variance formula at all &mdash; it is not even the no-covariance answer, which would be \(\sqrt{\sum_j\operatorname{se}^2}\).</p>
+<p><strong>The direction.</strong> The printed bands are far too wide, for two stacked reasons. Summing standard deviations instead of variances overstates even the independent case (\(\sigma_1+\sigma_2\ge\sqrt{\sigma_1^{2}+\sigma_2^{2}}\)). And when \(x\) is positively autocorrelated the adjacent lag regressors are collinear, so the coefficient estimates on neighbouring lags are strongly <em>negatively</em> correlated: each one is noisy but errors in one are offset by errors in the next, and their sum is estimated far more precisely than the pieces. The covariances the code ignores are large and negative. The result is bands that can be several times too wide &mdash; an error in the &quot;safe&quot; direction that is still an error, because it reports a precisely estimated total effect as undetectable.</p>
+<p><strong>Repair 1 (delta method).</strong> Keep the full HAC covariance matrix \(\hat{\mathbf{V}}\) of the coefficients, not just its diagonal, and compute \(\operatorname{se}(C_h)=\sqrt{\boldsymbol{\iota}_h'\hat{\mathbf{V}}\boldsymbol{\iota}_h}\) where \(\boldsymbol{\iota}_h\) selects and sums the first \(h+1\) lag coefficients.</p>
+<p><strong>Repair 2 (reparameterise).</strong> Re-run the identical regression on \(\Delta x_t,\dots,\Delta x_{t-q+1},x_{t-q}\). The coefficients are then the cumulative multipliers themselves and their HAC standard errors print directly &mdash; this is what the second worked example does, and it is the recommended route because it cannot silently drop a covariance.</p>
+<p><strong>How to have caught it.</strong> The impact-multiplier band at \(h=0\) must coincide with the band on \(\hat\delta_0\) from the original printout (it does here &mdash; the bug only compounds from \(h=1\)), and the band on the long-run multiplier from this routine should match the coefficient band on the terminal level regressor in the reparameterised form. Any daylight between the two computations of the same object is the bug announcing itself.</p>
+</details>
+
+<h2>Try it yourself</h2>
+<p>This runner uses only the Python standard library, so it executes in the browser. It prints the response of \(y\) to a one-period pulse in \(x\) and to a permanent step, for any stable ADL(1,1). Try <code>phi = 0.9</code> and watch the long-run multiplier grow to \(7\) while the impact multiplier stays at \(0.4\); then try <code>phi = 0.0</code> to see a pure distributed lag, where everything is over after one period.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="24">phi = 0.5            # coefficient on y_{t-1}; try 0.9, then 0.0 (needs |phi| &lt; 1)
+th0 = 0.4            # coefficient on x_t   (the impact multiplier)
+th1 = 0.3            # coefficient on x_{t-1}
+STEP = False         # False: one-period pulse in x; True: permanent unit step
+
+H = 12
+x = [1.0] * (H + 1) if STEP else [1.0] + [0.0] * H
+y = []
+ylag = xlag = 0.0
+for t in range(H + 1):
+    yt = phi * ylag + th0 * x[t] + th1 * xlag
+    y.append(yt)
+    ylag, xlag = yt, x[t]
+
+print(" h    x_h   response of y")
+for t in range(H + 1):
+    print("%2d  %5.1f  %13.6f" % (t, x[t], y[t]))
+print("long-run multiplier (th0+th1)/(1-phi) = %.6f" % ((th0 + th1) / (1 - phi)))
+print("pulse: the column above is the dynamic-multiplier sequence")
+print("step : the column above is the cumulative-multiplier sequence")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Reporting the static slope as &quot;the effect of \(x\)&quot;.</strong> With an autocorrelated regressor, the regression of \(y_t\) on \(x_t\) alone converges to a correlation-weighted blend of the multipliers &mdash; \(1.297\) in this lesson's design, against an impact effect of \(0.8\) and a long-run effect of \(1.6\). The blend answers no causal question at any horizon, and more data makes it worse by making it more precise. Include the lags, or do not use the word &quot;effect&quot;. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Running a distributed lag on a policy variable and calling it causal.</strong> A policy rate, a tax rate, a managed exchange rate: these respond to the economy and to forecasts of it, so the error is correlated with current and future \(x\) and the exogeneity condition fails at the first hurdle. The regression still runs and the multipliers still plot. Write the exogeneity sentence of the method box and let it be attackable; if it cannot survive &quot;does \(x\) respond to, or anticipate, \(y\)?&quot;, the honest tools are lesson 7's. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Trusting conventional standard errors on the long-run multiplier because the individual coefficients looked fine.</strong> Partialling out neighbouring lags whitens each coefficient's score, so the per-lag HAC corrections can be small; the cumulative multiplier leans on the persistent level of \(x\) and its conventional interval covered the truth 81.6% of the time at a nominal 95% in this lesson's experiment. Check the object you intend to quote, not the ones next to it. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Summing standard errors to get the standard error of a sum.</strong> \(\operatorname{se}(\hat\delta_0)+\operatorname{se}(\hat\delta_1)\) is not \(\operatorname{se}(\hat\delta_0+\hat\delta_1)\) under any circumstances, and with collinear lags the coefficient estimates are negatively correlated, so the error is large as well as wrong. Use the reparameterised regression or the delta method with the full covariance matrix. Mistake-pattern id: <code>algebra-slip</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Quoting a long-run multiplier from an unstable or near-unit-root ADL.</strong> The formula \((\sum\theta_j)/(1-\sum\varphi_j)\) requires the AR part to be stable, and it explodes as \(\sum\varphi_j\to1\): at \(\varphi=0.95\) the denominator is \(0.05\) and the &quot;long-run effect&quot; is twenty times the numerator, with a standard error to match. Check stability first (the eigenvalue discipline of lesson 6), and treat any long-run estimate whose denominator is small as an extrapolation, not a measurement. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Pooling a panel when the entity effects are correlated with the regressor.</strong> Pooled OLS with lags produced a long-run multiplier of \(1.64\) against a truth of \(1.00\) in the worked example, because high-\(\alpha_i\) entities also run high \(x\). Fixed effects exist for exactly this; the within transformation removed the bias entirely. Report both only to show the gap, and never interpret the pooled one. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>causal-misinterpretation</code> family dominates this material because the distributed-lag regression looks like a causal machine: its coefficients are literally labelled by horizon, and a plotted multiplier profile has the same visual authority as lesson 7's impulse responses. The corrective is the same verbal discipline in a new place: the exogeneity sentence &mdash; who or what assigns \(x\), and could it know about \(y\)? &mdash; belongs in the same paragraph as the first multiplier, every time. A useful self-test: if swapping your regressor for a policy rate would not change your write-up, the write-up never engaged with identification.</p>
+<p>The <code>probability-misinterpretation</code> and <code>algebra-slip</code> failures around standard errors share one root: treating the covariance matrix as if only its diagonal existed. Ignoring the error autocovariances understates the long-run multiplier's uncertainty; ignoring the coefficient covariances (the cumsum-of-s.e.s bug) overstates it. Both are cured by the same habit &mdash; compute standard errors for the exact linear combination you will quote, via the reparameterised regression, and let the software carry the covariances for you.</p>
+<p>The <code>conditions-ignored</code> traps are quieter. The long-run formula's stability condition and the panel's fixed-effects requirement do not announce themselves in output; the regression prints either way. The checklist below exists to be run before interpretation, and both of its cheap checks &mdash; the AR eigenvalue and the pooled-versus-within gap &mdash; take one line each.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>The causal question written down with its horizon, and the temporary-versus-permanent distinction settled before estimation.</li>
+<li>The exogeneity claim stated as one falsifiable sentence about how \(x\) is assigned.</li>
+<li>Stationarity of \(y\) and \(x\) established (lesson 4); transformations recorded; multipliers cumulated where a variable enters differenced.</li>
+<li>Lag length chosen on a common sample and the multipliers shown to be insensitive to \(q\pm2\).</li>
+<li>HAC standard errors reported with the bandwidth stated (lesson 3 rule of thumb, and one step either side).</li>
+<li>Cumulative multipliers and their standard errors from the reparameterised regression, never from summed standard errors.</li>
+<li>ADL stability (\(|\sum\varphi_j|&lt;1\), eigenvalues if \(p&gt;1\)) confirmed before any long-run number is quoted.</li>
+<li>Lead-of-\(x\) placebo run and reported wherever feedback is conceivable.</li>
+<li>Panels: within transformation for fixed effects; standard errors clustered by entity with \(N\) reported; the same placebo.</li>
+<li>The exogeneity sentence printed beside the multiplier profile in anything that leaves your desk.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>DL(\(q\)) model</td><td>\(y_t=\alpha+\sum_{h=0}^{q}\delta_h x_{t-h}+u_t\)</td><td>\(\delta_h\) = dynamic multiplier at horizon \(h\)</td></tr>
+<tr><td>Cumulative multiplier</td><td>\(C_h=\sum_{j=0}^{h}\delta_j\)</td><td>effect at \(t+h\) of a permanent unit rise; \(C_q\) = long-run</td></tr>
+<tr><td>Exogeneity</td><td>\(E[u_t\mid x_t,x_{t-1},\dots]=0\)</td><td>licenses the causal reading; strict form adds future \(x\) and rules out feedback</td></tr>
+<tr><td>ADL(1,1) multipliers</td><td>\(m_0=\theta_0\), \(m_h=\varphi^{h-1}(\varphi\theta_0+\theta_1)\)</td><td>recursion \(m_h=\varphi m_{h-1}\) for \(h\ge2\)</td></tr>
+<tr><td>ADL long-run multiplier</td><td>\(\dfrac{\theta_0+\theta_1}{1-\varphi}\); generally \(\dfrac{\sum_j\theta_j}{1-\sum_j\varphi_j}\)</td><td>requires stability; explodes as \(\sum\varphi_j\to1\)</td></tr>
+<tr><td>Static-regression limit</td><td>\(\text{plim}\,\hat\beta_{\text{static}}=\sum_h\delta_h\rho_x(h)\)</td><td>a blend, not a multiplier at any horizon</td></tr>
+<tr><td>HAC s.e.</td><td>lesson 3's Newey&ndash;West with \(L=\lfloor4(T/100)^{2/9}\rfloor\)</td><td>largest correction lands on the long-run multiplier</td></tr>
+<tr><td>Cumulative-multiplier s.e.</td><td>regress on \(\Delta x_t,\dots,\Delta x_{t-q+1},x_{t-q}\)</td><td>coefficients are \(C_0,\dots,C_q\); identical residuals</td></tr>
+<tr><td>ADL + AR(1) for \(x\) \(\Rightarrow\) VAR</td><td>\(a_{12}=\theta_0\rho+\theta_1\); \(\operatorname{Cov}(e_1,e_2)=\theta_0\sigma_v^{2}\)</td><td>impulse response = multipliers convolved with the \(x\) path</td></tr>
+<tr><td>Panel DL with fixed effects</td><td>\(y_{it}=\alpha_i+\sum_h\delta_h x_{i,t-h}+u_{it}\), within transformation</td><td>cluster by entity; lead \(x_{i,t+1}\) as placebo</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>A dynamic multiplier is a conditional statement with the same three qualifiers as lesson 7's impulse responses. It is an <em>average</em> over the sample, so a regression fitted across a policy-regime change reports a blend that describes neither regime &mdash; and for policy questions this is not a technicality but the Lucas critique: change the rule and the coefficients move, because expectations move. It is a <em>linear</em> object, so a large change is assumed to work like a small one scaled up. And it is conditional on the exogeneity assumption, for which there is no internal test &mdash; the lead placebo can refute strict exogeneity, but nothing in the sample can confirm the assumption, only fail to reject its observable implications.</p>
+<p>The honest modern position on where this method works is worth stating plainly. In macroeconomics, few interesting regressors are exogenous on their own, which is why the current literature spends its effort constructing <em>shock series</em> that are &mdash; narrative records of tax changes, high-frequency surprises around policy announcements, weather and disaster series &mdash; and then feeds them into exactly this lesson's regression. Seen that way, the proxy-SVAR of lesson 7 and the distributed lag of this lesson converge: both need one credibly exogenous disturbance, and they differ mainly in how much structure is wrapped around it. A related tool you will meet in the literature, local projections, estimates the response at each horizon by a separate regression of \(y_{t+h}\) on the shock; it trades efficiency for robustness to misspecification, and its inference needs HAC for a mechanical reason (multi-step errors overlap, as in lesson 5). It is named here so that the term is familiar, not taught.</p>
+<p>On the panel side, the bridge carries weight in both directions but has its own load limits. Fixed effects absorb permanent entity differences, not entity-specific trends or time shocks; a full treatment adds time effects and, where entities respond to common shocks differently, interactive effects &mdash; beyond this module's scope. Clustering needs many entities (\(N\), not \(NT\), is the effective sample for the standard errors), and a distributed lag with a lagged dependent variable in a short panel raises the Nickell bias flagged in the definitions box. None of these caveats undoes the central gain: the panel turns one 200-quarter macro sample into sixty of them, and replication is the only cure this subject has ever found for the small-sample problem.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A quarterly pass-through model is \(y_t=3+1.2\,x_t+0.8\,x_{t-1}+0.4\,x_{t-2}+u_t\), with \(x\) the log import price and \(y\) the log consumer price of the good. (a) State the dynamic multipliers at every horizon. (b) Compute the cumulative multipliers \(C_0,C_1,C_2\) and the long-run multiplier. (c) The currency depreciates once and import prices rise permanently by 1%. Give the path of the effect on \(y\) at \(t\), \(t+1\), \(t+2\) and \(t+5\). (d) State the exogeneity condition in a sentence about import prices and say what would violate it.</li>
+<li>An ADL(1,1) is estimated as \(y_t=0.6+0.7\,y_{t-1}+0.3\,x_t+0.2\,x_{t-1}+u_t\). (a) Compute the impact multiplier. (b) Compute the dynamic multipliers at \(h=1,2,3\). (c) Compute the long-run multiplier. (d) Compute the cumulative multiplier at \(h=3\) and express it as a fraction of the long-run multiplier. (e) State the condition your answer to (c) required, and what happens to the formula as \(\varphi\to1\).</li>
+<li>A researcher regresses quarterly output growth on the current and four lags of the policy rate and interprets the coefficients as the dynamic causal effects of monetary policy. (a) Which condition is being asserted, exactly? (b) Give two specific mechanisms that violate it here, one contemporaneous and one anticipatory. (c) Which direction would you expect the bias in the impact coefficient to take, and why? (d) Name two research designs from this module's strand that repair the problem, and the assumption each one substitutes.</li>
+<li>A DL(4) is estimated on \(T=204\) usable observations with autocorrelated errors. (a) Compute the rule-of-thumb HAC bandwidth. (b) Write down the Bartlett weights it implies. (c) Explain in two sentences why the conventional standard error on the sum of the five coefficients can be badly wrong even when the conventional standard errors on the individual coefficients are approximately right. (d) Describe the regression you would run to get the long-run multiplier's standard error directly.</li>
+<li>In a fixed-effects panel study of advertising (\(x\)) and sales (\(y\)) across \(N=200\) stores, the within regression of \(y_{it}\) on \(x_{it}\), \(x_{i,t-1}\), \(x_{i,t-2}\) and the lead \(x_{i,t+1}\) gives a lead coefficient of \(0.21\) with clustered standard error \(0.05\). (a) Compute the \(t\) statistic. (b) Interpret the finding in one sentence about how advertising budgets are set. (c) Explain why an autocorrelated \(x\) does <em>not</em> by itself produce this result. (d) State what the finding implies for the lag coefficients, and one design change that might restore identification.</li>
+<li>Take the ADL(1,1) of the central worked example (\(\varphi=0.5\), \(\theta_0=0.4\), \(\theta_1=0.3\)) and let \(x_t=0.7x_{t-1}+v_t\) with \(v\) independent of \(u\). (a) Derive the implied reduced-form VAR(1) coefficient matrix for \((y_t,x_t)\). (b) Compute the covariance between the two reduced-form innovations in terms of \(\sigma_v^{2}\). (c) Which Cholesky ordering identifies the structural shocks correctly here, and why is that a statement about economics rather than algebra? (d) Compute the impulse response of \(y\) to a unit \(v\) shock at \(h=0,1\) and reconcile it with the dynamic multipliers.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\delta_0=1.2\), \(\delta_1=0.8\), \(\delta_2=0.4\), and \(\delta_h=0\) for \(h\ge3\): a pure DL(2) has no propagation beyond its last lag.</p>
+<p><em>(b)</em> \(C_0=1.2\); \(C_1=1.2+0.8=2.0\); \(C_2=2.0+0.4=2.4\). The long-run multiplier is \(C_2=2.4\), since all later multipliers are zero.</p>
+<p><em>(c)</em> A permanent rise is the cumulative question: the effect is \(C_h\) at each horizon, so \(+1.2\%\) at \(t\), \(+2.0\%\) at \(t+1\), \(+2.4\%\) at \(t+2\), and \(+2.4\%\) at \(t+5\) and for ever after &mdash; the path climbs while the change feeds through the lags, then flattens at the long-run value. (Pass-through of \(2.4\) log points per log point would be economically odd &mdash; above complete &mdash; which is a reminder to sanity-check magnitudes, not just signs.)</p>
+<p><em>(d)</em> &quot;Nothing that moves consumer prices for this good, other than import prices themselves, is correlated with current or past import prices.&quot; Violated if, for example, domestic demand booms move both the exchange rate and consumer prices (a common driver in the error), or if importers set \(x\) with an eye on domestic price conditions (choice of \(x\) responding to \(y\)'s drivers). The condition is about how \(x\) is assigned, and it must be argued, not assumed.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> \(m_0=\theta_0=0.3\).</p>
+<p><em>(b)</em> \(m_1=\varphi\theta_0+\theta_1=0.7\times0.3+0.2=0.41\); \(m_2=\varphi m_1=0.7\times0.41=0.287\); \(m_3=0.7\times0.287=0.2009\).</p>
+<p><em>(c)</em> \(C_\infty=(\theta_0+\theta_1)/(1-\varphi)=(0.3+0.2)/(1-0.7)=0.5/0.3=1.6667\).</p>
+<p><em>(d)</em> \(C_3=0.3+0.41+0.287+0.2009=1.1979\), which is \(1.1979/1.6667=0.7187\), about 72% of the long-run effect. With \(\varphi=0.7\) the tail is slow: more than a quarter of the total effect arrives after horizon 3, which is why truncating a report at short horizons understates persistent processes.</p>
+<p><em>(e)</em> Stability, \(|\varphi|&lt;1\), so the geometric sum converges. As \(\varphi\to1\) the denominator \(1-\varphi\to0\) and the long-run multiplier diverges: a unit root means a one-off change in \(x\) shifts \(y\)'s <em>level</em> permanently and cumulatively, and &quot;the long-run effect of a permanent change&quot; stops being a finite number. The formula is not merely imprecise there; the question it answers ceases to exist.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> That the error in the output-growth equation is mean independent of the current and entire past of the policy rate: \(E[u_t\mid x_t,x_{t-1},\dots]=0\). Everything else that moves output growth must be uncorrelated with how the rate has been set.</p>
+<p><em>(b)</em> Contemporaneous: the central bank sets the rate within the quarter <em>in response to</em> incoming output news, so \(x_t\) is a function of exactly the disturbances that sit in \(u_t\). Anticipatory: the bank moves the rate today because its forecast says output will weaken next year; the future weakness duly arrives in \(u\), correlated with today's \(x\). Both are not curiosities but the stated job description of a central bank.</p>
+<p><em>(c)</em> Towards zero or the wrong sign. Rates are raised when output is strong and cut when it is weak, so \(x_t\) covaries positively with the error's drivers; a contractionary effect (negative true multiplier) is offset in the estimate by the policy response to strength, and estimated &quot;effects&quot; of policy near zero &mdash; or perverse &mdash; are the classic symptom. This is simultaneity bias wearing dynamic clothing.</p>
+<p><em>(d)</em> From this strand: a structural VAR (lesson 7) with a defended identification &mdash; a timing restriction, or better an external instrument such as a high-frequency policy surprise, substituting the assumption that the surprise is correlated only with the policy shock; or a distributed-lag regression on an <em>identified shock series</em> (narrative or high-frequency) rather than on the rate itself, substituting the assumption that the constructed series is exogenous. Both replace &quot;the rate is exogenous&quot; (false) with a narrower, defensible claim about a component of it.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> \(L=\lfloor4(T/100)^{2/9}\rfloor=\lfloor4(2.04)^{2/9}\rfloor\). \(\ln2.04=0.712950\), times \(2/9\) is \(0.158433\), exponentiating gives \(1.171675\), so \(4\times1.171675=4.6867\) and \(L=4\).</p>
+<p><em>(b)</em> Bartlett weights \(w_l=1-l/(L+1)=1-l/5\): \(w_1=0.8\), \(w_2=0.6\), \(w_3=0.4\), \(w_4=0.2\).</p>
+<p><em>(c)</em> Each individual coefficient is identified by the part of its regressor that survives partialling out the neighbouring lags, which for a persistent regressor is close to fresh, serially uncorrelated news &mdash; so the conventional formula's no-covariance assumption nearly holds for it. The sum of the coefficients is identified by the <em>level</em> of \(x\), which is persistent, so its score has exactly the serial correlation the conventional formula ignores, and the understatement concentrates there (this lesson's experiment: nominal 95% coverage of 81.6%).</p>
+<p><em>(d)</em> Regress \(y_t\) on \(\Delta x_t,\Delta x_{t-1},\Delta x_{t-2},\Delta x_{t-3}\) and the level \(x_{t-4}\), with the same sample and HAC standard errors. The coefficient on \(x_{t-4}\) is algebraically the sum \(\delta_0+\dots+\delta_4\), the residuals are identical to the original regression's, and its printed HAC standard error is the long-run multiplier's standard error directly.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> \(t=0.21/0.05=4.2\): overwhelming evidence the lead coefficient is not zero.</p>
+<p><em>(b)</em> Next period's advertising predicts this period's sales <em>after controlling for current and past advertising</em>, which means budgets are being set with knowledge of (or in response to) current sales conditions &mdash; managers advertise into anticipated demand, so advertising is not assigned exogenously with respect to sales.</p>
+<p><em>(c)</em> Autocorrelation in \(x\) makes the lead correlated with \(x_{it}\) and \(x_{i,t-1}\) &mdash; but those are in the regression. The lead's coefficient picks up only the correlation between the lead and the <em>error</em> after the included terms are partialled out, which is zero under strict exogeneity however persistent \(x\) is (the panel simulation in this lesson: lead \(=-0.0098\) with \(x\) autocorrelated at \(0.6\)). A significant lead therefore indicts the assumption, not the persistence.</p>
+<p><em>(d)</em> The lag coefficients cannot be read as causal dynamic effects: the same budget-setting behaviour that produces the lead contaminates them (advertising responds to sales conditions at all horizons). A design change: find variation in advertising assigned by something other than demand &mdash; a corporate-level budget rule applied across stores, staggered campaign rollouts decided centrally, or a randomised experiment across stores &mdash; and estimate the distributed lag on that variation; the exogeneity sentence then names the rule instead of the manager.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p><em>(a)</em> Substitute \(x_t=0.7x_{t-1}+v_t\) into the ADL: \(y_t=c+0.5y_{t-1}+0.4(0.7x_{t-1}+v_t)+0.3x_{t-1}+u_t=c+0.5y_{t-1}+0.58x_{t-1}+(u_t+0.4v_t)\). With the \(x\) equation itself, the system is a VAR(1) with</p>
+$$\mathbf{A}=\begin{pmatrix}0.5&0.58\\0&0.7\end{pmatrix},$$
+<p>the \((1,2)\) entry being \(\theta_0\rho+\theta_1=0.4\times0.7+0.3=0.58\) and the \((2,1)\) entry zero because \(y\) never enters the \(x\) process.</p>
+<p><em>(b)</em> \(\mathbf{e}_t=(u_t+0.4v_t,\ v_t)'\), so \(\operatorname{Cov}(e_{1t},e_{2t})=E[(u_t+0.4v_t)v_t]=0.4\sigma_v^{2}\), non-zero even though the structural disturbances are independent. The reduced form manufactures correlated innovations out of the contemporaneous coefficient \(\theta_0\) &mdash; lesson 7's identification problem, generated before your eyes.</p>
+<p><em>(c)</em> Ordering \(x\) first (so \(x\) responds within the period only to its own shock). It is correct here because the model itself says \(x_t=0.7x_{t-1}+v_t\): nothing about \(y\) enters \(x\) within the period. The algebra of the Cholesky factorisation would run equally happily with \(y\) first and deliver different, wrong, shocks; what makes one ordering right is a fact about the data-generating economics, which is exactly lesson 7's claim that an ordering is an economic assumption, not a computation.</p>
+<p><em>(d)</em> At \(h=0\) the response of \(y\) is \(\theta_0=0.4\), the impact route through \(x_t\). At \(h=1\) it is \(0.78\): the multiplier \(m_1=0.5\) applied to the original unit of \(x\), <em>plus</em> the impact multiplier \(m_0=0.4\) applied to the \(0.7\) of \(x\) that the AR(1) carries into period 1 &mdash; \(0.5\times1+0.4\times0.7=0.78\). The impulse response convolves the multiplier sequence with the propagation of \(x\); the dynamic multiplier is the special case in which \(x\)'s future path is held fixed. Both were computed and matched in the worked example (\(0.4,\ 0.78,\ 0.796,\ 0.6822\) against \(0.4,\ 0.5,\ 0.25,\ 0.125\)).</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-2" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-2-l08-check",
+  "title": "Confidence check: dynamic causal effects and distributed lags",
+  "questions": [
+    { "type": "numeric",
+      "q": "An ADL(1,1) model is \\(y_t = 2 + 0.6\\,y_{t-1} + 0.5\\,x_t + 0.2\\,x_{t-1} + u_t\\). Compute the long-run cumulative multiplier of \\(x\\) on \\(y\\), to 4 decimal places.",
+      "answer": 1.75, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "The long-run multiplier of an ADL(1,1) is \\((\\theta_0+\\theta_1)/(1-\\varphi) = (0.5+0.2)/(1-0.6) = 0.7/0.4 = 1.75\\), valid because \\(|\\varphi|=0.6<1\\). Three common slips: answering 0.7 sums the \\(x\\) coefficients and forgets the amplification through the \\(y_{t-1}\\) loop entirely; 1.25 computes \\(\\theta_0/(1-\\varphi)\\) and drops the lagged-\\(x\\) channel; 1.1667 divides by \\(\\varphi\\) instead of \\(1-\\varphi\\). The economic reading of 1.75 against an impact effect of 0.5: a permanent unit rise in \\(x\\) ultimately moves \\(y\\) three and a half times as much as it does on impact, because the change keeps feeding the autoregressive loop." },
+    { "type": "mc",
+      "q": "A distributed-lag regression of \\(y_t\\) on \\(x_t,\\dots,x_{t-q}\\) is estimated by OLS. Which condition licenses reading the coefficients as dynamic causal effects?",
+      "choices": ["The errors must be serially uncorrelated; otherwise the coefficient estimates are biased",
+                  "\\(x\\) must Granger-cause \\(y\\), which establishes the direction of causation",
+                  "The error must be mean independent of current and past \\(x\\): \\(E[u_t\\mid x_t,x_{t-1},\\dots]=0\\) \u2014 nothing else that moves \\(y\\) may be correlated with how \\(x\\) is assigned",
+                  "\\(x\\) must be strictly exogenous \u2014 mean independent of the error at all leads and lags \u2014 since without it the regression cannot be estimated at all"],
+      "answer": 2,
+      "patterns": ["conditions-ignored", "causal-misinterpretation", null, "conditions-ignored"],
+      "explain": "The identifying assumption is exogeneity with respect to the present and past of \\(x\\). Serial correlation in the errors costs correct standard errors, not consistency \u2014 that is lesson 3's dividing line, and it is why the repair is HAC rather than re-estimation. Granger causality is a statement about predictive content (lesson 6) and neither implies nor is implied by exogeneity: an anticipated policy Granger-causes nothing yet has real effects, and ice cream Granger-causes drownings. Strict exogeneity \u2014 adding future \\(x\\) to the conditioning \u2014 is stronger than needed for the causal reading; it additionally rules out feedback from \\(y\\) to later \\(x\\), is what the lead placebo tests, and its failure does not make the regression inestimable, only its coefficients uninterpretable as causal effects." },
+    { "type": "numeric",
+      "q": "For the ADL(1,1) \\(y_t = 1 + 0.5\\,y_{t-1} + 0.4\\,x_t + 0.3\\,x_{t-1} + u_t\\), compute the dynamic multiplier at horizon \\(h=2\\), to 4 decimal places.",
+      "answer": 0.25, "tolerance": 0.005,
+      "pattern": "notation-misread",
+      "explain": "The recursion: \\(m_0=\\theta_0=0.4\\); \\(m_1=\\varphi\\theta_0+\\theta_1=0.5(0.4)+0.3=0.5\\); and for \\(h\\ge2\\) only the autoregressive route remains, so \\(m_2=\\varphi m_1=0.5\\times0.5=0.25\\). Answering 0.1 computes \\(\\varphi^{2}\\theta_0\\), propagating only the impact effect and dropping the lagged-\\(x\\) channel that entered at \\(h=1\\); answering 0.5 reports the \\(h=1\\) multiplier; answering 1.15 reports the cumulative multiplier \\(C_2=0.4+0.5+0.25\\), which answers the permanent-change question rather than the temporary-change one. Reading which object a question asks for \u2014 dynamic versus cumulative, at which horizon \u2014 is half the examinable content of this topic." },
+    { "type": "mc",
+      "q": "A DL(2) is estimated on data where both the regressor and the errors are AR(1). Where does the Newey\u2013West correction typically change the conclusion most?",
+      "choices": ["Equally across all coefficients, since serial correlation rescales the whole covariance matrix",
+                  "On the long-run (cumulative) multiplier: in the reparameterised regression its regressor is the persistent level of \\(x\\), so its score inherits the product of the two autocorrelations, while each individual lag coefficient is partly protected because partialling out the neighbouring lags leaves a nearly white regressor",
+                  "Nowhere \u2014 once the lags of \\(x\\) are included in the regression, OLS standard errors are asymptotically valid",
+                  "Only on the coefficient of \\(x_t\\), because it is the most persistent regressor"],
+      "answer": 1,
+      "patterns": ["probability-misinterpretation", null, "conditions-ignored", "notation-misread"],
+      "explain": "The correction is not uniform, and it lands hardest on the number most likely to be quoted. In this lesson's simulation the per-lag HAC/OLS ratios were 1.06, 0.80 and 0.96 \u2014 nearly nothing \u2014 because what identifies each lag coefficient is the regressor's fresh news once its neighbours are controlled, and fresh news is close to white. The long-run multiplier's ratio was 1.49, and a 1,000-replication experiment put the conventional interval's true coverage at 81.6% against a nominal 95% (HAC: 92.9%). Including the lags does not make OLS standard errors valid \u2014 the errors are still autocorrelated and the level of \\(x\\) still carries persistence into the sum \u2014 and \\(x_t\\) is no more persistent than its own lags." },
+    { "type": "mc",
+      "q": "In a fixed-effects panel regression of \\(y_{it}\\) on current and two lagged \\(x\\), a lead \\(x_{i,t+1}\\) is added and returns coefficient 0.21 with clustered standard error 0.05. The correct reading is:",
+      "choices": ["Expected and harmless: an autocorrelated \\(x\\) always produces a significant lead",
+                  "The lead improves the fit, so it belongs in the model; add further leads until the criterion stops improving",
+                  "Reverse causality is indicated only if the lead coefficient is negative",
+                  "With \\(t = 0.21/0.05 = 4.2\\), tomorrow's \\(x\\) is correlated with today's error after controlling for the present and past of \\(x\\): \\(x\\) anticipates or responds to \\(y\\), strict exogeneity fails, and the lag coefficients should not be reported as causal effects"],
+      "answer": 3,
+      "patterns": ["conditions-ignored", "data-leakage", "causal-misinterpretation", null],
+      "explain": "The lead is a placebo, not a regressor: under strict exogeneity its population coefficient is exactly zero however persistent \\(x\\) is, because the correlation between the lead and the included \\(x\\) terms is already partialled out and only correlation with the error can remain (this lesson's simulation, with \\(x\\) autocorrelated at 0.6 and no feedback, returned \u22120.0098). A significant lead of either sign is evidence of feedback or anticipation \u2014 the sign tells you about the direction of the response, not about whether there is one. Adding leads to improve fit mistakes a diagnostic for a specification search and builds future information into a model of the present. The consequence is not a bigger model but a failed identifying assumption." },
+    { "type": "mc",
+      "q": "\\(x\\) is AR(1) with \\(\\rho=0.7\\); the true dynamic multipliers are \\((0.8, 0.5, 0.3)\\). A static regression of \\(y_t\\) on \\(x_t\\) alone yields a slope near 1.30. What is that number?",
+      "choices": ["The probability limit \\(\\sum_h \\delta_h\\rho^{h} = 0.8 + 0.5(0.7) + 0.3(0.49) = 1.297\\): a correlation-weighted blend of the multipliers whose weights come from the persistence of \\(x\\), answering no causal question at any horizon",
+                  "The impact multiplier, estimated with an upward bias that disappears as \\(T\\) grows",
+                  "The long-run multiplier, estimated with a downward bias that disappears as \\(T\\) grows",
+                  "Nothing meaningful: a static time-series regression is spurious whenever the regressor is autocorrelated"],
+      "answer": 0,
+      "patterns": [null, "causal-misinterpretation", "causal-misinterpretation", "conditions-ignored"],
+      "explain": "Each omitted lag of \\(x\\) is correlated with the included \\(x_t\\) in proportion to the autocorrelation of \\(x\\), so its effect leaks into the static slope with weight \\(\\rho^{h}\\): dynamic omitted-variable bias. The limit 1.297 is neither the impact effect (0.8) nor the long-run effect (1.6), and the bias is a population fact, not a small-sample one \u2014 more data estimates the wrong number more precisely, which is what makes the error durable. Nor is the regression spurious: both series are stationary, and spurious regression (lesson 4) is a unit-root phenomenon. The repair costs two extra regressors: include the lags and read the multipliers off directly." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;A dynamic causal effect is a profile, not a number: the effect of a change in \(x\) on \(y\) at each horizon after the change. The natural estimator is a distributed-lag regression &mdash; \(y\) on current and lagged \(x\) &mdash; where the coefficient on the \(h\)-th lag is the multiplier at horizon \(h\), the running sum is the effect of a permanent change, and for an ADL you get the profile by a one-line recursion with long-run effect \(\sum\theta/(1-\sum\varphi)\). Two assumptions carry everything. The causal one is exogeneity: the error is unrelated to the current and past of \(x\), which you should state as a sentence about how \(x\) is assigned &mdash; it is credible for weather, oil-supply disruptions or high-frequency policy surprises, and it is false for any policy variable that responds to the economy, which is why the modern literature builds identified shock series and feeds them into exactly this regression. The statistical one is about inference: serially correlated errors leave OLS consistent but its standard errors wrong, so you report HAC. The subtlety I would flag is where HAC matters: partialling out the neighbouring lags whitens each individual coefficient's score, so the per-lag corrections are often small, but the long-run multiplier leans on the persistent level of \(x\) and its conventional interval can cover far below nominal &mdash; in a simulation I have worked, 82% at a nominal 95%. So I compute the cumulative multipliers by reparameterising on differences plus the terminal level, which gives their standard errors directly and never by summing per-lag standard errors, which ignores large negative covariances. If \(x\) follows its own process, the same equation plus that process is a small VAR, and the impulse response is the multiplier profile convolved with \(x\)'s propagation &mdash; two different questions, both legitimate, and you say which one you are answering. And in a panel the whole toolkit survives intact: fixed effects absorb entity levels, clustering by entity replaces HAC, and a lead of \(x\) is the cheapest placebo test in econometrics &mdash; if tomorrow's \(x\) predicts today's \(y\) given the present and past, the identification has failed and the profile is not causal.&quot;</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> &mdash; free online; its chapter on the estimation of dynamic causal effects covers distributed lags, exogeneity, HAC inference and cumulative multipliers at exactly this level, with runnable code.</li>
+<li><a href="https://python.quantecon.org/" target="_blank" rel="noopener">QuantEcon &mdash; Quantitative Economics with Python</a> &mdash; the linear models and state-space lectures give the recursion view of dynamic responses that this lesson's ADL algebra comes from.</li>
+<li><a href="https://www.statsmodels.org/stable/regression.html" target="_blank" rel="noopener">statsmodels: linear regression</a> &mdash; the reference Python implementation; <code>OLS.fit(cov_type=&quot;HAC&quot;)</code> and <code>cov_type=&quot;cluster&quot;</code> reproduce this lesson's standard errors and are the natural check on hand-built code.</li>
+<li><a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED &mdash; Federal Reserve Economic Data</a> &mdash; the source for the oil-price, exchange-rate and price-index series on which pass-through and multiplier regressions are classically run.</li>
+<li><a href="https://ben-lambert.com/econometrics/" target="_blank" rel="noopener">Ben Lambert econometrics video courses</a> &mdash; short whiteboard treatments of distributed lags, exogeneity and panel fixed effects.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#inflation-forecasting">inflation forecasting project</a> gains a causal chapter here: regress inflation on the current and lagged oil-price change with HAC standard errors, report the dynamic and cumulative pass-through profile with the reparameterised bands, and defend the exogeneity sentence (global oil supply arguably does not respond to one country's CPI &mdash; but say so and let it be attacked). Then compare the profile with the impulse response from the three-variable VAR of <a href="lesson-07-structural-var-identification-irf.html">lesson 7</a>'s project extension and explain any gap using this lesson's convolution result. For the <a href="../../../projects.html#strategy-backtest">strategy backtest</a>, a distributed-lag regression of returns on lagged signal changes &mdash; with the lead placebo &mdash; is the honest way to ask whether a signal <em>leads</em> returns or merely coincides with them, which is the entire question.</p>
+
+<h2>Next action</h2>
+<p>This lesson closes the multivariate strand: the reduced-form system (<a href="lesson-06-multivariate-time-series-var.html">lesson 6</a>), its structural reading (<a href="lesson-07-structural-var-identification-irf.html">lesson 7</a>) and the single-equation and panel routes to the same causal objects (this lesson). Previous lesson: <a href="lesson-07-structural-var-identification-irf.html">Structural VARs: identification, impulse responses and variance decomposition</a>. The <a href="../econometrics-2.html">module hub</a> holds the topic checklist, the formula sheet, the problem sets and the cumulative module test. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-2-l08">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

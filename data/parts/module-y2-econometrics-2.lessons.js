@@ -79,3 +79,53 @@ EFDS.moduleData["y2-econometrics-2"].lessons.push({
   stretch: false,
   summary: "The conditional mean proved optimal under squared-error loss, h-step AR forecast error variances derived from the moving-average weights, a strictly ex-ante rolling window with a leakage assertion that is run and passed, MSE against MAE against QLIKE, and the Diebold–Mariano test worked by hand and applied."
 });
+
+/* Multivariate strand (integration batch INT-E2): lessons 06 and 07 passed
+   independent review and were integrated with the reviewer's fixes applied
+   (docs/repair/review-econ2-var.md); lesson 08 was authored in the same batch
+   and is pending independent verification. */
+
+EFDS.moduleData["y2-econometrics-2"].lessons.push({
+  id: "y2-econometrics-2-l06",
+  title: "Multivariate time series and vector autoregressions",
+  url: "content/year-2/econometrics-2/lesson-06-multivariate-time-series-var.html",
+  type: "application",
+  estMinutes: 65,
+  difficulty: "intermediate",
+  required: [{ topic: "econometrics", level: 3 }],
+  recommended: [],
+  appliesTopics: ["econometrics", "linear-algebra", "python"],
+  domains: ["econometrics"],
+  stretch: false,
+  summary: "Joint weak stationarity and the cross-covariance matrix, the VAR(p) estimated equation by equation with OLS shown to lose nothing, the companion form and the eigenvalue stability condition demonstrated on a system whose every coefficient looks tame, lag order chosen on a common sample, Granger causality tested with its power limits measured, and multivariate forecasts whose error variances accumulate through the coefficient matrices."
+});
+
+EFDS.moduleData["y2-econometrics-2"].lessons.push({
+  id: "y2-econometrics-2-l07",
+  title: "Structural VARs: identification, impulse responses and variance decomposition",
+  url: "content/year-2/econometrics-2/lesson-07-structural-var-identification-irf.html",
+  type: "application",
+  estMinutes: 65,
+  difficulty: "intermediate",
+  required: [{ topic: "econometrics", level: 3 }],
+  recommended: [],
+  appliesTopics: ["econometrics", "linear-algebra", "python"],
+  domains: ["econometrics"],
+  stretch: false,
+  summary: "Why a reduced-form VAR cannot answer a question about a shock: the counting argument for identification, the Cholesky factor computed by hand with its timing assumption stated as economics, impulse responses and variance decompositions with bootstrap bands, and a measured demonstration that reordering the variables moves the answer by about a third of the width of the sampling band."
+});
+
+EFDS.moduleData["y2-econometrics-2"].lessons.push({
+  id: "y2-econometrics-2-l08",
+  title: "Dynamic causal effects, distributed lags and the panel link",
+  url: "content/year-2/econometrics-2/lesson-08-dynamic-causal-effects-distributed-lags.html",
+  type: "application",
+  estMinutes: 65,
+  difficulty: "intermediate",
+  required: [{ topic: "econometrics", level: 3 }],
+  recommended: [],
+  appliesTopics: ["econometrics", "statistics", "python"],
+  domains: ["econometrics"],
+  stretch: false,
+  summary: "The distributed-lag model and its dynamic, cumulative and long-run multipliers computed by hand and verified against a counterfactual simulation, the exogeneity condition that buys the causal reading, HAC standard errors applied where they actually bite, the algebra connecting an ADL to a VAR, and fixed effects with lags, clustered errors and a lead placebo as the bridge to panel data."
+});

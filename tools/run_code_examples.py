@@ -10,12 +10,18 @@ A block is skipped (reported as SKIP) when it is deliberately incomplete —
 a fragment, a broken-code debugging exercise, or code needing files/network.
 Blocks marked with class "expected-output" immediately after a <pre><code>
 are treated as that block's expected stdout.
+
+Blocks written in another language carry it on the <code> tag, e.g.
+<code class="language-r">. This runner is Python-only, so those are skipped
+here; tools/run_r_examples.py executes the R ones with Rscript.
 """
 import glob, html, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 BLOCK = re.compile(r'<pre>\s*<code[^>]*>([\s\S]*?)</code>\s*</pre>(\s*<pre class="expected-output">([\s\S]*?)</pre>)?', re.I)
+# the opening <code ...> tag of a matched block, used only to read its language
+OPEN_TAG = re.compile(r'<code[^>]*>', re.I)
 SKIP_MARKERS = ('# broken', '# buggy', '# fix this', 'your code here', 'TODO')
 # A bare `...` on its own line is a placeholder to skip; an ellipsis inside
 # prose, a docstring or a comment is not (it appears in legitimate maths text).
@@ -49,6 +55,15 @@ def in_debug_solution(src, pos):
         return False
     closes = [m for m in re.finditer(r'</details>', src) if m.start() < pos]
     return not closes or closes[-1].start() < opens[-1].start()
+
+def is_python_block(src, start):
+    """False when the <code> tag declares a non-Python language."""
+    m = OPEN_TAG.search(src, start)
+    if not m or m.start() > start + 40:
+        return True
+    tag = m.group(0).lower()
+    return 'language-' not in tag or 'language-python' in tag
+
 
 def looks_runnable(code):
     if not code.strip():
@@ -95,7 +110,8 @@ for path in sorted(set(files)):
     for i, m in enumerate(BLOCK.finditer(src)):
         code = clean(m.group(1))
         expected = clean(m.group(3)) if m.group(3) else None
-        if not looks_runnable(code) or is_debug_exercise(src, m.start()) or in_debug_solution(src, m.start()):
+        if (not is_python_block(src, m.start()) or not looks_runnable(code)
+                or is_debug_exercise(src, m.start()) or in_debug_solution(src, m.start())):
             skipped += 1
             continue
         ran += 1

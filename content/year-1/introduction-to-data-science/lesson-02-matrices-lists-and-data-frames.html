@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matrices, lists and data frames: R's containers and its three brackets — EFDS Companion</title>
+<meta name="description" content="Second lesson of the R strand: the matrix as a vector with dimensions, with a covariance matrix turned into correlations and a portfolio variance computed with %*%; solve() for a linear system; the list as R's only heterogeneous container and why every model object is one; the data frame as a list of columns; the exact difference between [, [[ and $; factors and the as.numeric trap. Every example executed with Rscript under R 4.5.2.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-1/introduction-to-data-science/lesson-02-matrices-lists-and-data-frames" data-page-title="Matrices, lists, data frames" data-crumbs="EFDS Year 1|year1.html;Introduction to Data Science|content/year-1/introduction-to-data-science.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Matrices, lists and data frames: R's containers and its three brackets</h1>
+
+<div class="badge-row">
+  <span class="badge core">Classification: official EFDS topic</span>
+  <span class="badge">R strand</span>
+  <span class="badge diff-introductory">Introductory</span>
+  <span class="badge">R 4.5.2</span>
+</div>
+
+<h2>Provenance</h2>
+<div class="box connect">
+<p><strong>Module:</strong> Introduction to Data Science (BUSI40003), Year 1, Autumn. <strong>Official topic slug served:</strong> <code>r-programming-fundamentals</code> (data structures and indexing), with the portfolio-variance worked example labelled below as <em>cross-module coverage</em> reaching into <a href="../mathematical-foundations.html">Mathematical Foundations</a> and <a href="../../year-3/investment-and-portfolio-management.html">Investment and Portfolio Management</a>. The R delivery evidence for this module is set out on <a href="lesson-01-r-rstudio-and-vectors.html">lesson 1</a> and the <a href="../introduction-to-data-science.html">module hub</a>: the official module description records teaching in R with the Tidyverse, and a first-hand Imperial student account of 19 March 2025 states that the module introduces programming in R. No lecture-by-lecture equivalence is claimed.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>You should finish able to: build a matrix and say precisely what <code>byrow</code> changes; convert a covariance matrix into a correlation matrix and explain each division; compute a portfolio variance as a quadratic form and say why <code>%*%</code> and <code>*</code> are not interchangeable; use <code>solve()</code> both to invert and to solve a linear system, and say which you should prefer; explain why a list is the only container that can hold different types, and why every model object in R is one; state the difference between <code>[</code>, <code>[[</code> and <code>$</code> in one sentence each and predict the class each returns; describe a data frame as a list of equal-length columns and index it in both the one-index and two-index forms; and handle factors without destroying the data.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-r-rstudio-and-vectors.html">Lesson 1: R and RStudio, the vector as the unit of thought</a> &mdash; atomic types, coercion, indexing and <code>NA</code>, all of which reappear here one dimension up.</li>
+<li><a href="../mathematical-foundations/lesson-04-matrices-elimination-rank.html">Mathematical Foundations lesson 4</a> &mdash; matrix multiplication, elimination and rank; this lesson runs those operations rather than deriving them.</li>
+<li><a href="../../foundation-companion/vectors-matrices.html">Vectors and matrices companion</a> &mdash; if matrix multiplication is not yet automatic, read this first; the quadratic form below assumes it.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y1-introduction-to-data-science-l02"></div>
+
+<h2>Why this matters</h2>
+<p>Two practical reasons, one conceptual. Practically, every dataset you will ever load is a data frame, and every model you fit returns a list; not knowing how to reach into either is the difference between reading a result off the screen and using it in the next line of code. And the three bracket forms are the single most common source of confusing R errors &mdash; <em>&quot;$ operator is invalid for atomic vectors&quot;</em>, <em>&quot;subscript out of bounds&quot;</em>, <em>&quot;undefined columns selected&quot;</em> all trace back to using the wrong one.</p>
+<p>Conceptually, R's containers form a short, orderly hierarchy, and seeing it removes most of the mystery. An atomic vector is a sequence of one type. Give it a <code>dim</code> attribute and it becomes a matrix &mdash; the same data, differently addressed. Relax the one-type rule and it becomes a list. Take a list of equal-length columns and add row names and a class, and it becomes a data frame. Four structures, one lineage. A tibble &mdash; what the Tidyverse hands back &mdash; is a data frame with better printing and fewer surprises, and everything here applies to it unchanged.</p>
+
+<h2>Intuition</h2>
+<p>A matrix in R is not a new kind of object; it is a vector wearing dimensions. <code>matrix(1:12, nrow = 3)</code> stores the same twelve integers as <code>1:12</code> and adds the attribute &quot;three rows, four columns&quot;. R then fills <em>down the columns</em> by default, which is the opposite of how most people read a printed table, and <code>byrow = TRUE</code> exists precisely so that you can type a matrix in the order you would read it aloud. Whenever a hand-typed matrix comes out transposed, this is why.</p>
+<p>A list is what you reach for when the one-type rule stops being helpful. A fitted regression has a name (text), coefficients (numbers), a sample size (an integer) and a convergence flag (a logical). Nothing atomic can hold that, so R returns a list &mdash; and because a data frame <em>is</em> a list of columns, the same access rules cover both. That is the reason to learn the bracket rules once, properly, rather than three times by trial and error.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Matrix.</strong> An atomic vector with a <code>dim</code> attribute of length two. Elements are stored in <em>column-major</em> order, so <code>matrix(1:6, nrow = 2)</code> has first column \((1,2)\). <code>dim(M)</code> returns \((\text{rows},\text{columns})\); <code>t(M)</code> transposes; <code>diag(M)</code> extracts the diagonal.</p>
+<p><strong>Matrix product.</strong> <code>A %*% B</code> is the mathematical product \((AB)_{ij}=\sum_k A_{ik}B_{kj}\), defined when the columns of \(A\) match the rows of \(B\). <code>A * B</code> is element-by-element and requires identical dimensions; it is <em>not</em> the matrix product and R will not warn you that you meant the other one.</p>
+<p><strong>Quadratic form.</strong> For weights \(w\in\mathbb{R}^n\) and a covariance matrix \(\Sigma\),</p>
+$$\sigma_p^{2}=w^{\top}\Sigma w=\sum_{i=1}^{n}\sum_{j=1}^{n}w_iw_j\sigma_{ij},$$
+<p>written <code>t(w) %*% Sigma %*% w</code>. It is a \(1\times1\) matrix, so wrap it in <code>as.numeric()</code> when a scalar is wanted.</p>
+<p><strong>Covariance to correlation.</strong> With \(\sigma_i=\sqrt{\sigma_{ii}}\), the correlation matrix has entries \(\rho_{ij}=\sigma_{ij}/(\sigma_i\sigma_j)\), so \(R=D^{-1}\Sigma D^{-1}\) where \(D=\operatorname{diag}(\sigma_1,\dots,\sigma_n)\). In R the whole operation is <code>Sigma / outer(sds, sds)</code>, because <code>outer(sds, sds)</code> is exactly the matrix of products \(\sigma_i\sigma_j\).</p>
+<p><strong><code>solve()</code>.</strong> <code>solve(A, b)</code> returns the \(x\) with \(Ax=b\); <code>solve(A)</code> alone returns \(A^{-1}\). Prefer the two-argument form: it is faster and numerically better conditioned than forming the inverse and multiplying.</p>
+<p><strong>List.</strong> An ordered collection whose elements may be of any type and any length, including other lists. <code>str(x)</code> shows the structure; <code>names(x)</code> the element names.</p>
+<p><strong>The three access operators.</strong> On a list or data frame: <code>x[i]</code> returns a <em>sub-container of the same class</em>; <code>x[[i]]</code> returns the <em>element itself</em>, stripped of the container; <code>x$name</code> is <code>x[["name"]]</code> with partial matching and no computed names. On a matrix or data frame, <code>x[i, j]</code> takes rows then columns, and <code>drop = FALSE</code> stops a single-row or single-column result from collapsing to a vector.</p>
+<p><strong>Data frame.</strong> A list of equal-length vectors, given a class and row names, so that <code>is.list(df)</code> is <code>TRUE</code> and <code>nrow(df)</code> is defined. Columns may differ in type; within a column the atomic rule still holds.</p>
+<p><strong>Factor.</strong> An integer vector plus a <code>levels</code> attribute mapping each code to a label. Used for genuine categories; it controls the order of groups in tables and plots, and it is the source of the <code>as.numeric()</code> trap below.</p>
+</div>
+
+<h2>Worked example 1 &mdash; a covariance matrix, read properly</h2>
+<p><span class="badge">Classification: cross-module coverage</span> Three assets, with variances on the diagonal and covariances off it. The question is what the matrix actually says, which means converting it to units a human can judge.</p>
+<pre><code class="language-r"># Three assets: annual variances on the diagonal, covariances off it.
+Sigma &lt;- matrix(c(0.0400, 0.0120, 0.0060,
+                  0.0120, 0.0900, 0.0180,
+                  0.0060, 0.0180, 0.0225),
+                nrow = 3, byrow = TRUE,
+                dimnames = list(c("A", "B", "C"), c("A", "B", "C")))
+cat("dim:", dim(Sigma), " symmetric:", isSymmetric(Sigma), "\n")
+print(Sigma)
+
+sds &lt;- sqrt(diag(Sigma))                    # variances -&gt; standard deviations
+cat("standard deviations:", sds, "\n")
+
+Rho &lt;- Sigma / outer(sds, sds)              # rho_ij = sigma_ij / (sigma_i sigma_j)
+print(round(Rho, 4))
+
+# apply(MARGIN = 1) keeps rows; MARGIN = 2 keeps columns.
+cat("row sums via apply :", apply(Sigma, 1, sum), "\n")
+cat("row sums via rowSums:", rowSums(Sigma), "\n")</code></pre>
+<pre class="expected-output">dim: 3 3  symmetric: TRUE 
+      A     B      C
+A 0.040 0.012 0.0060
+B 0.012 0.090 0.0180
+C 0.006 0.018 0.0225
+standard deviations: 0.2 0.3 0.15 
+    A   B   C
+A 1.0 0.2 0.2
+B 0.2 1.0 0.4
+C 0.2 0.4 1.0
+row sums via apply : 0.058 0.12 0.0465 
+row sums via rowSums: 0.058 0.12 0.0465 </pre>
+<p><strong>Reading it.</strong> The diagonal holds variances, so its square roots are the standard deviations \(0.20\), \(0.30\) and \(0.15\) &mdash; 20%, 30% and 15% a year if the inputs are annual. Those are interpretable; the variances \(0.04\), \(0.09\) and \(0.0225\) are not, because they are in squared units.</p>
+<p>The correlation matrix is the same information with the scale divided out. Check one entry by hand: \(\rho_{BC}=0.0180/(0.30\times0.15)=0.0180/0.045=0.4\), which is what the output shows. Ones on the diagonal are a structural check, not a result: \(\sigma_{ii}/(\sigma_i\sigma_i)=1\) always, so if a diagonal entry prints as anything else, the matrix you built is not the matrix you think you built.</p>
+<p><strong>Why <code>outer</code>.</strong> <code>outer(sds, sds)</code> builds the \(3\times3\) matrix whose \((i,j)\) entry is \(\sigma_i\sigma_j\); dividing element by element then performs \(n^2\) divisions in one expression. The tempting alternative, <code>Sigma / sds</code>, recycles the length-3 vector down the columns and divides each entry by the wrong standard deviation half the time &mdash; a silent error of exactly the kind <a href="lesson-01-r-rstudio-and-vectors.html">lesson 1</a> warned about, because the result is still a \(3\times3\) matrix of plausible-looking numbers.</p>
+<p><strong><code>apply</code>.</strong> The margin argument is the dimension you keep, not the one you sweep: <code>MARGIN = 1</code> gives one answer per row, <code>MARGIN = 2</code> one per column. For sums and means, <code>rowSums</code>, <code>colSums</code>, <code>rowMeans</code> and <code>colMeans</code> do the same job faster and should be preferred.</p>
+
+<h2>Worked example 2 &mdash; portfolio variance, and the mistake that looks right</h2>
+<p><span class="badge">Classification: cross-module coverage</span> Weights of 50%, 30% and 20% on the three assets above. What is the portfolio's standard deviation, and why is it not the weighted average of the individual ones?</p>
+<pre><code class="language-r">Sigma &lt;- matrix(c(0.0400, 0.0120, 0.0060,
+                  0.0120, 0.0900, 0.0180,
+                  0.0060, 0.0180, 0.0225), nrow = 3, byrow = TRUE)
+w &lt;- c(0.5, 0.3, 0.2)
+
+qf &lt;- t(w) %*% Sigma %*% w                  # the quadratic form: a 1x1 matrix
+cat("dim of t(w) %*% Sigma %*% w:", dim(qf), "\n")
+var_p &lt;- as.numeric(qf)
+sd_p  &lt;- sqrt(var_p)
+cat("portfolio variance:", var_p, "\n")
+cat("portfolio sd      :", round(sd_p, 6), "\n")
+
+naive &lt;- sum(w * sqrt(diag(Sigma)))         # the weighted average of the sds
+cat("weighted-average sd (WRONG):", naive, "\n")
+cat("diversification gap        :", round(naive - sd_p, 6), "\n")
+
+# solve(A, b) solves A x = b; never form the inverse just to multiply by it.
+A &lt;- matrix(c( 2,  1, -1,
+              -3, -1,  2,
+              -2,  1,  2), nrow = 3, byrow = TRUE)
+b &lt;- c(8, -11, -3)
+x &lt;- solve(A, b)
+cat("solution x:", x, "\n")
+cat("check A %*% x:", as.numeric(A %*% x), "\n")</code></pre>
+<pre class="expected-output">dim of t(w) %*% Sigma %*% w: 1 1 
+portfolio variance: 0.02596 
+portfolio sd      : 0.161121 
+weighted-average sd (WRONG): 0.22 
+diversification gap        : 0.058879 
+solution x: 2 3 -1 
+check A %*% x: 8 -11 -3 </pre>
+<p><strong>Check the arithmetic by hand.</strong> Expanding \(w^{\top}\Sigma w\) with \(w=(0.5,0.3,0.2)\):</p>
+$$\underbrace{0.25(0.04)+0.09(0.09)+0.04(0.0225)}_{\text{variance terms}}+\underbrace{2(0.15)(0.012)+2(0.10)(0.006)+2(0.06)(0.018)}_{\text{covariance terms}}$$
+$$=0.01+0.0081+0.0009+0.0036+0.0012+0.00216=0.02596,$$
+<p>matching the printed <code>0.02596</code> exactly, with \(\sigma_p=\sqrt{0.02596}=0.161121\).</p>
+<p><strong>The mistake.</strong> The weighted average of the standard deviations is \(0.5(0.20)+0.3(0.30)+0.2(0.15)=0.10+0.09+0.03=0.22\), a full \(0.058879\) above the truth. It is wrong because standard deviation is not a linear function of the weights: only the <em>variance</em> is a quadratic form, and the square root is taken at the end, not at the start. The gap is the diversification benefit, and it exists whenever any correlation is below one &mdash; here the correlations are 0.2, 0.2 and 0.4. Set every correlation to 1 and the two numbers coincide; that is the only case in which the shortcut is right.</p>
+<p><strong>Why <code>%*%</code> matters.</strong> Writing <code>t(w) * Sigma * w</code> would not fail: <code>*</code> would recycle the weights against the matrix and return a \(3\times3\) object of meaningless numbers. R distinguishes the two products by symbol, not by context, so the check is yours to make. A cheap habit: after any matrix expression, print <code>dim()</code> of the result and confirm it is the shape you expected. A quadratic form must be \(1\times1\).</p>
+<p><strong><code>solve</code>.</strong> The linear system solved at the end has the exact answer \((2,3,-1)\), confirmed by multiplying back: \(A x\) reproduces \(b=(8,-11,-3)\). That two-line verify-by-substitution pattern costs nothing and catches a transposed or mis-typed matrix immediately.</p>
+
+<h2>Worked example 3 &mdash; lists, and why every model object is one</h2>
+<pre><code class="language-r"># A list holds elements of different types and lengths -- which is why every
+# model object in R is one.
+fit &lt;- list(model = "revenue ~ month",
+            coefs = c(intercept = 11.90, slope = 0.42),
+            n = 8L,
+            converged = TRUE)
+str(fit)
+
+cat("class of fit[\"coefs\"] :", class(fit["coefs"]), " length:", length(fit["coefs"]), "\n")
+cat("class of fit[[\"coefs\"]]:", class(fit[["coefs"]]), " length:", length(fit[["coefs"]]), "\n")
+cat("fit$coefs * 2:", fit$coefs * 2, "\n")
+
+# t.test() returns a list, so its parts can be pulled out by code.
+r  &lt;- c(0.012, -0.003, 0.021, 0.008, -0.005, 0.017, 0.006, 0.014)
+tt &lt;- t.test(r, mu = 0)
+cat("names(tt):", names(tt), "\n")
+cat("t =", round(tt$statistic, 6), " df =", tt$parameter,
+    " p =", round(tt$p.value, 6), "\n")
+cat("95% CI:", round(tt$conf.int, 6), "\n")</code></pre>
+<pre class="expected-output">List of 4
+ $ model    : chr "revenue ~ month"
+ $ coefs    : Named num [1:2] 11.9 0.42
+  ..- attr(*, "names")= chr [1:2] "intercept" "slope"
+ $ n        : int 8
+ $ converged: logi TRUE
+class of fit["coefs"] : list  length: 1 
+class of fit[["coefs"]]: numeric  length: 2 
+fit$coefs * 2: 23.8 0.84 
+names(tt): statistic parameter p.value conf.int estimate null.value stderr alternative method data.name 
+t = 2.692308  df = 7  p = 0.030982 
+95% CI: 0.001065 0.016435 </pre>
+<p><strong>The bracket rule, stated once.</strong> <code>fit["coefs"]</code> is a <em>list of length 1</em> whose single element happens to be the coefficient vector; <code>fit[["coefs"]]</code> is the coefficient vector itself, of length 2. The mnemonic that survives: a list is a train of carriages. <code>[</code> gives you a shorter train; <code>[[</code> gives you what is inside one carriage. That is why <code>fit["coefs"] * 2</code> fails and <code>fit[["coefs"]] * 2</code> works.</p>
+<p><strong>Why it matters immediately.</strong> <code>t.test()</code> returns a list, and its names include <code>statistic</code>, <code>parameter</code>, <code>p.value</code>, <code>conf.int</code> and <code>estimate</code>. Extracting <code>tt$p.value</code> gives \(0.030982\) as a plain number that can be compared, rounded or pasted into a report by code rather than by hand &mdash; the mechanism behind the reproducible-reporting workflow set out in <a href="../introduction-to-data-science.html">the module hub's reproducibility mini-lesson</a>. <code>lm()</code>, <code>chisq.test()</code>, <code>prcomp()</code> and essentially every modelling function in R behave the same way. Once you can navigate a list you can use any of them.</p>
+<p><strong>A note on <code>str()</code>.</strong> It is the fastest orientation tool in R: types, lengths, attributes and the first few values of everything, in one screen. Run it on any unfamiliar object before doing anything else.</p>
+
+<h2>Worked example 4 &mdash; the data frame, indexed both ways</h2>
+<pre><code class="language-r">sales &lt;- data.frame(
+  store   = c("North", "North", "North", "North", "South", "South", "South", "South"),
+  month   = c(1, 2, 3, 4, 1, 2, 3, 4),
+  revenue = c(12.4, 15.1, 11.7, 14.2, 9.8, 10.4, 12.9, 11.1)
+)
+cat("nrow:", nrow(sales), " ncol:", ncol(sales), " is.list:", is.list(sales), "\n")
+str(sales)
+
+# The list grammar and the matrix grammar, on the same object.
+cat("class(sales[\"revenue\"])  :", class(sales["revenue"]), "\n")
+cat("class(sales[[\"revenue\"]]):", class(sales[["revenue"]]), "\n")
+cat("class(sales[, \"revenue\"]):", class(sales[, "revenue"]), "\n")
+
+# Rows, then columns -- the comma is not optional.
+big &lt;- sales[sales$revenue &gt; 12, ]
+print(big)
+
+# Group summaries with no package at all.
+print(tapply(sales$revenue, sales$store, mean))
+print(aggregate(revenue ~ store, data = sales, FUN = mean))</code></pre>
+<pre class="expected-output">nrow: 8  ncol: 3  is.list: TRUE 
+'data.frame':	8 obs. of  3 variables:
+ $ store  : chr  "North" "North" "North" "North" ...
+ $ month  : num  1 2 3 4 1 2 3 4
+ $ revenue: num  12.4 15.1 11.7 14.2 9.8 10.4 12.9 11.1
+class(sales["revenue"])  : data.frame 
+class(sales[["revenue"]]): numeric 
+class(sales[, "revenue"]): numeric 
+  store month revenue
+1 North     1    12.4
+2 North     2    15.1
+4 North     4    14.2
+7 South     3    12.9
+North South 
+13.35 11.05 
+  store revenue
+1 North   13.35
+2 South   11.05</pre>
+<p><strong>Two indexing grammars, one object.</strong> A data frame answers to the list grammar (<code>sales["revenue"]</code>, <code>sales[["revenue"]]</code>, <code>sales$revenue</code>) <em>and</em> to the matrix grammar (<code>sales[rows, cols]</code>). The output shows what each returns: <code>sales["revenue"]</code> a one-column data frame, <code>sales[["revenue"]]</code> and <code>sales[, "revenue"]</code> a bare numeric vector. The practical rule: use <code>[[</code> or <code>$</code> when you want a column to compute with, use <code>[</code> with a comma when you want a smaller table.</p>
+<p><strong>The comma is not optional.</strong> <code>sales[sales$revenue &gt; 12, ]</code> selects rows; <code>sales[sales$revenue &gt; 12]</code>, without the comma, is interpreted as a <em>column</em> selection and produces either nonsense or an error. That missing comma is one of the two or three most common beginner errors in R, and it is worth reading every subsetting expression aloud as &quot;rows, then columns&quot;.</p>
+<p><strong>The row names.</strong> Notice that the filtered result keeps the original row labels 1, 2, 4, 7 rather than renumbering. That is deliberate and useful &mdash; it tells you where the surviving rows came from &mdash; but it means row names are not positions after a filter, so never use them as an index afterwards.</p>
+<p><strong>Group summaries without any package.</strong> <code>tapply</code> returns a named vector, <code>aggregate</code> a data frame, and both give North \(13.35\) and South \(11.05\) &mdash; the same figures the module hub computes in Python and <a href="lesson-04-importing-cleaning-and-reshaping.html">lesson 4</a> recomputes with dplyr. Three routes, one answer, which is the point of checking.</p>
+
+<h2>Worked example 5 &mdash; factors, and the trap that destroys data</h2>
+<pre><code class="language-r">store &lt;- c("North", "North", "North", "North", "South", "South", "South", "South")
+f &lt;- factor(store, levels = c("South", "North"))   # level order is yours to set
+print(levels(f))
+cat("integer codes:", as.integer(f), "\n")
+print(table(f))
+
+# The trap: as.numeric() on a factor returns the LEVEL CODES, not the labels.
+g &lt;- factor(c("10", "20", "30"))
+cat("as.numeric(g)                :", as.numeric(g), "\n")
+cat("as.numeric(as.character(g))  :", as.numeric(as.character(g)), "\n")
+
+# Filtering rows does not drop levels.
+h &lt;- factor(c("a", "b", "c", "a", "b"))
+h2 &lt;- h[h != "c"]
+cat("levels after filtering:", levels(h2), "\n")
+print(table(h2))
+cat("levels after droplevels:", levels(droplevels(h2)), "\n")</code></pre>
+<pre class="expected-output">[1] "South" "North"
+integer codes: 2 2 2 2 1 1 1 1 
+f
+South North 
+    4     4 
+as.numeric(g)                : 1 2 3 
+as.numeric(as.character(g))  : 10 20 30 
+levels after filtering: a b c 
+h2
+a b c 
+2 2 0 
+levels after droplevels: a b </pre>
+<p><strong>What a factor is.</strong> The output makes it concrete: with levels ordered South then North, the underlying integer codes are <code>2 2 2 2 1 1 1 1</code>. Setting the level order is how you control the order of bars in a chart or columns in a table &mdash; alphabetical is the default and is rarely the order you want (&quot;High, Low, Medium&quot; is the classic ugly result).</p>
+<p><strong>The trap.</strong> <code>as.numeric()</code> on a factor returns the <em>level codes</em>, not the labels. Here <code>factor(c("10","20","30"))</code> becomes <code>1 2 3</code>: the values 10, 20 and 30 are gone, replaced by their positions in the level table. The result is numeric, plausible, and completely wrong &mdash; and it is silent. The fix is <code>as.numeric(as.character(f))</code>, which recovers <code>10 20 30</code>. This matters because older R versions and several import routes still produce factors where you expected text.</p>
+<p><strong>Unused levels.</strong> Filtering rows does not drop levels: after removing every <code>"c"</code>, <code>table(h)</code> still reports a zero-count <code>c</code> category, which will appear as an empty bar in a plot and as a spurious group in a summary. <code>droplevels()</code> removes levels no longer used. The general lesson is that a factor carries a memory of categories that the data no longer contains, and you must decide each time whether that memory is wanted &mdash; it is, if the category is genuinely possible and genuinely empty; it is not, if the category was filtered away on purpose.</p>
+
+<h2>Assumptions this lesson makes explicit</h2>
+<div class="box def">
+<ul>
+<li><strong>A covariance matrix is symmetric and positive semi-definite.</strong> Symmetry is checked in the code with <code>isSymmetric()</code>. Positive semi-definiteness is what guarantees \(w^{\top}\Sigma w\ge 0\) for every \(w\); a matrix estimated from short or misaligned samples can fail it, and then a &quot;variance&quot; can come out negative. If that happens the input is wrong, not the arithmetic.</li>
+<li><strong>The portfolio calculation assumes the weights sum to one and that \(\Sigma\) is measured over the same horizon as the answer you want.</strong> Mixing monthly covariances with annual weights produces a number in no units at all.</li>
+<li><strong>All columns of a data frame have the same length.</strong> This is what separates a data frame from a general list, and it is enforced at construction.</li>
+<li><strong>Factor levels are a claim about the set of possible categories</strong>, not merely about the categories observed. Every <code>droplevels()</code> decision is a claim about which of those two you mean.</li>
+</ul>
+</div>
+
+<h2>Interpretation, limitations and failure modes</h2>
+<p>The portfolio number carries the standard caveat: \(\sigma_p=0.161121\) is a statement about a covariance matrix, and a covariance matrix estimated from historical returns is an estimate, not a fact. Correlations move, and they move most in the periods when a low correlation would be worth the most, so the diversification gain of \(0.058879\) computed here should be read as the gain <em>implied by these inputs</em> rather than as a gain that will be realised. The arithmetic is exact; the inputs are not. The full treatment belongs to <a href="../../year-3/investment-and-portfolio-management.html">Investment and Portfolio Management</a>.</p>
+<p>The failure modes of the container material are more prosaic and more frequent. Using <code>*</code> where <code>%*%</code> was meant gives a wrong-shaped answer that occasionally has the right shape by coincidence. Using <code>[</code> where <code>[[</code> was meant gives a container where a value was wanted, and the error surfaces one or two lines later when arithmetic is attempted on a list. Forgetting the comma in a data-frame subset changes rows into columns. None of these are conceptual difficulties; all of them are worth a deliberate five seconds each time, because the diagnostic cost when they slip through is high and the messages point at the wrong line.</p>
+<p>One structural limitation: a matrix cannot hold mixed types, so a table with a text column and numeric columns is a data frame, not a matrix, and matrix algebra on it requires extracting the numeric part first. <code>as.matrix()</code> on a mixed data frame silently coerces everything to character &mdash; the coercion rule of lesson 1, at full scale.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<ul>
+<li><strong>Using <code>*</code> for matrix multiplication</strong> (<em>notation-misread</em>): <code>*</code> is element-by-element. Check <code>dim()</code> of the result; a quadratic form must be \(1\times1\).</li>
+<li><strong>Filling a matrix by column when you typed it by row</strong> (<em>notation-misread</em>): the default is column-major. Pass <code>byrow = TRUE</code> when the code is laid out as you would read the table.</li>
+<li><strong>Averaging standard deviations instead of computing \(w^{\top}\Sigma w\)</strong> (<em>units-scaling</em>): overstates risk whenever any correlation is below one &mdash; here by \(0.22-0.161121=0.058879\).</li>
+<li><strong>Confusing <code>[</code> with <code>[[</code></strong> (<em>code-syntax</em>): one returns a container, the other the contents. The error typically appears a line later as &quot;non-numeric argument to binary operator&quot;.</li>
+<li><strong>Omitting the comma in <code>df[condition, ]</code></strong> (<em>code-syntax</em>): without it R selects columns, not rows.</li>
+<li><strong>Calling <code>as.numeric()</code> on a factor</strong> (<em>units-scaling</em>): returns level codes, silently replacing 10, 20, 30 by 1, 2, 3. Go through <code>as.character()</code>.</li>
+<li><strong>Relying on <code>$</code> for a name held in a variable</strong> (<em>code-syntax</em>): <code>df$col</code> looks for a column literally called <code>col</code>. When the name is computed, use <code>df[[col]]</code> &mdash; and note that <code>$</code> also partial-matches, so a typo can silently return the wrong column.</li>
+<li><strong>Leaving unused factor levels in place</strong> (<em>conditions-ignored</em>): produces empty groups and phantom bars; use <code>droplevels()</code> when the category is genuinely gone.</li>
+</ul>
+</div>
+
+<h2>Practice</h2>
+<ol>
+<li>Two assets have \(\sigma_{\text{Eq}}=0.25\), \(\sigma_{\text{Bd}}=0.20\) and correlation \(0.3\). Write the covariance matrix, then compute the portfolio standard deviation for weights \((0.6,0.4)\) and \((0.4,0.6)\), to six decimal places. Which is riskier, and by how much?</li>
+<li>For the same two assets, derive the minimum-variance weights and compute the resulting standard deviation. State the general formula you used.</li>
+<li>With <code>M &lt;- matrix(1:12, nrow = 3)</code>: give <code>M[2, 3]</code>, <code>dim(t(M) %*% M)</code>, <code>apply(M, 1, sum)</code>, and the class of <code>M[1, ]</code> against that of <code>M[1, , drop = FALSE]</code>. Explain what <code>drop</code> does and when you need it.</li>
+<li>A colleague reports that after <code>as.numeric(df$score)</code> every score is between 1 and 7, though the raw file contained marks out of 100. Diagnose the fault in one sentence and give the corrected line.</li>
+</ol>
+<details class="solution"><summary>Solution 1</summary>
+<p>The covariance is \(\sigma_{12}=\rho\sigma_1\sigma_2=0.3\times0.25\times0.20=0.015\), so</p>
+$$\Sigma=\begin{pmatrix}0.0625&amp;0.0150\\0.0150&amp;0.0400\end{pmatrix}.$$
+<p>For \(w=(0.6,0.4)\): \(0.36(0.0625)+0.16(0.04)+2(0.24)(0.015)=0.0225+0.0064+0.0072=0.0361\), so \(\sigma_p=\sqrt{0.0361}=0.190000\) exactly. For \(w=(0.4,0.6)\): \(0.16(0.0625)+0.36(0.04)+2(0.24)(0.015)=0.01+0.0144+0.0072=0.0316\), so \(\sigma_p=0.177764\). The equity-heavy portfolio is riskier by \(0.190000-0.177764=0.012236\), about 1.22 percentage points of annual volatility. Both figures were confirmed in R with <code>as.numeric(t(w) %*% S %*% w)</code>.</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<p>For two assets the minimum-variance weight on asset 1 is</p>
+$$w_1^{\ast}=\frac{\sigma_2^{2}-\sigma_{12}}{\sigma_1^{2}+\sigma_2^{2}-2\sigma_{12}}.$$
+<p>Substituting: numerator \(0.04-0.015=0.025\); denominator \(0.0625+0.04-0.03=0.0725\); so \(w^{\ast}_{\text{Eq}}=0.025/0.0725=0.344828\) and \(w^{\ast}_{\text{Bd}}=0.655172\). The variance at that point is \(0.031379\) and the standard deviation \(0.177142\) &mdash; below both single-asset volatilities and below every weighting tried in question 1, which is what &quot;minimum variance&quot; means. All three figures were recomputed in R. Note the weight is positive here only because \(\sigma_{12}&lt;\sigma_2^{2}\); with a high enough covariance the unconstrained minimum-variance portfolio would require a short position.</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<p><code>M</code> is filled down its columns, so it is \(\begin{pmatrix}1&amp;4&amp;7&amp;10\\2&amp;5&amp;8&amp;11\\3&amp;6&amp;9&amp;12\end{pmatrix}\) and <code>M[2, 3]</code> is 8. <code>t(M)</code> is \(4\times3\) and <code>M</code> is \(3\times4\), so <code>t(M) %*% M</code> is \(4\times4\). <code>apply(M, 1, sum)</code> gives one sum per row: \(22\), \(26\), \(30\). <code>M[1, ]</code> has class <code>integer</code> &mdash; a single row collapses to a vector &mdash; while <code>M[1, , drop = FALSE]</code> has class <code>matrix</code> with <code>dim</code> \(1\times4\). <code>drop = FALSE</code> preserves dimensionality, and you need it whenever a downstream operation expects a matrix; the classic failure is a function that works on a two-row subset and breaks on a one-row subset for exactly this reason. Every value here was verified in R.</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p><code>df$score</code> is a factor, not a character or numeric column, so <code>as.numeric()</code> returned the <em>level codes</em> &mdash; the integers 1 to 7 index the seven distinct marks that appeared in the file, in sorted order, and the marks themselves have been discarded. The corrected line is <code>as.numeric(as.character(df$score))</code>, or better, fix it at import by declaring the column type (<a href="lesson-04-importing-cleaning-and-reshaping.html">lesson 4</a>) so the column never becomes a factor. The tell-tale symptom is worth memorising: numeric values that are suspiciously small consecutive integers, with a maximum equal to the number of distinct values in the original column.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y1-introduction-to-data-science" data-subject="programming">
+<script type="application/json">
+{
+  "id": "y1-introduction-to-data-science-l02-quiz",
+  "title": "Confidence check: matrices, lists and data frames",
+  "questions": [
+    { "type": "numeric",
+      "q": "Two assets have standard deviations 0.25 and 0.20 with correlation 0.3. For weights (0.6, 0.4), compute the portfolio standard deviation to six decimal places.",
+      "answer": 0.19, "tolerance": 0.0005,
+      "pattern": "units-scaling",
+      "explain": "The covariance is 0.3 × 0.25 × 0.20 = 0.015. The variance is 0.36(0.0625) + 0.16(0.0400) + 2(0.6)(0.4)(0.015) = 0.0225 + 0.0064 + 0.0072 = 0.0361, and the standard deviation is its square root, 0.190000. Two wrong routes: the weighted average of the standard deviations, 0.6(0.25) + 0.4(0.20) = 0.23, ignores diversification and is too high; and forgetting to double the covariance term gives 0.0325, hence 0.180278. R confirms 0.19 exactly." },
+    { "type": "mc",
+      "q": "\\(\\texttt{fit}\\) is a list with an element \\(\\texttt{coefs}\\) holding two numbers. Which expression returns those two numbers as a numeric vector?",
+      "choices": ["\\(\\texttt{fit[\"coefs\"]}\\)", "\\(\\texttt{fit[[\"coefs\"]]}\\)", "\\(\\texttt{fit[1:2]}\\)", "\\(\\texttt{fit(coefs)}\\)"],
+      "answer": 1,
+      "patterns": ["code-syntax", null, "notation-misread", "code-syntax"],
+      "explain": "Single brackets return a sub-LIST: fit[\"coefs\"] is a list of length 1 whose one element is the coefficient vector, so arithmetic on it fails with 'non-numeric argument to binary operator'. Double brackets return the element itself, a numeric vector of length 2. fit[1:2] returns a list of the first two components of fit, whatever those are. And fit(coefs) tries to call fit as a function, giving 'attempt to apply non-function'. The same rule governs data frames, which is why df[[\"x\"]] gives a column and df[\"x\"] a one-column frame." },
+    { "type": "mc",
+      "q": "Why is \\(\\texttt{t(w) \\%*\\% Sigma \\%*\\% w}\\) not interchangeable with \\(\\texttt{t(w) * Sigma * w}\\)?",
+      "choices": ["They give the same number; %*% is only a stylistic preference",
+                  "%*% is the matrix product and returns a 1×1 result here, while * multiplies element by element with recycling and returns a 3×3 object of meaningless numbers",
+                  "* is undefined for matrices in R, so the second expression raises an error",
+                  "* is the matrix product and %*% is the element-by-element operator"],
+      "answer": 1,
+      "patterns": ["notation-misread", null, "conditions-ignored", "sign-error"],
+      "explain": "R distinguishes the two products by symbol. %*% implements (AB)_ij = Σ_k A_ik B_kj, so t(w) %*% Sigma %*% w contracts a 1×3 with a 3×3 with a 3×1 and yields a 1×1 matrix — the quadratic form. * is elementwise and, given a length-3 vector against a 3×3 matrix, recycles the vector down the columns and returns a 3×3 object; no error is raised, which is what makes the mistake dangerous. The habit that catches it is printing dim() of the result: a variance must be 1×1." },
+    { "type": "numeric",
+      "q": "\\(\\texttt{coded <- factor(c(\"10\", \"20\", \"30\"))}\\). What does \\(\\texttt{sum(as.numeric(coded))}\\) return?",
+      "answer": 6, "tolerance": 0.001,
+      "pattern": "units-scaling",
+      "explain": "as.numeric() on a factor returns the integer LEVEL CODES, not the labels. The three levels \"10\", \"20\", \"30\" sort to positions 1, 2, 3, so as.numeric(coded) is 1 2 3 and the sum is 6, not 60. The values have been destroyed silently — no error, no warning, and a plausible number. Recovering them needs as.numeric(as.character(coded)), which gives 10 20 30 and a sum of 60. Verified in R." },
+    { "type": "mc",
+      "q": "<code>sales</code> is a data frame. What does <code>sales[sales$revenue &gt; 12]</code> do, written without the comma?",
+      "choices": ["Selects the rows where revenue exceeds 12, exactly as the comma version would",
+                  "Is interpreted as a COLUMN selection, because a single index on a data frame indexes columns, so it does not filter rows at all",
+                  "Returns the revenue column as a data frame, with the other columns dropped",
+                  "Returns the revenue column as a numeric vector"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "code-syntax", "notation-misread"],
+      "explain": "A data frame is a list of columns, so a single-index subset uses the LIST grammar and selects columns. Here the 8-value logical is longer than the 3 columns, so R stops with 'undefined columns selected' — an error about COLUMNS, which is itself the diagnostic: the filter never touched the rows. With a logical no longer than the column count, R would instead recycle it and silently return columns. The two-index form sales[sales$revenue > 12, ] is the row filter, and the comma is what selects the grammar. Reading every subsetting expression aloud as 'rows, then columns' is the habit that prevents this." },
+    { "type": "mc",
+      "q": "After filtering a factor column from three categories down to two, a bar chart still shows an empty third bar. What happened and what fixes it?",
+      "choices": ["Filtering rows does not remove factor LEVELS, so the unused level survives with a zero count; droplevels() removes it",
+                  "The plot is cached; re-running the script fixes it",
+                  "The filter used == where %in% was needed, so one category was only partly removed",
+                  "Factors cannot be filtered; convert to character first"],
+      "answer": 0,
+      "patterns": [null, "code-syntax", "conditions-ignored", "notation-misread"],
+      "explain": "A factor carries a levels attribute that is a claim about which categories are POSSIBLE, and subsetting the data does not revise that claim. table() therefore reports a zero count and ggplot2 reserves an axis slot for it. droplevels() rebuilds the level set from the values actually present. Whether you want that is a judgement: keep the empty level when the category is genuinely possible and genuinely empty (a month with no trades), drop it when the category was filtered away deliberately. Factors filter perfectly well, so the last option is wrong." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;R's containers are one family. An atomic vector holds one type; give it a <code>dim</code> attribute and it is a matrix, stored column-major, which is why <code>byrow = TRUE</code> exists for hand-typed matrices. Drop the one-type rule and you have a list, and a data frame is a list of equal-length columns. That last fact explains the bracket rules, which is where most confusion in R lives: <code>[</code> returns a container of the same class, <code>[[</code> returns the element itself, and <code>$</code> is <code>[[</code> with partial matching. So <code>df[\"x\"]</code> is a one-column data frame and <code>df[[\"x\"]]</code> is the column. It matters because every modelling function returns a list &mdash; <code>t.test</code> gives you <code>statistic</code>, <code>p.value</code>, <code>conf.int</code> and so on &mdash; so navigating a list is what lets you put a result into the next line of code instead of reading it off the screen. On the matrix side, the operation I would want to get right in an interview is a portfolio variance: it is the quadratic form \(w^{\top}\Sigma w\), written <code>t(w) %*% Sigma %*% w</code>, and the standard deviation is the square root of that, taken at the end. The common error is averaging the individual standard deviations, which for weights 0.5, 0.3, 0.2 on a matrix with correlations of 0.2 to 0.4 gives 0.22 against a true 0.1611 &mdash; the difference is precisely the diversification benefit, and the shortcut is exact only when every correlation is one.&quot;</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://adv-r.hadley.nz/subsetting.html" target="_blank" rel="noopener">Advanced R, &quot;Subsetting&quot;</a> &mdash; free online; the complete and precise account of <code>[</code>, <code>[[</code> and <code>$</code>, including the <code>drop</code> argument, with a table worth memorising.</li>
+<li><a href="https://cran.r-project.org/doc/manuals/r-release/R-intro.html" target="_blank" rel="noopener">An Introduction to R</a> &mdash; the official manual; chapter 5 on arrays and matrices and chapter 6 on lists and data frames are the reference for everything above.</li>
+<li><a href="https://r4ds.hadley.nz/data-transform" target="_blank" rel="noopener">R for Data Science, &quot;Data transformation&quot;</a> &mdash; the Tidyverse view of the same objects, picked up in lesson 4.</li>
+<li><a href="https://posit.co/resources/cheatsheets/" target="_blank" rel="noopener">Posit cheatsheets</a> &mdash; the base R sheet lists the container operations used here on one page.</li>
+</ul>
+
+<h2>Related lessons</h2>
+<ul>
+<li><a href="lesson-01-r-rstudio-and-vectors.html">Lesson 1</a> &mdash; the vector these containers are built from.</li>
+<li><a href="../mathematical-foundations/lesson-05-eigenvalues-quadratic-forms.html">Mathematical Foundations lesson 5</a> &mdash; quadratic forms and positive definiteness, the theory behind the portfolio calculation.</li>
+<li><a href="../../year-3/investment-and-portfolio-management.html">Investment and Portfolio Management</a> &mdash; where \(w^{\top}\Sigma w\) becomes a whole module.</li>
+<li><a href="../../foundation-companion/python/lesson-01-numpy-vectorised-finance.html">Python companion, NumPy</a> &mdash; the same matrix operations with <code>@</code> in place of <code>%*%</code>.</li>
+</ul>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-03-control-flow-functions-and-debugging.html">Control flow, functions, packages and debugging</a>, which turns these containers into code you can reuse &mdash; and spends most of its length on the errors that do not announce themselves. Previous lesson: <a href="lesson-01-r-rstudio-and-vectors.html">R and RStudio</a>. Then <a href="../../../plan.html">return to your main plan</a>.</p>
+
+<p><button class="btn" data-lesson-complete="y1-introduction-to-data-science-l02">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

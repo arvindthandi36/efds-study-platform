@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Structural VARs: identification, impulse responses and variance decomposition — EFDS Companion</title>
+<meta name="description" content="Why a reduced-form VAR cannot answer a question about a shock: the counting argument for identification, the recursive (Cholesky) scheme derived and computed by hand, orthogonal rotations as the exact statement of what the data cannot pin down, impulse-response functions and their cumulative form, forecast-error variance decomposition, bootstrap confidence bands, and a measured demonstration that reordering the variables changes the answer by as much as sampling error does. Every number computed with numpy.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-2/lesson-07-structural-var-identification-irf" data-page-title="Structural VARs, identification and impulse responses" data-crumbs="EFDS Year 2|year2.html;Econometrics 2|content/year-2/econometrics-2.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+<h1>Structural VARs: identification, impulse responses and variance decomposition</h1>
+
+<div class="badge-row">
+  <span class="badge core">Classification: official EFDS topic</span>
+  <span class="badge diff-intermediate">Intermediate</span>
+</div>
+<p><strong>Provenance.</strong> Imperial module <strong>BUSI50009 Econometrics 2</strong>. Official topic slugs served: <code>structural-var</code> (&quot;Structural vector autoregressions in macroeconomics&quot;, primary) and <code>multivariate-time-series</code> (secondary). The published module content ends with &quot;structural vector autoregressions (SVAR) (with macroeconomic applications)&quot;, and the module's published learning outcomes include &quot;Conduct the analysis of time series data with a focus on applications to finance and macroeconomics&quot;. Those two sentences are the whole of what is officially stated about this topic; the selection and ordering of material below is this platform's, drawn from the standard treatment in the textbooks listed at the end. No lecture schedule, lecturer or past paper is claimed, and none is known. The official topic list is quoted from <a href="../../../sources.html">the curriculum record</a>.</p>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you will be able to: explain precisely why a reduced-form VAR cannot answer a question about the effect of a shock, and state the identification problem as a counting argument you can carry out for any \(n\); write the structural VAR and derive the mapping \(\boldsymbol{\Sigma}=\mathbf{B}\mathbf{B}'\) between the structural and reduced forms; characterise the entire set of impact matrices consistent with the data as \(\mathbf{B}=\mathbf{P}\mathbf{Q}\) for orthogonal \(\mathbf{Q}\), and count the free parameters of that set; compute a Cholesky factor by hand and state the economic assumption a given ordering imposes; construct impulse-response functions and their cumulative form from \(\boldsymbol{\Theta}_h=\mathbf{A}^{h}\mathbf{B}\); compute a forecast-error variance decomposition and check that its rows sum to one; build bootstrap confidence bands for impulse responses and say what uncertainty they do <em>not</em> include; and describe long-run, sign and external-instrument identification well enough to say when each is the credible choice.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> at level 3 and is the point where this module rejoins the causal thinking of <a href="../econometrics-1.html">Econometrics 1</a>. The logical structure is identical to the one you met there: the data alone are consistent with many stories, so a causal claim requires an assumption that comes from outside the data and must be argued for. Only the machinery differs &mdash; matrices and lags instead of instruments and control groups. If the phrase &quot;identifying assumption&quot; still feels like jargon, re-read <a href="../econometrics-1/lesson-08-causality-preview.html">Econometrics 1 lesson 8</a> before starting here; the two lessons are the same idea in two dialects.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>&quot;What does a 25 basis-point policy surprise do to output over the next eight quarters?&quot; is the question a macro research desk exists to answer, and it is the question a central bank asks itself before every decision. The structural VAR is the standard apparatus for answering it, and it has been since Sims's 1980 <em>Macroeconomics and Reality</em>. Every quarterly monetary-policy report, every sell-side note on the transmission of a rate rise, and a large share of the empirical macro literature is built on the objects in this lesson: an impulse-response function, a variance decomposition, and a stated identifying assumption.</p>
+<p>It matters for a second reason, which outlasts the technique. The SVAR is the cleanest illustration in the whole degree of a general fact about empirical work: <strong>the data determine the reduced form completely and the structural form not at all</strong>. Two researchers with the same dataset, the same VAR and the same software can publish opposite impulse responses without either of them making an arithmetic error, because they assumed different things about what moves first within a quarter. Learning to see exactly where the assumption enters, and to state it in a sentence a critic can attack, is the transferable skill. It is the same skill that makes a backtest credible or an alpha claim survive scrutiny.</p>
+<p>It matters practically too. Variance decompositions are how risk is attributed to sources: a fixed-income desk that wants to know how much of the variance in ten-year yields over a quarterly horizon comes from policy surprises rather than growth news is asking for a FEVD. And impulse responses are the natural language of scenario analysis, which is what a stress test is.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-06-multivariate-time-series-var.html">Lesson 6: multivariate time series and VARs</a> &mdash; the reduced form, the companion matrix, stability, lag choice and the vector moving-average representation. This lesson starts exactly where that one stops and assumes all of it.</li>
+<li><a href="lesson-05-forecasting-evaluation.html">Lesson 5: forecasting and out-of-sample evaluation</a> &mdash; the forecast error and its mean squared error, which is the object a variance decomposition decomposes.</li>
+<li><a href="lesson-02-ar-ma-arma-box-jenkins.html">Lesson 2: AR, MA and ARMA models</a> &mdash; the moving-average representation, whose coefficients <em>are</em> the impulse responses in the univariate case.</li>
+<li><a href="../econometrics-1/lesson-08-causality-preview.html">Econometrics 1 lesson 8: causality</a> &mdash; what an identifying assumption is and why no amount of data supplies one.</li>
+<li><a href="../../foundation-companion/linear-algebra.html">Linear algebra companion</a> &mdash; matrix multiplication, positive definiteness, orthogonal matrices. The Cholesky factorisation is introduced from scratch below, so no prior exposure is needed.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-2-l07"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Here is the problem in one paragraph. A reduced-form VAR gives you, each period, a vector of one-step forecast errors \(\mathbf{e}_t\). These are correlated with one another: on days when output surprises upward, inflation typically surprises upward too. Now somebody asks, &quot;what happens after a shock to output?&quot; The natural move is to set \(e_{1t}=1\) and \(e_{2t}=0\) and trace the system forward. But that experiment describes an event that essentially never occurs in the data, because the two errors move together. The forecast errors are <em>mixtures</em> of the underlying economic disturbances, and the mixture is exactly what we are not told.</p>
+<p>An analogy that carries the whole idea. Two microphones are placed in a room with two speakers. Each microphone records a blend of both speakers, and the blend depends on where the microphones sit. From the recordings alone you can measure how the two tracks correlate, but you cannot recover the individual voices without knowing something about the room. In an SVAR the microphones are the variables, the voices are the structural shocks, and the room &mdash; the mixing matrix &mdash; is what must be assumed.</p>
+<p><strong>The counting argument.</strong> The data tell us \(\boldsymbol{\Sigma}\), the covariance matrix of the forecast errors. A symmetric \(n\times n\) matrix has \(n(n+1)/2\) distinct entries. The mixing matrix \(\mathbf{B}\), which converts structural shocks into forecast errors, has \(n^{2}\) entries. So there are \(n^{2}-n(n+1)/2=n(n-1)/2\) more unknowns than facts. For \(n=2\) that is one missing restriction; for \(n=3\) it is three; for \(n=4\) it is six. Those restrictions must come from economics. There is no statistical procedure, no larger sample and no better software that can supply them, and this is a mathematical fact rather than a limitation of current methods.</p>
+<p><strong>What exactly is undetermined.</strong> If \(\mathbf{B}\) satisfies \(\mathbf{B}\mathbf{B}'=\boldsymbol{\Sigma}\) then so does \(\mathbf{B}\mathbf{Q}\) for any orthogonal matrix \(\mathbf{Q}\) (one with \(\mathbf{Q}\mathbf{Q}'=\mathbf{I}\)), because \(\mathbf{B}\mathbf{Q}\mathbf{Q}'\mathbf{B}'=\mathbf{B}\mathbf{B}'\). The set of \(n\times n\) orthogonal matrices has exactly \(n(n-1)/2\) free parameters &mdash; in two dimensions they are the rotations through an angle \(\theta\), a one-parameter family, which is precisely the one missing restriction counted above. So the data pin down the impact matrix up to a rotation, and the identifying assumption is a choice of rotation. This is the sharpest way to hold the problem in mind: <em>identification is choosing a rotation, and the data are silent about which one.</em></p>
+<p><strong>The recursive answer.</strong> The most common choice imposes a timing story: order the variables and assume that variable 1 does not respond within the period to any shock but its own; variable 2 responds within the period only to shocks 1 and 2; and so on. That makes the impact matrix lower triangular, and there is exactly one lower-triangular matrix with positive diagonal satisfying \(\mathbf{B}\mathbf{B}'=\boldsymbol{\Sigma}\) &mdash; the Cholesky factor. The count works out: a lower-triangular \(n\times n\) matrix has \(n(n+1)/2\) free entries, exactly the number of facts available. The scheme is popular because it is automatic. It is dangerous for the same reason: nothing about running it forces you to say out loud what the ordering assumes.</p>
+<p>Finally, note what an impulse response <em>is</em>. Once \(\mathbf{B}\) is fixed, today's vector is a weighted sum of past structural shocks with weights \(\mathbf{A}^{h}\mathbf{B}\). The \((i,k)\) entry of that matrix answers: &quot;by how much is variable \(i\) higher \(h\) periods after a one-standard-deviation shock \(k\), holding all other shocks at zero?&quot; The whole of this lesson is that one matrix sequence, plus the honesty about where \(\mathbf{B}\) came from.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Structural VAR.</strong> Write the system in a form where the contemporaneous relations are explicit:</p>
+$$\mathbf{B}_0\mathbf{y}_t=\mathbf{k}+\mathbf{B}_1\mathbf{y}_{t-1}+\dots+\mathbf{B}_p\mathbf{y}_{t-p}+\boldsymbol{\varepsilon}_t,
+\qquad E[\boldsymbol{\varepsilon}_t]=\mathbf{0},\quad E[\boldsymbol{\varepsilon}_t\boldsymbol{\varepsilon}_t']=\mathbf{I}_n .$$
+<p>The \(\varepsilon_{kt}\) are the <em>structural shocks</em>: mutually uncorrelated, each normalised to unit variance, each meant to correspond to a named economic disturbance. \(\mathbf{B}_0\) records which variables react to which others <em>within</em> the period.</p>
+<p><strong>Reduced form and the mapping.</strong> Pre-multiplying by \(\mathbf{B}_0^{-1}\) gives the VAR of lesson 6, with \(\mathbf{A}_j=\mathbf{B}_0^{-1}\mathbf{B}_j\), \(\mathbf{c}=\mathbf{B}_0^{-1}\mathbf{k}\) and</p>
+$$\mathbf{e}_t=\mathbf{B}\boldsymbol{\varepsilon}_t,\qquad \mathbf{B}\equiv\mathbf{B}_0^{-1},\qquad
+\boldsymbol{\Sigma}=E[\mathbf{e}_t\mathbf{e}_t']=\mathbf{B}E[\boldsymbol{\varepsilon}_t\boldsymbol{\varepsilon}_t']\mathbf{B}'=\mathbf{B}\mathbf{B}'.$$
+<p>\(\mathbf{B}\) is called the <em>impact matrix</em>: its \((i,k)\) entry is the immediate response of variable \(i\) to a one-standard-deviation shock \(k\). Everything the data can say about the structural model is contained in \(\boldsymbol{\Sigma}=\mathbf{B}\mathbf{B}'\).</p>
+<p><strong>The identification problem.</strong> \(\boldsymbol{\Sigma}\) supplies \(n(n+1)/2\) equations for the \(n^{2}\) unknowns in \(\mathbf{B}\). At least</p>
+$$n^{2}-\frac{n(n+1)}{2}=\frac{n(n-1)}{2}$$
+<p>additional restrictions are required. The set of observationally equivalent impact matrices is exactly \(\{\mathbf{P}\mathbf{Q}:\mathbf{Q}\mathbf{Q}'=\mathbf{I}_n\}\) for any one solution \(\mathbf{P}\), and the orthogonal group in \(n\) dimensions has \(n(n-1)/2\) free parameters. The two counts agree, which is the formal statement that a rotation is <em>precisely</em> what is missing.</p>
+<p><strong>Cholesky (recursive) identification.</strong> For symmetric positive definite \(\boldsymbol{\Sigma}\) there is a unique lower-triangular \(\mathbf{P}\) with strictly positive diagonal such that \(\boldsymbol{\Sigma}=\mathbf{P}\mathbf{P}'\). Setting \(\mathbf{B}=\mathbf{P}\) imposes \(n(n-1)/2\) zero restrictions above the diagonal: the variable ordered \(j\)th does not respond within the period to shocks ordered after it. The scheme is exactly identified &mdash; the restrictions are used up entirely, so none is left over to test.</p>
+<p><strong>Impulse-response function.</strong> With \(\boldsymbol{\Psi}_h=\mathbf{A}^{h}\) the reduced-form VMA weights of lesson 6 (for \(p&gt;1\), the top-left \(n\times n\) block of \(\mathbf{F}^{h}\)),</p>
+$$\boldsymbol{\Theta}_h=\boldsymbol{\Psi}_h\mathbf{B},\qquad
+(\boldsymbol{\Theta}_h)_{ik}=\frac{\partial y_{i,t+h}}{\partial \varepsilon_{kt}} .$$
+<p>The <em>cumulative</em> response is \(\sum_{j=0}^{h}\boldsymbol{\Theta}_j\), and its limit is \((\mathbf{I}-\mathbf{A}_1-\dots-\mathbf{A}_p)^{-1}\mathbf{B}\), the total long-run effect. When a variable enters in first differences, the cumulative response of the difference is the response of the level.</p>
+<p><strong>Forecast-error variance decomposition.</strong> The \(h\)-step forecast error is \(\sum_{j=0}^{h-1}\boldsymbol{\Theta}_j\boldsymbol{\varepsilon}_{t+h-j}\), so</p>
+$$\operatorname{MSE}(h)=\sum_{j=0}^{h-1}\boldsymbol{\Theta}_j\boldsymbol{\Theta}_j',\qquad
+\omega_{ik}(h)=\frac{\sum_{j=0}^{h-1}(\boldsymbol{\Theta}_j)_{ik}^{2}}{\sum_{j=0}^{h-1}\sum_{m=1}^{n}(\boldsymbol{\Theta}_j)_{im}^{2}} .$$
+<p>\(\omega_{ik}(h)\) is the share of the \(h\)-step forecast error variance of variable \(i\) attributable to structural shock \(k\). Because the structural shocks are mutually uncorrelated the shares are additive, and \(\sum_{k}\omega_{ik}(h)=1\) for every \(i\) and \(h\). That row sum is a free arithmetic check and should always be printed.</p>
+<p><strong>Historical decomposition.</strong> Given \(\hat{\boldsymbol{\varepsilon}}_t=\mathbf{B}^{-1}\hat{\mathbf{e}}_t\), the realised path of \(\mathbf{y}\) can be written as the sum over shocks of the contribution each one made at each date. It answers &quot;how much of the 2022 inflation episode was supply?&quot; rather than &quot;how much on average?&quot;, and it inherits the identification assumption wholesale.</p>
+</div>
+
+<h2>Recognition rule</h2>
+<p><strong>Does the question name a shock?</strong> If the sentence contains &quot;the effect of&quot;, &quot;in response to&quot;, or the name of a disturbance (&quot;a monetary shock&quot;, &quot;a supply shock&quot;, &quot;a risk-premium shock&quot;), identification is required and must be argued. If it contains only &quot;forecast&quot;, &quot;predict&quot; or &quot;lead&quot;, the reduced form of lesson 6 is sufficient and no ordering need be chosen.</p>
+<p><strong>Is there a defensible timing story?</strong> A recursive scheme is credible when some variable plausibly cannot react within the period &mdash; quarterly real activity data are not observed by the central bank in real time, so ordering output before the policy rate has content. It is not credible when everything responds to everything instantly, which is the normal situation in daily financial data: bond yields, equities and the exchange rate all respond to each other within the day, and a Cholesky ordering on daily data is close to arbitrary.</p>
+<p><strong>Is the assumption about the long run instead?</strong> If theory says a nominal shock cannot permanently move a real variable, that is a restriction on \((\mathbf{I}-\sum\mathbf{A}_j)^{-1}\mathbf{B}\) rather than on \(\mathbf{B}\), and it identifies the system without any timing claim. This is the Blanchard&ndash;Quah route.</p>
+<p><strong>Are you willing to accept a set instead of a point?</strong> Sign restrictions (&quot;a contractionary monetary shock raises the rate and does not raise prices for four quarters&quot;) are usually more believable than exact zeros, but they deliver a set of admissible responses rather than one. Reporting the set honestly means reporting how wide it is.</p>
+<p><strong>Do you have an external measure of the shock?</strong> A high-frequency surprise around policy announcements, a narrative record of policy decisions, or a natural-disaster series can serve as an instrument for one structural shock. That identifies one column of \(\mathbf{B}\) &mdash; usually the only column anyone wanted &mdash; without ordering anything, and it is the most credible of the routine methods.</p>
+
+<h2>Formula / method &mdash; the SVAR routine</h2>
+<div class="box method">
+<ol>
+<li><strong>Build and validate the reduced form first</strong>, by the checklist of <a href="lesson-06-multivariate-time-series-var.html">lesson 6</a>: transformations chosen, lag order selected on a common sample, largest eigenvalue modulus reported, residuals checked for remaining serial correlation. A structural analysis on an invalid reduced form is worthless, and residual autocorrelation contaminates \(\hat{\boldsymbol{\Sigma}}\), which is the only input identification has.</li>
+<li><strong>Count the restrictions you need</strong>: \(n(n-1)/2\). Write the number down before choosing a scheme, so that under-identification is impossible to miss.</li>
+<li><strong>State the identifying assumption in one sentence of economics</strong>, not of algebra. &quot;Output does not respond to a policy surprise within the quarter&quot; is a sentence a critic can attack. &quot;We use a Cholesky decomposition&quot; is not an assumption; it is a description of a subroutine.</li>
+<li><strong>Compute the impact matrix.</strong> For a recursive scheme, \(\mathbf{B}=\operatorname{chol}(\hat{\boldsymbol{\Sigma}})\), lower triangular with positive diagonal. Verify \(\mathbf{B}\mathbf{B}'=\hat{\boldsymbol{\Sigma}}\) numerically; it costs one line and catches transposition errors.</li>
+<li><strong>Compute \(\boldsymbol{\Theta}_h=\boldsymbol{\Psi}_h\mathbf{B}\)</strong> for \(h=0,\dots,H\), with \(H\) long enough for the responses to have died out. If they have not died out by \(H\), check stability again.</li>
+<li><strong>Scale the shock to something interpretable.</strong> A one-standard-deviation shock is the default but is not a natural unit. Divide by \(B_{kk}\) to get a unit shock, or by whatever factor gives 25 basis points, and say which convention is in force.</li>
+<li><strong>Compute the FEVD</strong> at a few horizons, print the row sums and confirm they are 1.</li>
+<li><strong>Put bands on the responses</strong> by a residual bootstrap: resample the reduced-form residuals, regenerate the data, re-estimate, recompute, and take percentiles across replications. Bands from 1,000 replications are standard.</li>
+<li><strong>Re-run under at least one alternative ordering or scheme</strong> and report the difference. If the conclusion flips, the conclusion was the assumption.</li>
+<li><strong>Report the assumption alongside every figure.</strong> An impulse response without its identifying assumption is not a result.</li>
+</ol>
+</div>
+
+<h2>Central worked example &mdash; a bivariate SVAR by hand</h2>
+<p>Take the system of lesson 6, so that everything about the reduced form is already known:</p>
+$$\mathbf{A}=\begin{pmatrix}0.5&0.2\\0.1&0.4\end{pmatrix},\qquad
+\boldsymbol{\Sigma}=\begin{pmatrix}1&0.5\\0.5&1\end{pmatrix}.$$
+<p>Read \(y_1\) as a measure of real activity and \(y_2\) as a short-term interest rate.</p>
+<p><strong>Step 1 &mdash; how many restrictions?</strong> \(\boldsymbol{\Sigma}\) contains three distinct numbers (\(\sigma_{11}\), \(\sigma_{22}\), \(\sigma_{12}\)); \(\mathbf{B}\) contains four. One restriction is needed, matching \(n(n-1)/2=1\).</p>
+<p><strong>Step 2 &mdash; the assumption.</strong> Assume activity does not respond within the period to an interest-rate shock, while the rate responds immediately to activity. That is the single restriction \(B_{12}=0\), and it orders activity first.</p>
+<p><strong>Step 3 &mdash; the Cholesky factor by hand.</strong> Write \(\mathbf{B}=\begin{pmatrix}b_{11}&0\\b_{21}&b_{22}\end{pmatrix}\) and multiply out \(\mathbf{B}\mathbf{B}'\):</p>
+$$\mathbf{B}\mathbf{B}'=\begin{pmatrix}b_{11}^{2}&b_{11}b_{21}\\b_{11}b_{21}&b_{21}^{2}+b_{22}^{2}\end{pmatrix}
+=\begin{pmatrix}1&0.5\\0.5&1\end{pmatrix}.$$
+<p>Matching entries in order: \(b_{11}^{2}=1\) so \(b_{11}=1\) (positive by convention); \(b_{11}b_{21}=0.5\) so \(b_{21}=0.5\); and \(b_{21}^{2}+b_{22}^{2}=1\) so \(b_{22}=\sqrt{1-0.25}=\sqrt{0.75}=0.8660\). Hence</p>
+$$\mathbf{B}=\begin{pmatrix}1&0\\0.5&0.8660\end{pmatrix}.$$
+<p>This is the general recipe, not a trick: the Cholesky factor is computed by matching entries one column at a time, each step requiring only a square root or a division. Note the economics already visible in \(\mathbf{B}\). A one-standard-deviation activity shock raises the rate by \(0.5\) on impact &mdash; a policy rule reacting within the quarter. And the rate's own shock has standard deviation \(0.8660\), not \(1\): the part of the rate's forecast error that is genuinely its own is smaller than the total, because a quarter of its variance came from activity.</p>
+<p><strong>Step 4 &mdash; impulse responses.</strong> \(\boldsymbol{\Theta}_h=\mathbf{A}^{h}\mathbf{B}\). At \(h=0\), \(\boldsymbol{\Theta}_0=\mathbf{B}\). At \(h=1\),</p>
+$$\boldsymbol{\Theta}_1=\mathbf{A}\mathbf{B}=\begin{pmatrix}0.5&0.2\\0.1&0.4\end{pmatrix}\begin{pmatrix}1&0\\0.5&0.8660\end{pmatrix}
+=\begin{pmatrix}0.5+0.1&0.2\times0.8660\\0.1+0.2&0.4\times0.8660\end{pmatrix}
+=\begin{pmatrix}0.6&0.1732\\0.3&0.3464\end{pmatrix}.$$
+<p>Using \(\mathbf{A}^{2}=\begin{pmatrix}0.27&0.18\\0.09&0.18\end{pmatrix}\) (computed in lesson 6),</p>
+$$\boldsymbol{\Theta}_2=\mathbf{A}^{2}\mathbf{B}=\begin{pmatrix}0.27+0.09&0.18\times0.8660\\0.09+0.09&0.18\times0.8660\end{pmatrix}=\begin{pmatrix}0.3600&0.1559\\0.1800&0.1559\end{pmatrix}.$$
+<p>Note the shape of the first column: the own response of \(y_1\) runs \(1.0000,\ 0.6000,\ 0.3600,\ 0.2160,\dots\), decaying at the dominant eigenvalue \(0.6\) once the transient has passed, exactly as lesson 6 predicted. The response of \(y_1\) to the rate shock starts at zero <em>by assumption</em>, rises to \(0.1732\) at \(h=1\), and decays thereafter. That zero at \(h=0\) is not a finding.</p>
+<p><strong>Step 5 &mdash; variance decomposition.</strong> At \(h=1\) the forecast error is \(\boldsymbol{\Theta}_0\boldsymbol{\varepsilon}_{t+1}\), so the variance of the error in \(y_1\) is \(1^{2}+0^{2}=1\), of which the activity shock supplies \(1\): a 100% share. This is mechanical, not empirical &mdash; the variable ordered first always gets 100% of its own one-step variance under a recursive scheme, whatever the data say. For \(y_2\) the one-step error variance is \(0.5^{2}+0.8660^{2}=0.25+0.75=1\), of which the activity shock supplies \(0.25\), a share of 25%.</p>
+<p>At \(h=2\) the error is \(\boldsymbol{\Theta}_0\boldsymbol{\varepsilon}_{t+2}+\boldsymbol{\Theta}_1\boldsymbol{\varepsilon}_{t+1}\), and</p>
+$$\operatorname{MSE}(2)_{22}=(0.5^{2}+0.8660^{2})+(0.3^{2}+0.3464^{2})=1+0.09+0.12=1.21,$$
+<p>of which the activity shock supplies \(0.5^{2}+0.3^{2}=0.34\), a share of \(0.34/1.21=0.2810\). The block below reproduces every one of these numbers.</p>
+<pre><code>import numpy as np
+np.set_printoptions(precision=6, suppress=True)
+
+A = np.array([[0.5, 0.2],
+              [0.1, 0.4]])
+S = np.array([[1.0, 0.5],
+              [0.5, 1.0]])
+
+n = 2
+print("free elements of Sigma      :", n * (n + 1) // 2)
+print("unknowns in the impact matrix:", n * n)
+print("restrictions needed          :", n * n - n * (n + 1) // 2)
+
+P = np.linalg.cholesky(S)                       # lower triangular, P P' = Sigma
+print("\nimpact matrix P (activity first, then the rate):\n", P)
+print("P P' reproduces Sigma:", np.allclose(P @ P.T, S))
+
+H = 6
+Theta = np.array([np.linalg.matrix_power(A, h) @ P for h in range(H)])
+print("\n h   y1 to shock1  y1 to shock2  y2 to shock1  y2 to shock2")
+for h in range(H):
+    print("%2d     %9.6f     %9.6f     %9.6f     %9.6f"
+          % (h, Theta[h, 0, 0], Theta[h, 0, 1], Theta[h, 1, 0], Theta[h, 1, 1]))
+print("cumulative over h=0..5:", np.round(Theta.sum(axis=0).reshape(-1), 6))
+print("long-run (I-A)^-1 P    :", np.round(np.linalg.solve(np.eye(2) - A, P).reshape(-1), 6))
+
+M = np.zeros((2, 2)); C = np.zeros((2, 2))
+print("\n h   MSE(y1)   MSE(y2)   y1 from shock1  y2 from shock1")
+for h in range(1, 6):
+    T_ = Theta[h - 1]
+    M = M + T_ @ T_.T
+    C = C + T_ ** 2
+    share = C / np.diag(M)[:, None]
+    print("%2d  %8.6f  %8.6f     %10.6f     %10.6f"
+          % (h, M[0, 0], M[1, 1], share[0, 0], share[1, 0]))</code></pre>
+<pre class="expected-output">free elements of Sigma      : 3
+unknowns in the impact matrix: 4
+restrictions needed          : 1
+
+impact matrix P (activity first, then the rate):
+ [[1.       0.      ]
+ [0.5      0.866025]]
+P P' reproduces Sigma: True
+
+ h   y1 to shock1  y1 to shock2  y2 to shock1  y2 to shock2
+ 0      1.000000      0.000000      0.500000      0.866025
+ 1      0.600000      0.173205      0.300000      0.346410
+ 2      0.360000      0.155885      0.180000      0.155885
+ 3      0.216000      0.109119      0.108000      0.077942
+ 4      0.129600      0.070148      0.064800      0.042089
+ 5      0.077760      0.043492      0.038880      0.023850
+cumulative over h=0..5: [2.38336  0.551849 1.19168  1.512202]
+long-run (I-A)^-1 P    : [2.5      0.61859  1.25     1.546474]
+
+ h   MSE(y1)   MSE(y2)   y1 from shock1  y2 from shock1
+ 1  1.000000  1.000000       1.000000       0.250000
+ 2  1.390000  1.210000       0.978417       0.280992
+ 3  1.543900  1.266700       0.964829       0.293992
+ 4  1.602463  1.284439       0.958684       0.299013
+ 5  1.624180  1.290410       0.956207       0.300884</pre>
+<p>Two things to read off. The cumulative responses over six periods (\(2.3834\) for \(y_1\) to its own shock) are close to but below the long-run totals (\(2.5000\)), because a little response is still arriving after \(h=5\); the gap measures how much of the effect the chosen window omits. And the variance shares converge: at long horizons the activity shock explains about 95.5% of the variance of \(y_1\) and about 30% of the variance of \(y_2\).</p>
+
+<h2>Second worked example &mdash; the same data, the other ordering</h2>
+<p>Now impose the opposite timing assumption: the rate does not respond within the period to activity, while activity responds immediately to the rate. Formally the rate is ordered first. The impact matrix is no longer the Cholesky factor of \(\boldsymbol{\Sigma}\) in the original variable order; it is the Cholesky factor of the <em>permuted</em> covariance matrix, mapped back. Nothing about the data has changed &mdash; the same \(\boldsymbol{\Sigma}\), the same \(\mathbf{A}\), the same sample.</p>
+<pre><code>Qs = np.array([[0.0, 1.0],
+               [1.0, 0.0]])                     # swap the two variables
+Balt = Qs.T @ np.linalg.cholesky(Qs @ S @ Qs.T)  # rows stay (y1, y2)
+print("\nimpact matrix with y2 ordered first (columns: shock to y2, shock to y1):\n", Balt)
+print("still reproduces Sigma:", np.allclose(Balt @ Balt.T, S))
+
+def fevd_2(A, B, H):
+    M = np.zeros((2, 2)); C = np.zeros((2, 2))
+    for h in range(1, H + 1):
+        T_ = np.linalg.matrix_power(A, h - 1) @ B
+        M = M + T_ @ T_.T
+        C = C + T_ ** 2
+    return C / np.diag(M)[:, None]
+
+own_first = fevd_2(A, P, 4)
+own_last  = fevd_2(A, Balt, 4)
+print("\nshare of the 4-step forecast error variance explained by each variable's OWN shock")
+print("            y1 ordered first   y2 ordered first")
+print("y1   %18.6f   %16.6f" % (own_first[0, 0], own_last[0, 1]))
+print("y2   %18.6f   %16.6f" % (own_first[1, 1], own_last[1, 0]))</code></pre>
+<pre class="expected-output">impact matrix with y2 ordered first (columns: shock to y2, shock to y1):
+ [[0.5      0.866025]
+ [1.       0.      ]]
+still reproduces Sigma: True
+
+share of the 4-step forecast error variance explained by each variable's OWN shock
+            y1 ordered first   y2 ordered first
+y1             0.958684           0.630112
+y2             0.700987           0.987114</pre>
+<p>Read that table slowly, because it is the point of the lesson. Under one ordering, activity is 95.9% driven by its own shock and the rate is 70.1% driven by its own. Under the other &mdash; same data, same reduced form, same fit, same likelihood &mdash; activity is 63.0% driven by its own shock and the rate is 98.7%. Both decompositions are exactly consistent with every observable feature of the data. The difference between &quot;the interest rate is essentially autonomous&quot; and &quot;the interest rate mostly follows activity&quot; is not in the sample; it was supplied by the analyst, and no diagnostic test can adjudicate between them.</p>
+<p>The formal reason is the rotation result. The two impact matrices differ by an orthogonal \(\mathbf{Q}\): here \(\mathbf{B}_{\text{alt}}=\mathbf{P}\mathbf{Q}\) with \(\mathbf{Q}=\begin{pmatrix}0.5&0.8660\\0.8660&-0.5\end{pmatrix}\), which satisfies \(\mathbf{Q}\mathbf{Q}'=\mathbf{I}\). Both reproduce \(\boldsymbol{\Sigma}\) exactly, so the likelihood cannot tell them apart. In a bivariate system the admissible set is a one-parameter family of rotations, and the two orderings are just two of its members; there are infinitely many others, all equally consistent with the data and most of them corresponding to no clean timing story at all.</p>
+
+<h2>Third worked example &mdash; a three-variable macro SVAR on generated data</h2>
+<p>The hand example fixed the parameters. This one draws 600 observations from a known recursive structure, estimates the reduced form, identifies it by the correct ordering, and compares the recovered impulse responses with the truth &mdash; so that estimation error can be seen for what it is, separately from identification error.</p>
+<p>The data-generating process is a stylised three-variable macro system in \((\text{output},\ \text{inflation},\ \text{policy rate})\). The true \(\mathbf{B}\) is lower triangular: output responds within the period only to its own shock; inflation responds to the output and inflation shocks; the policy rate responds to all three. A policy tightening lowers output and inflation with a lag (\(A_{13}=-0.25\), \(A_{23}=-0.10\)).</p>
+<pre><code>rng = np.random.default_rng(20260807)
+
+A_true = np.array([[ 0.60, 0.05, -0.25],     # output
+                   [ 0.10, 0.55, -0.10],     # inflation
+                   [ 0.15, 0.30,  0.70]])    # policy rate
+B_true = np.array([[0.60, 0.00, 0.00],       # recursive by construction
+                   [0.30, 0.50, 0.00],
+                   [0.20, 0.40, 0.80]])
+S_true = B_true @ B_true.T
+print("max eigenvalue modulus of A_true: %.6f" % max(abs(np.linalg.eigvals(A_true))))
+print("Sigma_true\n", S_true)
+print("Cholesky of Sigma_true recovers B_true:",
+      np.allclose(np.linalg.cholesky(S_true), B_true))
+
+def simulate(T, burn=500):
+    y = np.zeros(3); out = np.empty((T, 3))
+    for t in range(burn + T):
+        y = A_true @ y + B_true @ rng.standard_normal(3)
+        if t &gt;= burn:
+            out[t - burn] = y
+    return out
+
+def fit_var(Y, p):
+    """OLS equation by equation; returns ([c A1 ... Ap], residuals, regressors)."""
+    T, k = Y.shape
+    rows = [np.ones(T - p)]
+    for j in range(1, p + 1):
+        rows.append(Y[p - j:T - j].T)
+    X  = np.vstack(rows).T
+    Yd = Y[p:]
+    Bc, *_ = np.linalg.lstsq(X, Yd, rcond=None)
+    return Bc.T, Yd - X @ Bc, X
+
+Y = simulate(600)
+Bc, U, X = fit_var(Y, 1)
+Ahat = Bc[:, 1:]
+Shat = U.T @ U / (U.shape[0] - X.shape[1])
+Phat = np.linalg.cholesky(Shat)
+print("\nA_hat\n", np.round(Ahat, 4))
+print("Sigma_hat\n", np.round(Shat, 4))
+print("P_hat, the estimated impact matrix\n", np.round(Phat, 4))
+print("max eigenvalue modulus of A_hat: %.4f" % max(abs(np.linalg.eigvals(Ahat))))
+
+def irf(A, B, H):
+    return np.array([np.linalg.matrix_power(A, h) @ B for h in range(H)])
+
+Itrue, Ihat = irf(A_true, B_true, 9), irf(Ahat, Phat, 9)
+print("\nresponse to a one-standard-deviation POLICY shock")
+print(" h   output true  output est   inflation true  inflation est   rate true  rate est")
+for h in range(9):
+    print("%2d   %10.4f  %10.4f   %13.4f  %12.4f   %9.4f  %8.4f"
+          % (h, Itrue[h, 0, 2], Ihat[h, 0, 2], Itrue[h, 1, 2], Ihat[h, 1, 2],
+             Itrue[h, 2, 2], Ihat[h, 2, 2]))
+print("cumulative 0-8 output effect:  true %.4f   estimated %.4f"
+      % (Itrue[:, 0, 2].sum(), Ihat[:, 0, 2].sum()))</code></pre>
+<pre class="expected-output">max eigenvalue modulus of A_true: 0.741424
+Sigma_true
+ [[0.36 0.18 0.12]
+ [0.18 0.34 0.26]
+ [0.12 0.26 0.84]]
+Cholesky of Sigma_true recovers B_true: True
+
+A_hat
+ [[ 0.6118  0.0374 -0.2305]
+ [ 0.1333  0.5233 -0.0752]
+ [ 0.1994  0.2737  0.737 ]]
+Sigma_hat
+ [[0.3352 0.1746 0.1126]
+ [0.1746 0.3666 0.264 ]
+ [0.1126 0.264  0.8408]]
+P_hat, the estimated impact matrix
+ [[0.579  0.     0.    ]
+ [0.3016 0.5251 0.    ]
+ [0.1946 0.391  0.8063]]
+max eigenvalue modulus of A_hat: 0.7618
+
+response to a one-standard-deviation POLICY shock
+ h   output true  output est   inflation true  inflation est   rate true  rate est
+ 0       0.0000      0.0000          0.0000        0.0000      0.8000    0.8063
+ 1      -0.2000     -0.1859         -0.0800       -0.0606      0.5600    0.5942
+ 2      -0.2640     -0.2530         -0.1200       -0.1011      0.3380    0.3843
+ 3      -0.2489     -0.2471         -0.1262       -0.1155      0.1610    0.2051
+ 4      -0.1959     -0.2028         -0.1104       -0.1088      0.0375    0.0703
+ 5      -0.1324     -0.1443         -0.0841       -0.0893     -0.0363   -0.0184
+ 6      -0.0746     -0.0874         -0.0559       -0.0646     -0.0705   -0.0668
+ 7      -0.0299     -0.0405         -0.0311       -0.0404     -0.0773   -0.0843
+ 8      -0.0002     -0.0068         -0.0124       -0.0202     -0.0679   -0.0813
+cumulative 0-8 output effect:  true -1.1460   estimated -1.1678</pre>
+<p>The shape is the textbook one and the estimates track it closely. Output does not move on impact (imposed), falls to a trough of \(-0.2530\) at \(h=2\) against a true trough of \(-0.2640\), and is back near zero by \(h=8\). Inflation responds more slowly and more persistently, troughing at \(h=3\). The rate itself decays and then slightly overshoots below zero around \(h=6\)&ndash;\(8\), which is the complex pair of eigenvalues (modulus \(0.7414\)) producing a damped cycle rather than a monotone decay. The cumulative eight-quarter output effect is estimated at \(-1.1678\) against a truth of \(-1.1460\), an error of about 2%.</p>
+<p>These figures are in units of one standard deviation of the policy shock, which is \(0.8063\) in the estimated model. To express the answer as &quot;the effect of a 25 basis-point surprise&quot;, multiply every number by \(0.25/0.8063=0.3101\); the trough in output becomes \(-0.2530\times0.3101=-0.0784\). Always say which normalisation is in force, because a reader who assumes the other one is out by a factor of three here.</p>
+
+<h3>Variance decomposition</h3>
+<pre><code>def fevd(A, B, horizons, H):
+    M = np.zeros((3, 3)); C = np.zeros((3, 3)); out = {}
+    for h in range(1, H + 1):
+        T_ = np.linalg.matrix_power(A, h - 1) @ B
+        M = M + T_ @ T_.T
+        C = C + T_ ** 2
+        if h in horizons:
+            out[h] = 100 * C / np.diag(M)[:, None]
+    return out
+
+tab = fevd(Ahat, Phat, {1, 4, 8, 40}, 40)
+for h in (1, 4, 8, 40):
+    print("\nFEVD at horizon %d, per cent (rows: output, inflation, rate; "
+          "columns: shock to output, inflation, rate)" % h)
+    print(np.round(tab[h], 2))
+    print("row sums:", np.round(tab[h].sum(axis=1), 6))</code></pre>
+<pre class="expected-output">FEVD at horizon 1, per cent (rows: output, inflation, rate; columns: shock to output, inflation, rate)
+[[100.     0.     0.  ]
+ [ 24.81  75.19   0.  ]
+ [  4.5   18.18  77.31]]
+row sums: [100. 100. 100.]
+
+FEVD at horizon 4, per cent (rows: output, inflation, rate; columns: shock to output, inflation, rate)
+[[68.43  7.5  24.07]
+ [30.21 64.66  5.13]
+ [19.04 25.57 55.39]]
+row sums: [100. 100. 100.]
+
+FEVD at horizon 8, per cent (rows: output, inflation, rate; columns: shock to output, inflation, rate)
+[[58.96 13.39 27.65]
+ [28.9  61.84  9.26]
+ [22.62 25.24 52.14]]
+row sums: [100. 100. 100.]
+
+FEVD at horizon 40, per cent (rows: output, inflation, rate; columns: shock to output, inflation, rate)
+[[58.97 13.49 27.54]
+ [29.15 61.53  9.32]
+ [22.55 25.29 52.16]]
+row sums: [100. 100. 100.]</pre>
+<p>The triangle of zeros in the top-right at \(h=1\) is the identifying assumption showing itself: at the one-step horizon the ordering forces output's error to be entirely its own shock and inflation's to owe nothing to policy. Those zeros are not evidence. What <em>is</em> informative is how the shares move with the horizon: the policy shock contributes nothing to output at \(h=1\) by construction, 24.1% at \(h=4\), and 27.7% at \(h=8\), after which the decomposition has converged &mdash; the figures at \(h=40\) are the same to one decimal place. The convergence itself is a stability check: an unstable system's shares wander instead of settling.</p>
+
+<h3>How much does the ordering matter here?</h3>
+<pre><code>perm = [2, 0, 1]                                   # policy rate ordered FIRST
+Qp   = np.eye(3)[perm]
+Balt = Qp.T @ np.linalg.cholesky(Qp @ Shat @ Qp.T)
+print("\nimpact matrix, rate ordered first")
+print("(rows: output, inflation, rate; columns: shock to rate, output, inflation)")
+print(np.round(Balt, 4))
+Ialt = irf(Ahat, Balt, 9)
+print("\n h   output response to the policy shock: rate last   rate first")
+for h in range(9):
+    print("%2d   %27.4f   %10.4f" % (h, Ihat[h, 0, 2], Ialt[h, 0, 0]))
+print("cumulative 0-8:              rate last %.4f   rate first %.4f"
+      % (Ihat[:, 0, 2].sum(), Ialt[:, 0, 0].sum()))
+print("impact response of output:   rate last %.4f   rate first %.4f"
+      % (Ihat[0, 0, 2], Ialt[0, 0, 0]))</code></pre>
+<pre class="expected-output">impact matrix, rate ordered first
+(rows: output, inflation, rate; columns: shock to rate, output, inflation)
+[[0.1229 0.5658 0.    ]
+ [0.2879 0.2461 0.4724]
+ [0.9169 0.     0.    ]]
+
+ h   output response to the policy shock: rate last   rate first
+ 0                        0.0000       0.1229
+ 1                       -0.1859      -0.1255
+ 2                       -0.2530      -0.2527
+ 3                       -0.2471      -0.2883
+ 4                       -0.2028      -0.2645
+ 5                       -0.1443      -0.2096
+ 6                       -0.0874      -0.1451
+ 7                       -0.0405      -0.0851
+ 8                       -0.0068      -0.0370
+cumulative 0-8:              rate last -1.1678   rate first -1.2847
+impact response of output:   rate last 0.0000   rate first 0.1229</pre>
+<p>Here the ordering is <em>not</em> catastrophic for the sign or the shape &mdash; both orderings deliver a hump-shaped contraction in output &mdash; but it changes two things that a report would quote. The impact response goes from a mechanical zero to \(+0.1229\), that is, output <em>rises</em> in the quarter of the tightening under the alternative ordering, which is the classic artefact produced when a policy variable is allowed to load on contemporaneous activity news. And the cumulative eight-quarter effect moves from \(-1.1678\) to \(-1.2847\), a difference of \(0.1169\), or about 10%. Keep that number; the bootstrap below gives it a scale.</p>
+
+<h3>Bootstrap confidence bands, and what they leave out</h3>
+<p>The bands below come from a residual bootstrap: resample the estimated reduced-form residuals with replacement, regenerate an artificial sample of the same length from \(\hat{\mathbf{A}}\), re-estimate the VAR, re-identify by the same ordering, and record the impulse response. One thousand replications; the band is the 5th to 95th percentile at each horizon.</p>
+<pre><code>REP  = 1000
+Uc   = U - U.mean(0)
+Tobs = Y.shape[0]
+draws = np.empty((REP, 9))
+cums  = np.empty(REP)
+for r in range(REP):
+    Ub = Uc[rng.integers(0, Uc.shape[0], Uc.shape[0])]
+    Yb = np.empty_like(Y); Yb[0] = Y[0]
+    for t in range(1, Tobs):
+        Yb[t] = Bc[:, 0] + Ahat @ Yb[t - 1] + Ub[t - 1]
+    Bb, Ub2, Xb = fit_var(Yb, 1)
+    Sb = Ub2.T @ Ub2 / (Ub2.shape[0] - Xb.shape[1])
+    d  = irf(Bb[:, 1:], np.linalg.cholesky(Sb), 9)[:, 0, 2]
+    draws[r] = d
+    cums[r]  = d.sum()
+lo, hi = np.percentile(draws, [5, 95], axis=0)
+print("\n h    point estimate       90% bootstrap band     true value")
+for h in range(9):
+    flag = "" if lo[h] &lt;= 0 &lt;= hi[h] else "  *"
+    print("%2d   %14.4f   [%7.4f, %7.4f]%s   %10.4f"
+          % (h, Ihat[h, 0, 2], lo[h], hi[h], flag, Itrue[h, 0, 2]))
+c5, c95 = np.percentile(cums, [5, 95])
+print("cumulative 0-8 output effect: point %.4f, band [%.4f, %.4f], width %.4f"
+      % (Ihat[:, 0, 2].sum(), c5, c95, c95 - c5))
+print("gap between the two orderings: %.4f"
+      % abs(Ihat[:, 0, 2].sum() - Ialt[:, 0, 0].sum()))</code></pre>
+<pre class="expected-output"> h    point estimate       90% bootstrap band     true value
+ 0           0.0000   [ 0.0000,  0.0000]       0.0000
+ 1          -0.1859   [-0.2145, -0.1601]  *      -0.2000
+ 2          -0.2530   [-0.2868, -0.2193]  *      -0.2640
+ 3          -0.2471   [-0.2793, -0.2109]  *      -0.2489
+ 4          -0.2028   [-0.2323, -0.1651]  *      -0.1959
+ 5          -0.1443   [-0.1747, -0.1072]  *      -0.1324
+ 6          -0.0874   [-0.1158, -0.0525]  *      -0.0746
+ 7          -0.0405   [-0.0669, -0.0084]  *      -0.0299
+ 8          -0.0068   [-0.0308,  0.0199]      -0.0002
+cumulative 0-8 output effect: point -1.1678, band [-1.3346, -0.9657], width 0.3689
+gap between the two orderings: 0.1169</pre>
+<p>The bands behave as they should: they contain the true response at every horizon, they exclude zero from \(h=1\) to \(h=7\), and they include zero at \(h=8\), where the true effect has in fact expired. The zero-width band at \(h=0\) is the identifying restriction again &mdash; the bootstrap cannot produce uncertainty about a number that was assumed.</p>
+<p>Now the comparison that matters. The 90% band for the cumulative effect has width \(0.3689\). The gap between the two orderings is \(0.1169\), roughly a third of that width, and it is produced by no sampling variation whatever: it would not shrink by one part in a thousand if the sample were a million observations. Sampling uncertainty is reported by convention; identification uncertainty usually is not, and here it is of the same order of magnitude. That asymmetry &mdash; a carefully computed band around a number whose location was chosen by assumption &mdash; is the standard criticism of applied SVAR work, and it is a fair one.</p>
+
+<h2>Beyond the recursive scheme</h2>
+<p>Cholesky is the default because it is automatic, not because it is best. Four alternatives are worth knowing by name and by what they assume.</p>
+<p><strong>Short-run restrictions that are not recursive.</strong> Nothing forces the zeros to form a triangle. Any pattern of \(n(n-1)/2\) restrictions on \(\mathbf{B}_0\) or \(\mathbf{B}\) will do, provided it identifies &mdash; for instance, a supply-and-demand system where price does not enter the supply equation contemporaneously. Non-triangular schemes generally require numerical solution rather than a factorisation, and identification must be checked rather than assumed, because a badly chosen pattern of zeros can leave the system under-identified even with the right count.</p>
+<p><strong>Long-run restrictions (Blanchard&ndash;Quah, 1989).</strong> Restrict the total long-run effect \((\mathbf{I}-\sum_j\mathbf{A}_j)^{-1}\mathbf{B}\) instead of the impact matrix. The classic example takes a system in output growth and unemployment and assumes that demand shocks have no permanent effect on the level of output, so the corresponding entry of the long-run matrix is zero. The assumption is theoretical rather than about timing, which many find more defensible; the cost is that long-run objects are estimated with far less precision than impact objects, so the identification leans on the least well-determined part of the model.</p>
+<p><strong>Sign restrictions (Uhlig, 2005).</strong> Instead of exact zeros, require that the response of certain variables to a named shock have a given sign for a given number of periods: a contractionary monetary shock raises the policy rate and does not raise prices for, say, four quarters. Implementation draws random orthogonal matrices \(\mathbf{Q}\), keeps those whose implied responses satisfy the signs, and reports the resulting set. The assumptions are usually more credible; the output is a set, not a point, and the honest report shows how wide it is. A common error is to present the median of the accepted draws as if it were an estimate, when it need not correspond to any single admissible model.</p>
+<p><strong>External instruments / proxy SVAR.</strong> Use a variable that is correlated with one structural shock and with no other &mdash; high-frequency movements in interest-rate futures in a narrow window around policy announcements are the leading example &mdash; to identify a single column of \(\mathbf{B}\). This is instrumental variables in the sense of <a href="../econometrics-1/lesson-12-instrumental-variables-2sls.html">Econometrics 1 lesson 12</a>: the relevance condition is that the proxy is correlated with the shock of interest, and the exclusion condition is that it is uncorrelated with all the others. It identifies only the shock you have an instrument for, which is usually the only one anyone wanted, and it does so without any ordering. Weak-instrument problems apply here exactly as they do in cross-section IV.</p>
+<p>A fifth route, identification through heteroskedasticity, exploits the fact that if the shock variances change across identifiable regimes while \(\mathbf{B}\) does not, the extra covariance matrices supply the missing equations. It is elegant, it is genuinely data-driven, and its weakness is that the &quot;shocks&quot; it recovers are statistical objects with no guarantee of an economic label.</p>
+
+<h2>A debugging task</h2>
+<p>The routine below is intended to compute a variance decomposition for a bivariate SVAR. It contains two bugs. Identify both, say what each one does to the printed numbers, and give the repair.</p>
+<pre><code>def fevd_broken(A, Sigma, H):
+    B = np.linalg.cholesky(Sigma)
+    mse = np.zeros((2, 2))
+    contrib = np.zeros((2, 2))
+    for h in range(1, H + 1):
+        Th = np.linalg.matrix_power(A, h) @ B      # bug 1 is on this line
+        mse = mse + Th @ Th.T
+        contrib = contrib + Th ** 2
+    return contrib / mse                            # bug 2 is on this line</code></pre>
+<details class="solution"><summary>Model answer</summary>
+<p><strong>Bug 1: the horizon is off by one.</strong> The \(h\)-step forecast error is \(\sum_{j=0}^{h-1}\boldsymbol{\Theta}_j\boldsymbol{\varepsilon}_{t+h-j}\), so the sum runs over \(j=0,\dots,h-1\) and must start at \(\boldsymbol{\Theta}_0=\mathbf{B}\). Writing <code>matrix_power(A, h)</code> inside a loop that starts at \(h=1\) begins at \(\boldsymbol{\Theta}_1\) and omits the impact term entirely. The consequence is systematic: the impact term is the one the identifying restriction acts on most strongly, so its omission destroys precisely the structure the decomposition is supposed to show &mdash; the one-step decomposition would no longer give 100% of the first variable's variance to its own shock. The repair is <code>matrix_power(A, h - 1)</code>.</p>
+<p><strong>Bug 2: dividing by the wrong thing.</strong> <code>contrib / mse</code> divides a \(2\times2\) array elementwise by another \(2\times2\) array, so entry \((i,k)\) is divided by \(\operatorname{MSE}(h)_{ik}\) &mdash; a covariance &mdash; instead of by the variance \(\operatorname{MSE}(h)_{ii}\) of the variable whose error is being decomposed. The off-diagonal denominators are wrong in magnitude and can be negative, so shares can come out negative or above one and the rows will not sum to one. The repair is <code>contrib / np.diag(mse)[:, None]</code>, which divides every entry of row \(i\) by \(\operatorname{MSE}(h)_{ii}\).</p>
+<p><strong>How to have caught both.</strong> Print the row sums. Bug 2 breaks them immediately. Bug 1 leaves them summing to one &mdash; the shares still form a valid decomposition, just of the wrong object &mdash; so the second check is the one-step decomposition: under a recursive scheme, row 1 at \(h=1\) must read exactly \((100,\ 0)\). It is a known-answer test that costs nothing, and it is the reason the worked example above prints the \(h=1\) table even though it contains no information.</p>
+</details>
+
+<h2>Try it yourself</h2>
+<p>This runner uses only the Python standard library, so it executes in the browser. It computes a \(2\times2\) Cholesky factor from scratch, then the impulse responses and the running variance decomposition. Set <code>FLIP = True</code> to reverse the ordering and watch the impact matrix and the variance shares change while \(\boldsymbol{\Sigma}\) does not. Then try \(\boldsymbol{\Sigma}=\begin{pmatrix}1&0.9\\0.9&1\end{pmatrix}\) and see how much larger the disagreement becomes when the innovations are more strongly correlated &mdash; that correlation is the exact measure of how much the ordering matters.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="30">A    = [[0.5, 0.2],
+        [0.1, 0.4]]
+S    = [[1.0, 0.5],
+        [0.5, 1.0]]         # try [[1.0, 0.9], [0.9, 1.0]]
+FLIP = False                # set True to put the SECOND variable first in the ordering
+
+def chol2(M):               # lower Cholesky factor of a 2x2 positive definite matrix
+    p11 = M[0][0] ** 0.5
+    p21 = M[1][0] / p11
+    return [[p11, 0.0], [p21, (M[1][1] - p21 * p21) ** 0.5]]
+
+if FLIP:
+    L = chol2([[S[1][1], S[1][0]], [S[0][1], S[0][0]]])
+    B = [[L[1][0], L[1][1]], [L[0][0], L[0][1]]]   # rows back in the original order
+else:
+    B = chol2(S)
+print("impact matrix [[%.6f, %.6f], [%.6f, %.6f]]" % (B[0][0], B[0][1], B[1][0], B[1][1]))
+
+def mul(X, Y):
+    return [[sum(X[i][k] * Y[k][j] for k in range(2)) for j in range(2)] for i in range(2)]
+
+T = [row[:] for row in B]
+mse   = [0.0, 0.0]          # forecast error variance of each variable
+share = [0.0, 0.0]          # part of it due to the FIRST structural shock
+print(" h   y1<-s1   y1<-s2   y2<-s1   y2<-s2 |  FEVD_1(y1)  FEVD_1(y2)")
+for h in range(6):
+    for i in range(2):
+        mse[i]   += T[i][0] ** 2 + T[i][1] ** 2
+        share[i] += T[i][0] ** 2
+    print("%2d %8.4f %8.4f %8.4f %8.4f |  %10.4f  %10.4f"
+          % (h, T[0][0], T[0][1], T[1][0], T[1][1],
+             share[0] / mse[0], share[1] / mse[1]))
+    T = mul(A, T)</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Calling a Cholesky ordering &quot;the identification&quot; and stopping there.</strong> Writing &quot;shocks are identified using a Cholesky decomposition&quot; states which subroutine was called, not what was assumed. The assumption is a sentence about the world: &quot;quarterly output does not respond within the quarter to a policy surprise&quot;. Until that sentence is written, the result cannot be criticised, which means it also cannot be believed. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reading the impact zeros as evidence.</strong> In the three-variable example above, the FEVD at \(h=1\) reports that policy explains 0.00% of output's forecast error. That figure was imposed by the ordering before any data were seen. Reporting it as a finding &mdash; &quot;monetary policy has no immediate effect on output&quot; &mdash; is circular. The same applies to the zero impact response and to every zero in the upper triangle. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Confusing a reduced-form innovation with a structural shock.</strong> \(e_{1t}\) is &quot;the part of variable 1 that was unpredictable&quot;; \(\varepsilon_{1t}\) is &quot;the first structural disturbance&quot;. They coincide only if \(\mathbf{B}\) happens to be diagonal, which happens only if \(\boldsymbol{\Sigma}\) is diagonal, which essentially never happens. Impulse responses to reduced-form innovations &mdash; sometimes produced by software as a default &mdash; describe an experiment that never occurs, because the innovations move together. Mistake-pattern id: <code>notation-misread</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reporting bootstrap bands as though they covered all the uncertainty.</strong> The bands measure sampling error conditional on the identifying assumption. They are exactly zero at \(h=0\) for the imposed responses, which should be a permanent reminder of what they do not include. In the example above the gap between two defensible orderings was a third of the width of the 90% band, and unlike the band it does not shrink with the sample. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Forgetting to cumulate when the variable is a difference.</strong> If a VAR is fitted in output <em>growth</em>, the impulse response of the growth rate is not the effect on the <em>level</em> of output; the level response is the cumulative sum. Reporting the growth response as the level effect understates persistence dramatically: a permanent level effect appears as a response that returns to zero. State for each variable whether the reported response is cumulated. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Quoting a one-standard-deviation response as though it were a unit shock.</strong> The default is a shock of size \(B_{kk}\), which in the example above is \(0.8063\) rather than \(1\). Converting to a stated size (a 25 basis-point surprise, a 1% shock) requires multiplying by an explicit factor &mdash; here \(0.3101\) &mdash; and forgetting it changes every reported magnitude by that factor. Mistake-pattern id: <code>units-scaling</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The dominant failure in this material is <code>causal-misinterpretation</code>, and it has an unusual structure: it is not that students think identification is unnecessary, but that the identification step is so easy to execute that its content evaporates. One function call produces a triangular matrix, the plots appear, and by the time the results are written up the assumption has become a methods-section sentence rather than a claim. The corrective is procedural: write the assumption in words in the same paragraph as the first impulse response, every time, and require of yourself that the sentence could be false. If you cannot imagine an economist disagreeing with it, you have written a description of the algorithm rather than an assumption.</p>
+<p><code>conditions-ignored</code> shows up as reading imposed zeros as results. The habit that fixes it is to mark the imposed cells before looking at anything &mdash; literally, to print the pattern of restrictions next to the FEVD table. A number you put there yourself should never appear in a sentence beginning &quot;we find that&quot;.</p>
+<p><code>probability-misinterpretation</code> appears in the treatment of bands. The useful discipline is the one demonstrated above: compute the spread across identification schemes and put it beside the width of the sampling band. When the two are comparable, say so. When the identification spread is larger, the honest headline is the range, not the point.</p>
+<p>Finally, <code>units-scaling</code> is the mistake most likely to survive into professional work, because it produces plausible-looking numbers that are simply the wrong size. Two habits close it: state the shock size in the axis label of every figure, and state for every variable whether the response shown is a level or a cumulated difference.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Reduced form validated first: transformations, common-sample lag choice, eigenvalue moduli, residual diagnostics &mdash; all before any identification.</li>
+<li>Number of required restrictions computed as \(n(n-1)/2\) and written down.</li>
+<li>Identifying assumption stated as a falsifiable sentence about the economy, not as the name of a matrix factorisation.</li>
+<li>\(\mathbf{B}\mathbf{B}'=\hat{\boldsymbol{\Sigma}}\) verified numerically.</li>
+<li>Imposed zeros marked as imposed wherever responses or variance shares are reported.</li>
+<li>Shock normalisation stated, and the conversion factor to any economically meaningful unit shown.</li>
+<li>Responses cumulated where the variable enters in differences, and the choice labelled.</li>
+<li>FEVD row sums printed and equal to one; shares checked for convergence at long horizons.</li>
+<li>Confidence bands computed by bootstrap, with the number of replications and the percentile convention stated.</li>
+<li>At least one alternative ordering or identification scheme run, and the difference reported next to the width of the band.</li>
+<li>No causal sentence written without the assumption that licenses it appearing in the same paragraph.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Structural form</td><td>\(\mathbf{B}_0\mathbf{y}_t=\mathbf{k}+\sum_j\mathbf{B}_j\mathbf{y}_{t-j}+\boldsymbol{\varepsilon}_t\)</td><td>\(E[\boldsymbol{\varepsilon}_t\boldsymbol{\varepsilon}_t']=\mathbf{I}\)</td></tr>
+<tr><td>Reduced form link</td><td>\(\mathbf{e}_t=\mathbf{B}\boldsymbol{\varepsilon}_t\), \(\mathbf{B}=\mathbf{B}_0^{-1}\), \(\boldsymbol{\Sigma}=\mathbf{B}\mathbf{B}'\)</td><td>all the data can say about \(\mathbf{B}\)</td></tr>
+<tr><td>Restrictions needed</td><td>\(n^{2}-\dfrac{n(n+1)}{2}=\dfrac{n(n-1)}{2}\)</td><td>\(n=2,3,4\Rightarrow1,3,6\)</td></tr>
+<tr><td>Observational equivalence</td><td>\(\mathbf{B}\) and \(\mathbf{B}\mathbf{Q}\) fit identically for any \(\mathbf{Q}\mathbf{Q}'=\mathbf{I}\)</td><td>orthogonal group has \(n(n-1)/2\) parameters</td></tr>
+<tr><td>Cholesky factor (\(2\times2\))</td><td>\(b_{11}=\sqrt{\sigma_{11}}\), \(b_{21}=\sigma_{21}/b_{11}\), \(b_{22}=\sqrt{\sigma_{22}-b_{21}^{2}}\)</td><td>unique with positive diagonal</td></tr>
+<tr><td>Impulse response</td><td>\(\boldsymbol{\Theta}_h=\boldsymbol{\Psi}_h\mathbf{B}=\mathbf{A}^{h}\mathbf{B}\) for \(p=1\)</td><td>\(\boldsymbol{\Psi}_h\) = top-left block of \(\mathbf{F}^{h}\) when \(p&gt;1\)</td></tr>
+<tr><td>Cumulative response</td><td>\(\sum_{j=0}^{h}\boldsymbol{\Theta}_j\to(\mathbf{I}-\textstyle\sum_j\mathbf{A}_j)^{-1}\mathbf{B}\)</td><td>use for variables in differences</td></tr>
+<tr><td>Forecast MSE</td><td>\(\operatorname{MSE}(h)=\sum_{j=0}^{h-1}\boldsymbol{\Theta}_j\boldsymbol{\Theta}_j'\)</td><td>identical to the reduced-form MSE of lesson 6</td></tr>
+<tr><td>FEVD</td><td>\(\omega_{ik}(h)=\dfrac{\sum_{j&lt;h}(\boldsymbol{\Theta}_j)_{ik}^{2}}{\operatorname{MSE}(h)_{ii}}\)</td><td>\(\sum_k\omega_{ik}(h)=1\); print the row sums</td></tr>
+<tr><td>Shock rescaling</td><td>response to a shock of size \(s\) = \(\boldsymbol{\Theta}_h\times s/B_{kk}\)</td><td>state the convention every time</td></tr>
+<tr><td>Long-run restriction</td><td>a zero in \((\mathbf{I}-\sum_j\mathbf{A}_j)^{-1}\mathbf{B}\)</td><td>Blanchard&ndash;Quah; least precisely estimated part</td></tr>
+<tr><td>Structural shocks recovered</td><td>\(\hat{\boldsymbol{\varepsilon}}_t=\mathbf{B}^{-1}\hat{\mathbf{e}}_t\)</td><td>input to a historical decomposition</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>An impulse response is a conditional statement: <em>if</em> the identifying assumption holds, <em>then</em> the average effect of a shock of this size on this variable at this horizon is this number. Every clause matters. &quot;Average&quot; because the model is linear and time-invariant, so it reports one response for a whole sample; if the transmission of policy differs at the zero lower bound, in a banking crisis, or when inflation expectations are unanchored, a single SVAR fitted across those regimes reports a weighted blend that describes none of them. &quot;Of this size&quot; because linearity also means the response scales proportionally, so a large shock is assumed to work exactly like a small one scaled up &mdash; an assumption that is plainly wrong for large disturbances and that is almost never tested.</p>
+<p>The identification assumption itself is the binding limitation, and there is no internal check on it. An exactly identified scheme uses up all its restrictions, so nothing is left over to test; the model fits the data equally well under every rotation. Over-identified schemes (more restrictions than \(n(n-1)/2\)) do generate testable implications, which is a point in their favour that is rarely exploited. Where an SVAR is over-identified, report the test.</p>
+<p>Three further limits belong in any honest write-up. Small samples: a quarterly macro sample of 150 observations supporting a four-variable VAR with four lags is estimating 68 parameters, and impulse responses at horizon 20 from such a model are extrapolations of estimation noise as much as they are results. Invertibility: an SVAR can only recover shocks that are spanned by the current and past values of the variables in the system; if agents in the economy see something the econometrician's variables do not &mdash; the classic case being anticipated future policy, or &quot;news&quot; shocks &mdash; the shocks are non-invertible and no identification scheme applied to that variable set recovers them. And the price puzzle: recursively identified monetary SVARs have historically produced a rise in prices after a tightening, which is generally read not as a discovery about monetary policy but as evidence that the information set was too small, and which is usually cured by adding a commodity-price index. That episode is the clearest available demonstration that an SVAR's answers are conditional on the variables chosen, and that a wrong-signed response is more often a diagnostic than a finding.</p>
+<p>Set against all this, the SVAR remains the standard tool for a reason. It imposes far less theory than a structural macroeconomic model, its assumptions are visible and can be argued about one at a time, and the sensitivity analysis is cheap: re-running under a different ordering costs one line. A study that reports the range across defensible schemes, rather than one number from one ordering, is doing the method properly.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A four-variable SVAR is to be identified. (a) How many distinct elements does \(\boldsymbol{\Sigma}\) contain, how many unknowns does \(\mathbf{B}\) contain, and how many restrictions are needed? (b) A researcher imposes seven zero restrictions. What is the status of the model, and what additional opportunity does that create? (c) Explain why imposing the restrictions in a triangular pattern always works arithmetically, but a non-triangular pattern with the same count might not.</li>
+<li>A bivariate system has \(\boldsymbol{\Sigma}=\begin{pmatrix}4&2\\2&5\end{pmatrix}\) and \(\mathbf{A}=\begin{pmatrix}0.6&0.2\\0.3&0.5\end{pmatrix}\). (a) Compute the Cholesky factor by hand, with \(y_1\) ordered first. (b) Compute \(\boldsymbol{\Theta}_0\), \(\boldsymbol{\Theta}_1\) and \(\boldsymbol{\Theta}_2\). (c) Compute \(\operatorname{MSE}(2)\) and the share of \(y_2\)'s two-step forecast error variance attributable to shock 1. (d) Compute the total long-run response of \(y_1\) to shock 1, and say why it exceeds every individual \(\boldsymbol{\Theta}_h\) entry.</li>
+<li>Using the \(\boldsymbol{\Sigma}\) of question 2, now order \(y_2\) first. (a) Compute the new impact matrix. (b) Compute the orthogonal matrix \(\mathbf{Q}\) linking the two solutions and verify \(\mathbf{Q}\mathbf{Q}'=\mathbf{I}\). (c) State the one-step FEVD of \(y_1\) under each ordering. (d) The correlation between the two innovations here is \(2/\sqrt{20}=0.4472\). Explain how the size of that correlation governs how much the ordering matters, and what happens in the two limiting cases.</li>
+<li>A researcher fits a three-variable quarterly VAR in (GDP growth, inflation, policy rate), orders the rate last, and reports: &quot;a monetary contraction reduces GDP growth, with the effect significant from quarters 1 to 6 and a peak at quarter 3&quot;. (a) Write the identifying assumption in a sentence a critic could attack. (b) The reported response is of GDP <em>growth</em>. What must be done to it to answer &quot;what happens to the level of GDP&quot;, and how does that change the persistence of the reported effect? (c) The bands are 90% bootstrap bands from 500 replications. Name two sources of uncertainty they do not capture. (d) The same researcher finds inflation <em>rising</em> for three quarters after the tightening. Give the standard name for this result and the standard diagnosis.</li>
+<li>A one-standard-deviation policy shock in an estimated SVAR is \(0.45\) percentage points on the policy rate, and the trough response of output is \(-0.62\) at horizon 4. (a) Express the trough as the effect of a 25 basis-point surprise. (b) Express it as the effect of a 100 basis-point surprise, and state the assumption that permits this rescaling. (c) Give one reason the linear rescaling in (b) is less defensible than the one in (a).</li>
+<li>Explain, without algebra and in your own words, why the sentence &quot;we let the data determine the identification&quot; is incoherent for an exactly identified SVAR. Then state the one circumstance under which a version of that sentence <em>is</em> coherent, and what it relies on.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><strong>(a)</strong> With \(n=4\), \(\boldsymbol{\Sigma}\) has \(n(n+1)/2=4\times5/2=10\) distinct elements, \(\mathbf{B}\) has \(n^{2}=16\) unknowns, and \(16-10=6\) restrictions are needed. Equivalently \(n(n-1)/2=4\times3/2=6\).</p>
+<p><strong>(b)</strong> Seven restrictions is one more than required, so the model is <em>over-identified</em>. The extra restriction is not needed to pin down \(\mathbf{B}\), which means the model now implies something testable: the restricted \(\mathbf{B}\) can no longer reproduce an arbitrary \(\boldsymbol{\Sigma}\) exactly, and the gap between \(\hat{\boldsymbol{\Sigma}}\) and \(\mathbf{B}\mathbf{B}'\) can be tested with a likelihood-ratio statistic having one degree of freedom. This is a genuine opportunity that exactly identified schemes do not offer, and it is the main reason to prefer an over-identified structural model where theory supplies one.</p>
+<p><strong>(c)</strong> The triangular pattern works because the Cholesky algorithm solves the system \(\boldsymbol{\Sigma}=\mathbf{B}\mathbf{B}'\) sequentially: each new equation introduces exactly one new unknown, so it is solved by a division or a square root and never fails (given positive definiteness). A non-triangular pattern with the same count can fail because the restrictions may be redundant with one another relative to the structure of the equations &mdash; two zeros may impose the same information, leaving one direction of the rotation free. Counting is a necessary condition (the order condition); local identification additionally requires a rank condition, checked by verifying that the Jacobian of the mapping from the free parameters of \(\mathbf{B}\) to the elements of \(\boldsymbol{\Sigma}\) has full rank at the solution.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><strong>(a)</strong> \(b_{11}=\sqrt{4}=2\); \(b_{21}=\sigma_{21}/b_{11}=2/2=1\); \(b_{22}=\sqrt{\sigma_{22}-b_{21}^{2}}=\sqrt{5-1}=2\). So \(\mathbf{B}=\begin{pmatrix}2&0\\1&2\end{pmatrix}\). Check: \(\mathbf{B}\mathbf{B}'=\begin{pmatrix}4&2\\2&5\end{pmatrix}\), as required.</p>
+<p><strong>(b)</strong> \(\boldsymbol{\Theta}_0=\mathbf{B}\). Then</p>
+$$\boldsymbol{\Theta}_1=\mathbf{A}\mathbf{B}=\begin{pmatrix}0.6&0.2\\0.3&0.5\end{pmatrix}\begin{pmatrix}2&0\\1&2\end{pmatrix}
+=\begin{pmatrix}1.2+0.2&0.4\\0.6+0.5&1.0\end{pmatrix}=\begin{pmatrix}1.4&0.4\\1.1&1.0\end{pmatrix}.$$
+<p>\(\mathbf{A}^{2}=\begin{pmatrix}0.36+0.06&0.12+0.10\\0.18+0.15&0.06+0.25\end{pmatrix}=\begin{pmatrix}0.42&0.22\\0.33&0.31\end{pmatrix}\), so</p>
+$$\boldsymbol{\Theta}_2=\mathbf{A}^{2}\mathbf{B}=\begin{pmatrix}0.84+0.22&0.44\\0.66+0.31&0.62\end{pmatrix}=\begin{pmatrix}1.06&0.44\\0.97&0.62\end{pmatrix}.$$
+<p><strong>(c)</strong> \(\operatorname{MSE}(2)=\boldsymbol{\Theta}_0\boldsymbol{\Theta}_0'+\boldsymbol{\Theta}_1\boldsymbol{\Theta}_1'\). The first term is \(\boldsymbol{\Sigma}=\begin{pmatrix}4&2\\2&5\end{pmatrix}\); the second is \(\begin{pmatrix}1.4^{2}+0.4^{2}&1.4(1.1)+0.4(1.0)\\ \cdot&1.1^{2}+1.0^{2}\end{pmatrix}=\begin{pmatrix}2.12&1.94\\1.94&2.21\end{pmatrix}\). Hence \(\operatorname{MSE}(2)=\begin{pmatrix}6.12&3.94\\3.94&7.21\end{pmatrix}\). The part of \(y_2\)'s two-step variance due to shock 1 is \((\boldsymbol{\Theta}_0)_{21}^{2}+(\boldsymbol{\Theta}_1)_{21}^{2}=1^{2}+1.1^{2}=2.21\), giving a share of \(2.21/7.21=0.3065\), that is 30.65%.</p>
+<p><strong>(d)</strong> \(\mathbf{I}-\mathbf{A}=\begin{pmatrix}0.4&-0.2\\-0.3&0.5\end{pmatrix}\) with determinant \(0.20-0.06=0.14\), so \((\mathbf{I}-\mathbf{A})^{-1}=\frac{1}{0.14}\begin{pmatrix}0.5&0.2\\0.3&0.4\end{pmatrix}\). The long-run matrix is \((\mathbf{I}-\mathbf{A})^{-1}\mathbf{B}\), whose \((1,1)\) entry is \((0.5\times2+0.2\times1)/0.14=1.2/0.14=8.5714\). It exceeds every individual \(\boldsymbol{\Theta}_h\) entry because it is the <em>sum</em> of all of them: the shock arrives once and its influence persists, so the accumulated effect adds up the whole decaying sequence \(2,\ 1.4,\ 1.06,\dots\) rather than reporting any single term. This is a total multiplier, not a response at a date, and the two are routinely confused.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><strong>(a)</strong> Permute so that \(y_2\) comes first: the permuted covariance matrix is \(\begin{pmatrix}5&2\\2&4\end{pmatrix}\), whose Cholesky factor is \(\begin{pmatrix}\sqrt{5}&0\\2/\sqrt{5}&\sqrt{4-4/5}\end{pmatrix}=\begin{pmatrix}2.2361&0\\0.8944&1.7889\end{pmatrix}\). Mapping the rows back to the original order \((y_1,y_2)\) gives</p>
+$$\mathbf{B}_{\text{alt}}=\begin{pmatrix}0.8944&1.7889\\2.2361&0\end{pmatrix},$$
+<p>whose columns are (shock to \(y_2\), shock to \(y_1\)). Check: \(0.8944^{2}+1.7889^{2}=0.8+3.2=4\); \(2.2361^{2}=5\); \(0.8944\times2.2361=2\). It reproduces \(\boldsymbol{\Sigma}\) exactly, as it must.</p>
+<p><strong>(b)</strong> \(\mathbf{Q}=\mathbf{B}^{-1}\mathbf{B}_{\text{alt}}\). With \(\mathbf{B}=\begin{pmatrix}2&0\\1&2\end{pmatrix}\), \(\mathbf{B}^{-1}=\begin{pmatrix}0.5&0\\-0.25&0.5\end{pmatrix}\), so</p>
+$$\mathbf{Q}=\begin{pmatrix}0.5&0\\-0.25&0.5\end{pmatrix}\begin{pmatrix}0.8944&1.7889\\2.2361&0\end{pmatrix}
+=\begin{pmatrix}0.4472&0.8944\\0.8944&-0.4472\end{pmatrix}.$$
+<p>Then \(\mathbf{Q}\mathbf{Q}'\) has diagonal entries \(0.4472^{2}+0.8944^{2}=0.2+0.8=1\) and off-diagonal \(0.4472(0.8944)+0.8944(-0.4472)=0\), so \(\mathbf{Q}\mathbf{Q}'=\mathbf{I}\). The two identifications differ by a rotation (with a reflection), exactly as the theory says, and no feature of the data can distinguish them.</p>
+<p><strong>(c)</strong> One-step FEVD of \(y_1\): with \(y_1\) first, its whole one-step error variance \(4\) comes from \(b_{11}^{2}=4\), a 100% share for shock 1. With \(y_2\) first, the part due to \(y_1\)'s own shock is \(1.7889^{2}=3.2\), a share of \(3.2/4=0.80\), and 20% is attributed to the \(y_2\) shock. Note that the &quot;\(y_2\) shock&quot; is not the same statistical object under the two orderings; only the reduced-form covariance is common.</p>
+<p><strong>(d)</strong> The correlation \(\rho\) is the entire source of the disagreement. If \(\rho=0\), \(\boldsymbol{\Sigma}\) is diagonal, the Cholesky factor is diagonal under either ordering, and the two identifications coincide exactly &mdash; the ordering is irrelevant. As \(|\rho|\to1\), almost all of the second variable's innovation is shared with the first, so whichever variable is ordered first claims almost all of the common variation and the two decompositions diverge as far as possible. Here \(\rho=0.4472\) is moderate, and the one-step share of \(y_1\) moves from 100% to 80%. A practical corollary: before choosing an ordering, look at the innovation correlation matrix. If the off-diagonals are near zero, the ordering barely matters and the analysis is robust; if they are large, the ordering is doing most of the work and must be defended, or replaced by a scheme that does not need one.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><strong>(a)</strong> &quot;Within the same quarter, GDP growth and inflation do not respond to an unexpected change in the policy rate, while the policy rate responds immediately to both.&quot; That is attackable: a critic can point out that financial conditions, expectations and asset prices move within days of a policy surprise and feed into spending decisions before the quarter ends, or that forward guidance means the announcement itself moves activity before the rate does.</p>
+<p><strong>(b)</strong> Cumulate. If the response of growth at horizons \(0,1,2,\dots\) is \(\theta_0,\theta_1,\dots\), the response of the log level is the running sum \(\sum_{j\le h}\theta_j\). Persistence changes character completely: a growth response that returns to zero by quarter 6 does <em>not</em> mean output returns to its old path &mdash; it means output stops falling further, at a permanently lower level equal to the accumulated sum. Reporting the growth response as though it were the level response makes a permanent effect look temporary, which is the single most common misreading of published SVAR figures.</p>
+<p><strong>(c)</strong> First, uncertainty about the identifying assumption: the bands are computed holding the ordering fixed, and a different defensible ordering shifts the point estimates by an amount the bands never see. Second, uncertainty about the specification &mdash; the lag order, the variable set, the sample period, the treatment of trends &mdash; all chosen once and then conditioned upon. (One could add: bootstrap bands are pointwise, so the probability that the <em>whole</em> response path lies inside its band is well below 90%; joint bands are wider.)</p>
+<p><strong>(d)</strong> This is the <em>price puzzle</em>. The standard diagnosis is that the information set is too small: the central bank reacts to information about future inflation that the three-variable system does not contain, so the identified &quot;shock&quot; partly captures the bank's forecast of inflation rather than an exogenous disturbance. The usual remedy is to add a commodity-price index or another forward-looking indicator, which typically removes the puzzle &mdash; strong evidence that the puzzle is a symptom of omitted information rather than a discovery about monetary transmission.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><strong>(a)</strong> The scaling factor is \(0.25/0.45=0.5556\), so the trough becomes \(-0.62\times0.5556=-0.3444\).</p>
+<p><strong>(b)</strong> The factor is \(1.00/0.45=2.2222\), giving \(-0.62\times2.2222=-1.3778\). The assumption is linearity: the model is linear in the shocks, so responses scale exactly in proportion to the shock size, and a shock of any magnitude produces the same shape multiplied by a constant.</p>
+<p><strong>(c)</strong> The 25 basis-point rescaling interpolates <em>within</em> the range of shocks the sample actually contains &mdash; a one-standard-deviation shock is 45 basis points, so 25 is a typical, frequently observed surprise. The 100 basis-point rescaling extrapolates to a shock more than twice as large as a typical one, and such shocks are rare in the sample, so the linear model has little data supporting behaviour at that magnitude. There are also economic reasons to doubt proportionality for large shocks: a very large tightening may trigger financial-stability effects, credit rationing or expectation shifts that a small one does not, and all of these are non-linearities the model cannot represent.</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p>In an exactly identified SVAR every admissible rotation fits the data <em>equally well</em>. The likelihood is exactly the same for all of them, the residuals are the same, every fit statistic is the same, and the estimated reduced form is untouched. So there is nothing for the data to prefer: the choice among rotations is made entirely outside the data, and a claim that the data made it is not merely unsupported but logically impossible. This is the sharpest available example of a general point &mdash; a model can be observationally equivalent to another and still make completely different causal claims, and no goodness-of-fit criterion will ever separate them.</p>
+<p>The circumstance in which a version of the sentence is coherent is when there is <em>extra</em> information beyond the covariance matrix of the innovations. Two cases matter in practice. If the shock variances change across regimes while the impact matrix does not, the additional covariance matrices provide additional equations, and identification through heteroskedasticity becomes possible &mdash; the data really do help. If an external instrument or proxy for one shock is available, that variable is data too, and it identifies a column of \(\mathbf{B}\) without any ordering. In both cases the honest description is not &quot;the data identified the model&quot; but &quot;an additional assumption &mdash; a stable impact matrix across regimes, or a valid exclusion restriction on the proxy &mdash; allowed extra data to be brought to bear&quot;. There is always an assumption; the question is only whether it is a good one and whether it has been stated.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-2" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-2-l07-check",
+  "title": "Confidence check: structural VARs, identification and impulse responses",
+  "questions": [
+    { "type": "numeric",
+      "q": "A four-variable SVAR is to be identified from the covariance matrix of its reduced-form innovations. How many additional restrictions are required?",
+      "answer": 6, "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "The reduced form supplies the \\(n(n+1)/2 = 4\\times5/2 = 10\\) distinct elements of \\(\\boldsymbol{\\Sigma}\\). The impact matrix \\(\\mathbf{B}\\) has \\(n^{2}=16\\) unknowns. The shortfall is \\(16-10=6\\), which equals \\(n(n-1)/2=4\\times3/2=6\\). Equivalently, the family of orthogonal \\(4\\times4\\) matrices has 6 free parameters, and rotating \\(\\mathbf{B}\\) by any of them leaves \\(\\mathbf{B}\\mathbf{B}'\\) unchanged. Answering 10 counts the facts rather than the shortfall; answering 16 counts the unknowns; answering 4 confuses the number of variables with the number of restrictions. For reference the sequence for \\(n=2,3,4,5\\) is 1, 3, 6, 10, so the burden grows quadratically \u2014 one reason large SVARs are rarely identified variable by variable." },
+    { "type": "mc",
+      "q": "Two researchers use the same data, the same VAR and the same lag order, but order the variables differently before applying a Cholesky decomposition. They report different impulse responses. Which statement is correct?",
+      "choices": ["One of them must have made a computational error, since the data are the same",
+                  "Both sets of responses are exactly consistent with the data \u2014 the two impact matrices differ by an orthogonal rotation, reproduce the same \\(\\boldsymbol{\\Sigma}\\) and have the same likelihood, so no statistical test can adjudicate between them",
+                  "The ordering with the higher \\(R^{2}\\) should be preferred",
+                  "A likelihood-ratio test between the two orderings settles the question"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "conditions-ignored", "probability-misinterpretation"],
+      "explain": "Any \\(\\mathbf{B}\\) with \\(\\mathbf{B}\\mathbf{B}'=\\boldsymbol{\\Sigma}\\) fits the data identically, and \\(\\mathbf{B}\\mathbf{Q}\\) satisfies the same equation for every orthogonal \\(\\mathbf{Q}\\). Two Cholesky orderings are two members of that family, so both are exactly consistent with every observable feature of the sample. The reduced form \u2014 hence \\(R^{2}\\), the residuals and the likelihood \u2014 is untouched by the ordering, so neither a fit comparison nor a likelihood-ratio test has anything to work with: both models have the same likelihood by construction, and a likelihood-ratio statistic of zero is not evidence for either. The disagreement is about an assumption, and it must be settled by argument about the economics of within-period timing, or by a scheme that does not require an ordering at all." },
+    { "type": "numeric",
+      "q": "The reduced-form innovation covariance matrix is \\(\\boldsymbol{\\Sigma}=\\begin{pmatrix}4&2\\\\2&5\\end{pmatrix}\\). With the first variable ordered first, compute the (2,2) element of the impact matrix, to 4 decimal places.",
+      "answer": 2.0, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "Matching entries of \\(\\mathbf{B}\\mathbf{B}'=\\boldsymbol{\\Sigma}\\) for a lower-triangular \\(\\mathbf{B}\\): \\(b_{11}^{2}=4\\) gives \\(b_{11}=2\\); \\(b_{11}b_{21}=2\\) gives \\(b_{21}=1\\); and \\(b_{21}^{2}+b_{22}^{2}=5\\) gives \\(b_{22}=\\sqrt{5-1}=2\\). The economic content of \\(b_{22}=2\\) rather than \\(\\sqrt{5}=2.2361\\) is that part of the second variable's innovation variance \u2014 exactly \\(b_{21}^{2}=1\\) of the total 5 \u2014 is attributed to the first shock, leaving 4 as its own. Answering 2.2361 takes \\(\\sqrt{\\sigma_{22}}\\) and forgets to subtract the shared part; answering 1 gives \\(b_{21}\\); answering 5 gives the variance rather than the standard deviation." },
+    { "type": "mc",
+      "q": "A recursively identified three-variable SVAR reports that the third-ordered shock explains 0.00% of the one-step forecast error variance of the first variable. The correct reading is:",
+      "choices": ["Strong evidence that the third shock does not affect the first variable",
+                  "Evidence that the model is misspecified, since a share of exactly zero cannot arise from data",
+                  "Nothing at all \u2014 that zero was imposed by the ordering before the data were seen, and would have been reported whatever the sample contained",
+                  "Evidence that the ordering was chosen correctly"],
+      "answer": 2,
+      "patterns": ["causal-misinterpretation", "conditions-ignored", null, "causal-misinterpretation"],
+      "explain": "Under a recursive scheme the impact matrix is lower triangular, so at horizon 1 the forecast error of the first-ordered variable is exactly \\(b_{11}\\varepsilon_{1t}\\) and every other shock has coefficient zero by construction. The reported 0.00% is the assumption reflected back, not a measurement; it is what the software would print for any dataset whatever. A zero that is imposed is not a misspecification either \u2014 the model fits \\(\\boldsymbol{\\Sigma}\\) exactly \u2014 and it certainly cannot validate the ordering, since the ordering is what produced it. The informative parts of a FEVD are the shares at horizons beyond those the restrictions fix, and the way they evolve with the horizon." },
+    { "type": "numeric",
+      "q": "A bivariate SVAR has impact matrix \\(\\boldsymbol{\\Theta}_0=\\begin{pmatrix}1&0\\\\0.5&0.8660\\end{pmatrix}\\) and one-period response \\(\\boldsymbol{\\Theta}_1=\\begin{pmatrix}0.6&0.1732\\\\0.3&0.3464\\end{pmatrix}\\). What share of the TWO-step forecast error variance of the SECOND variable is due to the FIRST shock? Give your answer to 4 decimal places.",
+      "answer": 0.281, "tolerance": 0.0005,
+      "pattern": "notation-misread",
+      "explain": "The two-step forecast error is \\(\\boldsymbol{\\Theta}_0\\boldsymbol{\\varepsilon}_{t+2}+\\boldsymbol{\\Theta}_1\\boldsymbol{\\varepsilon}_{t+1}\\), so the total variance of the second variable's error is \\((0.5^{2}+0.8660^{2})+(0.3^{2}+0.3464^{2}) = 1.0000+0.2100 = 1.2100\\). The part contributed by shock 1 is the sum of the squared entries in the FIRST COLUMN of row 2: \\(0.5^{2}+0.3^{2}=0.34\\). The share is \\(0.34/1.21=0.280992\\). Two common slips: dividing by \\(\\operatorname{MSE}(2)_{21}=0.74\\), the covariance rather than the variance, gives 0.4595 and breaks the requirement that the shares sum to one; and summing along the row instead of down the column answers the question 'how much does variable 2 respond in total', which is not a variance share at all. As a check, the shock-2 share is \\((0.75+0.12)/1.21=0.719008\\), and \\(0.280992+0.719008=1\\)." },
+    { "type": "mc",
+      "q": "Which of the following is a genuine identifying assumption for an SVAR, stated in a form a critic could attack?",
+      "choices": ["\"Structural shocks are recovered using a Cholesky decomposition of the residual covariance matrix.\"",
+                  "\"The variables are ordered output, inflation, policy rate.\"",
+                  "\"Shocks are orthogonalised so that the structural disturbances are mutually uncorrelated with unit variance.\"",
+                  "\"Real output does not respond within the quarter to an unanticipated change in the policy rate, because production and spending plans are set before the announcement is observed.\""],
+      "answer": 3,
+      "patterns": ["causal-misinterpretation", "notation-misread", "conditions-ignored", null],
+      "explain": "Only the last states a claim about the world that could be false and that a critic can argue against \u2014 by pointing to financial conditions, forward guidance or within-quarter expenditure responses. The first names a subroutine; the second describes an input to it; the third restates the normalisation \\(E[\\boldsymbol{\\varepsilon}_t\\boldsymbol{\\varepsilon}_t']=\\mathbf{I}\\), which is a definitional convention rather than an assumption about the economy and identifies nothing by itself. The test to apply to your own writing is simple: could an informed economist disagree with this sentence? If not, it is a description of the algorithm, and the assumption has not yet been stated." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;A reduced-form VAR gives you forecast errors, and they are correlated across equations, so 'a shock to the first variable holding the others fixed' describes something that never happens in the data. To talk about shocks you need to split those correlated errors into uncorrelated structural ones, and the arithmetic says you cannot: the covariance matrix gives you \(n(n+1)/2\) numbers and the mixing matrix has \(n^2\), so you are short by \(n(n-1)/2\) restrictions. The precise statement is that the impact matrix is identified only up to an orthogonal rotation, and the orthogonal group has exactly that many parameters &mdash; so identification means choosing a rotation, and no amount of data chooses it for you. The standard choice is recursive: order the variables, assume each one responds within the period only to the shocks ordered at or before it, and the impact matrix is the Cholesky factor. It is convenient and it is an assumption, and the discipline I would insist on is saying it in words &mdash; 'quarterly output does not respond within the quarter to a policy surprise' &mdash; because that is a sentence someone can disagree with, whereas 'we used a Cholesky decomposition' is not. From there, impulse responses are \(\mathbf{A}^h\mathbf{B}\), the variance decomposition is the squared responses divided by the total forecast MSE, and I would always print the row sums as a check. Two things I would want in any write-up: bootstrap bands, and the same analysis under a different ordering. In a three-variable example I worked, the difference between two defensible orderings was about a third of the width of the 90% band &mdash; and unlike the band, it does not shrink as the sample grows. If the ordering story is not credible, the better routes are sign restrictions or an external instrument such as a high-frequency policy surprise, which identifies the one column you actually care about without ordering anything.&quot;</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://python.quantecon.org/" target="_blank" rel="noopener">QuantEcon &mdash; Quantitative Economics with Python</a> &mdash; the linear state-space and VAR lectures set up the companion form and the moving-average representation that impulse responses are built from, with runnable code.</li>
+<li><a href="https://www.statsmodels.org/stable/vector_ar.html" target="_blank" rel="noopener">statsmodels: vector autoregressions</a> &mdash; the reference Python implementation of orthogonalised impulse responses, variance decompositions and bootstrap bands; useful for checking hand-built code, and its documentation is explicit about the ordering convention.</li>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> &mdash; free online; its chapters on dynamic causal effects and vector autoregressions cover this material at exactly this level.</li>
+<li><a href="https://www.nber.org/papers" target="_blank" rel="noopener">NBER working paper series</a> &mdash; the primary venue for applied SVAR work; searching for &quot;monetary policy shocks&quot; there gives current practice, including proxy-SVAR and high-frequency identification papers.</li>
+<li><a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED &mdash; Federal Reserve Economic Data</a> &mdash; the standard source for the output, price and policy-rate series a macro SVAR needs.</li>
+<li><a href="https://ben-lambert.com/econometrics/" target="_blank" rel="noopener">Ben Lambert econometrics video courses</a> &mdash; short whiteboard treatments of structural VARs, identification and impulse responses.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#inflation-forecasting">inflation forecasting project</a> extends naturally into a structural exercise: fit a three-variable VAR in inflation, an activity measure and a short rate, identify it recursively with the rate ordered last, and report the impulse responses with bootstrap bands and the FEVD at horizons 1, 4 and 8. Then re-run with the rate ordered first and put the two cumulative effects side by side with the band width, exactly as the third worked example does. The deliverable that makes this a piece of research rather than an exercise is one paragraph naming the identifying assumption and one figure showing how much it is worth. For the <a href="../../../projects.html#strategy-backtest">strategy backtest</a>, a variance decomposition of a yield or spread into a small number of orthogonal sources is a compact way to describe what a position is actually exposed to.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-08-dynamic-causal-effects-distributed-lags.html">Dynamic causal effects and distributed-lag models</a>, which asks the same question &mdash; the effect of a shock over time &mdash; using a single regression rather than a system, and shows exactly when the two agree. Previous lesson: <a href="lesson-06-multivariate-time-series-var.html">Multivariate time series and vector autoregressions</a>. The <a href="../econometrics-2.html">module hub</a> holds the topic checklist, the formula sheet, the problem sets and the cumulative module test. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-2-l07">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

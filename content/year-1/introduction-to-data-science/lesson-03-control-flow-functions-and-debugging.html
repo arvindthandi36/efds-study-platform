@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control flow, functions, packages and debugging in R — EFDS Companion</title>
+<meta name="description" content="Third lesson of the R strand: when a loop is right and when it is a translation error, if against ifelse, preallocation and seq_along; functions with validated arguments, matching rules and copy-on-modify semantics; packages, namespaces and the masking problem that silently redefines filter(); and a debugging method built on real R error messages. Every example executed with Rscript under R 4.5.2 and the real output shown.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-1/introduction-to-data-science/lesson-03-control-flow-functions-and-debugging" data-page-title="Control flow, functions, debugging" data-crumbs="EFDS Year 1|year1.html;Introduction to Data Science|content/year-1/introduction-to-data-science.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Control flow, functions, packages and debugging</h1>
+
+<div class="badge-row">
+  <span class="badge core">Classification: official EFDS topic</span>
+  <span class="badge">R strand</span>
+  <span class="badge diff-introductory">Introductory</span>
+  <span class="badge">R 4.5.2</span>
+</div>
+
+<h2>Provenance</h2>
+<div class="box connect">
+<p><strong>Module:</strong> Introduction to Data Science (BUSI40003), Year 1, Autumn. <strong>Official topic slugs served:</strong> <code>r-programming-fundamentals</code> (control flow, functions, packages) and <code>programming-style-and-technique</code> (the whole of the style and debugging material below). The R delivery evidence is set out on <a href="lesson-01-r-rstudio-and-vectors.html">lesson 1</a> and the <a href="../introduction-to-data-science.html">module hub</a>: the official module description records teaching in R with the Tidyverse, and a first-hand Imperial student account published on 19 March 2025 states that the module introduces programming in R. Nothing here claims a lecture schedule, a lecturer or week-by-week equivalence &mdash; the topic slugs are this platform's study structure expanded from Imperial's five published content bullets (all traceable to them), the learning outcomes are recorded as paraphrases, and the sequencing and examples are this platform's own.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you should be able to: decide whether a task needs a loop at all, and write the loop correctly when it does &mdash; preallocated, indexed with <code>seq_along</code>, and safe on empty input; distinguish <code>if</code> from <code>ifelse</code> and say what each does to a vector of length greater than one; write a function with validated arguments and sensible defaults, and state R's argument-matching rules; explain why a function cannot modify its caller's data; install, attach and call code from a package, and diagnose the masking that makes <code>filter()</code> mean two different things; read an R error or warning message and say which of the four common causes produced it; and apply a debugging method that finds the first wrong value rather than the line that finally crashed.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-r-rstudio-and-vectors.html">Lesson 1: R and RStudio, the vector as the unit of thought</a> &mdash; vectorisation, recycling, <code>NA</code> semantics and the <code>1:length(x)</code> hazard, all of which this lesson turns into working practice.</li>
+<li><a href="lesson-02-matrices-lists-and-data-frames.html">Lesson 2: matrices, lists and data frames</a> &mdash; functions here return lists, and the data frame is the object every package verb below operates on.</li>
+<li><a href="../data-structures-and-algorithms/lesson-01-complexity-big-o.html">Data Structures and Algorithms lesson 1</a> &mdash; growth of running time; the reason preallocation matters is exactly the \(O(n^2)\) versus \(O(n)\) distinction made there.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y1-introduction-to-data-science-l03"></div>
+
+<h2>Why this matters</h2>
+<p>This is the lesson where a first-year script stops being a list of commands and becomes a program. Three specific things change. First, control flow lets a script make decisions and repeat work, which is what allows one piece of code to handle next month's data as well as this month's. Second, a function turns a block you have written twice into a name you can call anywhere, with its assumptions written down as arguments rather than buried in the middle of a script. Third &mdash; and this is the one students underrate &mdash; debugging is a skill with a method, not a personality trait. The professional difference between two analysts of equal ability is usually how quickly each of them finds a wrong number.</p>
+<p>There is a hazard peculiar to R that also lives here. Attaching a package can silently redefine a function you were already using. <code>library(dplyr)</code> replaces base R's <code>filter()</code> &mdash; a linear filter from <code>stats</code> &mdash; with a row selector. Both are real functions, both accept a first argument and a second, and code written for one will occasionally run under the other and return something wrong rather than nothing at all. Knowing that this happens, and knowing that <code>package::function</code> settles it, saves an evening at least once a term.</p>
+
+<h2>Intuition: when a loop is the wrong answer</h2>
+<p>A loop says &quot;do this to element 1, then to element 2, then to element 3&quot;. A vectorised expression says &quot;do this to all of it&quot;. In R the second is almost always shorter, usually faster, and &mdash; the part that matters more &mdash; harder to get wrong, because there is no index to be off by one. The running-peak calculation in the first worked example takes seven lines as a loop and one line as <code>cummax(prices)</code>, and the two are checked against each other in the code so that neither is taken on trust.</p>
+<p>So when is a loop right? When each step genuinely depends on the previous one <em>and</em> no cumulative function already exists; when you are calling something that is not vectorised, such as reading a series of files; and when a clear loop is more readable than a clever one-liner, which happens more often than the internet admits. What is never right is a loop that rebuilds its result by growing a vector one element at a time (<code>out &lt;- c(out, new)</code>): R copies the whole vector at every step, so the cost grows with the square of the length. Preallocate with <code>numeric(n)</code> and fill by position.</p>
+<p>Functions follow the same logic one level up. The moment a block of code appears twice, its second appearance is a bug waiting to be introduced, because someone will eventually fix one copy and not the other. Extracting it into a function with named arguments does three things at once: it removes the duplication, it forces you to name the assumptions (a risk-free rate, a number of periods per year), and it gives you somewhere to put the input checks.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong><code>if</code> versus <code>ifelse</code>.</strong> <code>if (cond) a else b</code> is a control-flow construct: <code>cond</code> must be a single <code>TRUE</code> or <code>FALSE</code>, and R 4.2 and later raise an error if it is longer. <code>ifelse(test, yes, no)</code> is a vectorised <em>function</em>: it returns a vector as long as <code>test</code>, choosing element by element. Use <code>if</code> to decide what the script does; use <code>ifelse</code> to build a column.</p>
+<p><strong>Loops.</strong> <code>for (i in seq_along(x))</code> iterates over the positions of <code>x</code>; <code>while (cond)</code> repeats until a condition fails; <code>repeat</code> loops until an explicit <code>break</code>. <code>seq_along(x)</code> returns <code>1, …, length(x)</code> for non-empty <code>x</code> and <code>integer(0)</code> for empty <code>x</code>, which is why it is always preferred to <code>1:length(x)</code>: the colon operator counts downwards when it must, so <code>1:0</code> is the two-element vector \((1,0)\).</p>
+<p><strong>Function.</strong> <code>f &lt;- function(arg1, arg2 = default) { body }</code>. The value of the call is the value of the last expression evaluated, or of an explicit <code>return()</code>. Arguments are matched in three passes: exact name, then unique partial name, then position. Defaults are evaluated <em>lazily</em>, inside the function, so a default may refer to another argument.</p>
+<p><strong>Scope.</strong> R uses lexical scoping: a name not found inside a function is looked up in the environment where the function was <em>defined</em>, not where it was called. Assignment inside a function creates a local name; the caller's objects are untouched, because arguments behave as copies (formally, copy-on-modify).</p>
+<p><strong>Package, library, namespace.</strong> <code>install.packages("dplyr")</code> downloads and installs once, permanently; <code>library(dplyr)</code> <em>attaches</em> the package to the current session, and must be re-run in every fresh session; <code>dplyr::filter</code> calls a function directly from its namespace without attaching anything. Attaching places the package early in the search path, so its exported names <em>mask</em> any earlier ones &mdash; R prints the masked names as a startup message.</p>
+<p><strong>Conditions.</strong> R signals three kinds: a <em>message</em> (informational), a <em>warning</em> (the computation continued, and its result may be wrong), and an <em>error</em> (the computation stopped). <code>stopifnot()</code> raises an error when a stated assumption fails; <code>tryCatch()</code> intercepts any of the three; <code>conditionMessage()</code> extracts the text. A warning ignored is the most expensive of the three, because it leaves a plausible number behind.</p>
+</div>
+
+<h2>Worked example 1 &mdash; a drawdown series: the loop and the one-liner</h2>
+<p><span class="badge">Classification: official EFDS topic</span> A drawdown measures how far a price has fallen from its own running peak. For prices \(p_1,\dots,p_n\) define the running peak \(M_t=\max_{s\le t}p_s\); then</p>
+$$d_t=\frac{p_t}{M_t}-1\in(-1,0],$$
+<p>and the maximum drawdown is \(\min_t d_t\). The definition is recursive in \(M_t\), which is exactly the case where a beginner reaches for a loop. Both routes are computed below and compared, because a claim that two methods agree is worth nothing unless the code checks it.</p>
+<pre><code class="language-r">prices &lt;- c(100, 104, 98, 110, 107, 118, 112)
+
+# The loop, written correctly: preallocate, then fill by position.
+peak &lt;- numeric(length(prices))
+run  &lt;- -Inf
+for (i in seq_along(prices)) {
+  run     &lt;- max(run, prices[i])
+  peak[i] &lt;- run
+}
+dd_loop &lt;- prices / peak - 1
+
+# The same thing without a loop at all.
+dd_vec &lt;- prices / cummax(prices) - 1
+
+cat("running peak:", peak, "\n")
+cat("drawdown    :", round(dd_vec, 6), "\n")
+cat("loop and vectorised agree:", isTRUE(all.equal(dd_loop, dd_vec)), "\n")
+cat("max drawdown:", round(min(dd_vec), 6), "at position", which.min(dd_vec), "\n")
+
+# if() takes ONE condition; ifelse() takes a whole vector.
+verdict &lt;- if (min(dd_vec) &lt; -0.05) "breached 5% limit" else "within limit"
+cat("verdict:", verdict, "\n")
+cat("flags  :", ifelse(dd_vec &lt; -0.05, "BREACH", "ok"), "\n")</code></pre>
+<pre class="expected-output">running peak: 100 104 104 110 110 118 118 
+drawdown    : 0 0 -0.057692 0 -0.027273 0 -0.050847 
+loop and vectorised agree: TRUE 
+max drawdown: -0.057692 at position 3 
+verdict: breached 5% limit 
+flags  : ok ok BREACH ok ok ok BREACH </pre>
+<p><strong>Reading the numbers.</strong> The peak series never falls: \(100, 104, 104, 110, 110, 118, 118\). The third price of 98 sits below a peak of 104, so \(d_3=98/104-1=-0.057692\), a fall of 5.7692%. The last price of 112 against a peak of 118 gives \(d_7=112/118-1=-0.050847\). The worst of the seven is \(d_3\), so the maximum drawdown is \(-5.7692\%\) &mdash; note that it occurs at position 3, not at the end, which is the usual reason a report that quotes only the final value understates the risk that was actually run.</p>
+<p><strong>The loop, done properly.</strong> Three things in it are deliberate. <code>peak &lt;- numeric(length(prices))</code> preallocates, so the vector is never copied and regrown. <code>seq_along(prices)</code> is used instead of <code>1:length(prices)</code>, so the loop does nothing at all on an empty input rather than executing twice over nothing. And <code>run &lt;- -Inf</code> initialises the accumulator to a value that any real price must beat, which is cleaner than special-casing the first iteration.</p>
+<p><strong>Why the one-liner wins.</strong> <code>cummax()</code> is the cumulative-maximum function, so the whole peak series is one call, and <code>prices / cummax(prices) - 1</code> is the whole drawdown series. Fewer symbols means fewer places to be wrong: there is no index, so there is no off-by-one. The <code>all.equal</code> check is not decoration &mdash; it is the habit that lets you delete the loop with confidence.</p>
+<p><strong><code>if</code> against <code>ifelse</code>.</strong> The verdict line asks one question about the whole series, so <code>if</code> is right and returns one string. The flags line asks the same question of every element, so <code>ifelse</code> is right and returns a vector of seven strings. Feeding the seven-element condition to <code>if</code> would be an error in R 4.2 and later; in older versions it silently used the first element, which is precisely the kind of behaviour that produced the modern error.</p>
+
+<h2>Worked example 2 &mdash; a function with its assumptions written down</h2>
+<p><span class="badge">Classification: official EFDS topic</span> The same summary is wanted for several return series, and it must behave predictably when a value is missing. That is a function.</p>
+<pre><code class="language-r"># A function: one job, validated inputs, a named list back.
+describe_returns &lt;- function(x, na.rm = TRUE, digits = 6) {
+  stopifnot(is.numeric(x), length(x) &gt;= 2)
+  n_missing &lt;- sum(is.na(x))
+  if (na.rm) x &lt;- x[!is.na(x)]
+  out &lt;- list(n         = length(x),
+              n_missing = n_missing,
+              mean      = round(mean(x), digits),
+              sd        = round(sd(x), digits),
+              worst     = round(min(x), digits))
+  out
+}
+
+r &lt;- c(0.012, -0.003, NA, 0.021, 0.008, -0.005, 0.017, 0.006, 0.014)
+s &lt;- describe_returns(r)
+cat("n =", s$n, " missing =", s$n_missing, " mean =", s$mean,
+    " sd =", s$sd, " worst =", s$worst, "\n")
+
+# Arguments match by name first, then by position -- so these are the same call.
+cat("identical calls:",
+    identical(describe_returns(r, TRUE, 3), describe_returns(digits = 3, x = r)), "\n")
+
+# A function cannot reach out and change its caller's data.
+bump &lt;- function(v) { v[1] &lt;- 999; v }
+original &lt;- c(1, 2, 3)
+returned &lt;- bump(original)
+cat("original after the call:", original, "\n")
+cat("returned value         :", returned, "\n")
+
+# The validation earns its keep the first time someone passes the wrong thing.
+bad &lt;- try(describe_returns(c("0.01", "0.02")), silent = TRUE)
+cat("error caught:", conditionMessage(attr(bad, "condition")), "\n")</code></pre>
+<pre class="expected-output">n = 8  missing = 1  mean = 0.00875  sd = 0.009192  worst = -0.005 
+identical calls: TRUE 
+original after the call: 1 2 3 
+returned value         : 999 2 3 
+error caught: is.numeric(x) is not TRUE </pre>
+<p><strong>What the output says.</strong> Nine returns went in, one of them <code>NA</code>; the function reports \(n=8\) <em>and</em> <code>n_missing = 1</code>, which is the point. A summary that silently drops observations is a summary you cannot audit, so the count of what was dropped travels with the answer. The mean of the eight observed values is \(0.00875\) and their sample standard deviation is \(0.009192\); the reported worst month is \(-0.005\).</p>
+<p><strong>Argument matching, demonstrated.</strong> <code>describe_returns(r, TRUE, 3)</code> matches by position; <code>describe_returns(digits = 3, x = r)</code> matches by name, in a different order, and lets <code>na.rm</code> take its default. R checks exact names first, then unique partial names, then fills the remaining arguments by position &mdash; and <code>identical()</code> confirms the two calls return the same object. Naming arguments at the call site costs a few keystrokes and removes an entire class of error; the convention worth adopting is to pass the first argument positionally and name everything after it.</p>
+<p><strong>Copy-on-modify.</strong> <code>bump()</code> assigns to <code>v[1]</code> inside the function, and <code>original</code> is unchanged afterwards. This is R's most important safety property and the sharpest difference from a language with references: nothing a function does to its arguments can leak back to the caller unless you assign the return value. It also explains why R code is written as a chain of assignments rather than a sequence of in-place edits.</p>
+<p><strong>Why validate.</strong> <code>stopifnot(is.numeric(x), length(x) &gt;= 2)</code> costs one line and converts a confusing downstream failure into a message that names the broken assumption: <em>&quot;is.numeric(x) is not TRUE&quot;</em>. Without it, a character vector would reach <code>mean()</code>, which returns <code>NA</code> with a warning, and the report would carry an empty cell whose cause is three functions away. Validate at the boundary, where the data arrives, not in the middle.</p>
+
+<h2>Worked example 3 &mdash; packages, namespaces and the masking trap</h2>
+<p><span class="badge">Classification: official EFDS topic</span> The Tidyverse is a collection of packages, and attaching one changes what ordinary words mean. This is the single most confusing thing about R's package system for a beginner, so it is worth seeing rather than being warned about.</p>
+<pre><code class="language-r"># stats::filter (loaded by default) is a linear filter, NOT a row selector.
+x &lt;- c(1, 2, 3, 4, 5)
+cat("stats::filter, 2-term moving sum:",
+    as.numeric(stats::filter(x, filter = c(1, 1), sides = 1)), "\n")
+
+library(dplyr)          # this MASKS stats::filter with dplyr::filter
+
+sales &lt;- data.frame(
+  store   = rep(c("North", "South"), each = 4),
+  month   = rep(1:4, times = 2),
+  revenue = c(12.4, 15.1, 11.7, 14.2, 9.8, 10.4, 12.9, 11.1)
+)
+
+# dplyr::filter keeps rows; the same word now means something else entirely.
+big &lt;- dplyr::filter(sales, revenue &gt; 12)
+cat("rows kept by dplyr::filter:", nrow(big), "\n")
+cat("environment of the bare name 'filter':",
+    environmentName(environment(filter)), "\n")
+
+summary_tbl &lt;- sales |&gt;
+  group_by(store) |&gt;
+  summarise(months = n(), mean_revenue = mean(revenue), .groups = "drop")
+print(as.data.frame(summary_tbl))
+
+cat("dplyr version:", as.character(packageVersion("dplyr")), "\n")</code></pre>
+<pre class="expected-output">stats::filter, 2-term moving sum: NA 3 5 7 9 
+rows kept by dplyr::filter: 4 
+environment of the bare name 'filter': dplyr 
+  store months mean_revenue
+1 North      4        13.35
+2 South      4        11.05
+dplyr version: 1.2.0 </pre>
+<p><strong>Two functions, one name.</strong> Before <code>library(dplyr)</code>, <code>filter()</code> is <code>stats::filter</code>, a linear filter: with <code>filter = c(1, 1)</code> and <code>sides = 1</code> it returns the two-term moving sum, so \(1,2,3,4,5\) becomes <code>NA 3 5 7 9</code> &mdash; the first element is <code>NA</code> because there is no earlier value to add. After <code>library(dplyr)</code>, the bare name <code>filter</code> resolves to <code>dplyr::filter</code>, which keeps rows of a data frame; <code>environmentName(environment(filter))</code> prints <code>dplyr</code>, which is how you interrogate the question directly rather than guessing.</p>
+<div class="box trap">
+<p>R does tell you. Attaching dplyr prints this to the console (it is a message, not part of the computed output):</p>
+<pre>Attaching package: 'dplyr'
+
+The following objects are masked from 'package:stats':
+
+    filter, lag
+
+The following objects are masked from 'package:base':
+
+    intersect, setdiff, setequal, union</pre>
+<p>Note <code>lag</code> in that list too &mdash; <code>stats::lag</code> shifts a time series and <code>dplyr::lag</code> shifts a vector, and they do not agree. The startup message is worth reading every single time; it is the only warning you get, and it appears once, at the top of the session, long before the wrong number does.</p>
+</div>
+<p><strong>The three ways to call package code.</strong> <code>install.packages("dplyr")</code> once, ever, per machine &mdash; it does not belong in a script, because re-running a script should not reinstall software. <code>library(dplyr)</code> at the top of every script that needs it, in every session. <code>dplyr::filter(...)</code> when you want to be unambiguous, which is always worth doing for any name that is masked and is required in package code. The pipeline in the output uses the attached form, and gives North \(13.35\) and South \(11.05\) &mdash; the same figures <a href="lesson-02-matrices-lists-and-data-frames.html">lesson 2</a> obtained with <code>tapply</code> and <code>aggregate</code>, and the same the <a href="../introduction-to-data-science.html">module hub</a> obtains in Python. Three tools, one answer.</p>
+<p><strong>Reproducibility footnote.</strong> The output records <code>dplyr</code> version 1.2.0. Package versions change behaviour, so a script that must be re-runnable in a year should record them &mdash; <code>sessionInfo()</code> in the report, and in a serious project a lockfile via <code>renv</code>. That discipline is set out in <a href="../introduction-to-data-science.html">the module hub's reproducibility mini-lesson</a>.</p>
+
+<h2>Worked example 4 &mdash; four failures and what R actually says</h2>
+<p><span class="badge">Classification: official EFDS topic</span> Beginners read error messages as noise. They are not: R's messages are short, and nearly all of the ones you will meet in this module come from a handful of causes. Here the failures are triggered on purpose and their real text captured, so the mapping from message to cause can be learnt once.</p>
+<pre><code class="language-r"># Three failures, each caught deliberately so the real message is visible.
+show_error &lt;- function(expr) {
+  msg &lt;- tryCatch({ force(expr); "no error" },
+                  error   = function(e) paste("ERROR  :", conditionMessage(e)),
+                  warning = function(w) paste("WARNING:", conditionMessage(w)))
+  cat(msg, "\n")
+}
+
+prices &lt;- c(102.5, 99.0, 101.25, 100.0)
+
+show_error(prices * c("1", "2"))            # a character sneaks in
+show_error(prices[[9]])                     # index past the end
+show_error(as.numeric(c("1.5", "n/a")))     # a coercion that only warns
+
+# The silent failure: no error at all, just a wrong number.
+revenue &lt;- c(12.4, 15.1, NA, 14.2)
+cat("mean(revenue)            :", mean(revenue), "\n")
+cat("mean(revenue, na.rm=TRUE):", mean(revenue, na.rm = TRUE), "\n")
+
+# The off-by-one that only bites on empty input.
+count_positive &lt;- function(x) {
+  k &lt;- 0
+  for (i in seq_along(x)) if (x[i] &gt; 0) k &lt;- k + 1
+  k
+}
+count_positive_bug &lt;- function(x) {
+  k &lt;- 0
+  for (i in 1:length(x)) if (x[i] &gt; 0) k &lt;- k + 1
+  k
+}
+cat("correct on c(1,-2,3):", count_positive(c(1, -2, 3)),
+    " on numeric(0):", count_positive(numeric(0)), "\n")
+show_error(count_positive_bug(numeric(0)))</code></pre>
+<pre class="expected-output">ERROR  : non-numeric argument to binary operator 
+ERROR  : subscript out of bounds 
+WARNING: NAs introduced by coercion 
+mean(revenue)            : NA 
+mean(revenue, na.rm=TRUE): 13.9 
+correct on c(1,-2,3): 2  on numeric(0): 0 
+ERROR  : missing value where TRUE/FALSE needed </pre>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Message</th><th>What actually happened</th><th>First thing to check</th></tr></thead>
+<tbody>
+<tr><td><em>non-numeric argument to binary operator</em></td><td>Arithmetic was attempted on a character vector &mdash; usually a column that arrived as text.</td><td><code>str()</code> or <code>typeof()</code> on both operands.</td></tr>
+<tr><td><em>subscript out of bounds</em></td><td>An index beyond the length of the object, or a name that does not exist.</td><td><code>length()</code>, <code>dim()</code>, <code>names()</code>.</td></tr>
+<tr><td><em>NAs introduced by coercion</em> (a <strong>warning</strong>)</td><td><code>as.numeric()</code> met something it could not read, such as <code>&quot;n/a&quot;</code>, and returned <code>NA</code> for it.</td><td>Which values failed: <code>x[is.na(as.numeric(x))]</code>.</td></tr>
+<tr><td><em>missing value where TRUE/FALSE needed</em></td><td>An <code>if</code> condition evaluated to <code>NA</code> &mdash; here because <code>1:length(x)</code> on empty input produced index 1 and <code>x[1]</code> was <code>NA</code>.</td><td>The condition itself, and whether the loop range can be empty.</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>The failure with no message at all.</strong> <code>mean(revenue)</code> returns <code>NA</code>, not an error, because one month is missing and R refuses to guess. Adding <code>na.rm = TRUE</code> gives \(13.9\), the mean of the three observed months &mdash; and, as <a href="lesson-01-r-rstudio-and-vectors.html">lesson 1</a> argued at length, that number needs its denominator stated in the report. The general rule: an <code>NA</code> appearing where a number was expected is a message from your data, and the correct response is to find out why the value is missing, never to reach reflexively for <code>na.rm</code>.</p>
+<p><strong>A debugging method, in order.</strong> (i) Read the last line of the error first &mdash; it names the failure &mdash; then read upwards to locate it; <code>traceback()</code> prints the chain of calls after an error. (ii) Reproduce the failure on the smallest input that still shows it. (iii) Find the <em>first</em> wrong value, not the line that crashed: print or <code>str()</code> the object at each stage until the last correct one is identified. (iv) Inside a function, <code>browser()</code> stops execution and hands you a console at that exact point, with the local variables in scope. (v) Fix the cause, then re-run the whole script from a clean session &mdash; a fix that only works because of an object left in memory is not a fix.</p>
+
+<h2>Worked example 5 &mdash; style, measured by whether the answer changes</h2>
+<p><span class="badge">Classification: official EFDS topic</span> &quot;Good style&quot; sounds like an aesthetic preference. It is not: the test is whether a second person can change the assumption behind a number without rewriting the calculation. Here the same Sharpe-ratio arithmetic is written twice.</p>
+<pre><code class="language-r">monthly &lt;- c(0.012, -0.003, 0.021, 0.008, -0.005, 0.017, 0.006, 0.014)
+
+# BEFORE: magic numbers, repetition, a name that says nothing.
+a &lt;- (mean(monthly) - 0.002) / sd(monthly) * sqrt(12)
+
+# AFTER: the same arithmetic, with the assumptions named and reusable.
+annualised_sharpe &lt;- function(returns, rf_per_period = 0, periods_per_year = 12) {
+  stopifnot(is.numeric(returns), length(returns) &gt;= 2, periods_per_year &gt; 0)
+  excess &lt;- returns - rf_per_period
+  sqrt(periods_per_year) * mean(excess) / sd(excess)
+}
+b &lt;- annualised_sharpe(monthly, rf_per_period = 0.002, periods_per_year = 12)
+
+cat("before:", round(a, 6), "\n")
+cat("after :", round(b, 6), "\n")
+cat("identical to floating-point tolerance:", isTRUE(all.equal(a, b)), "\n")
+
+# The named version answers the next question without being rewritten.
+cat("weekly data, 52 periods:", round(annualised_sharpe(monthly, 0.002, 52), 6), "\n")
+cat("zero risk-free rate    :", round(annualised_sharpe(monthly), 6), "\n")</code></pre>
+<pre class="expected-output">before: 2.543701 
+after : 2.543701 
+identical to floating-point tolerance: TRUE 
+weekly data, 52 periods: 5.295136 
+zero risk-free rate    : 3.29739 </pre>
+<p><strong>Same number, different future.</strong> Both routes give \(2.543701\), and <code>all.equal</code> confirms it to floating-point tolerance. What differs is what happens next. The first version buries two assumptions as bare numbers: <code>0.002</code> (a monthly risk-free rate) and <code>12</code> (monthly data). A reader cannot tell whether <code>12</code> is a count of months, a number of periods or a coincidence, and changing to weekly data means editing arithmetic. The second version names both as arguments with defaults, so the last two lines answer two new questions &mdash; \(5.295136\) for 52 periods, \(3.297390\) with no risk-free deduction &mdash; without a single character of the calculation being retyped.</p>
+<p><strong>A quiet mathematical point.</strong> The two versions divide by different things: the first by <code>sd(monthly)</code>, the second by <code>sd(excess)</code>. They agree because subtracting a constant shifts a distribution without stretching it, so \(\operatorname{sd}(x-c)=\operatorname{sd}(x)\) exactly. That is worth knowing rather than discovering: had the risk-free rate <em>varied</em> month by month, the two would differ, and only the excess-return version would be correct.</p>
+<div class="box def">
+<p><strong>The style rules this module actually enforces</strong>, in the order they earn their keep:</p>
+<ol>
+<li><strong>Name things after what they mean.</strong> <code>annualised_sharpe</code>, <code>rf_per_period</code>; never <code>a</code>, <code>temp</code>, <code>df2</code>. The Tidyverse convention is <code>snake_case</code> throughout.</li>
+<li><strong>No magic numbers.</strong> A literal other than 0, 1 or 2 in the middle of an expression should be a named argument or a named constant.</li>
+<li><strong>One job per function</strong>, and a function short enough to see whole. If you cannot name it in three words, it is doing two things.</li>
+<li><strong>Use <code>&lt;-</code> for assignment</strong> and reserve <code>=</code> for arguments in a call. Both work; mixing them makes <code>f(x = 1)</code> and <code>f(x &lt;- 1)</code> look alike, and they are not.</li>
+<li><strong>Comment the <em>why</em>.</strong> The code already says what. A comment explaining why a rate is deducted, or why a row was excluded, is the one a marker and a future colleague both need.</li>
+<li><strong>Space it out:</strong> spaces around operators and after commas, two spaces of indentation, lines under about 80 characters. This is not fussiness &mdash; a diff of a badly wrapped file is unreadable, which matters the moment the work is under version control.</li>
+</ol>
+</div>
+
+<h2>Assumptions this lesson makes explicit</h2>
+<div class="box def">
+<ul>
+<li><strong>The drawdown series assumes the prices are in order and total-return adjusted.</strong> A price series that ignores dividends overstates drawdowns for an income-paying asset, and an unsorted series makes <code>cummax</code> meaningless while still returning numbers.</li>
+<li><strong><code>describe_returns</code> assumes missingness is ignorable</strong> when <code>na.rm = TRUE</code> is used &mdash; that is, that the months you did not observe resemble the ones you did. The function reports <code>n_missing</code> precisely so that the assumption is visible rather than assumed away.</li>
+<li><strong>The Sharpe calculation assumes returns are independent across periods</strong>, which is what licenses the \(\sqrt{k}\) scaling from one period to \(k\). Under positive autocorrelation the annualised figure is overstated; the correction belongs to <a href="../../year-2/econometrics-2/lesson-03-inference-under-dependence.html">Econometrics 2</a>.</li>
+<li><strong>Every result assumes the packages attached are the versions recorded.</strong> The output states dplyr 1.2.0 under R 4.5.2; a different version can change defaults, and unrecorded versions are a reproducibility failure waiting to happen.</li>
+</ul>
+</div>
+
+<h2>Interpretation, limitations and failure modes</h2>
+<p>The maximum drawdown of \(-5.7692\%\) is a statement about one realised path, not about risk in general. It is the worst peak-to-trough fall that <em>did</em> happen over seven observations; a longer window would almost certainly find a worse one, and the statistic is therefore biased downwards in magnitude by short samples in a way that a standard deviation is not. It is also path-dependent: two series with identical means, standard deviations and even identical sets of returns can have very different maximum drawdowns depending on the order in which the bad months arrive. That is what makes it useful to an investor and dangerous in a table of summary statistics.</p>
+<p>The failure modes of the programming material are more mundane and more frequent. A loop that grows its result is correct but slow, and stops being usable at exactly the moment the dataset becomes interesting. A function that reads a variable it never received as an argument will work in your session and fail in someone else's, because lexical scoping found the object in your global environment; the test is to restart R and run the script from the top. A masked function name produces the most confusing failures of all, because the code is legal and the answer is wrong rather than absent. And <code>tryCatch</code> is a genuine hazard when used carelessly: catching an error and carrying on converts a loud failure into a silent one, which is the wrong trade unless you are explicitly handling an expected condition.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<ul>
+<li><strong>Growing a vector inside a loop</strong> (<em>code-syntax</em>): <code>out &lt;- c(out, value)</code> copies everything already accumulated at every iteration, so the total work grows with \(n^2\). Preallocate with <code>numeric(n)</code> and assign by position, or find the vectorised function that already exists.</li>
+<li><strong><code>1:length(x)</code> instead of <code>seq_along(x)</code></strong> (<em>conditions-ignored</em>): on empty input the first counts downwards and executes twice, which surfaces as <em>&quot;missing value where TRUE/FALSE needed&quot;</em> far from the real cause.</li>
+<li><strong>Feeding a vector to <code>if</code></strong> (<em>notation-misread</em>): <code>if</code> wants one condition. Building a column of decisions is <code>ifelse()</code>'s job, or <code>dplyr::case_when()</code> when there are more than two branches.</li>
+<li><strong>Assuming a function changed its argument</strong> (<em>code-syntax</em>): R copies on modify, so <code>bump(original)</code> leaves <code>original</code> alone. Assign the return value or nothing happens.</li>
+<li><strong>Putting <code>install.packages()</code> in a script</strong> (<em>code-syntax</em>): installation is a one-off act on a machine, attaching is a per-session act in a script. Re-running an analysis should never reinstall software.</li>
+<li><strong>Ignoring the masking message</strong> (<em>conditions-ignored</em>): after <code>library(dplyr)</code>, <code>filter</code> and <code>lag</code> mean something new. Qualify with <code>stats::</code> or <code>dplyr::</code> whenever the name is contested.</li>
+<li><strong>Treating a warning as cosmetic</strong> (<em>conditions-ignored</em>): <em>&quot;NAs introduced by coercion&quot;</em> means values were destroyed and the computation continued. Find which ones before doing anything else.</li>
+<li><strong>Debugging by rerunning the whole script and staring</strong> (<em>code-syntax</em>): shrink the input until the failure is reproducible in three lines, then find the first wrong value. The line that crashed is rarely the line that is wrong.</li>
+</ul>
+</div>
+
+<h2>Practice</h2>
+<ol>
+<li>Prices are <code>p &lt;- c(50, 55, 52, 60, 54)</code>. Give the running-peak series, the drawdown series to six decimal places, the maximum drawdown and the position at which it occurs. State in one sentence why quoting only the final drawdown would mislead here.</li>
+<li>Write a function <code>total_growth(returns)</code> returning \(\prod_t(1+r_t)-1\), and apply it to <code>c(0.05, -0.02, 0.03)</code>. Give the value to six decimal places, compare it with the sum of the returns, and give the equivalent constant monthly return.</li>
+<li>Explain precisely what <code>for (i in 1:length(x))</code> does when <code>x</code> is <code>numeric(0)</code>, what error eventually appears and why, and give the one-word fix.</li>
+<li>A colleague's script attaches dplyr at the top and later calls <code>filter(prices, c(1, 1), sides = 1)</code> expecting a moving sum. Say what happens, why no obvious error may appear at the point of the mistake, and give two different corrections.</li>
+</ol>
+<details class="solution"><summary>Solution 1</summary>
+<p>The running peaks are \(50, 55, 55, 60, 60\). The drawdowns are \(0, 0, -0.054545, 0, -0.100000\): at \(t=3\), \(52/55-1=-0.054545\); at \(t=5\), \(54/60-1=-0.100000\). The maximum drawdown is \(-0.100000\), that is \(-10\%\), at position 5. Quoting only the final drawdown would in this case happen to be right, because the series ends at its worst point &mdash; but that is a coincidence of these data, and the general danger runs the other way: in worked example 1's series the final drawdown is \(-5.0847\%\) while the maximum is \(-5.7692\%\), so the final value understates the fall that was actually endured. The maximum is over the whole path; the last value is one point on it. Verified in R with <code>p / cummax(p) - 1</code>.</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<p>The function is three lines, and the validation matters as much as the arithmetic:</p>
+<p><code>total_growth &lt;- function(returns) { stopifnot(is.numeric(returns)); prod(1 + returns) - 1 }</code></p>
+<p>Applying it: \(1.05\times0.98\times1.03-1\). Step by step, \(1.05\times0.98=1.029\) and \(1.029\times1.03=1.05987\), so the total growth is \(0.059870\), i.e. 5.9870%. The sum of the returns is \(0.06\), which is larger by \(0.000130\) &mdash; the sum is the first-order approximation and omits the cross-product terms, and here the negative middle month makes the true product fall just below it. The equivalent constant monthly return \(g\) solves \((1+g)^3=1.05987\), giving \(g=1.05987^{1/3}-1=0.019571\), about 1.9571% a month. All three figures were computed in R; they agree with <a href="lesson-01-r-rstudio-and-vectors.html">lesson 1</a>, which reaches them by a different route.</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<p><code>length(x)</code> is 0, and <code>1:0</code> is <em>not</em> empty &mdash; the colon operator counts in whichever direction it must, so it is the two-element vector \((1, 0)\). The loop therefore runs twice, with <code>i = 1</code> and <code>i = 0</code>. On the first iteration <code>x[1]</code> is <code>NA</code> (an index past the end of an empty vector), so a condition such as <code>if (x[i] &gt; 0)</code> evaluates to <code>NA</code> and R stops with <em>&quot;missing value where TRUE/FALSE needed&quot;</em> &mdash; a message that names the symptom, not the cause, and points at a line that is not the mistake. The one-word fix is <code>seq_along</code>: <code>for (i in seq_along(x))</code> gives <code>integer(0)</code> for empty input, so the loop body simply never runs and the function correctly returns its initial value. Both behaviours are demonstrated in worked example 4's output.</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p>After <code>library(dplyr)</code> the bare name <code>filter</code> resolves to <code>dplyr::filter</code>, whose first argument is a data frame and whose later arguments are row conditions. The call therefore does not compute a moving sum. Whether it errors depends on the argument: <code>sides = 1</code> is not an argument dplyr recognises, so recent versions do raise an error &mdash; but the general danger is real and worse when the signatures happen to be compatible, because the code then runs and returns a wrong object rather than stopping. Nothing warns you at the point of the mistake, because R's startup masking message appeared many lines earlier, when the package was attached.</p>
+<p>Two corrections. (i) Qualify the call: <code>stats::filter(prices, c(1, 1), sides = 1)</code>, which is explicit and immune to whatever else is attached. (ii) Avoid the contested name entirely &mdash; compute the two-term moving sum as <code>prices + dplyr::lag(prices)</code>, or use a purpose-built rolling function. The general policy: once a name is masked in a project, always qualify it, and read the masking message every time a package is attached.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y1-introduction-to-data-science" data-subject="programming">
+<script type="application/json">
+{
+  "id": "y1-introduction-to-data-science-l03-quiz",
+  "title": "Confidence check: control flow, functions, packages and debugging",
+  "questions": [
+    { "type": "numeric",
+      "q": "Prices are 50, 55, 52, 60, 54. Compute the maximum drawdown as a decimal (a negative number), to six decimal places.",
+      "answer": -0.1, "tolerance": 0.0005,
+      "pattern": "units-scaling",
+      "explain": "The running peaks are 50, 55, 55, 60, 60, so the drawdowns are 0, 0, -0.054545, 0, -0.100000. The worst is -0.100000, i.e. a 10% fall from the peak of 60 to 54. Two wrong routes: -0.054545 is the earlier, shallower drawdown; and computing the fall from the FIRST price rather than the running peak would give 54/50 - 1 = +0.08, which is not a drawdown at all. Verified in R with min(p / cummax(p) - 1)." },
+    { "type": "mc",
+      "q": "\\(\\texttt{x}\\) is \\(\\texttt{numeric(0)}\\). What does \\(\\texttt{for (i in 1:length(x))}\\) do?",
+      "choices": ["Runs zero times, because the vector is empty",
+                  "Runs twice, over i = 1 and i = 0, because 1:0 is the descending vector c(1, 0)",
+                  "Raises an error immediately at the 1:length(x) expression",
+                  "Runs once, over i = 1, then stops"],
+      "answer": 1,
+      "patterns": ["notation-misread", null, "code-syntax", "notation-misread"],
+      "explain": "The colon operator counts in whichever direction it must, so 1:0 is c(1, 0) — length two, not zero. The body therefore executes twice over a vector containing nothing, and the failure usually surfaces later as 'missing value where TRUE/FALSE needed' because x[1] is NA. No error is raised at the 1:length(x) expression itself, which is what makes the bug hard to locate. seq_along(x) returns integer(0) for empty input and is the fix." },
+    { "type": "mc",
+      "q": "After \\(\\texttt{library(dplyr)}\\), what does the bare name \\(\\texttt{filter}\\) refer to, and why does it matter?",
+      "choices": ["Still stats::filter — library() only adds names that do not already exist",
+                  "Both at once; R chooses by inspecting the argument types at the call",
+                  "dplyr::filter, because an attached package masks earlier names, so code written for the linear filter now calls a row selector",
+                  "Neither — the conflict makes the name unusable until one package is detached"],
+      "answer": 2,
+      "patterns": ["conditions-ignored", "code-syntax", null, "notation-misread"],
+      "explain": "Attaching a package places it early in the search path, so its exported names mask earlier ones; R prints exactly which names were masked as a startup message ('filter, lag' from stats here). R resolves names by search order, never by argument type, so there is no dispatch on what you pass. The name remains perfectly usable — that is the problem, because the wrong function may accept the arguments and return a plausible object. Writing stats::filter or dplyr::filter settles it permanently." },
+    { "type": "numeric",
+      "q": "Monthly returns are 0.012, -0.003, 0.021, 0.008, -0.005, 0.017, 0.006, 0.014, with sample standard deviation 0.009192. Taking the risk-free rate as zero, compute the annualised Sharpe ratio \\(\\sqrt{12}\\,\\bar{r}/s\\), to four decimal places.",
+      "answer": 3.2974, "tolerance": 0.002,
+      "pattern": "compounding-convention",
+      "explain": "The mean is 0.07/8 = 0.00875. Then sqrt(12) × 0.00875 / 0.009192 = 3.464102 × 0.951875 = 3.297390, so 3.2974 to four decimal places. Two wrong routes: forgetting the annualisation factor gives 0.951875, the monthly figure; and multiplying by 12 rather than its square root gives 11.4225, which mis-scales because the mean grows with the number of periods while the standard deviation grows with its square root. Verified in R." },
+    { "type": "mc",
+      "q": "A function assigns to its argument: \\(\\texttt{bump <- function(v) \\{ v[1] <- 999; v \\}}\\). After \\(\\texttt{bump(original)}\\), what is \\(\\texttt{original[1]}\\)?",
+      "choices": ["999, because R passes vectors by reference",
+                  "Unchanged, because R copies on modify — nothing inside the function can alter the caller's object",
+                  "999, but only if original was created in the global environment",
+                  "NULL, because the assignment consumed the original"],
+      "answer": 1,
+      "patterns": ["code-syntax", null, "conditions-ignored", "notation-misread"],
+      "explain": "R's arguments behave as copies: the moment the function modifies v, it works on its own copy, and the caller's object is untouched wherever it was defined. The only way to keep the change is to assign the returned value, e.g. original <- bump(original). This is a safety property, not a limitation — it is why reading an R script tells you what changed, and it is the sharpest difference from languages where a function can quietly mutate what it was handed." },
+    { "type": "mc",
+      "q": "\\(\\texttt{as.numeric(c(\"1.5\", \"n/a\"))}\\) prints a result and the message 'NAs introduced by coercion'. What is the correct response?",
+      "choices": ["Nothing — it is a warning, so the computation succeeded and the result is valid",
+                  "Wrap the call in suppressWarnings() so the log stays clean",
+                  "Find which values failed to convert and decide what they mean, because a warning says values were destroyed and the computation continued anyway",
+                  "Convert with as.integer() instead, which does not warn"],
+      "answer": 2,
+      "patterns": ["conditions-ignored", "conditions-ignored", null, "code-syntax"],
+      "explain": "A warning is R saying the computation continued and its result may be wrong — here \"n/a\" became NA, so a value has silently left the dataset. The diagnostic step is to see which ones: x[is.na(as.numeric(x))] lists the offenders, and they are usually a missing-data code ('n/a', '-', 'NULL') that should have been declared at import instead. Suppressing the warning hides the evidence, and as.integer() behaves the same way with the same warning. Warnings ignored are the most expensive of R's three condition types, because they leave a plausible number behind." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;In R I reach for a loop only when a step genuinely depends on the previous one and no cumulative function exists. A drawdown series looks recursive &mdash; each value compares the price to its running peak &mdash; but <code>cummax</code> already does that, so the whole calculation is <code>prices / cummax(prices) - 1</code>, one line with no index to be off by one. When I do write a loop I preallocate the result and index with <code>seq_along</code>, because growing a vector copies it at every step and <code>1:length(x)</code> counts backwards on empty input. Anything I write twice becomes a function, and the point of the function is not brevity but that the assumptions become named arguments: the risk-free rate and the periods-per-year in a Sharpe ratio should be arguments, not numbers buried in an expression, so someone can move the code from monthly to weekly data without touching the arithmetic. And the R-specific thing I would want an interviewer to hear is that I read the masking message when a package attaches: <code>library(dplyr)</code> replaces <code>stats::filter</code> and <code>stats::lag</code>, so I qualify contested names with <code>package::</code>. On debugging, my method is to shrink the input until the failure reproduces in a few lines, then hunt for the first wrong value rather than the line that crashed &mdash; and I treat a warning as an error I have not investigated yet.&quot;</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://adv-r.hadley.nz/functions.html" target="_blank" rel="noopener">Advanced R, &quot;Functions&quot;</a> &mdash; free online; argument matching, lazy evaluation and lexical scoping stated precisely, with exercises.</li>
+<li><a href="https://adv-r.hadley.nz/debugging.html" target="_blank" rel="noopener">Advanced R, &quot;Debugging&quot;</a> &mdash; the <code>traceback</code>, <code>browser</code> and condition-handling workflow this lesson summarises.</li>
+<li><a href="https://cran.r-project.org/doc/manuals/r-release/R-intro.html" target="_blank" rel="noopener">An Introduction to R</a> &mdash; the official manual; chapter 9 covers control flow and chapter 10 writing your own functions.</li>
+<li><a href="https://style.tidyverse.org/" target="_blank" rel="noopener">The Tidyverse style guide</a> &mdash; the naming, spacing and file-organisation conventions used throughout this strand.</li>
+<li><a href="https://r4ds.hadley.nz/functions" target="_blank" rel="noopener">R for Data Science, &quot;Functions&quot;</a> &mdash; the same material with data-analysis examples, and the natural bridge to lesson 4.</li>
+</ul>
+
+<h2>Related lessons</h2>
+<ul>
+<li><a href="lesson-01-r-rstudio-and-vectors.html">Lesson 1</a> &mdash; vectorisation, recycling and the <code>1:length(x)</code> hazard this lesson demonstrates in a running program.</li>
+<li><a href="lesson-02-matrices-lists-and-data-frames.html">Lesson 2</a> &mdash; the list a function returns, and the data frame every package verb consumes.</li>
+<li><a href="lesson-04-importing-cleaning-and-reshaping.html">Lesson 4</a> &mdash; the dplyr and tidyr verbs attached here, applied to real cleaning problems.</li>
+<li><a href="../data-structures-and-algorithms/lesson-01-complexity-big-o.html">Data Structures and Algorithms lesson 1</a> &mdash; why growing a vector inside a loop costs \(O(n^2)\).</li>
+<li><a href="../../foundation-companion/python.html">Python companion module</a> &mdash; the same three ideas (control flow, functions, packages) in the module's second strand.</li>
+</ul>
+
+<h2>Next action</h2>
+<p>Go on to <a href="lesson-04-importing-cleaning-and-reshaping.html">lesson 4: importing, cleaning and reshaping data</a>, where the packages attached here do real work on a dataset that arrives broken. Previous lesson: <a href="lesson-02-matrices-lists-and-data-frames.html">matrices, lists and data frames</a>. Then <a href="../../../plan.html">return to your main plan</a> and log the session against the <strong>programming</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y1-introduction-to-data-science-l03">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

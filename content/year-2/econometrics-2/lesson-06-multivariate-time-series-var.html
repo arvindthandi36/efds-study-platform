@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multivariate time series and vector autoregressions — EFDS Companion</title>
+<meta name="description" content="Several series at once: joint weak stationarity and the cross-covariance matrix; the VAR(p) written out and estimated equation by equation by OLS; the companion form and the eigenvalue stability condition; lag-order selection by AIC, BIC and Hannan-Quinn on a common sample; the vector moving-average representation; Granger causality tested by an F statistic with its power limits measured; and multivariate forecasting with error variances that accumulate through the coefficient matrices. Every number computed with numpy.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-2/econometrics-2/lesson-06-multivariate-time-series-var" data-page-title="Multivariate time series and VARs" data-crumbs="EFDS Year 2|year2.html;Econometrics 2|content/year-2/econometrics-2.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+<h1>Multivariate time series and vector autoregressions</h1>
+
+<div class="badge-row">
+  <span class="badge core">Classification: official EFDS topic</span>
+  <span class="badge diff-intermediate">Intermediate</span>
+</div>
+<p><strong>Provenance.</strong> Imperial module <strong>BUSI50009 Econometrics 2</strong>. Official topic slugs served: <code>multivariate-time-series</code> (primary) and <code>model-selection-estimation</code> (the lag-order half). The module's published learning outcomes include &quot;Conduct the analysis of time series data with a focus on applications to finance and macroeconomics&quot;, and the published module content ends with &quot;structural vector autoregressions (SVAR) (with macroeconomic applications)&quot;; a reduced-form VAR is the object those structural methods are built on, so this lesson is the entry point to the last third of the module. The official topic list is quoted from <a href="../../../sources.html">the curriculum record</a>. No lecture schedule, lecturer or past paper is claimed here, and none is known.</p>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you will be able to: state what joint weak stationarity of a vector process requires and why the cross-covariance matrix is not symmetric; write a VAR(\(p\)) in matrix form and explain why OLS equation by equation is efficient despite the correlated errors; put a VAR(\(p\)) into companion form and decide stability from the eigenvalues rather than from the individual coefficients; choose the lag order with AIC, BIC and Hannan&ndash;Quinn on a common sample and explain why the sample must be common; derive the vector moving-average representation and read \(\mathbf{A}^{h}\) as a matrix of propagation weights; define and test Granger causality, and state precisely what it does and does not license; and produce multi-step forecasts from a VAR together with their error variances.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops <strong>econometrics</strong> at level 3 and leans on <strong>linear algebra</strong> harder than anything else in the module: eigenvalues decide stationarity, a matrix inverse gives the unconditional mean, and a Kronecker product gives the unconditional variance. If matrix eigenvalues feel unfamiliar, work <a href="../../foundation-companion/linear-algebra.html">the linear algebra companion</a> alongside. Everything univariate from <a href="lesson-02-ar-ma-arma-box-jenkins.html">lesson 2</a> reappears here with scalars replaced by matrices, and almost every result generalises &mdash; but two do not, and knowing which two is most of the skill.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Almost no interesting economic or financial question involves one series. &quot;What does a rise in the policy rate do to output?&quot; involves at least three. &quot;Does the credit spread predict industrial production, or does industrial production predict the spread?&quot; is a question about a system. &quot;How much of the variation in this currency pair comes from domestic news?&quot; cannot even be posed one series at a time. The vector autoregression is the standard answer: it is the multivariate analogue of the AR model, it imposes almost no economic structure, and since Sims's 1980 critique of large simultaneous-equation models it has been the default descriptive tool of empirical macroeconomics and a workhorse of fixed-income and macro-oriented trading research.</p>
+<p>The examinable core is compact and each piece is a place where careless work goes wrong. Stability is an eigenvalue condition on a companion matrix, not a condition on individual coefficients, and a system in which every coefficient is comfortably below one in absolute value can still explode. Lag order must be chosen on a <em>common</em> sample or the information criteria compare likelihoods computed on different data. Granger causality is a statement about forecasting, not about mechanisms, and the gap between the two is where most misreadings live. And a VAR's parameter count grows with the square of the number of variables times the lag length, so the practical constraint on a VAR is almost never the theory &mdash; it is that a six-variable VAR with four lags asks 150 parameters of a sample that may contain 200 quarters.</p>
+<p>This lesson stops at the reduced form deliberately. A reduced-form VAR describes the joint dynamics and forecasts well; it does not identify a shock to anything. Turning &quot;the innovation in the third equation&quot; into &quot;a monetary policy shock&quot; requires assumptions that are not in the data, and that is the subject of <a href="lesson-07-structural-var-identification-irf.html">lesson 7</a>.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-01-time-series-foundations.html">Lesson 1: stationarity, ergodicity and dependence</a> &mdash; weak stationarity and the autocovariance function, generalised here to vectors.</li>
+<li><a href="lesson-02-ar-ma-arma-box-jenkins.html">Lesson 2: AR, MA and ARMA models</a> &mdash; the AR(1) recursion, the \(\mathrm{MA}(\infty)\) representation and the stationarity condition \(|\varphi|&lt;1\), all of which have matrix counterparts below.</li>
+<li><a href="lesson-03-inference-under-dependence.html">Lesson 3: inference under dependence</a> &mdash; why a correctly specified dynamic model leaves white-noise residuals, and what to do when it does not.</li>
+<li><a href="lesson-05-forecasting-evaluation.html">Lesson 5: forecasting and out-of-sample evaluation</a> &mdash; iterated multi-step forecasting and the accumulation of forecast error variance, extended to systems here.</li>
+<li><a href="../econometrics-1/lesson-09-matrix-ols-partialling-out.html">Econometrics 1 lesson 9</a> &mdash; OLS in matrix form, used in every estimation block below.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y2-econometrics-2-l06"></div>
+
+<h2>Intuitive explanation</h2>
+<p>An AR(1) says: today's value is a fraction of yesterday's value plus news. A VAR(1) says exactly the same thing about a <em>list</em> of values: today's list is a matrix times yesterday's list, plus a list of news. That is the whole idea. Every variable is regressed on the lags of every variable, itself included, and the coefficient matrix records who propagates into whom.</p>
+<p>Three consequences follow, and they are the reasons the multivariate case is not merely the univariate case repeated.</p>
+<p><strong>Feedback becomes possible.</strong> If \(y_1\) affects tomorrow's \(y_2\) and \(y_2\) affects tomorrow's \(y_1\), a shock goes round the loop repeatedly. Whether it dies out is no longer decided by any single coefficient: it is decided by the loop gain, and the loop gain is what an eigenvalue measures. A system with every coefficient equal to \(0.7\) or \(0.6\) can have an eigenvalue of \(1.3\) and explode, which is the first thing to check and the thing most often skipped.</p>
+<p><strong>The errors of different equations are correlated with each other, but not with the past.</strong> Within any period the two innovations move together &mdash; a piece of news that lifts output usually lifts inflation on the same day. Across periods they are unpredictable. That contemporaneous correlation is not a nuisance to be cleaned away; it is the entire raw material for the identification problem of the next lesson. What it does <em>not</em> do is spoil estimation: because every equation of the VAR has exactly the same regressors, generalised least squares reduces to OLS, and OLS equation by equation is fully efficient. The system estimation machinery is not needed.</p>
+<p><strong>&quot;Causality&quot; becomes ambiguous.</strong> If lags of \(y_2\) improve the forecast of \(y_1\) after lags of \(y_1\) have been used, we say \(y_2\) <em>Granger-causes</em> \(y_1\). The name is unfortunate. It is a statement about predictive content within the information set you happened to use. Ice-cream sales Granger-cause drownings, and neither has anything to do with the other; both are driven by summer, which was left out of the system. Granger causality is a genuinely useful concept &mdash; it tells you whether a variable can be dropped from the forecasting model &mdash; and a genuinely dangerous word.</p>
+<p>One more piece of intuition, which pays for itself repeatedly. Roll the VAR backwards and today's vector becomes an infinite weighted sum of past shock vectors, with weights \(\mathbf{A}^{h}\). So the \((i,k)\) entry of \(\mathbf{A}^{h}\) answers: &quot;how much of a unit disturbance to equation \(k\), \(h\) periods ago, is still showing up in variable \(i\) today?&quot; Everything in this lesson and the next &mdash; forecast error variances, impulse responses, variance decompositions &mdash; is built out of that one matrix sequence.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Vector process and joint weak stationarity.</strong> Let \(\mathbf{y}_t=(y_{1t},\dots,y_{nt})'\) be an \(n\)-vector. The process is <em>jointly weakly stationary</em> if \(E[\mathbf{y}_t]=\boldsymbol{\mu}\) for all \(t\), every second moment is finite, and</p>
+$$\boldsymbol{\Gamma}_k=E\!\left[(\mathbf{y}_t-\boldsymbol{\mu})(\mathbf{y}_{t-k}-\boldsymbol{\mu})'\right]$$
+<p>depends on \(k\) alone. \(\boldsymbol{\Gamma}_k\) is the <em>cross-covariance matrix</em> at lag \(k\). Note two things that differ from the scalar case: \(\boldsymbol{\Gamma}_k\) is <strong>not</strong> symmetric in general, because \(\operatorname{Cov}(y_{1t},y_{2,t-k})\) need not equal \(\operatorname{Cov}(y_{2t},y_{1,t-k})\); and the correct symmetry statement is \(\boldsymbol{\Gamma}_{-k}=\boldsymbol{\Gamma}_k'\). Joint stationarity is stronger than stationarity of each series separately: two individually stationary series can have a cross-covariance that drifts with \(t\).</p>
+<p><strong>VAR(\(p\)).</strong> With \(\mathbf{c}\) an \(n\)-vector of intercepts and \(\mathbf{A}_1,\dots,\mathbf{A}_p\) each \(n\times n\),</p>
+$$\mathbf{y}_t=\mathbf{c}+\mathbf{A}_1\mathbf{y}_{t-1}+\dots+\mathbf{A}_p\mathbf{y}_{t-p}+\mathbf{e}_t,\qquad
+E[\mathbf{e}_t]=\mathbf{0},\quad E[\mathbf{e}_t\mathbf{e}_t']=\boldsymbol{\Sigma},\quad E[\mathbf{e}_t\mathbf{e}_s']=\mathbf{0}\ (t\neq s).$$
+<p>\(\boldsymbol{\Sigma}\) is symmetric positive definite and generally <em>not</em> diagonal. The \(\mathbf{e}_t\) are called <em>reduced-form innovations</em>: they are one-step forecast errors, not economic shocks.</p>
+<p><strong>Companion form.</strong> Stack \(\mathbf{z}_t=(\mathbf{y}_t',\mathbf{y}_{t-1}',\dots,\mathbf{y}_{t-p+1}')'\), an \(np\)-vector. Then \(\mathbf{z}_t=\tilde{\mathbf{c}}+\mathbf{F}\mathbf{z}_{t-1}+\tilde{\mathbf{e}}_t\) with</p>
+$$\mathbf{F}=\begin{pmatrix}\mathbf{A}_1&\mathbf{A}_2&\cdots&\mathbf{A}_{p-1}&\mathbf{A}_p\\ \mathbf{I}&\mathbf{0}&\cdots&\mathbf{0}&\mathbf{0}\\ \mathbf{0}&\mathbf{I}&\cdots&\mathbf{0}&\mathbf{0}\\ \vdots& & \ddots& &\vdots\\ \mathbf{0}&\mathbf{0}&\cdots&\mathbf{I}&\mathbf{0}\end{pmatrix}.$$
+<p>Any VAR(\(p\)) is a VAR(1) in the stacked variable, which is why every result below can be stated for \(p=1\) without loss.</p>
+<p><strong>Stability (the stationarity condition).</strong> The VAR is <em>stable</em> &mdash; and hence, given a stationary start, jointly weakly stationary &mdash; if and only if every eigenvalue of \(\mathbf{F}\) has modulus strictly less than 1. Equivalently, every root \(z\) of \(\det(\mathbf{I}-\mathbf{A}_1z-\dots-\mathbf{A}_pz^{p})=0\) lies strictly <em>outside</em> the unit circle. The two statements are the same condition written with reciprocal conventions; state which you are using.</p>
+<p><strong>Unconditional moments.</strong> Under stability, taking expectations of the VAR(1) gives</p>
+$$\boldsymbol{\mu}=(\mathbf{I}-\mathbf{A})^{-1}\mathbf{c},\qquad\text{and}\qquad \operatorname{vec}(\boldsymbol{\Gamma}_0)=(\mathbf{I}_{n^{2}}-\mathbf{A}\otimes\mathbf{A})^{-1}\operatorname{vec}(\boldsymbol{\Sigma}),\qquad \boldsymbol{\Gamma}_k=\mathbf{A}^{k}\boldsymbol{\Gamma}_0 .$$
+<p><strong>Vector moving-average (VMA) representation.</strong> Iterating the stable VAR(1) backwards,</p>
+$$\mathbf{y}_t=\boldsymbol{\mu}+\sum_{h=0}^{\infty}\boldsymbol{\Psi}_h\,\mathbf{e}_{t-h},\qquad \boldsymbol{\Psi}_h=\mathbf{A}^{h}\ \ (\boldsymbol{\Psi}_0=\mathbf{I}).$$
+<p>For a VAR(\(p\)), \(\boldsymbol{\Psi}_h\) is the top-left \(n\times n\) block of \(\mathbf{F}^{h}\).</p>
+<p><strong>Granger causality.</strong> \(y_j\) does <em>not</em> Granger-cause \(y_i\) with respect to the information in the system if the mean squared error of the optimal forecast of \(y_{i,t+1}\) is unchanged when the history of \(y_j\) is removed from the conditioning set. Inside a VAR(\(p\)) this is exactly the restriction that the \((i,j)\) entry of \(\mathbf{A}_1,\dots,\mathbf{A}_p\) is zero for every lag &mdash; \(p\) restrictions, tested by an \(F\) or Wald statistic on one equation.</p>
+<p><strong>Forecasts and forecast error variance.</strong> Iterating forwards, \(\hat{\mathbf{y}}_{T+h\mid T}=\boldsymbol{\mu}+\mathbf{A}^{h}(\mathbf{y}_T-\boldsymbol{\mu})\), and the \(h\)-step forecast error is \(\sum_{j=0}^{h-1}\mathbf{A}^{j}\mathbf{e}_{T+h-j}\), so</p>
+$$\operatorname{MSE}(h)=\sum_{j=0}^{h-1}\mathbf{A}^{j}\boldsymbol{\Sigma}\,(\mathbf{A}^{j})' \ \longrightarrow\ \boldsymbol{\Gamma}_0\quad\text{as }h\to\infty .$$
+</div>
+
+<h2>Recognition rule</h2>
+<p><strong>Is the question about one series or about a system?</strong> If every question you want to ask is of the form &quot;what will \(y\) be next quarter&quot;, a univariate ARMA may well win, and often does out of sample. Reach for a VAR when the question involves feedback (&quot;does the spread lead output or follow it?&quot;), when it involves a shock (&quot;what happens after a rate rise?&quot;), or when you need a joint forecast whose components are mutually consistent.</p>
+<p><strong>Are the series stationary?</strong> A VAR in levels of \(I(1)\) series is a modelling decision with consequences, not a default. If the series are \(I(1)\) and <em>not</em> cointegrated, fit the VAR in first differences. If they are cointegrated, a VAR in differences throws away the long-run relationship and a vector error-correction model is the right object &mdash; the multivariate version of the machinery in <a href="lesson-04-unit-roots-spurious-cointegration.html">lesson 4</a>. Levels VARs on \(I(1)\) data are common in the macro literature for a specific reason (the coefficients are consistently estimated and the practitioner does not want to pre-test), but the standard errors on long-horizon objects are not reliable, and that trade-off should be stated rather than absorbed.</p>
+<p><strong>How many variables can the sample carry?</strong> A VAR with \(n\) variables and \(p\) lags has \(n^{2}p+n\) parameters, of which each equation carries \(np+1\). Three variables and four lags is 39 parameters over three equations; six variables and four lags is 150. With 200 quarterly observations the second is not estimable in any useful sense. The honest choices are fewer variables, fewer lags, or a Bayesian VAR with a shrinkage prior. Adding variables because they are available is the single most common way to produce a VAR whose impulse responses are noise.</p>
+<p><strong>Is the object of interest predictive or causal?</strong> If predictive &mdash; forecasting, Granger tests, variance shares conditional on an ordering &mdash; the reduced form suffices. If causal &mdash; &quot;the effect of a monetary shock&quot; &mdash; you need identification, and you should say out loud which assumption is buying it.</p>
+
+<h2>Formula / method &mdash; fitting and using a VAR</h2>
+<div class="box method">
+<ol>
+<li><strong>Plot every series and its difference.</strong> Decide the transformation of each variable before anything is estimated, using the unit-root routine of lesson 4. Mixing levels and growth rates in one VAR is allowed and common; doing it by accident is not.</li>
+<li><strong>Fix \(p_{\max}\)</strong> from the sample size and the parameter count, then estimate the VAR at every \(p\) from 0 to \(p_{\max}\) <strong>on the same set of dates</strong> &mdash; the dates available at \(p_{\max}\). Comparing criteria across different samples is meaningless.</li>
+<li><strong>Choose \(p\)</strong> by minimising \(\mathrm{AIC}=\ln|\hat{\boldsymbol{\Sigma}}_p|+\dfrac{2K}{T}\), \(\mathrm{BIC}=\ln|\hat{\boldsymbol{\Sigma}}_p|+\dfrac{\ln T}{T}K\) or \(\mathrm{HQ}=\ln|\hat{\boldsymbol{\Sigma}}_p|+\dfrac{2\ln\ln T}{T}K\), where \(K=n^{2}p+n\) is the total parameter count and \(\hat{\boldsymbol{\Sigma}}_p=T^{-1}\hat{\mathbf{U}}'\hat{\mathbf{U}}\). Report all three. When they disagree, prefer the larger \(p\) for impulse responses (under-fitting distorts the dynamics) and the smaller \(p\) for forecasting (over-fitting costs precision).</li>
+<li><strong>Estimate by OLS, equation by equation.</strong> Identical regressors in every equation means seemingly-unrelated-regression GLS collapses to OLS, so nothing is lost. Estimate \(\hat{\boldsymbol{\Sigma}}\) from the residuals with the degrees-of-freedom correction \(T-np-1\) when it is to be reported, and without it when it feeds an information criterion.</li>
+<li><strong>Check stability</strong> by computing the eigenvalues of the companion matrix. Report the largest modulus. If it exceeds 1 the model is not usable for impulse responses or long-horizon forecasts, whatever the fit statistics say.</li>
+<li><strong>Check the residuals.</strong> Portmanteau tests on each equation and on the system; if serial correlation survives, the lag order is too low. Do this before any interpretation.</li>
+<li><strong>Test Granger causality</strong> where the question calls for it, with an \(F\) test of the \(p\) exclusion restrictions in a single equation, or a Wald test of the block when several variables are excluded jointly.</li>
+<li><strong>Forecast</strong> by iterating \(\hat{\mathbf{y}}_{T+h\mid T}=\hat{\mathbf{c}}+\hat{\mathbf{A}}_1\hat{\mathbf{y}}_{T+h-1\mid T}+\dots\), treating already-forecast values as data, and build intervals from \(\operatorname{MSE}(h)\). Remember that these intervals ignore parameter uncertainty and so are too narrow, especially at short samples and long horizons.</li>
+<li><strong>Evaluate out of sample</strong> against a univariate benchmark, using the discipline of <a href="lesson-05-forecasting-evaluation.html">lesson 5</a>. A VAR that cannot beat an AR(1) on each series has not earned its parameters.</li>
+</ol>
+</div>
+
+<h2>Central worked example &mdash; a bivariate VAR(1) by hand</h2>
+<p>Take the system</p>
+$$\mathbf{y}_t=\begin{pmatrix}1.5\\2.5\end{pmatrix}+\begin{pmatrix}0.5&0.2\\0.1&0.4\end{pmatrix}\mathbf{y}_{t-1}+\mathbf{e}_t,\qquad
+\boldsymbol{\Sigma}=\begin{pmatrix}1&0.5\\0.5&1\end{pmatrix}.$$
+<p><strong>Step 1 &mdash; stability.</strong> With \(p=1\) the companion matrix is \(\mathbf{A}\) itself. For a \(2\times2\) matrix the eigenvalues solve \(\lambda^{2}-(\operatorname{tr}\mathbf{A})\lambda+\det\mathbf{A}=0\). Here \(\operatorname{tr}\mathbf{A}=0.5+0.4=0.9\) and \(\det\mathbf{A}=0.5\times0.4-0.2\times0.1=0.20-0.02=0.18\), so</p>
+$$\lambda=\frac{0.9\pm\sqrt{0.81-0.72}}{2}=\frac{0.9\pm0.3}{2}=\{0.6,\ 0.3\}.$$
+<p>Both moduli are below 1, so the system is stable. The larger eigenvalue, \(0.6\), is the system's dominant rate of decay: at long horizons every response decays at roughly \(0.6\) per period, whatever the individual coefficients are.</p>
+<p><strong>Step 2 &mdash; the unconditional mean.</strong> \(\mathbf{I}-\mathbf{A}=\begin{pmatrix}0.5&-0.2\\-0.1&0.6\end{pmatrix}\) with determinant \(0.30-0.02=0.28\), so</p>
+$$(\mathbf{I}-\mathbf{A})^{-1}=\frac{1}{0.28}\begin{pmatrix}0.6&0.2\\0.1&0.5\end{pmatrix},\qquad
+\boldsymbol{\mu}=\frac{1}{0.28}\begin{pmatrix}0.6\times1.5+0.2\times2.5\\0.1\times1.5+0.5\times2.5\end{pmatrix}=\frac{1}{0.28}\begin{pmatrix}1.4\\1.4\end{pmatrix}=\begin{pmatrix}5\\5\end{pmatrix}.$$
+<p><strong>Step 3 &mdash; forecasts.</strong> Suppose \(\mathbf{y}_T=(6,5)'\), so the deviation from the mean is \(\mathbf{d}=(1,0)'\): variable 1 is one unit above its mean and variable 2 is exactly at its mean. Then \(\hat{\mathbf{y}}_{T+h\mid T}=\boldsymbol{\mu}+\mathbf{A}^{h}\mathbf{d}\), and \(\mathbf{A}^{h}\mathbf{d}\) is just the first column of \(\mathbf{A}^{h}\):</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(h\)</th><th>\(\mathbf{A}^{h}\mathbf{d}\)</th><th>\(\hat y_{1,T+h}\)</th><th>\(\hat y_{2,T+h}\)</th><th>forecast s.d. of \(y_1\)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>\((1,\ 0)\)</td><td>6.0000</td><td>5.0000</td><td>&mdash;</td></tr>
+<tr><td>1</td><td>\((0.5,\ 0.1)\)</td><td>5.5000</td><td>5.1000</td><td>1.0000</td></tr>
+<tr><td>2</td><td>\((0.27,\ 0.09)\)</td><td>5.2700</td><td>5.0900</td><td>1.1790</td></tr>
+<tr><td>3</td><td>\((0.153,\ 0.063)\)</td><td>5.1530</td><td>5.0630</td><td>1.2425</td></tr>
+<tr><td>4</td><td>\((0.0891,\ 0.0405)\)</td><td>5.0891</td><td>5.0405</td><td>1.2659</td></tr>
+<tr><td>\(\infty\)</td><td>\((0,\ 0)\)</td><td>5.0000</td><td>5.0000</td><td>1.2793</td></tr>
+</tbody>
+</table>
+</div>
+<p>Read the second column of the table across. Variable 2 starts at its mean, is pushed <em>above</em> it at \(h=1\) purely by the spillover \(a_{21}=0.1\) from variable 1, peaks at \(5.10\), and then returns. A univariate AR model of \(y_2\) alone would have forecast a flat \(5.0000\) for every horizon. The whole value added of the system is in that column.</p>
+<p><strong>Step 4 &mdash; forecast error variance.</strong> The one-step error is \(\mathbf{e}_{T+1}\) itself, so \(\operatorname{MSE}(1)=\boldsymbol{\Sigma}\) and the standard deviation of the \(y_1\) error is \(\sqrt{1}=1\). At \(h=2\) the error is \(\mathbf{e}_{T+2}+\mathbf{A}\mathbf{e}_{T+1}\) and</p>
+$$\operatorname{MSE}(2)=\boldsymbol{\Sigma}+\mathbf{A}\boldsymbol{\Sigma}\mathbf{A}'
+=\begin{pmatrix}1&0.5\\0.5&1\end{pmatrix}+\begin{pmatrix}0.39&0.24\\0.24&0.21\end{pmatrix}
+=\begin{pmatrix}1.39&0.74\\0.74&1.21\end{pmatrix},$$
+<p>where \(\mathbf{A}\boldsymbol{\Sigma}\mathbf{A}'\) is computed by taking \(\mathbf{A}\boldsymbol{\Sigma}=\begin{pmatrix}0.6&0.45\\0.3&0.45\end{pmatrix}\) and post-multiplying by \(\mathbf{A}'\). So the \(h=2\) standard deviation for \(y_1\) is \(\sqrt{1.39}=1.1790\). The variances rise with \(h\) and converge to the unconditional variances \(\boldsymbol{\Gamma}_0=\begin{pmatrix}1.6366&0.8786\\0.8786&1.2936\end{pmatrix}\), obtained from \(\operatorname{vec}(\boldsymbol{\Gamma}_0)=(\mathbf{I}_4-\mathbf{A}\otimes\mathbf{A})^{-1}\operatorname{vec}(\boldsymbol{\Sigma})\).</p>
+<p>A 90% interval for \(y_1\) two periods ahead is therefore \(5.2700\pm1.645\times1.1790=(3.3306,\ 7.2094)\) &mdash; before adding anything for parameter uncertainty, which in a real application would widen it appreciably.</p>
+<pre><code>import numpy as np
+np.set_printoptions(precision=6, suppress=True)
+
+A = np.array([[0.5, 0.2],
+              [0.1, 0.4]])
+c = np.array([1.5, 2.5])
+S = np.array([[1.0, 0.5],
+              [0.5, 1.0]])
+
+print("eigenvalues:", np.linalg.eigvals(A), " moduli:", np.abs(np.linalg.eigvals(A)))
+mu = np.linalg.solve(np.eye(2) - A, c)
+print("unconditional mean:", mu)
+
+d = np.array([6.0, 5.0]) - mu
+M = np.zeros((2, 2))
+for h in range(1, 5):
+    Aj = np.linalg.matrix_power(A, h - 1)
+    M  = M + Aj @ S @ Aj.T                      # accumulate the forecast MSE
+    f  = mu + np.linalg.matrix_power(A, h) @ d
+    print(f"h={h}: forecast {f},  s.d. {np.sqrt(np.diag(M))}")
+
+vecG = np.linalg.solve(np.eye(4) - np.kron(A, A), S.reshape(-1))
+print("unconditional Gamma_0:\n", vecG.reshape(2, 2))</code></pre>
+<pre class="expected-output">eigenvalues: [0.6+0.j 0.3+0.j]  moduli: [0.6 0.3]
+unconditional mean: [5. 5.]
+h=1: forecast [5.5 5.1],  s.d. [1. 1.]
+h=2: forecast [5.27 5.09],  s.d. [1.178983 1.1     ]
+h=3: forecast [5.153 5.063],  s.d. [1.242538 1.125478]
+h=4: forecast [5.0891 5.0405],  s.d. [1.265884 1.133331]
+unconditional Gamma_0:
+ [[1.636626 0.878618]
+ [0.878618 1.293638]]</pre>
+
+<h2>Second worked example &mdash; estimation, lag choice and Granger causality on generated data</h2>
+<p>The hand example assumed the parameters. This one draws 500 observations from that exact system and recovers them, so that estimator behaviour can be judged against a known truth. Every printed figure below is the output of the code shown.</p>
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(20260806)
+
+A_true = np.array([[0.5, 0.2],
+                   [0.1, 0.4]])
+c_true = np.array([1.5, 2.5])
+S_true = np.array([[1.0, 0.5],
+                   [0.5, 1.0]])
+
+def simulate_var1(T, burn=200):
+    """Draw T observations from y_t = c + A y_{t-1} + e_t, e_t ~ N(0, S)."""
+    P  = np.linalg.cholesky(S_true)
+    mu = np.linalg.solve(np.eye(2) - A_true, c_true)
+    y  = mu.copy()
+    out = np.empty((T, 2))
+    for t in range(burn + T):
+        y = c_true + A_true @ y + P @ rng.standard_normal(2)
+        if t &gt;= burn:
+            out[t - burn] = y
+    return out
+
+def fit_var(Y, p):
+    """OLS, equation by equation. Returns (B, resid, X) with B = [c, A1, ..., Ap]."""
+    T, n = Y.shape
+    rows = [np.ones(T - p)]
+    for j in range(1, p + 1):
+        rows.append(Y[p - j:T - j].T)           # the j-th lag block, n rows
+    X  = np.vstack(rows).T                      # (T-p) x (1 + n p)
+    Yd = Y[p:]
+    B, *_ = np.linalg.lstsq(X, Yd, rcond=None)
+    U = Yd - X @ B
+    return B.T, U, X
+
+Y = simulate_var1(500)
+B, U, X = fit_var(Y, 1)
+Shat = U.T @ U / (U.shape[0] - X.shape[1])
+
+np.set_printoptions(precision=4, suppress=True)
+print("intercept  estimated", np.round(B[:, 0], 4), "   true", c_true)
+print("A1 estimated\n", np.round(B[:, 1:], 4))
+print("Sigma-hat\n", np.round(Shat, 4))
+print("eigenvalue moduli of A1-hat:", np.round(np.abs(np.linalg.eigvals(B[:, 1:])), 4),
+      "  (true 0.6, 0.3)")
+print("implied mean", np.round(np.linalg.solve(np.eye(2) - B[:, 1:], B[:, 0]), 4))
+
+XtXi = np.linalg.inv(X.T @ X)
+for i in range(2):
+    se = np.sqrt(np.diag(XtXi) * Shat[i, i])
+    print(f"eq {i+1}: coefs {np.round(B[i],4)}  se {np.round(se,4)}  t {np.round(B[i]/se,3)}")</code></pre>
+<pre class="expected-output">intercept  estimated [1.5981 2.6192]    true [1.5 2.5]
+A1 estimated
+ [[0.4769 0.1946]
+ [0.0808 0.3838]]
+Sigma-hat
+ [[1.0024 0.5463]
+ [0.5463 1.0395]]
+eigenvalue moduli of A1-hat: [0.5641 0.2966]   (true 0.6, 0.3)
+implied mean [4.8743 4.8899]
+eq 1: coefs [1.5981 0.4769 0.1946]  se [0.2105 0.0453 0.0501]  t [ 7.592 10.534  3.884]
+eq 2: coefs [2.6192 0.0808 0.3838]  se [0.2144 0.0461 0.051 ]  t [12.218  1.753  7.524]</pre>
+<p>Two readings. The slope estimates are close to the truth and the implied long-run mean, \(4.87\) and \(4.89\), is within a few per cent of 5 &mdash; but notice how much less precisely the <em>mean</em> is pinned down than the coefficients are, because it divides by \(\mathbf{I}-\hat{\mathbf{A}}\) and small errors in a near-singular denominator are amplified. And the coefficient \(a_{21}=0.1\), which is genuinely non-zero, has \(t=1.753\): at this sample size the spillover from \(y_1\) to \(y_2\) would not be declared significant at 5%. That is a power problem, not an error, and the Granger test below reproduces it exactly.</p>
+
+<h3>Choosing the lag order</h3>
+<p>The three criteria are computed on the common sample defined by \(p_{\max}=4\), so that all five models are fitted to identical dates.</p>
+<pre><code>PMAX, n = 4, 2
+print(" p   ln|Sigma_p|      AIC        BIC        HQ")
+scores = {}
+for p in range(PMAX + 1):
+    rows = [np.ones(len(Y) - PMAX)]
+    for j in range(1, p + 1):
+        rows.append(Y[PMAX - j:len(Y) - j].T)
+    Xp = np.vstack(rows).T
+    Yp = Y[PMAX:]
+    Bp, *_ = np.linalg.lstsq(Xp, Yp, rcond=None)
+    Up = Yp - Xp @ Bp
+    Teff = len(Up)
+    Sp   = Up.T @ Up / Teff                     # no d.f. correction inside an IC
+    ld   = np.log(np.linalg.det(Sp))
+    K    = n * n * p + n
+    aic  = ld + 2 * K / Teff
+    bic  = ld + np.log(Teff) * K / Teff
+    hq   = ld + 2 * np.log(np.log(Teff)) * K / Teff
+    scores[p] = (aic, bic, hq)
+    print(f" {p}   {ld: .6f}   {aic: .6f} {bic: .6f} {hq: .6f}")
+for name, i in (("AIC", 0), ("BIC", 1), ("HQ", 2)):
+    print(f"  {name} minimised at p =", min(scores, key=lambda p: scores[p][i]))</code></pre>
+<pre class="expected-output"> p   ln|Sigma_p|      AIC        BIC        HQ
+ 0    0.233483    0.241547  0.258509  0.248206
+ 1   -0.300187   -0.275994 -0.225108 -0.256019
+ 2   -0.311266   -0.270943 -0.186133 -0.237653
+ 3   -0.320555   -0.264104 -0.145370 -0.217497
+ 4   -0.346757   -0.274177 -0.121519 -0.214253
+  AIC minimised at p = 1
+  BIC minimised at p = 1
+  HQ minimised at p = 1</pre>
+<p>All three agree on \(p=1\), the true order. Notice that \(\ln|\hat{\boldsymbol{\Sigma}}_p|\) falls monotonically as lags are added &mdash; fit always improves &mdash; and that the penalties are what stop the criteria from choosing \(p_{\max}\). Between \(p=1\) and \(p=4\) the log determinant improves by \(0.046570\) while the BIC penalty rises by \(0.150159\), so BIC rejects the extra lags decisively; AIC's lighter penalty makes the same decision by a much narrower margin (\(-0.275994\) against \(-0.274177\)).</p>
+
+<h3>Granger causality</h3>
+<p>Testing whether lags of \(y_2\) belong in the equation for \(y_1\) means testing \(p\) exclusion restrictions in one equation, which is an ordinary \(F\) test on that equation.</p>
+<pre><code>from scipy import stats
+
+def granger(Y, p, cause, effect):
+    """F test that all p lags of `cause` are zero in the equation for `effect`."""
+    T, n = Y.shape
+    rows = [np.ones(T - p)]
+    for j in range(1, p + 1):
+        rows.append(Y[p - j:T - j].T)
+    X = np.vstack(rows).T
+    y = Y[p:, effect]
+    b, *_  = np.linalg.lstsq(X, y, rcond=None); rssU = ((y - X @ b) ** 2).sum()
+    keep   = [0] + [1 + j * n + i for j in range(p) for i in range(n) if i != cause]
+    Xr     = X[:, keep]
+    br, *_ = np.linalg.lstsq(Xr, y, rcond=None); rssR = ((y - Xr @ br) ** 2).sum()
+    dfd = len(y) - X.shape[1]
+    F   = ((rssR - rssU) / p) / (rssU / dfd)
+    return F, p, dfd, 1 - stats.f.cdf(F, p, dfd)
+
+for cause, effect, lab in ((1, 0, "y2 -&gt; y1"), (0, 1, "y1 -&gt; y2")):
+    F, q, dfd, pv = granger(Y, 1, cause, effect)
+    print(f"  {lab}:  F({q},{dfd}) = {F:.4f},  p = {pv:.4f}")</code></pre>
+<pre class="expected-output">  y2 -&gt; y1:  F(1,496) = 15.0863,  p = 0.0001
+  y1 -&gt; y2:  F(1,496) = 3.0743,  p = 0.0802</pre>
+<p>Both channels exist in the data-generating process: \(a_{12}=0.2\) and \(a_{21}=0.1\) are both non-zero. At \(T=500\) the test detects the larger one decisively and misses the smaller one at the 5% level. Re-running the identical test on 4,000 observations from the same process &mdash; drawn by calling <code>simulate_var1(4000)</code> immediately after the 500-observation draw, so the generator continues from where it left off &mdash; gives \(F=144.77\) and \(F=62.61\), both with \(p&lt;10^{-13}\): the second channel was always there, and the earlier non-rejection was a statement about the sample, not about the world. This is the single most important caveat to attach to any published Granger test &mdash; &quot;no Granger causality&quot; usually means &quot;not enough data to see it&quot;.</p>
+
+<h2>Stability is an eigenvalue condition, not a coefficient condition</h2>
+<p>This is worth isolating, because it is where intuition trained on the AR(1) fails. Consider</p>
+$$\mathbf{A}=\begin{pmatrix}0.7&0.6\\0.6&0.7\end{pmatrix}.$$
+<p>Every entry is comfortably below 1, and each equation looks like a well-behaved persistent regression. But \(\operatorname{tr}\mathbf{A}=1.4\) and \(\det\mathbf{A}=0.49-0.36=0.13\), so \(\lambda^{2}-1.4\lambda+0.13=0\) has roots</p>
+$$\lambda=\frac{1.4\pm\sqrt{1.96-0.52}}{2}=\frac{1.4\pm1.2}{2}=\{1.3,\ 0.1\}.$$
+<p>The dominant eigenvalue is \(1.3\), so the system explodes: a shock along the direction \((1,1)'\) is amplified by 30% every period for ever. The row sums, \(0.7+0.6=1.3\), give the answer away here, but only because this matrix happens to be symmetric with a positive eigenvector; in general there is no shortcut and the eigenvalues must be computed.</p>
+<p>The opposite case matters too. Complex eigenvalues produce cycles, which no single coefficient reveals. For \(\mathbf{A}=\begin{pmatrix}0.6&-0.5\\0.5&0.6\end{pmatrix}\) the eigenvalues are \(0.6\pm0.5i\), with modulus \(\sqrt{0.36+0.25}=0.7810\) &mdash; stable &mdash; and argument \(\theta=\arctan(0.5/0.6)=0.694738\) radians, giving a cycle of \(2\pi/\theta=9.0440\) periods. The first row of \(\mathbf{A}^{h}\) runs \((1,0)\), \((0.6,-0.5)\), \((0.11,-0.60)\), \((-0.234,-0.415)\), \((-0.3479,-0.132)\), \((-0.2747,0.0948)\), \(\dots\): the own-response crosses zero between \(h=2\) and \(h=3\), reaches its most negative value at \(h=4\), and is heading back up by \(h=6\) &mdash; a damped cycle of about nine periods, exactly as the argument predicted.</p>
+<pre><code>import numpy as np
+np.set_printoptions(precision=6, suppress=True)
+
+for A, lab in ((np.array([[0.7, 0.6], [0.6, 0.7]]), "every |a_ij| &lt; 1, but"),
+               (np.array([[0.6, -0.5], [0.5, 0.6]]), "complex roots:")):
+    ev = np.linalg.eigvals(A)
+    print(lab, "eigenvalues", np.round(ev, 6), " max modulus %.6f" % max(abs(ev)),
+          "->", "STABLE" if max(abs(ev)) &lt; 1 else "EXPLOSIVE")
+
+A2 = np.array([[0.6, -0.5], [0.5, 0.6]])
+th = np.angle(np.linalg.eigvals(A2)[0])
+print("cycle length = 2*pi/theta = %.4f periods" % (2 * np.pi / th))
+
+A1 = np.array([[0.4, 0.3], [0.2, 0.5]]); Alag2 = np.array([[0.2, 0.0], [0.0, 0.1]])
+F = np.zeros((4, 4)); F[:2] = np.hstack([A1, Alag2]); F[2:, :2] = np.eye(2)
+print("VAR(2) companion eigenvalue moduli:", np.round(np.abs(np.linalg.eigvals(F)), 6))
+print("long-run matrix (I - A1 - A2)^-1:\n", np.linalg.inv(np.eye(2) - A1 - Alag2))</code></pre>
+<pre class="expected-output">every |a_ij| &lt; 1, but eigenvalues [1.3+0.j 0.1+0.j]  max modulus 1.300000 -&gt; EXPLOSIVE
+complex roots: eigenvalues [0.6+0.5j 0.6-0.5j]  max modulus 0.781025 -&gt; STABLE
+cycle length = 2*pi/theta = 9.0440 periods
+VAR(2) companion eigenvalue moduli: [0.867898 0.5      0.326922 0.140977]
+long-run matrix (I - A1 - A2)^-1:
+ [[4. 3.]
+ [2. 4.]]</pre>
+
+<h2>A debugging task</h2>
+<p>The routine below selects the lag order of a VAR by AIC. It is a faithful transcription of what a great many students write, and it gives the wrong answer for a reason that has nothing to do with the formula. Identify the fault, state which way it biases the choice of \(p\), and give the repair.</p>
+<pre><code>best = None
+for p in range(1, 5):
+    B, U, X = fit_var(Y, p)          # fit_var drops the first p rows
+    Sp  = U.T @ U / len(U)
+    aic = np.log(np.linalg.det(Sp)) + 2 * (4 * p + 2) / len(U)
+    if best is None or aic &lt; best[1]:
+        best = (p, aic)              # <-- something is wrong here
+print("chosen p =", best[0])</code></pre>
+<details class="solution"><summary>Model answer</summary>
+<p><strong>The fault.</strong> Each model is fitted to a different sample. At \(p=1\) the regression uses observations 2 to \(T\); at \(p=4\) it uses 5 to \(T\). The log determinant \(\ln|\hat{\boldsymbol{\Sigma}}_p|\) is therefore computed on different data for different \(p\), and the effective sample size in the penalty, <code>len(U)</code>, changes too. An information criterion compares penalised fits of competing models <em>for the same observations</em>; comparing them across samples is comparing two different questions.</p>
+<p><strong>Which way it biases the answer.</strong> Either way, and unpredictably. Dropping the earliest observations changes the sample variance in whichever direction those particular observations happened to sit; if the first few periods were unusually volatile, the larger \(p\) gets a spuriously small \(\ln|\hat{\boldsymbol{\Sigma}}_p|\) and is favoured, and if they were unusually calm the reverse. The error is not a consistent tilt that can be corrected after the fact, which is what makes it dangerous: it produces an arbitrary answer that looks principled.</p>
+<p><strong>The repair.</strong> Fix \(p_{\max}\) first and start every regression at observation \(p_{\max}+1\), so that all candidates share the dates available to the largest model &mdash; exactly what the lag-selection block above does with its <code>PMAX</code> offset. A second, smaller point in the same code: the parameter count \(4p+2\) is correct for \(n=2\) but hard-wired; write \(K=n^{2}p+n\) so that the criterion is still right when a third variable is added. And report BIC and Hannan&ndash;Quinn alongside AIC, because a disagreement between them is information about how sharply the data identify the lag order.</p>
+</details>
+
+<h2>Try it yourself</h2>
+<p>This runner uses only the Python standard library, so it executes in the browser. It computes eigenvalues, the unconditional mean and a forecast path for any \(2\times2\) VAR(1). Try replacing <code>A</code> with <code>[[0.7,0.6],[0.6,0.7]]</code> and watch the forecast path diverge; then try <code>[[0.6,-0.5],[0.5,0.6]]</code> and watch it cycle.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="26">A  = [[0.5, 0.2],
+      [0.1, 0.4]]          # try [[0.7,0.6],[0.6,0.7]] and read the eigenvalues
+c  = [1.5, 2.5]
+yT = [6.0, 5.0]
+
+tr, det = A[0][0] + A[1][1], A[0][0]*A[1][1] - A[0][1]*A[1][0]
+disc = tr*tr - 4*det
+if disc >= 0:
+    l1, l2 = (tr + disc**0.5)/2, (tr - disc**0.5)/2
+    mods = [abs(l1), abs(l2)]
+    print("real eigenvalues %.4f and %.4f" % (l1, l2))
+else:
+    mods = [det**0.5]*2
+    print("complex eigenvalues %.4f +/- %.4fi" % (tr/2, (-disc)**0.5/2))
+print("largest modulus %.4f ->" % max(mods), "STABLE" if max(mods) < 1 else "EXPLOSIVE")
+
+m = [[1-A[0][0], -A[0][1]], [-A[1][0], 1-A[1][1]]]     # solve (I - A) mu = c
+d = m[0][0]*m[1][1] - m[0][1]*m[1][0]
+mu = [(c[0]*m[1][1] - m[0][1]*c[1])/d, (m[0][0]*c[1] - c[0]*m[1][0])/d]
+print("unconditional mean  y1 = %.4f   y2 = %.4f" % (mu[0], mu[1]))
+
+print(" h        y1        y2")
+y = yT[:]
+for h in range(0, 9):
+    print("%2d  %8.4f  %8.4f" % (h, y[0], y[1]))
+    y = [c[0] + A[0][0]*y[0] + A[0][1]*y[1],
+         c[1] + A[1][0]*y[0] + A[1][1]*y[1]]</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<p><strong>Judging stability from the individual coefficients.</strong> &quot;All the coefficients are less than one, so it is stationary&quot; is false for any system with feedback: the matrix \(\begin{pmatrix}0.7&0.6\\0.6&0.7\end{pmatrix}\) has an eigenvalue of \(1.3\). Compute the eigenvalues of the companion matrix and report the largest modulus every time. An unstable VAR produces impulse responses that grow without bound and forecasts that diverge, so the check costs one line and prevents a whole class of nonsense. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Selecting the lag order on shifting samples.</strong> Fitting \(p=1\) to \(T-1\) observations and \(p=4\) to \(T-4\) and comparing their information criteria compares fits to different data. Always estimate every candidate on the dates available at \(p_{\max}\). The same discipline applies to any model comparison in time series: the observations must match before the criteria can. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reading Granger causality as causality.</strong> The test asks whether one variable's history improves the forecast of another <em>given the variables in the system</em>. A variable omitted from the system, an anticipation effect (asset prices move before the news they price), or a common driver all produce Granger causality without any mechanism, and all can hide a real mechanism. Say &quot;\(x\) has predictive content for \(y\) conditional on this information set&quot;; if you want a causal claim, you need identification, which is <a href="lesson-07-structural-var-identification-irf.html">the next lesson</a>. Mistake-pattern id: <code>causal-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Reading a failure to reject as an absence of a relationship.</strong> In the simulation above, a genuine spillover of \(0.1\) gave \(p=0.0802\) at \(T=500\) and \(p&lt;10^{-6}\) at \(T=4{,}000\). Granger tests on macro samples of 150 to 250 observations have low power against exactly the modest effects that matter. Report the point estimate and the sample size beside every non-rejection. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
+</div>
+<div class="box trap">
+<p><strong>Adding variables because they are available.</strong> Parameters grow as \(n^{2}p\). Going from three variables to six at four lags takes the count from 39 to 150. Each additional variable is paid for by every equation in the system, so the marginal cost of the sixth variable is far higher than that of the second. If a variable is not needed for the question, leave it out; if the system genuinely needs to be large, use a Bayesian VAR with a shrinkage prior rather than pretending OLS can estimate 150 parameters from 200 quarters. Mistake-pattern id: <code>conditions-ignored</code>.</p>
+</div>
+
+<h2>Diagnosis</h2>
+<p>The <code>conditions-ignored</code> family dominates here for a structural reason: a VAR always produces output. Estimation never fails, impulse responses always plot, and forecasts always print, whether or not the system is stable and whether or not the lag order was chosen coherently. Nothing in the printout announces a problem. The corrective is a fixed pre-interpretation checklist &mdash; largest eigenvalue modulus, residual portmanteau statistic, common-sample confirmation &mdash; run and recorded before a single impulse response is looked at. It takes three lines and it is the difference between a result and a picture.</p>
+<p>The <code>causal-misinterpretation</code> trap around Granger causality persists because the word &quot;causality&quot; is in the name and the concept is genuinely about direction. The habit that fixes it is verbal discipline: never write &quot;causes&quot; when reporting the test, and always name the conditioning set in the same sentence. &quot;Given the three variables in this system, the credit spread has predictive content for output growth&quot; is a sentence that can be checked; &quot;credit spreads cause recessions&quot; is not, and does not follow.</p>
+<p>The power problem &mdash; <code>probability-misinterpretation</code> &mdash; is the quiet one, because a non-rejection is usually reported as a settled finding and then never revisited. Two habits help. Report the estimated coefficient beside the \(p\) value, so that an economically large but statistically imprecise effect is visible as such. And where a non-rejection is load-bearing for a conclusion, compute what effect size the test could have detected at, say, 80% power; if the answer is an implausibly large coefficient, the test has produced no information and should be described that way.</p>
+
+<h2>Universal checklist</h2>
+<ul>
+<li>Every series plotted in levels and differences; transformations chosen before estimation; the choice recorded for each variable.</li>
+<li>Integration order of every series established, and the levels-versus-differences-versus-VECM decision made and justified.</li>
+<li>\(p_{\max}\) fixed from the sample size and \(K=n^{2}p+n\); every candidate estimated on the common sample.</li>
+<li>AIC, BIC and Hannan&ndash;Quinn all reported, and a disagreement between them noted rather than hidden.</li>
+<li>Largest eigenvalue modulus of the companion matrix computed and reported.</li>
+<li>Residual autocorrelation checked equation by equation and for the system; lag order raised if it survives.</li>
+<li>\(\hat{\boldsymbol{\Sigma}}\) inspected: the off-diagonal correlations are the raw material for the next lesson and should be looked at, not skipped.</li>
+<li>Granger tests reported with the conditioning set named and the coefficient estimates alongside.</li>
+<li>Forecasts evaluated out of sample against a univariate benchmark on the same dates.</li>
+<li>Forecast intervals flagged as ignoring parameter uncertainty, or widened by a bootstrap if the horizon is long.</li>
+<li>No causal language attached to any reduced-form output.</li>
+</ul>
+
+<h2>Formula summary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Statement</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Cross-covariance</td><td>\(\boldsymbol{\Gamma}_k=E[(\mathbf{y}_t-\boldsymbol{\mu})(\mathbf{y}_{t-k}-\boldsymbol{\mu})']\)</td><td>not symmetric; \(\boldsymbol{\Gamma}_{-k}=\boldsymbol{\Gamma}_k'\)</td></tr>
+<tr><td>VAR(\(p\))</td><td>\(\mathbf{y}_t=\mathbf{c}+\sum_{j=1}^{p}\mathbf{A}_j\mathbf{y}_{t-j}+\mathbf{e}_t\)</td><td>\(E[\mathbf{e}_t\mathbf{e}_t']=\boldsymbol{\Sigma}\), generally not diagonal</td></tr>
+<tr><td>Parameter count</td><td>\(K=n^{2}p+n\); per equation \(np+1\)</td><td>\(n=6,p=4\Rightarrow150\)</td></tr>
+<tr><td>Stability</td><td>all eigenvalues of the companion \(\mathbf{F}\) have modulus \(&lt;1\)</td><td>equivalently all roots of \(\det(\mathbf{I}-\sum\mathbf{A}_jz^{j})=0\) lie outside the unit circle</td></tr>
+<tr><td>\(2\times2\) eigenvalues</td><td>\(\lambda^{2}-(\operatorname{tr}\mathbf{A})\lambda+\det\mathbf{A}=0\)</td><td>complex roots \(\Rightarrow\) cycles of length \(2\pi/\arg\lambda\)</td></tr>
+<tr><td>Unconditional mean</td><td>\(\boldsymbol{\mu}=(\mathbf{I}-\mathbf{A}_1-\dots-\mathbf{A}_p)^{-1}\mathbf{c}\)</td><td>the long-run matrix \((\mathbf{I}-\sum\mathbf{A}_j)^{-1}\) also gives total multipliers</td></tr>
+<tr><td>Unconditional variance</td><td>\(\operatorname{vec}(\boldsymbol{\Gamma}_0)=(\mathbf{I}-\mathbf{A}\otimes\mathbf{A})^{-1}\operatorname{vec}(\boldsymbol{\Sigma})\)</td><td>VAR(1) form; use the companion matrix for \(p&gt;1\)</td></tr>
+<tr><td>VMA representation</td><td>\(\mathbf{y}_t=\boldsymbol{\mu}+\sum_{h\ge0}\boldsymbol{\Psi}_h\mathbf{e}_{t-h}\), \(\boldsymbol{\Psi}_h=\mathbf{A}^{h}\)</td><td>\(\boldsymbol{\Psi}_h\) = top-left block of \(\mathbf{F}^{h}\) when \(p&gt;1\)</td></tr>
+<tr><td>\(h\)-step forecast</td><td>\(\hat{\mathbf{y}}_{T+h\mid T}=\boldsymbol{\mu}+\mathbf{A}^{h}(\mathbf{y}_T-\boldsymbol{\mu})\)</td><td>iterate the equation, treating forecasts as data</td></tr>
+<tr><td>Forecast MSE</td><td>\(\operatorname{MSE}(h)=\sum_{j=0}^{h-1}\mathbf{A}^{j}\boldsymbol{\Sigma}(\mathbf{A}^{j})'\)</td><td>rises to \(\boldsymbol{\Gamma}_0\); ignores parameter uncertainty</td></tr>
+<tr><td>Information criteria</td><td>\(\ln|\hat{\boldsymbol{\Sigma}}_p|+\{2K,\ K\ln T,\ 2K\ln\ln T\}/T\)</td><td>AIC, BIC, HQ; common sample compulsory</td></tr>
+<tr><td>Granger causality</td><td>\(F=\dfrac{(\mathrm{RSS}_R-\mathrm{RSS}_U)/p}{\mathrm{RSS}_U/(T-np-1)}\)</td><td>one equation, \(p\) restrictions; predictive, not causal</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Interpretation and limitations</h2>
+<p>A reduced-form VAR is a description of joint dynamics, and it is a good one: it forecasts respectably, it summarises lead&ndash;lag structure compactly, and it requires almost no theory. What it does not contain is any notion of a shock to a named thing. The innovation \(e_{1t}\) is &quot;whatever was unpredictable in variable 1 this period&quot;, and because \(\boldsymbol{\Sigma}\) is not diagonal, that innovation moves together with the others. Asking &quot;what happens if \(e_{1t}\) rises by one and the others stay put&quot; is asking about an event that never occurs in the data. This is not a technical quibble; it is the whole reason the next lesson exists.</p>
+<p>Three further limits are worth carrying. First, a VAR is linear and time-invariant: it cannot represent a zero lower bound, a regime change, or a state-dependent response, and fitting one across a structural break produces coefficients that describe neither regime. Second, its forecast intervals as computed above condition on the estimated parameters, so they understate uncertainty &mdash; at short samples the understatement is large, and a bootstrap is the standard repair. Third, parameter proliferation is not a footnote but the binding constraint of applied practice; the reason large-scale macro VARs are almost always Bayesian is that OLS on 150 parameters and 200 observations is not estimation but interpolation.</p>
+<p>Finally, note the asymmetry of what a VAR is good for. For forecasting, a VAR competes with univariate models and often loses, because the extra parameters cost more precision than the extra information buys. For <em>describing</em> a system and for serving as the input to structural analysis, it has no serious competitor at this level of generality. Choose the tool by the question.</p>
+
+<h2>Practice questions</h2>
+<ol>
+<li>A bivariate VAR(1) has \(\mathbf{A}=\begin{pmatrix}0.6&0.3\\0.2&0.5\end{pmatrix}\), \(\mathbf{c}=(2.5,\ 0.5)'\) and \(\boldsymbol{\Sigma}=\begin{pmatrix}4&1\\1&2.25\end{pmatrix}\). (a) Compute the eigenvalues from the trace and determinant and state whether the system is stable. (b) Compute \(\boldsymbol{\mu}\). (c) With \(\mathbf{y}_T=(12,\ 5)'\), compute \(\hat{\mathbf{y}}_{T+1\mid T}\), \(\hat{\mathbf{y}}_{T+2\mid T}\) and \(\hat{\mathbf{y}}_{T+3\mid T}\). (d) Compute \(\operatorname{MSE}(1)\) and \(\operatorname{MSE}(2)\), and give a 90% interval for \(y_1\) at \(h=2\) using \(\pm1.645\). (e) State what a univariate AR(1) fitted to \(y_2\) alone would have missed.</li>
+<li>A VAR(2) has \(\mathbf{A}_1=\begin{pmatrix}0.4&0.3\\0.2&0.5\end{pmatrix}\) and \(\mathbf{A}_2=\begin{pmatrix}0.2&0\\0&0.1\end{pmatrix}\). (a) Write out the \(4\times4\) companion matrix. (b) Its eigenvalue moduli are \(0.8679\), \(0.5000\), \(0.3269\) and \(0.1410\); state the verdict and what the largest one means for long-horizon behaviour. (c) Compute \((\mathbf{I}-\mathbf{A}_1-\mathbf{A}_2)^{-1}\) and interpret its \((1,2)\) entry. (d) A colleague replaces \(\mathbf{A}_2\) with \(\begin{pmatrix}0.3&0.1\\0.1&0.2\end{pmatrix}\) and finds that \(\det(\mathbf{I}-\mathbf{A}_1-\mathbf{A}_2)=-0.03\). Without computing eigenvalues, say what the negative determinant is warning about.</li>
+<li>A three-variable VAR is fitted on \(T=200\) common observations with \(p_{\max}=4\). The log determinants \(\ln|\hat{\boldsymbol{\Sigma}}_p|\) are \(-1.204\), \(-2.351\), \(-2.478\), \(-2.512\) and \(-2.530\) for \(p=0,1,2,3,4\). (a) Compute AIC, BIC and HQ for each \(p\), using \(K=n^{2}p+n\). (b) State the choice under each criterion. (c) Explain in one sentence why the log determinant must fall as \(p\) rises. (d) You intend to use the model for impulse responses. Which \(p\) do you take, and why?</li>
+<li>In a two-variable VAR(4) fitted to \(T=180\) usable observations, the equation for \(y_1\) has an unrestricted residual sum of squares of \(145.20\); dropping all four lags of \(y_2\) raises it to \(152.40\). (a) Compute the \(F\) statistic, stating both degrees of freedom. (b) With a 5% critical value of \(2.4245\), give the verdict. (c) Compute the asymptotically equivalent Wald statistic \(qF\) and compare it with \(\chi^{2}_{4}\) at 5% (\(9.4877\)). (d) A colleague concludes that \(y_2\) has no effect on \(y_1\). Give two distinct reasons that conclusion overreaches.</li>
+<li>A researcher wants a VAR on six macro variables with quarterly data from 1990 to 2024 and four lags. (a) Compute the number of observations, the number of parameters per equation and the total. (b) Compute the ratio of observations to parameters per equation. (c) Give two changes that would make the exercise defensible, and one that would not. (d) Explain why adding a seventh variable is more costly than adding the second was.</li>
+<li>Two individually stationary series are used in a VAR. Explain, in your own words and with a concrete example, why this does not guarantee joint weak stationarity, and state what would have to be checked. Then state which cross-covariance identity replaces the scalar symmetry \(\gamma_{-k}=\gamma_k\), and why the replacement is needed.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+
+<details class="solution"><summary>Solution 1</summary>
+<p><em>(a)</em> \(\operatorname{tr}\mathbf{A}=0.6+0.5=1.1\) and \(\det\mathbf{A}=0.6\times0.5-0.3\times0.2=0.30-0.06=0.24\). The characteristic equation is \(\lambda^{2}-1.1\lambda+0.24=0\), with discriminant \(1.21-0.96=0.25\), so \(\lambda=(1.1\pm0.5)/2=\{0.8,\ 0.3\}\). Both moduli are below 1: the system is <strong>stable</strong>, and its dominant decay rate is \(0.8\) per period, a half-life of \(\ln0.5/\ln0.8=3.1063\) periods.</p>
+<p><em>(b)</em> \(\mathbf{I}-\mathbf{A}=\begin{pmatrix}0.4&-0.3\\-0.2&0.5\end{pmatrix}\), determinant \(0.20-0.06=0.14\), inverse \(\dfrac{1}{0.14}\begin{pmatrix}0.5&0.3\\0.2&0.4\end{pmatrix}\). Then \(\boldsymbol{\mu}=\dfrac{1}{0.14}\begin{pmatrix}0.5(2.5)+0.3(0.5)\\0.2(2.5)+0.4(0.5)\end{pmatrix}=\dfrac{1}{0.14}\begin{pmatrix}1.4\\0.7\end{pmatrix}=\begin{pmatrix}10\\5\end{pmatrix}\).</p>
+<p><em>(c)</em> The deviation is \(\mathbf{d}=(12,5)'-(10,5)'=(2,0)'\). Then \(\mathbf{A}\mathbf{d}=(1.2,\ 0.4)'\), \(\mathbf{A}^{2}\mathbf{d}=\mathbf{A}(1.2,0.4)'=(0.72+0.12,\ 0.24+0.20)'=(0.84,\ 0.44)'\) and \(\mathbf{A}^{3}\mathbf{d}=\mathbf{A}(0.84,0.44)'=(0.504+0.132,\ 0.168+0.220)'=(0.636,\ 0.388)'\). Adding \(\boldsymbol{\mu}\): \(\hat{\mathbf{y}}_{T+1}=(11.2,\ 5.4)'\), \(\hat{\mathbf{y}}_{T+2}=(10.84,\ 5.44)'\), \(\hat{\mathbf{y}}_{T+3}=(10.636,\ 5.388)'\).</p>
+<p><em>(d)</em> \(\operatorname{MSE}(1)=\boldsymbol{\Sigma}=\begin{pmatrix}4&1\\1&2.25\end{pmatrix}\). For \(h=2\), \(\mathbf{A}\boldsymbol{\Sigma}=\begin{pmatrix}2.7&1.275\\1.3&1.325\end{pmatrix}\) and \(\mathbf{A}\boldsymbol{\Sigma}\mathbf{A}'=\begin{pmatrix}2.0025&1.1775\\1.1775&0.9225\end{pmatrix}\), so \(\operatorname{MSE}(2)=\begin{pmatrix}6.0025&2.1775\\2.1775&3.1725\end{pmatrix}\). The \(y_1\) standard deviation is \(\sqrt{6.0025}=2.450000\), and the 90% interval is \(10.84\pm1.645\times2.45=10.84\pm4.03025=(6.80975,\ 14.87025)\).</p>
+<p><em>(e)</em> \(y_2\) starts exactly at its unconditional mean, so a univariate AR(1) would forecast \(5.0000\) at every horizon. The system forecasts \(5.40\), \(5.44\) and \(5.388\): the entire predicted movement comes from the spillover \(a_{21}=0.2\) acting on \(y_1\)'s two-unit deviation. A univariate model has no way to see it, and would report the deviation as pure noise when it arrives.</p>
+</details>
+
+<details class="solution"><summary>Solution 2</summary>
+<p><em>(a)</em> Stacking \(\mathbf{z}_t=(y_{1t},y_{2t},y_{1,t-1},y_{2,t-1})'\),</p>
+$$\mathbf{F}=\begin{pmatrix}0.4&0.3&0.2&0\\0.2&0.5&0&0.1\\1&0&0&0\\0&1&0&0\end{pmatrix}.$$
+<p>The top block is \((\mathbf{A}_1\ \ \mathbf{A}_2)\); the bottom block is the identity, which simply copies \(\mathbf{y}_{t-1}\) into the second slot of \(\mathbf{z}_t\).</p>
+<p><em>(b)</em> The largest modulus is \(0.8679&lt;1\), so the VAR(2) is stable. It is the system's dominant decay rate: after the transients associated with the smaller eigenvalues have gone, every response decays at about 13% per period, a half-life of \(\ln0.5/\ln0.8679=4.8923\) periods. Note that no individual coefficient is anywhere near \(0.8679\) &mdash; the persistence is a property of the loop, not of any entry.</p>
+<p><em>(c)</em> \(\mathbf{I}-\mathbf{A}_1-\mathbf{A}_2=\begin{pmatrix}0.4&-0.3\\-0.2&0.4\end{pmatrix}\) with determinant \(0.16-0.06=0.10\), so the inverse is \(\dfrac{1}{0.10}\begin{pmatrix}0.4&0.3\\0.2&0.4\end{pmatrix}=\begin{pmatrix}4&3\\2&4\end{pmatrix}\). The \((1,2)\) entry, \(3\), is the total long-run effect on \(y_1\) of a permanent unit rise in the second equation's intercept: sum every path through the system, of every length, and the answer is a threefold amplification.</p>
+<p><em>(d)</em> \(\det(\mathbf{I}-\mathbf{A}_1-\mathbf{A}_2)\) is the characteristic polynomial \(\det(\mathbf{I}-\mathbf{A}_1z-\mathbf{A}_2z^{2})\) evaluated at \(z=1\). It equals 1 at \(z=0\), so a negative value at \(z=1\) means the polynomial crossed zero somewhere in \((0,1)\) &mdash; there is a root <em>inside</em> the unit circle, and the system is explosive. The negative determinant is a complete proof of instability on its own, obtained with one \(2\times2\) determinant instead of a \(4\times4\) eigenvalue computation. The tell in the long-run matrix is equally stark: it comes out as \(\begin{pmatrix}-10&-13.33\\-10&-10\end{pmatrix}\), and a negative own-multiplier is economically impossible for a stable system.</p>
+</details>
+
+<details class="solution"><summary>Solution 3</summary>
+<p><em>(a)</em> With \(n=3\), \(K=9p+3\), so \(K=3,12,21,30,39\). With \(T=200\): \(\ln T=5.298317\) and \(2\ln\ln T=3.334779\).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>\(p\)</th><th>\(K\)</th><th>AIC</th><th>BIC</th><th>HQ</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>3</td><td>\(-1.174000\)</td><td>\(-1.124525\)</td><td>\(-1.153978\)</td></tr>
+<tr><td>1</td><td>12</td><td>\(-2.231000\)</td><td>\(\mathbf{-2.033101}\)</td><td>\(\mathbf{-2.150913}\)</td></tr>
+<tr><td>2</td><td>21</td><td>\(\mathbf{-2.268000}\)</td><td>\(-1.921677\)</td><td>\(-2.127848\)</td></tr>
+<tr><td>3</td><td>30</td><td>\(-2.212000\)</td><td>\(-1.717252\)</td><td>\(-2.011783\)</td></tr>
+<tr><td>4</td><td>39</td><td>\(-2.140000\)</td><td>\(-1.496828\)</td><td>\(-1.879718\)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Sample calculation for \(p=2\): \(\mathrm{AIC}=-2.478+2(21)/200=-2.478+0.210=-2.268\); \(\mathrm{BIC}=-2.478+5.298317(21)/200=-2.478+0.556323=-1.921677\); \(\mathrm{HQ}=-2.478+3.334779(21)/200=-2.478+0.350152=-2.127848\).</p>
+<p><em>(b)</em> AIC chooses \(p=2\); BIC and HQ both choose \(p=1\). This disagreement is the normal case, not an anomaly: BIC's penalty is \(\ln T/2=2.65\) times AIC's at this sample size, so it is far more reluctant to buy the nine extra parameters that a third lag block costs.</p>
+<p><em>(c)</em> Adding a lag adds regressors to every equation without removing any, so the residual sum of squares of each equation is weakly smaller and the residual covariance matrix is weakly &quot;smaller&quot; in the determinant sense. Fit cannot get worse when the model nests the previous one; that is exactly why an unpenalised fit measure cannot select a model.</p>
+<p><em>(d)</em> Take \(p=2\), the AIC choice. Under-specifying the lag order leaves serial correlation in the residuals, which contaminates \(\hat{\boldsymbol{\Sigma}}\) and therefore distorts every impulse response and variance share computed from it; over-specifying costs precision but leaves the responses unbiased. For forecasting the calculus reverses and BIC's parsimony is usually the better bet. Whichever is chosen, check that the residuals of the selected model are free of autocorrelation before going further.</p>
+</details>
+
+<details class="solution"><summary>Solution 4</summary>
+<p><em>(a)</em> The unrestricted equation has \(K=np+1=2(4)+1=9\) coefficients, so \(\mathrm{df}_{\text{denominator}}=180-9=171\), and \(q=4\) restrictions are tested. Then</p>
+$$F=\frac{(152.40-145.20)/4}{145.20/171}=\frac{7.20/4}{0.849123}=\frac{1.800000}{0.849123}=2.119835,$$
+<p>an \(F(4,\ 171)\) statistic.</p>
+<p><em>(b)</em> \(2.1198&lt;2.4245\), so the four exclusion restrictions are <strong>not rejected</strong> at 5%: on this evidence \(y_2\) does not Granger-cause \(y_1\). The \(p\) value is \(0.0804\), so the result would reject at 10% &mdash; a marginal non-rejection, and it should be reported as such.</p>
+<p><em>(c)</em> \(qF=4\times2.119835=8.479339\), against \(\chi^{2}_{4}\) at 5% \(=9.4877\). Same verdict, \(p=0.0755\). The \(\chi^{2}\) version is the large-sample form and always rejects slightly more readily than the \(F\), because it ignores the estimation of the error variance; at \(T=180\) the difference is small, and the \(F\) version is the safer report.</p>
+<p><em>(d)</em> First, non-rejection is not evidence of absence. The simulation in this lesson showed a real coefficient of \(0.1\) producing \(p=0.0802\) at \(T=500\); with \(T=180\) and four lags this test has little power against a modest effect spread across lags, so &quot;no effect&quot; and &quot;not enough data&quot; are indistinguishable here. Second, Granger causality is conditional on the system: \(y_2\) may act on \(y_1\) entirely through a third variable that is not in the VAR, or contemporaneously within the period, and neither shows up in a test of lagged exclusions. A third point worth making: the test says nothing about magnitude, and a jointly insignificant block can still contain a coefficient large enough to matter for a forecast.</p>
+</details>
+
+<details class="solution"><summary>Solution 5</summary>
+<p><em>(a)</em> Quarterly data from 1990Q1 to 2024Q4 is \(35\times4=140\) observations, of which four are consumed by the lags, leaving 136 usable. Each equation has \(np+1=6(4)+1=25\) coefficients. The system has \(K=n^{2}p+n=36(4)+6=150\).</p>
+<p><em>(b)</em> \(136/25=5.44\) observations per parameter per equation. As a rule of thumb, anything below about ten is uncomfortable and below five is not estimation at all: the residual degrees of freedom are \(136-25=111\), the coefficients are individually meaningless, and the impulse responses will be dominated by sampling noise even though they will plot perfectly smoothly.</p>
+<p><em>(c)</em> Defensible: cut the system to three or four variables chosen by the question rather than by availability; cut the lag length to one or two and verify with a portmanteau test that the residuals are still clean; or estimate a Bayesian VAR with a Minnesota-style shrinkage prior, which keeps the six variables while pulling the coefficients towards a random-walk benchmark and so restores usable precision. Also defensible: use monthly data if the variables exist at that frequency, which multiplies the sample by three. <em>Not</em> defensible: estimating the full model and then dropping the individually insignificant coefficients. That is a specification search on the same data that will be used for inference, and it invalidates every standard error that follows.</p>
+<p><em>(d)</em> Because the cost is quadratic. Going from \(n\) to \(n+1\) variables adds \((2n+1)p\) slope parameters plus one intercept: the new variable adds \(p\) regressors to each of the \(n\) existing equations, and it brings a whole new equation with \((n+1)p+1\) coefficients of its own. From five variables to six at \(p=4\) costs \(11\times4+1=45\) parameters; from one to two it cost \(3\times4+1=13\).</p>
+</details>
+
+<details class="solution"><summary>Solution 6</summary>
+<p>Weak stationarity of each series separately restricts only its own mean, variance and autocovariances. It says nothing about how the two move <em>together</em>, and joint weak stationarity additionally requires \(\operatorname{Cov}(y_{1t},y_{2,t-k})\) to depend on \(k\) alone. A concrete example: let \(y_{1t}=\varepsilon_t\) and \(y_{2t}=\lambda_t\varepsilon_t+\sqrt{1-\lambda_t^{2}}\,\eta_t\) with \(\varepsilon,\eta\) independent standard white noise and \(\lambda_t\) a deterministic sequence drifting from \(0\) to \(0.9\) across the sample. Each series is white noise with unit variance at every date, so each is weakly stationary. Their contemporaneous covariance is \(\lambda_t\), which drifts, so the pair is not jointly stationary. Economically this is the ordinary situation in which two markets become more correlated over time while neither's own volatility changes: correlation regimes in equity&ndash;bond returns are exactly this.</p>
+<p>What must be checked is the stability of the cross-moments, not just of the own-moments: rolling cross-correlations, a break test on the off-diagonal of \(\hat{\boldsymbol{\Sigma}}\), or a formal test for a change in the covariance structure. A VAR fitted across such a change describes neither sub-period.</p>
+<p>The identity that replaces \(\gamma_{-k}=\gamma_k\) is \(\boldsymbol{\Gamma}_{-k}=\boldsymbol{\Gamma}_k'\). It is needed because the matrix entry \((\boldsymbol{\Gamma}_k)_{12}=\operatorname{Cov}(y_{1t},y_{2,t-k})\) and the entry \((\boldsymbol{\Gamma}_k)_{21}=\operatorname{Cov}(y_{2t},y_{1,t-k})\) are different quantities: the first asks whether \(y_2\) leads \(y_1\), the second whether \(y_1\) leads \(y_2\). In the scalar case there is only one series and no such distinction, so symmetry holds trivially. Losing that asymmetry would lose the lead&ndash;lag information that is the entire reason for working with a system.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y2-econometrics-2" data-subject="econometrics">
+<script type="application/json">
+{
+  "id": "y2-econometrics-2-l06-check",
+  "title": "Confidence check: multivariate time series and VARs",
+  "questions": [
+    { "type": "mc",
+      "q": "A bivariate VAR(1) has \\(\\mathbf{A}=\\begin{pmatrix}0.8&0.5\\\\0.5&0.8\\end{pmatrix}\\). Is it stable?",
+      "choices": ["No \u2014 the eigenvalues are 1.3 and 0.3, so the largest modulus exceeds 1 and the system explodes",
+                  "Yes \u2014 every coefficient is below 1 in absolute value",
+                  "Yes \u2014 the determinant \\(0.64-0.25=0.39\\) is below 1",
+                  "It cannot be decided without \\(\\boldsymbol{\\Sigma}\\)"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "conditions-ignored"],
+      "explain": "Stability of a VAR(1) is a condition on the eigenvalues of \\(\\mathbf{A}\\), not on its entries. Here \\(\\operatorname{tr}\\mathbf{A}=1.6\\) and \\(\\det\\mathbf{A}=0.64-0.25=0.39\\), so \\(\\lambda^{2}-1.6\\lambda+0.39=0\\) with discriminant \\(2.56-1.56=1.00\\), giving \\(\\lambda=(1.6\\pm1.0)/2=\\{1.3,\\ 0.3\\}\\). The dominant eigenvalue 1.3 means a shock along the direction \\((1,1)'\\) is amplified by 30% every period without limit. Individual coefficients below 1 say nothing once there is feedback, because the loop gain is what matters. The determinant being below 1 is neither necessary nor sufficient \u2014 it is the product of the eigenvalues, so it can be small while one of them is large. And \\(\\boldsymbol{\\Sigma}\\) governs the size of the innovations, not whether they die out." },
+    { "type": "numeric",
+      "q": "A VAR(1) with \\(\\mathbf{A}=\\begin{pmatrix}0.5&0.2\\\\0.1&0.4\\end{pmatrix}\\) has \\(\\mathbf{c}=(1.5,\\ 2.5)'\\). Compute the unconditional mean of the FIRST variable, to 4 decimal places.",
+      "answer": 5.0, "tolerance": 0.005,
+      "pattern": "algebra-slip",
+      "explain": "\\(\\boldsymbol{\\mu}=(\\mathbf{I}-\\mathbf{A})^{-1}\\mathbf{c}\\). Here \\(\\mathbf{I}-\\mathbf{A}=\\begin{pmatrix}0.5&-0.2\\\\-0.1&0.6\\end{pmatrix}\\) with determinant \\(0.30-0.02=0.28\\), so the inverse is \\(\\frac{1}{0.28}\\begin{pmatrix}0.6&0.2\\\\0.1&0.5\\end{pmatrix}\\) \u2014 note that inverting a \\(2\\times2\\) matrix swaps the diagonal entries and flips the sign of the off-diagonal ones. The first component is \\((0.6\\times1.5+0.2\\times2.5)/0.28=1.4/0.28=5\\). Two common slips: dividing \\(c_1\\) by \\(1-a_{11}\\) alone gives \\(1.5/0.5=3\\), which is the univariate answer and ignores the feedback from the second variable entirely; and forgetting to swap the diagonal entries of the \\(2\\times2\\) inverse gives \\((0.5\\times1.5+0.2\\times2.5)/0.28=4.4643\\)." },
+    { "type": "mc",
+      "q": "In a two-variable VAR, an \\(F\\) test of the four lags of \\(y_2\\) in the equation for \\(y_1\\) gives \\(p=0.31\\). The correct statement is:",
+      "choices": ["\\(y_2\\) has no detectable predictive content for \\(y_1\\) given the lags of \\(y_1\\) in this system \u2014 which is neither evidence that \\(y_2\\) does not affect \\(y_1\\), nor a licence to drop \\(y_2\\) if a third variable or a contemporaneous channel is at work",
+                  "\\(y_2\\) does not cause \\(y_1\\)",
+                  "\\(y_1\\) causes \\(y_2\\), since the reverse restriction failed",
+                  "The VAR is misspecified, because a correctly specified VAR always shows two-way Granger causality"],
+      "answer": 0,
+      "patterns": [null, "causal-misinterpretation", "causal-misinterpretation", "conditions-ignored"],
+      "explain": "Granger causality is defined relative to an information set and concerns forecasting, not mechanisms. Three distinct gaps separate it from causation. Power: this lesson's simulation showed a genuine coefficient of 0.1 giving \\(p=0.0802\\) at \\(T=500\\) and \\(p<10^{-6}\\) at \\(T=4{,}000\\), so a non-rejection at typical macro sample sizes is weak evidence. Omitted variables: if a third series drives both, or transmits \\(y_2\\)'s influence, the lagged exclusion test sees nothing. Timing: a contemporaneous effect within the period lives in \\(\\boldsymbol{\\Sigma}\\), not in the lag coefficients, and no Granger test looks there. Nothing about a VAR requires causality to run in both directions, or in either; a diagonal \\(\\mathbf{A}\\) is a perfectly well-specified VAR." },
+    { "type": "numeric",
+      "q": "A VAR(1) with \\(\\mathbf{A}=\\begin{pmatrix}0.5&0.2\\\\0.1&0.4\\end{pmatrix}\\) has \\(\\boldsymbol{\\Sigma}=\\begin{pmatrix}1&0.5\\\\0.5&1\\end{pmatrix}\\). Compute the two-step-ahead forecast error variance of the FIRST variable, to 4 decimal places.",
+      "answer": 1.39, "tolerance": 0.005,
+      "pattern": "units-scaling",
+      "explain": "The two-step error is \\(\\mathbf{e}_{T+2}+\\mathbf{A}\\mathbf{e}_{T+1}\\), whose covariance is \\(\\boldsymbol{\\Sigma}+\\mathbf{A}\\boldsymbol{\\Sigma}\\mathbf{A}'\\) because the two innovations are uncorrelated across periods. Compute \\(\\mathbf{A}\\boldsymbol{\\Sigma}=\\begin{pmatrix}0.5+0.1&0.25+0.2\\\\0.1+0.2&0.05+0.4\\end{pmatrix}=\\begin{pmatrix}0.6&0.45\\\\0.3&0.45\\end{pmatrix}\\), then \\((\\mathbf{A}\\boldsymbol{\\Sigma}\\mathbf{A}')_{11}=0.6(0.5)+0.45(0.2)=0.30+0.09=0.39\\). Adding \\(\\Sigma_{11}=1\\) gives 1.39, so the standard deviation is 1.1790. Answering 1 forgets the propagated first-period shock; answering 2 adds the two variances as though \\(\\mathbf{A}\\) were the identity; and answering 1.1790 gives the standard deviation rather than the variance the question asked for." },
+    { "type": "mc",
+      "q": "Why is OLS applied separately to each equation of a VAR efficient, even though the innovations of different equations are correlated?",
+      "choices": ["Because every equation has exactly the same regressors, so the GLS transformation that would exploit \\(\\boldsymbol{\\Sigma}\\) leaves the estimates unchanged \u2014 the seemingly-unrelated-regressions gain is zero in this special case",
+                  "Because the innovations are in fact uncorrelated once the lags are included",
+                  "Because OLS is efficient in every regression model",
+                  "Because \\(\\boldsymbol{\\Sigma}\\) is unknown, so nothing better is available"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "conditions-ignored", "notation-misread"],
+      "explain": "Systems of equations with correlated errors normally reward joint estimation \u2014 that is the point of seemingly unrelated regressions. The gain comes from equations having different regressors, so one equation's data can sharpen another's coefficients. In a VAR every equation is regressed on the identical block of lags, and Zellner's classical result is that GLS then collapses exactly to equation-by-equation OLS. Nothing is lost. The contemporaneous correlation in \\(\\boldsymbol{\\Sigma}\\) is real and does not vanish when lags are added \u2014 indeed it is the raw material for structural identification. OLS is not efficient in general, only under specific conditions, and the point here is that those conditions happen to hold. \\(\\boldsymbol{\\Sigma}\\) being unknown would be a reason to use feasible GLS, not a reason for OLS to be optimal." },
+    { "type": "mc",
+      "q": "Five VAR models with \\(p=0,\\dots,4\\) are compared. A researcher fits each one starting from the first date at which it can be fitted, so \\(p=1\\) uses \\(T-1\\) observations and \\(p=4\\) uses \\(T-4\\). What is wrong?",
+      "choices": ["The information criteria then compare fits to different samples, so the comparison is meaningless in either direction; every candidate must be estimated on the dates available at \\(p_{\\max}\\)",
+                  "Nothing \u2014 using all available data for each model is the efficient choice",
+                  "It biases the choice towards larger \\(p\\), and can be corrected by adding \\(p\\) to the penalty",
+                  "It only matters if the series are non-stationary"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "conditions-ignored", "conditions-ignored"],
+      "explain": "An information criterion is a penalised measure of how well a model fits a given set of observations. Changing the observations between candidates changes the thing being measured, so the comparison answers no well-posed question. The direction of the distortion depends on whether the dropped early observations happened to be volatile or calm, which is why it cannot be repaired with a correction term: it is arbitrary, not systematic. The fix costs one line \u2014 fix \\(p_{\\max}\\), start every regression at observation \\(p_{\\max}+1\\) \u2014 and it applies to univariate ARMA selection just as much as to VARs. Stationarity is a separate issue entirely." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;A VAR is the multivariate AR: every variable is regressed on lags of every variable, so the coefficient matrix records who propagates into whom. Estimation is easy &mdash; because all the equations share the same regressors, GLS collapses to OLS and you can just run each equation separately. The three things I would check before believing anything are stability, lag order and residual whiteness. Stability is an eigenvalue condition on the companion matrix, not a condition on individual coefficients; a matrix with every entry at 0.7 or 0.6 can have an eigenvalue of 1.3 and explode. Lag order I would pick by AIC, BIC and Hannan&ndash;Quinn, all estimated on a common sample, and I would report all three because a disagreement tells me how sharply the data identify the dynamics; for impulse responses I would err on the long side, because under-fitting leaves serial correlation in the residuals and contaminates the covariance matrix that everything structural is built from. The main thing to be careful about is language. A reduced-form VAR gives Granger causality, which is a statement about predictive content within the information set you chose &mdash; not about mechanisms. And the innovations move together within the period, so 'what happens if the first innovation rises by one and the others stay put' is asking about an event that never occurs in the data. Turning innovations into shocks needs identification, and that is a separate assumption you have to defend. The practical constraint, finally, is parameters: \(n^{2}p+n\) of them, so six variables and four lags is 150 parameters, which no quarterly macro sample can carry. That is why serious large systems are Bayesian.&quot;</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://www.econometrics-with-r.org/" target="_blank" rel="noopener">Introduction to Econometrics with R</a> &mdash; free online; its chapter on multi-period forecasting and vector autoregressions covers this material at exactly this level with runnable code.</li>
+<li><a href="https://python.quantecon.org/" target="_blank" rel="noopener">QuantEcon &mdash; Quantitative Economics with Python</a> &mdash; the linear state-space and companion-form lectures are the cleanest treatment of why a VAR(\(p\)) is a VAR(1) in disguise, with the eigenvalue analysis worked explicitly.</li>
+<li><a href="https://www.statsmodels.org/stable/vector_ar.html" target="_blank" rel="noopener">statsmodels: vector autoregressions</a> &mdash; the reference implementation, including lag-order selection, stability checks and Granger tests; useful for checking hand-built code against a mature library.</li>
+<li><a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED &mdash; Federal Reserve Economic Data</a> &mdash; the natural source for the three- or four-variable macro systems this lesson is about.</li>
+<li><a href="https://ben-lambert.com/econometrics/" target="_blank" rel="noopener">Ben Lambert econometrics video courses</a> &mdash; short whiteboard derivations of the VAR, the companion form and Granger causality.</li>
+</ul>
+
+<h2>Project connection</h2>
+<p>The <a href="../../../projects.html#inflation-forecasting">inflation forecasting project</a> is the natural place to test whether a system beats a univariate model: add unemployment and a short rate to the inflation series, fit a three-variable VAR, and evaluate it out of sample against the AR benchmark on identical dates using the discipline of <a href="lesson-05-forecasting-evaluation.html">lesson 5</a>. Expect the VAR to lose at short horizons and to be competitive at longer ones; that pattern is itself the result. The <a href="../../../projects.html#strategy-backtest">strategy backtest</a> can use a small VAR on a set of related yields or spreads to generate joint forecasts whose components are mutually consistent, which single-series models cannot deliver.</p>
+
+<h2>Next action</h2>
+<p>Next lesson: <a href="lesson-07-structural-var-identification-irf.html">Structural VARs: identification, impulse responses and variance decomposition</a>, which takes the reduced form built here and asks what has to be assumed before any of it can be called the effect of a shock. Previous lesson: <a href="lesson-05-forecasting-evaluation.html">Forecasting and out-of-sample evaluation</a>. The <a href="../econometrics-2.html">module hub</a> holds the topic checklist, the formula sheet, the problem sets and the cumulative module test. Then <a href="../../../plan.html">return to your main plan</a> and log this session against the <strong>econometrics</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y2-econometrics-2-l06">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

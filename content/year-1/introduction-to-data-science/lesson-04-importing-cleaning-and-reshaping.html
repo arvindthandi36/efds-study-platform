@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Importing, cleaning and reshaping data in R — EFDS Companion</title>
+<meta name="description" content="Fourth lesson of the R strand: reading a CSV with declared column types and missing-value codes, a cleaning pass that counts everything it removes, the six dplyr verbs on a grouped dataset, tidy data with pivot_longer and pivot_wider, and joins with the row-count check that catches both dropped and duplicated rows. Every example executed with Rscript under R 4.5.2 and the real output shown.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-1/introduction-to-data-science/lesson-04-importing-cleaning-and-reshaping" data-page-title="Importing, cleaning, reshaping" data-crumbs="EFDS Year 1|year1.html;Introduction to Data Science|content/year-1/introduction-to-data-science.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Importing, cleaning and reshaping data</h1>
+
+<div class="badge-row">
+  <span class="badge core">Classification: official EFDS topic</span>
+  <span class="badge">R strand</span>
+  <span class="badge diff-introductory">Introductory</span>
+  <span class="badge">R 4.5.2</span>
+</div>
+
+<h2>Provenance</h2>
+<div class="box connect">
+<p><strong>Module:</strong> Introduction to Data Science (BUSI40003), Year 1, Autumn. <strong>Official topic slugs served:</strong> <code>reading-and-preprocessing-data</code> and <code>data-wrangling-with-tidyverse</code>, and it is the lesson that carries Imperial's published outcome &quot;Apply data wrangling methods to synthesise usable data sets&quot; (recorded on this platform as &quot;transform raw data into clean, analysis-ready datasets&quot;). The R delivery evidence is set out on <a href="lesson-01-r-rstudio-and-vectors.html">lesson 1</a> and the <a href="../introduction-to-data-science.html">module hub</a>: the official module description records teaching in R with the Tidyverse, and a first-hand Imperial student account of 19 March 2025 states that the module introduces programming in R. Package versions are recorded in the output where they matter; no lecture schedule or week-by-week equivalence is claimed.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you should be able to: read a CSV with the column types and missing-value codes <em>declared</em> rather than guessed, and say what goes wrong when they are not; run a cleaning pass that counts every row it changes or removes, so the decisions are auditable; use the six core dplyr verbs and the pipe to answer a grouped question; state the three tidy-data rules and repair a violation with <code>pivot_longer()</code>, reversing it with <code>pivot_wider()</code>; distinguish a ratio of means from a mean of ratios and say which question each answers; and join two tables safely, checking row counts to catch both the rows that were dropped and the rows that were silently duplicated.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-02-matrices-lists-and-data-frames.html">Lesson 2: matrices, lists and data frames</a> &mdash; the data frame is the object every verb below consumes and returns, and the factor trap reappears at import.</li>
+<li><a href="lesson-03-control-flow-functions-and-debugging.html">Lesson 3: control flow, functions, packages and debugging</a> &mdash; <code>library()</code>, namespaces and the masking of <code>filter()</code>, which is the first thing that bites in this lesson.</li>
+<li><a href="../introduction-to-data-science.html">Module hub, mini-lesson 1</a> &mdash; the tidy-data convention and the verb vocabulary in outline, with the Python translation alongside.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y1-introduction-to-data-science-l04"></div>
+
+<h2>Why this matters</h2>
+<p>Every empirical claim you make for the rest of the degree rests on a step that happens before any statistics: getting the data into the shape the analysis assumes. The stage is unglamorous and it is where most real errors are introduced, because almost nothing here fails loudly. A column of prices arrives as text because one cell says <code>n/a</code>, and the mean comes back <code>NA</code>. A branch label carries a trailing space, so a two-branch business shows three branches in the report. A join runs, returns a data frame, and quietly duplicates two thousand orders because the lookup table had a repeated key. None of these produce an error message; all of them produce a table.</p>
+<p>The defence is the same in every case, and it is the habit this lesson is really teaching: <strong>declare what you expect, then count what you got.</strong> Declare the column types instead of letting the reader guess them. Count the missing values before deciding what to do about them. Count the rows before and after every join and every filter. A cleaning script that prints its own casualty list is one you can defend to a marker or an investment committee; one that silently returns a tidy-looking table is not.</p>
+
+<h2>Intuition: tidy data, and why one shape makes everything easier</h2>
+<p>There are many ways to lay the same numbers out in a rectangle, and they are not equally useful. The organising convention is <em>tidy data</em>: every variable is a column, every observation is a row, every value is a single cell. A table with columns <code>gdp_2021</code>, <code>gdp_2022</code>, <code>gdp_2023</code> breaks the first rule, because <em>year</em> is a variable of the observations and it is hiding in the column names. That sounds pedantic until you try to ask a question. In the wide shape, &quot;mean GDP by year&quot; means naming three columns; add a fourth year and the code breaks. In the long shape it is one group-and-summarise, and it keeps working forever.</p>
+<p>The pay-off is that a small vocabulary then covers almost everything. Six verbs &mdash; <code>filter</code> for rows, <code>select</code> for columns, <code>mutate</code> for new columns, <code>arrange</code> for order, <code>group_by</code> plus <code>summarise</code> for collapsing &mdash; compose into pipelines, each verb taking a data frame and returning a data frame. Two reshaping verbs, <code>pivot_longer</code> and <code>pivot_wider</code>, move between layouts. Four join verbs combine tables. That is the whole of practical data wrangling, and the same concepts reappear under different spellings in pandas (<a href="../introduction-to-data-science.html">the Python strand on the hub</a>) and in SQL (<a href="../../year-2/databases-and-cloud-computing.html">Databases and Cloud Computing</a>).</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Tidy data.</strong> A dataset is tidy when (i) every variable is a column, (ii) every observation is a row, and (iii) every value occupies a single cell. Tidiness is relative to the question: the same numbers may be tidy for one analysis and untidy for another, which is why the pivots exist in both directions.</p>
+<p><strong>Reading a delimited file.</strong> <code>readr::read_csv(file, col_types = cols(...), na = c(...))</code> returns a tibble. <code>col_types</code> declares each column (<code>col_double</code>, <code>col_integer</code>, <code>col_character</code>, <code>col_date</code>, <code>col_factor</code>); <code>na</code> lists the strings that mean &quot;missing&quot;. Without them, readr <em>guesses</em> from the first 1,000 rows &mdash; a guess, not a contract. Base R's <code>read.csv</code> is the alternative and differs in defaults; readr is the Tidyverse route and is used here.</p>
+<p><strong>The six verbs.</strong> <code>filter(df, cond)</code> keeps rows; <code>select(df, cols)</code> keeps columns; <code>mutate(df, new = expr)</code> adds or replaces a column; <code>arrange(df, col)</code> sorts rows (<code>desc()</code> to reverse); <code>group_by(df, g)</code> marks grouping; <code>summarise(df, s = f(x))</code> collapses each group to one row. The native pipe <code>x |&gt; f(y)</code> is <code>f(x, y)</code>, which lets a pipeline be read left to right.</p>
+<p><strong>Grouped semantics.</strong> After <code>group_by</code>, <code>summarise</code> returns one row per group and drops one grouping level; <code>mutate</code> returns the original number of rows with the computation performed <em>within</em> each group. Always <code>ungroup()</code> (or pass <code>.groups = &quot;drop&quot;</code>) before further work &mdash; a lingering grouping is a common source of quietly wrong later results.</p>
+<p><strong>Pivots.</strong> <code>pivot_longer(cols, names_to, values_to)</code> turns a set of columns into two, lengthening the table; <code>pivot_wider(names_from, values_from)</code> is its inverse. A wide table with \(k\) value columns and \(n\) rows becomes \(nk\) rows when lengthened.</p>
+<p><strong>Joins.</strong> With key \(K\), <code>inner_join(x, y)</code> keeps rows whose key appears in both; <code>left_join(x, y)</code> keeps every row of \(x\), filling unmatched columns with <code>NA</code>; <code>full_join</code> keeps everything; <code>anti_join(x, y)</code> keeps the rows of \(x\) with <em>no</em> match, which is the fastest way to see what failed to join. If the key is unique in \(y\), a left join preserves <code>nrow(x)</code> exactly; if it is not, rows of \(x\) are duplicated once per match.</p>
+</div>
+
+<h2>Worked example 1 &mdash; reading a file, with the types declared</h2>
+<p><span class="badge">Classification: official EFDS topic</span> The same six rows are read twice: once letting the reader guess, once with the contract written down.</p>
+<pre><code class="language-r">library(readr)
+
+# A CSV as it really arrives: two different missing-value codes, a padded label
+# and a date written as text. I() marks this as literal data rather than a path.
+raw &lt;- I("branch,date,units,revenue
+North ,2025-01-03,12,1200.50
+South,2025-01-03,NA,980.00
+North,2025-01-04,9,n/a
+South,2025-01-04,11,1100.00
+North,2025-01-05,13,1300.00
+South,2025-01-05,10,1250.00
+")
+
+# Letting readr guess: watch what happens to revenue.
+guessed &lt;- read_csv(raw, show_col_types = FALSE)
+cat("guessed types :", sapply(guessed, function(x) class(x)[1]), "\n")
+cat("revenue guessed:", format(guessed$revenue), "\n")
+cat("mean of guessed revenue:", suppressWarnings(mean(as.numeric(guessed$revenue))), "\n")
+
+# Declaring the types and the missing-value codes instead.
+clean &lt;- read_csv(raw,
+                  na = c("", "NA", "n/a"),
+                  col_types = cols(branch  = col_character(),
+                                   date    = col_date(format = "%Y-%m-%d"),
+                                   units   = col_integer(),
+                                   revenue = col_double()))
+cat("declared types:", sapply(clean, function(x) class(x)[1]), "\n")
+cat("missing per column:", colSums(is.na(clean)), "\n")
+cat("revenue mean (na.rm):", mean(clean$revenue, na.rm = TRUE), "\n")
+cat("date range:", format(range(clean$date)), "\n")
+
+# readr strips surrounding spaces by default; switch that off and the padded
+# label becomes a third, phantom branch.
+kept &lt;- read_csv(raw, trim_ws = FALSE, show_col_types = FALSE)
+cat("distinct branches, trim_ws = TRUE (default):", length(unique(clean$branch)), "\n")
+cat("distinct branches, trim_ws = FALSE         :", length(unique(kept$branch)), "\n")
+cat("the phantom label:", paste0("[", setdiff(kept$branch, clean$branch), "]"), "\n")</code></pre>
+<pre class="expected-output">guessed types : character Date numeric character 
+revenue guessed: 1200.50 980.00  n/a     1100.00 1300.00 1250.00 
+mean of guessed revenue: NA 
+declared types: character Date integer numeric 
+missing per column: 0 0 1 1 
+revenue mean (na.rm): 1166.1 
+date range: 2025-01-03 2025-01-05 
+distinct branches, trim_ws = TRUE (default): 2 
+distinct branches, trim_ws = FALSE         : 3 
+the phantom label: [North ] </pre>
+<p><strong>What guessing costs.</strong> The <code>revenue</code> column contains the string <code>n/a</code> in one row. Because <code>n/a</code> is not in readr's default list of missing-value codes, the column cannot be numeric, so the whole column is read as <code>character</code> &mdash; and the mean of it is <code>NA</code>. This is the single most common import failure in a first data-science module, and note its shape: one bad cell in six has destroyed a column of five perfectly good numbers, silently, at the reading stage, before any analysis was written.</p>
+<p><strong>What declaring buys.</strong> With <code>na = c(&quot;&quot;, &quot;NA&quot;, &quot;n/a&quot;)</code> and an explicit <code>col_types</code>, the column arrives as <code>numeric</code> with exactly one <code>NA</code>, the date arrives as a <code>Date</code> (so <code>range()</code> is meaningful rather than alphabetical), and <code>units</code> is an integer. The missing counts print as <code>0 0 1 1</code>: one missing unit count, one missing revenue. The mean of the five observed revenues is \(5830.5/5=1166.1\). Declaring types is also a <em>test</em>: if next month's file changes shape, the read fails loudly instead of producing a character column that fails much later.</p>
+<p><strong>The trailing space.</strong> readr trims surrounding whitespace by default, which is why the padded <code>&quot;North &quot;</code> merges with <code>&quot;North&quot;</code> and two branches are found. Switch <code>trim_ws = FALSE</code> and three appear, the third being <code>[North ]</code> &mdash; a phantom category that would produce a third bar in every chart and a third row in every group summary. Other tools do not all trim by default, so the general habit is to check <code>unique()</code> on every categorical column immediately after reading, and to normalise with <code>trimws()</code> and a consistent case.</p>
+
+<h2>Worked example 2 &mdash; a cleaning pass that counts its own casualties</h2>
+<p><span class="badge">Classification: official EFDS topic</span> Seven order records with four separate defects: an exact duplicate, thousands separators, inconsistent capitalisation and a negative amount. The point of the code is not that it cleans them, but that it reports what it did.</p>
+<pre><code class="language-r">library(dplyr)
+library(readr)
+
+messy &lt;- data.frame(
+  order_id = c(101, 102, 103, 103, 104, 105, 106),
+  branch   = c("North", "South", "North", "North", "south", "North", "South"),
+  amount   = c("1,200.50", "980.00", "1,300.00", "1,300.00", "1,100.00", "n/a", "-45.00"),
+  stringsAsFactors = FALSE
+)
+cat("rows in:", nrow(messy), "\n")
+
+# 1. Exact duplicates: count them BEFORE removing them.
+cat("duplicated rows:", sum(duplicated(messy)), "\n")
+dedup &lt;- distinct(messy)
+cat("rows after distinct():", nrow(dedup), "\n")
+
+# 2. Text that should be numeric. parse_number() handles the thousands comma.
+parsed &lt;- dedup |&gt;
+  mutate(amount_num = suppressWarnings(parse_number(amount)))
+cat("parsed amounts:", parsed$amount_num, "\n")
+cat("failed to parse:", sum(is.na(parsed$amount_num)), "\n")
+
+# 3. Inconsistent category labels.
+cat("branches before:", sort(unique(parsed$branch)), "\n")
+parsed &lt;- parsed |&gt; mutate(branch = tools::toTitleCase(tolower(trimws(branch))))
+cat("branches after :", sort(unique(parsed$branch)), "\n")
+
+# 4. An implausible value: flagged, not silently deleted.
+parsed &lt;- parsed |&gt; mutate(flag = if_else(amount_num &lt; 0, "negative", "ok", missing = "missing"))
+print(as.data.frame(parsed[, c("order_id", "branch", "amount_num", "flag")]))
+
+# 5. The missing-value policy, and what it costs.
+cat("mean, na.rm = TRUE      :", round(mean(parsed$amount_num, na.rm = TRUE), 4), "\n")
+usable &lt;- parsed |&gt; filter(!is.na(amount_num), amount_num &gt; 0)
+cat("mean, valid rows only   :", round(mean(usable$amount_num), 4), "\n")
+cat("rows dropped and why    :", nrow(parsed) - nrow(usable), "(1 unparseable, 1 negative)\n")</code></pre>
+<pre class="expected-output">rows in: 7 
+duplicated rows: 1 
+rows after distinct(): 6 
+parsed amounts: 1200.5 980 1300 1100 NA -45 
+failed to parse: 1 
+branches before: North south South 
+branches after : North South 
+  order_id branch amount_num     flag
+1      101  North     1200.5       ok
+2      102  South      980.0       ok
+3      103  North     1300.0       ok
+4      104  South     1100.0       ok
+5      105  North         NA  missing
+6      106  South      -45.0 negative
+mean, na.rm = TRUE      : 907.1 
+mean, valid rows only   : 1145.125 
+rows dropped and why    : 2 (1 unparseable, 1 negative)</pre>
+<p><strong>Duplicates.</strong> <code>sum(duplicated(messy))</code> counts before <code>distinct()</code> removes, so the report can say &quot;one exact duplicate removed&quot; rather than nothing at all. Exact duplicates usually come from a repeated export or a double-appended file; near-duplicates (same order, different timestamp) are a harder problem and need a decision, which is why the count belongs in the write-up.</p>
+<p><strong>Text that should be numeric.</strong> <code>parse_number()</code> strips the thousands comma and returns a double, giving <code>1200.5 980 1300 1100 NA -45</code>. The <code>n/a</code> becomes <code>NA</code> with a warning &mdash; one failure, counted and reported. Compare this with silently coercing: had the column been left as text, every downstream numeric operation would have failed or returned <code>NA</code>.</p>
+<p><strong>Category labels.</strong> Before cleaning there are three branch labels &mdash; <code>North</code>, <code>south</code>, <code>South</code> &mdash; because capitalisation differs in one row. Lower-casing, trimming and re-capitalising collapses them to two. This is the same defect as the trailing space in worked example 1 and it has the same symptom: a group that should not exist.</p>
+<p><strong>Flag, do not delete.</strong> The negative amount is marked <code>negative</code> in a <code>flag</code> column rather than removed. A negative order value may be a refund (legitimate, and interesting), a data-entry error, or a sign convention nobody documented. Deleting it destroys the evidence needed to find out which; flagging it lets the analysis exclude it while the report still says how many were excluded and why. Note the <code>missing = &quot;missing&quot;</code> argument to <code>if_else()</code>: without it the unparseable row's flag would itself be <code>NA</code>, and the flag column would inherit the very problem it exists to record.</p>
+<p><strong>What the policy costs.</strong> Two means are printed. With <code>na.rm = TRUE</code> alone the answer is \(4535.5/5=907.1\) &mdash; the negative row is still included, dragging it down. Restricting to rows that are both present and positive gives \(4580.5/4=1145.125\). Neither is &quot;the&quot; mean: they answer different questions, and the difference of \(238.025\) is entirely a consequence of a judgement about one row. That is why the rule stated in <a href="lesson-01-r-rstudio-and-vectors.html">lesson 1</a> matters &mdash; the denominator and the exclusion rule go in the report, next to the number.</p>
+
+<h2>Worked example 3 &mdash; the verbs, and a ratio that is not what it looks like</h2>
+<p><span class="badge">Classification: official EFDS topic</span> Two stores, four months, revenue and units. The pipeline builds a price column, restricts to months 2&ndash;4, and summarises by store &mdash; then asks a question whose obvious answer is wrong.</p>
+<pre><code class="language-r">library(dplyr)
+
+sales &lt;- data.frame(
+  store   = rep(c("North", "South"), each = 4),
+  month   = rep(1:4, times = 2),
+  revenue = c(12.4, 15.1, 11.7, 14.2, 9.8, 10.4, 12.9, 11.1),   # GBP 000s
+  units   = c(310, 360, 300, 340, 280, 290, 330, 300)
+)
+
+# The five verbs, chained left to right with the native pipe.
+summary_tbl &lt;- sales |&gt;
+  mutate(price = 1000 * revenue / units) |&gt;
+  filter(month &gt;= 2) |&gt;
+  group_by(store) |&gt;
+  summarise(months        = n(),
+            total_revenue = sum(revenue),
+            mean_revenue  = mean(revenue),
+            mean_price    = mean(price),
+            .groups       = "drop") |&gt;
+  arrange(desc(total_revenue))
+print(as.data.frame(summary_tbl))
+
+# Grouped mutate: a share of each store's own total, not of the grand total.
+shares &lt;- sales |&gt;
+  group_by(store) |&gt;
+  mutate(share_of_store = revenue / sum(revenue)) |&gt;
+  ungroup()
+cat("shares sum to 1 within each store:",
+    all.equal(as.numeric(tapply(shares$share_of_store, shares$store, sum)), c(1, 1)), "\n")
+
+# The grand totals, for the arithmetic check in the prose.
+cat("overall mean revenue :", mean(sales$revenue), "\n")
+cat("unweighted mean of store means:",
+    mean(as.numeric(tapply(sales$revenue, sales$store, mean))), "\n")
+cat("weighted by units, mean price:",
+    round(1000 * sum(sales$revenue) / sum(sales$units), 6), "\n")
+cat("unweighted mean of row prices:",
+    round(mean(1000 * sales$revenue / sales$units), 6), "\n")</code></pre>
+<pre class="expected-output">  store months total_revenue mean_revenue mean_price
+1 North      3          41.0     13.66667   40.90305
+2 South      3          34.4     11.46667   37.31766
+shares sum to 1 within each store: TRUE 
+overall mean revenue : 12.2 
+unweighted mean of store means: 12.2 
+weighted by units, mean price: 38.88446 
+unweighted mean of row prices: 38.70777 </pre>
+<p><strong>Check the summary by hand.</strong> North's months 2&ndash;4 are \(15.1+11.7+14.2=41.0\), so the mean is \(41.0/3=13.666667\); South's are \(10.4+12.9+11.1=34.4\), mean \(34.4/3=11.466667\). The pipeline reproduces both, and <code>arrange(desc(total_revenue))</code> puts North first. Every summarised number in a report should be checkable like this on a small case; if you cannot reproduce a pipeline's output by hand on four numbers, you do not yet know what the pipeline does.</p>
+<p><strong>Grouped <code>mutate</code> against grouped <code>summarise</code>.</strong> The <code>share_of_store</code> column divides each month's revenue by <em>its own store's</em> total, not by the grand total, because the <code>mutate</code> happens inside <code>group_by</code>. The check that the shares sum to one within each store returns <code>TRUE</code>. Getting this wrong &mdash; computing a share against the grand total when the question asked about the store &mdash; is a classic silent error, and it is why <code>ungroup()</code> should follow every grouped operation whose grouping is no longer wanted.</p>
+<div class="box trap">
+<p><strong>Ratio of means, or mean of ratios?</strong> Two defensible-looking calculations of &quot;the average price per unit&quot; give different answers:</p>
+$$\underbrace{\frac{\sum_i \text{revenue}_i}{\sum_i \text{units}_i}=\frac{97{,}600}{2{,}510}=38.884462}_{\text{ratio of means}},\qquad \underbrace{\frac{1}{n}\sum_i\frac{\text{revenue}_i}{\text{units}_i}=38.707766}_{\text{mean of ratios}}.$$
+<p>They differ by \(0.176696\) here, and they differ in general whenever the denominators vary, because \(E[X/Y]\ne E[X]/E[Y]\). The first answers &quot;what did a unit sell for, across the business?&quot; &mdash; it weights each month by how many units it actually sold. The second answers &quot;what was the average of the monthly prices?&quot; &mdash; it gives a slow month the same weight as a busy one. Neither is wrong; quoting one while meaning the other is. The same trap governs average yields, average growth rates and average per-capita figures, and it is the arithmetic behind the aggregation warning on the <a href="../introduction-to-data-science.html">module hub</a>.</p>
+</div>
+
+<h2>Worked example 4 &mdash; making a wide table tidy, and putting it back</h2>
+<p><span class="badge">Classification: official EFDS topic</span> Three countries, three years of GDP, laid out with one column per year. The figures below are <em>illustrative</em> &mdash; roughly the right order of magnitude in US$ billions, but invented for the example, not taken from a source.</p>
+<pre><code class="language-r">library(tidyr)
+library(dplyr)
+
+# Wide: year is a variable hiding in the column NAMES, so this is not tidy.
+wide &lt;- data.frame(
+  country  = c("France", "Japan", "Kenya"),
+  gdp_2021 = c(2966, 5006, 110),
+  gdp_2022 = c(2779, 4256, 113),
+  gdp_2023 = c(3031, 4213, 108)
+)
+cat("wide: ", nrow(wide), "rows x", ncol(wide), "columns\n")
+
+long &lt;- wide |&gt;
+  pivot_longer(cols = starts_with("gdp_"),
+               names_to = "year", names_prefix = "gdp_",
+               values_to = "gdp") |&gt;
+  mutate(year = as.integer(year))
+cat("long: ", nrow(long), "rows x", ncol(long), "columns\n")
+print(as.data.frame(head(long, 4)))
+
+# In the tidy shape, questions become one verb each.
+cat("mean GDP by year:", round(tapply(long$gdp, long$year, mean), 4), "\n")
+cat("France 2022 only :", long$gdp[long$country == "France" &amp; long$year == 2022], "\n")
+
+growth &lt;- long |&gt;
+  arrange(country, year) |&gt;
+  group_by(country) |&gt;
+  mutate(growth = gdp / lag(gdp) - 1) |&gt;
+  ungroup()
+print(as.data.frame(growth[!is.na(growth$growth), ]))
+
+# pivot_wider is the exact inverse.
+back &lt;- long |&gt;
+  mutate(year = paste0("gdp_", year)) |&gt;
+  pivot_wider(names_from = year, values_from = gdp)
+cat("round trip recovers the original:", isTRUE(all.equal(as.data.frame(back), wide)), "\n")</code></pre>
+<pre class="expected-output">wide:  3 rows x 4 columns
+long:  9 rows x 3 columns
+  country year  gdp
+1  France 2021 2966
+2  France 2022 2779
+3  France 2023 3031
+4   Japan 2021 5006
+mean GDP by year: 2694 2382.667 2450.667 
+France 2022 only : 2779 
+  country year  gdp      growth
+1  France 2022 2779 -0.06304788
+2  France 2023 3031  0.09068010
+3   Japan 2022 4256 -0.14982022
+4   Japan 2023 4213 -0.01010338
+5   Kenya 2022  113  0.02727273
+6   Kenya 2023  108 -0.04424779
+round trip recovers the original: TRUE </pre>
+<p><strong>The shape change.</strong> Three rows by four columns becomes nine rows by three: \(n=3\) countries times \(k=3\) year-columns gives \(nk=9\) rows, plus the identifier column that was not pivoted. <code>names_prefix = &quot;gdp_&quot;</code> strips the prefix so the new <code>year</code> column holds <code>2021</code> rather than <code>gdp_2021</code>, and <code>as.integer()</code> then makes it a number, so it sorts and subtracts correctly &mdash; a year stored as text sorts fine by accident and fails the moment a comparison is needed.</p>
+<p><strong>Why it was worth doing.</strong> In the long shape, &quot;mean GDP by year&quot; is one grouped summary and returns \(2694\), \(2382.666667\) and \(2450.666667\); &quot;France in 2022&quot; is one filter and returns \(2779\). In the wide shape neither is a single operation, and both break when a fourth year is added. The growth calculation shows the real prize: <code>group_by(country)</code> then <code>lag(gdp)</code> computes each country's year-on-year growth without a loop and without any risk of comparing France's 2022 with Japan's 2021 &mdash; check France, \(2779/2966-1=-0.063048\), and Kenya, \(113/110-1=0.027273\). The <code>arrange(country, year)</code> before the grouping is not optional: <code>lag</code> means &quot;the previous row&quot;, so it is only the previous <em>year</em> if the rows are in year order.</p>
+<p><strong>The inverse.</strong> <code>pivot_wider</code> reverses the operation, and the code asserts the round trip recovers the original table exactly. Wide layouts are not forbidden &mdash; they are often the right shape for a printed table or a correlation matrix &mdash; the rule is only that the <em>analysis</em> happens in the long shape and the wide shape is produced at the end, for humans.</p>
+
+<h2>Worked example 5 &mdash; joins, and the two ways they lie</h2>
+<p><span class="badge">Classification: official EFDS topic</span> Five orders, three customers. A join can lose rows and it can invent them, and only one of those has an obvious symptom.</p>
+<pre><code class="language-r">library(dplyr)
+
+orders &lt;- data.frame(order_id = 1:5,
+                     cust_id  = c("A", "B", "C", "B", "D"),
+                     amount   = c(120, 80, 45, 200, 65))
+customers &lt;- data.frame(cust_id = c("A", "B", "C"),
+                        region  = c("UK", "UK", "EU"))
+
+cat("orders:", nrow(orders), " customers:", nrow(customers), "\n")
+
+inner &lt;- inner_join(orders, customers, by = "cust_id")
+left  &lt;- left_join(orders,  customers, by = "cust_id")
+cat("inner_join rows:", nrow(inner), " left_join rows:", nrow(left), "\n")
+cat("revenue in orders    :", sum(orders$amount), "\n")
+cat("revenue after inner  :", sum(inner$amount), "\n")
+cat("revenue after left   :", sum(left$amount), "\n")
+cat("unmatched customers  :", left$cust_id[is.na(left$region)], "\n")
+
+# Duplicated keys on the right-hand side multiply rows instead of dropping them.
+dup_customers &lt;- rbind(customers, data.frame(cust_id = "B", region = "UK-north"))
+blown &lt;- left_join(orders, dup_customers, by = "cust_id", relationship = "many-to-many")
+cat("rows after joining a table with a duplicated key:", nrow(blown), "\n")
+cat("revenue after that join:", sum(blown$amount), " (was", sum(orders$amount), ")\n")
+
+# The check that catches both failures in one line.
+cat("row count preserved by left join:", nrow(left) == nrow(orders), "\n")
+cat("row count preserved by the bad join:", nrow(blown) == nrow(orders), "\n")</code></pre>
+<pre class="expected-output">orders: 5  customers: 3 
+inner_join rows: 4  left_join rows: 5 
+revenue in orders    : 510 
+revenue after inner  : 445 
+revenue after left   : 510 
+unmatched customers  : D 
+rows after joining a table with a duplicated key: 7 
+revenue after that join: 790  (was 510 )
+row count preserved by left join: TRUE 
+row count preserved by the bad join: FALSE </pre>
+<p><strong>Failure one: dropped rows.</strong> Customer <code>D</code> placed an order but is missing from the customer table, so <code>inner_join</code> returns four rows instead of five and total revenue falls from \(510\) to \(445\) &mdash; a 12.7% understatement caused entirely by an incomplete lookup table. <code>left_join</code> keeps all five and marks the region <code>NA</code>, which is almost always what you want: the missing region becomes visible as a gap to be investigated rather than a row that never existed. <code>anti_join(orders, customers)</code> lists exactly the unmatched rows and is the first thing to run when the counts disagree.</p>
+<p><strong>Failure two: invented rows.</strong> When the customer table gains a second row for <code>B</code>, the left join returns <em>seven</em> rows from five orders, because each of B's two orders matches two customer records. Revenue rises from \(510\) to \(790\). Nothing is missing, nothing errors, and the table looks entirely normal &mdash; this is the more dangerous of the two failures, and duplicated keys in a lookup table are extremely common in practice (a customer with two addresses, a security with two identifiers, a country appearing under two spellings).</p>
+<p><strong>The check.</strong> One line catches both: after a left join, <code>nrow(result) == nrow(x)</code> must hold. It returns <code>TRUE</code> for the clean join and <code>FALSE</code> for the duplicated-key one. dplyr will also warn about an unexpected many-to-many relationship unless you declare it, as the code does deliberately here to force the failure. In a real script the assertion belongs in the code itself, with <code>stopifnot()</code>, so the pipeline stops rather than reports.</p>
+
+<h2>Assumptions this lesson makes explicit</h2>
+<div class="box def">
+<ul>
+<li><strong>The declared column types are a claim about every future file, not just this one.</strong> That is their value: a file that changes shape now fails at the read step. It is also their cost &mdash; a legitimate change in the source data will break the script until someone updates the contract, which is the correct behaviour but must be expected.</li>
+<li><strong>Using <code>na.rm = TRUE</code> assumes the missing values are ignorable</strong> &mdash; that the rows you did not observe resemble the ones you did. If revenue is missing precisely on the days a branch was shut, that assumption is false and the mean of the observed days answers a different question from the one asked.</li>
+<li><strong>Removing the negative amount assumes it is an error rather than a refund.</strong> The code flags rather than deletes so that the assumption stays reversible; the report must state which reading was adopted.</li>
+<li><strong>A left join assumes the key is unique in the right-hand table.</strong> When it is not, rows multiply. The row-count assertion is what turns that assumption into something checked rather than hoped for.</li>
+<li><strong>The GDP figures in worked example 4 are illustrative and invented.</strong> No source is claimed for them, and no substantive conclusion about any country should be drawn from them.</li>
+</ul>
+</div>
+
+<h2>Interpretation, limitations and failure modes</h2>
+<p>The most important limitation of this material is that none of it can tell you whether a cleaning decision was <em>right</em>. R will happily drop the negative order, impute the missing revenue, or keep both; the code records the choice but cannot justify it. That justification is a matter of knowing where the data came from, and it is the reason professional pipelines carry a written data dictionary and a documented missing-value policy rather than just a script. When you cannot find out why a value is missing, the honest report says so and shows the answer under both treatments &mdash; here, \(907.1\) and \(1145.125\) &mdash; rather than picking one and hoping.</p>
+<p>Three failure modes recur. <em>Silent type coercion</em>: one bad cell makes an entire column text, and every statistic downstream returns <code>NA</code> or fails; the fix is to declare types at import. <em>Phantom categories</em>: whitespace and capitalisation split one group into several, inflating group counts and adding empty bars to charts; the fix is to normalise and inspect <code>unique()</code> immediately. <em>Join drift</em>: rows lost to an incomplete lookup or gained from a duplicated key, changing every total in the report; the fix is the row-count assertion. All three share a shape &mdash; they change the data without changing its appearance &mdash; which is why the counting habit, rather than any particular verb, is the transferable skill in this lesson.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<ul>
+<li><strong>Letting the reader guess column types</strong> (<em>conditions-ignored</em>): one <code>n/a</code> turns a numeric column into text and the mean into <code>NA</code>. Declare <code>col_types</code> and <code>na</code> at the point of import.</li>
+<li><strong>Editing the raw file to fix a problem</strong> (<em>data-leakage</em>): raw data is read-only. Every repair lives in code, or the analysis cannot be re-run and the correction cannot be reviewed.</li>
+<li><strong>Dropping rows without counting them</strong> (<em>conditions-ignored</em>): a filter that removes 40% of the data is a finding, not a step. Count before and after, and put both numbers in the report.</li>
+<li><strong>Reaching for <code>na.rm = TRUE</code> reflexively</strong> (<em>conditions-ignored</em>): it changes the question being answered. Establish why the value is missing first; state the denominator afterwards.</li>
+<li><strong>Confusing <code>filter</code> with <code>select</code></strong> (<em>notation-misread</em>): rows against columns &mdash; and remember from <a href="lesson-03-control-flow-functions-and-debugging.html">lesson 3</a> that <code>filter</code> means something else entirely until dplyr is attached.</li>
+<li><strong>Leaving a data frame grouped</strong> (<em>code-syntax</em>): a lingering <code>group_by</code> makes later <code>mutate</code> calls operate within groups you had forgotten about. <code>ungroup()</code> or <code>.groups = &quot;drop&quot;</code>.</li>
+<li><strong>Averaging ratios when the question asks for a ratio of totals</strong> (<em>units-scaling</em>): \(38.707766\) against \(38.884462\) here, and the gap grows with the spread of the denominators.</li>
+<li><strong>Joining without checking row counts</strong> (<em>conditions-ignored</em>): an inner join loses unmatched rows; a duplicated key multiplies them. Assert <code>nrow()</code> after every join.</li>
+<li><strong>Using <code>lag()</code> without sorting first</strong> (<em>notation-misread</em>): <code>lag</code> means the previous row, which is the previous period only if the rows are ordered by period within group.</li>
+</ul>
+</div>
+
+<h2>Practice</h2>
+<ol>
+<li>A CSV column <code>revenue</code> contains <code>1200.50</code>, <code>980.00</code>, <code>n/a</code>, <code>1100.00</code>, <code>1300.00</code>, <code>1250.00</code>. State the type readr will guess and the value of <code>mean(as.numeric(revenue))</code>. Then give the <code>read_csv</code> call that reads it correctly, the resulting mean to four decimal places, and the (wrong) figure you would get by treating the missing value as zero.</li>
+<li>Eight store-months have revenues (&pound;000s) \(12.4, 15.1, 11.7, 14.2, 9.8, 10.4, 12.9, 11.1\) and unit sales \(310, 360, 300, 340, 280, 290, 330, 300\). Compute the ratio of totals and the mean of the monthly ratios, both in pounds per unit to six decimal places, and say in one sentence which one belongs in a sentence beginning &quot;a unit sold for on average&hellip;&quot;.</li>
+<li>A table has columns <code>country</code>, <code>gdp_2021</code>, <code>gdp_2022</code>, <code>gdp_2023</code> and 3 rows. Give the dimensions after <code>pivot_longer()</code> on the three GDP columns, name the tidy-data rule the original violated, and explain why the year column should be converted to an integer.</li>
+<li>An orders table has 5 rows totalling &pound;510; the customer lookup has 3 rows, one key of which is duplicated. Give the row count and revenue total after an <code>inner_join</code> that ignores the duplicate, and after a <code>left_join</code> against the full lookup. State the single assertion that catches both problems.</li>
+</ol>
+<details class="solution"><summary>Solution 1</summary>
+<p>readr guesses <code>character</code>, because <code>n/a</code> is not one of its default missing-value strings and a column containing it cannot be numeric. <code>as.numeric()</code> on that column then returns <code>NA</code> for the offending cell with the warning <em>&quot;NAs introduced by coercion&quot;</em>, and <code>mean()</code> of the result is <code>NA</code>. The correct call declares both the codes and the type:</p>
+<p><code>read_csv(path, na = c(&quot;&quot;, &quot;NA&quot;, &quot;n/a&quot;), col_types = cols(revenue = col_double()))</code></p>
+<p>The five observed values sum to \(1200.50+980.00+1100.00+1300.00+1250.00=5830.5\), so the mean with <code>na.rm = TRUE</code> is \(5830.5/5=1166.1000\). Treating the missing value as zero would give \(5830.5/6=971.7500\) &mdash; a 16.7% understatement, and the reason <code>NA</code> and <code>0</code> must never be conflated: zero is a measurement, missing is the absence of one. Both figures verified in R.</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<p>Total revenue is \(97.6\) thousand pounds, i.e. &pound;97,600; total units are \(2{,}510\). The ratio of totals is \(97{,}600/2{,}510=38.884462\) pounds per unit. The eight monthly ratios average \(38.707766\) pounds. The first belongs in the sentence: &quot;a unit sold for on average &pound;38.88&quot; is a statement about units, so each month must count in proportion to the units it sold, which is exactly what dividing the totals does. The mean of ratios weights a 280-unit month equally with a 360-unit month and answers the different question &quot;what was the average monthly price?&quot;. The gap here is \(0.176696\); it vanishes only when all denominators are equal. Verified in R.</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<p>Pivoting three value columns for three countries gives \(3\times3=9\) rows and 3 columns (<code>country</code>, <code>year</code>, <code>gdp</code>): the identifier column survives, the three value columns collapse into a name column and a value column. The original violates rule (i), that every variable is a column &mdash; <em>year</em> is a variable of the observations but lives in the column names, so each row of the wide table holds three observations rather than one. The year should be an integer because as text it sorts by string order (which is accidentally right for four-digit years and wrong the moment a different label appears), cannot be subtracted to give a gap in years, and cannot be compared with <code>&lt;</code> in a filter without silently comparing character codes. Verified in R: the long table is 9 by 3, and the round trip through <code>pivot_wider</code> reproduces the original exactly.</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p>The inner join against the three-row lookup drops the one order whose customer is absent: 4 rows, total &pound;445 &mdash; &pound;65 of real revenue has left the analysis with no error message. The left join against the lookup <em>including</em> the duplicated key returns 7 rows and a total of &pound;790, because the customer with two lookup rows had two orders and each was matched twice; \(510+80+200=790\). The assertion that catches both is a row-count check on the left join, <code>stopifnot(nrow(joined) == nrow(orders))</code>: it fails at 4 (rows lost) and at 7 (rows invented), and it costs one line. Supplement it with <code>anti_join(orders, customers, by = &quot;cust_id&quot;)</code> to see which keys failed to match. All figures verified in R.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y1-introduction-to-data-science" data-subject="data-science">
+<script type="application/json">
+{
+  "id": "y1-introduction-to-data-science-l04-quiz",
+  "title": "Confidence check: importing, cleaning, wrangling and joining",
+  "questions": [
+    { "type": "mc",
+      "q": "A CSV revenue column contains five numbers and one cell reading <code>n/a</code>. With no arguments beyond the path, what type does <code>read_csv</code> give the column, and what does <code>mean()</code> of it return?",
+      "choices": ["numeric, and the mean of the five observed values",
+                  "numeric with one NA, and NA unless na.rm = TRUE is set",
+                  "character, and mean() returns NA with a warning because the column is text",
+                  "factor, and mean() raises an error about an unordered factor"],
+      "answer": 2,
+      "patterns": ["conditions-ignored", "conditions-ignored", null, "notation-misread"],
+      "explain": "\"n/a\" is not one of readr's default missing-value strings, so the column contains a value that cannot be a number and the whole column is read as character. mean() of a character vector returns NA with the warning 'argument is not numeric or logical'. The fix is to declare the contract at import: na = c(\"\", \"NA\", \"n/a\") together with col_types = cols(revenue = col_double()), after which the column is numeric with exactly one NA. Option 2 describes what you get AFTER declaring the codes, not before; readr does not create factors by default." },
+    { "type": "numeric",
+      "q": "Eight store-months have total revenue £97,600 and total unit sales 2,510. Compute the average revenue per unit in pounds, to six decimal places.",
+      "answer": 38.884462, "tolerance": 0.0005,
+      "pattern": "units-scaling",
+      "explain": "The question asks what a unit sold for, so each month must count in proportion to the units it sold: 97600 / 2510 = 38.884462. Averaging the eight monthly ratios instead gives 38.707766, which weights a slow month equally with a busy one and answers a different question. The two agree only when every denominator is the same, because E[X/Y] is not E[X]/E[Y] in general. Verified in R." },
+    { "type": "mc",
+      "q": "In a pipeline, \\(\\texttt{group\\_by(store)}\\) is followed by \\(\\texttt{mutate(share = revenue / sum(revenue))}\\). What does \\(\\texttt{share}\\) contain?",
+      "choices": ["Each row's share of its own store's total, and the shares sum to 1 within each store",
+                  "Each row's share of the grand total across all stores",
+                  "One row per store, since mutate after group_by collapses groups",
+                  "NA, because sum() cannot be used inside mutate"],
+      "answer": 0,
+      "patterns": [null, "conditions-ignored", "notation-misread", "code-syntax"],
+      "explain": "Inside a grouping, sum(revenue) is the sum within the current group, so the division is against the store's own total and the shares sum to 1 per store. summarise collapses groups to one row each; mutate keeps every row and computes within groups — that is the distinction. To divide by the grand total you must ungroup() first, and forgetting to do so is one of the most common silent errors in dplyr code. Aggregate functions are entirely legal inside mutate; that is precisely what makes grouped mutate useful." },
+    { "type": "numeric",
+      "q": "A wide table has 3 country rows and 4 columns: an identifier and three yearly value columns. How many rows does \\(\\texttt{pivot\\_longer()}\\) on the three value columns produce?",
+      "answer": 9, "tolerance": 0.001,
+      "pattern": "notation-misread",
+      "explain": "Each of the 3 rows becomes one row per pivoted column, so 3 × 3 = 9 rows, in 3 columns: the untouched identifier, a name column holding the year, and a value column holding the GDP. The general rule is that n rows with k pivoted columns become nk rows. Answering 12 counts the original cells including the identifier; answering 3 assumes the pivot leaves the row count alone, which is what pivot_wider does in the other direction." },
+    { "type": "mc",
+      "q": "A left join of a 5-row orders table onto a customer lookup returns 7 rows. What has happened?",
+      "choices": ["Two orders matched no customer, so NA rows were appended",
+                  "The lookup table contains a duplicated key, so the orders matching it were repeated once per match",
+                  "left_join always returns the union of both tables' rows",
+                  "The join key had different types in the two tables, so R padded the result"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "notation-misread", "code-syntax"],
+      "explain": "A left join keeps every row of the left table and adds one output row per match on the right. With a unique key on the right, nrow is preserved exactly; with a duplicated key, a left row matching twice produces two output rows. Unmatched rows do not add rows — they are kept once with NA in the new columns, which is what distinguishes a left join from an inner join. The revenue total rises accordingly, which is why the assertion nrow(result) == nrow(orders) belongs after every left join." },
+    { "type": "mc",
+      "q": "A cleaning script finds one order with a negative amount. What is the professionally correct first response?",
+      "choices": ["Delete the row, since a negative sale is impossible",
+                  "Replace it with the column mean so the row count is preserved",
+                  "Take its absolute value, since the sign is probably a typing error",
+                  "Flag it, count it and find out what it represents — a refund, a sign convention or an error — then state the treatment chosen in the report"],
+      "answer": 3,
+      "patterns": ["conditions-ignored", "data-leakage", "conditions-ignored", null],
+      "explain": "The value may be a genuine refund, a documented sign convention, or an error, and the three call for different treatments. Deleting destroys the evidence needed to tell which; imputing the mean invents data and biases the spread downwards; taking the absolute value assumes a conclusion. Flagging keeps the row, keeps the count, and keeps the decision reversible and visible — and the report then states how many rows were excluded and on what rule. In this lesson's data the choice moves the reported mean from 907.1 to 1145.125, which is exactly why it must be declared rather than made silently." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;My rule for the import and cleaning stage is: declare what I expect, then count what I got. Concretely, I never let the reader guess column types &mdash; I pass <code>col_types</code> and an explicit list of missing-value codes, because one cell reading <code>n/a</code> will otherwise turn a whole numeric column into text and every statistic downstream into <code>NA</code>, silently, at read time. Then the cleaning pass prints its own casualty list: how many exact duplicates were removed, how many values failed to parse, how many categories collapsed after trimming and case-normalising. Anything implausible gets flagged rather than deleted, because a negative order value might be a refund and deleting it destroys the evidence. On the wrangling itself, I work in tidy shape &mdash; one variable per column &mdash; because then a question like year-on-year growth by country is a <code>group_by</code> and a <code>lag</code> rather than a loop, and it keeps working when a year is added. The two things I check every time: after any grouped operation I <code>ungroup()</code>, and after any join I assert that the row count is what I expected, because a join can both drop rows through an incomplete lookup and invent them through a duplicated key, and only the first has an obvious symptom. And I would distinguish a ratio of totals from a mean of ratios out loud, because they answer different questions and only one of them belongs in a sentence about what a unit sold for.&quot;</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://r4ds.hadley.nz/data-transform" target="_blank" rel="noopener">R for Data Science, &quot;Data transformation&quot;</a> &mdash; free online; the six verbs, grouped operations and the pipe, with exercises.</li>
+<li><a href="https://r4ds.hadley.nz/data-tidy" target="_blank" rel="noopener">R for Data Science, &quot;Data tidying&quot;</a> &mdash; the tidy-data rules and both pivots, with the cases that look ambiguous.</li>
+<li><a href="https://r4ds.hadley.nz/joins" target="_blank" rel="noopener">R for Data Science, &quot;Joins&quot;</a> &mdash; the join family, key uniqueness and the row-count consequences set out carefully.</li>
+<li><a href="https://readr.tidyverse.org/articles/readr.html" target="_blank" rel="noopener">readr documentation</a> &mdash; the column-type specification language used in worked example 1.</li>
+<li><a href="https://posit.co/resources/cheatsheets/" target="_blank" rel="noopener">Posit cheatsheets</a> &mdash; the dplyr and tidyr sheets summarise every verb here on two pages.</li>
+</ul>
+
+<h2>Related lessons</h2>
+<ul>
+<li><a href="lesson-03-control-flow-functions-and-debugging.html">Lesson 3</a> &mdash; packages, masking and the debugging method used when an import fails.</li>
+<li><a href="lesson-05-exploratory-analysis-and-visualisation.html">Lesson 5</a> &mdash; what to do with the clean dataset this lesson produces.</li>
+<li><a href="lesson-02-matrices-lists-and-data-frames.html">Lesson 2</a> &mdash; the data frame and the factor trap, both of which appear at import.</li>
+<li><a href="../../year-2/databases-and-cloud-computing.html">Databases and Cloud Computing</a> &mdash; the same joins and group summaries expressed in SQL, at scale.</li>
+<li><a href="../introduction-to-data-science.html">Module hub, mini-lesson 1</a> &mdash; the tidy-data material with the pandas translation of every verb used here.</li>
+</ul>
+
+<h2>Next action</h2>
+<p>Go on to <a href="lesson-05-exploratory-analysis-and-visualisation.html">lesson 5: exploratory analysis and visualisation</a>, which interrogates the cleaned dataset before any model is fitted. Previous lesson: <a href="lesson-03-control-flow-functions-and-debugging.html">control flow, functions and debugging</a>. Then <a href="../../../plan.html">return to your main plan</a> and log the session against the <strong>data science</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y1-introduction-to-data-science-l04">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exploratory analysis and visualisation in R — EFDS Companion</title>
+<meta name="description" content="Fifth lesson of the R strand: robust and non-robust summaries with quartiles and Tukey fences computed in R; Anscombe's quartet executed to show four datasets with the same statistics and different shapes; Pearson against Spearman, and what one point does to a correlation; the grammar of graphics in ggplot2 interrogated numerically; skew, log scales and the arithmetic of a truncated axis. Every example executed with Rscript under R 4.5.2 and the real output shown.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-1/introduction-to-data-science/lesson-05-exploratory-analysis-and-visualisation" data-page-title="EDA and visualisation" data-crumbs="EFDS Year 1|year1.html;Introduction to Data Science|content/year-1/introduction-to-data-science.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+<!-- authored in integration batch, pending independent verification: this page
+     replaces a rejected draft that contained no executable code. Every R block
+     below was executed with Rscript 4.5.2 (ggplot2 4.0.2) and the expected-output
+     blocks are verbatim captured stdout. -->
+
+<h1>Exploratory analysis and visualisation</h1>
+
+<div class="badge-row">
+  <span class="badge core">Classification: official EFDS topic</span>
+  <span class="badge">R strand</span>
+  <span class="badge diff-introductory">Introductory</span>
+  <span class="badge">R 4.5.2</span>
+</div>
+
+<h2>Provenance</h2>
+<div class="box connect">
+<p><strong>Module:</strong> Introduction to Data Science (BUSI40003), Year 1, Autumn. <strong>Official topic slugs served:</strong> <code>exploratory-data-analysis</code> and <code>data-visualisation</code>, carrying Imperial's published learning outcomes &quot;Discover patterns and trends from data&quot; and &quot;Generate insightful visual representations of data&quot; (2025-26 Year 1 Programme Handbook, S3 p.32; recorded on this platform as &quot;detect patterns and trends through exploratory data analysis&quot; and &quot;design and produce informative data visualisations&quot;). The R delivery evidence is set out on <a href="lesson-01-r-rstudio-and-vectors.html">lesson 1</a> and the <a href="../introduction-to-data-science.html">module hub</a>. Charts are described in words and interrogated numerically rather than shown as images, because every number on this page is executed output; the plotting code is nevertheless run, and one figure is written to a file and deleted, to prove it renders without error.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you should be able to: run the four-question EDA routine on a new dataset and say what each answer rules out; compute quartiles, the interquartile range and Tukey fences in R, and explain why <code>quantile()</code> and <code>boxplot.stats()</code> can disagree; state which summaries are robust and demonstrate the difference on data containing one extreme value; explain, with Anscombe's quartet executed rather than described, why identical summary statistics are compatible with entirely different shapes; distinguish Pearson from Spearman correlation and say what each misses; read a ggplot2 specification as data plus mapping plus layers, and interrogate a plot object numerically; and identify the three chart defects that most often mislead a reader, including the arithmetic of a truncated axis.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-04-importing-cleaning-and-reshaping.html">Lesson 4: importing, cleaning and reshaping</a> &mdash; EDA operates on a clean dataset, and several &quot;findings&quot; in a dirty one are import artefacts.</li>
+<li><a href="../../foundation-companion/descriptive-statistics.html">Descriptive statistics companion</a> &mdash; mean, median, variance and correlation as formulae; this lesson uses them and adds robustness and shape.</li>
+<li><a href="../probability-and-statistics.html">Probability and Statistics</a> &mdash; supplies the inferential meaning of the summaries computed here; EDA describes a sample, inference generalises from it.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y1-introduction-to-data-science-l05"></div>
+
+<h2>Why this matters</h2>
+<p>Exploratory data analysis is the stage where you find out what you are actually holding, and it is the cheapest insurance available against an expensive mistake later. A model fitted to data you have not looked at will happily estimate parameters for a relationship that does not exist, for a period that contains a regime change, or for a variable whose apparent trend is one mis-keyed observation. Every one of those failures is visible in a plot and invisible in a table of coefficients.</p>
+<p>The discipline has a second purpose that matters for the assessed coursework: it produces the evidence for the story. A headline chart that a reader understands in five seconds is worth more than three pages of summary statistics, and choosing it well is a skill with rules rather than a matter of taste. The rules that follow are the ones that survive contact with a sceptical audience: show the distribution before the summary, never truncate an axis on a bar chart, plot before you correlate, and say what the picture cannot show.</p>
+
+<h2>Intuition: four questions, in order</h2>
+<p>EDA is structured curiosity, and the structure is worth having because curiosity alone tends to stop at the first interesting thing. Four questions, asked of every new dataset in this order:</p>
+<ol>
+<li><strong>What is one variable like?</strong> Where is it centred, how spread out is it, is it symmetric, are there values that do not belong? A histogram and five numbers answer this.</li>
+<li><strong>What moves with what?</strong> Scatter plots for pairs of numeric variables, grouped summaries for numeric-by-categorical. Correlation coefficients come <em>after</em> the scatter, never instead of it.</li>
+<li><strong>What is anomalous?</strong> Impossible values, repeated values, gaps, values that sit far from everything else. Each needs a decision and each decision goes in the report.</li>
+<li><strong>What is missing, and is the missingness itself a pattern?</strong> Missing at random is an assumption; missing on exactly the days a branch was closed is a finding.</li>
+</ol>
+<p>Behind all four sits one warning, which the whole of worked example 2 exists to make concrete: <strong>summary statistics do not determine shape</strong>. Four datasets can share a mean, a standard deviation, a correlation and a fitted regression line to two decimal places and look nothing like each other. This is not a curiosity; it is the reason the module insists you plot.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>Location.</strong> The mean \(\bar{x}=\frac1n\sum_i x_i\) uses every value; the median is the middle of the sorted values (the average of the two middle values when \(n\) is even). The mean is <em>not robust</em> &mdash; moving one observation moves it without limit &mdash; while the median moves by at most one order statistic.</p>
+<p><strong>Spread.</strong> The sample standard deviation \(s=\sqrt{\frac{1}{n-1}\sum_i(x_i-\bar{x})^2}\) is in the data's own units and is not robust. The interquartile range \(\mathrm{IQR}=Q_3-Q_1\) is robust, and is the spread measure a boxplot draws.</p>
+<p><strong>Quantiles.</strong> There is no single definition. R's <code>quantile()</code> defaults to type 7: with \(h=(n-1)p+1\), the answer interpolates between the \(\lfloor h\rfloor\)th and \(\lceil h\rceil\)th sorted values. <code>boxplot.stats()</code> instead uses Tukey's <em>hinges</em>, which are the medians of the lower and upper halves. On small samples the two disagree, which is not an error in either &mdash; it is a reminder to say which definition a reported quartile used.</p>
+<p><strong>Tukey fences.</strong> \(Q_1-1.5\,\mathrm{IQR}\) and \(Q_3+1.5\,\mathrm{IQR}\). A point outside them is <em>flagged for inspection</em>, not declared wrong: the factor 1.5 is a convention, and for a normal sample roughly 0.7% of observations fall outside the fences by chance alone.</p>
+<p><strong>Skewness.</strong> \(g_1=m_3/m_2^{3/2}\) with \(m_k=\frac1n\sum_i(x_i-\bar{x})^k\). Positive means a long right tail, and then the mean typically exceeds the median.</p>
+<p><strong>Correlation.</strong> Pearson's \(r=\dfrac{\sum_i(x_i-\bar{x})(y_i-\bar{y})}{\sqrt{\sum_i(x_i-\bar{x})^2\sum_i(y_i-\bar{y})^2}}\in[-1,1]\) measures <em>linear</em> association. Spearman's \(\rho\) is Pearson's \(r\) computed on the ranks, so it measures <em>monotone</em> association and is robust to a single extreme value. Neither is evidence of causation.</p>
+<p><strong>The grammar of graphics.</strong> A ggplot2 chart is data, plus an <em>aesthetic mapping</em> from variables to visual channels (<code>x</code>, <code>y</code>, <code>colour</code>, <code>size</code>, <code>shape</code>), plus one or more <em>geoms</em> that draw marks, plus optional statistical transformations, scales, facets and a theme. <code>ggplot(data, aes(...)) + geom_*() + ...</code> builds the object; printing it draws it. Because it is an object, it can be inspected before it is drawn.</p>
+</div>
+
+<h2>Worked example 1 &mdash; one variable, five numbers and a fence</h2>
+<p><span class="badge">Classification: official EFDS topic</span> Eight customers' waiting times at one caf&eacute;, in minutes. The same data appears in this module's Python problem set, so the two strands can be compared directly.</p>
+<pre><code class="language-r"># Eight waiting times at one cafe, in minutes.
+waits &lt;- c(12, 15, 14, 13, 16, 14, 15, 42)
+
+cat("n:", length(waits), " mean:", round(mean(waits), 4),
+    " median:", median(waits), " sd:", round(sd(waits), 4), "\n")
+
+# R's default quartiles (type 7), the IQR and the Tukey fences.
+q   &lt;- unname(quantile(waits, c(0.25, 0.75)))
+iqr &lt;- q[2] - q[1]
+cat("Q1:", q[1], " Q3:", q[2], " IQR:", iqr, "\n")
+cat("fences:", q[1] - 1.5 * iqr, "and", q[2] + 1.5 * iqr, "\n")
+cat("flagged:", waits[waits &lt; q[1] - 1.5 * iqr | waits &gt; q[2] + 1.5 * iqr], "\n")
+
+# boxplot.stats() uses Tukey's hinges -- a DIFFERENT quartile definition.
+cat("hinges:", boxplot.stats(waits)$stats[c(2, 4)], "\n")
+
+# The same summaries with the extreme value excluded.
+usual &lt;- waits[waits != 42]
+cat("without the 42 -- mean:", round(mean(usual), 4),
+    " median:", median(usual), " sd:", round(sd(usual), 4), "\n")</code></pre>
+<pre class="expected-output">n: 8  mean: 17.625  median: 14.5  sd: 9.9274 
+Q1: 13.75  Q3: 15.25  IQR: 1.5 
+fences: 11.5 and 17.5 
+flagged: 42 
+hinges: 13.5 15.5 
+without the 42 -- mean: 14.1429  median: 14  sd: 1.3452 </pre>
+<p><strong>The gap between the mean and the median is the finding.</strong> The mean is \(141/8=17.625\) minutes and the median is \(14.5\). Seven of the eight customers waited between 12 and 16 minutes; the mean describes none of them, because one 42-minute wait carries \(42/141=29.8\%\) of the total by itself. The standard deviation of \(9.9274\) is nearly two-thirds of the mean, which is a second signal that one value dominates. Report the median for a distribution shaped like this, and say why.</p>
+<p><strong>Quartiles, and why two functions disagree.</strong> <code>quantile()</code> gives \(Q_1=13.75\) and \(Q_3=15.25\) using type 7: with \(n=8\) and \(p=0.25\), \(h=(8-1)(0.25)+1=2.75\), so the answer is \(x_{(2)}+0.75(x_{(3)}-x_{(2)})=13+0.75=13.75\). <code>boxplot.stats()</code> reports hinges of \(13.5\) and \(15.5\), because a hinge is the median of a half-sample rather than an interpolated quantile. Both are correct under their own definitions and neither is a bug; the practical rule is that a quartile in a report should say which definition produced it, and that on a sample of eight nobody should lean hard on either.</p>
+<p><strong>The fences.</strong> \(\mathrm{IQR}=15.25-13.75=1.5\), so the fences are \(13.75-2.25=11.5\) and \(15.25+2.25=17.5\). The 42-minute wait lies far outside, and it is the only point that does. What follows is a decision, not a deletion: excluding it moves the mean to \(99/7=14.1429\) and the standard deviation from \(9.9274\) to \(1.3452\), while the median barely moves, from \(14.5\) to \(14\). If the long wait was a card-machine failure it may be the most important observation in the dataset; if it was a mis-keyed 4.2, it is noise. The analysis cannot tell you which, and the report must say which reading was adopted and what the answer looks like under both.</p>
+
+<h2>Worked example 2 &mdash; four datasets, the same statistics, different worlds</h2>
+<p><span class="badge">Classification: official EFDS topic</span> Anscombe's quartet ships with R, so this can be executed rather than asserted. Four \(x\)&ndash;\(y\) pairs, eleven points each.</p>
+<pre><code class="language-r"># Anscombe's quartet ships with R: four x-y pairs, eleven points each.
+data(anscombe)
+
+for (i in 1:4) {
+  x   &lt;- anscombe[[paste0("x", i)]]
+  y   &lt;- anscombe[[paste0("y", i)]]
+  fit &lt;- lm(y ~ x)
+  cat(sprintf("set %d: mean x %.2f  mean y %.2f  r %.4f  intercept %.2f  slope %.4f  R2 %.3f\n",
+              i, mean(x), mean(y), cor(x, y),
+              coef(fit)[1], coef(fit)[2], summary(fit)$r.squared))
+}
+
+# What the identical table conceals, extracted numerically.
+cat("\nset 2, cor(y2, x2^2)     :", round(cor(anscombe$y2, anscombe$x2^2), 3), "\n")
+res3 &lt;- resid(lm(y3 ~ x3, data = anscombe))
+cat("set 3, largest |residual|:", round(max(abs(res3)), 4),
+    " vs sd(y3):", round(sd(anscombe$y3), 4), "\n")
+cat("set 4, distinct x values :", length(unique(anscombe$x4)), "\n")</code></pre>
+<pre class="expected-output">set 1: mean x 9.00  mean y 7.50  r 0.8164  intercept 3.00  slope 0.5001  R2 0.667
+set 2: mean x 9.00  mean y 7.50  r 0.8162  intercept 3.00  slope 0.5000  R2 0.666
+set 3: mean x 9.00  mean y 7.50  r 0.8163  intercept 3.00  slope 0.4997  R2 0.666
+set 4: mean x 9.00  mean y 7.50  r 0.8165  intercept 3.00  slope 0.4999  R2 0.667
+
+set 2, cor(y2, x2^2)     : 0.718 
+set 3, largest |residual|: 3.2411  vs sd(y3): 2.0304 
+set 4, distinct x values : 2 </pre>
+<p><strong>What the output shows.</strong> All four sets share \(\bar{x}=9\), \(\bar{y}=7.50\) and \(r\approx0.816\). Fit a straight line to each and the coefficients agree to two decimal places: intercept \(\approx3.00\), slope \(\approx0.50\), \(R^2\approx0.666\). On any table of summary statistics the four datasets are indistinguishable.</p>
+<p><strong>What the plots would show, and what the extra numbers prove instead.</strong> Set 1 is an ordinary noisy linear relationship. Set 2 is a clean downward-curving parabola &mdash; the code shows its \(y\) correlates \(0.718\) with \(x^2\) &mdash; so a straight line is the wrong model entirely, and the residuals would form an obvious arch. Set 3 is perfectly linear except for one point, whose residual of \(3.2411\) is larger than the whole standard deviation of \(y_3\) (\(2.0304\)); the single outlier drags the fitted slope away from the line the other ten points define. Set 4 has only <strong>two distinct \(x\) values</strong>: ten observations at one \(x\) and a single point far to the right, which alone determines the slope. Delete that one point and the slope is undefined.</p>
+<p><strong>The lesson to take.</strong> Summary statistics compress, and compression discards exactly the information that tells you whether the summary is meaningful. The correct working order is: plot, then summarise, then model &mdash; and when you report a correlation or a slope, know which of Anscombe's four situations your data is in. Modern versions of the demonstration (the &quot;Datasaurus&quot; family) push it further, producing a dinosaur and a star with matching statistics to two decimal places.</p>
+
+<h2>Worked example 3 &mdash; correlation, and the three ways it misleads</h2>
+<p><span class="badge">Classification: official EFDS topic</span> Pearson's \(r\) is the most over-trusted number in a first data-science course. Three demonstrations, each executed, and a fourth trap that no statistic fixes.</p>
+<pre><code class="language-r"># One: r = 0 for a perfectly predictable, non-monotone relationship.
+x &lt;- -2:2
+y &lt;- x^2
+cat("pearson(x, x^2) :", cor(x, y), "\n")
+cat("spearman(x, x^2):", cor(x, y, method = "spearman"), "\n")
+
+# Two: monotone but curved -- Spearman is exactly 1, Pearson is not.
+u &lt;- 1:8
+v &lt;- exp(u / 2)
+cat("\npearson(u, e^(u/2)) :", round(cor(u, v), 4), "\n")
+cat("spearman            :", cor(u, v, method = "spearman"), "\n")
+cat("pearson after log   :", cor(u, log(v)), "\n")
+
+# Three: one far-away point manufactures a correlation.
+x10 &lt;- c(3.1, 4.2, 2.8, 5.0, 3.7, 4.5, 2.2, 3.9, 4.8, 2.6)
+y10 &lt;- c(2.9, 4.1, 3.4, 4.4, 2.7, 4.9, 2.5, 3.1, 3.8, 3.3)
+cat("\nten points, pearson :", round(cor(x10, y10), 4),
+    " spearman:", round(cor(x10, y10, method = "spearman"), 4), "\n")
+x11 &lt;- c(x10, 40)
+y11 &lt;- c(y10, 40)
+cat("plus (40, 40), pearson :", round(cor(x11, y11), 4),
+    " spearman:", round(cor(x11, y11, method = "spearman"), 4), "\n")
+
+# Four: a near-perfect r still says nothing about WHY.
+hours &lt;- c(2, 4, 6, 8, 10)
+marks &lt;- c(52, 58, 63, 70, 74)
+fit &lt;- lm(marks ~ hours)
+cat("\nrevision example: r =", round(cor(hours, marks), 6),
+    " slope =", round(coef(fit)[2], 4),
+    " intercept =", round(coef(fit)[1], 4),
+    " R2 =", round(summary(fit)$r.squared, 6), "\n")</code></pre>
+<pre class="expected-output">pearson(x, x^2) : 0 
+spearman(x, x^2): 0 
+
+pearson(u, e^(u/2)) : 0.9053 
+spearman            : 1 
+pearson after log   : 1 
+
+ten points, pearson : 0.7397  spearman: 0.7455 
+plus (40, 40), pearson : 0.9984  spearman: 0.8091 
+
+revision example: r = 0.997459  slope = 2.8  intercept = 46.6  R2 = 0.994924 </pre>
+<p><strong>One: \(r=0\) does not mean &quot;no relationship&quot;.</strong> With \(x=(-2,-1,0,1,2)\) and \(y=x^2\), \(y\) is a deterministic function of \(x\) &mdash; you can predict it perfectly &mdash; yet Pearson's \(r\) is exactly \(0\). The reason is structural: \(\bar{x}=0\) and the products \((x_i-\bar{x})(y_i-\bar{y})\) cancel in symmetric pairs. Spearman is also \(0\) here, because ranking does not repair a non-monotone shape. Only the scatter plot shows the parabola.</p>
+<p><strong>Two: curvature deflates \(r\) even when prediction is perfect.</strong> For \(v=e^{u/2}\), \(v\) is a strictly increasing function of \(u\), so Spearman is exactly \(1\) &mdash; the ranks match perfectly &mdash; while Pearson is \(0.9053\), because the relationship is not a straight line. Taking logs makes it linear and Pearson becomes \(1\) as well. The practical rule: when the relationship is monotone but curved, either report Spearman or transform the variable, and say which you did.</p>
+<p><strong>Three: one point can manufacture a correlation.</strong> Ten points with a modest association give \(r=0.7397\) (Spearman \(0.7455\) &mdash; the two agree, as they should when nothing extreme is present). Adding a single far-away point at \((40,40)\) raises Pearson to \(0.9984\) &mdash; an apparently near-perfect linear relationship created by one observation. Spearman moves only to \(0.8091\), because it cares only that the point is <em>last</em>, not how far away it is. That contrast is the practical reason to compute both: a large gap between Pearson and Spearman is a reliable signal that something extreme is doing the work.</p>
+<p><strong>The fourth trap has no statistical fix.</strong> The revision-hours example gives \(r=0.997459\) and a least-squares slope of \(2.8\) marks per hour, with intercept \(46.6\) and \(R^2=0.994924\) &mdash; the same figures the <a href="../introduction-to-data-science.html">module hub</a> derives by hand. None of that establishes that revision <em>causes</em> the marks: stronger students may both revise more and score higher, and no amount of extra data removes the confounder. That is the problem <a href="../../year-2/econometrics-1.html">Econometrics 1</a> exists to address, by design rather than by arithmetic.</p>
+
+<h2>Worked example 4 &mdash; a ggplot2 chart, interrogated rather than admired</h2>
+<p><span class="badge">Classification: official EFDS topic</span> A ggplot2 chart is an object, so it can be checked before anyone looks at it. Below, the object's structure and the numbers it will draw are printed; the figure itself is described in words and written to a file to prove the code renders.</p>
+<pre><code class="language-r">library(ggplot2)
+
+sales &lt;- data.frame(
+  store   = rep(c("North", "South"), each = 4),
+  month   = rep(1:4, times = 2),
+  revenue = c(12.4, 15.1, 11.7, 14.2, 9.8, 10.4, 12.9, 11.1)
+)
+
+# Data, then a mapping from variables to visual channels, then layers.
+p &lt;- ggplot(sales, aes(x = month, y = revenue, colour = store)) +
+  geom_line() +
+  geom_point() +
+  labs(x = "Month", y = "Revenue (GBP 000s)", colour = "Store") +
+  theme_minimal()
+
+cat("layers:", length(p$layers), " mapped aesthetics:", names(p$mapping), "\n")
+
+# ggplot_build() resolves the specification into the numbers to be drawn.
+built &lt;- ggplot_build(p)
+cat("rows drawn by the line layer:", nrow(built$data[[1]]), "\n")
+cat("y range to be drawn:", round(built$layout$panel_params[[1]]$y.range, 3), "\n")
+
+# Prove the figure renders: write it to a file, check it, delete it.
+f &lt;- tempfile(fileext = ".png")
+suppressMessages(ggsave(f, p, width = 6, height = 4, dpi = 96))
+cat("figure rendered without error:", file.exists(f) &amp;&amp; file.size(f) &gt; 0, "\n")
+invisible(file.remove(f))
+
+# The histogram bin convention, on worked example 1's waiting times.
+waits &lt;- c(12, 15, 14, 13, 16, 14, 15, 42)
+h  &lt;- ggplot(data.frame(waits = waits), aes(x = waits)) +
+  geom_histogram(binwidth = 5, boundary = 10)
+hb &lt;- ggplot_build(h)$data[[1]]
+cat("bin left edges:", hb$xmin, "\n")
+cat("bin counts    :", hb$count, " (sum", sum(hb$count), ")\n")</code></pre>
+<pre class="expected-output">layers: 2  mapped aesthetics: x y colour 
+rows drawn by the line layer: 8 
+y range to be drawn: 9.535 15.365 
+figure rendered without error: TRUE 
+bin left edges: 10 15 20 25 30 35 40 
+bin counts    : 6 1 0 0 0 0 1  (sum 8 )</pre>
+<p><strong>What the figure looks like.</strong> A small multiple-line chart: month on the horizontal axis (1 to 4), revenue in &pound;000s on the vertical, two coloured lines with points marked &mdash; North running from 12.4 up to 15.1, dipping to 11.7 and recovering to 14.2; South lower throughout, rising from 9.8 to a peak of 12.9 in month 3 before falling to 11.1. The legend names the stores, the axes are labelled with units, and the theme is minimal so the data carries the ink.</p>
+<p><strong>What the interrogation adds.</strong> The plot object reports two layers (the line and the points) and three mapped aesthetics (<code>x</code>, <code>y</code>, <code>colour</code>). <code>ggplot_build()</code> resolves the specification into the data that will actually be drawn: eight rows for the first layer &mdash; all eight store-months, so nothing has been silently dropped &mdash; and a \(y\) range of \(9.535\) to \(15.365\), which is the data range \(9.8\) to \(15.1\) padded by ggplot2's default 5% expansion on each side (\(0.05\times5.3=0.265\)). Checking that the row count matches the dataset is worth doing whenever a chart looks thinner than expected; the usual cause is <code>NA</code> values being removed by the geom without comment.</p>
+<p><strong>The histogram, and the bin-edge convention.</strong> With <code>binwidth = 5</code> and <code>boundary = 10</code>, the counts are \(6, 1, 0, 0, 0, 0, 1\) over bins starting at \(10, 15, \dots, 40\), summing to all eight observations. Note which bin holds the two 15-minute waits: geom_histogram's default is <em>right-closed</em>, so a bin covers \((10,15]\) and the 15s fall in the first bin, giving 6 rather than 4. Bin edges and closure conventions change what a histogram appears to say, and they are the first thing to check when a distribution looks surprisingly lumpy. Also change the binwidth and look again: a histogram is a smoothing decision, not a fact about the data.</p>
+<div class="box def">
+<p><strong>Choosing the chart, in one table.</strong></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Question</th><th>Chart</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>How is one numeric variable distributed?</td><td>Histogram, or density; boxplot for comparison across groups</td><td>Shows shape, spread and outliers, which no single number does</td></tr>
+<tr><td>Do two numeric variables move together?</td><td>Scatter plot (add a smooth, not a line, first)</td><td>Reveals curvature and outliers before any coefficient is computed</td></tr>
+<tr><td>How does a quantity differ across categories?</td><td>Bar chart, axis starting at zero</td><td>Bar length encodes magnitude, so the baseline must be zero</td></tr>
+<tr><td>How does a quantity move over time?</td><td>Line chart</td><td>Connection implies ordering and continuity, which time has</td></tr>
+<tr><td>The same relationship across many groups?</td><td>Facets (<code>facet_wrap</code>)</td><td>Small multiples compare shapes without overplotting</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<h2>Worked example 5 &mdash; skew, logs, and an axis that lies</h2>
+<p><span class="badge">Classification: official EFDS topic</span> The seven house prices from the module hub, plus the arithmetic of the commonest chart deception.</p>
+<pre><code class="language-r"># Seven house prices in one postcode, GBP 000s.
+prices &lt;- c(120, 150, 165, 180, 210, 240, 950)
+
+cat("mean:", round(mean(prices), 4), " median:", median(prices),
+    " sd:", round(sd(prices), 4), "\n")
+cat("prices below the mean:", sum(prices &lt; mean(prices)), "of", length(prices), "\n")
+cat("share of the total in the top sale:", round(950 / sum(prices), 4), "\n")
+
+# Sample skewness g1 = m3 / m2^(3/2), computed from its definition.
+skewness &lt;- function(x) {
+  m &lt;- mean(x)
+  mean((x - m)^3) / mean((x - m)^2)^1.5
+}
+cat("skewness:", round(skewness(prices), 4), "\n")
+
+# Logs tame a multiplicative scale; the geometric mean is exp(mean(log x)).
+lp &lt;- log(prices)
+cat("skewness after log:", round(skewness(lp), 4), "\n")
+cat("geometric mean:", round(exp(mean(lp)), 4), "\n")
+
+# The truncated-axis arithmetic: 100 vs 110 drawn from a baseline of 90.
+vals &lt;- c(100, 110)
+cat("\ntrue ratio of the values      :", vals[2] / vals[1], "\n")
+cat("drawn bar ratio, baseline 90  :", (vals[2] - 90) / (vals[1] - 90), "\n")</code></pre>
+<pre class="expected-output">mean: 287.8571  median: 180  sd: 294.5881 
+prices below the mean: 6 of 7 
+share of the total in the top sale: 0.4715 
+skewness: 1.9665 
+skewness after log: 1.5864 
+geometric mean: 220.8138 
+
+true ratio of the values      : 1.1 
+drawn bar ratio, baseline 90  : 2 </pre>
+<p><strong>Skew, measured.</strong> The mean is \(287.8571\) and the median \(180\); the sample skewness is \(1.9665\), strongly positive, and the code confirms that the mean exceeds six of the seven prices &mdash; every one of the ordinary houses. That is the signature of a right-skewed distribution and it is why prices, incomes, firm sizes and trading volumes are reported as medians. Note also \(s=294.5881\), larger than the mean itself &mdash; a quick red flag worth internalising &mdash; and that the single top sale carries \(47.15\%\) of the total.</p>
+<p><strong>What logs do.</strong> On the log scale the skewness falls from \(1.9665\) to \(1.5864\) and the distribution becomes far more manageable. The geometric mean, \(\exp(\overline{\log x})=220.8138\), sits between the median and the arithmetic mean, as it must: it is the mean of a multiplicative process rather than an additive one, which is what price data usually is. A log axis is the visual version of the same move, and it turns a proportional relationship into a straight line &mdash; the reason the classic life-expectancy-against-income chart is always drawn with income on a log scale.</p>
+<div class="box trap">
+<p><strong>The three defects that mislead most often.</strong></p>
+<ul>
+<li><strong>A truncated axis on a bar chart.</strong> Two values of 100 and 110 differ by 10%. Drawn from a zero baseline the bars have heights in the ratio \(1.1\); drawn from a baseline of 90 the ratio becomes \((110-90)/(100-90)=2\), exactly as the executed output shows. The chart says &quot;twice as much&quot; while the data says &quot;10% more&quot;. Bar length encodes magnitude, so a bar chart's axis must start at zero. A <em>line</em> chart may be truncated, because position, not length, is doing the encoding &mdash; but say so.</li>
+<li><strong>A pie chart with many slices.</strong> Human judgement of angle is poor and gets worse past about five categories; fourteen slices cannot be ranked by eye. A bar chart sorted by size answers the same question in a glance.</li>
+<li><strong>Dual vertical axes.</strong> Two series on independent scales can be made to appear correlated or uncorrelated at will by choosing the scaling, so the chart encodes the author's choice rather than the data. Use two panels sharing an axis, or index both series to 100 at a common date.</li>
+</ul>
+</div>
+
+<h2>Assumptions this lesson makes explicit</h2>
+<div class="box def">
+<ul>
+<li><strong>Every summary here describes the sample, not the population.</strong> EDA is descriptive: the mean of eight waiting times is a fact about those eight customers. Generalising to &quot;the caf&eacute;'s typical wait&quot; needs the sampling assumptions of <a href="../probability-and-statistics.html">Probability and Statistics</a>, and with \(n=8\) the uncertainty is large.</li>
+<li><strong>Tukey's 1.5 factor is a convention, not a test.</strong> It flags points for inspection. For a normal sample about 0.7% of observations fall outside the fences by chance, so on a large dataset outliers by this rule are expected and are not evidence of error.</li>
+<li><strong>Excluding an observation is a claim that it was generated by a different process.</strong> The caf&eacute; exclusion moves the mean by 3.48 minutes; the report must state the rule and, where the reading is contested, show the answer both ways.</li>
+<li><strong>A histogram's appearance depends on the binwidth and the bin boundaries</strong>, both of which are choices. Vary them before drawing a conclusion about shape.</li>
+<li><strong>Correlation coefficients assume the pairing is meaningful.</strong> Aligning two series on the wrong index &mdash; a common consequence of the join errors in <a href="lesson-04-importing-cleaning-and-reshaping.html">lesson 4</a> &mdash; produces a perfectly computable number about nothing at all.</li>
+</ul>
+</div>
+
+<h2>Interpretation, limitations and failure modes</h2>
+<p>The central limitation of EDA is that it generates hypotheses and cannot test the ones it generated. If you look at forty scatter plots and report the most striking, the apparent finding has been selected precisely for being extreme, and any p-value later attached to it is meaningless &mdash; the multiple-comparisons problem, arrived at informally. The professional response is not to stop exploring but to be explicit about what was exploratory and what was pre-specified, and to hold back data or a period for confirmation where the stakes justify it. That distinction is what <a href="../../year-2/machine-learning.html">Machine Learning</a> formalises as the train/test split.</p>
+<p>Three failure modes recur. <em>Quoting a mean for a skewed variable</em> &mdash; \(287.9\) describes no house in the sample &mdash; is the most common; check the skew and the mean-median gap before choosing. <em>Reporting a correlation without a scatter plot</em> hides curvature (\(r=0\) for a perfect parabola) and hides leverage (one point taking \(r\) from \(0.7397\) to \(0.9984\)); the Pearson-Spearman gap is a useful automatic alarm. And <em>letting the chart do the arguing</em> &mdash; a truncated bar axis doubling an apparent difference &mdash; is the one that damages credibility most, because a reader who catches it stops trusting the rest of the analysis. All three are avoided by the same habit: look at the distribution, state the choice, and let the reader see what you saw.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<ul>
+<li><strong>Summarising before plotting</strong> (<em>conditions-ignored</em>): Anscombe's four datasets share every statistic in the table and share nothing else. Plot first, always.</li>
+<li><strong>Reporting the mean of a skewed variable</strong> (<em>probability-misinterpretation</em>): with skewness \(1.9665\), the mean of \(287.9\) exceeds every ordinary house price. Use the median, and say why.</li>
+<li><strong>Deleting outliers to tidy the picture</strong> (<em>data-leakage</em>): the extreme point may be the finding. Flag, investigate, decide, and report the decision and its effect.</li>
+<li><strong>Reading \(r=0\) as independence</strong> (<em>probability-misinterpretation</em>): Pearson measures linear association only, and it is exactly zero for a perfect U-shape.</li>
+<li><strong>Trusting Pearson when one point is far away</strong> (<em>conditions-ignored</em>): compute Spearman as well; a large gap between them means an extreme value is doing the work.</li>
+<li><strong>Reading correlation as causation</strong> (<em>causal-misinterpretation</em>): \(r=0.997\) between revision and marks is fully compatible with a confounder, and no statistic in this lesson can distinguish them.</li>
+<li><strong>Truncating a bar chart's axis</strong> (<em>units-scaling</em>): a baseline of 90 turns a 10% difference into an apparent doubling. Bars start at zero.</li>
+<li><strong>Choosing a binwidth once and believing it</strong> (<em>conditions-ignored</em>): the bin edges decide which side a boundary value falls on &mdash; here the 15s land in \((10,15]\), making the first count 6 rather than 4.</li>
+<li><strong>Chart junk and unlabelled units</strong> (<em>notation-misread</em>): a reader cannot judge &quot;revenue 12.4&quot; without knowing it is &pound;000s. Every axis gets units; every chart gets a title stating the finding, not the variables.</li>
+</ul>
+</div>
+
+<h2>Practice</h2>
+<ol>
+<li>Waiting times (minutes) are \(12, 15, 14, 13, 16, 14, 15, 42\). Using R's default quantile definition, give \(Q_1\), \(Q_3\), the IQR and both Tukey fences; identify any flagged point; and give the mean and standard deviation with and without it, to four decimal places. State in one sentence what you would do with the flagged point.</li>
+<li>Anscombe's set 4 has \(r=0.8165\) and a fitted slope of \(0.4999\). Explain what is unusual about its \(x\) values and why the reported slope should not be used to predict \(y\) at \(x=10\).</li>
+<li>Ten paired observations have \(r=0.7397\). One further point at \((40,40)\), far from the rest, is added and \(r\) rises to \(0.9984\) while Spearman's \(\rho\) is \(0.8091\). Explain the gap between the two coefficients and say what you would report.</li>
+<li>Seven house prices (&pound;000s) are \(120, 150, 165, 180, 210, 240, 950\). Give the arithmetic mean, the median and the geometric mean to four decimal places, order them, and say which belongs in a sentence beginning &quot;a typical house in this postcode&hellip;&quot;.</li>
+</ol>
+<details class="solution"><summary>Solution 1</summary>
+<p>Sorted: \(12, 13, 14, 14, 15, 15, 16, 42\). With type 7 and \(n=8\): for \(Q_1\), \(h=(8-1)(0.25)+1=2.75\), so \(Q_1=x_{(2)}+0.75\,(x_{(3)}-x_{(2)})=13+0.75(1)=13.75\); for \(Q_3\), \(h=(8-1)(0.75)+1=6.25\), so \(Q_3=x_{(6)}+0.25\,(x_{(7)}-x_{(6)})=15+0.25(1)=15.25\). Hence \(\mathrm{IQR}=1.5\) and the fences are \(13.75-1.5(1.5)=11.5\) and \(15.25+1.5(1.5)=17.5\). Only the 42-minute wait falls outside. With it: mean \(141/8=17.6250\), standard deviation \(9.9274\). Without it: mean \(99/7=14.1429\), standard deviation \(1.3452\); the median moves only from \(14.5\) to \(14\), which is robustness made visible. What to do: investigate rather than delete &mdash; find out whether the 42 was a service failure (in which case it is the most informative observation present) or a mis-keyed 4.2 &mdash; then report the summary with the point excluded <em>and</em> state that one observation was excluded and on what grounds. All figures match worked example 1's executed output. (Note that <code>boxplot.stats()</code> reports hinges of 13.5 and 15.5 instead, because a hinge is not an interpolated quantile; say which definition you used.)</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<p>Set 4 contains only <strong>two distinct \(x\) values</strong> &mdash; the executed output prints exactly that &mdash; ten observations share one \(x\), and a single point sits far to the right. A least-squares line through such a configuration is determined entirely by that one point &mdash; it has complete leverage, and deleting it leaves the slope undefined, because a line cannot be fitted through observations at a single \(x\). The reported slope of \(0.4999\) is therefore not an estimate of a relationship at all; it is a statement about where one observation happens to lie. Predicting \(y\) at \(x=10\) would extrapolate a relationship for which there is no evidence anywhere between the two \(x\) values, and the standard error attached to that slope is a fiction, since it assumes the \(x\) values provide information across a range. The diagnostic that catches this in practice is a leverage or influence measure (Cook's distance), and the simpler one is a scatter plot.</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<p>Pearson's \(r\) uses the actual distances of the points from their means, so a single observation far from the cloud contributes an enormous product \((x_i-\bar{x})(y_i-\bar{y})\) and can dominate both the numerator and the denominator; here it lifts \(r\) from \(0.7397\) to \(0.9984\), which would be reported as a near-perfect linear relationship. Spearman's \(\rho\) is Pearson's \(r\) computed on ranks, and a far-away point has rank 11 whether it is at 40 or at 4,000, so it can raise the coefficient only as much as any last-placed point could: \(0.8091\), barely above the \(0.7455\) it showed before. A large Pearson-Spearman gap is therefore a diagnostic, and the correct response is to look at the scatter plot rather than to pick the coefficient you prefer. What to report: the scatter plot, both coefficients, and a sentence identifying the influential observation &mdash; and, if the point is legitimate, the analysis with and without it. Reporting \(0.9984\) alone would be indefensible, because the strength of the association is an artefact of one observation. All four coefficients are worked example 3's executed output.</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p>The sum is \(2015\), so the arithmetic mean is \(2015/7=287.8571\). The sorted middle value (4th of 7) is the median, \(180.0000\). The geometric mean is \(\exp\!\left(\frac17\sum_i\log x_i\right)=220.8138\). The ordering is median \(&lt;\) geometric mean \(&lt;\) arithmetic mean &mdash; \(180 &lt; 220.8138 &lt; 287.8571\) &mdash; which is the general pattern for right-skewed positive data, with the sample skewness here \(1.9665\). The <strong>median</strong> belongs in the sentence: it is the price a typical buyer actually faces, and it is unmoved by the single &pound;950k sale that carries 47% of the total. The geometric mean is the right choice when the quantity compounds multiplicatively (growth rates, index levels) and is defensible as a summary of prices too, but the median is the one a reader will interpret correctly without explanation. The arithmetic mean describes no house in the sample. All figures match worked example 5's executed output.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y1-introduction-to-data-science" data-subject="data-science">
+<script type="application/json">
+{
+  "id": "y1-introduction-to-data-science-l05-quiz",
+  "title": "Confidence check: exploratory analysis and visualisation",
+  "questions": [
+    { "type": "numeric",
+      "q": "Waiting times (minutes) are 12, 15, 14, 13, 16, 14, 15, 42. Using R's default quantile definition, compute the upper Tukey fence \\(Q_3+1.5\\,\\mathrm{IQR}\\).",
+      "answer": 17.5, "tolerance": 0.001,
+      "pattern": "conditions-ignored",
+      "explain": "Sorted, the values are 12, 13, 14, 14, 15, 15, 16, 42. R's type-7 quantiles give Q1 = 13.75 and Q3 = 15.25, so IQR = 1.5 and the upper fence is 15.25 + 2.25 = 17.5. Only the 42 lies beyond it. Two wrong routes: using boxplot.stats()'s hinges (13.5 and 15.5) gives 18.5, which is defensible only if you say you used hinges; and adding 1.5 standard deviations rather than 1.5 IQRs gives 30.1, a different rule entirely." },
+    { "type": "mc",
+      "q": "Four datasets share \\(\\bar{x}=9\\), \\(\\bar{y}=7.50\\), \\(r=0.816\\) and the same fitted line to two decimal places. What follows?",
+      "choices": ["They must be nearly identical datasets; summary statistics of that precision determine the data",
+                  "Nothing follows about their shapes — one is linear, one is a parabola, one is linear with a single outlier, and one has only two distinct x values",
+                  "The correlation must be spurious in all four, since identical statistics indicate a computational error",
+                  "They differ only in sample size"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "notation-misread", "notation-misread"],
+      "explain": "This is Anscombe's quartet, executed in this lesson: the four sets agree on mean, standard deviation, correlation, slope, intercept and R-squared, and disagree completely on shape. Summary statistics compress, and what they discard — curvature, outliers, leverage — is exactly what tells you whether the summary means anything. All four have n = 11, so sample size is not the difference, and nothing about the agreement indicates an error. The working conclusion is the module's rule: plot, then summarise, then model." },
+    { "type": "mc",
+      "q": "\\(x=(-2,-1,0,1,2)\\) and \\(y=x^2\\). What is Pearson's \\(r\\), and what does it tell you?",
+      "choices": ["Exactly 1, because y is perfectly determined by x",
+                  "About 0.8, because the relationship is strong but not linear",
+                  "Exactly 0, and it tells you only that there is no LINEAR association — y is nonetheless a perfect function of x",
+                  "Undefined, because y has a repeated value"],
+      "answer": 2,
+      "patterns": ["probability-misinterpretation", "notation-misread", null, "code-syntax"],
+      "explain": "With x centred at 0 the cross-products cancel in symmetric pairs, so r is exactly 0 — yet y is predictable from x with no error at all. Pearson measures linear association only. Spearman does not rescue this case either, because ranking cannot make a non-monotone shape monotone; it too is 0, as the executed output shows. The only thing that reveals the parabola is the scatter plot, which is why the module insists a correlation is never reported without one." },
+    { "type": "numeric",
+      "q": "A bar chart shows two values, 100 and 110, with the vertical axis starting at 90 rather than 0. What is the ratio of the drawn bar heights?",
+      "answer": 2, "tolerance": 0.001,
+      "pattern": "units-scaling",
+      "explain": "The drawn heights are 110 − 90 = 20 and 100 − 90 = 10, so the ratio is 2 — the chart shows one bar twice the other while the underlying values differ by 10% (ratio 1.1). Bar length encodes magnitude, so the baseline must be zero or the encoding is broken. A line chart may legitimately be truncated, because position rather than length carries the meaning, but the truncation should be stated." },
+    { "type": "mc",
+      "q": "Adding one far-away point takes Pearson's \\(r\\) from 0.7397 to 0.9984 while Spearman's \\(\\rho\\) reaches only 0.8091. What does the gap indicate, and what should be reported?",
+      "choices": ["Spearman is simply less powerful, so report the Pearson figure",
+                  "That a single extreme observation is driving the Pearson coefficient; report the scatter plot, both coefficients and the analysis with and without that point",
+                  "That the data are non-normal, so no correlation may be reported at all",
+                  "That the added point is certainly an error and should be deleted before reporting"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "conditions-ignored", "data-leakage"],
+      "explain": "Pearson uses distances, so a point far from the cloud contributes a huge cross-product and can dominate the coefficient. Spearman uses ranks, so a distant point is merely 'last' and cannot exert the same leverage — here it moves only from 0.7455 to 0.8091 while Pearson jumps to 0.9984. A large gap between the two is therefore a diagnostic for influence, not a reason to prefer one number. Non-normality does not forbid reporting a correlation, and deleting the point without investigating destroys the evidence needed to decide whether it is an error, a refund, a regime change or the finding itself." },
+    { "type": "mc",
+      "q": "A ggplot2 histogram with \\(\\texttt{binwidth = 5}\\) and \\(\\texttt{boundary = 10}\\) puts a value of exactly 15 in the first bin rather than the second. Why?",
+      "choices": ["Because ggplot2 rounds boundary values down to the nearer bin centre",
+                  "Because binwidth 5 makes the first bin twice as wide as the others",
+                  "Because a boundary value is always assigned to the bin with more observations",
+                  "Because geom_histogram's bins are right-closed by default, so the first bin covers the interval (10, 15] and includes 15"],
+      "answer": 3,
+      "patterns": ["notation-misread", "notation-misread", "conditions-ignored", null],
+      "explain": "Bins have to be half-open or a boundary value would be counted twice, and geom_histogram closes them on the right by default: (10, 15], (15, 20], and so on. In this lesson's data that puts both 15-minute waits in the first bin, giving a count of 6 rather than 4 — a visible difference in the chart caused purely by a convention, and exactly what the executed bin counts 6, 1, 0, 0, 0, 0, 1 show. All bins have the same width; nothing is rounded and nothing depends on bin populations. The habit worth keeping is to redraw a histogram at two or three binwidths before describing its shape." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;My exploratory routine has four questions and a rule. The questions: what is each variable like on its own, what moves with what, what is anomalous, and is the missingness itself a pattern. The rule is that I never report a summary I have not plotted, and the reason is Anscombe's quartet &mdash; four datasets with the same mean, standard deviation, correlation and fitted line, one of which is a parabola and one of which has a single point determining the entire slope. Concretely, for one variable I look at the mean against the median: if they diverge, the distribution is skewed and the median is the honest summary, which is why house prices with a mean of 288 and a median of 180 get reported as 180. For pairs I plot before I correlate, and I compute Pearson and Spearman together, because a big gap between them tells me one extreme point is doing the work &mdash; in an example I use, one added point takes Pearson from 0.74 to 0.998 while Spearman only reaches 0.81. Outliers get flagged and investigated, never deleted to tidy the picture, because the outlier is sometimes the finding. On charts, the things I would not let past a review are a truncated bar axis, which can turn a 10% difference into an apparent doubling, a pie chart with more than about five slices, and dual vertical axes, which let the author choose how correlated two series appear.&quot;</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://r4ds.hadley.nz/EDA" target="_blank" rel="noopener">R for Data Science, &quot;Exploratory data analysis&quot;</a> &mdash; free online; variation, covariation and the treatment of unusual values.</li>
+<li><a href="https://r4ds.hadley.nz/data-visualize" target="_blank" rel="noopener">R for Data Science, &quot;Data visualisation&quot;</a> &mdash; the grammar of graphics from the beginning, with exercises.</li>
+<li><a href="https://ggplot2-book.org/" target="_blank" rel="noopener">ggplot2: Elegant Graphics for Data Analysis</a> &mdash; free full text; the reference for scales, facets and themes.</li>
+<li><a href="https://clauswilke.com/dataviz/" target="_blank" rel="noopener">Fundamentals of Data Visualization</a> &mdash; free online; the standard modern account of which chart to use and which to avoid.</li>
+<li><a href="https://ourworldindata.org/" target="_blank" rel="noopener">Our World in Data</a> &mdash; clean, documented datasets and a large collection of well-designed charts to study and criticise.</li>
+</ul>
+
+<h2>Related lessons</h2>
+<ul>
+<li><a href="lesson-04-importing-cleaning-and-reshaping.html">Lesson 4</a> &mdash; the cleaning that must precede any of this; several &quot;outliers&quot; are import artefacts.</li>
+<li><a href="../introduction-to-data-science.html">Module hub, mini-lesson 3</a> &mdash; the reproducibility, Git and data-storytelling material that follows this lesson in the official topic list; a full R-strand lesson on statistical procedures and reproducible reports has not yet been delivered, and the gap is recorded on the hub roster.</li>
+<li><a href="../../foundation-companion/descriptive-statistics.html">Descriptive statistics companion</a> &mdash; the formulae used throughout, derived rather than applied.</li>
+<li><a href="../../year-2/machine-learning.html">Machine Learning</a> &mdash; where exploring and confirming are separated formally by a train/test split.</li>
+<li><a href="../introduction-to-data-science.html">Module hub, mini-lesson 2</a> &mdash; the same EDA material with the Python translation and a runnable block.</li>
+</ul>
+
+<h2>Next action</h2>
+<p>This is the last delivered lesson of the R strand. The official topics it does not reach &mdash; statistical procedures in R, reproducible reporting with Markdown, Git/GitHub and data storytelling &mdash; are covered in outline by the <a href="../introduction-to-data-science.html">module hub's reproducibility mini-lesson</a>, and the coverage gap is recorded honestly on the hub roster. Previous lesson: <a href="lesson-04-importing-cleaning-and-reshaping.html">importing, cleaning and reshaping</a>. Then <a href="../../../plan.html">return to your main plan</a> and log the session against the <strong>data science</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y1-introduction-to-data-science-l05">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>
