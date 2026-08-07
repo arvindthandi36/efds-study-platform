@@ -145,7 +145,10 @@ Okun 1.6pt over two years. Quiz: 4%; medium-run P=1.
 ### Authored lesson 3 (33/33 design checks pass, run before writing)
 Money market: M=2000×0.2=400; income 2200 with M fixed → i=5.91%; defence M=440. Bond prices:
 96.1538→94.3396 = −1.89%; yield at 96 = 4.1667%. Quantity/Fisher: 6−2.5=3.5% approx v
-1.06/1.025→3.41% exact; i=5.0% approx v 1.015×1.035→5.05% exact. Term structure:
+1.06/1.025→3.41% exact; i=5.0% approx v 1.015×1.035→5.05% exact. [CORRECTED in Phase 6
+verification, 8 Aug 2026: applying the exact Fisher form to the APPROXIMATE inflation was
+internally inconsistent with Practice 2's exact-π convention; the page now prints
+1.015×1.03415→4.97%, the fully exact chain.] Term structure:
 √(1.03×1.05)−1=3.995% v average 4%; implied forward 1.045²/1.03→6.02%. Risk: E[payoff]
 0.9×110+0.1×55=104.50; risk-neutral 100.48; expected return 104.5/95−1=10.00%; premium 6pt;
 promised 15.79%. Practice: 2y bond 90.70→89.00 (−1.88%) v 1y −0.94%; 8/3/2 case π 5% approx v

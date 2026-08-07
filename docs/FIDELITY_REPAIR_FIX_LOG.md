@@ -105,7 +105,64 @@ Stage B fix records.
 - FR-P5-2 · climate hub, Lesson E · missing practice question + verified solution
   added (£31.22/t peatland annuitisation).
 
-## Phase 6 fixes
-Recorded below as they are applied, one entry per confirmed defect, after independent
-reproduction. See docs/FIDELITY_REPAIR_VERIFICATION_REPORT.md for the verification
-evidence.
+## Phase 6 fixes (8 August 2026)
+Thirteen independent read-only verifiers (docs/repair/phase6-verification/*.md) checked
+all campaign-authored content not previously verified by a non-author: ~1,000 numbers
+recomputed, all runnable code executed (incl. 5/5 R blocks under Rscript), 87/87 blind
+quiz solves agreed with stored keys. Verdicts: 5 scopes CLEAN, 8 with defects. Confirmed
+defects fixed:
+
+- FR-P6-1 · R-strand lesson 05 · false claim that the hub's reproducibility mini-lesson
+  outlines "statistical procedures in R" (it does not; coverage records the topic
+  uncovered) — Next-action sentence corrected to state the topic remains uncovered.
+- FR-P6-2 · same · Related-lessons credit "the Python translation and a runnable block"
+  for hub mini-lesson 2 (its worked example is hand arithmetic verified in Python; the
+  only runnable block is in mini-lesson 1) — corrected.
+- FR-P6-3 · same · "nearly two-thirds of the mean" → "more than half" (9.9274/17.625 =
+  0.563).
+- FR-P6-4 · Econometrics 2 lesson 08 · 1.171675 → 1.171674 (2.04^(2/9), both
+  occurrences; L=4 unchanged); "differs by a factor of two" → "nearly a factor of
+  three" (the central example's own contrast is 2.8×).
+- FR-P6-5 · Advanced Macroeconomics hub, UIP box · E was defined "foreign currency per
+  pound" while the formula and both computed answers require pounds per unit of foreign
+  currency; definition corrected and the overshooting clause reworded ("the pound
+  jumping up in value today (E falling below its anchor)"). Verified: E = 1.20/1.024 =
+  1.1719 below the anchor is appreciation under the corrected convention.
+- FR-P6-6 · Development Economics, Core lesson 8 · Bloom et al. (QJE 2013) India
+  textile RCT effect corrected from "roughly a tenth" to the published 17% first-year
+  effect; the clustered-assignment note gains its missing (G7) batch tag.
+- FR-P6-7 · Macro-1 lesson 01 · provenance overclaim (production/income approaches and
+  CPI never appeared in problem sets) corrected in the provenance box and the authoring
+  comment; lesson 03's "one problem-set question" → "two problem-set part-questions".
+- FR-P6-8 · Macro-1 lesson 03, worked example 2 · exact Fisher form applied to the
+  approximate inflation (5.05%) was inconsistent with Practice 2's exact-π convention;
+  corrected to the fully exact chain 1.015×1.03415 = 1.04966 → 4.97%. Correction note
+  added to phase3-G1.md, which shared the flaw.
+- FR-P6-9 · data/curriculum-research.json · handbookLocation off by one for three Year 1
+  modules (evidence: research-y1.md cites p.37 for BUSI40007 four times and fixes p.34
+  as the Spring contents page): BUSI40005 → S3 p.35, BUSI40006 → S3 p.36, BUSI40007 →
+  S3 p.37. Also BUSI60050 nonExhaustiveWording "12 flat topics" → "13 since the August
+  2026 repair".
+- FR-P6-10 · ES1 hub · four wording defects: "case study above" (it is below) →
+  "later on this page"; lessons D and F provenance lists missed the learning-order
+  paragraph mentions; callout mis-attributed emotional regulation to LO4 (it traces to
+  the description and LOs 2 and 5). Same corrections mirrored into phase3-G2-es1.md;
+  the source error in research-y1.md flagged with a dated correction note.
+- FR-P6-11 · Big Data lesson 02 · quiz q1 explain "0.0286⁻¹-style weights" corresponds
+  to no quantity in the described slip → "0.035⁻¹-style weights"; provenance quote
+  restores the official serial comma ("geospatial, text, and other data sources").
+  Lesson 07: "five decimal places" → "four" (baseline 100.000014).
+- FR-P6-12 · phase3-G7.md · formula-row counts corrected (6 → 5 adv-macro; health 6 → 5
+  attributable, dev 5 → 4) with dated notes.
+- FR-P6-13 · coverage layer · stale pre-repair entries corrected for the modules whose
+  repairs pre-dated the 16-report coverage refresh (econ-2 dynamic-causal-effects and
+  time-series keys; adv-macro; IO/health/dev-econ 13 entries; macro-1/probstat) and the
+  carbon-capture hubEvidence note updated for the Phase 5 practice question. All
+  upgrades cite their verification artefacts; conservative-to-true direction only.
+
+Verifier findings NOT acted on (classified false-positive/optional/accepted-convention):
+the rounding-convention notes (−1.89% unrounded-operands convention; 3% vs 3.09%;
+t 1.7 vs 1.72), the l02/l03 style rewording suggestions, the legacy raw-< spans in the
+P&S hub's pre-existing mini-lessons (parse correctly; hygiene backlog), the systemic
+260-char hubEvidence truncation (pre-existing pipeline behaviour), and the LO-paraphrase
+quoting convention shared with previously integrated lessons.

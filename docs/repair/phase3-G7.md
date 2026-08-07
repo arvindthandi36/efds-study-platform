@@ -115,7 +115,9 @@ topics for module:") + 4 published LOs (Handbook pp49–50)
 3. `content/year-3/advanced-macroeconomics.html` — additions: lesson roster with
    `data-lesson-state` span; learning-order sentences + provenance callout (5 published bullets,
    firm wording quoted; "financial" flagged); Core lessons D/E/F (each with provenance line,
-   worked verified examples, practice + solutions); 6 formula-table rows; 3 quiz questions
+   worked verified examples, practice + solutions); 5 formula-table rows (this record originally
+   said 6; the Phase 6 verifier attributed only 5 new rows — AD–AS, UIP, bank-run threshold,
+   AR(1), Solow — the rest pre-date G7); 3 quiz questions
    (answers −0.6 / MC idx 3 / 6.6). Corrections: assessment paragraph ("written" and "typically"
    claims).
 4. `content/year-3/industrial-organisation.html` — additions: provenance callout (double hedge
@@ -126,7 +128,9 @@ topics for module:") + 4 published LOs (Handbook pp49–50)
    "written" fix.
 5. `content/year-3/health-economics.html` — additions: provenance callout (6 published bullets
    listed; assessment-tag additions disclosed); market-failure taxonomy section; Lesson 3
-   extension (CBA/VSL); Lessons 4–6; 6 formula-table rows; 3 quiz questions (answers 9 / 8 / MC
+   extension (CBA/VSL); Lessons 4–6; 5 formula-table rows attributable by lesson tag (this
+   record originally said 6; Phase 6 count — and the parallel dev-econ claim of 5 counts 4
+   attributable); 3 quiz questions (answers 9 / 8 / MC
    idx 2). Corrections: learning-order paragraph (stale caveat updated — pharma named as the
    remaining surveyed-only row); assessment paragraph ("written"/"(coursework)").
 6. `content/year-3/development-economics.html` — additions: provenance callout (6 grouped bullets

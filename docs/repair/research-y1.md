@@ -542,7 +542,7 @@ the p.18 structure table independently confirms 100% coursework / no exam.
 awareness of your own values, personality and working style") substantially *expands* the published
 "Develop a better awareness of your self." Topics: **the record lists 10 against seven published,
 and the published seven are prefixed "may include"**. Of the three extras: `emotional-regulation-at-work`
-and `networking-and-relationships` are traceable to the description and LO4; **`reflective-practice`
+and `networking-and-relationships` are traceable to the description and LO4; **`reflective-practice` [CORRECTION, Phase 6 verification 8 Aug 2026: emotional-regulation traces to the description and LOs 2 and 5, not LO4; networking alone traces to LO4. The ES1 hub callout has been corrected.]
 ("Reflective practice and journaling") is traceable to nothing but the assessment line** — it is not in
 the content list, the LOs, or the description.
 
