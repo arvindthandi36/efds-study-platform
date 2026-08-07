@@ -22,7 +22,7 @@ EFDS.moduleData["y2-corporate-finance-and-capital-markets"].lessons.push({
 /* August 2026 repair batch (G4) addition: closes the free-cash-flow,
    company-valuation and investment-under-risk gaps identified against the
    published Module Content (13 bullets, Handbook 2025-26 pp.34-35).
-   Authored in the repair batch; pending independent verification. */
+   Authored in the repair batch; independently verified August 2026. */
 EFDS.moduleData["y2-corporate-finance-and-capital-markets"].lessons.push({
   id: "y2-cf-l10",
   title: "Free cash flow, company valuation and investment under risk",

@@ -11,7 +11,7 @@
    maps each lesson to the platform's recorded topic slugs, which are an
    editorial expansion of Imperial's five published content bullets.
    Lessons 01-04 integrated after independent review (docs/repair/review-r-strand.md);
-   lesson 05 authored in the integration batch, pending independent verification. */
+   lesson 05 authored in the integration batch, independently verified August 2026. */
 window.EFDS = window.EFDS || {};
 
 EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
@@ -81,5 +81,5 @@ EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
   domains: ["data-science", "statistics"],
   stretch: false,
   officialTopics: ["exploratory-data-analysis", "data-visualisation"],
-  summary: "Robust and non-robust summaries with type-7 quartiles, Tukey fences and hinges computed in R, Anscombe's quartet executed rather than described, Pearson against Spearman with one point manufacturing a correlation (r 0.7397 to 0.9984), a ggplot2 object interrogated through ggplot_build() with a figure rendered to disk to prove it, and skew, logs, the geometric mean and the truncated-axis arithmetic — authored in the integration batch, pending independent verification."
+  summary: "Robust and non-robust summaries with type-7 quartiles, Tukey fences and hinges computed in R, Anscombe's quartet executed rather than described, Pearson against Spearman with one point manufacturing a correlation (r 0.7397 to 0.9984), a ggplot2 object interrogated through ggplot_build() with a figure rendered to disk to prove it, and skew, logs, the geometric mean and the truncated-axis arithmetic — authored in the integration batch, independently verified August 2026."
 });

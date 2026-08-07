@@ -4,7 +4,7 @@
    entry "y1-macroeconomics-1-overview" is left untouched.
    Lessons 1-3 were authored in the August 2026 repair batch (G1) against
    Imperial's published Module Content items (Year 1 Programme Handbook
-   2025-26, S3 p.37) and are pending independent verification.
+   2025-26, S3 p.37) and are independently verified August 2026.
    Concatenated into data/generated.js by tools/build.py. */
 window.EFDS = window.EFDS || {};
 

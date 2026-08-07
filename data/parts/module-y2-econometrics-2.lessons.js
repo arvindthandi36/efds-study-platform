@@ -83,7 +83,7 @@ EFDS.moduleData["y2-econometrics-2"].lessons.push({
 /* Multivariate strand (integration batch INT-E2): lessons 06 and 07 passed
    independent review and were integrated with the reviewer's fixes applied
    (docs/repair/review-econ2-var.md); lesson 08 was authored in the same batch
-   and is pending independent verification. */
+   and is independently verified August 2026. */
 
 EFDS.moduleData["y2-econometrics-2"].lessons.push({
   id: "y2-econometrics-2-l06",

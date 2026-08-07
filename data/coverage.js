@@ -57,7 +57,7 @@ EFDS.coverage = {
   "lessons": [
    "y1-accounting-l06"
   ],
-  "note": "Lesson 06 (August 2026 repair batch (G2)) serves the bullet in full: NPV, IRR incl. the multiple-IRR failure case worked exactly, payback and discounted payback, method-comparison table and ranking conflict. 118 figures and all quiz keys machine-verified in the accounting-scope recovery evaluation (7 Aug 2026); its four named fixes confirmed applied on main; pending independent verification.",
+  "note": "Lesson 06 (August 2026 repair batch (G2)) serves the bullet in full: NPV, IRR incl. the multiple-IRR failure case worked exactly, payback and discounted payback, method-comparison table and ranking conflict. 118 figures and all quiz keys machine-verified in the accounting-scope recovery evaluation (7 Aug 2026); its four named fixes confirmed applied on main; independently verified August 2026.",
   "status": "substantively_taught"
  },
  "y1-accounting/double-entry-bookkeeping": {
@@ -84,13 +84,13 @@ EFDS.coverage = {
  "y1-big-issues-in-economics-and-finance/brexit-economic-effects": {
   "hubEvidence": "(Issue lesson E: 2016 depreciation event study; stylised pass-through chain 0.6x10%x0.30 = 1.8pp vs attributed CEP ~1.7pp; gravity tariff-equivalent 1.04^-4 = -14.5% vs OBR 15%; doppelgaenger method with assumptions incl. no post-treatment refit; within-product DiD; honest TCA/COVID attribution residual; 2 practice + solutions; PS Q6 unchanged).",
   "lessons": [],
-  "note": "upgraded from partial in the August 2026 repair batch (C-BIGISSUES); pending independent verification",
+  "note": "upgraded from partial in the August 2026 repair batch (C-BIGISSUES); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-big-issues-in-economics-and-finance/covid-19-economic-consequences": {
   "hubEvidence": "(Issue lesson F: furlough counterfactual arithmetic 4.8%/13.9%/32.1% verified, GBP 6,000 per job supported with supported-vs-saved distinction, US 14.7% measurement comparison; price-quantity sign test defined and applied; three rival inflation explanations adjudicated via US-vs-euro-area core inflation, attributed to Bernanke-Blanchard-style decompositions; 2 practice + solutions; existing applied GDP exercise unchanged).",
   "lessons": [],
-  "note": "upgraded from partial in the August 2026 repair batch (C-BIGISSUES); pending independent verification",
+  "note": "upgraded from partial in the August 2026 repair batch (C-BIGISSUES); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-big-issues-in-economics-and-finance/critical-appraisal-of-evidence": {
@@ -112,7 +112,7 @@ EFDS.coverage = {
  "y1-big-issues-in-economics-and-finance/economics-of-migration": {
   "hubEvidence": "(Issue lesson D: canonical Cobb-Douglas wage elasticity -alpha derived, short-run 10%/alpha=0.3 -> -2.8% verified, long-run zero; composition-trap worked example 14.00 -> 13.464 with pyrunner; Mariel boatlift adjudication Card vs Borjas vs Peri-Yasenov; 2 practice + solutions; PS Q5 unchanged).",
   "lessons": [],
-  "note": "upgraded from partial in the August 2026 repair batch (C-BIGISSUES); pending independent verification",
+  "note": "upgraded from partial in the August 2026 repair batch (C-BIGISSUES); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-big-issues-in-economics-and-finance/empirical-validation-of-hypotheses": {
@@ -148,14 +148,14 @@ EFDS.coverage = {
   "lessons": [
    "y1-data-structures-and-algorithms-l01"
   ],
-  "note": "August 2026 repair batch (G2) closes the audit-named gaps (linked lists, insertion/deletion mechanics, structural comparison); pending independent verification",
+  "note": "August 2026 repair batch (G2) closes the audit-named gaps (linked lists, insertion/deletion mechanics, structural comparison); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-data-structures-and-algorithms/collections-files-exceptions": {
   "lessons": [
    "y1-data-structures-and-algorithms-l02"
   ],
-  "note": "files + exceptions taught in lesson-02 Part 1 (dirty-CSV loader, try/except/else/finally); core collections in fc-python (cross-module), collections module toured in lesson-02 Part 3. August 2026 repair batch (G2); pending independent verification",
+  "note": "files + exceptions taught in lesson-02 Part 1 (dirty-CSV loader, try/except/else/finally); core collections in fc-python (cross-module), collections module toured in lesson-02 Part 3. August 2026 repair batch (G2); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-data-structures-and-algorithms/computational-complexity": {
@@ -167,7 +167,7 @@ EFDS.coverage = {
  "y1-data-structures-and-algorithms/computational-thinking": {
   "hubEvidence": "HUB SECTION (ML0: specify-decompose-represent-verify method box, payment-reconciliation worked example verified by code, two practice items with solutions incl. a loop invariant; serves published LO3).",
   "lessons": [],
-  "note": "August 2026 repair batch (G2); pending independent verification",
+  "note": "August 2026 repair batch (G2); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-data-structures-and-algorithms/debugging-and-good-practice": {
@@ -175,7 +175,7 @@ EFDS.coverage = {
   "lessons": [
    "y1-data-structures-and-algorithms-l02"
   ],
-  "note": "August 2026 repair batch (G2) upgrade from partial; pending independent verification",
+  "note": "August 2026 repair batch (G2) upgrade from partial; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-data-structures-and-algorithms/graphs-and-networks": {
@@ -190,27 +190,27 @@ EFDS.coverage = {
    "fc-python-l03",
    "fc-python-l04"
   ],
-  "note": "served by the foundation companion numpy/pandas/matplotlib lessons + capstone; the in-module contribution is lesson-01's pandas join-cost analysis. August 2026 repair batch (G2) mapping, pending independent verification",
+  "note": "served by the foundation companion numpy/pandas/matplotlib lessons + capstone; the in-module contribution is lesson-01's pandas join-cost analysis. August 2026 repair batch (G2) mapping, independently verified August 2026",
   "status": "cross_module"
  },
  "y1-data-structures-and-algorithms/object-oriented-programming": {
   "lessons": [
    "y1-data-structures-and-algorithms-l02"
   ],
-  "note": "lesson-02 Part 2: classes, __init__/methods/__repr__, invariant-defending Portfolio, class-vs-dict judgement. August 2026 repair batch (G2); pending independent verification",
+  "note": "lesson-02 Part 2: classes, __init__/methods/__repr__, invariant-defending Portfolio, class-vs-dict judgement. August 2026 repair batch (G2); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-data-structures-and-algorithms/python-core-programming": {
   "hubEvidence": "content/foundation-companion/python.html: operators-through-collections with worked examples, coding tasks, full solutions, a traceback debugging task and a confidence check; the hub coverage box discloses the packaging difference.",
   "lessons": [],
-  "note": "published bullet's first half taught as prerequisite material in the foundation companion; August 2026 repair batch (G2) mapping, pending independent verification",
+  "note": "published bullet's first half taught as prerequisite material in the foundation companion; August 2026 repair batch (G2) mapping, independently verified August 2026",
   "status": "cross_module"
  },
  "y1-data-structures-and-algorithms/python-standard-library": {
   "lessons": [
    "y1-data-structures-and-algorithms-l02"
   ],
-  "note": "lesson-02 Part 3: 8-module working tour of the standard library with a code-verified example. August 2026 repair batch (G2); pending independent verification",
+  "note": "lesson-02 Part 3: 8-module working tour of the standard library with a code-verified example. August 2026 repair batch (G2); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-data-structures-and-algorithms/search-algorithms": {
@@ -234,7 +234,7 @@ EFDS.coverage = {
  "y1-essential-skills-1/developing-empathy": {
   "hubEvidence": "(Core lesson D: three-component empathy model as a table with failure modes; empathy-is-not-agreement and not-a-fixed-trait boundaries; perspective-taking vs perspective-getting evidence; 4-step listening loop method box; worked example run twice - imagination pass analysed as a failure, then the loop as an annotated dialogue; 3 limitations; 2 individual practice tasks with model responses; quiz Q6.)",
   "lessons": [],
-  "note": "repaired in the August 2026 repair batch (C-ES1); pending independent verification",
+  "note": "repaired in the August 2026 repair batch (C-ES1); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-essential-skills-1/emotional-regulation-at-work": {
@@ -278,13 +278,13 @@ EFDS.coverage = {
  "y1-essential-skills-1/social-identity-theory": {
   "hubEvidence": "(Core lesson E: categorisation/identification/comparison method box with positive distinctiveness; minimal group experiments worked in detail including the maximising-difference result; four workplace applications incl. ultimate attribution error and recategorisation; anti-fatalism limitations; 2 individual practice tasks with model responses; quiz Q7.)",
   "lessons": [],
-  "note": "repaired in the August 2026 repair batch (C-ES1); pending independent verification",
+  "note": "repaired in the August 2026 repair batch (C-ES1); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-essential-skills-1/values-and-decision-making": {
   "hubEvidence": "(Core lesson F: values defined incl. espoused vs operative; Schwartz ten values / four clusters table with the two opposition axes; moral-reframing evidence with a pitched-twice micro-example and an explicit ethics boundary; worked internship decision with a 4-step values-explicit protocol; limitations; 3 individual practice tasks with model responses; quiz Q8-Q9.)",
   "lessons": [],
-  "note": "repaired in the August 2026 repair batch (C-ES1); pending independent verification",
+  "note": "repaired in the August 2026 repair batch (C-ES1); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y1-introduction-to-data-science/data-storytelling": {
@@ -676,14 +676,14 @@ EFDS.coverage = {
   "lessons": [
    "y2-cf-l10"
   ],
-  "note": "Lesson 10 Part 2: whole-company DCF with terminal value (V0 1,494.15, equity 1,094.15, £4.38 per share), terminal-value dominance measured honestly (85.2%), growth sensitivity (+21% at g=4%). August 2026 repair batch (G4); pending independent verification",
+  "note": "Lesson 10 Part 2: whole-company DCF with terminal value (V0 1,494.15, equity 1,094.15, £4.38 per share), terminal-value dominance measured honestly (85.2%), growth sensitivity (+21% at g=4%). August 2026 repair batch (G4); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-corporate-finance-and-capital-markets/financial-markets-and-instruments": {
   "hubEvidence": "hub 'Core topic' section on financial markets and instruments: market map, T-bill discount pricing worked (4.87%; practice 4.93%), covered interest parity (1.2262, $1.2875; practice 1.2755); bond/equity depth disclosed as living in Lessons 3-7.",
   "lessons": [],
-  "note": "August 2026 repair batch (G4); pending independent verification",
+  "note": "August 2026 repair batch (G4); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -691,7 +691,7 @@ EFDS.coverage = {
   "lessons": [
    "y2-cf-l10"
   ],
-  "note": "Lesson 10 Part 1: FCF constructed line by line from EBIT (depreciation tax shield 50 vs 100), a three-year project appraised on its FCF (NPV +257.96); 67 lesson figures machine-verified in the G4 evaluation. August 2026 repair batch (G4); pending independent verification",
+  "note": "Lesson 10 Part 1: FCF constructed line by line from EBIT (depreciation tax shield 50 vs 100), a three-year project appraised on its FCF (NPV +257.96); 67 lesson figures machine-verified in the G4 evaluation. August 2026 repair batch (G4); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -700,7 +700,7 @@ EFDS.coverage = {
    "y2-cf-l02",
    "y2-cf-l10"
   ],
-  "note": "risk half taught in Lesson 10 Part 3 (unlevered beta 0.8, CAPM 6.8%, a decision the wrong rate flips, scenario and probability-weighted NPV, certainty equivalents; decision trees/real options labelled pointer-not-coverage); the deterministic appraisal half pre-exists in Lesson 2. August 2026 repair batch (G4); pending independent verification",
+  "note": "risk half taught in Lesson 10 Part 3 (unlevered beta 0.8, CAPM 6.8%, a decision the wrong rate flips, scenario and probability-weighted NPV, certainty equivalents; decision trees/real options labelled pointer-not-coverage); the deterministic appraisal half pre-exists in Lesson 2. August 2026 repair batch (G4); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -716,14 +716,14 @@ EFDS.coverage = {
    "y2-cf-l05",
    "y2-cf-l08"
   ],
-  "note": "risky frontier in Lessons 5 and 8; the hub extension added in the August 2026 repair batch (G4) completes the published bullet's 'choosing risk exposure' clause; pending independent verification",
+  "note": "risky frontier in Lessons 5 and 8; the hub extension added in the August 2026 repair batch (G4) completes the published bullet's 'choosing risk exposure' clause; independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-corporate-finance-and-capital-markets/objective-of-the-corporation": {
   "hubEvidence": "hub 'Core topic' section on the objective of the corporation: worked Fisher-separation example (9.09 / 109.09 / 110; practice 9.09 / 209.09 / 220 with the compounding cross-check), unanimity logic, provenance from the record's explicit 1:1 saved-title finding.",
   "lessons": [],
-  "note": "stale 'checklist-only honest gap' entry replaced: hub core-topic section landed in the August 2026 repair batch (G4), 46 hub figures machine-verified in the G4 evaluation; pending independent verification",
+  "note": "stale 'checklist-only honest gap' entry replaced: hub core-topic section landed in the August 2026 repair batch (G4), 46 hub figures machine-verified in the G4 evaluation; independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -761,7 +761,7 @@ EFDS.coverage = {
  "y2-databases-and-cloud-computing/cloud-storage-and-compute": {
   "hubEvidence": "Lesson 3 extension (Aug 2026 repair batch C-DB): block/file/object storage distinguished; storage classes and lifecycle rules with a verified tiering example (all-hot £46.00 vs cool £20.50 vs archive £5.00 on 2,000 GB; cool-vs-hot retrieval break-even 2,600 GB); regions/availability zones and durability-by-replication; managed database, managed warehouse (per-TB-scanned) and serverless compute with a verified £12.80-vs-£60 flat-rate decision (break-even 15 TB/month); practice 1 and 3 with solutions; new quiz numeric (archive bill £1.60); common-mistakes bullet on tiering by price alone.",
   "lessons": [],
-  "note": "upgraded from partial in the August 2026 repair batch (C-DB); pending independent verification",
+  "note": "upgraded from partial in the August 2026 repair batch (C-DB); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -817,7 +817,7 @@ EFDS.coverage = {
  "y2-databases-and-cloud-computing/storing-unstructured-data": {
   "hubEvidence": "Lesson 3 extension (Aug 2026 repair batch C-DB): schema-on-write vs schema-on-read taught formally; runnable verified standard-library worked example storing variably-shaped JSON documents raw in SQLite, reading with defaults, and projecting a relational metadata catalogue queried in SQL (expected output byte-verified); the blob-plus-catalogue production pattern named with its failure mode; practice 2 (5,000 PDFs + JSON sidecars design exercise) with full solution; new quiz MC on schema-on-read (answer index 0); Parquet aside labelled enrichment. Pre-existing decision-level coverage (object storage, PS Q5(c)) retained.",
   "lessons": [],
-  "note": "upgraded from partial in the August 2026 repair batch (C-DB); pending independent verification",
+  "note": "upgraded from partial in the August 2026 repair batch (C-DB); independently verified August 2026",
   "prov": "official_paraphrase",
   "status": "substantively_taught"
  },
@@ -1064,7 +1064,7 @@ EFDS.coverage = {
  "y2-machine-learning/bandits-and-reinforcement-learning": {
   "hubEvidence": "Core lesson 7: eps-greedy and UCB computed by hand (regret arithmetic, UCB indices at t=100/t=190), with an explicit labelled cross-module mapping to y2-operations-research lesson-05 for the Bellman/DP machinery; quiz q8.",
   "lessons": [],
-  "note": "August 2026 repair batch (G4); pending independent verification",
+  "note": "August 2026 repair batch (G4); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -1090,7 +1090,7 @@ EFDS.coverage = {
  "y2-machine-learning/dimension-reduction-factor-analysis": {
   "hubEvidence": "Core lesson 5: PCA eigendecomposition by hand ([[5,2],[2,5]] -> eigenvalues 7,3, 70% variance share), factor model Sigma = Lambda Lambda' + Psi; practice + solutions; quiz q7.",
   "lessons": [],
-  "note": "August 2026 repair batch (G4); pending independent verification",
+  "note": "August 2026 repair batch (G4); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -1099,7 +1099,7 @@ EFDS.coverage = {
   "lessons": [
    "y2-machine-learning-l02"
   ],
-  "note": "August 2026 repair batch (G4); pending independent verification",
+  "note": "August 2026 repair batch (G4); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -1112,7 +1112,7 @@ EFDS.coverage = {
  "y2-machine-learning/matrix-completion": {
   "hubEvidence": "Core lesson 6: rank-1 completion by hand (completion (6,9), uniqueness argument), nuclear-norm relaxation, missing-not-at-random caveat; practice + solution (the G4 evaluation's Fix 1 to practice Q1 confirmed applied on main).",
   "lessons": [],
-  "note": "August 2026 repair batch (G4); pending independent verification",
+  "note": "August 2026 repair batch (G4); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -1128,14 +1128,14 @@ EFDS.coverage = {
    "y2-machine-learning-l02",
    "y2-machine-learning-l05"
   ],
-  "note": "August 2026 repair batch (G4); pending independent verification",
+  "note": "August 2026 repair batch (G4); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-machine-learning/neural-networks": {
   "hubEvidence": "Core lesson 4: worked forward pass, one SGD step by hand with a learning-rate divergence demo, parameter counts ((p+1)m+m+1 formula row); practice + solutions; quiz q6.",
   "lessons": [],
-  "note": "August 2026 repair batch (G4); pending independent verification",
+  "note": "August 2026 repair batch (G4); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -1154,49 +1154,49 @@ EFDS.coverage = {
  "y2-macroeconomics-2/euler-equations-ramsey-model": {
   "hubEvidence": "Mini-lesson 2 + the multi-period Euler path plus the dedicated 'The Ramsey model' section: modified golden rule f'(k*)=delta+rho derived and worked (k*=6.934, c*=1.560, implied saving 18.2% vs golden-rule 1/3), four-region phase-diagram table, verified shooting simulation from k0=3 (crash / saddle c0~0.974 / over-accumulation), transversality tied to the multi-period terminal condition, PS Q6's CRRA Euler cross-referenced, 3 practice items with verified solutions.",
   "lessons": [],
-  "note": "authored August 2026 repair batch (C-MACRO2); pending independent verification",
+  "note": "authored August 2026 repair batch (C-MACRO2); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-macroeconomics-2/fiscal-policy-debt-redistribution": {
   "hubEvidence": "Dedicated hub section 'Fiscal policy — taxation, public debt and redistribution': flow government budget constraint, exact ratio law b'=((1+r)/(1+g))b - s, stabilising surplus worked for r above g (1.96%) and below g (-1.94%), 10-year drift pyrunner (121.4%/82.2%), unstable-fixed-point knife-edge, Ricardian equivalence derived from the GBC on top of mini-lesson 2's experiment, after-tax Euler tilt 1.045 -> 1.007, MPC-weighted redistribution mechanics, 3 practice items with verified solutions.",
   "lessons": [],
-  "note": "authored August 2026 repair batch (C-MACRO2); was uncovered; pending independent verification",
+  "note": "authored August 2026 repair batch (C-MACRO2); was uncovered; independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-macroeconomics-2/growth-facts": {
   "hubEvidence": "Dedicated 'Growth facts across time and space' section (1.02^150 ~ 19.5, 30-fold/60yr -> 5.8%/yr, Solow reading of miracles/convergence, 2 practice with solutions) plus the pre-existing 423-year convergence case study and OWID/FRED data exercise.",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); all numbers independently recomputed in the G3 evaluation; pending independent verification",
+  "note": "August 2026 repair batch (G3); all numbers independently recomputed in the G3 evaluation; independently verified August 2026",
   "prov": "official_paraphrase",
   "status": "substantively_taught"
  },
  "y2-macroeconomics-2/inequality-and-macro-policy": {
   "hubEvidence": "Dedicated hub section 'Inequality and macroeconomic policy' (description-tier official, marked official-paraphrase): discrete Gini worked exactly (0.40 -> 0.30 under a worked tax-transfer scheme), top/bottom shares, MPC-weighted transmission (aggregate MPC 0.305, targeting ratio 2.95, HANK as labelled enrichment), return-heterogeneity worked example extending PS Q6(d) (growth factors 0.9895/1.0276, 30-period ratio 3.10), 3 practice items with verified solutions.",
   "lessons": [],
-  "note": "authored August 2026 repair batch (C-MACRO2); was uncovered; pending independent verification",
+  "note": "authored August 2026 repair batch (C-MACRO2); was uncovered; independently verified August 2026",
   "prov": "official_paraphrase",
   "status": "substantively_taught"
  },
  "y2-macroeconomics-2/intertemporal-budget-constraints": {
   "hubEvidence": "Dedicated multi-period section: dynamic form a_{t+1}=(1+r)(a_t+y_t-c_t), telescoped static/present-value form, no-Ponzi and transversality discussion, verified 3-period example agreeing across both forms (W=300, c=(100,110,121), a4=0 exact), r=21% comparative statics, 2 practice with solutions.",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); all numbers independently recomputed in the G3 evaluation; pending independent verification",
+  "note": "August 2026 repair batch (G3); all numbers independently recomputed in the G3 evaluation; independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-macroeconomics-2/macro-time-series-stylised-facts": {
   "hubEvidence": "Dedicated hub section 'Business-cycle facts': volatility/comovement/persistence facts, verified 6-period worked example (sd 1.212/0.812/3.240, relative 0.67/2.67, corr 0.99, lag-1 ac 0.551), runnable pyrunner matching printed output, 3 practice items with solutions incl. a FRED data exercise.",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); was uncovered; all numbers independently recomputed in the G3 evaluation; pending independent verification",
+  "note": "August 2026 repair batch (G3); was uncovered; all numbers independently recomputed in the G3 evaluation; independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-macroeconomics-2/monetary-policy-rules-vs-discretion": {
   "hubEvidence": "Dedicated hub section 'Monetary policy — stabilisation, rules versus discretion': quadratic-loss inflation-bias model derived (FOC, rational expectations, bias lambda*k, shock-splitting lambda/(1+lambda)), worked lambda=1, k=2 example with the exact rule-vs-discretion expected-loss threshold sigma^2=8, Taylor-type rule connected to the formula-summary row with a Taylor-principle plug-in, 3 practice items with verified solutions; complements PS Q5's linear-temptation variant.",
   "lessons": [],
-  "note": "authored August 2026 repair batch (C-MACRO2); pending independent verification",
+  "note": "authored August 2026 repair batch (C-MACRO2); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -1231,77 +1231,77 @@ EFDS.coverage = {
  "y2-microeconomics-2/adverse-selection-signalling-screening": {
   "hubEvidence": "mini-lesson 3's continuous-uniform unravelling (pre-existing dedicated half) plus the G3 section 'Signalling and screening — escaping the lemons trap': Spence separating range [5,10] from both incentive constraints, Riley outcome e*=5, pooling comparison, screening menu with D>=100 full stripping; practice (range [7.5,15]) + solutions; quiz Q7.",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); pending independent verification",
+  "note": "August 2026 repair batch (G3); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-microeconomics-2/auctions": {
   "hubEvidence": "hub section 'Auctions — price discovery by design': four formats, second-price truthfulness, first-price bid function (n-1)/n * v, revenue equivalence checked (SP = FP = 50 at n=3; 60 at n=4; order statistic Monte-Carlo confirmed in the G3 evaluation), winner's-curse example; quiz Q10; PS Q6(c)-(d) unchanged.",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); pending independent verification",
+  "note": "August 2026 repair batch (G3); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-microeconomics-2/competition-policy": {
   "hubEvidence": "hub section 'Competition policy — cartels, mergers and practical cases': HHI and delta-HHI = 2 s1 s2, worked merger screen (2250 -> 2550, +300) and Williamson welfare trade-off (net +272.5, cross-checked by integration), 2010 HMG vs 2023 guideline thresholds, trucks cartel / Airtours / Google Shopping case sketches, practice + solutions; quiz Q6.",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); was uncovered; pending independent verification",
+  "note": "August 2026 repair batch (G3); was uncovered; independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-microeconomics-2/demand-estimation": {
   "hubEvidence": "(hub section). 'Applied case study — estimating ride-hailing demand' (lines 275-298): constant-elasticity Q=Am^e, log-log linearisation, a runnable pyrunner computing the OLS slope from 4 surge points with stated expected output 'Estimated price elasticity: -0",
   "lessons": [],
-  "note": "audit rated dedicated; the August 2026 repair batch (G3) replaced the Uber-overreach sentence with an honest provenance line ('the data below are this platform's own illustrative construction') and added a verified extension solution (drop m=1.6 -> -0.501); pending independent verification",
+  "note": "audit rated dedicated; the August 2026 repair batch (G3) replaced the Uber-overreach sentence with an honest provenance line ('the data below are this platform's own illustrative construction') and added a verified extension solution (drop m=1.6 -> -0.501); independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-microeconomics-2/general-equilibrium-and-welfare": {
   "hubEvidence": "hub section 'General equilibrium and welfare': Edgeworth exchange economy solved (p=1, allocations (5,5)/(5,5), Walras-law cross-check), both welfare theorems, redistribution experiment with utilitarian (52 vs 50) and Rawlsian rankings, practice (p=0.75, both markets clear) + solutions; quiz Q9 (p=0.8).",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); pending independent verification",
+  "note": "August 2026 repair batch (G3); independently verified August 2026",
   "prov": "official_paraphrase",
   "status": "substantively_taught"
  },
  "y2-microeconomics-2/micro-1-foundations-review": {
   "hubEvidence": "hub section 'Micro 1 recap — the toolkit this module assumes': supply-demand worked (Q*=16, P*=28, CS=256, PS=128, TS=384, elasticity -0.875), Cobb-Douglas consumer optimum (4,8) with MRS=2; practice (Q*=40, CS=PS=800) + solutions.",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); was uncovered; all section numbers among the 201 recomputed clean in the G3 evaluation; pending independent verification",
+  "note": "August 2026 repair batch (G3); was uncovered; all section numbers among the 201 recomputed clean in the G3 evaluation; independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-microeconomics-2/monopoly-and-pricing-strategies": {
   "hubEvidence": "hub section 'Monopoly pricing — the Lerner rule and price discrimination': third-degree discrimination worked (Q1=40/P1=60, Q2=40/P2=40, profit 2400 vs uniform ~2133.33), two-part tariff (F=450, profit 450 = 2x225, DWL removed), practice (profit 1125) + solutions; plus the pre-existing monopoly benchmark inside mini-lesson 1 and PS Q1's Lerner rule.",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); price discrimination was previously entirely absent; pending independent verification",
+  "note": "August 2026 repair batch (G3); price discrimination was previously entirely absent; independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-microeconomics-2/moral-hazard-principal-agent": {
   "hubEvidence": "hub section 'Moral hazard and the principal-agent problem': first-best vs second-best contract worked (b*=25, wage 20, agent rent 10, SB profit 60 vs FB 70), participation and incentive constraints, practice (b*=20, profit 72 vs FB 82; a c=30 variant where inducing effort is not worth it) + solutions; quiz Q8.",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); was uncovered; pending independent verification",
+  "note": "August 2026 repair batch (G3); was uncovered; independently verified August 2026",
   "prov": "official_paraphrase",
   "status": "substantively_taught"
  },
  "y2-microeconomics-2/oligopoly-models": {
   "hubEvidence": "Mini-lesson 1 (lines 88-119): profit function, FOC, best-response q1=(a-c-bq2)/2b, second-order check, n-firm generalisation q*=(a-c)/((n+1)b) with the n->inf competitive limit, verified worked example (P=120-Q, c=30 -> q*=30, Q*=60, P*=60, profit 900), monopo Plus, from the August 2026 repair batch (G3): the 'Sequential-move games — Stackelberg and the value of commitment' section (q1=45, q2=22.5, P=52.5, first-mover profit 1012.5 vs Cournot 900; practice where the comparison flips) and an explicit Bertrand benchmark item; quiz Q5.",
   "lessons": [],
-  "note": "audit rated dedicated; Stackelberg/sequential-games section added in the August 2026 repair batch (G3), pending independent verification",
+  "note": "audit rated dedicated; Stackelberg/sequential-games section added in the August 2026 repair batch (G3), independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
  "y2-microeconomics-2/public-goods-and-externalities": {
   "hubEvidence": "mini-lesson 2's externalities (pre-existing dedicated half: MSC = MPC + d, Pigouvian t = d, worked DWL) plus the G3 section 'Public goods, Coase and quantity instruments': Samuelson condition worked (G*=25 vs private 10, DWL=225 computed two ways), tradable-permit price 20 = the Pigouvian tax, Coase bargaining ranges, practice (G*=20, DWL=100) + solutions.",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); pending independent verification",
+  "note": "August 2026 repair batch (G3); independently verified August 2026",
   "prov": "official_paraphrase",
   "status": "substantively_taught"
  },
  "y2-microeconomics-2/repeated-games-and-collusion": {
   "hubEvidence": "hub section 'Repeated games and collusion — when patience sustains cartels': grim-trigger threshold derived (3-firm delta*=4/7 vs duopoly 9/17), one-period-punishment variant (delta=1.125>1, collusion unsustainable), comparative statics on the threshold; practice + solutions.",
   "lessons": [],
-  "note": "August 2026 repair batch (G3); previously assessment-only; pending independent verification",
+  "note": "August 2026 repair batch (G3); previously assessment-only; independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -1339,7 +1339,7 @@ EFDS.coverage = {
  "y2-operations-research/monte-carlo-simulation": {
   "hubEvidence": "(hub: seeded newsvendor case study with verified output — best q=95, 322.82 vs 320.29, 40th pct 94.9; 'From running to designing' section: paired-comparison SE/t/CI (s_d=24, SE 1.20, t=2.11), common-random-numbers variance formula, independent-runs contrast SE 7.70, sample-size design n=2,304, practice with solutions; quiz q5-q6. Full technique cross-mapped to fc-integration l09 — estimator, SE+CI, inverse transform, option priced vs Black-Scholes — and y3 financial-engineering l05 as continuation.)",
   "lessons": [],
-  "note": "curated in the August 2026 repair batch (G4): official via the description plus verbatim LO4 'Run a Monte-Carlo simulation'; no Module Content bullet (prov official_paraphrase). Hub teaching plus two cross-referenced dedicated lessons; the G4 evaluation's numeric fixes confirmed applied on main; pending independent verification",
+  "note": "curated in the August 2026 repair batch (G4): official via the description plus verbatim LO4 'Run a Monte-Carlo simulation'; no Module Content bullet (prov official_paraphrase). Hub teaching plus two cross-referenced dedicated lessons; the G4 evaluation's numeric fixes confirmed applied on main; independently verified August 2026",
   "prov": "official_paraphrase",
   "status": "substantively_taught"
  },
@@ -1520,7 +1520,7 @@ EFDS.coverage = {
  "y3-behavioural-and-experimental-insights/behavioural-decision-theory": {
   "hubEvidence": "Core lesson 4 — Allais/certainty-effect worked with the TK92 weighting function (1-w(0.99)=0.0884 vs w(0.11)-w(0.10)=0.0089, roughly ten-fold, as corrected in the G8 evaluation), the exact expected-utility contradiction derived for every u, and the previously absent heuristics-and-biases block (anchoring, availability, overconfidence); practice + solution; quiz Q6.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); pending independent verification",
+  "note": "August 2026 repair batch (G8); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-behavioural-and-experimental-insights/experimental-design": {
@@ -1542,7 +1542,7 @@ EFDS.coverage = {
  "y3-behavioural-and-experimental-insights/mental-accounting": {
   "hubEvidence": "Core lesson 5 — hedonic-editing arithmetic under the TK92 value function (segregate gains 62.40 vs 57.54; integrate losses -129.47 vs -140.40; mixed case -48.85), 2 practice + solutions (2.64; a case where the folk rule fails), quiz Q7. PS Q2's theatre-ticket experiment unchanged and deliberately disjoint.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); pending independent verification",
+  "note": "August 2026 repair batch (G8); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-behavioural-and-experimental-insights/prospect-theory": {
@@ -1554,7 +1554,7 @@ EFDS.coverage = {
  "y3-behavioural-and-experimental-insights/reciprocity": {
   "hubEvidence": "Core lesson 6 — Berg-Dickhaut-McCabe trust game with Fehr-Schmidt guilt (r*=2s derived, expected payoff 10+s(2p-1), p=0.6, s=10 -> £12), practice (s=8, beta=0.7 -> r*=16, both £18) + solutions, gift-exchange framing (Fehr-Kirchsteiger-Riedl, Akerlof); quiz Q8.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); was uncovered; pending independent verification",
+  "note": "August 2026 repair batch (G8); was uncovered; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-behavioural-and-experimental-insights/social-preferences": {
@@ -1571,7 +1571,7 @@ EFDS.coverage = {
  },
  "y3-big-data-for-economic-growth-and-development/corruption-measurement": {
   "lessons": [],
-  "note": "hub applied-themes brief adds a computed procurement unit-cost benchmark (24.5% above engineering upper bound; >=1,080 missing over 40km) with text red flags and the Goodhart decay caveat, alongside Core lesson 3's audit logic and PS Q5; planned lesson 6 unbuilt. Updated in the August 2026 repair batch (C-BIGDATA); still partial ('measurement' remains a platform word); pending independent verification",
+  "note": "hub applied-themes brief adds a computed procurement unit-cost benchmark (24.5% above engineering upper bound; >=1,080 missing over 40km) with text red flags and the Goodhart decay caveat, alongside Core lesson 3's audit logic and PS Q5; planned lesson 6 unbuilt. Updated in the August 2026 repair batch (C-BIGDATA); still partial ('measurement' remains a platform word); independently verified August 2026",
   "status": "partially_taught"
  },
  "y3-big-data-for-economic-growth-and-development/culture-and-development": {
@@ -1579,7 +1579,7 @@ EFDS.coverage = {
   "lessons": [
    "y3-big-data-for-economic-growth-and-development-l07"
   ],
-  "note": "repaired C-BIGDATA August 2026 repair batch: was uncovered; pending independent verification",
+  "note": "repaired C-BIGDATA August 2026 repair batch: was uncovered; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-big-data-for-economic-growth-and-development/firm-productivity": {
@@ -1587,7 +1587,7 @@ EFDS.coverage = {
   "lessons": [
    "y3-big-data-for-economic-growth-and-development-l07"
   ],
-  "note": "repaired C-BIGDATA August 2026 repair batch: was uncovered (description-official topic); pending independent verification",
+  "note": "repaired C-BIGDATA August 2026 repair batch: was uncovered (description-official topic); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-big-data-for-economic-growth-and-development/geospatial-data-and-econometrics": {
@@ -1595,7 +1595,7 @@ EFDS.coverage = {
   "lessons": [
    "y3-big-data-for-economic-growth-and-development-l02"
   ],
-  "note": "repaired C-BIGDATA August 2026 repair batch: dedicated lesson-02; pending independent verification",
+  "note": "repaired C-BIGDATA August 2026 repair batch: dedicated lesson-02; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-big-data-for-economic-growth-and-development/growth-models-solow-o-ring": {
@@ -1603,17 +1603,17 @@ EFDS.coverage = {
   "lessons": [
    "y3-big-data-for-economic-growth-and-development-l01"
   ],
-  "note": "audit rated dedicated (hub Core lessons 1-2); note refreshed in the August 2026 repair batch (C-BIGDATA) to record that lesson-01 extends the topic via development accounting; pending independent verification",
+  "note": "audit rated dedicated (hub Core lessons 1-2); note refreshed in the August 2026 repair batch (C-BIGDATA) to record that lesson-01 extends the topic via development accounting; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-big-data-for-economic-growth-and-development/infrastructure-and-development": {
   "lessons": [],
-  "note": "hub applied-themes brief adds a computed market-access example (three-town network, +26/+57/+69%) with the GE displacement warning, alongside quiz Q5 and PS Q4(a); planned lesson 4 unbuilt. Updated in the August 2026 repair batch (C-BIGDATA); still partial; pending independent verification",
+  "note": "hub applied-themes brief adds a computed market-access example (three-town network, +26/+57/+69%) with the GE displacement warning, alongside quiz Q5 and PS Q4(a); planned lesson 4 unbuilt. Updated in the August 2026 repair batch (C-BIGDATA); still partial; independently verified August 2026",
   "status": "partially_taught"
  },
  "y3-big-data-for-economic-growth-and-development/migration": {
   "lessons": [],
-  "note": "hub applied-themes brief adds a computed Harris-Todaro equilibrium (p*=0.1176; fallback comparative static) plus the CDR representativeness note, alongside the O-Ring place premium and PS Q4(b); planned lesson 5 unbuilt. Updated in the August 2026 repair batch (C-BIGDATA); still partial; pending independent verification",
+  "note": "hub applied-themes brief adds a computed Harris-Todaro equilibrium (p*=0.1176; fallback comparative static) plus the CDR representativeness note, alongside the O-Ring place premium and PS Q4(b); planned lesson 5 unbuilt. Updated in the August 2026 repair batch (C-BIGDATA); still partial; independently verified August 2026",
   "status": "partially_taught"
  },
  "y3-big-data-for-economic-growth-and-development/natural-resources-and-development": {
@@ -1621,26 +1621,26 @@ EFDS.coverage = {
   "lessons": [
    "y3-big-data-for-economic-growth-and-development-l07"
   ],
-  "note": "repaired C-BIGDATA August 2026 repair batch: was uncovered; pending independent verification",
+  "note": "repaired C-BIGDATA August 2026 repair batch: was uncovered; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-big-data-for-economic-growth-and-development/partial-vs-general-equilibrium": {
   "lessons": [
    "y3-big-data-for-economic-growth-and-development-l01"
   ],
-  "note": "lesson-01 worked example 2 (partial 9.6154 vs GE 6.2758, overstatement 1.5321; food-constraint table) plus hub definition, common-mistakes bullet, quiz Q5 and PS Q3(b); incidentally reinforced by lesson-07 WE2 and the hub market-access brief. Stale partial note replaced per phase3-G8-bigdata in the August 2026 repair batch (C-BIGDATA); pending independent verification",
+  "note": "lesson-01 worked example 2 (partial 9.6154 vs GE 6.2758, overstatement 1.5321; food-constraint table) plus hub definition, common-mistakes bullet, quiz Q5 and PS Q3(b); incidentally reinforced by lesson-07 WE2 and the hub market-access brief. Stale partial note replaced per phase3-G8-bigdata in the August 2026 repair batch (C-BIGDATA); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-big-data-for-economic-growth-and-development/structural-transformation": {
   "lessons": [
    "y3-big-data-for-economic-growth-and-development-l01"
   ],
-  "note": "stale 'nothing is taught' note replaced: lesson-01 (INT-BD integration) teaches structural transformation substantively (relative productivity 4.2051, reallocation 9.62% -> 6.28%, food constraint), extended by lesson-02's urbanisation section; PS Q3 retained. Refreshed per phase3-G8-bigdata in the August 2026 repair batch (C-BIGDATA); pending independent verification",
+  "note": "stale 'nothing is taught' note replaced: lesson-01 (INT-BD integration) teaches structural transformation substantively (relative productivity 4.2051, reallocation 9.62% -> 6.28%, food constraint), extended by lesson-02's urbanisation section; PS Q3 retained. Refreshed per phase3-G8-bigdata in the August 2026 repair batch (C-BIGDATA); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-big-data-for-economic-growth-and-development/text-and-satellite-data": {
   "lessons": [],
-  "note": "satellite half now lesson-depth (lesson-02); text half remains survey: hub Core lesson 3 audit logic, PS Q2(d), lesson-07 text-as-culture and procurement-text briefs. No corpus-level worked example — honest partial. Updated in the August 2026 repair batch (C-BIGDATA); pending independent verification",
+  "note": "satellite half now lesson-depth (lesson-02); text half remains survey: hub Core lesson 3 audit logic, PS Q2(d), lesson-07 text-as-culture and procurement-text briefs. No corpus-level worked example — honest partial. Updated in the August 2026 repair batch (C-BIGDATA); independently verified August 2026",
   "status": "partially_taught"
  },
  "y3-big-data-for-economic-growth-and-development/urbanisation": {
@@ -1648,7 +1648,7 @@ EFDS.coverage = {
   "lessons": [
    "y3-big-data-for-economic-growth-and-development-l02"
   ],
-  "note": "repaired C-BIGDATA August 2026 repair batch: substantive section in lesson-02; pending independent verification",
+  "note": "repaired C-BIGDATA August 2026 repair batch: substantive section in lesson-02; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-derivatives-and-structured-products/binomial-option-pricing": {
@@ -1780,19 +1780,19 @@ EFDS.coverage = {
  },
  "y3-economics-and-finance-of-climate-change/carbon-accounting": {
   "lessons": [],
-  "note": "Scope 1/2/3 and CO2e defined well (incl. the double-counting-by-design point), quiz Q4, flashcard, trap bullet, PS Q3(a); emission-factor inventory arithmetic added in the August 2026 repair batch (G8) inside the definitions box (Scope 1 = 134 tCO2e from 50,000 L diesel x 2.68; Scope 2 = 400 tCO2e from 2 GWh x 0.20), closing two of the audit's three named gaps; financed-emissions arithmetic still absent and teaching remains box-level, so the topic stays partial; pending independent verification",
+  "note": "Scope 1/2/3 and CO2e defined well (incl. the double-counting-by-design point), quiz Q4, flashcard, trap bullet, PS Q3(a); emission-factor inventory arithmetic added in the August 2026 repair batch (G8) inside the definitions box (Scope 1 = 134 tCO2e from 50,000 L diesel x 2.68; Scope 2 = 400 tCO2e from 2 GWh x 0.20), closing two of the audit's three named gaps; financed-emissions arithmetic still absent and teaching remains box-level, so the topic stays partial; independently verified August 2026",
   "status": "partially_taught"
  },
  "y3-economics-and-finance-of-climate-change/carbon-capture": {
   "hubEvidence": "Core lesson E — merit-order framing on the Lesson A MAC curve; worked forestry annuitisation (£1,000/ha over 25y at 5% = £70.95/ha/yr over 8 t = £8.87/t) against a £90/t price; permanence, additionality and land-opportunity-cost caveats. Practice question (peatland: £2,400/ha, 5 t/ha/yr over 30y at 5% → £156.12/ha/yr, £31.22/t) + solution added in the August 2026 repair batch (Phase 5 assessment check); still no quiz item.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); was uncovered; pending independent verification",
+  "note": "August 2026 repair batch (G8); was uncovered; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-economics-and-finance-of-climate-change/climate-policy-and-trade": {
   "hubEvidence": "Core lesson F — leakage-rate and border-carbon-adjustment definitions; worked 25% leakage -> 75 Mt global cut and £72/t cement border charge; practice (39 / 49.5 Mt) + solution; formula-table row. PS Q3(c)(d) unchanged.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); pending independent verification",
+  "note": "August 2026 repair batch (G8); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-economics-and-finance-of-climate-change/climate-sensitive-valuation": {
@@ -1815,31 +1815,31 @@ EFDS.coverage = {
  "y3-economics-and-finance-of-climate-change/green-finance-instruments": {
   "hubEvidence": "Core lesson I second half — green bond vs sustainability-linked bond; worked SLB step-up PV (£1.25m x (6.0021-1.8861) = £5.14m, almost exactly 1% of face) with incentive reading; carbon-markets tie-in. PS Q5(c) 8bp greenium unchanged.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); pending independent verification",
+  "note": "August 2026 repair batch (G8); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-economics-and-finance-of-climate-change/growth-technology-emissions": {
   "hubEvidence": "Core lesson D — Kaya identity in growth-rate form; worked +1.3%/yr example with 20-yr compounding (1.2948); inversion to the -7%/yr intensity requirement (about 2.6 times the current pace, as corrected in the G8 evaluation); practice (-5.2%/yr) + solution; quiz Kaya item; formula-table row. PS Q1 (8 marks) unchanged.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); pending independent verification",
+  "note": "August 2026 repair batch (G8); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-economics-and-finance-of-climate-change/integrated-assessment-models": {
   "hubEvidence": "Lesson B (DICE-style D(T)=0.00236*T^2, Ramsey 4.4% vs 1.4%, PV ratio 4.30 on the same £1trn damage), 2 practice + solutions incl. the structural critique of quadratic damages, PS Q4 (SCC £429.1 vs £183.3, ratio 2.34, and the ethics of rho). The uncertainty-analysis half of the bullet is now explicitly taught: Core lesson G (Jensen: D(E[T])=2.49% vs E[D]=2.68%, fat-tails/Weitzman framing, in-text recompute exercise, quiz item, formula-table row) extends Lesson B.",
   "lessons": [],
-  "note": "audit rated dedicated; the uncertainty half was added in the August 2026 repair batch (G8), pending independent verification",
+  "note": "audit rated dedicated; the uncertainty half was added in the August 2026 repair batch (G8), independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-economics-and-finance-of-climate-change/introduction-to-climate-finance": {
   "hubEvidence": "Core lesson I first half — the two jobs of climate finance, actor map, mitigation-vs-adaptation finance gap. Discursive: the section's arithmetic sits in the instruments half of the same lesson.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); was uncovered; the G8 evaluation notes partially_taught as the fallback reading if the audit bar demands a slug-specific numeric example; pending independent verification",
+  "note": "August 2026 repair batch (G8); was uncovered; the G8 evaluation notes partially_taught as the fallback reading if the audit bar demands a slug-specific numeric example; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-economics-and-finance-of-climate-change/quantifying-physical-risk": {
   "hubEvidence": "Core lesson H — expected-annual-loss definition, return-period-to-probability conversion, hazard x exposure x vulnerability; worked £1.2m -> £2.4m EAL, £20m -> £40m capitalised, adaptation NPV +£5.16m mapped to LO4's three verbs; practice (NPV -£1.034m, do-not-adapt) + solution; quiz EAL item; formula-table row. PS Q5(b) unchanged.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); pending independent verification",
+  "note": "August 2026 repair batch (G8); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-economics-and-finance-of-climate-change/quantifying-transition-risk": {
@@ -2037,7 +2037,7 @@ EFDS.coverage = {
  "y3-financial-engineering-and-stochastic-calculus/factor-structure-time-series-properties": {
   "hubEvidence": "(hub Core lesson 4, added August 2026 repair pass: affine-SDF <=> beta-pricing equivalence derived both directions; conditional HJ bound; two verified worked examples — lambda 0.083505 from a=0.97, b=-2.5, sigma_f=0.18, and a two-regime conditional-bound example 0.051546/0.154639 vs unconditional 0.115261; interpretation and limitations; routine+transfer+interpretation practice with verified solutions; 2 confidence-quiz questions)",
   "lessons": [],
-  "note": "official EFDS sub-topic (\"Factor Structure and Time-Series Properties\", SDF heading, Year 3 Handbook 2025-26 p37) restored to the topic list in the August 2026 repair pass after research-y3-quant.md 4.2/8.4 found it absent; section authored in repair batch, pending independent verification",
+  "note": "official EFDS sub-topic (\"Factor Structure and Time-Series Properties\", SDF heading, Year 3 Handbook 2025-26 p37) restored to the topic list in the August 2026 repair pass after research-y3-quant.md 4.2/8.4 found it absent; section authored in repair batch, independently verified August 2026",
   "prov": "official_exact",
   "status": "substantively_taught"
  },
@@ -2354,19 +2354,19 @@ EFDS.coverage = {
  "y3-mergers-acquisitions-and-private-equity/deal-rationales-and-synergies": {
   "hubEvidence": "(synergies taught properly: the growing-perpetuity synergy valuation with the g<r condition and a sensitivity warning; the rationale taxonomy is now hub-taught in Core lesson 4 (C-MA, Aug 2026) rather than assessment-only; PS Q2(b) unchanged.)",
   "lessons": [],
-  "note": "audit rated dedicated for synergies; the stale 'rationales are assessment-only' clause updated in the August 2026 repair batch (C-MA); pending independent verification",
+  "note": "audit rated dedicated for synergies; the stale 'rationales are assessment-only' clause updated in the August 2026 repair batch (C-MA); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-mergers-acquisitions-and-private-equity/economic-role-of-ma": {
   "hubEvidence": "Core lesson 4: market-for-corporate-control framing, rationale taxonomy box (creating vs transferring/destroying, party-by-party), size-asymmetry evidence arithmetic (+£400m target / -£100m acquirer = +£300m = +2.5% of £12bn combined), EPS-bootstrap practice (EPS +20%, price unchanged £20, verified) and classification practice with solutions; quiz Q3 and Q6; PS Q2.",
   "lessons": [],
-  "note": "August 2026 repair batch (C-MA); pending independent verification",
+  "note": "August 2026 repair batch (C-MA); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-mergers-acquisitions-and-private-equity/exit-strategies": {
   "hubEvidence": "Core lesson 7: exit routes with trade-offs (trade sale / IPO / secondary buyout / dividend recap), dual-track, three timing clocks, verified distribution waterfall on Core lesson 3's own deal (pref £18.77m, catch-up £4.69m, LP £104.0m = 2.6x at 21.06% net IRR, GP £16.0m = exactly 20% of the £80m profit), timing computation (year-4 25.74% vs year-6 21.71% IRR/MOIC conflict), practice waterfalls (£90m -> GP £10m; £55m -> GP nil) and a route-selection transfer question with solutions; quiz Q9-Q10; PS Q4(c).",
   "lessons": [],
-  "note": "August 2026 repair batch (C-MA); upgraded from thin-partial; pending independent verification",
+  "note": "August 2026 repair batch (C-MA); upgraded from thin-partial; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-mergers-acquisitions-and-private-equity/ma-valuation": {
@@ -2378,7 +2378,7 @@ EFDS.coverage = {
  "y3-mergers-acquisitions-and-private-equity/pe-and-vc-in-the-economy": {
   "hubEvidence": "Core lesson 5: economic-function treatment (VC as governance technology — staging, syndication, boards, convertible preferred; buyouts as governance engineering), fund-structure box (GP/LP, committed capital and calls, 2 and 20, J-curve, DPI/TVPI), verified fee worked example (2.5x gross on invested = 2.0x on committed = 1.80x net; practice 1.48x, GP share of value created 33.3% -> 40%); quiz Q7.",
   "lessons": [],
-  "note": "August 2026 repair batch (C-MA); was uncovered; pending independent verification",
+  "note": "August 2026 repair batch (C-MA); was uncovered; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-mergers-acquisitions-and-private-equity/pe-returns-benchmarking": {
@@ -2390,7 +2390,7 @@ EFDS.coverage = {
  "y3-mergers-acquisitions-and-private-equity/screening-pe-investments": {
   "hubEvidence": "Core lesson 6: two-screen framework (venture upside vs buyout downside), verified power-law portfolio example (the single winner must return 35x for a 2.5x gross fund; a 10x-cap variant strands the fund at 1.25x), verified debt-capacity screen (62.5% debt-funded, coverage 2.5x base / 1.75x stressed; 6x-leverage variant 2.08x/1.46x fails a 1.5x covenant floor); practice with solutions; quiz Q8.",
   "lessons": [],
-  "note": "August 2026 repair batch (C-MA); was uncovered; pending independent verification",
+  "note": "August 2026 repair batch (C-MA); was uncovered; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-mergers-acquisitions-and-private-equity/start-up-valuation": {
@@ -2402,13 +2402,13 @@ EFDS.coverage = {
  "y3-mergers-acquisitions-and-private-equity/venture-capital-and-esg": {
   "hubEvidence": "Core lesson 5's 'Venture capital and ESG' subsection: three materiality channels (LP mandates, exit pricing of ESG liabilities, governance failure as write-off cause — consistent with PS Q3(e)), practice instruments, an explicit measurement-limitations block, and a backtest-critique practice with solution. Qualitative topic: interpretation exercise in place of a numeric worked example; the C-MA report notes partially_taught as a defensible alternative reading.",
   "lessons": [],
-  "note": "August 2026 repair batch (C-MA); was uncovered; pending independent verification",
+  "note": "August 2026 repair batch (C-MA); was uncovered; independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-mergers-acquisitions-and-private-equity/winners-and-losers-in-ma": {
   "hubEvidence": "Core lesson 4's worked evidence example (targets +20%, acquirers ~0, combined ~+2% reconciled via size asymmetry) and buy-side-competition explanation give the topic a taught hub section; quiz Q3, PS Q2(a)(c); the event-study method itself is still deferred to the Year 2 corporate-finance page by explicit link.",
   "lessons": [],
-  "note": "August 2026 repair batch (C-MA); pending independent verification",
+  "note": "August 2026 repair batch (C-MA); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-text-mining-in-economics-and-finance/central-bank-communication": {
@@ -2420,7 +2420,7 @@ EFDS.coverage = {
  "y3-text-mining-in-economics-and-finance/critical-reading-text-mining": {
   "hubEvidence": "Core lesson F — applied literature (Tetlock, Loughran-McDonald, Baker-Bloom-Davis, described qualitatively with no invented findings), worked EPU-style index construction (rates 0.0120/0.0150/0.0150 -> 85.7/107.1/107.1, raw counts would mis-rank), critical-reading checklist; quiz Q7.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); pending independent verification",
+  "note": "August 2026 repair batch (G8); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-text-mining-in-economics-and-finance/dictionary-based-measures": {
@@ -2437,7 +2437,7 @@ EFDS.coverage = {
  },
  "y3-text-mining-in-economics-and-finance/policy-regulatory-judicial-text": {
   "lessons": [],
-  "note": "upgraded from uncovered in the August 2026 repair batch (G8): Core lesson F's applied-literature and EPU-index material works policy-uncertainty text, and the checklist-provenance paragraph sources this row to the published description; no worked regulatory or judicial corpus, so the topic stays partial; pending independent verification",
+  "note": "upgraded from uncovered in the August 2026 repair batch (G8): Core lesson F's applied-literature and EPU-index material works policy-uncertainty text, and the checklist-provenance paragraph sources this row to the published description; no worked regulatory or judicial corpus, so the topic stays partial; independently verified August 2026",
   "status": "partially_taught"
  },
  "y3-text-mining-in-economics-and-finance/supervised-learning-for-text": {
@@ -2455,7 +2455,7 @@ EFDS.coverage = {
  "y3-text-mining-in-economics-and-finance/unsupervised-topic-methods": {
   "hubEvidence": "Core lesson E — k-means worked by hand (assignment distances 0.2828/2.1213, centroid update to (1.9,0.3)/(0.4,1.8), separation ~1.98), a mis-start that recovers on later iterations verified, topic-model reading with the validation-first discipline; quiz Q8. PS Q5 assesses topic-model reading with different numbers.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); pending independent verification",
+  "note": "August 2026 repair batch (G8); independently verified August 2026",
   "status": "substantively_taught"
  },
  "y3-text-mining-in-economics-and-finance/word-counts-document-term-matrices": {
@@ -2467,7 +2467,7 @@ EFDS.coverage = {
  "y3-text-mining-in-economics-and-finance/word-embeddings": {
   "hubEvidence": "Core lesson D — count-vector embeddings built from a six-sentence corpus, raw vs IDF-weighted cosines (0.7071/0.5774 -> 0.8632/0.8865/0.2336), analogy arithmetic landing on ease (offset wording corrected per the G8 evaluation), practice + solution; quiz Q6. PS Q2 assesses embedding similarity with different vectors.",
   "lessons": [],
-  "note": "August 2026 repair batch (G8); pending independent verification",
+  "note": "August 2026 repair batch (G8); independently verified August 2026",
   "status": "substantively_taught"
  }
 };

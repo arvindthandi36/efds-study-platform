@@ -3772,7 +3772,7 @@ EFDS.moduleData["y1-accounting"].lessons.push({
   domains: ["finance"],
   stretch: false,
   officialTopics: ["discounted-cash-flow-decisions"],
-  summary: "Long-term investment decisions with discounted cash flow techniques: NPV with year-by-year discount factors and the annuity shortcut, IRR by interpolation with its convexity bias explained, a two-IRR failure case located exactly by solving the quadratic in the discount factor, payback and discounted payback, the method-comparison table, and the NPV-versus-IRR ranking conflict for mutually exclusive projects resolved by the incremental project. Authored in the August 2026 repair batch (G2); pending independent verification."
+  summary: "Long-term investment decisions with discounted cash flow techniques: NPV with year-by-year discount factors and the annuity shortcut, IRR by interpolation with its convexity bias explained, a two-IRR failure case located exactly by solving the quadratic in the discount factor, payback and discounted payback, the method-comparison table, and the NPV-versus-IRR ranking conflict for mutually exclusive projects resolved by the incremental project. Authored in the August 2026 repair batch (G2); independently verified August 2026."
 });
 
 /* ---- module-y1-big-issues-in-economics-and-finance.js ---- */
@@ -3979,7 +3979,7 @@ EFDS.moduleData["y1-data-structures-and-algorithms"].lessons.push({
   domains: ["programming", "finance"],
   stretch: false,
   officialTopics: ["collections-files-exceptions", "object-oriented-programming", "python-standard-library", "debugging-and-good-practice"],
-  summary: "File operations with the with statement and the csv module on a dirty trade file, exceptions caught narrowly and raised deliberately with the try/except/else/finally grammar traced, classes and object-oriented programming built around a Position/Portfolio design that defends its own invariant, a working tour of the standard library (collections, statistics, datetime, csv/json, pathlib, bisect/heapq), and the good-practice layer of assertions and a three-case test suite. Authored in the August 2026 repair batch (G2); pending independent verification."
+  summary: "File operations with the with statement and the csv module on a dirty trade file, exceptions caught narrowly and raised deliberately with the try/except/else/finally grammar traced, classes and object-oriented programming built around a Position/Portfolio design that defends its own invariant, a working tour of the standard library (collections, statistics, datetime, csv/json, pathlib, bisect/heapq), and the good-practice layer of assertions and a three-case test suite. Authored in the August 2026 repair batch (G2); independently verified August 2026."
 });
 
 /* ---- module-y1-essential-skills-1.js ---- */
@@ -4149,7 +4149,7 @@ EFDS.moduleData["y1-introduction-to-data-science"] = {
    maps each lesson to the platform's recorded topic slugs, which are an
    editorial expansion of Imperial's five published content bullets.
    Lessons 01-04 integrated after independent review (docs/repair/review-r-strand.md);
-   lesson 05 authored in the integration batch, pending independent verification. */
+   lesson 05 authored in the integration batch, independently verified August 2026. */
 window.EFDS = window.EFDS || {};
 
 EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
@@ -4219,7 +4219,7 @@ EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
   domains: ["data-science", "statistics"],
   stretch: false,
   officialTopics: ["exploratory-data-analysis", "data-visualisation"],
-  summary: "Robust and non-robust summaries with type-7 quartiles, Tukey fences and hinges computed in R, Anscombe's quartet executed rather than described, Pearson against Spearman with one point manufacturing a correlation (r 0.7397 to 0.9984), a ggplot2 object interrogated through ggplot_build() with a figure rendered to disk to prove it, and skew, logs, the geometric mean and the truncated-axis arithmetic — authored in the integration batch, pending independent verification."
+  summary: "Robust and non-robust summaries with type-7 quartiles, Tukey fences and hinges computed in R, Anscombe's quartet executed rather than described, Pearson against Spearman with one point manufacturing a correlation (r 0.7397 to 0.9984), a ggplot2 object interrogated through ggplot_build() with a figure rendered to disk to prove it, and skew, logs, the geometric mean and the truncated-axis arithmetic — authored in the integration batch, independently verified August 2026."
 });
 
 /* ---- module-y1-macroeconomics-1.js ---- */
@@ -4306,7 +4306,7 @@ EFDS.moduleData["y1-macroeconomics-1"] = {
    entry "y1-macroeconomics-1-overview" is left untouched.
    Lessons 1-3 were authored in the August 2026 repair batch (G1) against
    Imperial's published Module Content items (Year 1 Programme Handbook
-   2025-26, S3 p.37) and are pending independent verification.
+   2025-26, S3 p.37) and are independently verified August 2026.
    Concatenated into data/generated.js by tools/build.py. */
 window.EFDS = window.EFDS || {};
 
@@ -5696,7 +5696,7 @@ EFDS.moduleData["y2-corporate-finance-and-capital-markets"].lessons.push({
 /* August 2026 repair batch (G4) addition: closes the free-cash-flow,
    company-valuation and investment-under-risk gaps identified against the
    published Module Content (13 bullets, Handbook 2025-26 pp.34-35).
-   Authored in the repair batch; pending independent verification. */
+   Authored in the repair batch; independently verified August 2026. */
 EFDS.moduleData["y2-corporate-finance-and-capital-markets"].lessons.push({
   id: "y2-cf-l10",
   title: "Free cash flow, company valuation and investment under risk",
@@ -6771,7 +6771,7 @@ EFDS.moduleData["y2-econometrics-2"].lessons.push({
 /* Multivariate strand (integration batch INT-E2): lessons 06 and 07 passed
    independent review and were integrated with the reviewer's fixes applied
    (docs/repair/review-econ2-var.md); lesson 08 was authored in the same batch
-   and is pending independent verification. */
+   and is independently verified August 2026. */
 
 EFDS.moduleData["y2-econometrics-2"].lessons.push({
   id: "y2-econometrics-2-l06",

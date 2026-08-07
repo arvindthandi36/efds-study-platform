@@ -96,5 +96,5 @@ EFDS.moduleData["y1-accounting"].lessons.push({
   domains: ["finance"],
   stretch: false,
   officialTopics: ["discounted-cash-flow-decisions"],
-  summary: "Long-term investment decisions with discounted cash flow techniques: NPV with year-by-year discount factors and the annuity shortcut, IRR by interpolation with its convexity bias explained, a two-IRR failure case located exactly by solving the quadratic in the discount factor, payback and discounted payback, the method-comparison table, and the NPV-versus-IRR ranking conflict for mutually exclusive projects resolved by the incremental project. Authored in the August 2026 repair batch (G2); pending independent verification."
+  summary: "Long-term investment decisions with discounted cash flow techniques: NPV with year-by-year discount factors and the annuity shortcut, IRR by interpolation with its convexity bias explained, a two-IRR failure case located exactly by solving the quadratic in the discount factor, payback and discounted payback, the method-comparison table, and the NPV-versus-IRR ranking conflict for mutually exclusive projects resolved by the incremental project. Authored in the August 2026 repair batch (G2); independently verified August 2026."
 });
