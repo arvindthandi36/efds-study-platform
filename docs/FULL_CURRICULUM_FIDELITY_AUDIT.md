@@ -64,6 +64,26 @@ schedule for any EFDS module.
 >
 > See `docs/YEAR1_OFFICIAL_BASELINE_CORRECTION.md`.
 
+> **Re-derived 7 August 2026** (docs/repair/y1-rederivation.md): measured against
+> Imperial's PUBLISHED content lists, no Year 1 classification changes, but the
+> denominators do. BUSI40003 hardens as materially misaligned (0 of 5 published
+> bullets have dedicated coverage in the delivery language Imperial uses). For
+> BUSI40004/40006/40012 the published lists are expressly non-exhaustive, so a
+> closed-list ratio is indicative only.
+>
+> | Module | Published items | Dedicated | Partial | Mention | Absent | Old ratio (editorial) | Classification |
+> |---|---|---|---|---|---|---|---|
+> | BUSI40001 | 10 | 9 | 1 | 0 | 0 | 10 dedicated / 1 partial / 0 mention / 0 abs | Strong fidelity |
+> | BUSI40002 | 5 | 3 | 2 | 0 | 0 | 7 / 3 / 0 / 0 of 10 editorial topics | unchanged |
+> | BUSI40003 | 5 | 0 | 5 | 0 | 0 | 3 / 3 / 5 / 0 of 11 editorial topics | unchanged |
+> | BUSI40004 | 6 | 3 | 3 | 0 | 0 | 4 / 7 / 0 / 0 of 11 editorial topics | unchanged: numbers improve against the |
+> | BUSI40005 | 6 | 2 | 3 | 1 | 0 | 5 / 5 / 1 / 0 of 11 editorial topics | unchanged: the untaught cash flow stat |
+> | BUSI40006 | 6 | 2 | 4 | 0 | 0 | 4 / 7 / 0 / 0 of 11 editorial topics | unchanged: five editorial slugs sat on |
+> | BUSI40007 | 6 | 1 | 5 | 0 | 0 | 4 / 7 / 3 / 0 of 14 editorial topics | unchanged: the re-derived ratio looks  |
+> | BUSI40008 | 7 | 2 | 4 | 1 | 0 | 4 / 4 / 5 / 0 of 13 editorial topics | unchanged: cross-module credit convert |
+> | BUSI40012 | 7 | 3 | 1 | 3 | 0 | 3 / 4 / 3 / 0 of 10 editorial topics | unchanged: same shape at the true deno |
+>
+
 ## Coverage definitions
 
 | Rating | Meaning |
