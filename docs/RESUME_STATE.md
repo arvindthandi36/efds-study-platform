@@ -662,3 +662,96 @@ economics research; review/integrate the remaining `fidelity-repair-wip` drafts
 (R strand, Micro 1, Accounting, Econometrics 2 VAR, Big Data) — currently
 **unmerged and unverified**; coverage/progress data model + `tools/check_coverage.py`;
 assessment integration; independent verification; four final reports.
+
+---
+
+# FIDELITY REPAIR — RECOVERY CHECKPOINT (7 August 2026, context limit)
+
+**Authoritative continuation record. Read this whole section plus
+`docs/FIDELITY_REPAIR_PLAN.md` before doing anything. DO NOT REDO COMPLETED WORK.**
+
+## CURRENT STATE
+- Branch `main`, clean, at the commit titled "Keep G1 …" (`ca62caf`).
+- Recovery WIP branch: `fidelity-repair-recovery-9a6e30d` at `1afdde5` — contains
+  ALL work landed when the stop hit, including partial/unverified material. Never
+  merge it wholesale.
+- Older WIP branch `fidelity-repair-wip` (`6271c4b`): now fully consumed —
+  every draft on it was reviewed and either integrated or replaced. Keep for history.
+- Private remote `origin` present; **no push/fetch/pull performed this session**.
+- `tools/build.py`: PASS. `tools/check.py`: QC clean. `tools/check_coverage.py`:
+  clean (386 topics).
+
+## COMPLETED BEFORE THIS SESSION
+`b5917cc`: Year 1 provenance correction + full Econometrics 1 repair (all 10
+official topics dedicated, 42/42 quiz keys blind-verified).
+
+## COMPLETED THIS SESSION (all on main, gates passing)
+1. **Phase 1 — baseline corrected for all 35 modules** (`deb316f`): Y3-econ
+   research finished (research-y3-econ-a/b.md, Year 3 handbook retrieved, MD5
+   verified); officialProvenance blocks on all 26 Y2/Y3 modules; Y1 ratios
+   re-derived vs published lists (y1-rederivation.md — no classification changes).
+2. **Phase 2 — 20 lessons integrated** (`60b782a`): R strand L01-L05 (23/23 R
+   blocks pass; L05 authored, pending independent verification), Micro-1 L01-L05,
+   Accounting L01-L05, Econ-2 L06-L08 (L08 authored, pending verification),
+   Big Data L01. 117/117 review quiz solves + 12 blind solves at integration.
+   2 KaTeX hazards found and fixed in browser.
+3. **Phase 4 infrastructure** (`af05a35`): data/coverage.js + tools/gen_coverage.py
+   + tools/check_coverage.py + js/core.js coverage badges/line + CSS. Learner
+   ticks now display separately from platform coverage. Browser-verified, 19/19.
+4. **Phase 3 wave 1, jobs G5-G6 and G7** (`9a6e30d`): Y3-quant provenance repairs
+   (FE 13th topic + Core lesson 4 verified + 2 quiz Qs; Derivatives hedge quoted;
+   IPM unpublished-ESG relabel; AML LO4 gloss) and Y3-econ-A repairs (adv-macro
+   new lesson-01 growth/dynamic-systems + 18 hub sections + cross-module mapping +
+   13 quiz Qs across adv-macro/IO/health/dev-econ).
+5. **Phase 3 retry, job G1** (`ca62caf`): Macro-1 lessons 01-03 + registry + hub;
+   probstat cross-module mapping + 3 quiz Qs.
+
+## PRESERVED ON THE RECOVERY BRANCH, NOT ON MAIN (`1afdde5`)
+- **G9 (core Y3)**: i-explore hub correction (CLCC-sourced, evidence in
+  docs/repair/research-core-y3.md) + phase3-G9.md. NOT kept on main because the
+  report claims ES3-hub edits that are NOT on disk — reconcile report vs files,
+  then land selectively.
+- **G3 (micro-2/macro-2)**: PARTIAL again (no report; micro-2 hub edit landed,
+  macro-2 untouched). Micro-2's partial edit may again claim sections that do not
+  exist — verify before any reuse.
+- **G2/G4/G8**: PARTIAL (no reports). New lesson files accounting L06 (investment
+  appraisal), DSA L02 (Python files/exceptions/classes), CF L10 (FCF valuation);
+  hub edits across big-issues, DSA, ES1, accounting, ML, OR, CF, DB(?), climate,
+  behavioural, text-mining, M&A; registry edits to accounting/DSA/CF .lessons.js;
+  ML lesson-02 edit. ALL unreviewed; completeness unknown; treat as drafts.
+- **UNEXPLAINED**: docs/stage-b/fixes-scope-11.md shows as modified on the
+  recovery branch — no job should have touched it. Investigate before trusting.
+
+## RESEARCH STATE
+All official research is COMPLETE and on main under docs/repair/: research-y1/y2/
+y3-quant/y3-econ-a/y3-econ-b/core-y3.md + provenance extractions + reviews +
+integration records. Both year handbooks retrieved (Y1 44pp, Y3 55pp v2).
+No new research is needed to resume.
+
+## REMAINING CAMPAIGN (in order, for the next session)
+1. Reconcile and selectively land the recovery branch: G9 first (report-vs-disk),
+   then evaluate G2/G4/G8/G3 partials — complete, review, integrate or discard
+   per the wave-2 briefs embedded in
+   `.claude/.../workflows/scripts/fidelity-phase3-wave2-wf_f464a5d8-104.js`
+   (and wave-1 retry script for G3). Reports must exist before integration.
+2. Finish Phase 3: G3 (micro-2/macro-2), G2/G4/G8 completion.
+3. Refresh docs/coverage-overrides.json + regenerate coverage.js from the
+   post-repair state (wave reports carry "PROPOSED CENTRAL UPDATES").
+4. Phase 5 assessment integration check (most repairs added practice inline).
+5. Phase 6 INDEPENDENT VERIFICATION of everything authored this campaign and
+   marked "pending independent verification": R L05, Econ-2 L08, FE Core
+   lesson 4, adv-macro lesson-01 + 18 G7 hub sections + all new quiz questions,
+   macro-1 L01-03, probstat mapping, plus whatever lands from the recovery
+   branch. Blind quiz solves; recompute worked examples; run R and Python gates.
+6. Final gates (full suite incl. browser, KaTeX corpus render, ID diff,
+   SHA-256 vs docs/pre-repair-hashes.txt with every change explained).
+7. Final outputs: FIDELITY_REPAIR_REPORT.md, FINAL_EFDS_COVERAGE_MATRIX.md,
+   FIDELITY_REPAIR_FIX_LOG.md, FIDELITY_REPAIR_VERIFICATION_REPORT.md; A-U
+   grading per module; update audit/RESUME_STATE/build-log.
+8. Completion conditions and stop rules: as in the resume prompt of 7 August
+   (kept in this file's history) — remote untouched, nothing published.
+
+## NEXT SESSION — EXACT FIRST ACTIONS
+1. Read this section; `git log --oneline -15`; `git branch`.
+2. `git diff main fidelity-repair-recovery-9a6e30d --stat` to see preserved deltas.
+3. Start with G9 reconciliation (smallest), then the G2/G4/G8 partials.
