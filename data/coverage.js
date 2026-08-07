@@ -361,19 +361,24 @@ EFDS.coverage = {
   "status": "partially_taught"
  },
  "y1-macroeconomics-1/aggregate-macro-variables": {
-  "lessons": [],
-  "note": "audit rated partial: (Y = C+I+G+X-M in the definitions box, one quiz numeric and one bank item; PS Q1(c) adds unemployment and participation rates. No CPI/deflator teaching on the hub).",
-  "status": "partially_taught"
+  "lessons": [
+   "y1-macroeconomics-1-l01"
+  ],
+  "note": "lesson-01 (G1) teaches output, the two inflation measures (deflator vs CPI, worked and reconciled) and the unemployment/participation definitions (u = 4.0%, participation 77.5%, with the discouraged-worker exit case); the consumption variable is carried by mini-lesson 2's consumption function and the hub consumption-and-saving section. Replaces the audit's 'No CPI/deflator teaching on the hub'. Independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g1-macro1-probstat.md).",
+  "status": "substantively_taught"
  },
  "y1-macroeconomics-1/as-ad-model": {
-  "lessons": [],
-  "note": "audit rated mention — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "lessons": [
+   "y1-macroeconomics-1-l02"
+  ],
+  "note": "lesson-02 (G1): aggregate supply derived from wage- and price-setting, AS-AD equilibrium solved exactly, a demand shock traced from short run (530, 1.65) to medium run (500, 1.8) and a supply shock with the stagflation signature; practice + quiz. Independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g1-macro1-probstat.md) — the simultaneous systems recomputed with sympy.",
+  "status": "substantively_taught"
  },
  "y1-macroeconomics-1/consumption-and-savings": {
+  "hubEvidence": "hub section 'Consumption and saving — the demand side's engine' (G1): consumption and saving functions as two halves of one decision, worked equilibrium (Y=480, S=90, with the S + (T-G) = I check to 80) and the paradox of thrift computed exactly (Y falls 40, S unchanged at 90); practice + solution; lesson-01's saving-investment identity carries the accounting side. No permanent-income or life-cycle theory (later years take it up).",
   "lessons": [],
-  "note": "audit rated partial: (C = c0 + c1(Y-T) used as an input to IS; PS Q3 adds private saving and the S + (T-G) = I identity and the tax multiplier. No permanent-income or life-cycle theory).",
-  "status": "partially_taught"
+  "note": "upgraded from partial: hub consumption-and-saving section authored in the August 2026 repair batch (G1); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g1-macro1-probstat.md) — 14 checks pass.",
+  "status": "substantively_taught"
  },
  "y1-macroeconomics-1/cross-country-income-differences": {
   "hubEvidence": "(case study derives y_A*/y_B* = (s_A/s_B)^{alpha/(1-alpha)} = 2 for a 4x saving gap and draws the honest TFP conclusion; pyrunner inverts it for the alpha needed to explain a 10x gap; PS Q2(d)).",
@@ -382,14 +387,20 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y1-macroeconomics-1/expectations-and-risk": {
-  "lessons": [],
-  "note": "audit rated partial: (adaptive vs anchored expectations are genuinely taught inside Mini-lesson 3 and are the best part of it; risk and the links to financial markets appear only in PS Q6(a)'s risk-premium calculation).",
-  "status": "partially_taught"
+  "hubEvidence": "expectation formation (adaptive vs anchored) taught in hub mini-lesson 3 (pre-existing).",
+  "lessons": [
+   "y1-macroeconomics-1-l03"
+  ],
+  "note": "the risk/financial-markets half is now lesson-03 (G1): the risk premium worked in full (default probability -> expected payoff 104.50, price gap £5.48, promised 15.79% vs expected 10.00% return, 6-point premium), yield-curve expectations, the crisis wedge between policy and borrowing rates. Replaces the audit's 'risk ... appears only in PS Q6(a)'. Independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g1-macro1-probstat.md).",
+  "status": "substantively_taught"
  },
  "y1-macroeconomics-1/goods-and-financial-markets": {
-  "lessons": [],
-  "note": "audit rated partial: (goods market fully worked inside IS; the financial-markets half - money demand/supply, bond prices, term structure - is absent from the hub; PS Q6(a) prices one risky bond).",
-  "status": "partially_taught"
+  "hubEvidence": "goods-market half: hub mini-lesson 2's IS derivation, multiplier and policy experiments (pre-existing).",
+  "lessons": [
+   "y1-macroeconomics-1-l03"
+  ],
+  "note": "the financial-markets half the audit found absent is now lesson-03 (G1): money market equilibrium (L(i), M=400, the 5.91% defence case), bond prices and yields (96.15/94.34), term structure and the risk premium. Independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g1-macro1-probstat.md).",
+  "status": "substantively_taught"
  },
  "y1-macroeconomics-1/is-lm-model": {
   "hubEvidence": "(Mini-lesson 2: IS relation derived, multiplier as the closed form of the spending loop, worked 6-step example with both a fiscal (dG=+3) and a monetary (r 5%->8%) experiment and a re-solve check, 2 practice + solutions incl. a round-by-round multiplier trace;",
@@ -398,9 +409,12 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y1-macroeconomics-1/labour-markets-and-unemployment": {
-  "lessons": [],
-  "note": "audit rated mention — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "lessons": [
+   "y1-macroeconomics-1-l01",
+   "y1-macroeconomics-1-l02"
+  ],
+  "note": "lesson-02 (G1): wage-setting/price-setting -> natural rate worked (5%, with comparative statics for benefits and the markup), Okun's law applied both directions; lesson-01 supplies the unemployment and participation definitions with worked examples. Independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g1-macro1-probstat.md).",
+  "status": "substantively_taught"
  },
  "y1-macroeconomics-1/monetary-and-fiscal-policy": {
   "lessons": [],
@@ -408,14 +422,18 @@ EFDS.coverage = {
   "status": "partially_taught"
  },
  "y1-macroeconomics-1/money-growth-and-interest-rates": {
-  "lessons": [],
-  "note": "audit rated partial: (Fisher relation in the definitions box, formula table and one bank question; PS Q5(c) uses the quantity-theory growth relation then Fisher. No money market or transmission mechanism taught).",
-  "status": "partially_taught"
+  "lessons": [
+   "y1-macroeconomics-1-l03"
+  ],
+  "note": "lesson-03 (G1): money market and the transmission from money to rates, quantity theory in growth form, the Fisher relation worked approximately and exactly, term structure (forward-rate arithmetic, inverted-curve case). Replaces the audit's 'No money market or transmission mechanism taught'. Independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g1-macro1-probstat.md).",
+  "status": "substantively_taught"
  },
  "y1-macroeconomics-1/national-accounts": {
-  "lessons": [],
-  "note": "audit rated partial: (expenditure approach only; PS Q1(b) adds the deflator, real GDP and the nominal/inflation/real reconciliation. Income and output approaches absent everywhere).",
-  "status": "partially_taught"
+  "lessons": [
+   "y1-macroeconomics-1-l01"
+  ],
+  "note": "lesson-01 (G1): all three measurement approaches worked on one three-firm economy (value added = expenditure = income = 600), deflator vs CPI with the full reconciliation (106.93 vs 107.0), labour-market rates, the saving-investment identity and measurement limitations. Replaces the audit's 'expenditure approach only; income and output approaches absent everywhere'. Independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g1-macro1-probstat.md) — 44 numeric checks pass.",
+  "status": "substantively_taught"
  },
  "y1-macroeconomics-1/phillips-curve-and-inflation": {
   "hubEvidence": "(Mini-lesson 3: expectations-augmented form, accelerationist derivation, 3-year worked example, sacrifice-ratio disinflation costing with two paths, 2 practice + solutions incl. the anchored-expectations counterfactual; quiz item; PS Q5).",
@@ -587,9 +605,11 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y1-probability-and-statistics/confidence-intervals": {
-  "lessons": [],
-  "note": "audit rated partial: (hub Mini-lesson 2 only: z-interval and t-interval formulas, one worked fund example, two practice items with solutions; slope CI in lesson-06; one part-question in ps-y1-probability-and-statistics Q4",
-  "status": "partially_taught"
+  "lessons": [
+   "fc-statistical-inference-l04"
+  ],
+  "note": "cross-module: lesson-depth teaching lives in the foundation companion's statistical-inference lesson 4 (interval derived by pivoting, the t interval from where t comes from, the four wrong readings of '95% confident', proportions incl. where the formula fails, sample-size planning, coverage by simulation), explicitly mapped from the hub's G1 cross-module section; hub Mini-lesson 2's z/t intervals, worked fund example and practice remain the in-module working treatment. Mapping independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g1-macro1-probstat.md) — every named section exists in the fc lesson.",
+  "status": "cross_module"
  },
  "y1-probability-and-statistics/correlation-analysis": {
   "hubEvidence": "(lesson-03 covariance algebra proved and the correlation bound; lesson-06 'Sample correlation, and the four ways it misleads' plus a worked confounding case).",
@@ -598,9 +618,12 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y1-probability-and-statistics/hypothesis-testing": {
-  "lessons": [],
-  "note": "audit rated partial: (same hub Mini-lesson 2 and the same problem-set question; lesson-06 tests a slope. No Type I/II error framework, no power, no one-sided tests, no two-sample or chi-square tests, no significance-level",
-  "status": "partially_taught"
+  "lessons": [
+   "fc-statistical-inference-l05",
+   "fc-statistical-inference-l06"
+  ],
+  "note": "cross-module: lesson-depth teaching lives in the foundation companion's statistical-inference lessons 5 (rejection region constructed, Type I/II errors and the power function derived, one- vs two-sided tests, test/CI duality proved, Neyman-Pearson, VaR backtest application) and 6 (p-values, their abuse, replication), explicitly mapped from the hub's G1 cross-module section; hub Mini-lesson 2 and lesson-06's slope test remain the in-module treatment. Mapping independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g1-macro1-probstat.md) — every named section exists in the fc lessons.",
+  "status": "cross_module"
  },
  "y1-probability-and-statistics/maximum-likelihood-estimation": {
   "hubEvidence": "(lesson-05: four MLE derivations in one sweep, biased normal variance and its correction, invariance, asymptotic normality; hub Mini-lesson 3; extra problem set Q3 with Fisher information and a bias correction).",
@@ -885,10 +908,12 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y2-econometrics-2/dynamic-causal-effects": {
-  "lessons": [],
-  "note": "audit rated mention — no substantive teaching; honest gap",
+  "lessons": [
+   "y2-econometrics-2-l08"
+  ],
+  "note": "lesson-08 (multivariate strand, INT-E2): dynamic, cumulative and long-run multipliers by hand and by counterfactual simulation, the exogeneity condition that buys the causal reading, HAC standard errors where they bite, the ADL-to-VAR algebra, and the panel bridge. Independently verified August 2026 (Phase 6, docs/repair/phase6-verification/econ2-l08.md): all 9 runnable blocks byte-match, 6/6 quiz keys agree with blind solves, provenance quotes byte-match.",
   "prov": "official_exact",
-  "status": "uncovered"
+  "status": "substantively_taught"
  },
  "y2-econometrics-2/ergodicity": {
   "hubEvidence": "(lesson-01 section 'Ergodicity, and a proof sketch for the mean', ~34 in-page uses with real content, plus PS Q1(c) and qbank/exam items).",
@@ -919,10 +944,13 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y2-econometrics-2/multivariate-time-series": {
-  "lessons": [],
-  "note": "audit rated partial: (cointegration is taught deeply — Engle-Granger two-step with the correct residual critical values, the error-correction representation derived from an ADL(1,1), a pairs trade with half-life, super-co",
+  "lessons": [
+   "y2-econometrics-2-l06",
+   "y2-econometrics-2-l07"
+  ],
+  "note": "lessons 06-07 (multivariate strand): VAR(p) estimated equation by equation, companion form and eigenvalue stability, lag-order selection on a common sample, Granger causality, system forecasts, then structural identification and IRFs; lesson-04's cointegration treatment (Engle-Granger two-step, error-correction representation) already carried the cointegration half. Lessons 06-07 independently reviewed with every printed number recomputed (docs/repair/review-econ2-var.md); fixes applied at integration (docs/repair/integrate-INT-E2.md).",
   "prov": "official_exact",
-  "status": "partially_taught"
+  "status": "substantively_taught"
  },
  "y2-econometrics-2/non-stationarity": {
   "hubEvidence": "(lesson-04: spurious regression measured over 1000 replications, Dickey-Fuller reparameterisation with critical values regenerated by simulation, a DF test by hand, ADF specification choice, difference- vs trend-stationary).",
@@ -939,10 +967,12 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y2-econometrics-2/structural-var": {
-  "lessons": [],
-  "note": "audit rated mention — no substantive teaching; honest gap",
+  "lessons": [
+   "y2-econometrics-2-l07"
+  ],
+  "note": "lesson-07 (multivariate strand): the identification counting argument, the Cholesky factor computed by hand with its timing assumption stated as economics, impulse responses and variance decompositions with bootstrap bands, and the reordering-sensitivity demonstration. Independently reviewed with every printed number recomputed from first principles (docs/repair/review-econ2-var.md); review fixes applied at integration (docs/repair/integrate-INT-E2.md).",
   "prov": "official_paraphrase",
-  "status": "uncovered"
+  "status": "substantively_taught"
  },
  "y2-econometrics-2/temporal-dependence-stationarity": {
   "hubEvidence": "(lesson-01: weak vs strict stationarity, correlogram computed by hand, variance of the sample mean under dependence, white-noise-is-not-independence with returns).",
@@ -952,10 +982,12 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y2-econometrics-2/time-series-regressions-panel-data": {
-  "lessons": [],
-  "note": "audit rated partial: (lesson-03 'Clustered standard errors: the panel analogue': cluster sandwich with one score sum per cluster, a worked pooled -1.83 vs within +2.11 sign reversal, within = first-difference equivalence ",
+  "lessons": [
+   "y2-econometrics-2-l08"
+  ],
+  "note": "lesson-08 (multivariate strand, INT-E2) completes the topic — fixed effects with lags, clustered standard errors and a lead placebo as the bridge to panel data — on top of lesson-03's 'Clustered standard errors: the panel analogue' section (cluster sandwich, pooled vs within sign reversal). Independently verified August 2026 (Phase 6, docs/repair/phase6-verification/econ2-l08.md).",
   "prov": "official_exact",
-  "status": "partially_taught"
+  "status": "substantively_taught"
  },
  "y2-essential-skills-2/building-self-awareness": {
   "lessons": [],
@@ -1401,14 +1433,18 @@ EFDS.coverage = {
   "status": "partially_taught"
  },
  "y3-advanced-macroeconomics/difference-and-differential-equations": {
-  "lessons": [],
-  "note": "audit rated partial: (Lesson C L155-184 does a SCALAR first-order linear difference equation properly: multiplier rho=0.9808, steady state b*=0.52, general solution b_t=b*+(b0-b*)rho^t, both regimes computed, pyrunner; PS",
-  "status": "partially_taught"
+  "lessons": [
+   "y3-advanced-macroeconomics-l01"
+  ],
+  "note": "lesson-01 (G7) adds 2x2 SYSTEMS to the hub's scalar treatment: eigenvalue stability analysis (stable system with eigenvalues 0.7/0.2 iterated to convergence; saddle system 1.3372/0.7628 with the stable-arm ratio -1.4574 and saddle-path selection), tied to Solow/Ramsey dynamics; hub Core lesson C keeps the scalar first-order debt-dynamics case (rho=0.9808, b*=0.52, pyrunner). Independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-advmacro.md).",
+  "status": "substantively_taught"
  },
  "y3-advanced-macroeconomics/dynamic-optimisation": {
-  "hubEvidence": "in its two-period Lagrangian form (Lesson A; PS Q1(a), PS Q4(b) FOC; no infinite-horizon or continuous-time optimal control)",
-  "lessons": [],
-  "note": "audit rated dedicated (substantial teaching with worked examples); see FULL_CURRICULUM_FIDELITY_AUDIT.md",
+  "hubEvidence": "in its two-period Lagrangian form (hub Core lesson A; PS Q1(a), PS Q4(b) FOC; no continuous-time optimal control)",
+  "lessons": [
+   "y3-advanced-macroeconomics-l01"
+  ],
+  "note": "audit rated dedicated (hub Core lesson A, two-period Lagrangian); lesson-01 (G7) declares this topic and adds the infinite-horizon Ramsey problem's steady-state characterisation (modified golden rule f'(k*) check) and saddle-path dynamics, without full optimal-control machinery. Lesson-01 independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-advmacro.md).",
   "status": "substantively_taught"
  },
  "y3-advanced-macroeconomics/dynamic-programming-basics": {
@@ -1417,20 +1453,23 @@ EFDS.coverage = {
   "status": "partially_taught"
  },
  "y3-advanced-macroeconomics/financial-crisis-models": {
+  "hubEvidence": "hub Core lesson E — Crisis models: multiple equilibria and bank runs (G7): Diamond-Dybvig-style model worked in full (bank-run survival threshold 0.64 at liquidation value v=0.6, no-run patient payoff 1.0083, run recovery 0.64, lender-of-last-resort threshold; practice covers the v=0.5 case where the no-run equilibrium vanishes and the L=20 case), interpretation/narratives section, formula-table row 'Bank-run survival threshold (Lesson E)', appended quiz question; deliberately distinct calibration from PS Q5(a)'s 0.8 liquidation value.",
   "lessons": [],
-  "note": "audit rated partial: (hub: case-study prose only, one paragraph on leverage/amplification; PS Q5(a) is a genuine bank-run model with 0.8 liquidation value, the largest surviving f, and both equilibria; no Diamond-Dybvig o",
-  "status": "partially_taught"
+  "note": "upgraded from partial: hub Core lesson E authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-advmacro.md) — 12 numeric checks and the quiz key blind-solved.",
+  "status": "substantively_taught"
  },
  "y3-advanced-macroeconomics/fiscal-policy-ricardian-equivalence": {
-  "hubEvidence": "(Lesson C L173 states Ricardian equivalence as a diagnostic whose failing assumptions name the transmission channels; quiz Q4 asks which assumption breaks it; PS Q1(c) numeric tax-cut experiment; flashcard)",
+  "hubEvidence": "(hub Core lesson C, 'Ricardian equivalence, stated honestly' paragraph: stated as a diagnostic whose failing assumptions name the transmission channels; quiz Q4 asks which assumption breaks it; PS Q1(c) numeric tax-cut experiment; flashcard)",
   "lessons": [],
   "note": "audit rated dedicated (substantial teaching with worked examples); see FULL_CURRICULUM_FIDELITY_AUDIT.md",
   "status": "substantively_taught"
  },
  "y3-advanced-macroeconomics/general-equilibrium-macro": {
-  "lessons": [],
-  "note": "audit rated partial: , assessment-only (hub: one Key-definitions paragraph L189; PS Q3(a)(b) Cobb-Douglas marginal-product factor pricing, labour share, supply-shock recomputation — a factor-market exercise, not an equili",
-  "status": "partially_taught"
+  "lessons": [
+   "y3-advanced-macroeconomics-l01"
+  ],
+  "note": "lesson-01 (G7) declares and teaches this topic: Solow and Ramsey solved as equilibrium growth models (steady states k*=5.1962 and k*=4.6296 derived and checked, golden rule, convergence half-life 13.0 years, saddle-path selection as the equilibrium condition); hub PS Q3's Cobb-Douglas factor-pricing exercise retained as assessment. Aggregation over heterogeneous households remains absent (see microfoundations-and-aggregation). Independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-advmacro.md).",
+  "status": "substantively_taught"
  },
  "y3-advanced-macroeconomics/historical-crisis-case-studies": {
   "lessons": [],
@@ -1438,36 +1477,40 @@ EFDS.coverage = {
   "status": "partially_taught"
  },
  "y3-advanced-macroeconomics/microfoundations-and-aggregation": {
-  "hubEvidence": "for microfoundations, aggregation absent (hub Lesson A L93-125: Lagrangian, both FOCs, Euler equation, closed form c1=W/(1+beta), worked example verified two ways to 52.4571, 2 practice; PS Q1(a)(b); no aggregation over heterogeneous households anywhere)",
+  "hubEvidence": "for microfoundations, aggregation absent (hub Core lesson A, 'Microfoundations: the consumption Euler equation': Lagrangian, both FOCs, Euler equation, closed form c1=W/(1+beta), worked example verified two ways to 52.4571, 2 practice; PS Q1(a)(b); no aggregation over heterogeneous households anywhere)",
   "lessons": [],
   "note": "audit rated dedicated (substantial teaching with worked examples); see FULL_CURRICULUM_FIDELITY_AUDIT.md",
   "status": "substantively_taught"
  },
  "y3-advanced-macroeconomics/natural-experiments-in-macro": {
+  "hubEvidence": "hub Core lesson F — Time-series tools and natural experiments in empirical macro (G7): the natural-experiment-as-DiD estimator defined, a gold-standard-exit example worked with stylised numbers labelled 'illustrative, not historical' ((+4-(-3)) - ((-1)-(-3)) = 7 - 2 = 5), the parallel-trends condition stated, and a cross-module mapping to where the full designs are taught (Econometrics 1 lessons 10-11, Econometrics 2); practice + solutions.",
   "lessons": [],
-  "note": "audit rated mention-only — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "note": "upgraded from uncovered: hub Core lesson F authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-advmacro.md) — 10 numeric checks, quiz blind-solves agree.",
+  "status": "substantively_taught"
  },
  "y3-advanced-macroeconomics/open-economy-extensions": {
+  "hubEvidence": "hub Core lesson D open-economy extension (G7): UIP defined (E in pounds per unit of foreign currency) and worked (E = 1.20/1.024 = 1.1719 against the 1.20 anchor; practice 1.4706), the exchange-rate channel added to the fluctuations model with the overshooting narrative, formula-table row 'UIP (Lesson D)'.",
   "lessons": [],
-  "note": "audit rated mention-only — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "note": "upgraded from uncovered: open-economy extension of hub Core lesson D authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-advmacro.md) — arithmetic verified; the review's one defect (an inverted E-definition parenthetical) is fixed on the page.",
+  "status": "substantively_taught"
  },
  "y3-advanced-macroeconomics/supply-and-monetary-shocks": {
+  "hubEvidence": "hub Core lesson D — Fluctuations: supply and monetary shocks, with the open economy (G7): AD-AS reduced forms derived from IS + policy rule + Phillips curve, a supply shock (u=2: pi=3.6, dy=-0.8, i=6.4) and a monetary shock (eps=1: dpi=-0.4, dy=-0.8, i=4.4) each worked number by number, formula-table row 'AD-AS solution (Lesson D)', practice + solutions, appended quiz question; hub Taylor lesson and the case-study shock attributions retained.",
   "lessons": [],
-  "note": "audit rated partial: (hub: Taylor lesson covers the policy response, case-study prose assigns Depression=monetary, COVID=supply; PS Q2 reduces IS/Phillips/Taylor to a difference equation, PS Q3(c) supply-vs-demand comovem",
-  "status": "partially_taught"
+  "note": "upgraded from partial: hub Core lesson D authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-advmacro.md) — 17 numeric checks, reduced forms re-derived symbolically, quiz key blind-solved.",
+  "status": "substantively_taught"
  },
  "y3-advanced-macroeconomics/taylor-rules": {
-  "hubEvidence": "(Lesson B L127-153: rule + classic calibration, Taylor principle derived by differentiation separating nominal 1+phi_pi from real phi_pi, worked 8.0% restrictive case with each term isolated, ZLB case i=-1% tied to 2009-2015, 2 practice incl. a magnitude-vs-si",
+  "hubEvidence": "(hub Core lesson B, 'Monetary policy and the Taylor rule': rule + classic calibration, Taylor principle derived by differentiation separating nominal 1+phi_pi from real phi_pi, worked 8.0% restrictive case with each term isolated, ZLB case i=-1% tied to 2009-2015, 2 practice incl. a magnitude-vs-si",
   "lessons": [],
   "note": "audit rated dedicated (substantial teaching with worked examples); see FULL_CURRICULUM_FIDELITY_AUDIT.md",
   "status": "substantively_taught"
  },
  "y3-advanced-macroeconomics/time-series-identification": {
+  "hubEvidence": "hub Core lesson F — Time-series tools and natural experiments in empirical macro (G7): AR(1) impulse responses computed (rho=0.8: IRF 1/0.8/0.64/..., half-life 3.11 quarters, cumulative effect 5; rho=0.6 comparison, half-life 1.36, cumulative 2.5), formula-table row 'AR(1) impulse response (Lesson F)', and an explicit cross-module mapping to the full VAR/identification treatment (Econometrics 2 multivariate strand); the pre-existing identification half (key definition, quiz Q5 on the reaction function, common-mistakes entry, PS Q5(b)) retained.",
   "lessons": [],
-  "note": "audit rated partial: (the identification half is well done: definition L191, an excellent quiz Q5 on the reaction function, Common-mistakes entry, PS Q5(b). The time-series-econometrics half is absent: no VAR, no narrativ",
-  "status": "partially_taught"
+  "note": "upgraded from partial: the time-series-econometrics half the audit found absent is now taught by hub Core lesson F (August 2026 repair batch, G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-advmacro.md).",
+  "status": "substantively_taught"
  },
  "y3-behavioural-and-experimental-insights/applications-economics-finance": {
   "lessons": [],
@@ -1664,9 +1707,10 @@ EFDS.coverage = {
   "status": "uncovered"
  },
  "y3-development-economics/cash-and-asset-transfers": {
+  "hubEvidence": "hub Core lesson 4 — Poverty traps, transfers and inequality (G7): S-shaped asset dynamics with two steady states (40/100), the big push iterated year by year (minimum escape transfer 20; a lump of 22 escapes, a 4x5.5 drip never does), conditional-vs-unconditional transfer evidence (Progresa; graduation programmes — Banerjee et al. 2015, Balboni et al. 2022), Gini before/after a transfer (0.304 -> 0.2615); practice + solutions; appended quiz question (20); formula-table rows 'Design effect' and 'Gini (Core lesson 4)'. RCT-lesson transfer setting and PS Q2 retained.",
   "lessons": [],
-  "note": "audit rated partial: transfers are the SETTING of the RCT lesson (400/arm, SE 0.2828, t 2.83) and of PS Q2 (8 marks: effect/SE/CI, ITT, attrition, spillovers, user fees), plus a CCT-vs-UCT definition; no taught evidence b",
-  "status": "partially_taught"
+  "note": "upgraded from partial: hub Core lesson 4 authored in the August 2026 repair batch (G7) adds the taught evidence base the audit found missing; independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-development-economics/difference-in-differences-methods": {
   "hubEvidence": "Core lesson 3 (2x2 computed both ways 15-7 = 10-2 = 8, regression form with clustering, parallel trends stated formally, event-study diagnostic and signed bias), 2 practice + solutions, quiz Q3/Q4, qbank Q2/Q4, PS Q3 with pre-trend check and coefficient mappin",
@@ -1675,39 +1719,46 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y3-development-economics/education-in-developing-countries": {
+  "hubEvidence": "hub Core lesson 7 (G7): the private return to schooling worked as a PV calculation (160/yr premium x annuity factor 15.372 = 2,460, about 4.9x the cost; about 3x at a 10% discount rate), why uptake still lags (information frictions — Jensen; provider absence — Chaudhury et al., roughly one fifth of teachers), the supply side honestly summarised with named canonical evidence; practice + solutions.",
   "lessons": [],
-  "note": "audit rated mention — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "note": "upgraded from uncovered: taught by hub Core lesson 7 (August 2026 repair batch, G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-development-economics/firms-in-developing-countries": {
+  "hubEvidence": "hub Core lesson 8 'Firms' paragraph and worked example (G7): size distribution and the missing middle, management-as-technology (Bloom, Eifert, Mahajan, McKenzie and Roberts's India textile experiment — +17% productivity in the first year), compliance/formalisation experiments summarised, feeding the misallocation worked example (efficient (4,8) output 112 vs equal-split 108, wedge tau=0.5).",
   "lessons": [],
-  "note": "audit rated mention — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "note": "upgraded from uncovered: taught by hub Core lesson 8 (August 2026 repair batch, G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md), whose one confirmed defect — the Bloom et al. figure misstated as 'roughly a tenth' — is corrected on the page to the paper's 17%.",
+  "status": "substantively_taught"
  },
  "y3-development-economics/gender-frictions": {
+  "hubEvidence": "hub Core lesson 5 (G7): the wedge between private return and participation modelled explicitly — safety cost, norm cost and childcare price as gendered frictions, each moved separately in the worked example and practice (net return 70 > 60; flip at p=0.02; indifference at p=0.14); canonical papers on misperceived norms (Saudi Arabia) and harassment costs (Delhi) named and described qualitatively.",
   "lessons": [],
-  "note": "audit rated mention — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "note": "upgraded from uncovered: taught by hub Core lesson 5 (August 2026 repair batch, G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-development-economics/healthcare-in-lmics": {
+  "hubEvidence": "hub Core lesson 7 — Health and education in developing countries (G7): the demand puzzle for preventive health, worked user-fee example (bednet demand Q = 100 - 160p; a $0.50 fee raises $10 of revenue but forgoes $800 of health benefit, an 80:1 ratio; $0.10 variant worked), named canonical evidence (Cohen-Dupas free-vs-priced bednets, Miguel-Kremer deworming, Chaudhury et al. provider absence); practice + solutions.",
   "lessons": [],
-  "note": "audit rated mention — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "note": "upgraded from uncovered: taught by hub Core lesson 7 (August 2026 repair batch, G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-development-economics/intra-household-bargaining": {
+  "hubEvidence": "hub Core lesson 6 — Intra-household bargaining (G7): Nash bargaining worked on the page ((Y=140; outside options 30/70) -> surplus 40, split 50/90; transfer redirection -> 70/70), the published 'one or two key papers' delivered (Lundberg-Pollak-Wales child-benefit natural experiment, Duflo 2003 pensions), interpretation and limitations; practice ((160; 40/60) -> 70/90, redirect 100/60) + solution; formula-table row 'Nash bargaining (Core lesson 6)'. PS Q4(a)(b) retained with different numbers.",
   "lessons": [],
-  "note": "audit rated partial: hub definition + one trap bullet; PS Q4(a)(b) works Nash bargaining (surplus 40 -> wife 50/husband 70, then outside option 40 -> 55/65) and the income-pooling test (19% vs 14%); no collective model or",
-  "status": "partially_taught"
+  "note": "upgraded from partial: hub Core lesson 6 authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-development-economics/labour-market-frictions": {
+  "hubEvidence": "hub Core lesson 8 — Labour markets and firms: frictions, size and misallocation (G7): the three published margins taught with worked search arithmetic (a $15 budget at $3 per application caps applications at 5: P(at least one offer) = 1 - 0.95^5 = 0.226 vs 0.401 at 10; the 8th application adds only 0.0349), Franklin's Addis Ababa transport-subsidy experiment named; practice + solutions.",
   "lessons": [],
-  "note": "audit rated mention — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "note": "upgraded from uncovered: taught by hub Core lesson 8 (August 2026 repair batch, G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-development-economics/misallocation": {
+  "hubEvidence": "hub Core lesson 8 worked example (G7): two-sector misallocation solved on the page (a1=10, a2=14, K=12: efficient allocation (4,8) gives output 112 vs equal-split 108, a 3.7% loss; the unequal marginal products at the equal split (4 vs 8) imply the wedge tau=0.5; practice a2=16: (3,9), 7.5% gain, MPs equalised at 7), Hsieh-Klenow magnitudes described qualitatively; formula-table row 'Misallocation condition (Core lesson 8)'. PS Q5's assessment treatment (Y=A*sqrt(K), tau=0.625) retained with a different technology.",
   "lessons": [],
-  "note": "audit rated partial: hub key definition + flashcard only; PS Q5 (8 marks) derives MRPK=A/(2·sqrt(K)), equalises to K=(20,80), computes 200 -> 223.61 output (+11.80%) and the implicit tax tau=0.625 — substantive but assess",
-  "status": "partially_taught"
+  "note": "upgraded from partial (was 'hub key definition + flashcard only'): hub Core lesson 8 authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-development-economics/poverty-measurement-and-traps": {
   "hubEvidence": "(measurement half only): Core lesson 1 computes P0/P1/P2 for five households and then runs the 20-unit transfer experiment both ways (P2 0.072 vs 0.104), 2 practice + solutions, quiz Q1, qbank Q1, PS Q1 (8 marks). Poverty traps are a def-box paragraph plus PS ",
@@ -1722,9 +1773,10 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y3-development-economics/womens-economic-empowerment": {
+  "hubEvidence": "hub Core lesson 5 — Women's economic empowerment and social norms (G7): norms-as-prices model worked (participation net return 70 > 60 with a 30 safety cost; the friction eats 3/4 of the surplus; childcare-price flip at p=0.02; inframarginal gain 24), named canonical evidence described qualitatively (Bursztyn-Gonzalez-Yanagizawa-Drott on misperceived norms, Borker on harassment costs, Duflo 2003); practice + solutions.",
   "lessons": [],
-  "note": "audit rated partial: nothing on the hub; PS Q4(c) (2 marks) with a genuine norms-as-social-cost / misperceived-beliefs argument and intervention margins in the model solution.",
-  "status": "partially_taught"
+  "note": "upgraded from partial ('nothing on the hub' now false): hub Core lesson 5 authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md). PS Q4(c) retained.",
+  "status": "substantively_taught"
  },
  "y3-economics-and-finance-of-climate-change/carbon-accounting": {
   "lessons": [],
@@ -1732,7 +1784,7 @@ EFDS.coverage = {
   "status": "partially_taught"
  },
  "y3-economics-and-finance-of-climate-change/carbon-capture": {
-  "hubEvidence": "Core lesson E — merit-order framing on the Lesson A MAC curve; worked forestry annuitisation (£1,000/ha over 25y at 5% = £70.95/ha/yr over 8 t = £8.87/t) against a £90/t price; permanence, additionality and land-opportunity-cost caveats. No practice question or quiz item — the thinnest of the six new sections.",
+  "hubEvidence": "Core lesson E — merit-order framing on the Lesson A MAC curve; worked forestry annuitisation (£1,000/ha over 25y at 5% = £70.95/ha/yr over 8 t = £8.87/t) against a £90/t price; permanence, additionality and land-opportunity-cost caveats. Practice question (peatland: £2,400/ha, 5 t/ha/yr over 30y at 5% → £156.12/ha/yr, £31.22/t) + solution added in the August 2026 repair batch (Phase 5 assessment check); still no quiz item.",
   "lessons": [],
   "note": "August 2026 repair batch (G8); was uncovered; pending independent verification",
   "status": "substantively_taught"
@@ -2044,14 +2096,16 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y3-health-economics/competition-and-regulation-healthcare": {
+  "hubEvidence": "hub Lesson 6 Part B — competition under regulated prices (G7): quality-competition model with q* = beta(P-c)/gamma derived and worked (10/5/16), quality as the competitive margin when price is regulated; practice (q* = 16) + solution; appended quiz question (beta=4 -> 8); formula-table row 'Quality under a regulated price (Lesson 6)'. Serves published LO5 ('Assess...').",
   "lessons": [],
-  "note": "audit rated mention — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "note": "upgraded from uncovered: hub Lesson 6 authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-health-economics/doctor-patient-agency": {
+  "hubEvidence": "hub Lesson 4 — The doctor-patient agency relationship and supplier-induced demand (G7): treatment-intensity model alpha*NB(x) + m*x solved (patient optimum x*=6; fee-for-service 8 vs capitation 4, welfare losses 2/2; perfect-agent case 7/5; blended payment m'=e restoring x*), the supplier-induced-demand evidence problem; practice (x*=8, x_FFS=10.5, loss 3.125) + solution; appended quiz question; formula-table row 'Physician intensity (Lesson 4)'. PS Q3(a)(b) retained (qualitative, no numeric overlap).",
   "lessons": [],
-  "note": "audit rated partial: hub gives ONLY a definitions-box entry and openly says so; the teaching is PS Q3(a)(b) (5 marks: fee-for-service vs capitation incentives on intensity/referral/selection, and why surgeon-density corre",
-  "status": "partially_taught"
+  "note": "upgraded from partial: hub Lesson 4 authored in the August 2026 repair batch (G7) replaces the definitions-box-only treatment; independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-health-economics/empirical-health-policy-evaluation": {
   "hubEvidence": "the applied case study computes the copayment DiD (-1.4, 14% of base) and names the three referee questions (parallel trends, composition, value-not-volume), and PS Q5 (8 marks) adds a second DiD, a placebo test and an arc elasticity of -0.23 benchmarked to RA",
@@ -2060,9 +2114,10 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y3-health-economics/equity-vs-efficiency": {
+  "hubEvidence": "hub Lesson 6 Part A — pricing equity explicitly (G7): equity weights worked (threshold weight w* = 100/80 = 1.25 for the disadvantaged-group programme; a stated weight of 1.5 funds it, 1.5x80 = 120 > 100), the equity-efficiency trade-off priced rather than asserted; practice (w* = 1.2; 86.25 < 90) + solution; formula-table row 'Equity-weight threshold (Lesson 6)'.",
   "lessons": [],
-  "note": "audit rated mention — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "note": "upgraded from uncovered: hub Lesson 6 authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-health-economics/health-technology-assessment": {
   "hubEvidence": "Lesson 3 (ICER £24,000, NMB at £20k and £30k, break-even threshold = ICER verified, 3.5% discounting shaving 12%), 2 practice + solutions incl. a dominance check, quiz Q5, qbank Q3/Q5, PS Q4.",
@@ -2071,14 +2126,16 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y3-health-economics/healthcare-demand-and-supply": {
+  "hubEvidence": "hub Lesson 5 — Determinants of the demand and supply of healthcare (G7): the Grossman health-capital framework taught (healthcare as derived demand for health investment; education and age comparative statics derived from the model), arc-elasticity worked example ((20->60, 5.5->4.5) -> -0.2); practice ((10->30, 6.3->5.7) -> -0.1) + solution; formula-table row 'Arc elasticity (Lesson 5)'. PS Q3(c) and Q5(c) retained.",
   "lessons": [],
-  "note": "audit rated partial: Grossman appears nowhere on the hub (0 hits) and only in PS Q3(c) (3 marks, education and age implications); demand response also via the moral-hazard curve and the arc elasticity in PS Q5(c).",
-  "status": "partially_taught"
+  "note": "upgraded from partial ('Grossman appears nowhere on the hub' now false): hub Lesson 5 authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-health-economics/healthcare-market-failure": {
+  "hubEvidence": "hub Core topic — a taxonomy of healthcare market failures (G7): the dedicated map of failures the audit found missing, with a worked vaccination-externality example (private Q=30 vs social Q=40, DWL=100 verified two ways, corrective subsidy 20 delivering the social quantity); practice (externality 30: Q=45, DWL=225) + solution. Every subsequent lesson slots into the taxonomy; PS Q1(d) retained.",
   "lessons": [],
-  "note": "audit rated partial: the overview enumerates the failures (asymmetric information, moral hazard, adverse selection, agency, equity) and every lesson is an instance of one, plus PS Q1(d); but there is no dedicated taxonomy",
-  "status": "partially_taught"
+  "note": "upgraded from partial: hub Core topic section authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-health-economics/moral-hazard-in-insurance": {
   "hubEvidence": "Lesson 1 Part B computes the DWL integral by explicit antiderivative (200 under full cover, 50 at 50% coinsurance), practice 2 with solution (900 vs 400), quiz Q2, qbank Q4, PS Q2(b) (DWL 10.24).",
@@ -2098,9 +2155,10 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y3-health-economics/valuing-costs-and-benefits": {
+  "hubEvidence": "hub Lesson 3 extension — cost-benefit analysis and the value of a statistical life (G7): VSL from compensating wage differentials (600/0.0001 = £6.0m), value of a statistical life year via the 40-year 3.5% annuity factor 21.355 -> £281,000, CBA-vs-CEA framing; practice (£8.0m; the £40m-per-life programme CBA rejects) + solution; formula-table row 'VSL (extension)'. Lesson 3's QALY/ICER/discounting treatment retained.",
   "lessons": [],
-  "note": "audit rated partial: Lesson 3 covers QALY construction, discounting and a sophisticated opportunity-cost argument, but the wider valuation toolkit is absent — no cost-benefit analysis, no value of a statistical life, no c",
-  "status": "partially_taught"
+  "note": "upgraded from partial: the audit's named gaps (no cost-benefit analysis, no VSL) are closed by the Lesson 3 extension authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-i-explore/bpes-options": {
   "lessons": [],
@@ -2151,30 +2209,31 @@ EFDS.coverage = {
   "status": "uncertain"
  },
  "y3-industrial-organisation/antitrust-policy-and-investigations": {
-  "hubEvidence": "as a hub section (case study L318-326: pre/post HHI 3333 -> 5000 points, +1667, price +17.6%, CS -478.125, four honest caveats on efficiencies, entry response and homogeneity, plus a four-to-three exercise with expected findings supplied; PS Q5(c)). Legal fram",
+  "hubEvidence": "as a hub section (merger case study: pre/post HHI 3333 -> 5000 points, +1667, price +17.6%, CS -478.125, four honest caveats on efficiencies, entry response and homogeneity, plus a four-to-three exercise with expected findings supplied; PS Q5(c)). Legal fram",
   "lessons": [],
   "note": "audit rated dedicated (substantial teaching with worked examples); see FULL_CURRICULUM_FIDELITY_AUDIT.md",
   "status": "substantively_taught"
  },
  "y3-industrial-organisation/data-acquisition-methods": {
+  "hubEvidence": "hub Lesson 7 — Data acquisition for IO: company data, surveys, scraping, experiments, big data (G7): the five acquisition routes with the questions each suits, and a worked merger-inquiry example assembling the evidence (survey diversion ratio 240/400 = 0.6, GUPPI 0.18; scraped-series composition bias 0.7x100 + 0.3x90 = 97); practice (D=0.5, GUPPI 0.125) + solution; appended quiz question on route choice.",
   "lessons": [],
-  "note": "audit rated mention-only — no substantive teaching; honest gap",
-  "status": "uncovered"
+  "note": "upgraded from uncovered: hub Lesson 7 authored in the August 2026 repair batch (G7); independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-industrial-organisation/dynamic-incentives-entry-barriers": {
-  "hubEvidence": "(Lesson 3 L187-223: Stackelberg solved, follower profit as a function of the leader's commitment, limit output derived by taking square roots, worked example computing deter (2000) against accommodate (1012.5), and a practice question where the comparison FLIP",
+  "hubEvidence": "(hub Lesson 3, 'Commitment and entry deterrence: dynamic incentives': Stackelberg solved, follower profit as a function of the leader's commitment, limit output derived by taking square roots, worked example computing deter (2000) against accommodate (1012.5), and a practice question where the comparison FLIP",
   "lessons": [],
   "note": "audit rated dedicated (substantial teaching with worked examples); see FULL_CURRICULUM_FIDELITY_AUDIT.md",
   "status": "substantively_taught"
  },
  "y3-industrial-organisation/estimating-elasticities": {
-  "hubEvidence": "(Lesson 2 L127-185: log-log elasticity, dlnR/dlnP = 1-beta, monopoly pricing rule, the simultaneity algebra solved for p showing u_d inside the equilibrium price, IV estimator, verified simulation OLS -0.831 against the theoretical biased limit -0.833 and IV -",
+  "hubEvidence": "(hub Lesson 2, 'Estimating demand elasticities: the identification problem': log-log elasticity, dlnR/dlnP = 1-beta, monopoly pricing rule, the simultaneity algebra solved for p showing u_d inside the equilibrium price, IV estimator, verified simulation OLS -0.831 against the theoretical biased limit -0.833 and IV -",
   "lessons": [],
   "note": "audit rated dedicated (substantial teaching with worked examples); see FULL_CURRICULUM_FIDELITY_AUDIT.md",
   "status": "substantively_taught"
  },
  "y3-industrial-organisation/game-theoretic-firm-interaction": {
-  "hubEvidence": "(hub Lesson 1 L85-125: Cournot derived from the FOC with every derivative named term by term, second-order check -2b<0, n-firm generalisation nesting monopoly and competition, Lerner = s_i/epsilon proved and cross-checked two ways, HHI link; Lesson 3 adds Stac",
+  "hubEvidence": "(hub Lesson 1, 'Cournot competition: strategic interaction and market power': Cournot derived from the FOC with every derivative named term by term, second-order check -2b<0, n-firm generalisation nesting monopoly and competition, Lerner = s_i/epsilon proved and cross-checked two ways, HHI link; Lesson 3 adds Stac",
   "lessons": [],
   "note": "audit rated dedicated (substantial teaching with worked examples); see FULL_CURRICULUM_FIDELITY_AUDIT.md",
   "status": "substantively_taught"
@@ -2186,9 +2245,10 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y3-industrial-organisation/pricing-in-network-markets": {
+  "hubEvidence": "hub Lesson 4 — Pricing in network markets (G7): fixed-point adoption model n(1-n)=p solved (p=0.21: equilibria 0.3/0.7) with the stability test g'(n)=p/n^2 separating the tipping point from the stable equilibrium, critical mass and the p=1/4 adoption ceiling, interpretation and limitations; practice (p=0.16: 0.2/0.8) + solution; appended quiz question (p=0.24: 0.4/0.6); formula-table row 'Network demand'. PS Q5(b) retained.",
   "lessons": [],
-  "note": "audit rated partial: /weak (hub: one Key-definitions bullet L235; no model, no worked example, no practice; 'two-sided' has 0 hits; PS Q5(b) 2 marks qualitative on critical mass and below-cost pricing)",
-  "status": "partially_taught"
+  "note": "upgraded from partial: hub Lesson 4 authored in the August 2026 repair batch (G7) supplies the model, worked example and practice the audit found missing; independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-industrial-organisation/sector-case-studies": {
   "lessons": [],
@@ -2196,14 +2256,16 @@ EFDS.coverage = {
   "status": "partially_taught"
  },
  "y3-industrial-organisation/switching-and-search-costs": {
+  "hubEvidence": "hub Lesson 6 — Estimating switching and search costs (G7): two estimators actually shown — switching costs from churn (S-hat = delta-p/q, worked at 80/0.2 = £400, mean £200, £64/yr lock-in value) and search costs from stopping behaviour (expected gain from one more quote, £5 at a £80 quote on a £60-£100 spread); interpretation and limitations; practice (240/120; 11.25) + solutions; formula-table rows 'Switching-cost estimator' and 'Search gain'. PS Q5(a)'s two-period lock-in pricing retained.",
   "lessons": [],
-  "note": "audit rated partial: /weak (hub: one Key-definitions bullet L237 asserting they are 'estimable from panel data' without showing how; PS Q5(a) computes a two-period lock-in pricing pattern. The official topic is ESTIMATING",
-  "status": "partially_taught"
+  "note": "upgraded from partial: hub Lesson 6 authored in the August 2026 repair batch (G7) supplies the estimation content the audit found missing; independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-industrial-organisation/vertical-contracting": {
+  "hubEvidence": "hub Lesson 5 — Vertical contracting and double marginalisation (G7): the double-markup chain derived on the page (a=110, b=1, c=20: w*=65, Q=22.5, P=87.5 = (3a+c)/4 vs integrated Q=45, P=65), profit and consumer-surplus comparison, two-part-tariff resolution (fee cap 2025); practice (a=140, b=2) + solution; appended quiz question (87.5); formula-table row 'Double marginalisation'. Teaches the model PS Q3 assesses, with different numbers.",
   "lessons": [],
-  "note": "audit rated partial: , assessment-only (hub: one Key-definitions bullet L236 naming double marginalisation; no derivation on the page; PS Q3 is a full 8-mark double-marginalisation derivation with the integrated compariso",
-  "status": "partially_taught"
+  "note": "upgraded from partial: hub Lesson 5 authored in the August 2026 repair batch (G7) supplies the on-page derivation the audit found missing; independently verified August 2026 (Phase 6, docs/repair/phase6-verification/g7-io-health-dev.md).",
+  "status": "substantively_taught"
  },
  "y3-investment-and-portfolio-management/alpha-vs-beta": {
   "lessons": [],
