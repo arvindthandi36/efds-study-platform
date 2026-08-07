@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python in the large: files, exceptions, classes and the standard library — EFDS Companion</title>
+<meta name="description" content="The programming constructs Imperial's BUSI40008 bullet names that go beyond core syntax: file operations with the with statement and the csv module, exceptions raised, caught and designed, classes and object-oriented programming built around a portfolio example, a working tour of the standard library, and the good-practice layer of assertions, tests and defensive checks — all runnable and verified.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-1/data-structures-and-algorithms/lesson-02-python-files-exceptions-classes-stdlib" data-page-title="Python: files, exceptions, classes, stdlib" data-crumbs="EFDS Year 1|year1.html;Data Structures and Algorithms|content/year-1/data-structures-and-algorithms.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Python in the large: files, exceptions, classes and the standard library</h1>
+
+<div class="badge-row">
+  <span class="badge core">Official EFDS topic</span>
+  <span class="badge">BUSI40008</span>
+  <span class="badge diff-introductory">Introductory</span>
+  <span class="badge">75 min</span>
+  <span class="badge">Authored: August 2026 repair batch (G2)</span>
+</div>
+
+<div class="box connect">
+<div class="box-title">Provenance</div>
+<p>Module: <strong>Data Structures and Algorithms (BUSI40008)</strong>, Imperial EFDS Year 1, Spring, 7.5 ECTS. This lesson serves the second half of Imperial's fifth published Module Content bullet, quoted verbatim: <em>&quot;Core programming concepts in Python including operators, variables, types, conditions, loops, functions, collections, <strong>file operations, exceptions, classes and object-oriented programming, the Python standard library</strong>&quot;</em> — and contributes to the sixth: <em>&quot;Good programming practices and debugging&quot;</em> (2025&ndash;26 Programme Handbook, S3 pp.39&ndash;40, via <code>docs/repair/research-y1.md</code>). The bullet's first half — operators through collections — is taught in the <a href="../../foundation-companion/python.html">foundation companion Python module</a>, as the module hub's coverage map discloses; before this lesson, the emphasised second half (file operations, exceptions, classes/OOP, the standard library) was taught nowhere on the platform. Also served: published learning outcome 4, &quot;Read, design, and implement medium-sized programs in Python.&quot; This page was <strong>authored in the August 2026 repair batch (G2) and is pending independent verification</strong>. Nothing here claims lecture-by-lecture equivalence with any Imperial delivery.</p>
+</div>
+
+<h2>Learning objective</h2>
+<p>Move from writing snippets to writing programs. You will read and write files safely with the <code>with</code> statement and parse structured data with the <code>csv</code> module; anticipate failure with <code>try</code>/<code>except</code>/<code>else</code>/<code>finally</code>, catch narrowly, raise deliberately and design error paths rather than discover them; define classes with <code>__init__</code>, methods and <code>__repr__</code>, and say when a class earns its keep over a dictionary; navigate the standard library's working core — <code>collections</code>, <code>statistics</code>, <code>datetime</code>, <code>math</code>, <code>csv</code>, <code>json</code>, <code>pathlib</code> — and know what to reach for before writing anything yourself; and apply the good-practice layer that makes medium-sized programs trustworthy: assertions at boundaries, small testable functions, and tests that run every time.</p>
+
+<h2>Connection to your current plan</h2>
+<div class="box connect">
+<p>This lesson develops the plan topic <strong>python</strong> beyond the core-syntax level of the <a href="../../foundation-companion/python.html">foundation companion</a>, in exactly the direction the module's published content list names. It pairs with <a href="lesson-01-complexity-big-o.html">lesson 1</a> — that lesson analyses what code costs; this one builds the engineering habits that make code worth analysing. Everything here is assumed by the data pipelines of <a href="../introduction-to-data-science.html">Introduction to Data Science</a>'s Python equivalents and by every Year 2 module that reads a file or defines a model class.</p>
+</div>
+
+<h2>Why this matters in EFDS</h2>
+<p>Real analytical work starts and ends at a file: prices arrive as CSVs, results leave as CSVs or JSON, and a program that cannot read the outside world robustly is a calculator. Real data is also dirty — a quantity of <code>&quot;twelve&quot;</code>, a missing price, a truncated final line — and the difference between a script that dies at row 48,301 of 50,000 and a program that logs the bad row and finishes is the exception machinery in this lesson. Classes matter for a different reason: once a program juggles several things that travel together (a position's ticker, size and cost; an order's side, price and time), bundling data with the operations on it is what keeps a medium-sized program readable — a limit order book is a class before it is anything else. And the standard library is leverage: <code>Counter</code>, <code>deque</code>, <code>bisect</code>, <code>datetime</code> are debugged, documented and faster than what you would write in an afternoon. In interviews, &quot;parse this file, handle the bad rows, summarise per group&quot; is a standard screen — it tests precisely this lesson.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="../../foundation-companion/python.html">Python essentials</a> at level 2 — variables, types, conditions, loops, functions, lists, dictionaries and comprehensions. That page is the published bullet's first half; this lesson is its second.</li>
+<li><a href="lesson-01-complexity-big-o.html">Lesson 1: complexity analysis</a> — helpful, not required; the cost table there explains several choices made here.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y1-data-structures-and-algorithms-l02"></div>
+
+<h2>Intuitive explanation</h2>
+<p>Four ideas separate a program from a snippet. First, <strong>programs touch the world</strong>: they open files, and files can be missing, locked, half-written or malformed, so the language provides a construct — <code>with open(...)</code> — that guarantees the file is closed however the block exits, and a parsing toolkit that does not trust its input. Second, <strong>failure is a path, not an accident</strong>: exceptions let the error travel up from where it is detected to where something sensible can be done about it, and the design question is always the same — catch it here, or let it rise? Third, <strong>data and behaviour that travel together should live together</strong>: a class is a template for objects that carry their own state (attributes) and their own operations (methods), which stops a program becoming a swamp of parallel lists and functions-that-take-seven-arguments. Fourth, <strong>most problems are already solved</strong>: the standard library ships with Python everywhere, and the professional instinct is to check it before writing anything generic yourself.</p>
+
+<h2>Part 1 — File operations, and exceptions where they belong</h2>
+<p>The canonical pattern is the <code>with</code> statement: <code>with open(path) as f:</code> opens the file, binds it to <code>f</code>, and — this is the point — <em>guarantees</em> <code>f.close()</code> runs when the block ends, whether it ends normally, by <code>return</code>, or by an exception. Without it, an exception between <code>open</code> and <code>close</code> leaks the file handle; with it, cleanup is structural, not optional. Mode strings: <code>&quot;r&quot;</code> read (default), <code>&quot;w&quot;</code> write (truncates!), <code>&quot;a&quot;</code> append; add <code>newline=&quot;&quot;</code> when handing a file to the <code>csv</code> module, which manages line endings itself.</p>
+<p>Exceptions follow one grammar: code that might fail goes in <code>try</code>; each anticipated failure gets an <code>except SpecificError:</code> clause; an optional <code>else</code> runs only if nothing was raised; an optional <code>finally</code> runs no matter what. Catch the <em>narrowest</em> exception that describes the failure you can actually handle — a bare <code>except:</code> catches everything including typos in your own code, converting bugs into silence. Raise with <code>raise ValueError(&quot;message&quot;)</code> when your own function receives input that violates its contract; the guard-with-a-clear-message you write today is the debugging session you skip next month.</p>
+
+<h3>Worked example 1 (code verified) — a trade-file loader that survives dirty data</h3>
+<p>A broker file, <code>trades.csv</code>, holds five rows — one of which is corrupt (<code>quantity</code> of <code>&quot;twelve&quot;</code>). The loader parses every row, skips and reports the bad one with its line number, and nets positions and cash:</p>
+<pre><code># trades.csv contains:
+# date,ticker,side,quantity,price
+# 2026-03-02,AAPL,BUY,10,182.50
+# 2026-03-02,MSFT,BUY,5,401.20
+# 2026-03-03,AAPL,SELL,4,185.00
+# 2026-03-04,GOOG,BUY,twelve,140.00      &lt;-- corrupt quantity
+# 2026-03-04,VOD,SELL,20,0.98
+
+import csv
+
+net, cash, skipped = {}, 0.0, 0
+with open("trades.csv", newline="") as f:          # closed however we leave
+    for lineno, row in enumerate(csv.DictReader(f), start=2):
+        try:
+            qty = int(row["quantity"])
+            price = float(row["price"])
+        except ValueError as err:                  # only the failure we expect
+            print(f"line {lineno}: skipped ({err})")
+            skipped += 1
+            continue                               # the program carries on
+        signed = qty if row["side"] == "BUY" else -qty
+        net[row["ticker"]] = net.get(row["ticker"], 0) + signed
+        cash -= signed * price
+
+print(f"net positions: {net}")
+print(f"net cash: {cash:,.2f}   rows skipped: {skipped}")</code></pre>
+<pre class="expected-output">line 5: skipped (invalid literal for int() with base 10: 'twelve')
+net positions: {'AAPL': 6, 'MSFT': 5, 'VOD': -20}
+net cash: -3,071.40   rows skipped: 1</pre>
+<p>Check the arithmetic by hand: cash \(=-10(182.50)-5(401.20)+4(185.00)+20(0.98)=-1{,}825-2{,}006+740+19.60=-£3{,}071.40\) ✓ — buys consume cash, sells raise it, and the corrupt GOOG row contributes nothing. Two design points deserve notice. The <code>except ValueError</code> is wrapped around <em>only</em> the two conversions that can legitimately fail; if <code>row[&quot;quantity&quot;]</code> itself raised <code>KeyError</code> (a missing column — a different disease), we would want to hear about it loudly, not skip it silently. And the loader <em>reports</em> what it skipped: a cleaning step that discards data without saying so is how datasets quietly rot.</p>
+
+<h2>Part 2 — Classes and object-oriented programming</h2>
+<p>A class bundles state with behaviour. <code>__init__</code> runs at construction and stores the object's attributes on <code>self</code> — the object being built, passed automatically as every method's first parameter. A method is a function that lives on the class and reads or changes that state. <code>__repr__</code> returns the string shown when the object is printed or inspected — implement it early; debugging objects that print as <code>&lt;__main__.Position object at 0x7f...&gt;</code> is self-inflicted pain. The honest rule for when a class is warranted: reach for one when data and the functions on that data keep travelling together, or when you have parallel lists (<code>tickers</code>, <code>quantities</code>, <code>costs</code>) that must stay aligned — the class makes the alignment structural. For a bag of named values with no behaviour, a dictionary remains the simpler tool.</p>
+
+<h3>Worked example 2 (code verified) — positions and a portfolio</h3>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="34">class Position:
+    """An open holding in one instrument."""
+
+    def __init__(self, ticker, quantity, avg_cost):
+        self.ticker = ticker
+        self.quantity = quantity
+        self.avg_cost = avg_cost
+
+    def market_value(self, price):
+        return self.quantity * price
+
+    def pnl(self, price):
+        return (price - self.avg_cost) * self.quantity
+
+    def __repr__(self):
+        return f"Position({self.ticker!r}, {self.quantity}, {self.avg_cost})"
+
+
+class Portfolio:
+    def __init__(self, name):
+        self.name = name
+        self.positions = {}                      # ticker -> Position
+
+    def add(self, position):
+        if position.ticker in self.positions:
+            raise ValueError(f"duplicate position: {position.ticker}")
+        self.positions[position.ticker] = position
+
+    def total_value(self, prices):
+        return sum(p.market_value(prices[t]) for t, p in self.positions.items())
+
+
+book = Portfolio("demo")
+book.add(Position("AAPL", 6, 183.00))
+book.add(Position("MSFT", 5, 401.20))
+prices = {"AAPL": 185.00, "MSFT": 402.00}
+
+for pos in book.positions.values():
+    print(pos, f" value {pos.market_value(prices[pos.ticker]):8,.2f}"
+               f"  P&amp;L {pos.pnl(prices[pos.ticker]):+7.2f}")
+print(f"total value: {book.total_value(prices):,.2f}")
+try:
+    book.add(Position("AAPL", 1, 180.00))
+except ValueError as err:
+    print(f"rejected: {err}")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<pre class="expected-output">Position('AAPL', 6, 183.0)  value 1,110.00  P&amp;L  +12.00
+Position('MSFT', 5, 401.2)  value 2,010.00  P&amp;L   +4.00
+total value: 3,120.00
+rejected: duplicate position: AAPL</pre>
+<p>Verify by hand: AAPL \(6\times185=£1{,}110\) with P&amp;L \((185-183)\times6=+£12\); MSFT \(5\times402=£2{,}010\) with P&amp;L \((402-401.20)\times5=+£4\); total \(1{,}110+2{,}010=£3{,}120\) ✓. Note the two ideas cooperating: <code>Portfolio.add</code> <em>raises</em> on a duplicate — the class defends its own invariant (one position per ticker) — and the caller decides what a duplicate means in context. Inheritance (a <code>Portfolio</code> subclass that overrides one method) exists and you should recognise the syntax <code>class Fund(Portfolio):</code>, but at this module's level composition — objects holding other objects, as <code>Portfolio</code> holds <code>Position</code>s — carries almost all real designs.</p>
+
+<h2>Part 3 — The standard library: a working tour</h2>
+<p>The modules below ship with every Python installation. The skill being taught is not memorising them but <em>checking for them</em>: before writing any generic mechanism, ask whether the standard library already provides it.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Module</th><th>What it gives you</th><th>Typical EFDS use</th></tr></thead>
+<tbody>
+<tr><td><code>collections</code></td><td><code>Counter</code>, <code>defaultdict</code>, <code>deque</code></td><td>frequency tables; grouping; rolling windows and queues</td></tr>
+<tr><td><code>statistics</code></td><td><code>mean</code>, <code>median</code>, <code>stdev</code></td><td>quick summaries without importing numpy</td></tr>
+<tr><td><code>datetime</code></td><td>dates, times, arithmetic on both</td><td>day counts, settlement dates, resampling keys</td></tr>
+<tr><td><code>math</code></td><td><code>sqrt</code>, <code>log</code>, <code>exp</code>, <code>floor</code>/<code>ceil</code></td><td>annualisation factors, log returns</td></tr>
+<tr><td><code>csv</code> / <code>json</code></td><td>structured text in and out</td><td>the file formats of Part 1 and of every data vendor</td></tr>
+<tr><td><code>pathlib</code></td><td><code>Path</code> objects for filenames</td><td>portable paths: <code>Path(&quot;data&quot;) / &quot;prices.csv&quot;</code></td></tr>
+<tr><td><code>bisect</code> / <code>heapq</code></td><td>binary search; priority queues</td><td>the as-of lookup and Dijkstra frontier of this module</td></tr>
+<tr><td><code>random</code></td><td>seeded pseudo-randomness</td><td>simulation; always seed for reproducibility</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Worked example 3 (code verified) — four tools in twelve lines</h3>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="18">from collections import Counter, defaultdict, deque
+import statistics, datetime
+
+venues = ["LSE", "XETRA", "LSE", "NYSE", "LSE", "XETRA"]
+print(Counter(venues).most_common(2))            # top venues by trade count
+
+by_sector = defaultdict(list)                    # missing key -> new list
+for ticker, sector in [("AAPL", "tech"), ("MSFT", "tech"), ("VOD", "telecoms")]:
+    by_sector[sector].append(ticker)
+print(dict(by_sector))
+
+window = deque(maxlen=3)                         # rolling 3-observation window
+for px in [100.0, 101.5, 99.8, 102.2]:
+    window.append(px)                            # old values fall out the left
+print(list(window), "mean", round(statistics.mean(window), 2))
+
+d1 = datetime.date(2026, 3, 2)
+d2 = datetime.date(2026, 6, 1)
+print((d2 - d1).days, "days")</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<pre class="expected-output">[('LSE', 3), ('XETRA', 2)]
+{'tech': ['AAPL', 'MSFT'], 'telecoms': ['VOD']}
+[101.5, 99.8, 102.2] mean 101.17
+91 days</pre>
+<p>Check the window by hand: after four appends into a <code>maxlen=3</code> deque the 100.0 has been evicted, and \((101.5+99.8+102.2)/3=303.5/3=101.1\overline{6}\approx101.17\) ✓. The day count: March has 31 days (29 remaining after the 2nd), April 30, May 31, plus 1 day into June \(=29+30+31+1=91\) ✓. Each of these four jobs is one you could code by hand in ten lines — and each hand-rolled version is where the off-by-one bugs live.</p>
+
+<h2>Part 4 — Good practice: assertions, tests and defensive boundaries</h2>
+<p>Three habits turn scripts into programs you can trust. <strong>Assert at boundaries:</strong> an <code>assert</code> states a fact that must hold — use it for internal sanity checks (&quot;this list is sorted before I binary-search it&quot;), and use raised exceptions (Part 1) for bad <em>external</em> input, since assertions can be switched off. <strong>Write small functions and test them:</strong> a function that does one thing can be fed known inputs and checked against known answers; the worked check below is exactly the discipline this platform applies to its own worked examples. <strong>Make failure loud and early:</strong> validate inputs at the edge of the program, so that errors carry context (&quot;line 5: bad quantity&quot;) instead of surfacing three functions later as a mysterious <code>TypeError</code>.</p>
+<div class="pyrunner">
+<textarea aria-label="Python code" rows="16">def max_drawdown(prices):
+    """Largest peak-to-trough fall, as a fraction of the peak."""
+    assert len(prices) &gt; 0, "need at least one price"
+    peak, worst = prices[0], 0.0
+    for p in prices:
+        peak = max(peak, p)
+        worst = max(worst, (peak - p) / peak)
+    return worst
+
+def run_tests():
+    assert max_drawdown([100, 120, 90, 110]) == 0.25      # fall 120 -> 90
+    assert max_drawdown([1, 2, 3]) == 0.0                 # never falls
+    assert abs(max_drawdown([3, 2, 1]) - 2 / 3) &lt; 1e-12   # falls to a third
+    print("all tests pass")
+
+run_tests()
+print("worst drawdown:", max_drawdown([100, 120, 90, 110]))</textarea>
+<button class="btn small" data-run>Run ▸</button>
+</div>
+<pre class="expected-output">all tests pass
+worst drawdown: 0.25</pre>
+<p>Verify the first test by hand: the running peak reaches 120, the worst subsequent price is 90, and \((120-90)/120=30/120=0.25\) ✓. The three tests are chosen the way good tests always are: a typical case, a boundary case (monotonic rise — the answer must be exactly zero), and a stress case with an awkward fraction. In larger projects the same discipline runs under <code>pytest</code> with functions named <code>test_*</code>; the tool changes, the habit does not. The debugging half of the published good-practices bullet is taught by doing in <a href="lesson-01-complexity-big-o.html">lesson 1's</a> measured debugging task and the foundation companion's traceback exercise.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<ul>
+<li><strong>A bare <code>except:</code></strong> (<em>conditions-ignored</em>): it catches <em>everything</em> — including <code>NameError</code> from your own typo — and converts bugs into silent wrong answers. Catch the narrowest exception you can handle.</li>
+<li><strong>Opening files without <code>with</code></strong> (<em>code-syntax</em>): works until the first exception between <code>open</code> and <code>close</code>, then leaks the handle. Make cleanup structural.</li>
+<li><strong>Opening in <code>&quot;w&quot;</code> to read</strong> (<em>code-syntax</em>): mode <code>&quot;w&quot;</code> truncates the file to zero bytes immediately — the classic irreversible one-character bug.</li>
+<li><strong>Forgetting <code>self</code></strong> (<em>code-syntax</em>): methods must name <code>self</code> first, and attributes must be written <code>self.x</code>; a bare <code>x = ...</code> inside a method creates a local variable that vanishes when the method returns.</li>
+<li><strong>Mutable default arguments</strong> (<em>code-syntax</em>): <code>def add(trade, book=[])</code> creates <em>one</em> list at definition time, shared by every call that omits the argument. Use <code>book=None</code> and create the list inside. (Practice question 5 dissects this.)</li>
+<li><strong>Using <code>assert</code> to validate user input</strong> (<em>conditions-ignored</em>): assertions document internal invariants and can be disabled; external input deserves a real <code>raise</code> with a real message.</li>
+</ul>
+</div>
+
+<h2>Practice questions</h2>
+<ol>
+<li>Write a function <code>mean_mark(path)</code> that reads a CSV with header <code>student,mark</code>, skips rows whose mark is not a valid number while counting them, raises <code>ValueError</code> if <em>no</em> valid rows remain, and returns the tuple <code>(mean, n_valid, n_skipped)</code>. State which failures you catch and which you deliberately let rise.</li>
+<li>Without running it, predict the exact output of:
+<pre><code>def parse(x):
+    try:
+        v = int(x)
+    except ValueError:
+        print("bad", x)
+        return None
+    else:
+        print("ok", v)
+        return v
+    finally:
+        print("done")
+
+parse("7")
+parse("seven")</code></pre></li>
+<li>Add a method <code>weight(self, ticker, prices)</code> to the <code>Portfolio</code> class of worked example 2, returning the fraction of total portfolio value held in <code>ticker</code>. Compute by hand what <code>book.weight(&quot;AAPL&quot;, prices)</code> returns for the lesson's data, then state what your method should do if the ticker is not held.</li>
+<li>Name the standard-library tool for each job, with the one-line call: (a) count how many trades occurred per ticker; (b) find the most recent quote at or before a trade's timestamp in a sorted list; (c) group tickers by sector without pre-creating the lists; (d) compute the number of days between two settlement dates; (e) keep only the most recent 20 observations of a stream.</li>
+<li>A colleague writes <code>def add_trade(trade, book=[]): book.append(trade); return book</code> and reports that trades from different days are &quot;leaking&quot; into each other's books. Diagnose the defect precisely — <em>when</em> is the default list created, and how many of them exist? — and write the repaired version.</li>
+</ol>
+
+<h2>Complete solutions</h2>
+<details class="solution"><summary>Solution 1</summary>
+<pre><code>import csv
+
+def mean_mark(path):
+    total, n_valid, n_skipped = 0.0, 0, 0
+    with open(path, newline="") as f:
+        for row in csv.DictReader(f):
+            try:
+                mark = float(row["mark"])
+            except ValueError:
+                n_skipped += 1
+                continue
+            total += mark
+            n_valid += 1
+    if n_valid == 0:
+        raise ValueError(f"no valid marks in {path}")
+    return total / n_valid, n_valid, n_skipped</code></pre>
+<p><em>Caught:</em> <code>ValueError</code> from <code>float(...)</code> — the anticipated data-quality failure, handled by skip-and-count. <em>Deliberately allowed to rise:</em> <code>FileNotFoundError</code> from <code>open</code> (the caller chose the path and must hear about a wrong one), <code>KeyError</code> from a missing <code>mark</code> column (the file's structure, not one row, is wrong — skipping rows would mask it), and our own <code>ValueError</code> for an all-invalid file, because returning a mean of zero rows would manufacture a number from nothing. Deciding <em>where</em> each failure should surface is the design skill this question drills.</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<pre><code>ok 7
+done
+bad seven
+done</code></pre>
+<p>For <code>parse(&quot;7&quot;)</code>: the conversion succeeds, so <code>except</code> is skipped and <code>else</code> runs, printing <code>ok 7</code>; the <code>return v</code> in <code>else</code> then triggers, but <code>finally</code> is guaranteed to run <em>before</em> the function actually returns, printing <code>done</code>. For <code>parse(&quot;seven&quot;)</code>: <code>int</code> raises <code>ValueError</code>, the <code>except</code> clause prints <code>bad seven</code>, and again <code>finally</code> interposes before the <code>return None</code> completes. The teaching point is exactly that interposition: <code>finally</code> runs on every exit path — success, handled failure, even an unhandled exception — which is why cleanup lives there, and why <code>with</code> (which builds on the same mechanism) can make its guarantee.</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<pre><code>def weight(self, ticker, prices):
+    if ticker not in self.positions:
+        raise KeyError(f"no position in {ticker}")
+    total = self.total_value(prices)
+    return self.positions[ticker].market_value(prices[ticker]) / total</code></pre>
+<p>By hand: AAPL's value is \(6\times185=1{,}110\) and the total is \(3{,}120\), so the weight is \(1{,}110/3{,}120=0.355769\ldots\approx35.6\%\) (check: MSFT's \(2{,}010/3{,}120=64.4\%\), and the two weights sum to 1 ✓). For an unheld ticker, raising <code>KeyError</code> is the defensible choice: returning <code>0.0</code> would be arguable for &quot;what fraction is X?&quot; but silently conflates &quot;not held&quot; with &quot;held at zero weight&quot;, and the caller who wants the lenient reading can catch the exception and supply the zero — the strict core, lenient wrapper pattern.</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p>(a) <code>collections.Counter(tickers)</code> — one line, and <code>.most_common(k)</code> for the leaders. (b) <code>bisect.bisect_right(times, t) - 1</code> on the sorted timestamps — the as-of lookup from the module hub's case study. (c) <code>collections.defaultdict(list)</code>, then <code>by_sector[sector].append(ticker)</code> with no existence check. (d) <code>(d2 - d1).days</code> on two <code>datetime.date</code> objects. (e) <code>collections.deque(maxlen=20)</code> — appends evict from the far end automatically. Every one of these replaces five to fifteen lines of hand-rolled bookkeeping, and (b) and (e) also carry the right <em>complexity</em>: \(O(\log n)\) lookup and \(O(1)\) eviction, per lesson 1's cost table.</p>
+</details>
+<details class="solution"><summary>Solution 5</summary>
+<p>The default value <code>[]</code> is evaluated <strong>once, at function definition time</strong> — not at each call — so exactly <em>one</em> list exists for the function's whole lifetime, shared by every call that relies on the default. Monday's trades are still in that list on Tuesday: the &quot;leak&quot; is one shared object, not corrupted memory. The repair replaces the mutable default with a sentinel:</p>
+<pre><code>def add_trade(trade, book=None):
+    if book is None:
+        book = []          # a NEW list for this call
+    book.append(trade)
+    return book</code></pre>
+<p><code>None</code> is immutable, so sharing it is harmless, and the real list is created per call. The general rule: never use a mutable object (<code>[]</code>, <code>{}</code>, <code>set()</code>) as a default argument value. This is the single most common Python-specific defect in beginner codebases, and it passes every test that happens to supply the argument explicitly — which is why the tests in Part 4 must include a call that omits it.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y1-data-structures-and-algorithms" data-subject="programming">
+<script type="application/json">
+{
+  "id": "y1-data-structures-and-algorithms-l02-check",
+  "title": "Confidence check: files, exceptions, classes and the standard library",
+  "questions": [
+    { "type": "mc",
+      "q": "What does `with open(path) as f:` guarantee that `f = open(path)` does not?",
+      "choices": ["That the file exists before the block runs",
+                  "That f.close() is called when the block exits — normally, by return, or by an exception",
+                  "That the file cannot be opened by any other program while the block runs",
+                  "That reads from f cannot raise exceptions"],
+      "answer": 1,
+      "patterns": ["conditions-ignored", null, "notation-misread", "conditions-ignored"],
+      "explain": "The with statement wraps the block in a context manager whose exit code runs on every exit path — the same guarantee a finally clause makes — so the handle is released even when the block dies mid-read. It does NOT check existence in advance (a missing file still raises FileNotFoundError, at the open), does not lock the file, and has no effect on whether reads fail. The guarantee is about cleanup, not about success." },
+    { "type": "mc",
+      "q": "A loader parses thousands of rows, converting each quantity with int(). Some rows are known to be corrupt. Which error-handling design is best?",
+      "choices": ["Wrap the whole loop in one try with a bare except: and return whatever was parsed",
+                  "Check with an if statement whether Python considers the string numeric, and never use exceptions",
+                  "Let the first ValueError crash the program, since corrupt data should stop processing",
+                  "Wrap only the conversions in try/except ValueError inside the loop: skip, count and report the bad row, and let unexpected errors rise"],
+      "answer": 3,
+      "patterns": ["conditions-ignored", "code-syntax", "conditions-ignored", null],
+      "explain": "Catching narrowly, inside the loop, around only the operations that can legitimately fail gives row-level recovery with a full report — and anything UNanticipated (a missing column raising KeyError) still surfaces loudly. The bare except converts your own bugs into silence; crashing on row one throws away 49,999 good rows for one bad one; and pre-checking numeric-ness duplicates the parser's rules badly (whitespace, signs, '1e3') — in Python the conversion itself is the check." },
+    { "type": "mc",
+      "q": "Inside a method `def market_value(self, price):`, what is `self`?",
+      "choices": ["The specific object the method was called on, passed automatically as the first argument",
+                  "The class itself, shared by all objects",
+                  "A keyword that Python requires but that has no runtime meaning",
+                  "The module in which the class is defined"],
+      "answer": 0,
+      "patterns": [null, "notation-misread", "conditions-ignored", "notation-misread"],
+      "explain": "In pos.market_value(185.0), Python passes pos itself as self, so self.quantity reads THAT object's attribute — which is how ten Position objects share one method yet each report their own value. It is not the class (that would make every instance identical), and it is not decoration: forgetting to write self.x inside a method creates a local variable that vanishes at return, one of the classic silent OOP bugs." },
+    { "type": "mc",
+      "q": "You must count how many trades occurred on each venue from a list of venue names. The most direct standard-library tool is:",
+      "choices": ["itertools.permutations",
+                  "a hand-written loop with if venue not in counts: counts[venue] = 0",
+                  "collections.Counter(venues)",
+                  "sorting the list and scanning for runs"],
+      "answer": 2,
+      "patterns": ["notation-misread", "conditions-ignored", null, "conditions-ignored"],
+      "explain": "Counter consumes the iterable and produces the frequency table in one call, with most_common() thrown in — one line, O(n), already debugged. The hand-written loop is correct but is precisely the bookkeeping the standard library exists to absorb (defaultdict(int) would at least remove the existence check). Sorting first costs O(n log n) to enable an O(n) scan — strictly worse — and permutations is a different concept entirely." },
+    { "type": "numeric",
+      "q": "Using Part 4's max_drawdown on the price path [100, 120, 90, 110]: what is the maximum drawdown, as a decimal fraction?",
+      "answer": 0.25, "tolerance": 0.001,
+      "pattern": "algebra-slip",
+      "explain": "The running peak reaches 120; the worst price after that peak is 90; the drawdown is (120 − 90)/120 = 30/120 = 0.25. Dividing by the trough (30/90 = 0.333) or measuring from the starting price (10/100 = 0.10) are the standard slips — a drawdown is always measured as a fraction of the peak it falls from, which is also why the recovery needed afterwards (33.3%) exceeds the fall." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;When I parse a data file I open it with a <code>with</code> block so the handle is released on every exit path, and I put the <code>try</code>/<code>except</code> around only the conversions that can legitimately fail, catching the specific exception — a <code>ValueError</code> from a corrupt field is data quality, to be skipped, counted and reported, while a <code>KeyError</code> from a missing column means the file's structure is wrong and should crash loudly. I reach for a class when data and its operations travel together — a position knows its own market value — and I implement <code>__repr__</code> immediately so objects are debuggable; for plain bags of values a dict is simpler and I say so. Before writing any generic mechanism I check the standard library: <code>Counter</code> for frequencies, <code>defaultdict</code> for grouping, <code>deque</code> for windows, <code>bisect</code> for as-of lookups — they are debugged and they carry the right complexity. And I keep functions small enough to test, with a typical case, a boundary case and an awkward case, because the mutable-default-argument class of bug passes every test that never exercises the default.&quot;</p>
+
+<h2>Next action</h2>
+<ul>
+<li><strong>Module hub:</strong> <a href="../data-structures-and-algorithms.html">Data Structures and Algorithms</a> — mini-lessons 0&ndash;4, the topic checklist and the module confidence check.</li>
+<li><strong>Companion lesson:</strong> <a href="lesson-01-complexity-big-o.html">Complexity analysis and big-O in practice</a> — what the code you can now organise actually costs.</li>
+<li><strong>The other half of the bullet:</strong> <a href="../../foundation-companion/python.html">Python essentials</a> (core syntax) and the <a href="../../foundation-companion/python/lesson-01-numpy-vectorised-finance.html">numpy</a>/<a href="../../foundation-companion/python/lesson-02-pandas-returns-data.html">pandas</a>/<a href="../../foundation-companion/python/lesson-03-matplotlib-monte-carlo.html">matplotlib</a> lessons for the analytics-libraries bullet.</li>
+<li><strong>Then</strong> <a href="../../../plan.html">return to your main plan</a> and update your <em>python</em> level — level 3 here means you can write a file-in, file-out program with real error handling and a class where one is warranted.</li>
+<li><strong>Further drill:</strong> the official <a href="https://docs.python.org/3/tutorial/errors.html" target="_blank" rel="noopener">Errors and Exceptions</a> and <a href="https://docs.python.org/3/tutorial/classes.html" target="_blank" rel="noopener">Classes</a> tutorial chapters, and the <a href="https://docs.python.org/3/library/index.html" target="_blank" rel="noopener">Library Reference</a> for the modules toured above.</li>
+</ul>
+
+<p><button class="btn" data-lesson-complete="y1-data-structures-and-algorithms-l02">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

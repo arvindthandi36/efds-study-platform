@@ -755,3 +755,25 @@ No new research is needed to resume.
 1. Read this section; `git log --oneline -15`; `git branch`.
 2. `git diff main fidelity-repair-recovery-9a6e30d --stat` to see preserved deltas.
 3. Start with G9 reconciliation (smallest), then the G2/G4/G8 partials.
+
+---
+
+# RECOVERY RECONCILIATION IN PROGRESS (7 August 2026, resumed session)
+
+- **G9 RECONCILED** (`43252b6`): the report's "survived from first attempt" claims
+  (ES3/FP hub callouts, individual-equivalent labels, audit correction notes at
+  719/756/786/871, assumptions section, uncertainties 18–23) were all verified
+  present on main BEFORE landing; the i-explore edit was verified claim-by-claim
+  against research-core-y3.md §6.1–§6.6; then i-explore.html +
+  fixes-scope-11.md SUPERSEDED note + phase3-G9.md landed. The previously
+  "UNEXPLAINED" fixes-scope-11.md change is G9's R13 — explained and landed.
+  Gates at commit: build OK, check.py clean, coverage 386 clean.
+- **Stranded reports LANDED** (`ca20b41`): phase3-G5-G6.md §7 re-verification
+  addendum + phase3-G7.md re-verification addendum. Claims spot-verified (FE
+  13th topic, audit notes 553/649/819/930, adv-macro l01 in generated.js).
+- **REMAINING from recovery branch** (diff main vs fidelity-repair-recovery-9a6e30d):
+  G2/G4/G8 drafts (accounting L06+hub+registry+L03/L05 edits, DSA L02+hub+registry,
+  CF L10+hub+registry, ML hub+lesson-02 edit, OR hub, behavioural, climate,
+  text-mining, M&A, big-issues, macro-2 hub) and G3 (micro-2 hub) — ALL still
+  unreviewed drafts, no reports. data/generated.js diff is build-output noise only.
+- Next: evaluate G2/G4/G8 drafts against the wave-2 briefs, then G3.
