@@ -103,5 +103,7 @@ everything independently; (5) leave honest labels wherever evidence runs out.
 
 Remote `origin` (github.com/arvindthandi36/efds-study-platform) retained by the owner's
 standing decision; **no push, fetch or pull was performed at any point in the campaign**;
-origin/main remains at 324c4f8. All campaign work is local commits on `main`. The final
-checkpoint hash is recorded in docs/RESUME_STATE.md and docs/build-log.md.
+origin/main remains at 324c4f8. All campaign work is local commits on `main`. **The final campaign checkpoint is
+commit `6cfcac6` — "FIDELITY REPAIR COMPLETE: final reports and closing
+checkpoint"** (this hash is recorded by the one-line amendment commit that
+follows it, the only commit after the checkpoint).
