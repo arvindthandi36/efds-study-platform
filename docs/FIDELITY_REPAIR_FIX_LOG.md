@@ -160,6 +160,18 @@ defects fixed:
   carbon-capture hubEvidence note updated for the Phase 5 practice question. All
   upgrades cite their verification artefacts; conservative-to-true direction only.
 
+## Final consistency check (8 August 2026)
+- FR-FC-1 · coverage layer · the final coverage consistency sweep found a
+  map-generation gap pre-dating the campaign: 51 audit-DEDICATED topics of Stage-A
+  modules (CF, ML, OR, Derivatives, FE, IPM + one R-strand key), whose lessons pre-date
+  the officialTopics convention and had no override, were silently defaulting to
+  "uncovered". All 51 resolved against the audit's per-topic ratings with the recorded
+  honest gaps applied as caps: 38 → substantively_taught (26 distinct lesson ids
+  verified in generated.js; Stage B verification cited), 6 → partially_taught per
+  audit PARTIAL ratings, 7 kept uncovered with curated honest notes (FE ICAPM and
+  cross-section, IPM ESG/behavioural/liquidity/arbitrage, R-strand statistical
+  procedures). Final map: 282/42/4/8/48/2 over 386 topics, validator clean.
+
 Verifier findings NOT acted on (classified false-positive/optional/accepted-convention):
 the rounding-convention notes (−1.89% unrounded-operands convention; 3% vs 3.09%;
 t 1.7 vs 1.72), the l02/l03 style rewording suggestions, the legacy raw-< spans in the

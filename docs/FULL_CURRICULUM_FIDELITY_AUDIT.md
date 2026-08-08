@@ -1,5 +1,17 @@
 # Full curriculum-fidelity audit — EFDS study platform
 
+> **CAMPAIGN CLOSURE NOTE (8 August 2026).** This audit is the before-repair snapshot
+> that motivated the fidelity-repair campaign of 6–8 August 2026, and it is preserved
+> as written (plus the dated correction notes inserted under individual module sections
+> where the repair passes found its claims unsupportable). Its per-module ratios were
+> measured partly against editorial topic lists and are **superseded** for any current
+> purpose by `docs/FINAL_EFDS_COVERAGE_MATRIX.md`, which derives every status from the
+> corrected official baseline and the validated coverage model (386 topics: 282
+> substantively taught / 42 partial / 4 cross-module / 8 curated honest gaps /
+> 48 evidence-uncertain / 2 enrichment; grades A 19 · B 8 · C 3 · D 0 · U 5).
+> Campaign record: `docs/FIDELITY_REPAIR_REPORT.md`; verification:
+> `docs/FIDELITY_REPAIR_VERIFICATION_REPORT.md`; fixes: `docs/FIDELITY_REPAIR_FIX_LOG.md`.
+
 Read-only audit, 6 August 2026. **No platform file was modified, no lesson added,
 nothing fixed.** Companion evidence file: `docs/EFDS_STUDENT_EVIDENCE_REGISTER.md`.
 

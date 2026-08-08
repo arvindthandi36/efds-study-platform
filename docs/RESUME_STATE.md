@@ -806,3 +806,43 @@ No new research is needed to resume.
      docs/repair/eval/*.md; NOTE gen_coverage.py lacks a y2-cf alias — CF coverage
      must go via overrides), Phase 5 assessments, Phase 6 independent verification,
      final gates + reports.
+
+---
+
+# FIDELITY REPAIR COMPLETE (8 August 2026)
+
+**This section supersedes every earlier statement in this file. The
+curriculum-fidelity repair campaign is CLOSED. No further stage is planned or
+requested; the platform is in normal learning use.**
+
+## Completion conditions, all met
+- Recovery branch fully reconciled (every delta landed-with-fixes or explicitly
+  rejected; branch retained for history only).
+- All 35 Imperial-linked modules accounted for against the corrected official
+  baseline; every one of the 386 recorded topics is substantively taught (282),
+  partially taught (42), honestly cross-mapped (4), a curated honest gap (8),
+  evidence-uncertain with on-page disclosure (48) or labelled enrichment (2).
+  No fake checklist completion anywhere; validator clean.
+- Assessments integrated (Phase 5 — two genuine gaps found and minimally repaired).
+- Independent verification complete over the whole campaign corpus (10 recovery
+  evaluators + 13 Phase 6 verifiers; 87/87 blind quiz solves; all confirmed defects
+  fixed; labels flipped to "independently verified August 2026").
+- Final gates all pass (see docs/FIDELITY_REPAIR_REPORT.md for the full list,
+  including 366/366 Python, 23/23 R, 19/19 browser tests, whole-corpus render
+  192/192 pages / 70,932 KaTeX nodes / 0 errors, id-preservation nothing lost,
+  SHA-256 integrity fully mapped).
+- Final reports complete: FIDELITY_REPAIR_REPORT.md, FINAL_EFDS_COVERAGE_MATRIX.md
+  (grades A 19 · B 8 · C 3 · D 0 · U 5), FIDELITY_REPAIR_VERIFICATION_REPORT.md,
+  FIDELITY_REPAIR_FIX_LOG.md, audit closure note, build-log Stage 18 entry.
+- Working tree clean at the final checkpoint; the final checkpoint is the commit
+  containing this section (hash recorded in build-log usage note below by
+  amendment-free convention: run `git log --oneline -1` — the closure commit is
+  titled "FIDELITY REPAIR COMPLETE: final reports and closing checkpoint").
+- Remote untouched throughout: origin retained by owner decision, origin/main
+  still 324c4f8, no push/fetch/pull performed in any campaign session.
+
+## If a future session reads this file
+There is no pending fidelity work. Do not restart the audit, the repair, or any
+phase of it. The authoritative current-state documents are the four final reports
+named above plus data/coverage.js (regenerate only via tools/gen_coverage.py after
+any future lesson/registry change, and keep docs/coverage-overrides.json curated).
