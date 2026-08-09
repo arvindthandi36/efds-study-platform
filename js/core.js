@@ -189,10 +189,19 @@
       return { done: done, total: mod.topics.length, pct: Math.round(100 * done / mod.topics.length) };
     },
     quizzes: function () { return store.get('quiz', {}); },
+    /* Records a quiz result. `pct` is retained as the primary metric so that
+       progress saved before the August 2026 answer-generation refactor keeps
+       working unchanged. Marks-based fields are additive and optional:
+         earned/available  marks scored out of marks offered
+         attempted         questions the learner actually answered
+         selfMarked        questions the learner marked themselves
+       `mastered` distinguishes a genuinely completed attempt (everything
+       attempted, at least 70% of marks) from a partial one, so the dashboard
+       can tell "looked at" apart from "can do". */
     saveQuiz: function (id, result) {
       var q = EFDS.progress.quizzes();
       var prev = q[id] || { attempts: 0, best: 0 };
-      q[id] = {
+      var rec = {
         attempts: prev.attempts + 1,
         best: Math.max(prev.best, result.pct),
         last: result.pct,
@@ -200,6 +209,16 @@
         moduleId: result.moduleId || null,
         subject: result.subject || null
       };
+      if (result.available != null) {
+        rec.earned = result.earned;
+        rec.available = result.available;
+        rec.attempted = result.attempted;
+        rec.selfMarked = result.selfMarked;
+        rec.mastered = prev.mastered || (result.attempted === result.questions && result.pct >= 70) || false;
+      } else if (prev.mastered) {
+        rec.mastered = true;
+      }
+      q[id] = rec;
       store.set('quiz', q);
       recordActivity();
     }

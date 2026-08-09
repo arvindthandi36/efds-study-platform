@@ -158,7 +158,8 @@
         eq(EFDS.classify(49).label, 'Third-class level');
         eq(EFDS.classify(39).label, 'Further study recommended');
       });
-      t('quiz: DOM scoring end-to-end (2 of 3 correct = 67%)', function () {
+      /* helper: build a live quiz in a detached host */
+      function mountQuiz(cfg) {
         var host = document.createElement('div');
         host.style.display = 'none';
         document.body.appendChild(host);
@@ -167,26 +168,88 @@
         div.dataset.module = '___testmod';
         var s = document.createElement('script');
         s.type = 'application/json';
-        s.textContent = JSON.stringify({
-          id: '___testquiz', title: 'T',
-          questions: [
-            { type: 'mc', q: 'A?', choices: ['x', 'y'], answer: 0 },
-            { type: 'numeric', q: 'B?', answer: 2.5, tolerance: 0.01 },
-            { type: 'mc', q: 'C?', choices: ['x', 'y'], answer: 1 }
-          ]
-        });
+        s.textContent = JSON.stringify(cfg);
         div.appendChild(s);
         host.appendChild(div);
         EFDS.quiz.init(host);
-        var form = div.querySelector('form');
-        form.querySelector('input[name="q0"][value="0"]').checked = true; // right
-        form.elements['q1'].value = '2.5';                                // right
-        form.querySelector('input[name="q2"][value="0"]').checked = true; // wrong
-        form.dispatchEvent(new Event('submit', { cancelable: true }));
+        return { host: host, div: div, form: div.querySelector('form') };
+      }
+
+      t('quiz: marks-based scoring end-to-end (numeric auto + self-mark)', function () {
+        var m = mountQuiz({
+          id: '___testquiz', title: 'T',
+          questions: [
+            { type: 'numeric', q: 'B?', answer: 2.5, tolerance: 0.01, marks: 2 },
+            { type: 'numeric', q: 'C?', answer: 10, tolerance: 0.01, marks: 2 },
+            { type: 'short', q: 'Explain?', marks: 2, model: 'because' }
+          ]
+        });
+        m.form.elements['q0'].value = '2.5';
+        m.div.querySelector('.pq[data-i="0"] [data-act="check"]').click();   // 2/2
+        m.form.elements['q1'].value = '99';
+        m.div.querySelector('.pq[data-i="1"] [data-act="check"]').click();   // 0/2
+        m.form.elements['q2'].value = 'my answer';
+        m.div.querySelector('.pq[data-i="2"] [data-act="sol"]').click();     // reveal → self-mark
+        m.div.querySelector('.pq[data-i="2"] .mark-btn[data-mark="1"]').click(); // 1/2
+        m.form.dispatchEvent(new Event('submit', { cancelable: true }));
         var saved = EFDS.progress.quizzes()['___testquiz'];
         ok(saved, 'result saved');
-        eq(saved.last, 67, 'expected 67%');
-        host.remove();
+        eq(saved.earned, 3, 'expected 3 marks earned');
+        eq(saved.available, 6, 'expected 6 marks available');
+        eq(saved.last, 50, 'expected 50%');
+        eq(saved.selfMarked, 1, 'one self-marked question');
+        m.host.remove();
+      });
+
+      t('quiz: no answer, option or solution is visible before an attempt', function () {
+        var m = mountQuiz({
+          id: '___testquiz2', title: 'T',
+          questions: [
+            { type: 'numeric', q: 'B?', answer: 42, marks: 1, solution: 'SECRETSOLUTION' },
+            { type: 'mc', q: 'C?', choices: ['SECRETCHOICE', 'other'], answer: 0, explain: 'SECRETEXPL' }
+          ]
+        });
+        var txt = m.div.textContent;
+        ok(txt.indexOf('SECRETSOLUTION') === -1, 'solution hidden before reveal');
+        ok(txt.indexOf('SECRETCHOICE') === -1, 'legacy options hidden before reveal');
+        ok(txt.indexOf('SECRETEXPL') === -1, 'explanation hidden before reveal');
+        ok(txt.indexOf('42') === -1, 'numeric answer not printed before reveal');
+        ok(!m.div.querySelector('input[type="radio"]'), 'no radio options rendered anywhere');
+        /* after an explicit reveal the legacy options appear, marked */
+        m.div.querySelector('.pq[data-i="1"] [data-act="sol"]').click();
+        ok(m.div.textContent.indexOf('SECRETCHOICE') !== -1, 'options shown after reveal');
+        m.host.remove();
+      });
+
+      t('quiz: numeric input normalisation and the close-rounding band', function () {
+        eq(EFDS.parseAnswer('1,234.5'), 1234.5, 'thousands separator');
+        eq(EFDS.parseAnswer('12.5%'), 12.5, 'percent sign');
+        eq(EFDS.parseAnswer('£1,000'), 1000, 'currency symbol');
+        eq(EFDS.parseAnswer('−12.5'), -12.5, 'unicode minus');
+        eq(EFDS.parseAnswer(' 3 '), 3, 'surrounding space');
+        ok(isNaN(EFDS.parseAnswer('')), 'empty is not a number');
+        var q = { answer: 10.7648, tolerance: 0.001 };
+        eq(EFDS.gradeNumeric(q, '10.7648').state, 'correct', 'exact within tolerance');
+        eq(EFDS.gradeNumeric(q, '10.76').state, 'close', 'rounding path flagged as close, not wrong');
+        eq(EFDS.gradeNumeric(q, '9').state, 'wrong', 'genuinely wrong stays wrong');
+        var qa = { answer: 5, tolerance: 0.01, accept: [4.99] };
+        eq(EFDS.gradeNumeric(qa, '4.99').state, 'correct', 'accept list honoured');
+      });
+
+      t('quiz: progress records attempted/self-marked and preserves legacy pct', function () {
+        var m = mountQuiz({
+          id: '___testquiz3', title: 'T',
+          questions: [{ type: 'numeric', q: 'B?', answer: 1, tolerance: 0.01, marks: 1 }]
+        });
+        m.form.elements['q0'].value = '1';
+        m.div.querySelector('.pq[data-i="0"] [data-act="check"]').click();
+        m.form.dispatchEvent(new Event('submit', { cancelable: true }));
+        var saved = EFDS.progress.quizzes()['___testquiz3'];
+        eq(saved.last, 100, 'pct still written for backward compatibility');
+        eq(saved.attempted, 1, 'attempted recorded');
+        ok(saved.best === 100, 'best maintained');
+        ok(typeof saved.attempts === 'number', 'attempts counter preserved');
+        m.host.remove();
       });
       t('quiz: malformed JSON shows a warning, not a crash', function () {
         var host = document.createElement('div');
