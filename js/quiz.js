@@ -146,6 +146,16 @@
 
   /* ---------- helpers ---------- */
 
+  /* Currency-style units read before the number ("£12.5"), everything else
+     after it ("12.5 %", "12.5 years"). Without this, a question with
+     unit "£" renders as "12.5 £". */
+  function prefixUnit(u) { return /^[£$€]/.test(String(u || '')); }
+
+  function withUnit(val, u) {
+    if (!u) return String(val);
+    return prefixUnit(u) ? EFDS.esc(u) + String(val) : String(val) + ' ' + EFDS.esc(u);
+  }
+
   function marksOf(q) { return (typeof q.marks === 'number' && q.marks > 0) ? q.marks : 1; }
   function isAuto(q) { return q.type === 'numeric'; }
   function solutionOf(q) { return q.solution || q.explain || ''; }
@@ -216,7 +226,7 @@
           '<div class="pq-numeric"><input type="text" inputmode="decimal" class="numeric-in" ' +
           'id="' + cfg.id + '-a' + i + '" name="q' + i + '" autocomplete="off" ' +
           'aria-label="Answer for question ' + (i + 1) + '">' +
-          (q.unit ? '<span class="pq-unit">' + EFDS.esc(q.unit) + '</span>' : '') + '</div>';
+          (q.unit ? '<span class="pq-unit">' + (prefixUnit(q.unit) ? EFDS.esc(q.unit) + ' (enter the number only)' : EFDS.esc(q.unit)) + '</span>' : '') + '</div>';
       } else {
         var rows = q.type === 'derivation' ? 10 : 5;
         html += '<label class="pq-label" for="' + cfg.id + '-a' + i + '">' +
@@ -329,7 +339,7 @@
             body += '</ol>';
             if (solutionOf(q)) body += '<div>' + solutionOf(q) + '</div>';
           } else if (q.type === 'numeric') {
-            body += '<p><strong>Answer:</strong> ' + q.answer + (q.unit ? ' ' + EFDS.esc(q.unit) : '') +
+            body += '<p><strong>Answer:</strong> ' + withUnit(q.answer, q.unit) +
               (q.tolerance != null ? ' <span class="muted">(accepted within ±' + q.tolerance + ')</span>' : '') + '</p>' +
               (solutionOf(q) ? '<div>' + solutionOf(q) + '</div>' : '');
           } else {
