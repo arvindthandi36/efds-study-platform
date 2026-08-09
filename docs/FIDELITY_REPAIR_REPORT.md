@@ -103,7 +103,12 @@ everything independently; (5) leave honest labels wherever evidence runs out.
 
 Remote `origin` (github.com/arvindthandi36/efds-study-platform) retained by the owner's
 standing decision; **no push, fetch or pull was performed at any point in the campaign**;
-origin/main remains at 324c4f8. All campaign work is local commits on `main`. **The final campaign checkpoint is
+origin/main was at 324c4f8 when this report was written.
+
+> **Stale as of 9 August 2026.** `origin/main` has since moved to `759e8b7` — recorded by
+> `git reflog show origin/main` as "update by push" at 2026-08-08 01:23:42, i.e. after this
+> campaign closed and outside any agent session. The campaign's own claim stands unchanged:
+> no remote operation was performed during it. All campaign work is local commits on `main`. **The final campaign checkpoint is
 commit `6cfcac6` — "FIDELITY REPAIR COMPLETE: final reports and closing
 checkpoint"** (this hash is recorded by the one-line amendment commit that
 follows it, the only commit after the checkpoint).
