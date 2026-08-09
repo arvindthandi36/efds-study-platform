@@ -128,9 +128,16 @@ for path in sorted(html_files):
         else:
             all_quiz_ids[qid] = rel(path)
         for i, qq in enumerate(q.get('questions', [])):
-            if qq.get('type') == 'numeric':
+            qtype = qq.get('type', 'mc')
+            if qtype == 'numeric':
                 if not isinstance(qq.get('answer'), (int, float)):
                     problems.append(f'{rel(path)}: quiz {qid} Q{i+1} numeric answer missing/not a number')
+            elif qtype in ('short', 'derivation'):
+                # self-marked free response (August 2026 answer-generation refactor):
+                # no stored answer index; must carry something to mark against.
+                # Full schema rules live in tools/check_questions.py.
+                if not (qq.get('model') or qq.get('solution') or qq.get('explain')):
+                    problems.append(f'{rel(path)}: quiz {qid} Q{i+1} {qtype} has no model/solution/explain to mark against')
             else:
                 ans, ch = qq.get('answer'), qq.get('choices', [])
                 if not isinstance(ans, int) or not (0 <= ans < len(ch)):
