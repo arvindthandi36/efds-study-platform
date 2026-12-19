@@ -11,7 +11,13 @@
    maps each lesson to the platform's recorded topic slugs, which are an
    editorial expansion of Imperial's five published content bullets.
    Lessons 01-04 integrated after independent review (docs/repair/review-r-strand.md);
-   lesson 05 authored in the integration batch, independently verified August 2026. */
+   lesson 05 authored in the integration batch, independently verified August 2026.
+   December 2026 ground-truth alignment (docs/gta/IDS_ALIGNMENT.md, fixes in
+   docs/gta/IDS_FIXES_APPLIED.md): lesson 06 (strings and regex, the course's
+   week-8 block) added; lesson 02 relabelled as enrichment beyond BUSI40003 as
+   taught (stretch: true) because the course teaches no matrices, lists, solve()
+   or t.test() — the lesson is kept as quant enrichment. GTA additions pending
+   independent verification. */
 window.EFDS = window.EFDS || {};
 
 EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
@@ -37,9 +43,9 @@ EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
   recommended: [],
   appliesTopics: ["data-analysis", "linear-algebra"],
   domains: ["data-science", "programming"],
-  stretch: false,
+  stretch: true,
   officialTopics: ["r-programming-fundamentals"],
-  summary: "The matrix as a vector with dimensions, a covariance matrix turned into correlations with outer(), portfolio variance as t(w) %*% Sigma %*% w against the wrong weighted-average shortcut, solve() for a linear system, the list as R's only heterogeneous container and why every model object is one, the exact difference between [, [[ and $, data frames under both indexing grammars, and the factor as.numeric trap — all executed."
+  summary: "Enrichment beyond BUSI40003 as taught (the course teaches no matrix algebra, lists, solve() or t.test() — deprioritise for January exam revision; its data-frame and factor sections are the course-relevant part): the matrix as a vector with dimensions, a covariance matrix turned into correlations with outer(), portfolio variance as t(w) %*% Sigma %*% w against the wrong weighted-average shortcut, solve() for a linear system, the list as R's only heterogeneous container and why every model object is one, the exact difference between [, [[ and $, data frames under both indexing grammars, and the factor as.numeric trap — all executed."
 });
 
 EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
@@ -81,5 +87,19 @@ EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
   domains: ["data-science", "statistics"],
   stretch: false,
   officialTopics: ["exploratory-data-analysis", "data-visualisation"],
-  summary: "Robust and non-robust summaries with type-7 quartiles, Tukey fences and hinges computed in R, Anscombe's quartet executed rather than described, Pearson against Spearman with one point manufacturing a correlation (r 0.7397 to 0.9984), a ggplot2 object interrogated through ggplot_build() with a figure rendered to disk to prove it, and skew, logs, the geometric mean and the truncated-axis arithmetic — authored in the integration batch, independently verified August 2026."
+  summary: "Robust and non-robust summaries with type-7 quartiles, Tukey fences and hinges computed in R, Anscombe's quartet executed rather than described, Pearson against Spearman with one point manufacturing a correlation (r 0.7397 to 0.9984), a ggplot2 object interrogated through ggplot_build() with a figure rendered to disk to prove it, and skew, logs, the geometric mean and the truncated-axis arithmetic — authored in the integration batch, independently verified August 2026. December 2026 GTA additions (pending independent verification): the eight principles of graphical excellence with a worked critique, the variation/covariation question-to-plot map, the course's ggplot repertoire (geom_vline at the mean, geom_density, geom_boxplot with as.factor, geom_smooth lm, the cut()+type-7 quantile() quartile idiom), and the two-sigma comparison screen with the grouped-summary-plus-loop shape."
+});
+
+EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
+  id: "y1-introduction-to-data-science-l06",
+  title: "Strings and regular expressions",
+  url: "content/year-1/introduction-to-data-science/lesson-06-strings-and-regex.html",
+  type: "core", estMinutes: 60, difficulty: "introductory",
+  required: [{ topic: "python", level: 1 }],
+  recommended: [],
+  appliesTopics: ["data-analysis"],
+  domains: ["data-science", "programming"],
+  stretch: false,
+  officialTopics: ["data-wrangling-with-tidyverse"],
+  summary: "Ground-truth aligned, December 2026 — serves the real course's week-8 string-processing block and the string questions worth roughly 28 of 100 sample-exam points (prior delivery; new module leader for 2025-26, so indicative); authored in GTA batch, pending independent verification. The four stringr questions (str_detect logical, str_subset strings, str_view positions, str_match capture matrix), regex anchors, character classes, quantifiers ? * {1,2} and alternation, capture groups with \\1 backreferences in str_replace(_all), str_trim and the case family, a free-text heights column converted to numeric centimetres with case_when/str_match/between, and extract() as separate()'s regex sibling — every block executed with Rscript and the real output shown."
 });

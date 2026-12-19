@@ -38,7 +38,7 @@
 </div>
 
 <h2>Learning objectives</h2>
-<p>By the end of this lesson you should be able to: describe what each RStudio pane is for and state which one may never be trusted as a record of your work; explain why the atomic vector, rather than the scalar, is R's fundamental object, and what follows from that; predict the type of any vector built with <code>c()</code> using the coercion hierarchy; use vectorised arithmetic and state the recycling rule together with the case in which it warns; index a vector in all four ways &mdash; position, exclusion, logical test, name &mdash; and say which one survives a change in row order; handle <code>NA</code> correctly, including why <code>x == NA</code> is never the right test; avoid comparing decimals with <code>==</code>; and write a script that produces the same answer for someone else on a different machine.</p>
+<p>By the end of this lesson you should be able to: describe what each RStudio pane is for and state which one may never be trusted as a record of your work; explain why the atomic vector, rather than the scalar, is R's fundamental object, and what follows from that; predict the type of any vector built with <code>c()</code> using the coercion hierarchy; use vectorised arithmetic and state the recycling rule together with the case in which it warns; index a vector in all four ways &mdash; position, exclusion, logical test, name &mdash; and say which one survives a change in row order; handle <code>NA</code> correctly, including why <code>x == NA</code> is never the right test; avoid comparing decimals with <code>==</code>; parse a date out of text with <code>as.Date()</code> and its format codes, and put month names into calendar order with <code>month.abb</code>; and write a script that produces the same answer for someone else on a different machine.</p>
 
 <h2>Prerequisites</h2>
 <ul>
@@ -208,6 +208,44 @@ total growth        : 0.05987
 naive sum of returns: 0.06   &lt;- not the same thing</pre>
 <p><strong>The trap.</strong> <code>1:length(x)</code> reads as &quot;one to the number of elements&quot;, and for a non-empty vector that is right. For an empty one, <code>length(x)</code> is 0 and <code>1:0</code> is the two-element sequence <code>1 0</code> &mdash; so a loop written that way executes twice over a vector with nothing in it, usually producing <code>NA</code>s or a subscript error a long way from the real cause. <code>seq_along(x)</code> is the same thing for non-empty input and correctly empty otherwise. Use it always; the cost is nothing and the class of bug it removes is genuinely hard to find.</p>
 <p><strong>Compounding.</strong> <code>cumprod(1 + r)</code> gives the running growth factor and <code>prod(1 + r) - 1 = 0.05987</code> the total growth over the three periods, against \(0.06\) for the naive sum of the returns. The gap is small here because the returns are small, and it is not an error of rounding: returns compound multiplicatively, \(\prod_t(1+r_t)-1\), and adding them is a first-order approximation that degrades as the returns grow. Log returns are the transformation that makes addition exact, and they arrive in the Year 2 material.</p>
+
+<h2>Worked example 4 &mdash; dates: text until you say otherwise</h2>
+<p><span class="badge">Classification: official EFDS topic</span> <em>Ground-truth aligned, December 2026 &mdash; serves the real course's week-1 tutorial material on <code>as.Date()</code> and its format codes, which the revision sheets return to; authored in GTA batch, pending independent verification.</em> A date that arrives as <code>"12/01/2026"</code> is a character string: it sorts alphabetically, it cannot be subtracted, and month names are just characters to R. <code>as.Date()</code> converts it to a typed value, and the <em>format codes</em> are how you describe the layout of the text you were given.</p>
+<pre><code class="language-r"># Dates arrive as text. as.Date() turns them into a typed value that
+# sorts, subtracts and plots correctly.
+d &lt;- as.Date("2026-01-12")
+cat("class:", class(d), "  printed:", format(d), "\n")
+
+# Format codes tell R how the text is laid out:
+#   %Y four-digit year   %y two-digit year   %m month number
+#   %d day number        %b abbreviated month name
+cat("d/m/Y :", format(as.Date("12/01/2026", format = "%d/%m/%Y")), "\n")
+cat("d b y :", format(as.Date("12 Jan 26",  format = "%d %b %y")), "\n")
+
+# A numeric date like 20260112 must go through as.character() first.
+stamp &lt;- 20260112
+cat("numeric stamp:", format(as.Date(as.character(stamp), format = "%Y%m%d")), "\n")
+
+# Dates are numbers underneath (days since 1970-01-01), so arithmetic works.
+later &lt;- as.Date("2026-03-01")
+cat("days between:", as.numeric(later - d), "\n")
+
+# format() goes the other way: pull the month name OUT of a date, and
+# use month.abb to put months in calendar order rather than alphabetical.
+dates  &lt;- as.Date(c("2026-03-05", "2026-01-20", "2026-02-11"))
+months &lt;- format(dates, "%b")
+cat("months as text, sorted  :", sort(months), "\n")
+cat("as factor levels=month.abb:", levels(droplevels(factor(months, levels = month.abb))), "\n")</code></pre>
+<pre class="expected-output">class: Date   printed: 2026-01-12
+d/m/Y : 2026-01-12
+d b y : 2026-01-12
+numeric stamp: 2026-01-12
+days between: 48
+months as text, sorted  : Feb Jan Mar
+as factor levels=month.abb: Jan Feb Mar </pre>
+<p><strong>The default and the declared.</strong> <code>as.Date("2026-01-12")</code> works without a format because ISO year-month-day is the default; anything else needs the layout declared. The same calendar date arrives from three different spellings &mdash; <code>"12/01/2026"</code> with <code>%d/%m/%Y</code>, <code>"12 Jan 26"</code> with <code>%d %b %y</code>, and the numeric stamp <code>20260112</code> via <code>as.Date(as.character(stamp), format = "%Y%m%d")</code>. That last pattern &mdash; numbers that are secretly dates &mdash; is everywhere in exported data, and the <code>as.character()</code> step is required because <code>as.Date()</code> on a bare number would read it as a count of days.</p>
+<p><strong>Why the type matters.</strong> Once a date is a <code>Date</code>, subtraction answers in days (\(48\) from 12 January to 1 March 2026, which you can verify: \(19\) remaining in January \(+\;28\) in February \(+\;1 = 48\)), <code>range()</code> finds earliest and latest rather than alphabetical extremes, and a plot axis spaces observations by real elapsed time. Kept as text, <code>"12/01/2026"</code> sorts before <code>"03/11/2025"</code> &mdash; wrong by over a year &mdash; with no warning of any kind.</p>
+<p><strong>Months in calendar order.</strong> <code>format(dates, "%b")</code> extracts month names, but as plain text they sort alphabetically: <code>Feb Jan Mar</code>. The idiom <code>factor(months, levels = month.abb)</code> pins the levels to the built-in calendar ordering <code>Jan Feb Mar ...</code>, which is what makes a monthly chart's x-axis come out in the right order. This one-liner reappears whenever data is grouped by month, so it is worth memorising as a pair: <code>%b</code> to extract, <code>month.abb</code> to order.</p>
 
 <h2>Assumptions this lesson makes explicit</h2>
 <div class="box def">

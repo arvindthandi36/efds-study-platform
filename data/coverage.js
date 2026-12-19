@@ -179,9 +179,10 @@ EFDS.coverage = {
   "status": "substantively_taught"
  },
  "y1-data-structures-and-algorithms/graphs-and-networks": {
+  "hubEvidence": "(hub ML3: adjacency list as Dijkstra’s input; BFS subsection — layers, queue/deque, O(V+E), pop(0) trap, adjacency list vs matrix, DFS contrast, worked 7-vertex example + trace practice; binary-heap subsection.)",
   "lessons": [],
-  "note": "audit rated partial: (hub ML3 defines and uses the adjacency list as Dijkstra's input; no adjacency matrix, no BFS or DFS, no traversal, degree, connectivity or general network-representation teaching - the official topic",
-  "status": "partially_taught"
+  "note": "August 2026 audit rated partial (no BFS/DFS/traversal/matrix); upgraded by the December 2026 ground-truth alignment pass, docs/gta/DSA_ALIGNMENT.md fix 2 — BFS and heap subsections added to hub ML3; independently verified December 2026 (docs/gta/DSA_VERIFICATION.md).",
+  "status": "substantively_taught"
  },
  "y1-data-structures-and-algorithms/numpy-pandas-matplotlib": {
   "lessons": [
@@ -302,7 +303,8 @@ EFDS.coverage = {
  },
  "y1-introduction-to-data-science/data-wrangling-with-tidyverse": {
   "lessons": [
-   "y1-introduction-to-data-science-l04"
+   "y1-introduction-to-data-science-l04",
+   "y1-introduction-to-data-science-l06"
   ],
   "note": "lesson(s) declare this official topic via officialTopics",
   "status": "substantively_taught"
@@ -340,7 +342,7 @@ EFDS.coverage = {
  },
  "y1-introduction-to-data-science/reproducible-reporting-markdown": {
   "lessons": [],
-  "note": "audit rated partial: (ML3 explains literate reports and the no-hand-typed-numbers discipline; ps Q5c asks for a small Markdown snippet. No worked .Rmd or Quarto document, no YAML header, no chunk options, no render step).",
+  "note": "GTA December 2026 (pending independent verification): hub ML3 now teaches the knit workflow the course assesses — YAML header fields, heading/emphasis markup, named chunks, echo=FALSE/eval=FALSE chunk options, knit/render to PDF, and the exam's submit-.Rmd-plus-compiled-PDF requirement (prior-delivery sample paper; new module leader 2025-26, so indicative). Remaining gap, kept honest: no full worked .Rmd lesson with executed render on the platform. Previous audit note: ML3 explained literate reports and the no-hand-typed-numbers discipline only.",
   "status": "partially_taught"
  },
  "y1-introduction-to-data-science/rstudio-environment": {
@@ -352,8 +354,8 @@ EFDS.coverage = {
  },
  "y1-introduction-to-data-science/statistical-procedures-in-r": {
   "lessons": [],
-  "note": "recorded honest gap: no statistical-procedures teaching in the R strand; hub roster discloses it. Audit rated passing mention (zero lm(), t.test(), summary() or any R statistical call; ps Q6 does the two-sample comparison in numpy); genuinely-uncovered status confirmed in docs/repair/phase6-verification/r-strand-l05.md. Curated note replaces the default in the August 2026 final consistency check.",
-  "status": "uncovered"
+  "note": "GTA December 2026 (pending independent verification): lesson-05's new two-sigma comparison-screen section now teaches the course's one taught statistical procedure — grouped mean/sd via summarise+ungroup, then a for loop with filter+pull and the mean1 > mean2 + 1.96*sqrt(sd1^2+sd2^2) decision, executed in R with %>% — which is the shape of the sample Part II's biggest code question (prior-delivery paper; new module leader 2025-26, so indicative). Status raised uncovered -> partially_taught alongside that section, never before it. Remaining gap, kept honest: no lm(), t.test() or summary()-of-a-model teaching in the R strand; the geom_smooth(method=\"lm\") trend line in lesson 05 is visual only. Prior note recorded the genuinely-uncovered status confirmed in docs/repair/phase6-verification/r-strand-l05.md.",
+  "status": "partially_taught"
  },
  "y1-introduction-to-data-science/version-control-git-github": {
   "lessons": [],

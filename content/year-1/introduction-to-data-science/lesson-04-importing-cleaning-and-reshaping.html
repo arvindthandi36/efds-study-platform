@@ -35,7 +35,7 @@
 </div>
 
 <h2>Learning objectives</h2>
-<p>By the end of this lesson you should be able to: read a CSV with the column types and missing-value codes <em>declared</em> rather than guessed, and say what goes wrong when they are not; run a cleaning pass that counts every row it changes or removes, so the decisions are auditable; use the six core dplyr verbs and the pipe to answer a grouped question; state the three tidy-data rules and repair a violation with <code>pivot_longer()</code>, reversing it with <code>pivot_wider()</code>; distinguish a ratio of means from a mean of ratios and say which question each answers; and join two tables safely, checking row counts to catch both the rows that were dropped and the rows that were silently duplicated.</p>
+<p>By the end of this lesson you should be able to: read a CSV with the column types and missing-value codes <em>declared</em> rather than guessed, and say what goes wrong when they are not; recognise and write the module's own import idiom, <code>read.csv(..., stringsAsFactors = F)</code>, alongside the typed <code>read_csv()</code> route; run a cleaning pass that counts every row it changes or removes, so the decisions are auditable; use the six core dplyr verbs with either pipe &mdash; the native <code>|&gt;</code> or the magrittr <code>%&gt;%</code> that BUSI40003's materials write &mdash; to answer a grouped question; state the three tidy-data rules and repair a violation with <code>pivot_longer()</code>, reversing it with <code>pivot_wider()</code>, and read the same repair written with the course's <code>gather()</code> and <code>spread()</code>; distinguish a ratio of means from a mean of ratios and say which question each answers; and join two tables safely, checking row counts to catch both the rows that were dropped and the rows that were silently duplicated.</p>
 
 <h2>Prerequisites</h2>
 <ul>
@@ -60,7 +60,7 @@
 <div class="box def">
 <p><strong>Tidy data.</strong> A dataset is tidy when (i) every variable is a column, (ii) every observation is a row, and (iii) every value occupies a single cell. Tidiness is relative to the question: the same numbers may be tidy for one analysis and untidy for another, which is why the pivots exist in both directions.</p>
 <p><strong>Reading a delimited file.</strong> <code>readr::read_csv(file, col_types = cols(...), na = c(...))</code> returns a tibble. <code>col_types</code> declares each column (<code>col_double</code>, <code>col_integer</code>, <code>col_character</code>, <code>col_date</code>, <code>col_factor</code>); <code>na</code> lists the strings that mean &quot;missing&quot;. Without them, readr <em>guesses</em> from the first 1,000 rows &mdash; a guess, not a contract. Base R's <code>read.csv</code> is the alternative and differs in defaults; readr is the Tidyverse route and is used here.</p>
-<p><strong>The six verbs.</strong> <code>filter(df, cond)</code> keeps rows; <code>select(df, cols)</code> keeps columns; <code>mutate(df, new = expr)</code> adds or replaces a column; <code>arrange(df, col)</code> sorts rows (<code>desc()</code> to reverse); <code>group_by(df, g)</code> marks grouping; <code>summarise(df, s = f(x))</code> collapses each group to one row. The native pipe <code>x |&gt; f(y)</code> is <code>f(x, y)</code>, which lets a pipeline be read left to right.</p>
+<p><strong>The six verbs.</strong> <code>filter(df, cond)</code> keeps rows; <code>select(df, cols)</code> keeps columns; <code>mutate(df, new = expr)</code> adds or replaces a column; <code>arrange(df, col)</code> sorts rows (<code>desc()</code> to reverse); <code>group_by(df, g)</code> marks grouping; <code>summarise(df, s = f(x))</code> collapses each group to one row. The native pipe <code>x |&gt; f(y)</code> is <code>f(x, y)</code>, which lets a pipeline be read left to right &mdash; and <code>x %&gt;% f(y)</code>, the magrittr pipe that BUSI40003's own materials write throughout, means the same thing (see the dedicated section below).</p>
 <p><strong>Grouped semantics.</strong> After <code>group_by</code>, <code>summarise</code> returns one row per group and drops one grouping level; <code>mutate</code> returns the original number of rows with the computation performed <em>within</em> each group. Always <code>ungroup()</code> (or pass <code>.groups = &quot;drop&quot;</code>) before further work &mdash; a lingering grouping is a common source of quietly wrong later results.</p>
 <p><strong>Pivots.</strong> <code>pivot_longer(cols, names_to, values_to)</code> turns a set of columns into two, lengthening the table; <code>pivot_wider(names_from, values_from)</code> is its inverse. A wide table with \(k\) value columns and \(n\) rows becomes \(nk\) rows when lengthened.</p>
 <p><strong>Joins.</strong> With key \(K\), <code>inner_join(x, y)</code> keeps rows whose key appears in both; <code>left_join(x, y)</code> keeps every row of \(x\), filling unmatched columns with <code>NA</code>; <code>full_join</code> keeps everything; <code>anti_join(x, y)</code> keeps the rows of \(x\) with <em>no</em> match, which is the fastest way to see what failed to join. If the key is unique in \(y\), a left join preserves <code>nrow(x)</code> exactly; if it is not, rows of \(x\) are duplicated once per match.</p>
@@ -118,6 +118,61 @@ the phantom label: [North ] </pre>
 <p><strong>What guessing costs.</strong> The <code>revenue</code> column contains the string <code>n/a</code> in one row. Because <code>n/a</code> is not in readr's default list of missing-value codes, the column cannot be numeric, so the whole column is read as <code>character</code> &mdash; and the mean of it is <code>NA</code>. This is the single most common import failure in a first data-science module, and note its shape: one bad cell in six has destroyed a column of five perfectly good numbers, silently, at the reading stage, before any analysis was written.</p>
 <p><strong>What declaring buys.</strong> With <code>na = c(&quot;&quot;, &quot;NA&quot;, &quot;n/a&quot;)</code> and an explicit <code>col_types</code>, the column arrives as <code>numeric</code> with exactly one <code>NA</code>, the date arrives as a <code>Date</code> (so <code>range()</code> is meaningful rather than alphabetical), and <code>units</code> is an integer. The missing counts print as <code>0 0 1 1</code>: one missing unit count, one missing revenue. The mean of the five observed revenues is \(5830.5/5=1166.1\). Declaring types is also a <em>test</em>: if next month's file changes shape, the read fails loudly instead of producing a character column that fails much later.</p>
 <p><strong>The trailing space.</strong> readr trims surrounding whitespace by default, which is why the padded <code>&quot;North &quot;</code> merges with <code>&quot;North&quot;</code> and two branches are found. Switch <code>trim_ws = FALSE</code> and three appear, the third being <code>[North ]</code> &mdash; a phantom category that would produce a third bar in every chart and a third row in every group summary. Other tools do not all trim by default, so the general habit is to check <code>unique()</code> on every categorical column immediately after reading, and to normalise with <code>trimws()</code> and a consistent case.</p>
+
+<h2>What BUSI40003 itself writes: <code>read.csv(..., stringsAsFactors = F)</code></h2>
+<p><em>Ground-truth aligned, December 2026 &mdash; serves the real course's import idiom, used from week 2 onwards and in the sample-exam solution; authored in GTA batch, pending independent verification.</em></p>
+<p>The typed <code>read_csv()</code> contract above is the defensive habit this lesson argues for &mdash; keep it. But the module's own handouts, tutorials and exam solutions read data a different way, and in the exam the taught line is the expected answer, so you must be fluent in both:</p>
+<pre><code>uk &lt;- read.csv("./data/uk_gdp_and_weeklyWage.csv", stringsAsFactors = F)</code></pre>
+<p>Three things to notice about that line. <strong>Base, not readr:</strong> <code>read.csv</code> ships with R, guesses types from the whole file, and returns a plain data frame rather than a tibble. <strong>The <code>stringsAsFactors = F</code> argument</strong> keeps text columns as character (before R 4.0 the default converted them to factors, and the course keeps the habit &mdash; note the abbreviated <code>F</code>, house style for <code>FALSE</code>). <strong>The <code>./data/</code> path</strong> is project-relative: the course keeps every CSV in a <code>data/</code> folder beside the script, so the same line runs on any machine whose project folder is laid out the same way &mdash; the same reproducibility argument as lesson 1's RStudio projects.</p>
+<pre><code class="language-r">suppressMessages(library(dplyr))
+
+# The BUSI40003 house call: base read.csv with stringsAsFactors = F, on a
+# project-relative ./data/ path. text= stands in for the file here so the
+# block runs anywhere; in the module you would write the commented line.
+# uk &lt;- read.csv("./data/uk_gdp_and_weeklyWage.csv", stringsAsFactors = F)
+uk &lt;- read.csv(text = "Year,Weekly_pay,GDP_m
+2019,505,2238348
+2020,516,1991439
+2021,542,2142738
+2022,571,2230625", stringsAsFactors = F)
+cat("types:", sapply(uk, class), "\n")
+print(uk)
+
+# ONS downloads carry metadata rows above the data. Everything is read as
+# character, then sliced, renamed and converted -- the course's clean-up.
+ons &lt;- read.csv(text = "Title,England population mid-year estimate
+CDID,ENPOP
+Source dataset ID,pop
+PreUnit,
+Unit,
+Release date,21-12-2022
+Next release,Summer 2023
+Important notes,
+2019,56287000
+2020,56550000
+2021,56536400", stringsAsFactors = F)
+cat("as read:", nrow(ons), "rows; both columns", class(ons[[1]]), "\n")
+
+pop &lt;- ons[8:10, ]                      # keep only the data rows
+colnames(pop) &lt;- c("Year", "Population")
+pop$Year       &lt;- as.numeric(pop$Year)
+pop$Population &lt;- as.numeric(pop$Population)
+print(pop, row.names = FALSE)
+cat("after clean-up:", sapply(pop, class), "\n")</code></pre>
+<pre class="expected-output">types: integer integer integer
+  Year Weekly_pay   GDP_m
+1 2019        505 2238348
+2 2020        516 1991439
+3 2021        542 2142738
+4 2022        571 2230625
+as read: 10 rows; both columns character
+ Year Population
+ 2019   56287000
+ 2020   56550000
+ 2021   56536400
+after clean-up: numeric numeric </pre>
+<p><strong>The ONS pattern.</strong> Real ONS time-series downloads put seven or eight rows of metadata &mdash; title, series code, source, release dates &mdash; above the first data row. Read naively, the first metadata line becomes the header and every column arrives as character, because a column holding both <code>&quot;CDID&quot;</code> and <code>56287000</code> cannot be numeric. The course's repair is three moves: <em>slice</em> the data rows by position (on the full England population file the slice is <code>[8:58, ]</code> &mdash; rows 8 to 58 of the data frame hold the years 1971&ndash;2021), <em>rename</em> with <code>colnames(pop) &lt;- c(...)</code>, and <em>convert</em> with <code>as.numeric()</code>. It is the same silent-coercion failure as worked example 1, fixed by hand instead of by contract &mdash; cruder, but it is the technique the module drills and the one its tutorial files expect.</p>
+<p>The real files are included with this platform so you can practise the full slice: <a href="../../../assets/data/uk_gdp_and_weeklyWage.csv">uk_gdp_and_weeklyWage.csv</a> and <a href="../../../assets/data/ONS-England_population.csv">ONS-England_population.csv</a>. Both derive from Office for National Statistics series &mdash; Crown copyright, used under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>.</p>
 
 <h2>Worked example 2 &mdash; a cleaning pass that counts its own casualties</h2>
 <p><span class="badge">Classification: official EFDS topic</span> Seven order records with four separate defects: an exact duplicate, thousands separators, inconsistent capitalisation and a negative amount. The point of the code is not that it cleans them, but that it reports what it did.</p>
@@ -180,6 +235,50 @@ rows dropped and why    : 2 (1 unparseable, 1 negative)</pre>
 <p><strong>Flag, do not delete.</strong> The negative amount is marked <code>negative</code> in a <code>flag</code> column rather than removed. A negative order value may be a refund (legitimate, and interesting), a data-entry error, or a sign convention nobody documented. Deleting it destroys the evidence needed to find out which; flagging it lets the analysis exclude it while the report still says how many were excluded and why. Note the <code>missing = &quot;missing&quot;</code> argument to <code>if_else()</code>: without it the unparseable row's flag would itself be <code>NA</code>, and the flag column would inherit the very problem it exists to record.</p>
 <p><strong>What the policy costs.</strong> Two means are printed. With <code>na.rm = TRUE</code> alone the answer is \(4535.5/5=907.1\) &mdash; the negative row is still included, dragging it down. Restricting to rows that are both present and positive gives \(4580.5/4=1145.125\). Neither is &quot;the&quot; mean: they answer different questions, and the difference of \(238.025\) is entirely a consequence of a judgement about one row. That is why the rule stated in <a href="lesson-01-r-rstudio-and-vectors.html">lesson 1</a> matters &mdash; the denominator and the exclusion rule go in the report, next to the number.</p>
 
+<h2>The pipe BUSI40003 writes: <code>%&gt;%</code></h2>
+<p><em>Ground-truth aligned, December 2026 &mdash; serves the real course's pipeline idiom, used in essentially every handout, tutorial and exam-solution chunk from week 2 onwards; authored in GTA batch, pending independent verification.</em></p>
+<p>This lesson's examples chain verbs with R's native pipe <code>|&gt;</code> (R 4.1+). The module's own materials were written before the native pipe was common, and they use the <strong>magrittr pipe <code>%&gt;%</code></strong> exclusively &mdash; it arrives automatically with <code>library(dplyr)</code> or <code>library(tidyverse)</code>. For everything in this lesson the two are interchangeable: <code>x %&gt;% f(y)</code> and <code>x |&gt; f(y)</code> both mean <code>f(x, y)</code>. Write whichever you prefer; <em>read</em> both without hesitation, because the prior delivery's sample paper writes its partially-completed pipelines in <code>%&gt;%</code> (new module leader for 2025-26, so treat this as indicative).</p>
+<pre><code class="language-r">suppressMessages(library(dplyr))
+
+sales &lt;- data.frame(
+  store   = rep(c("North", "South"), each = 4),
+  month   = rep(1:4, times = 2),
+  revenue = c(12.4, 15.1, 11.7, 14.2, 9.8, 10.4, 12.9, 11.1)
+)
+
+# This lesson writes the native pipe |&gt; (R 4.1+). The BUSI40003 handouts,
+# tutorials and exam solutions write the magrittr pipe %&gt;%, which arrives
+# with dplyr (or library(tidyverse)). The two are interchangeable here.
+native_tbl &lt;- sales |&gt;
+  filter(month &gt;= 2) |&gt;
+  group_by(store) |&gt;
+  summarise(mean_revenue = mean(revenue), .groups = "drop")
+
+course_tbl &lt;- sales %&gt;%
+  filter(month &gt;= 2) %&gt;%
+  group_by(store) %&gt;%
+  summarise(mean_revenue = mean(revenue), .groups = "drop")
+
+cat("identical results:", identical(native_tbl, course_tbl), "\n")
+print(as.data.frame(course_tbl))
+
+# Two %&gt;%-only habits that appear throughout the course materials.
+# 1. The dot placeholder: '.' stands for whatever came down the pipe.
+cat("NAs per column:", sales %&gt;% apply(., 2, function(col) sum(is.na(col))), "\n")
+
+# 2. The dot with $: pull one column out mid-pipeline.
+cat("mean revenue via .$ :", sales %&gt;% .$revenue %&gt;% mean(), "\n")
+
+# The native pipe rejects both habits: a bare _ placeholder needs a named
+# argument, and |&gt; cannot pipe into .$ (R 4.3+'s _$col is the nearest native spelling). Know both pipes; write either.</code></pre>
+<pre class="expected-output">identical results: TRUE
+  store mean_revenue
+1 North     13.66667
+2 South     11.46667
+NAs per column: 0 0 0
+mean revenue via .$ : 12.2 </pre>
+<p><strong>The two <code>%&gt;%</code>-only habits.</strong> First, the <strong>dot placeholder</strong>: inside a <code>%&gt;%</code> step, <code>.</code> names the object coming down the pipe, so <code>sales %&gt;% apply(., 2, f)</code> is <code>apply(sales, 2, f)</code> &mdash; the course uses this shape to run base functions like <code>apply()</code> and <code>colSums(is.na(.))</code> mid-pipeline. Second, <strong><code>.$col</code></strong>: <code>sales %&gt;% .$revenue</code> pulls a single column out as a vector part-way through a chain (the tidier spelling is <code>pull(revenue)</code>, which the course also uses from week 3). Neither habit works under the native pipe, which is exactly why a <code>%&gt;%</code>-trained reader and a <code>|&gt;</code>-trained reader can each be confused by the other's code &mdash; and why this platform teaches you to read both. One more course habit worth recognising on sight: grouped summaries end with <code>ungroup()</code> &mdash; the module's house rule &mdash; where this lesson's pipelines reach the same end with <code>.groups = &quot;drop&quot;</code>.</p>
+
 <h2>Worked example 3 &mdash; the verbs, and a ratio that is not what it looks like</h2>
 <p><span class="badge">Classification: official EFDS topic</span> Two stores, four months, revenue and units. The pipeline builds a price column, restricts to months 2&ndash;4, and summarises by store &mdash; then asks a question whose obvious answer is wrong.</p>
 <pre><code class="language-r">library(dplyr)
@@ -235,6 +334,69 @@ unweighted mean of row prices: 38.70777 </pre>
 $$\underbrace{\frac{\sum_i \text{revenue}_i}{\sum_i \text{units}_i}=\frac{97{,}600}{2{,}510}=38.884462}_{\text{ratio of means}},\qquad \underbrace{\frac{1}{n}\sum_i\frac{\text{revenue}_i}{\text{units}_i}=38.707766}_{\text{mean of ratios}}.$$
 <p>They differ by \(0.176696\) here, and they differ in general whenever the denominators vary, because \(E[X/Y]\ne E[X]/E[Y]\). The first answers &quot;what did a unit sell for, across the business?&quot; &mdash; it weights each month by how many units it actually sold. The second answers &quot;what was the average of the monthly prices?&quot; &mdash; it gives a slow month the same weight as a busy one. Neither is wrong; quoting one while meaning the other is. The same trap governs average yields, average growth rates and average per-capita figures, and it is the arithmetic behind the aggregation warning on the <a href="../introduction-to-data-science.html">module hub</a>.</p>
 </div>
+
+<h2>The module's running dataset: <code>uk_gdp_and_weeklyWage</code>, and the course's growth-rate column</h2>
+<p><em>Ground-truth aligned, December 2026 &mdash; serves the real course's core worked dataset (23 rows, 2000&ndash;2022), on which nearly every week re-derives <code>GDP_growth_rate</code>; authored in GTA batch, pending independent verification.</em></p>
+<p>Almost every BUSI40003 session returns to one small table: UK median weekly pay and nominal GDP (&pound;m) by year, 2000&ndash;2022, derived from ONS series (Crown copyright, used under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>; the file ships with this platform at <a href="../../../assets/data/uk_gdp_and_weeklyWage.csv">assets/data/uk_gdp_and_weeklyWage.csv</a>). The move the course performs on it again and again is one grouped-free <code>mutate</code> with <code>lag()</code>, written exactly like this:</p>
+<pre><code class="language-r">suppressMessages(library(dplyr))
+
+# uk_gdp_and_weeklyWage.csv -- the module's running dataset (ONS-derived,
+# Crown copyright, Open Government Licence v3.0). The CSV ships with this
+# platform at assets/data/; its 23 rows are inlined here so the block runs
+# on its own. In the module: read.csv("./data/uk_gdp_and_weeklyWage.csv",
+# stringsAsFactors = F).
+uk &lt;- read.csv(text = "Year,Weekly_pay,GDP_m
+2000,296,1627447
+2001,311,1662558
+2002,323,1691998
+2003,334,1744840
+2004,346,1785756
+2005,360,1833406
+2006,374,1873015
+2007,390,1921029
+2008,405,1918064
+2009,412,1831550
+2010,420,1876058
+2011,427,1896087
+2012,434,1923551
+2013,438,1958557
+2014,443,2021225
+2015,453,2069595
+2016,464,2114406
+2017,473,2166073
+2018,488,2203005
+2019,505,2238348
+2020,516,1991439
+2021,542,2142738
+2022,571,2230625", stringsAsFactors = F)
+cat("rows:", nrow(uk), " years:", range(uk$Year), "\n")
+
+# The course's signature derived column, written the course's way.
+uk &lt;- uk %&gt;%
+  mutate(GDP_growth_rate = (GDP_m - lag(GDP_m)) / lag(GDP_m) * 100)
+
+uk %&gt;%
+  filter(Year &gt;= 2019) %&gt;%
+  mutate(GDP_growth_rate = round(GDP_growth_rate, 3)) %&gt;%
+  print(row.names = FALSE)
+
+cat("median growth rate 2001-2022:",
+    round(median(uk$GDP_growth_rate, na.rm = T), 3), "\n")
+
+uk %&gt;%
+  arrange(GDP_growth_rate) %&gt;%
+  head(1) %&gt;%
+  with(cat("worst year:", Year, "at", round(GDP_growth_rate, 3), "%\n"))</code></pre>
+<pre class="expected-output">rows: 23  years: 2000 2022
+ Year Weekly_pay   GDP_m GDP_growth_rate
+ 2019        505 2238348           1.604
+ 2020        516 1991439         -11.031
+ 2021        542 2142738           7.597
+ 2022        571 2230625           4.102
+median growth rate 2001-2022: 2.163
+worst year: 2020 at -11.031 %</pre>
+<p><strong>Read the growth line the way the course writes it.</strong> <code>(GDP_m - lag(GDP_m)) / lag(GDP_m) * 100</code> is the house formula: this year less last year, over last year, times 100. The first row's growth is <code>NA</code> &mdash; 2000 has no predecessor &mdash; which is why the median needs <code>na.rm = T</code> (the course's abbreviated spelling of <code>TRUE</code>). Check 2019 by hand: \((2238348-2203005)/2203005\times100=1.604\%\). Then 2020's \(-11.031\%\) &mdash; the pandemic year, the largest single-year fall in the table &mdash; followed by the partial rebound of \(+7.597\%\) in 2021. The median across 2001&ndash;2022 is \(2.163\%\): a useful anchor for what &quot;a normal year&quot; means in this dataset.</p>
+<p><strong>Why this table keeps coming back.</strong> It is small enough to check by hand and rich enough to carry most of the module: growth rates (here), quartile binning and grouped summaries (lesson 5), dual-axis charts of pay against GDP, and the repaired ONS originals it was built from. If you rehearse one dataset before the exam, rehearse this one &mdash; and notice that <code>lag()</code> here is <code>dplyr::lag</code>, the masked name from <a href="lesson-03-control-flow-functions-and-debugging.html">lesson 3</a>, and that the rows must be in year order before <code>lag()</code> means &quot;last year&quot;.</p>
 
 <h2>Worked example 4 &mdash; making a wide table tidy, and putting it back</h2>
 <p><span class="badge">Classification: official EFDS topic</span> Three countries, three years of GDP, laid out with one column per year. The figures below are <em>illustrative</em> &mdash; roughly the right order of magnitude in US$ billions, but invented for the example, not taken from a source.</p>
@@ -294,6 +456,70 @@ round trip recovers the original: TRUE </pre>
 <p><strong>The shape change.</strong> Three rows by four columns becomes nine rows by three: \(n=3\) countries times \(k=3\) year-columns gives \(nk=9\) rows, plus the identifier column that was not pivoted. <code>names_prefix = &quot;gdp_&quot;</code> strips the prefix so the new <code>year</code> column holds <code>2021</code> rather than <code>gdp_2021</code>, and <code>as.integer()</code> then makes it a number, so it sorts and subtracts correctly &mdash; a year stored as text sorts fine by accident and fails the moment a comparison is needed.</p>
 <p><strong>Why it was worth doing.</strong> In the long shape, &quot;mean GDP by year&quot; is one grouped summary and returns \(2694\), \(2382.666667\) and \(2450.666667\); &quot;France in 2022&quot; is one filter and returns \(2779\). In the wide shape neither is a single operation, and both break when a fourth year is added. The growth calculation shows the real prize: <code>group_by(country)</code> then <code>lag(gdp)</code> computes each country's year-on-year growth without a loop and without any risk of comparing France's 2022 with Japan's 2021 &mdash; check France, \(2779/2966-1=-0.063048\), and Kenya, \(113/110-1=0.027273\). The <code>arrange(country, year)</code> before the grouping is not optional: <code>lag</code> means &quot;the previous row&quot;, so it is only the previous <em>year</em> if the rows are in year order.</p>
 <p><strong>The inverse.</strong> <code>pivot_wider</code> reverses the operation, and the code asserts the round trip recovers the original table exactly. Wide layouts are not forbidden &mdash; they are often the right shape for a printed table or a correlation matrix &mdash; the rule is only that the <em>analysis</em> happens in the long shape and the wide shape is produced at the end, for humans.</p>
+
+<h2>The course's reshaping verbs: <code>gather</code>, <code>spread</code>, <code>separate</code>, <code>unite</code>, <code>extract</code></h2>
+<p><em>Ground-truth aligned, December 2026 &mdash; serves the real course's week-6 data-wrangling material, which drills the older tidyr verbs that <code>pivot_longer</code>/<code>pivot_wider</code> superseded; authored in GTA batch, pending independent verification.</em></p>
+<p>BUSI40003's materials predate the pivot functions and teach reshaping with tidyr's <strong>older verb family</strong>, which still works and still ships with tidyr. The concepts are identical; only the spellings differ, and on an exam paper the older spellings are the ones you will read. The map:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Course verb (what the paper shows)</th><th>Modern verb (this lesson)</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>gather(df, key, value, cols)</code></td><td><code>pivot_longer(df, cols, names_to, values_to)</code></td><td>Wide &rarr; long: column names become values of a key column</td></tr>
+<tr><td><code>spread(df, key, value)</code></td><td><code>pivot_wider(df, names_from, values_from)</code></td><td>Long &rarr; wide: the inverse</td></tr>
+<tr><td><code>separate(df, col, into, sep)</code></td><td><code>separate()</code> (unchanged)</td><td>One column holding two variables becomes two columns</td></tr>
+<tr><td><code>unite(df, col, ..., sep)</code></td><td><code>unite()</code> (unchanged)</td><td>The inverse of <code>separate()</code></td></tr>
+<tr><td><code>extract(df, col, into, regex)</code></td><td><code>extract()</code> (unchanged)</td><td><code>separate()</code> with a regular expression and <code>()</code> groups</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-r">suppressMessages(library(tidyr))
+suppressMessages(library(dplyr))
+
+wide &lt;- data.frame(
+  country  = c("France", "Japan", "Kenya"),
+  gdp_2021 = c(2966, 5006, 110),
+  gdp_2022 = c(2779, 4256, 113),
+  gdp_2023 = c(3031, 4213, 108)
+)
+
+# The older verb pair the course drills, and the modern pair, side by side.
+long_old &lt;- wide %&gt;% gather(year, gdp, gdp_2021:gdp_2023)
+long_new &lt;- wide %&gt;% pivot_longer(gdp_2021:gdp_2023,
+                                  names_to = "year", values_to = "gdp")
+cat("gather() rows:", nrow(long_old), "  pivot_longer() rows:", nrow(long_new), "\n")
+cat("same rows, different order:",
+    isTRUE(all.equal(arrange(long_old, country, year),
+                     arrange(as.data.frame(long_new), country, year))), "\n")
+
+back &lt;- long_old %&gt;% spread(year, gdp)
+cat("spread() recovers the wide table:", isTRUE(all.equal(back, wide)), "\n")
+
+# separate(): one column holding two variables becomes two columns.
+series &lt;- data.frame(key = c("England_2020", "England_2021", "Wales_2020"),
+                     pop_m = c(56.6, 56.5, 3.1))
+print(series %&gt;% separate(key, c("nation", "year"), sep = "_", convert = TRUE))
+
+# unite() is its inverse; extract() is separate() with a regex and groups.
+two &lt;- series %&gt;% separate(key, c("nation", "year"), sep = "_", convert = TRUE)
+cat("unite() round trip:",
+    isTRUE(all.equal(two %&gt;% unite("key", nation, year, sep = "_"),
+                     series %&gt;% mutate(key = as.character(key)))), "\n")
+print(series %&gt;% extract(key, c("nation", "year"),
+                         regex = "([A-Za-z]+)_(\\d+)", convert = TRUE))</code></pre>
+<pre class="expected-output">gather() rows: 9   pivot_longer() rows: 9
+same rows, different order: TRUE
+spread() recovers the wide table: TRUE
+   nation year pop_m
+1 England 2020  56.6
+2 England 2021  56.5
+3   Wales 2020   3.1
+unite() round trip: TRUE
+   nation year pop_m
+1 England 2020  56.6
+2 England 2021  56.5
+3   Wales 2020   3.1</pre>
+<p><strong>Reading the course's call shapes.</strong> <code>gather(year, gdp, gdp_2021:gdp_2023)</code> reads as: make a <code>year</code> column from the names and a <code>gdp</code> column from the values, taking the columns <code>gdp_2021</code> through <code>gdp_2023</code> &mdash; the same lengthening as the pivot, with the arguments in key-value-columns order and no <code>names_to =</code> labels. <code>spread(year, gdp)</code> reverses it. The two produce the same nine rows in a different row order, which is why the comparison above sorts both first. <code>convert = TRUE</code> on <code>separate()</code> and <code>extract()</code> does the <code>as.integer()</code> step automatically &mdash; the course uses it so the split-out year is a number, not text. And <code>extract()</code> is the bridge to week 8's regular expressions: its <code>()</code> groups are capture groups, each one becoming a column.</p>
+<p><strong>State of play.</strong> These verbs are <em>superseded, not deprecated</em>: they work, they are not going away, but new tidyr code is written with the pivots. For BUSI40003 you need both directions of fluency &mdash; write whichever you can produce fastest under exam conditions, and read the older family without a pause, because that is what the module's own chunks and the sample solutions contain.</p>
 
 <h2>Worked example 5 &mdash; joins, and the two ways they lie</h2>
 <p><span class="badge">Classification: official EFDS topic</span> Five orders, three customers. A join can lose rows and it can invent them, and only one of those has an obvious symptom.</p>
@@ -365,6 +591,7 @@ row count preserved by the bad join: FALSE </pre>
 <li><strong>Averaging ratios when the question asks for a ratio of totals</strong> (<em>units-scaling</em>): \(38.707766\) against \(38.884462\) here, and the gap grows with the spread of the denominators.</li>
 <li><strong>Joining without checking row counts</strong> (<em>conditions-ignored</em>): an inner join loses unmatched rows; a duplicated key multiplies them. Assert <code>nrow()</code> after every join.</li>
 <li><strong>Using <code>lag()</code> without sorting first</strong> (<em>notation-misread</em>): <code>lag</code> means the previous row, which is the previous period only if the rows are ordered by period within group.</li>
+<li><strong>Freezing at the course's older spellings</strong> (<em>notation-misread</em>): a BUSI40003 paper writes <code>%&gt;%</code>, <code>gather</code>/<code>spread</code> and <code>read.csv(..., stringsAsFactors = F)</code>. They are the same operations as <code>|&gt;</code>, the pivots and typed <code>read_csv</code> &mdash; translate on sight, in both directions.</li>
 </ul>
 </div>
 

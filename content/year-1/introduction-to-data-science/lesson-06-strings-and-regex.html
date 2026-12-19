@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strings and regular expressions in R — EFDS Companion</title>
+<meta name="description" content="Sixth lesson of the R strand: the four stringr questions — is a pattern there, which strings carry it, where does it sit, what did the groups capture; regular-expression anchors, character classes, quantifiers and capture groups with backreferences; case and whitespace normalisation; a free-text height-cleanup pipeline with case_when and between; and extract() as the bridge from reshaping to regex. Every code block executed with Rscript under R 4.5.2 and the real output shown.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../css/main.css">
+<script>(function(){try{var t=localStorage.getItem('efds:v1:theme');if(t)document.documentElement.dataset.theme=JSON.parse(t);else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}})();</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false});"></script>
+</head>
+<body data-page-id="content/year-1/introduction-to-data-science/lesson-06-strings-and-regex" data-page-title="Strings and regex" data-crumbs="EFDS Year 1|year1.html;Introduction to Data Science|content/year-1/introduction-to-data-science.html" data-lesson-toc>
+<div id="app">
+  <aside id="sidebar" aria-label="Main navigation"></aside>
+  <div class="main-col">
+    <header id="topbar"></header>
+    <main id="content">
+
+<h1>Strings and regular expressions</h1>
+
+<div class="badge-row">
+  <span class="badge core">Classification: official EFDS topic</span>
+  <span class="badge">R strand</span>
+  <span class="badge diff-introductory">Introductory</span>
+  <span class="badge">R 4.5.2</span>
+</div>
+
+<h2>Provenance</h2>
+<div class="box connect">
+<p><strong>Module:</strong> Introduction to Data Science (BUSI40003), Year 1, Autumn. <strong>Official topic slug served:</strong> <code>data-wrangling-with-tidyverse</code> &mdash; this lesson carries the module's second data-wrangling block, the week-8 string-processing material taught with the stringr package. <em>Ground-truth aligned, December 2026 &mdash; serves the real course's week-8 teaching and the string questions on both parts of its sample exam, where string processing carries roughly 28 of 100 points (12 closed-book, 16 open-book); authored in GTA batch, pending independent verification.</em> That exam weighting comes from the prior delivery's sample paper; the module has a new leader for 2025-26, so treat the format and weights as indicative until confirmed. The R delivery evidence is set out on <a href="lesson-01-r-rstudio-and-vectors.html">lesson 1</a> and the <a href="../introduction-to-data-science.html">module hub</a>. Package versions are recorded in the output where they matter; no lecture schedule or week-by-week equivalence is claimed, and every example below is this platform's own.</p>
+</div>
+
+<h2>Learning objectives</h2>
+<p>By the end of this lesson you should be able to: state what each of the four core stringr questions returns &mdash; <code>str_detect()</code> a logical vector, <code>str_subset()</code> the matching strings, <code>str_view()</code> the match positions, <code>str_match()</code> a matrix of captures; read and write regular expressions using anchors (<code>^</code>, <code>$</code>), character classes (<code>[A-Z]</code>, <code>\d</code>), quantifiers (<code>?</code>, <code>*</code>, <code>+</code>, <code>{1,2}</code>) and alternation (<code>|</code>); capture with <code>()</code> groups and reuse the captures with backreferences (<code>\1</code>) in <code>str_replace()</code>; say when <code>str_replace()</code> is not enough and <code>str_replace_all()</code> is required; normalise free text with <code>str_trim()</code> and the <code>str_to_lower()</code>/<code>str_to_upper()</code>/<code>str_to_title()</code> family; combine <code>str_detect()</code>, <code>str_match()</code>, <code>case_when()</code> and <code>between()</code> into a pipeline that turns a free-text column into a numeric one; and use <code>extract()</code> to split a column by capture groups.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+<li><a href="lesson-04-importing-cleaning-and-reshaping.html">Lesson 4: importing, cleaning and reshaping</a> &mdash; the verbs, both pipes, and <code>separate()</code>/<code>extract()</code>, whose groups this lesson explains properly.</li>
+<li><a href="lesson-03-control-flow-functions-and-debugging.html">Lesson 3: control flow, functions and debugging</a> &mdash; <code>case_when()</code> builds on the <code>if</code>/<code>ifelse</code> distinction, and stringr arrives by the same <code>library()</code> mechanics.</li>
+<li><a href="lesson-05-exploratory-analysis-and-visualisation.html">Lesson 5: exploratory analysis and visualisation</a> &mdash; the cleaned numeric column this lesson produces is exactly what lesson 5's summaries and plots consume.</li>
+<li>Check your current levels on <a href="../../../plan.html">your main plan</a>.</li>
+</ul>
+
+<h2>Readiness</h2>
+<div data-readiness-lesson="y1-introduction-to-data-science-l06"></div>
+
+<h2>Why this matters</h2>
+<p>Real datasets carry a column someone typed. A survey height box returns <code>"5'10"</code>, <code>"1.68"</code> and <code>"about 165"</code> for the same physical quantity; a branch column holds <code>"LEEDS "</code>, <code>"leeds"</code> and <code>"Leeds"</code> as three different groups; an invoice reference is buried mid-sentence in a notes field. None of the wrangling verbs from lesson 4 can touch any of this, because the problem is <em>inside</em> the cell. String processing is the toolkit for exactly that layer, and regular expressions are its pattern language &mdash; a compact notation for &quot;strings shaped like this&quot;.</p>
+<p>There is also a blunt revision argument. In the module's sample exam, string processing carries about 28 of 100 points across the two parts: a closed-book question asking you to explain in prose what the core stringr functions do, and an open-book question requiring a working <code>str_detect()</code> filter with an alternation, feeding a grouped proportion plot. No other single topic in the strand buys as many marks per hour of practice. (Prior-delivery sample paper; new module leader for 2025-26, so indicative.)</p>
+
+<h2>Intuition: four questions you ask of text</h2>
+<p>Almost everything stringr does for an analyst reduces to four questions about a character vector and a pattern, and the exam asks you to know which function answers which:</p>
+<ol>
+<li><strong>Is the pattern there?</strong> <code>str_detect(x, pattern)</code> &mdash; one <code>TRUE</code>/<code>FALSE</code> per string. This is the filtering question: it slots straight into <code>filter()</code>, and <code>sum()</code> of it counts matches, exactly like the logical vectors of <a href="lesson-01-r-rstudio-and-vectors.html">lesson 1</a>.</li>
+<li><strong>Which strings carry it?</strong> <code>str_subset(x, pattern)</code> &mdash; the matching strings themselves, the character-vector analogue of <code>x[x &gt; 3]</code>.</li>
+<li><strong>Where exactly does it sit?</strong> <code>str_view(x, pattern)</code> &mdash; prints each matching string with the matched part marked. It computes nothing for the pipeline; it exists so you can <em>check a pattern before trusting it</em>, which is the habit that separates working regex from guessed regex.</li>
+<li><strong>What did the groups capture?</strong> <code>str_match(x, pattern)</code> &mdash; a matrix: the full match in column 1, then one column per <code>()</code> group. This is the extraction question, and it is how a feet-and-inches string becomes two numbers.</li>
+</ol>
+<p>The pattern language itself has fewer moving parts than it first appears: literals match themselves; <code>[...]</code> matches one character from a set; <code>\d</code> is a digit; <code>?</code>, <code>*</code>, <code>+</code> and <code>{m,n}</code> say how many times the previous piece may repeat; <code>^</code> and <code>$</code> pin the pattern to the ends of the string; <code>|</code> offers alternatives; and <code>()</code> both groups and captures. One R-specific wrinkle: in R source code a regex backslash must be doubled, so the digit class is written <code>"\\d"</code> &mdash; the string contains <code>\d</code>; the extra backslash is R's string-literal escaping, not part of the pattern.</p>
+
+<h2>Formal definitions</h2>
+<div class="box def">
+<p><strong>The four core functions.</strong> For a character vector <code>x</code> and pattern <code>p</code>: <code>str_detect(x, p)</code> returns a logical vector the length of <code>x</code>; <code>str_subset(x, p)</code> returns the elements of <code>x</code> where <code>str_detect</code> is <code>TRUE</code>; <code>str_view(x, p)</code> prints the matching elements with each match delimited (a diagnostic, not a data step); <code>str_match(x, p)</code> returns a character matrix with <code>length(x)</code> rows &mdash; full match, then one column per capture group, with <code>NA</code> in every column for non-matching strings.</p>
+<p><strong>Replacement.</strong> <code>str_replace(x, p, r)</code> rewrites the <em>first</em> match in each string; <code>str_replace_all(x, p, r)</code> rewrites <em>every</em> match. The replacement <code>r</code> may contain backreferences <code>\1</code>, <code>\2</code>, &hellip; (written <code>"\\1"</code> in R source), which splice in whatever the numbered group captured.</p>
+<p><strong>Normalisation.</strong> <code>str_trim(x)</code> removes leading and trailing whitespace; <code>str_to_lower()</code>, <code>str_to_upper()</code> and <code>str_to_title()</code> standardise case. These four undo the commonest free-text defects before any pattern work starts.</p>
+<p><strong>Regex vocabulary used in this lesson.</strong> Anchors <code>^</code> (start) and <code>$</code> (end); character classes <code>[A-Za-z]</code>, <code>\d</code> (digit), <code>\b</code> (word boundary); quantifiers <code>?</code> (0 or 1), <code>*</code> (0 or more), <code>+</code> (1 or more), <code>{m,n}</code> (between \(m\) and \(n\)); alternation <code>a|b</code>; grouping and capture <code>(...)</code>. Quantifiers bind to the single preceding piece: <code>[A-Z]{1,2}</code> is one or two capitals, <code>ab?</code> is <code>a</code> then an optional <code>b</code>.</p>
+<p><strong><code>extract()</code>.</strong> <code>extract(df, col, into, regex, convert)</code> is tidyr's column-splitting verb driven by capture groups: each group becomes one output column, and <code>convert = TRUE</code> re-types the pieces (so a captured year becomes an integer). It generalises <code>separate()</code>, whose <code>sep</code> is a plain delimiter.</p>
+</div>
+
+<h2>Worked example 1 &mdash; the four questions, on one vector</h2>
+<p><span class="badge">Classification: official EFDS topic</span> Five job titles as a recruiter's spreadsheet might hold them &mdash; mixed case, so the character class <code>[Dd]</code> is doing real work.</p>
+<pre><code class="language-r">suppressMessages(library(stringr))
+
+# Five job titles, as a recruiter's spreadsheet might hold them.
+roles &lt;- c("Data Analyst", "senior data scientist", "Risk Manager",
+           "Junior Data Engineer", "Economist")
+
+# str_detect: one logical per string -- the filtering workhorse.
+cat("str_detect:", str_detect(roles, "[Dd]ata"), "\n")
+cat("how many match:", sum(str_detect(roles, "[Dd]ata")), "\n")
+
+# str_subset: the matching strings themselves.
+cat("str_subset:", str_subset(roles, "[Dd]ata"), sep = "\n  ")
+
+# str_view: shows WHERE each match sits -- the debugging tool.
+print(str_view(roles, "[Dd]ata"))
+
+# str_match: a matrix -- full match first, then one column per () group.
+print(str_match(roles, "([A-Za-z]+) ([A-Za-z]+)$"))</code></pre>
+<pre class="expected-output">str_detect: TRUE TRUE FALSE TRUE FALSE
+how many match: 3
+str_subset:
+  Data Analyst
+  senior data scientist
+  Junior Data Engineer
+[1] │ &lt;Data&gt; Analyst
+[2] │ senior &lt;data&gt; scientist
+[4] │ Junior &lt;Data&gt; Engineer
+     [,1]             [,2]   [,3]
+[1,] "Data Analyst"   "Data" "Analyst"
+[2,] "data scientist" "data" "scientist"
+[3,] "Risk Manager"   "Risk" "Manager"
+[4,] "Data Engineer"  "Data" "Engineer"
+[5,] NA               NA     NA </pre>
+<p><strong>Reading the outputs.</strong> <code>str_detect</code> returns five logicals &mdash; and because <code>TRUE</code> coerces to 1 (lesson 1's hierarchy), <code>sum()</code> counts three matches directly; inside a <code>filter()</code> the same expression keeps exactly those rows. <code>str_subset</code> hands back the three matching titles. <code>str_view</code> marks each match in place &mdash; note element <code>[3]</code> and <code>[5]</code> are simply absent, and the numbering tells you so &mdash; which is how you catch a pattern matching more, less or elsewhere than you intended <em>before</em> it silently mis-filters a dataset.</p>
+<p><strong>The matrix.</strong> <code>str_match</code> with <code>([A-Za-z]+) ([A-Za-z]+)$</code> asks for two words separated by a space, pinned to the end of the string. Column 1 is the full match, columns 2 and 3 the captures &mdash; the last two words of each title. <code>"Economist"</code> is a single word, so the pattern fails and its whole row is <code>NA</code>: a failed match is data, not an error, and counting the <code>NA</code> rows is how a cleaning script reports what it could not parse.</p>
+
+<h2>Worked example 2 &mdash; the regex machinery: anchors, quantifiers, groups</h2>
+<p><span class="badge">Classification: official EFDS topic</span> Each pattern feature demonstrated on data where getting it wrong changes the answer.</p>
+<pre><code class="language-r">suppressMessages(library(stringr))
+
+# Tidying labels: trim, lower, title-case.
+branches &lt;- c("  LEEDS ", "leeds", "Bristol  ", "BRISTOL")
+cat("cleaned:", str_to_title(str_to_lower(str_trim(branches))), "\n")
+cat("distinct before:", length(unique(branches)),
+    " after:", length(unique(str_to_title(str_to_lower(str_trim(branches))))), "\n")
+
+# Anchors: ^ start of string, $ end. Without them a pattern matches anywhere.
+refs &lt;- c("INV-203", "REF INV-204 copy", "INV-20", "203-INV")
+cat("contains INV-:  ", str_detect(refs, "INV-\\d+"), "\n")
+cat("IS an invoice:  ", str_detect(refs, "^INV-\\d{3}$"), "\n")
+
+# Quantifiers: ? zero-or-one, * zero-or-more, {1,2} between one and two.
+skus &lt;- c("A-1", "AB-12", "ABC-123", "-9")
+cat("^[A-Z]{1,2}-\\d+$ :", str_detect(skus, "^[A-Z]{1,2}-\\d+$"), "\n")
+cat("^[A-Z]*-\\d+$     :", str_detect(skus, "^[A-Z]*-\\d+$"), "\n")
+cat("^[A-Z]?-\\d+$     :", str_detect(skus, "^[A-Z]?-\\d+$"), "\n")
+
+# Groups and \1: capture with (), reuse by number in the replacement.
+logged &lt;- c("12/01/2026", "30/11/2025")
+cat("ISO dates:", str_replace(logged, "^(\\d{2})/(\\d{2})/(\\d{4})$", "\\3-\\2-\\1"), "\n")
+
+# str_replace changes the first match; str_replace_all changes every one.
+noisy &lt;- "the  figures  were  spaced  oddly"
+cat("first only:", str_replace(noisy, " {2}", " "), "\n")
+cat("all       :", str_replace_all(noisy, " {2}", " "), "\n")</code></pre>
+<pre class="expected-output">cleaned: Leeds Leeds Bristol Bristol
+distinct before: 4  after: 2
+contains INV-:   TRUE TRUE TRUE FALSE
+IS an invoice:   TRUE FALSE FALSE FALSE
+^[A-Z]{1,2}-\d+$ : TRUE TRUE FALSE FALSE
+^[A-Z]*-\d+$     : TRUE TRUE TRUE TRUE
+^[A-Z]?-\d+$     : TRUE FALSE FALSE TRUE
+ISO dates: 2026-01-12 2025-11-30
+first only: the figures  were  spaced  oddly
+all       : the figures were spaced oddly </pre>
+<p><strong>Normalisation first.</strong> Four raw branch labels collapse to two real ones after <code>str_trim()</code> and the case functions &mdash; the same phantom-category defect as lesson 4's trailing space, fixed with the stringr spellings the course uses. Do this <em>before</em> any pattern matching: a regex that must also anticipate stray spaces and random capitalisation grows unreadable fast.</p>
+<p><strong>Anchors change the question.</strong> <code>INV-\d+</code> asks &quot;does an invoice-like fragment appear <em>anywhere</em>?&quot; &mdash; true for the reference buried mid-sentence and for the too-short <code>INV-20</code>. <code>^INV-\d{3}$</code> asks &quot;is the whole string exactly an invoice code?&quot; &mdash; true only for <code>INV-203</code>. Neither is the right question in general; the error is not knowing which one you asked. The <code>{3}</code> is a counted quantifier: exactly three digits.</p>
+<p><strong>Quantifiers, compared on the same data.</strong> <code>[A-Z]{1,2}</code> accepts one or two capitals, so <code>ABC-123</code> (three) and <code>-9</code> (none) fail. <code>[A-Z]*</code> accepts <em>any</em> number including zero &mdash; everything passes, which is usually a sign the pattern has stopped checking anything. <code>[A-Z]?</code> accepts at most one. Choosing the quantifier <em>is</em> choosing the validation rule.</p>
+<p><strong>Groups and backreferences.</strong> <code>^(\d{2})/(\d{2})/(\d{4})$</code> captures day, month and year into groups 1&ndash;3; the replacement <code>\3-\2-\1</code> (written <code>"\\3-\\2-\\1"</code> in R source) reassembles them in ISO order &mdash; <code>12/01/2026</code> becomes <code>2026-01-12</code>, ready for <code>as.Date()</code> from lesson 1. And the last pair of lines is the classic <code>str_replace</code> trap: with four double-spaces in the string, <code>str_replace</code> fixes only the first, <code>str_replace_all</code> fixes all four. When the intent is &quot;everywhere&quot;, the <code>_all</code> suffix is not optional.</p>
+
+<h2>Worked example 3 &mdash; a free-text column becomes a numeric one</h2>
+<p><span class="badge">Classification: official EFDS topic</span> The course's week-8 set piece is cleaning a column of self-reported heights typed into a free-text box. The entries below are invented, but the zoo of formats is exactly what such a box collects: centimetres with and without units, metres, feet-and-inches, padding and stray words.</p>
+<pre><code class="language-r">suppressMessages(library(dplyr))
+suppressMessages(library(tidyr))
+suppressMessages(library(stringr))
+
+# Nine self-reported heights from a survey form with a free-text box --
+# invented entries, the standard zoo of formats such a box collects.
+survey &lt;- data.frame(
+  id       = 1:9,
+  reported = c("172", "1.68", "181 cm", "169cm", "5'10", "6'1",
+               " 174 ", "1.7m", "about 165"),
+  stringsAsFactors = F
+)
+
+heights &lt;- survey %&gt;%
+  mutate(reported = str_trim(str_to_lower(reported)),
+         cm = case_when(
+           # metres: a 1 followed by a decimal point, optional trailing m
+           str_detect(reported, "^1\\.\\d+ ?m?$") ~
+             as.numeric(str_replace(reported, "m$", "")) * 100,
+           # feet'inches: convert both groups, 2.54 cm to the inch
+           str_detect(reported, "^\\d'\\d{1,2}$") ~
+             as.numeric(str_match(reported, "^(\\d)'(\\d{1,2})$")[, 2]) * 30.48 +
+             as.numeric(str_match(reported, "^(\\d)'(\\d{1,2})$")[, 3]) * 2.54,
+           # centimetres with or without the unit, possibly with words around
+           str_detect(reported, "\\d{3}") ~
+             as.numeric(str_match(reported, "(\\d{3})")[, 2]),
+           TRUE ~ NA_real_
+         ),
+         cm = round(cm, 1),
+         plausible = between(cm, 140, 210))
+print(heights)
+cat("parsed:", sum(!is.na(heights$cm)), "of", nrow(heights),
+    " plausible:", sum(heights$plausible, na.rm = T), "\n")
+
+# extract(): separate()'s regex-powered sibling, same groups idea.
+feet &lt;- data.frame(raw = c("5'10", "6'1"))
+print(feet %&gt;% extract(raw, c("feet", "inches"),
+                       regex = "(\\d)'(\\d{1,2})", convert = TRUE))</code></pre>
+<pre class="expected-output">  id  reported    cm plausible
+1  1       172 172.0      TRUE
+2  2      1.68 168.0      TRUE
+3  3    181 cm 181.0      TRUE
+4  4     169cm 169.0      TRUE
+5  5      5'10 177.8      TRUE
+6  6       6'1 185.4      TRUE
+7  7       174 174.0      TRUE
+8  8      1.7m 170.0      TRUE
+9  9 about 165 165.0      TRUE
+parsed: 9 of 9  plausible: 9
+  feet inches
+1    5     10
+2    6      1</pre>
+<p><strong>The pipeline's architecture.</strong> Normalise first (<code>str_trim</code>, <code>str_to_lower</code>), then classify each entry by format with <code>str_detect()</code> inside <code>case_when()</code>, converting with the arithmetic that format needs: metres scale by 100; feet-and-inches converts the two <code>str_match()</code> captures at \(30.48\) cm per foot and \(2.54\) cm per inch (so <code>5'10</code> is \(5\times30.48+10\times2.54=177.8\)); any embedded three-digit run is taken as centimetres, which is what rescues <code>&quot;about 165&quot;</code>. The order of the branches matters &mdash; <code>case_when()</code> takes the <em>first</em> condition that holds &mdash; and the <code>TRUE ~ NA_real_</code> floor means an unparseable entry becomes a counted <code>NA</code> rather than a crash. Finally <code>between(cm, 140, 210)</code> is the sanity gate: a &quot;height&quot; of 17 or 1,680 would parse cleanly and still be wrong, and the course uses exactly this <code>between()</code> check.</p>
+<p><strong>One honest wart.</strong> Running this prints a warning &mdash; <em>NAs introduced by coercion</em> &mdash; even though every row parses. The cause is instructive: <code>case_when()</code> evaluates <em>every</em> right-hand side for <em>every</em> row, so <code>as.numeric(&quot;5'10&quot;)</code> is attempted (and fails, producing a throwaway <code>NA</code>) on the metres branch before the feet branch claims that row. The results are correct; the warning is noise from branches that lost. Knowing why it fires &mdash; and when a coercion warning is <em>not</em> ignorable &mdash; is lesson 3's debugging discipline applied here.</p>
+<p><strong><code>extract()</code> closes the loop.</strong> The same <code>(\d)'(\d{1,2})</code> groups that fed <code>str_match()</code> drive tidyr's <code>extract()</code>: one messy column in, one tidy column per group out, re-typed by <code>convert = TRUE</code>. This is the regex-powered sibling of lesson 4's <code>separate()</code>, and the bridge between this lesson and the reshaping verbs.</p>
+
+<h2>Assumptions this lesson makes explicit</h2>
+<div class="box def">
+<ul>
+<li><strong>A regex encodes an assumption about every string it will ever meet.</strong> The heights pipeline assumes no one reports feet above 9 (<code>\d</code> is a single digit) or metres outside <code>1.&hellip;</code> form. On this data that is fine; on new data the assumptions must be re-checked, which is what <code>str_view()</code> and the parse-failure count are for.</li>
+<li><strong>Classification order is a modelling decision.</strong> <code>case_when()</code> awards each row to the first matching branch, so overlapping patterns resolve by position &mdash; reorder the branches and some rows change meaning, with no warning.</li>
+<li><strong>The plausibility window (140&ndash;210 cm) is a judgement, not a fact.</strong> Like lesson 5's Tukey fences, <code>between()</code> flags rather than proves; values outside it need investigation, not deletion.</li>
+<li><strong>Patterns here are ASCII-minded.</strong> <code>[A-Za-z]</code> does not match accented characters; real multilingual text needs Unicode classes, which are beyond this module's scope and are flagged so you know the boundary exists.</li>
+</ul>
+</div>
+
+<h2>Interpretation, limitations and failure modes</h2>
+<p>The failure mode of string processing is a pattern that matches <em>almost</em> what you meant. Too loose, and <code>King</code> happily matches inside <code>Kingdom</code> &mdash; the fix is a word boundary, <code>\bKing\b</code>, or anchors when the whole string is the unit. Too tight, and legitimate rows quietly fall out of the analysis: a date regex demanding <code>\d{2}/</code> drops every single-digit day typed without a leading zero. Neither failure raises an error; both change every downstream count. The working defence is the one this lesson keeps repeating: <code>str_view()</code> on real data before trusting a pattern, and a printed count of non-matches afterwards &mdash; the same declare-then-count habit as lesson 4's imports.</p>
+<p>Know also what regular expressions cannot do well: nested or paired structure (brackets inside brackets), context-dependent meaning, and anything where &quot;what the writer intended&quot; is not recoverable from the characters. A free-text box ultimately records keystrokes, not truth; the heights pipeline turns formats into numbers, but a respondent who typed <code>172</code> meaning pounds of body weight is beyond any pattern's reach. That is why the plausibility gate and the report of exclusions travel with the code.</p>
+
+<h2>Common mistakes</h2>
+<div class="box trap">
+<ul>
+<li><strong>Forgetting the doubled backslash in R source</strong> (<em>code-syntax</em>): the digit class is <code>"\\d"</code>; writing <code>"\d"</code> is an error (&quot;unrecognized escape&quot;). The string holds <code>\d</code>; the regex engine sees one backslash.</li>
+<li><strong>Omitting anchors when the whole string is the unit</strong> (<em>conditions-ignored</em>): <code>INV-\d+</code> validates nothing &mdash; it matches fragments mid-sentence. Validation patterns start <code>^</code> and end <code>$</code>.</li>
+<li><strong>Using <code>str_replace()</code> where every occurrence must change</strong> (<em>notation-misread</em>): it rewrites only the first match per string; <code>str_replace_all()</code> is the everywhere version.</li>
+<li><strong>Letting a substring match stand in for a word</strong> (<em>conditions-ignored</em>): <code>King</code> matches <code>Kingdom</code>; use <code>\bKing\b</code> when a word is meant.</li>
+<li><strong>Reading <code>str_match()</code>'s first column as the first group</strong> (<em>notation-misread</em>): column 1 is the <em>full</em> match; groups start at column 2.</li>
+<li><strong>Pattern-matching before normalising</strong> (<em>conditions-ignored</em>): without <code>str_trim()</code> and a case pass, every pattern must anticipate <code>&quot; LEEDS &quot;</code> and friends, and one will slip through.</li>
+<li><strong>Trusting a pattern you never looked at</strong> (<em>conditions-ignored</em>): <code>str_view()</code> on a sample is the check; a silent mis-filter costs more than the ten seconds it takes.</li>
+</ul>
+</div>
+
+<h2>Practice</h2>
+<ol>
+<li>For <code>codes &lt;- c("B7", "AA12", "aa12", "ABC1", "Z-9")</code>, predict the output of <code>str_detect(codes, "^[A-Z]{1,2}\\d+$")</code>, then give one change to the pattern that would additionally accept <code>"aa12"</code> and state what it would then do to <code>"Aa12"</code>.</li>
+<li>Write the <code>str_replace()</code> call that turns <code>"Smith, Jane"</code> into <code>"Jane Smith"</code> using capture groups, and state what your pattern does with the string <code>"Smith"</code> (no comma).</li>
+<li>A column holds <code>c("ok", "OK ", " Ok", "okay")</code>. Give a two-step clean-up producing exactly two distinct values, and name the function that counts how many strings matched <code>"^ok$"</code> after cleaning.</li>
+<li>Using <code>extract()</code>, split <code>ref = c("Q3-2024", "Q1-2025")</code> into integer columns <code>quarter</code> and <code>year</code>, writing the regex with capture groups, and say why <code>separate(ref, c("quarter","year"), sep = "-")</code> leaves you one step short.</li>
+</ol>
+<details class="solution"><summary>Solution 1</summary>
+<p>The pattern demands: start of string, one or two capitals, one or more digits, end of string. <code>"B7"</code> &mdash; one capital, one digit &mdash; <code>TRUE</code>. <code>"AA12"</code> &mdash; two capitals, two digits &mdash; <code>TRUE</code>. <code>"aa12"</code> &mdash; lower case fails the class &mdash; <code>FALSE</code>. <code>"ABC1"</code> &mdash; three capitals exceed <code>{1,2}</code> &mdash; <code>FALSE</code>. <code>"Z-9"</code> &mdash; the hyphen is neither a capital nor a digit &mdash; <code>FALSE</code>. So <code>TRUE TRUE FALSE FALSE FALSE</code> (verified in R). Widening the class to <code>^[A-Za-z]{1,2}\d+$</code> accepts <code>"aa12"</code> &mdash; and it would also accept the mixed-case <code>"Aa12"</code>, because the class admits each character independently; if only all-lower or all-upper codes are legitimate, that pattern is now too loose, which is exactly how patterns drift from validation into decoration.</p>
+</details>
+<details class="solution"><summary>Solution 2</summary>
+<p><code>str_replace("Smith, Jane", "^([A-Za-z]+), ([A-Za-z]+)$", "\\2 \\1")</code> returns <code>"Jane Smith"</code> (verified in R): group 1 captures the surname, group 2 the forename, and the replacement splices them in reverse order with a space. On <code>"Smith"</code> the pattern finds no comma, so there is no match &mdash; and <code>str_replace()</code> returns a non-matching string <em>unchanged</em> rather than erroring or producing <code>NA</code>. That silence is worth engineering around: run <code>sum(!str_detect(x, pattern))</code> alongside the replacement so the report says how many names were left untouched and why.</p>
+</details>
+<details class="solution"><summary>Solution 3</summary>
+<p>Step one, normalise: <code>clean &lt;- str_to_lower(str_trim(x))</code>, giving <code>"ok", "ok", "ok", "okay"</code> &mdash; two distinct values (verified in R: <code>length(unique(clean))</code> is 2). Step two, count exact matches: <code>sum(str_detect(clean, "^ok$"))</code> returns 3 &mdash; the anchors matter, because without them <code>"okay"</code> also contains <code>ok</code> and the count would wrongly be 4. (<code>str_count()</code> counts matches <em>within</em> each string and is the wrong tool here; the question asks how many strings match.)</p>
+</details>
+<details class="solution"><summary>Solution 4</summary>
+<p><code>data.frame(ref = c("Q3-2024", "Q1-2025")) %&gt;% extract(ref, c("quarter", "year"), regex = "^Q(\\d)-(\\d{4})$", convert = TRUE)</code> produces integer columns <code>quarter</code> (3, 1) and <code>year</code> (2024, 2025) &mdash; verified in R. The groups capture only the digits, so the <code>Q</code> is consumed by the pattern and discarded. <code>separate(..., sep = "-")</code> can only split at the delimiter, which leaves <code>"Q3"</code> and <code>"Q1"</code> in the first column &mdash; still text, still carrying the <code>Q</code> &mdash; so a further <code>str_replace()</code> and conversion would be needed. <code>extract()</code> does the splitting, the discarding and (with <code>convert = TRUE</code>) the re-typing in one call: that is precisely what the regex groups buy over a plain separator.</p>
+</details>
+
+<h2>Confidence check</h2>
+<div class="quiz" data-module="y1-introduction-to-data-science" data-subject="data-science">
+<script type="application/json">
+{
+  "id": "y1-introduction-to-data-science-l06-quiz",
+  "title": "Confidence check: strings and regular expressions",
+  "questions": [
+    { "type": "short",
+      "q": "For a character vector <code>x</code> and a pattern <code>p</code>, state precisely what each of <code>str_detect(x, p)</code>, <code>str_subset(x, p)</code>, <code>str_view(x, p)</code> and <code>str_match(x, p)</code> returns, and name the one you would reach for while <em>developing</em> a pattern rather than computing with it.",
+      "marks": 4,
+      "hint": "One returns logicals, one returns strings, one returns a matrix, and one is for your eyes.",
+      "markScheme": "<ul><li><strong>B1</strong> <code>str_detect</code>: a logical vector of <code>length(x)</code> — <code>TRUE</code> where the pattern matches — which is what makes it the <code>filter()</code> and <code>sum()</code> workhorse.</li><li><strong>B1</strong> <code>str_subset</code>: the matching strings themselves, the character analogue of logical indexing.</li><li><strong>B1</strong> <code>str_match</code>: a character matrix with one row per element — the full match in column 1, then one column per capture group, all <code>NA</code> for non-matching strings.</li><li><strong>B1</strong> <code>str_view</code>: prints each matching string with the match marked in place; it is the development/debugging tool, not a pipeline step.</li><li><em>Common errors:</em> swapping detect and subset; reading <code>str_match</code>'s first column as the first group; treating <code>str_view</code> as returning data a pipeline can use.</li></ul>",
+      "model": "<p><strong><code>str_detect(x, p)</code></strong> returns a logical vector the length of <code>x</code>: one <code>TRUE</code>/<code>FALSE</code> per string. It slots into <code>filter()</code>, and <code>sum()</code> of it counts the matches, because <code>TRUE</code> coerces to 1.</p><p><strong><code>str_subset(x, p)</code></strong> returns the matching strings themselves — the elements of <code>x</code> where detection succeeded, exactly as logical indexing would select them.</p><p><strong><code>str_view(x, p)</code></strong> prints the matching strings with each match delimited in place, numbered by position in <code>x</code>. It computes nothing for the pipeline.</p><p><strong><code>str_match(x, p)</code></strong> returns a character matrix with <code>length(x)</code> rows: the full match in column 1, then one column per <code>()</code> capture group; a non-matching string gives a row of <code>NA</code>s — data to be counted, not an error.</p><p>The development tool is <strong><code>str_view()</code></strong>: it shows where a pattern actually lands on real data before the pattern is trusted inside a filter, which is how over- and under-matching get caught early.</p>",
+      "explain": "str_detect gives one logical per string (the filter/sum workhorse); str_subset gives the matching strings; str_match gives a matrix — full match in column 1, one column per capture group, NA rows for non-matches; str_view prints matches marked in place and is the tool for developing a pattern on real data before trusting it." },
+    { "type": "numeric",
+      "q": "With <code>skus &lt;- c(\"A-1\", \"AB-12\", \"ABC-123\", \"-9\")</code>, compute the value of <code>sum(str_detect(skus, \"^[A-Z]{1,2}-\\\\d+$\"))</code>.",
+      "marks": 2,
+      "answer": 2, "tolerance": 0.001,
+      "pattern": "conditions-ignored",
+      "hint": "Walk each string through: start anchor, one or two capitals, a hyphen, one or more digits, end anchor.",
+      "markScheme": "<ul><li><strong>M1</strong> Applies the pattern piece by piece: <code>\"A-1\"</code> and <code>\"AB-12\"</code> satisfy one-or-two capitals, hyphen, digits; <code>\"ABC-123\"</code> has three capitals, failing <code>{1,2}</code>; <code>\"-9\"</code> has none, failing the same quantifier's minimum.</li><li><strong>A1</strong> The logical vector is <code>TRUE TRUE FALSE FALSE</code>, so the sum is 2.</li><li><em>Common errors:</em> 4, from reading <code>{1,2}</code> as if it were <code>*</code> (zero or more); 3, from letting <code>\"ABC-123\"</code> pass because a two-capital substring exists — the anchors forbid leftover characters.</li></ul>",
+      "solution": "<p><strong>Step 1 — parse the pattern.</strong> <code>^[A-Z]{1,2}-\\d+$</code> demands: start of string, one or two capital letters, a literal hyphen, one or more digits, end of string.</p><p><strong>Step 2 — test each string.</strong> <code>\"A-1\"</code>: one capital, hyphen, one digit — <code>TRUE</code>. <code>\"AB-12\"</code>: two capitals, hyphen, two digits — <code>TRUE</code>. <code>\"ABC-123\"</code>: three capitals exceed <code>{1,2}</code>, and the anchors leave nowhere for the spare <code>A</code> to hide — <code>FALSE</code>. <code>\"-9\"</code>: zero capitals, below the quantifier's minimum of one — <code>FALSE</code>.</p><p><strong>Step 3 — count.</strong> <code>TRUE TRUE FALSE FALSE</code> sums to <strong>2</strong>, since <code>TRUE</code> coerces to 1. This is the executed output of worked example 2's first quantifier line.</p><p>Note how the answer changes if the quantifier changes: <code>[A-Z]*</code> (zero or more) passes all four strings, and <code>[A-Z]?</code> (at most one) passes <code>\"A-1\"</code> and <code>\"-9\"</code> only — choosing the quantifier is choosing the validation rule.</p>",
+      "explain": "The pattern requires one or two capitals, a hyphen, then digits, anchored at both ends. \"A-1\" and \"AB-12\" pass; \"ABC-123\" fails {1,2} with three capitals; \"-9\" fails the minimum of one. TRUE TRUE FALSE FALSE sums to 2 — matching worked example 2's executed output, where [A-Z]* passes all four and [A-Z]? passes a different two." },
+    { "type": "short",
+      "q": "The pattern <code>INV-\\\\d+</code> returns <code>TRUE</code> for the string <code>\"REF INV-204 copy\"</code> while <code>^INV-\\\\d{3}$</code> returns <code>FALSE</code>. Explain what each anchor does, state the different question each pattern asks, and say which belongs in a validation check.",
+      "marks": 3,
+      "hint": "One pattern searches; the other demands the whole string conform.",
+      "markScheme": "<ul><li><strong>B1</strong> States the anchors' meanings: <code>^</code> pins the match to the start of the string, <code>$</code> to the end, so together they require the whole string to fit the pattern.</li><li><strong>B1</strong> Distinguishes the questions: the unanchored pattern asks whether an invoice-like fragment appears anywhere (search); the anchored one asks whether the string is exactly an invoice code (validation).</li><li><strong>B1</strong> States that the anchored pattern belongs in validation — an unanchored check passes fragments buried mid-sentence and too-long strings, which is not validation at all.</li><li><em>Common errors:</em> reading <code>^</code> as negation (its meaning only inside <code>[^...]</code>); believing <code>$</code> matches a literal dollar sign; concluding the anchored pattern is \"stricter so always better\" — a search task genuinely wants the unanchored form.</li></ul>",
+      "model": "<p><strong>The anchors.</strong> <code>^</code> requires the match to begin at the start of the string; <code>$</code> requires it to end at the string's end. Together they demand that the <em>entire</em> string fits the pattern, with no characters to spare on either side.</p><p><strong>Two different questions.</strong> <code>INV-\\d+</code> is a <em>search</em>: does an invoice-shaped fragment occur anywhere? <code>\"REF INV-204 copy\"</code> contains one, so <code>TRUE</code>. <code>^INV-\\d{3}$</code> is a <em>validation</em>: is the whole string exactly <code>INV-</code> plus three digits? The surrounding words fail the anchors, so <code>FALSE</code>.</p><p><strong>Which to use where.</strong> Validation takes the anchored pattern: an unanchored check would wave through fragments buried in sentences, prefixed strings and over-long codes. Neither pattern is wrong in itself — extracting references from a notes field genuinely wants the unanchored search — the error is not knowing which question you asked. Two small footnotes: <code>^</code> means negation only inside a character class (<code>[^0-9]</code>), and a literal dollar sign must be escaped as <code>\\$</code>.</p>",
+      "explain": "^ pins the match to the start, $ to the end; together they make the whole string the unit. The unanchored pattern is a search (fragment anywhere — TRUE here); the anchored one is a validation (whole string must be INV- plus exactly three digits — FALSE here). Validation checks need the anchors; searches genuinely do not. ^ only negates inside [^...], and a literal $ needs escaping." },
+    { "type": "short",
+      "q": "Write the <code>str_replace()</code> call that converts dates like <code>\"30/11/2025\"</code> into ISO form <code>\"2025-11-30\"</code>, and explain how the capture groups and the backreferences in your replacement string work together.",
+      "marks": 4,
+      "hint": "Capture the three number runs separately, then splice them back in a different order.",
+      "markScheme": "<ul><li><strong>B1</strong> A correct pattern capturing the three parts, e.g. <code>\"^(\\\\d{2})/(\\\\d{2})/(\\\\d{4})$\"</code>.</li><li><strong>B1</strong> A correct replacement reordering them, <code>\"\\\\3-\\\\2-\\\\1\"</code>, with hyphens as the new separators.</li><li><strong>B1</strong> Explains groups: each <code>()</code> stores what it matched, numbered left to right — day in 1, month in 2, year in 3.</li><li><strong>B1</strong> Explains backreferences: in the replacement, <code>\\\\3</code>, <code>\\\\2</code>, <code>\\\\1</code> splice the stored captures back in the stated order; the doubled backslashes are R string-literal escaping, not part of the regex.</li><li><em>Common errors:</em> writing <code>\\\\1-\\\\2-\\\\3</code>, which keeps day-month-year order; single backslashes in R source, which error; forgetting the anchors, so a date buried in longer text would also be rewritten.</li></ul>",
+      "model": "<p>The call, as executed in worked example 2:</p><p><code>str_replace(x, \"^(\\\\d{2})/(\\\\d{2})/(\\\\d{4})$\", \"\\\\3-\\\\2-\\\\1\")</code></p><p><strong>The groups.</strong> Each pair of parentheses both matches and <em>stores</em>: group 1 holds the two-digit day, group 2 the two-digit month, group 3 the four-digit year, numbered by the order of their opening brackets. The anchors make the whole string the unit, so a date fragment inside longer text is not rewritten by accident.</p><p><strong>The backreferences.</strong> In the replacement string, <code>\\3</code>, <code>\\2</code> and <code>\\1</code> (written <code>\"\\\\3-\\\\2-\\\\1\"</code> in R source, because R's string literals consume one level of backslash) splice the stored captures back in year-month-day order with hyphens between them. <code>\"30/11/2025\"</code> becomes <code>\"2025-11-30\"</code> — which <code>as.Date()</code> then parses with no format argument at all, since ISO is its default. Writing <code>\"\\\\1-\\\\2-\\\\3\"</code> instead would merely swap slashes for hyphens while keeping day-first order: the groups are the storage, but the replacement order is where the reformatting actually happens.</p>",
+      "explain": "Pattern \"^(\\\\d{2})/(\\\\d{2})/(\\\\d{4})$\" stores day, month and year in groups 1-3; replacement \"\\\\3-\\\\2-\\\\1\" splices them back in reverse order with hyphens. The doubled backslashes are R source escaping. Keeping \\\\1-\\\\2-\\\\3 order would not reorder anything, and dropping the anchors lets embedded dates be rewritten too. The result \"2025-11-30\" is exactly what as.Date() parses by default." },
+    { "type": "short",
+      "q": "A script runs <code>str_replace(text, \" {2}\", \" \")</code> to fix double spaces, yet double spaces survive in the output. Diagnose the fault, give the correct call, and state the general rule about these two functions.",
+      "marks": 3,
+      "hint": "How many matches does each function rewrite per string?",
+      "markScheme": "<ul><li><strong>B1</strong> Diagnosis: <code>str_replace()</code> rewrites only the FIRST match in each string, so every double space after the first survives.</li><li><strong>B1</strong> The correct call: <code>str_replace_all(text, \" {2}\", \" \")</code> (and notes the deeper fix <code>\" +\"</code> or <code>\" {2,}\"</code> for runs of three or more spaces, since replacing two-at-a-time leaves a triple space as a double).</li><li><strong>B1</strong> The rule: <code>str_replace</code> = first match per string, <code>str_replace_all</code> = every match; when the intent is \"everywhere\", the <code>_all</code> suffix is required.</li><li><em>Common errors:</em> blaming the pattern rather than the function; assuming replacement failed silently because of the space in the pattern; looping <code>str_replace</code> instead of using <code>_all</code>.</li></ul>",
+      "model": "<p><strong>The fault.</strong> <code>str_replace()</code> rewrites only the <em>first</em> match in each string. In <code>\"the  figures  were  spaced  oddly\"</code> there are four double spaces; the call fixes one and returns the other three untouched — exactly worked example 2's executed contrast.</p><p><strong>The fix.</strong> <code>str_replace_all(text, \" {2}\", \" \")</code> rewrites every match. One refinement worth adding: a run of <em>three</em> spaces contains a double space whose replacement still leaves a double; the robust pattern for \"collapse any run of whitespace to one space\" is <code>\" +\"</code> (one or more), i.e. <code>str_replace_all(text, \" +\", \" \")</code>.</p><p><strong>The rule.</strong> <code>str_replace</code> = first match per string; <code>str_replace_all</code> = all matches per string. Whenever the intent is \"everywhere\", the <code>_all</code> suffix is not optional — and the same pairing runs through stringr (<code>str_extract</code>/<code>str_extract_all</code>, <code>str_match</code>/<code>str_match_all</code>), so the diagnosis transfers.</p>",
+      "explain": "str_replace rewrites only the first match per string, so later double spaces survive; str_replace_all rewrites every match. The robust pattern for collapsing runs is \" +\" (one or more), since replacing exactly two spaces turns a triple space into a double. The first/all pairing runs right through stringr, so the rule transfers to extract and match as well." },
+    { "type": "numeric",
+      "q": "In the heights pipeline, the feet-and-inches branch converts at 30.48 cm per foot and 2.54 cm per inch. Compute the height in centimetres it assigns to the entry <code>\"5'10\"</code>, to one decimal place.",
+      "marks": 2,
+      "answer": 177.8, "tolerance": 0.01,
+      "unit": "cm",
+      "pattern": "units-scaling",
+      "hint": "The two capture groups are 5 and 10; convert each at its own rate and add.",
+      "markScheme": "<ul><li><strong>M1</strong> Converts each captured group at its own rate: \\(5 \\times 30.48 = 152.4\\) and \\(10 \\times 2.54 = 25.4\\).</li><li><strong>A1</strong> Sum: \\(152.4 + 25.4 = 177.8\\) cm.</li><li><em>Common errors:</em> reading <code>5'10</code> as the decimal 5.10 feet, giving \\(5.1 \\times 30.48 = 155.4\\); converting the inches at 30.48 as well, giving \\(457.2\\); treating the string as 510 and matching the three-digit centimetre branch, which the branch ORDER in <code>case_when()</code> is there to prevent.</li></ul>",
+      "solution": "<p><strong>Step 1 — what the groups captured.</strong> The pattern <code>^(\\d)'(\\d{1,2})$</code> stores <code>5</code> in group 1 (feet) and <code>10</code> in group 2 (inches); <code>str_match()</code> hands them over as columns 2 and 3 of its matrix, and <code>as.numeric()</code> makes them numbers.</p><p><strong>Step 2 — convert each at its own rate.</strong></p>$$5 \\times 30.48 = 152.4 \\qquad\\text{and}\\qquad 10 \\times 2.54 = 25.4 .$$<p><strong>Step 3 — add.</strong></p>$$152.4 + 25.4 = 177.8\\ \\text{cm},$$<p>exactly the value printed for row 5 of worked example 3's executed output, and comfortably inside the <code>between(cm, 140, 210)</code> plausibility gate.</p><p>The classic slips are unit slips: 5.1 feet is not 5 feet 10 inches (the apostrophe is a separator, not a decimal point), and inches convert at 2.54, not 30.48. Both wrong readings produce values the plausibility gate would catch — 155.4 passes but is wrong, which is why the gate is a screen and not a proof.</p>",
+      "explain": "The groups capture 5 feet and 10 inches: 5 × 30.48 = 152.4 and 10 × 2.54 = 25.4, summing to 177.8 cm — row 5 of the executed pipeline output. Misreading 5'10 as 5.1 feet gives 155.4 (plausible but wrong, which is why between() is a screen, not a proof), and converting inches at the foot rate gives an implausible 457.2." }
+  ]
+}
+</script>
+</div>
+
+<h2>Interview explanation</h2>
+<p>&quot;My string-processing discipline has three steps: normalise, inspect, then match. Normalise first &mdash; trim whitespace, settle the case &mdash; because every pattern written against un-normalised text has to anticipate junk and one variant always slips through. Then I develop the pattern with <code>str_view()</code> on real rows, never in my head, because the two regex failure modes are both silent: too loose and <code>King</code> matches inside <code>Kingdom</code>, too tight and legitimate rows quietly leave the dataset. In production the pattern runs through <code>str_detect()</code> for filters and <code>str_match()</code> for extraction &mdash; I keep in mind that match's first column is the full match, with capture groups from column two &mdash; and I log the non-match count next to the result, the same declare-then-count habit as at import. The details I get right by reflex: anchors on any validation pattern, <code>\\b</code> word boundaries when a word rather than a substring is meant, <code>_all</code> whenever the intent is everywhere, and doubled backslashes in R source. And when a free-text column needs to become numbers, the shape is <code>str_detect</code> inside <code>case_when</code> to classify the format, <code>str_match</code> groups to pull the parts, arithmetic per format, then a <code>between()</code> plausibility gate &mdash; with the parse failures counted and reported, because a conversion that cannot say what it dropped is not a conversion I would sign off.&quot;</p>
+
+<h2>Reliable resources</h2>
+<ul>
+<li><a href="https://r4ds.hadley.nz/strings" target="_blank" rel="noopener">R for Data Science, &quot;Strings&quot;</a> &mdash; free online; stringr from the beginning, with the escaping rules set out carefully.</li>
+<li><a href="https://r4ds.hadley.nz/regexps" target="_blank" rel="noopener">R for Data Science, &quot;Regular expressions&quot;</a> &mdash; the pattern language in full, including the practice-pattern exercises this lesson's habits come from.</li>
+<li><a href="https://stringr.tidyverse.org/" target="_blank" rel="noopener">stringr documentation</a> &mdash; the complete function family; the cheatsheet linked there fits the whole of this lesson on two pages.</li>
+<li><a href="https://regex101.com/" target="_blank" rel="noopener">regex101</a> &mdash; an interactive pattern tester with a live explanation pane; set the flavour to PCRE2 for closest agreement with stringr's engine.</li>
+</ul>
+
+<h2>Related lessons</h2>
+<ul>
+<li><a href="lesson-04-importing-cleaning-and-reshaping.html">Lesson 4</a> &mdash; <code>separate()</code> and the cleaning pass this lesson extends inside the cell; <code>extract()</code> bridges the two.</li>
+<li><a href="lesson-05-exploratory-analysis-and-visualisation.html">Lesson 5</a> &mdash; the numeric columns this lesson produces are what its summaries, fences and plots consume.</li>
+<li><a href="lesson-01-r-rstudio-and-vectors.html">Lesson 1</a> &mdash; logical vectors and coercion, which make <code>sum(str_detect(...))</code> a counting idiom, and <code>as.Date()</code> for the ISO strings built here.</li>
+<li><a href="../introduction-to-data-science.html">Module hub</a> &mdash; the roster, the two-strand explanation and the R-format mock practice set.</li>
+</ul>
+
+<h2>Next action</h2>
+<p>This is the last delivered lesson of the R strand. The official topics the strand does not reach in full &mdash; reproducible reporting with Markdown, Git/GitHub and data storytelling &mdash; are covered in outline by the <a href="../introduction-to-data-science.html">module hub's reproducibility mini-lesson</a>, including the knit-to-PDF workflow; the remaining gaps are recorded honestly on the hub roster. For exam rehearsal, the R-format mock on the <a href="../../../assessments.html#problem-sets">assessments page</a> drills this lesson's material in the real paper's shape. Previous lesson: <a href="lesson-05-exploratory-analysis-and-visualisation.html">exploratory analysis and visualisation</a>. Then <a href="../../../plan.html">return to your main plan</a> and log the session against the <strong>data science</strong> block.</p>
+
+<p><button class="btn" data-lesson-complete="y1-introduction-to-data-science-l06">Mark lesson as completed</button></p>
+
+    </main>
+    <footer id="site-footer"></footer>
+  </div>
+</div>
+<script src="../../../data/current-plan.js"></script>
+<script src="../../../data/mistake-patterns.js"></script>
+<script src="../../../data/subjects.js"></script>
+<script src="../../../data/curriculum.js"></script>
+<script src="../../../data/curriculum-years.js"></script>
+<script src="../../../data/mappings.js"></script>
+<script src="../../../data/resources.js"></script>
+<script src="../../../data/projects.js"></script>
+<script src="../../../data/interview.js"></script>
+<script src="../../../data/assessments.js"></script>
+<script src="../../../data/generated.js"></script>
+<script src="../../../data/sources.js"></script>
+<script src="../../../data/uncertainties.js"></script>
+<script src="../../../js/core.js"></script>
+<script src="../../../js/validate.js"></script>
+<script src="../../../js/engine.js"></script>
+<script src="../../../js/quiz.js"></script>
+<script src="../../../js/render.js"></script>
+<script src="../../../js/pyrunner.js"></script>
+</body>
+</html>

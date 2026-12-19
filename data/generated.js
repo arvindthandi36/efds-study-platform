@@ -3905,7 +3905,26 @@ EFDS.moduleData["y1-data-structures-and-algorithms"] = {
       type: "definition", subject: "programming" },
     { front: "Loop invariant",
       back: "A property a loop preserves at every iteration, used to argue code correct — for binary search: 'if the target is present, it lies within [lo, hi]'. Checking the invariant on tiny inputs is the fastest way to find off-by-one bugs.",
-      type: "definition", subject: "programming" }
+      type: "definition", subject: "programming" },
+    /* Ground-truth aligned, December 2026 — the five cards below serve the
+       delivered course's examinable weeks 2 (bisection), 7 (BFS), 8 (heaps)
+       and 9 (greedy/knapsack), per docs/gta/DSA_ALIGNMENT.md fix 9; authored
+       in GTA batch, pending independent verification. */
+    { front: "Exchange argument (greedy correctness)",
+      back: "The standard proof that a greedy rule is optimal: take any optimal solution that disagrees with greedy, swap in the greedy choice without making it worse, repeat until it becomes greedy's solution. Works for earliest-finish interval scheduling and fractional knapsack; where no exchange goes through (0/1 knapsack, general coin change), greedy carries no warranty.",
+      type: "definition", subject: "programming" },
+    { front: "Fractional vs 0/1 knapsack",
+      back: "Divisible cargo: greedy by value density (value/weight), \\(O(n\\log n)\\), provably optimal by exchange. Indivisible items: the same density rule can be beaten — on a verified 4-item, 40 kg instance it scores 165 against the true optimum 170 — so 0/1 knapsack needs dynamic programming or search. Divisibility is the boundary.",
+      type: "definition", subject: "programming" },
+    { front: "BFS vs Dijkstra — which search when?",
+      back: "All edges equal (hops, links): breadth-first search — a queue, layers outward, first sighting = fewest edges, \\(O(V+E)\\). Non-negative varying weights: Dijkstra with a heap, \\(O((V+E)\\log V)\\). Dijkstra on an unweighted graph is correct but pays a needless log factor; BFS on weighted edges is simply wrong.",
+      type: "definition", subject: "programming" },
+    { front: "Binary heap — layout and push/pop costs — formula",
+      back: "Array-stored complete tree: children of index \\(i\\) at \\(2i+1\\) and \\(2i+2\\), parent at \\(\\lfloor(i-1)/2\\rfloor\\); every parent \\(\\le\\) its children. Peek min \\(O(1)\\); push (sift up) and pop (sift down) each walk one root-to-leaf path of height \\(\\lfloor\\log_2 n\\rfloor\\), so \\(O(\\log n)\\) — about 20 swaps at a million entries.",
+      type: "formula", subject: "programming" },
+    { front: "Bisection search — tolerance and iteration count — formula",
+      back: "Root-finding on a monotone continuous function: keep a bracket \\([lo, hi]\\) containing the crossing, halve on the midpoint's sign, terminate on \\(hi - lo < tol\\) — never on float equality, which hangs. Iterations: \\(\\lceil\\log_2((hi-lo)/tol)\\rceil\\) — a width-1 bracket to \\(10^{-6}\\) takes 20.",
+      type: "formula", subject: "programming" }
   ],
   questions: [
     { q: "What is the worst-case number of loop iterations for binary search on a sorted array of 4,096 items?",
@@ -3938,6 +3957,22 @@ EFDS.moduleData["y1-data-structures-and-algorithms"] = {
       choices: ["Queue", "Stack", "Sorted list", "Hash table"],
       answer: 1,
       explain: "A stack pushes and pops at the same end, so the most recently added item leaves first — the discipline behind function-call frames and undo histories. A queue is the opposite, first-in first-out; sorted lists serve by ordering and hash tables have no serving order at all.",
+      subject: "programming" },
+    /* Ground-truth aligned, December 2026 — three answer-generation items in
+       the written exam's claim-plus-justification style (no choices; state
+       the answer, then justify), per docs/gta/DSA_ALIGNMENT.md fix 9;
+       authored in GTA batch, pending independent verification. */
+    { q: "True or false, with a two-sentence justification: an algorithm whose worst case is \\(O(n\\log n)\\) runs faster than one whose worst case is \\(O(n^2)\\) on every input.",
+      answer: "False. Asymptotic bounds compare growth rates for large n and say nothing about any particular input size — the quadratic algorithm's constants can make it faster on small inputs (and big-O is only an upper bound on the worst case, not a running time). The honest claim: for all sufficiently large n, the \\(O(n\\log n)\\) algorithm's worst case is better.",
+      explain: "The written exam rewards exactly this discrimination: 'asymptotically better' means better beyond some input size \\(n_0\\), not better everywhere. Lesson 1's limit test makes the comparison precise, and its timing section shows a quadratic routine beating a linearithmic one at small n.",
+      subject: "programming" },
+    { q: "Your Dijkstra implementation's frontier heap holds a million entries. State the cost of one pop and justify it in one sentence.",
+      answer: "\\(O(\\log n)\\) — about 20 swaps: the pop moves the last array element to the root and sifts it down one root-to-leaf path, whose length is the tree's height \\(\\lfloor\\log_2 10^6\\rfloor = 19\\).",
+      explain: "The heap is a complete binary tree stored in an array, so its height is \\(\\lfloor\\log_2 n\\rfloor\\) and every repair walks at most one such path. That is why 'pop the node with the lowest score' stays cheap however large the frontier grows, and why Dijkstra's total is \\(O((V+E)\\log V)\\).",
+      subject: "programming" },
+    { q: "A till offers coins of value 1, 3 and 4. Show by computation that take-the-largest-coin fails to minimise the number of coins for a charge of 6, and state what the failure teaches about greedy algorithms.",
+      answer: "Greedy pays 4, then 1, then 1 — three coins — while 3 + 3 pays with two (both verified by enumeration). Teaching: a greedy rule is a conjecture, not a guarantee; it needs an exchange or stays-ahead argument for the specific problem, or a counterexample like this one will beat it.",
+      explain: "Greedy coin change happens to be optimal for canonical systems such as British coinage, which is why the failure surprises people — the correctness belongs to the denomination structure, not to the greedy idea. Hub mini-lesson 5 gives the exchange argument that works (interval scheduling, fractional knapsack) and the cases that break (coin change, 0/1 knapsack).",
       subject: "programming" }
   ]
 };
@@ -4149,7 +4184,13 @@ EFDS.moduleData["y1-introduction-to-data-science"] = {
    maps each lesson to the platform's recorded topic slugs, which are an
    editorial expansion of Imperial's five published content bullets.
    Lessons 01-04 integrated after independent review (docs/repair/review-r-strand.md);
-   lesson 05 authored in the integration batch, independently verified August 2026. */
+   lesson 05 authored in the integration batch, independently verified August 2026.
+   December 2026 ground-truth alignment (docs/gta/IDS_ALIGNMENT.md, fixes in
+   docs/gta/IDS_FIXES_APPLIED.md): lesson 06 (strings and regex, the course's
+   week-8 block) added; lesson 02 relabelled as enrichment beyond BUSI40003 as
+   taught (stretch: true) because the course teaches no matrices, lists, solve()
+   or t.test() — the lesson is kept as quant enrichment. GTA additions pending
+   independent verification. */
 window.EFDS = window.EFDS || {};
 
 EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
@@ -4175,9 +4216,9 @@ EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
   recommended: [],
   appliesTopics: ["data-analysis", "linear-algebra"],
   domains: ["data-science", "programming"],
-  stretch: false,
+  stretch: true,
   officialTopics: ["r-programming-fundamentals"],
-  summary: "The matrix as a vector with dimensions, a covariance matrix turned into correlations with outer(), portfolio variance as t(w) %*% Sigma %*% w against the wrong weighted-average shortcut, solve() for a linear system, the list as R's only heterogeneous container and why every model object is one, the exact difference between [, [[ and $, data frames under both indexing grammars, and the factor as.numeric trap — all executed."
+  summary: "Enrichment beyond BUSI40003 as taught (the course teaches no matrix algebra, lists, solve() or t.test() — deprioritise for January exam revision; its data-frame and factor sections are the course-relevant part): the matrix as a vector with dimensions, a covariance matrix turned into correlations with outer(), portfolio variance as t(w) %*% Sigma %*% w against the wrong weighted-average shortcut, solve() for a linear system, the list as R's only heterogeneous container and why every model object is one, the exact difference between [, [[ and $, data frames under both indexing grammars, and the factor as.numeric trap — all executed."
 });
 
 EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
@@ -4219,7 +4260,21 @@ EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
   domains: ["data-science", "statistics"],
   stretch: false,
   officialTopics: ["exploratory-data-analysis", "data-visualisation"],
-  summary: "Robust and non-robust summaries with type-7 quartiles, Tukey fences and hinges computed in R, Anscombe's quartet executed rather than described, Pearson against Spearman with one point manufacturing a correlation (r 0.7397 to 0.9984), a ggplot2 object interrogated through ggplot_build() with a figure rendered to disk to prove it, and skew, logs, the geometric mean and the truncated-axis arithmetic — authored in the integration batch, independently verified August 2026."
+  summary: "Robust and non-robust summaries with type-7 quartiles, Tukey fences and hinges computed in R, Anscombe's quartet executed rather than described, Pearson against Spearman with one point manufacturing a correlation (r 0.7397 to 0.9984), a ggplot2 object interrogated through ggplot_build() with a figure rendered to disk to prove it, and skew, logs, the geometric mean and the truncated-axis arithmetic — authored in the integration batch, independently verified August 2026. December 2026 GTA additions (pending independent verification): the eight principles of graphical excellence with a worked critique, the variation/covariation question-to-plot map, the course's ggplot repertoire (geom_vline at the mean, geom_density, geom_boxplot with as.factor, geom_smooth lm, the cut()+type-7 quantile() quartile idiom), and the two-sigma comparison screen with the grouped-summary-plus-loop shape."
+});
+
+EFDS.moduleData["y1-introduction-to-data-science"].lessons.push({
+  id: "y1-introduction-to-data-science-l06",
+  title: "Strings and regular expressions",
+  url: "content/year-1/introduction-to-data-science/lesson-06-strings-and-regex.html",
+  type: "core", estMinutes: 60, difficulty: "introductory",
+  required: [{ topic: "python", level: 1 }],
+  recommended: [],
+  appliesTopics: ["data-analysis"],
+  domains: ["data-science", "programming"],
+  stretch: false,
+  officialTopics: ["data-wrangling-with-tidyverse"],
+  summary: "Ground-truth aligned, December 2026 — serves the real course's week-8 string-processing block and the string questions worth roughly 28 of 100 sample-exam points (prior delivery; new module leader for 2025-26, so indicative); authored in GTA batch, pending independent verification. The four stringr questions (str_detect logical, str_subset strings, str_view positions, str_match capture matrix), regex anchors, character classes, quantifiers ? * {1,2} and alternation, capture groups with \\1 backreferences in str_replace(_all), str_trim and the case family, a free-text heights column converted to numeric centimetres with case_when/str_match/between, and extract() as separate()'s regex sibling — every block executed with Rscript and the real output shown."
 });
 
 /* ---- module-y1-macroeconomics-1.js ---- */
