@@ -783,6 +783,45 @@
     document.body.appendChild(sc);
   }
 
+  /* ---------------- term-position banner ----------------
+     Shows "You are here" on the hubs of the modules the learner is actually
+     taking this term (data/term-position.js, hand-maintained). Display only:
+     touches no progress, coverage or quiz state. */
+  function paintTermPosition() {
+    var tp = EFDS.termPosition;
+    if (!tp || !tp.activeModules) return;
+    var bar = document.querySelector('[data-progress-module]');
+    if (!bar) return;
+    var mid = bar.dataset.progressModule;
+    if (tp.activeModules.indexOf(mid) < 0) return;
+    if (document.querySelector('.term-position-banner')) return;
+    var ptr = (tp.weekPointers[mid] || {})[tp.week];
+    var root = (document.querySelector('script[src$="js/core.js"]').getAttribute('src') || '').replace(/js\/core\.js$/, '');
+    var banner = el('div', { class: 'callout term-position-banner' });
+    banner.appendChild(el('p', {},
+      '<strong>You are here: ' + esc(tp.label) + '.</strong> This module is live this term.'));
+    if (ptr) {
+      var h = 'This week in the real course: ' + esc(ptr.topic) + ' ';
+      if (ptr.lessonHref) h += '<a href="' + esc(root + ptr.lessonHref) + '">Start here</a>. ';
+      if (ptr.note) h += '<span class="muted">' + esc(ptr.note) + '</span>';
+      banner.appendChild(el('p', {}, h));
+    }
+    var main = document.querySelector('main') || document.body;
+    var h1 = main.querySelector('h1');
+    if (h1 && h1.nextSibling) { h1.parentNode.insertBefore(banner, h1.nextSibling); }
+    else { main.insertBefore(banner, main.firstChild); }
+  }
+  function loadTermPosition() {
+    if (EFDS.termPosition) { paintTermPosition(); return; }
+    var tag = document.querySelector('script[src$="js/core.js"]');
+    if (!tag) return;
+    var src = tag.getAttribute('src').replace(/js\/core\.js$/, 'data/term-position.js');
+    var sc = el('script', { src: src });
+    sc.onload = paintTermPosition;
+    sc.onerror = function () {};
+    document.body.appendChild(sc);
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     // skip link
     var skip = el('a', { class: 'skip-link', href: '#content' }, 'Skip to content');
@@ -803,6 +842,7 @@
     bindTopicChecks();
     refreshProgressBars();
     loadCoverage();
+    loadTermPosition();
     bindLessonCompleteButtons();
     buildLessonUX();
     paintLessonStates();
