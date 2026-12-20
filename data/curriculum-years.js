@@ -61,6 +61,22 @@ EFDS.curriculum.sections.push({
      "title": "Taylor's Theorem"
     },
     {
+     "slug": "orderings-posets-maximal-greatest",
+     "title": "Orderings, posets, maximal and greatest elements"
+    },
+    {
+     "slug": "subsequences-and-bolzano-weierstrass",
+     "title": "Subsequences and Bolzano-Weierstrass"
+    },
+    {
+     "slug": "vector-spaces-inner-products-projection",
+     "title": "Vector spaces, inner products and orthogonal projection"
+    },
+    {
+     "slug": "constrained-optimisation-lagrange",
+     "title": "Constrained optimisation and Lagrange multipliers"
+    },
+    {
      "slug": "convex-and-concave-functions",
      "title": "Convex and concave functions"
     },

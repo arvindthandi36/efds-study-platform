@@ -290,7 +290,22 @@ EFDS.moduleData["fc-probability"].questions.push(
     choices: ["\\(\\dfrac{n(n-1)\\cdots(n-k+1)}{n^{k}}\\to1\\), \\(\\left(1-\\dfrac{\\lambda}{n}\\right)^{n}\\to e^{-\\lambda}\\), and \\(\\left(1-\\dfrac{\\lambda}{n}\\right)^{-k}\\to1\\)", "All three factors tend to \\(e^{-\\lambda}\\)", "\\(\\left(1-\\dfrac{\\lambda}{n}\\right)^{n}\\to1\\) and the falling product \\(\\to e^{-\\lambda}\\)", "The binomial coefficient tends to \\(k!\\)"],
     answer: 0,
     explain: "Write \\(\\binom{n}{k}(\\lambda/n)^{k}(1-\\lambda/n)^{n-k}=\\dfrac{\\lambda^{k}}{k!}\\cdot\\dfrac{n(n-1)\\cdots(n-k+1)}{n^{k}}\\cdot\\left(1-\\dfrac{\\lambda}{n}\\right)^{n}\\cdot\\left(1-\\dfrac{\\lambda}{n}\\right)^{-k}\\). The first factor is a product of \\(k\\) terms each tending to 1; the second is the compound-interest limit \\((1+x/n)^{n}\\to e^{x}\\) with \\(x=-\\lambda\\); the third has a fixed exponent and a bracket tending to 1. Multiplying gives \\(e^{-\\lambda}\\lambda^{k}/k!\\). The moments corroborate it: the binomial variance \\(\\lambda(1-\\lambda/n)\\to\\lambda\\), the Poisson variance.",
-    subject: "probability", difficulty: "advanced" }
+    subject: "probability", difficulty: "advanced" },
+
+  /* ---- December 2026 GTA additions: the BUSI40002 symbolic-counting exam
+     convention ("leave factorials and binomial coefficients unevaluated").
+     Answer-generation schema; fresh questions; pending independent
+     verification. ---- */
+  { type: "short",
+    q: "<em>(BUSI40002 exam convention: leave factorials and binomial coefficients unevaluated.)</em> Nine distinct trade tickets are filed in a random order; three of them relate to one client. Write a symbolic expression for the probability that the three related tickets end up in the first three positions.",
+    answer: "\\(\\dfrac{3!\\,6!}{9!}=\\dfrac{1}{\\binom{9}{3}}\\)",
+    explain: "All \\(9!\\) orderings are equally likely; favourable orderings place the 3 related tickets in the first three positions (\\(3!\\) arrangements) and the other 6 behind them (\\(6!\\) arrangements), multiplying by the multiplication principle: \\(P=3!\\,6!/9!\\). Equivalently, only WHICH positions the related tickets occupy matters, giving \\(1/\\binom{9}{3}\\). Leave either form unevaluated — the real papers instruct exactly that, and the symbolic form carries the method marks. (Both equal \\(1/84\\).)",
+    subject: "probability", difficulty: "standard" },
+  { type: "short",
+    q: "<em>(BUSI40002 exam convention: leave factorials and binomial coefficients unevaluated.)</em> A working group of 6 is drawn at random from 14 analysts, of whom 5 are juniors. Write a symbolic expression for the probability that the group contains exactly 2 juniors, and name the distribution family your expression is the pmf of.",
+    answer: "\\(\\dfrac{\\binom{5}{2}\\binom{9}{4}}{\\binom{14}{6}}\\) — the hypergeometric pmf",
+    explain: "Equally likely groups: \\(\\binom{14}{6}\\). Favourable: choose 2 of the 5 juniors AND 4 of the 9 seniors, the stages multiplying: \\(\\binom{5}{2}\\binom{9}{4}\\). The ratio is the hypergeometric pmf \\(\\binom{K}{k}\\binom{N-K}{n-k}/\\binom{N}{n}\\) with \\(N=14\\), \\(K=5\\), \\(n=6\\), \\(k=2\\) — sampling without replacement, so binomial independence fails. Leave the coefficients unevaluated, as the course's papers instruct. (The value is \\(60/143\\approx0.4196\\), for checking only.)",
+    subject: "probability", difficulty: "standard" }
 );
 
 EFDS.moduleData["fc-probability"].flashcards.push(

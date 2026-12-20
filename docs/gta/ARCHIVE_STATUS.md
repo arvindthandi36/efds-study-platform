@@ -24,9 +24,14 @@ on request).
 ## Alignment state
 - DONE (wave 1, commit a988969): DSA, Intro to Data Science — independently
   verified.
-- BLOCKED on PDF text extraction (`brew install poppler`, owner to run):
-  Mathematical Foundations, Probability & Statistics — the two richest
-  exam-calibration bundles (psets+solutions, 2024 midterm, practice final).
+- DONE (wave 2, 19 Dec 2026): Mathematical Foundations (20 fixes, new lesson-07
+  vector spaces/inner products/projection, exam-format mocks, 53 new questions,
+  51/53 blind-agree with the 2 mismatches corrected) and Probability &
+  Statistics (13 fixes, new lesson-07 hypothesis testing/CIs, 27 new questions,
+  27/27 blind-agree). PDF text extracted via macOS PDFKit (osascript/JXA) —
+  poppler never needed. IDS open item 16 CLOSED: the real paper has no
+  regression-table content; format confirmed against the official sample paper
+  (docs/gta/IDS_EXAM_ADDENDUM.md).
 - QUEUED (complete archives, not yet aligned): Econometrics 1, Econometrics 2,
   Micro 1/2, Macro 1/2, Accounting, Machine Learning, Operations Research,
   Databases and Cloud Computing, Corporate Finance.

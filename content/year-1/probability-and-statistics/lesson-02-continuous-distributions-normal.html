@@ -171,6 +171,7 @@ $$P(-2 &lt; R &lt; 5) = \Phi(1.157895) - \Phi(-0.684211) .$$
 
 <p><em>Step 2 — route one, the printed table.</em> Standard tables list \(\Phi\) at two decimal places, so the arguments must be rounded to \(z_b \approx 1.16\) and \(z_a \approx -0.68\). Reading (or computing) those entries: \(\Phi(1.16) = 0.87698\) and \(\Phi(-0.68) = 0.24825\), the latter also obtainable from \(\Phi(0.68) = 0.75175\) by the symmetry \(\Phi(-z) = 1 - \Phi(z)\). So</p>
 $$P(-2 &lt; R &lt; 5) \approx 0.87698 - 0.24825 = 0.628723 .$$
+<p class="muted"><em>Course-dialect note (BUSI40002):</em> the real final provides exactly such a printed table — the course's "Z-table" — and its table covers negative \(z\) in its own rows, so \(\Phi(-0.68)\) can be read directly as well as via the symmetry \(\Phi(-z)=1-\Phi(z)\). Platform pages usually quote \(\Phi\) values inline; practise the table-reading skill itself in <a href="lesson-07-hypothesis-testing-confidence-intervals.html">lesson 7</a>, which has a dedicated box and practice item. <em>Ground-truth aligned, December 2026 — pending independent verification.</em></p>
 
 <p><em>Step 3 — route two, the exact computation.</em> Software evaluates \(\Phi\) at the unrounded arguments through the error function, \(\Phi(z) = \frac12\bigl(1 + \operatorname{erf}(z/\sqrt2)\bigr)\), and returns \(0.629625\). The table's rounding of the \(z\) values to two decimals cost \(0.000902\) in probability — negligible for this question, and worth noticing because it is <em>not</em> negligible far out in the tail, where a rounding of \(z\) from 3.09 to 3.10 changes a quantile-based capital number by a full percent of the loss.</p>
 
@@ -372,6 +373,36 @@ print(f"5% quantile = {S0 * math.exp(m + s * phi_inv(0.05)):.6f}")</textarea>
 </div>
 </div>
 
+<div class="full-only">
+<h2>The Pareto distribution — a valid density whose moments can fail to exist</h2>
+<p class="muted">Ground-truth aligned, December 2026 — the real module drills exactly this genre in a problem set: check a power-law pdf is valid, find its cdf, and determine for which parameter values the mean and variance are finite. Fresh parameterisation and numbers below. Authored in GTA batch; independently verified December 2026 (docs/gta/PS_VERIFICATION.md).</p>
+<p>Everything so far has had every moment: uniform, exponential, normal, lognormal. The <strong>Pareto</strong> family is the standard counterexample, and it matters in finance because operational losses, city sizes, wealth and (arguably) extreme market moves have tails of roughly this shape. Take the simplest version, with minimum value 1 and tail parameter \(\alpha&gt;0\):</p>
+$$f(x)=\frac{\alpha}{x^{\alpha+1}}, \qquad x\geq1; \qquad f(x)=0 \text{ otherwise.}$$
+<p><strong>Step 1 — check it is a valid pdf.</strong> Non-negativity is immediate for \(\alpha&gt;0\). Total mass, as an improper integral:</p>
+$$\int_1^{\infty}\alpha x^{-\alpha-1}\,dx=\Bigl[-x^{-\alpha}\Bigr]_1^{\infty}=\lim_{M\to\infty}\left(-M^{-\alpha}\right)-(-1)=0+1=1 \quad\checkmark$$
+<p>for every \(\alpha&gt;0\) — the limit vanishes because \(\alpha&gt;0\). So the density is valid <em>regardless</em> of whether any moment exists: validity and finite moments are separate questions, and that separation is the whole lesson here.</p>
+<p><strong>Step 2 — the cdf.</strong> The same antiderivative, stopped at \(x\):</p>
+$$F(x)=\int_1^{x}\alpha t^{-\alpha-1}\,dt=1-x^{-\alpha}, \qquad x\geq1 ,$$
+<p>with \(F(x)=0\) below 1. The survival function \(P(X&gt;x)=x^{-\alpha}\) is a pure power law — on log-log axes a straight line of slope \(-\alpha\), which is how a Pareto tail is diagnosed in data.</p>
+<p><strong>Step 3 — when the mean exists.</strong></p>
+$$E[X]=\int_1^{\infty}x\cdot\alpha x^{-\alpha-1}\,dx=\alpha\int_1^{\infty}x^{-\alpha}\,dx ,$$
+<p>and the integrand \(x^{-\alpha}\) is integrable at infinity only when \(\alpha&gt;1\), in which case \(E[X]=\dfrac{\alpha}{\alpha-1}\). At \(\alpha\leq1\) the integral diverges: the mean is <strong>infinite</strong>. A valid distribution with no mean — nothing in the axioms forbids it.</p>
+<p><strong>Step 4 — when the variance exists.</strong> \(E[X^2]=\alpha\int_1^{\infty}x^{1-\alpha}dx\) converges only for \(\alpha&gt;2\), giving \(E[X^2]=\dfrac{\alpha}{\alpha-2}\) and</p>
+$$\operatorname{Var}(X)=\frac{\alpha}{\alpha-2}-\left(\frac{\alpha}{\alpha-1}\right)^{2}, \qquad \alpha&gt;2 .$$
+<p><strong>Worked numbers.</strong> At \(\alpha=3\): \(E[X]=\tfrac32\), \(E[X^2]=3\), \(\operatorname{Var}(X)=3-\tfrac94=\tfrac34\), and the median solves \(1-m^{-3}=\tfrac12\), so \(m=2^{1/3}=1.259921\) — far below the mean, the signature of a heavy right tail. At \(\alpha=\tfrac32\): the mean exists, \(E[X]=\frac{3/2}{1/2}=3\), but \(E[X^2]=\infty\) — finite mean, <strong>infinite variance</strong>. At \(\alpha=\tfrac12\): even the mean is infinite.</p>
+<p><strong>Why this is the course's one infinite-moments example, and why it matters.</strong> The Central Limit Theorem of <a href="lesson-04-sampling-lln-clt.html">lesson 4</a> requires a finite variance — and here is a perfectly legitimate distribution that fails the entry condition. Sample means of \(\alpha=1.5\) Pareto draws do converge (the LLN needs only a finite mean) but their fluctuations never become normal, and the \(\sigma/\sqrt n\) error bars every z-procedure relies on do not exist. It is also the (A3) finite-fourth-moments assumption of <a href="lesson-06-correlation-to-regression.html">lesson 6</a>'s regression framework made concrete: fourth moments of this family need \(\alpha&gt;4\). When a risk measure built on normal approximations meets genuinely Pareto-tailed losses, the approximation fails precisely where it is being paid to work.</p>
+
+<div class="checkpoint">
+<div class="box-title">Stop and practise</div>
+<p>Operational losses above a £1m reporting threshold are modelled (in £m) by \(f(x)=\alpha x^{-\alpha-1}\) on \(x\geq1\). (a) For \(\alpha=2.5\), compute \(E[X]\) and \(P(X&gt;4)\). (b) For which \(\alpha\) is the variance finite — and what does your answer imply for a CLT-based estimate of average annual losses when \(\alpha=2.5\)? (c) A regulator proposes \(\alpha=0.8\). State, with one line of justification, what \(E[X]\) is then.</p>
+<details><summary>Check your answer</summary><div>
+<p>(a) \(E[X]=\alpha/(\alpha-1)=2.5/1.5=1.666667\) (£m). \(P(X&gt;4)=4^{-2.5}=\dfrac{1}{4^{2.5}}=\dfrac{1}{32}=0.03125\), since \(4^{2.5}=4^2\cdot4^{1/2}=16\times2=32\).</p>
+<p>(b) Finite variance needs \(\alpha&gt;2\), so at \(\alpha=2.5\) the variance exists (\(E[X^2]=2.5/0.5=5\), \(\operatorname{Var}=5-(5/3)^2=5-2.777778=2.222222\)) and the CLT applies — but slowly: the third moment needs \(\alpha&gt;3\) and is infinite here, so the Berry–Esseen-type error control fails and normal approximations to the average converge poorly in the tail that risk work cares about.</p>
+<p>(c) At \(\alpha=0.8\leq1\), \(E[X]=\int_1^\infty \alpha x^{-0.8}dx\) diverges: the mean is infinite. Any sample mean of such losses is a draw from a distribution with no centre to converge to — reporting "average loss" under that model is not conservative, it is meaningless.</p>
+</div></details>
+</div>
+</div>
+
 <h2>Common mistakes</h2>
 <div class="box trap">
 <p><strong>Reading the density as a probability.</strong> \(f(x)\) is not \(P(X = x)\), which is zero for every \(x\); it is probability per unit of \(x\), and it can exceed 1 — a uniform on \([0, 0.1]\) has density 10 throughout. Two consequences follow. Comparing densities across variables measured in different units is meaningless without converting, since a density carries the reciprocal of the unit of \(x\). And a density value cannot be used as a likelihood ratio between individual outcomes unless the widths being compared are equal. The self-check is dimensional: if \(x\) is measured in years, \(f(x)\) is per year, and only \(f(x)\,dx\) is a pure number. Mistake-pattern id: <code>probability-misinterpretation</code>.</p>
@@ -408,6 +439,7 @@ print(f"5% quantile = {S0 * math.exp(m + s * phi_inv(0.05)):.6f}")</textarea>
 <li>Settlement delays are uniform on \([0,5]\) days. (a) Give the density, cdf, mean and variance. (b) Compute \(P(X &gt; 3)\). (c) Compute \(P(X &gt; 4 \mid X &gt; 2)\). (d) Compare with an exponential model having the same mean, computing the same conditional probability, and say which model a settlements manager should prefer and why.</li>
 <li>A share trades at 50 and its one-year log return is \(N(0.08, 0.25^2)\). (a) Compute the expected year-end price and the median year-end price. (b) Compute the standard deviation of the year-end price. (c) Compute \(P(S_1 &lt; 45)\). (d) Find the 1% quantile of the year-end price. (e) Explain, with the exact factor, why the answers to (a) differ.</li>
 <li>Prove the probability integral transform: if \(X\) is continuous with a strictly increasing cdf \(F\), then \(U = F(X)\) is uniform on \((0,1)\). Then (a) use it to derive the inverse-transform sampling rule for the exponential, (b) explain how it would be used to test whether a fitted distribution matches data, and (c) state what goes wrong if \(F\) has a flat section.</li>
+<li><em>(A drilled BUSI40002 exam genre — \(E[g(X)]\) by a log integral; fresh numbers, independently verified December 2026 (docs/gta/PS_VERIFICATION.md).)</em> A block of shares will be sold in one transaction whose size \(X\) (£m) is uniform on \([1,5]\); the broker's percentage impact cost is proportional to \(1/X\). (a) Compute \(E[1/X]\) exactly and to 4 decimal places. (b) Compute \(1/E[X]\), state which of the two is larger, and name the inequality that guarantees the direction. (c) Suppose instead \(X\) were uniform on \([0,5]\). Show that \(E[1/X]\) is then infinite, and say in one sentence why the support's left endpoint is doing all the work.</li>
 </ol>
 
 <h2>Complete solutions</h2>
@@ -462,6 +494,14 @@ print(f"5% quantile = {S0 * math.exp(m + s * phi_inv(0.05)):.6f}")</textarea>
 <p>Since \(1-U\) is also uniform on \((0,1)\), the simplified form \(X = -\ln(U)/\lambda\) is equally valid and is what most implementations use.</p>
 <p><em>(b) As a goodness-of-fit test.</em> If a fitted cdf \(\hat{F}\) is correct, the transformed data \(u_i = \hat{F}(x_i)\) should look like an independent uniform sample. So plot their histogram, or their empirical cdf against the 45-degree line (a PP-plot), or test them against Uniform\((0,1)\) with a Kolmogorov–Smirnov statistic. Systematic departures locate the failure: a pile-up of \(u_i\) near 0 and 1 means the fitted distribution's tails are too thin, which is exactly what happens when a normal is fitted to returns. This transform is the basis of the probability-integral-transform tests used to evaluate density forecasts in <a href="../../year-2/econometrics-1.html">Econometrics</a> and of the copula constructions used in credit modelling.</p>
 <p><em>(c) Flat sections.</em> If \(F\) is flat on an interval, that interval carries no probability and \(F\) is not strictly increasing, so \(F^{-1}\) is not a function there — several \(x\) values share one \(u\). The transform still works in the direction that matters, because \(F(X)\) is still uniform for continuous \(X\) (the flat region is never visited), but the <em>inverse</em> must be defined as the generalised inverse \(F^{-1}(u) = \inf\{x : F(x) \geq u\}\) for sampling to work. The related and more serious failure is a cdf with jumps, that is a discrete or mixed distribution: then \(F(X)\) is not uniform at all, its distribution has atoms, and the goodness-of-fit use in (b) needs a randomised version of the transform.</p>
+</details>
+
+<details class="solution"><summary>Solution 7</summary>
+<p><em>(a) The LOTUS integral.</em> \(X\) is uniform on \([1,5]\), so \(f(x)=\tfrac14\) there, and by the law of the unconscious statistician — apply \(g(x)=1/x\) to the values, keep the density, never derive the distribution of \(1/X\):</p>
+$$E\!\left[\frac1X\right]=\int_1^5\frac1x\cdot\frac14\,dx=\frac14\Bigl[\ln x\Bigr]_1^5=\frac{\ln5-\ln1}{4}=\frac{\ln5}{4}=\frac{1.609438}{4}=0.402359 .$$
+<p>So the expected percentage impact factor is \(0.4024\) (4 d.p.) times the proportionality constant.</p>
+<p><em>(b) The comparison.</em> \(E[X]=(1+5)/2=3\), so \(1/E[X]=0.333333\). The exact expectation \(0.402359\) is <strong>larger</strong>. The guarantee is <strong>Jensen's inequality</strong>: \(g(x)=1/x\) is strictly convex on \((0,\infty)\) (its second derivative \(2/x^3\) is positive), so \(E[g(X)]&gt;g(E[X])\) for any non-degenerate \(X\). Plugging the mean trade size into the cost formula understates the expected cost by about 20% here — the same transforming-then-averaging error as the lognormal trap, in reciprocal costume. On the real course's practice paper this exact genre appears with symbolic limits \(a,b\): the general answer is \(E[1/X]=\dfrac{\ln b-\ln a}{b-a}\).</p>
+<p><em>(c) The divergence at zero.</em> On \([0,5]\), \(E[1/X]=\frac15\int_0^5 x^{-1}dx=\frac15\lim_{\varepsilon\to0^+}\bigl[\ln x\bigr]_\varepsilon^5=\frac15\lim_{\varepsilon\to0^+}(\ln5-\ln\varepsilon)=+\infty\), since \(-\ln\varepsilon\to\infty\). The left endpoint does all the work: near 0 the function \(1/x\) blows up faster than the uniform density's constant weight can tame, so arbitrarily small trades carry unboundedly large percentage costs and the average ceases to exist — a one-line demonstration that \(E[g(X)]\) existing is a property of \(g\) <em>and</em> the support jointly, not of either alone.</p>
 </details>
 
 <h2>Confidence check</h2>

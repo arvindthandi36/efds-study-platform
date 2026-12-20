@@ -18,9 +18,9 @@ EFDS.termPosition = {
   weekPointers: {
     'y1-mathematical-foundations': {
       2: {
-        topic: 'Logic (real course week 2; week 1 was set theory — per the course file names)',
-        note: 'Platform start: the Mathematical Foundations hub\u2019s logic and proof material (lesson 1, Logic, sets and proof) plus the hub mini-lessons.',
-        lessonHref: 'content/year-1/mathematical-foundations/lesson-01-logic-sets-proof.html'
+        topic: 'Numbers and the reals — decimal expansions, irrationality of \u221a2, fields and ordered fields, sup/inf, the Archimedean property, the Triangle Inequality and induction (week-2 lecture = notes ch. 3, 48-slide Analysis\u2013Numbers deck); the week-2 TUTORIAL still practises week-1 propositional logic and truth tables',
+        note: 'Platform start: lesson 2 (Number systems and the reals) for the lecture; keep lesson 1\u2019s logic/truth-table material warm for the tutorial. Evidence: docs/gta/MF_ALIGNMENT.md.',
+        lessonHref: 'content/year-1/mathematical-foundations/lesson-02-number-systems-reals.html'
       }
     },
     'y1-introduction-to-data-science': {
@@ -32,9 +32,9 @@ EFDS.termPosition = {
     },
     'y1-probability-and-statistics': {
       2: {
-        topic: 'Early probability (exact week-2 lecture content unverified until the slide PDFs are readable)',
-        lessonHref: 'content/foundation-companion/probability/lesson-01-axioms-counting.html',
-        note: 'Platform start: probability axioms and counting, then conditional probability. Will be aligned to the real slides once PDF reading is available.'
+        topic: 'Conditional probability, the law of total probability, Bayes\u2019 rule and independence (week-2 lecture = slides 2, Larsen & Marx 2.4\u20132.5); the week-2 tutorial reviews Problem Set 1 (set algebra and counting) and sets PS2 (independence proofs, Bayes)',
+        lessonHref: 'content/foundation-companion/probability/lesson-02-conditional-independence.html',
+        note: 'Platform start: companion lessons 2 (Conditional probability and independence) and 3 (Bayes and base rates); lesson 1\u2019s axioms/counting is the PS1 territory the tutorial reviews. Evidence: docs/gta/PS_ALIGNMENT.md.'
       }
     },
     'y1-big-issues-in-economics-and-finance': {
